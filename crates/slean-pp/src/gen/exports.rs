@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 23bfa74ea17b5441
+//! ports.txt fingerprint: 449b43a97e4bce5f
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1982,6 +1982,14 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Formatter_hexnum_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_PrettyPrinter_Formatter_hexnum_formatter___boxed;
     }
+    port "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.1511140997._hygCtx._hyg.2" = crate::pp_startup::init_fn_trace_formatter_1511140997 {
+        fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_1511140997____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_1511140997____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.initFn._@.Lean.PrettyPrinter.Formatter.4236035296._hygCtx._hyg.2" = crate::pp_startup::init_fn_formatter_aliases_ref {
+        fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_Formatter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4236035296____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_Formatter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4236035296____hygCtx___hyg_2____boxed;
+    }
     port "Lean.PrettyPrinter.Formatter.throwBacktrack" = crate::formatter::entries2::throw_backtrack {
         fn l_Lean_PrettyPrinter_Formatter_throwBacktrack(x0: _ O, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::FormatterM<'_>;
         boxed l_Lean_PrettyPrinter_Formatter_throwBacktrack___boxed;
@@ -2419,6 +2427,14 @@ lean_obj::export! {
         boxed l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___boxed;
         red_arg l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___redArg(x2 borrowed, void) boxed l_Lean_PrettyPrinter_Parenthesizer_rawStx_parenthesizer___redArg___boxed;
     }
+    port "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.2865724961._hygCtx._hyg.2" = crate::pp_startup::init_fn_trace_parenthesizer_2865724961 {
+        fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2865724961____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2865724961____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.initFn._@.Lean.PrettyPrinter.Parenthesizer.2754683709._hygCtx._hyg.2" = crate::pp_startup::init_fn_parenthesizer_aliases_ref {
+        fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2754683709____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2754683709____hygCtx___hyg_2____boxed;
+    }
     port "Lean.PrettyPrinter.Parenthesizer.throwBacktrack" = crate::parenthesizer::entries2::throw_backtrack {
         fn l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack(x0: _ O, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::ParenthesizerM<'_>;
         boxed l_Lean_PrettyPrinter_Parenthesizer_throwBacktrack___boxed;
@@ -2808,29 +2824,9 @@ lean_obj::export! {
 
 lean_obj::export! {
     pending lean_prettyprinter_formatter_pending;
-    port "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.1511140997._hygCtx._hyg.2" = crate::pp_startup::init_fn_trace_formatter_1511140997 {
-        fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_1511140997____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_1511140997____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.initFn._@.Lean.PrettyPrinter.Formatter.4236035296._hygCtx._hyg.2" = crate::pp_startup::init_fn_formatter_aliases_ref {
-        fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_Formatter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4236035296____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_Formatter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4236035296____hygCtx___hyg_2____boxed;
-    }
     port "_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.3543717407._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_oneline {
         fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_3543717407____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_3543717407____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_parenthesizer_pending;
-    port "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.2865724961._hygCtx._hyg.2" = crate::pp_startup::init_fn_trace_parenthesizer_2865724961 {
-        fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2865724961____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2865724961____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.initFn._@.Lean.PrettyPrinter.Parenthesizer.2754683709._hygCtx._hyg.2" = crate::pp_startup::init_fn_parenthesizer_aliases_ref {
-        fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2754683709____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_Parenthesizer_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_2754683709____hygCtx___hyg_2____boxed;
     }
 }
 

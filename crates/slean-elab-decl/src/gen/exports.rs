@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eef9f671445113fd
+//! ports.txt fingerprint: 7d339f497fa9bb13
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -1101,7 +1101,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Exception] meta [runtime_initialize_Lean_Elab_Command];
     forward [
     ];
-    aliases [l_Lean_Elab_Command_reprove];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -1113,6 +1113,7 @@ lean_obj::export! {
         fn l_Lean_Elab_Command_elabReprove(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabReprove___boxed;
     }
+    global l_Lean_Elab_Command_reprove = crate::gen_constants::c_l_lean_elab_command_reprove;
 }
 
 lean_obj::export! {
@@ -1130,7 +1131,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Notation, runtime_initialize_Lean_Exception] meta [runtime_initialize_Lean_Meta_Tactic_Unfold, runtime_initialize_Lean_Meta_Eval, runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Elab_Command, runtime_initialize_Lean_Compiler_ExternAttr];
     forward [
     ];
-    aliases [l_Lean_testExternCmd];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -1138,6 +1139,7 @@ lean_obj::export! {
         fn l_Lean_elabTestExtern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_elabTestExtern___boxed;
     }
+    global l_Lean_testExternCmd = crate::gen_constants::c_l_lean_testexterncmd;
 }
 
 lean_obj::export! {
@@ -1162,16 +1164,6 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4____boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_util_reprove_pending;
-    global l_Lean_Elab_Command_reprove = crate::gen_constants::c_l_lean_elab_command_reprove;
-}
-
-lean_obj::export! {
-    pending lean_util_testextern_pending;
-    global l_Lean_testExternCmd = crate::gen_constants::c_l_lean_testexterncmd;
 }
 
 lean_obj::export! {

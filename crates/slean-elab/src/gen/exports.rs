@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 447e39c78bed4b9d
+//! ports.txt fingerprint: 9bff5631db213179
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -6656,6 +6656,28 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_elab_predefinition = "Lean.Elab.PreDefinition";
+    initializers runtime_initialize_Lean_Elab_PreDefinition, meta_initialize_Lean_Elab_PreDefinition, initialize_Lean_Elab_PreDefinition;
+    imports [
+        Lean_Elab_PreDefinition_Basic: runtime_initialize_Lean_Elab_PreDefinition_Basic, initialize_Lean_Elab_PreDefinition_Basic;
+        Lean_Elab_PreDefinition_Structural: runtime_initialize_Lean_Elab_PreDefinition_Structural, initialize_Lean_Elab_PreDefinition_Structural;
+        Lean_Elab_PreDefinition_Main: runtime_initialize_Lean_Elab_PreDefinition_Main, initialize_Lean_Elab_PreDefinition_Main;
+        Lean_Elab_PreDefinition_MkInhabitant: runtime_initialize_Lean_Elab_PreDefinition_MkInhabitant, initialize_Lean_Elab_PreDefinition_MkInhabitant;
+        Lean_Elab_PreDefinition_WF: runtime_initialize_Lean_Elab_PreDefinition_WF, initialize_Lean_Elab_PreDefinition_WF;
+        Lean_Elab_PreDefinition_EqnsUtils: runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, initialize_Lean_Elab_PreDefinition_EqnsUtils;
+        Lean_Elab_PreDefinition_Eqns: runtime_initialize_Lean_Elab_PreDefinition_Eqns, initialize_Lean_Elab_PreDefinition_Eqns;
+        Lean_Elab_PreDefinition_EqUnfold: runtime_initialize_Lean_Elab_PreDefinition_EqUnfold, initialize_Lean_Elab_PreDefinition_EqUnfold;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_PreDefinition_Basic, runtime_initialize_Lean_Elab_PreDefinition_Structural, runtime_initialize_Lean_Elab_PreDefinition_Main, runtime_initialize_Lean_Elab_PreDefinition_MkInhabitant, runtime_initialize_Lean_Elab_PreDefinition_WF, runtime_initialize_Lean_Elab_PreDefinition_EqnsUtils, runtime_initialize_Lean_Elab_PreDefinition_Eqns, runtime_initialize_Lean_Elab_PreDefinition_EqUnfold] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_elab_predefinition_basic = "Lean.Elab.PreDefinition.Basic";
     initializers runtime_initialize_Lean_Elab_PreDefinition_Basic, meta_initialize_Lean_Elab_PreDefinition_Basic, initialize_Lean_Elab_PreDefinition_Basic;
     imports [
@@ -7172,8 +7194,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Elab_Structural_maxCombinationSize];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_Structural_maxCombinationSize "Lean.Elab.Structural.maxCombinationSize"] meta [];
     port "Lean.Elab.Structural.prettyParam" = crate::pre_definition::structural::find_rec_arg::pretty_param {
         fn l_Lean_Elab_Structural_prettyParam(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: &lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_Structural_prettyParam___boxed;
@@ -7190,6 +7213,7 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_getIndexMinPos(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::Nat;
         boxed l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_getIndexMinPos___boxed;
     }
+    global l_Lean_Elab_Structural_maxCombinationSize = crate::pre_definition::structural::find_rec_arg::max_combination_size;
     port "_private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadIndexDep?" = crate::pre_definition::structural::find_rec_arg::has_bad_index_dep_q {
         fn l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_hasBadIndexDep_x3f(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_hasBadIndexDep_x3f___boxed;
@@ -10655,5 +10679,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab, lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_attributes, lean_elab_autobound, lean_elab_auxdef, lean_elab_binderpredicates, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_commands, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_deprecatedarg, lean_elab_deprecatedsyntax, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_eval, lean_elab_exception, lean_elab_extra, lean_elab_frontend, lean_elab_geninjective, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_open, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_partialfixpoint, lean_elab_predefinition_structural, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_print, lean_elab_quotation, lean_elab_quotation_precheck, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_recall, lean_elab_recommendedspelling, lean_elab_setoption, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_task, lean_elab_term, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic, lean_language_lean, lean_language_lean_types, lean_language_lean_util, lean_language_util];
+    entry_points [lean_elab, lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_attributes, lean_elab_autobound, lean_elab_auxdef, lean_elab_binderpredicates, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_commands, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_deprecatedarg, lean_elab_deprecatedsyntax, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_eval, lean_elab_exception, lean_elab_extra, lean_elab_frontend, lean_elab_geninjective, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_open, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_partialfixpoint, lean_elab_predefinition_structural, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_print, lean_elab_quotation, lean_elab_quotation_precheck, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_recall, lean_elab_recommendedspelling, lean_elab_setoption, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_task, lean_elab_term, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic, lean_language_lean, lean_language_lean_types, lean_language_lean_util, lean_language_util];
 }

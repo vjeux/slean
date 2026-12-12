@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10d991ee0f704b52
+//! ports.txt fingerprint: de6bf5a675541708
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2564,6 +2564,10 @@ lean_obj::export! {
     port "Lean.registerInternalExceptionId" = crate::internal_exception_id::register_internal_exception_id {
         fn l_Lean_registerInternalExceptionId(x0: lean_types::init::prelude::Name, x1: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
         boxed l_Lean_registerInternalExceptionId___boxed;
+    }
+    port "_private.Lean.InternalExceptionId.0.Lean.initFn._@.Lean.InternalExceptionId.3474817028._hygCtx._hyg.2" = crate::internal_exception_id::init_fn_internal_exceptions_ref {
+        fn l___private_Lean_InternalExceptionId_0__Lean_initFn_00___x40_Lean_InternalExceptionId_3474817028____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_InternalExceptionId_0__Lean_initFn_00___x40_Lean_InternalExceptionId_3474817028____hygCtx___hyg_2____boxed;
     }
 }
 
