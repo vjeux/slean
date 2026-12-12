@@ -86,9 +86,9 @@ All of these keep the compiler's output byte-identical (spec 001 FR3, `cargo xta
 |---|---|---|
 | Load the IR an `init!` step interprets lazily: decode a module's declarations on first lookup instead of `FileEnv::open_modules` decoding the whole import closure (spec 016 FR22). | measured: at 80124081 one interpreted startup constant cost every `lean` process 1.9 s and 1.1 GB, nearly all `open_modules` and `Decoder::name` (perf) | IR, when a startup step interprets again |
 | `ToImpure.collectUseInfo` updates its sets and maps in place | claimed: ~2% of the total | IR |
-| `inlineProjInst?` internalizes only the part of an instance a projection needs | claimed: 1.82G → 973M | IR |
-| `FunDeclInfoMap.update` with a pure lookup | claimed: 1.01G → 487M | IR |
-| `isRuntimeBuiltinType` with a hash set; specialization keys with `Core.transform` | claimed: 61M → 8M; ~0.5% | IR |
+| Specialization keys with `Core.transform` | claimed: ~0.5% | IR |
+| Calls from slean-compiler into its own ports through `lean_calls` (an exported entry and boxed results per call, ~250 sites): call `compiler_m_ports`, `basic_ports`, `infer_type::entries` and slean-data in place | measured (Dec 12, Lean.Elab.App): the simplifier's 333M (0.6%), internalize's `headBeta` 0.85% | IR, sweeping (wip/IR-lcalls1) |
+| LCNF's local context as persistent `Std.HashMap`s: every binder internalized or erased is an insert or erase there (in place since update_<field>) | measured (Dec 12, frame-pointer profile of Lean.Elab.App): `modifyLCtx` 4.4% of the instructions; `Specialize` 7.1% | compiler-ir |
 
 ## Native code generation (AOT and JIT only)
 
