@@ -8,7 +8,7 @@ use slean_term::decl::*;
 use slean_term::*;
 
 use super::value::*;
-use super::{Supports, Vk};
+use super::{Supports, TermTable, Vk};
 use crate::env::Env;
 use crate::tc::{Checker, Failure, KernelError, R, reject};
 use crate::{CheckError, CheckOptions, CheckReport};
@@ -197,18 +197,25 @@ const REF_SESSION_EXPRS: usize = 1 << 22;
 
 impl<'a> Worker<'a> {
     /// A worker for the declarations of `env` (built by [`crate::build_env`]), with its
-    /// own table of term supports.
-    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a> {
+    /// own table of term supports, reading `store`'s expressions from `terms` (made from
+    /// `store`).
+    pub fn new(store: &'a Frozen, env: &'a Env, terms: &'a TermTable) -> Worker<'a> {
         Worker {
-            vk: Vk::new(store, env),
+            vk: Vk::new(store, env, terms),
             tc: Checker::new(store, env),
         }
     }
 
-    /// A worker sharing `supports` (made for `store`) with the other workers of a check.
-    pub fn with_supports(store: &'a Frozen, env: &'a Env, supports: &'a Supports) -> Worker<'a> {
+    /// A worker sharing `supports` and `terms` (made for `store`) with the other workers of
+    /// a check.
+    pub fn with_supports(
+        store: &'a Frozen,
+        env: &'a Env,
+        supports: &'a Supports,
+        terms: &'a TermTable,
+    ) -> Worker<'a> {
         Worker {
-            vk: Vk::with_supports(store, env, supports),
+            vk: Vk::with_supports(store, env, supports, terms),
             tc: Checker::new(store, env),
         }
     }
@@ -345,6 +352,16 @@ pub fn check_nbe_with_env(
     let supports = &supports;
     let orders = super::ConstOrders::new(store);
     let orders = &orders;
+    let t_terms = std::time::Instant::now();
+    let terms = TermTable::new(store, threads);
+    let terms = &terms;
+    if std::env::var_os("SLEAN_READ_TIMES").is_some() {
+        eprintln!(
+            "nbe: term table {:.1} MB in {:.2?}",
+            terms.bytes() as f64 / 1e6,
+            t_terms.elapsed()
+        );
+    }
     let t0 = std::time::Instant::now();
     std::thread::scope(|s| {
         // The constants of every term, in one pass beside the workers (only a worker
@@ -403,7 +420,7 @@ pub fn check_nbe_with_env(
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    let mut w = Worker::with_supports(store, env, supports);
+                    let mut w = Worker::with_supports(store, env, supports, terms);
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
                     // The latest declaration (in file order) this worker checked since it last

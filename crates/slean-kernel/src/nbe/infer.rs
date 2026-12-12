@@ -4,7 +4,7 @@
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::Vk;
+use super::{TermNode, Vk};
 use super::value::*;
 use crate::tc::{R, reject};
 
@@ -65,7 +65,7 @@ impl Vk<'_> {
     pub(super) fn infer_node(
         &mut self,
         e: ExprId,
-        n: &ExprNode,
+        n: TermNode,
         env: EnvId,
         sub: Sub,
         infer_only: bool,
@@ -195,7 +195,7 @@ impl Vk<'_> {
     fn infer_miss(
         &mut self,
         e: ExprId,
-        n: &ExprNode,
+        n: TermNode,
         env: EnvId,
         sub: Sub,
         infer_only: bool,
@@ -364,7 +364,7 @@ impl Vk<'_> {
     }
 
     /// Whether `n` is `eagerReduce _ _`.
-    fn is_eager_reduce(&self, n: &ExprNode) -> bool {
+    fn is_eager_reduce(&self, n: TermNode) -> bool {
         if n.kind() != ExprKind::App {
             return false;
         }

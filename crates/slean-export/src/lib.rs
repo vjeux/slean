@@ -233,30 +233,42 @@ fn io_err(e: std::io::Error) -> String {
     format!("read error: {e}")
 }
 
-/// Reads exactly the bytes `[off, off + n)` (fewer at EOF), appending to `buf`.
-fn read_range(src: &dyn Source, buf: &mut Vec<u8>, off: u64, n: usize) -> Result<usize, String> {
-    let start = buf.len();
-    buf.resize(start + n, 0);
+/// Reads the bytes `[off, off + n)` (fewer at EOF) into `buf[at..]`, growing `buf` if it is
+/// shorter; returns the number read. A parser thread keeps one buffer for all its chunks, so
+/// only its first chunk pays for fresh pages and their zeroing: the bytes past what a chunk
+/// read are stale, and its parser reads only below its own fill mark.
+fn read_range(
+    src: &dyn Source,
+    buf: &mut Vec<u8>,
+    at: usize,
+    off: u64,
+    n: usize,
+) -> Result<usize, String> {
+    if buf.len() < at + n {
+        buf.resize(at + n, 0);
+    }
     let mut got = 0;
     while got < n {
         let r = src
-            .read_at(&mut buf[start + got..], off + got as u64)
+            .read_at(&mut buf[at + got..at + n], off + got as u64)
             .map_err(io_err)?;
         if r == 0 {
             break;
         }
         got += r;
     }
-    buf.truncate(start + got);
     Ok(got)
 }
 
+/// Parses the lines that start in `[start, end)` of the file, reading them into `buf` (the
+/// caller's buffer, reused from chunk to chunk).
 fn parse_chunk(
     src: &dyn Source,
     size: u64,
     start: u64,
     end: u64,
     placer: Option<Placer<'_>>,
+    buf: &mut Vec<u8>,
 ) -> Chunk {
     let mut chunk = Chunk {
         recs: Vec::new(),
@@ -269,17 +281,20 @@ fn parse_chunk(
         fallback: false,
     };
     let read_start = start.saturating_sub(1);
-    let mut buf = Vec::new();
     let want = (end - read_start) as usize + (1 << 16);
-    if let Err(e) = read_range(src, &mut buf, read_start, want) {
-        chunk.err = Some((0, e));
-        return chunk;
-    }
+    // `buf[..filled]` holds the file from `read_start` on.
+    let mut filled = match read_range(src, buf, 0, read_start, want) {
+        Ok(n) => n,
+        Err(e) => {
+            chunk.err = Some((0, e));
+            return chunk;
+        }
+    };
     // The first line of a chunk starts right after a newline (or at the file start).
     let mut pos = if start == 0 {
         0
     } else {
-        match memchr(b'\n', &buf, 0) {
+        match memchr(b'\n', &buf[..filled], 0) {
             Some(i) => i + 1,
             None => return chunk,
         }
@@ -289,7 +304,7 @@ fn parse_chunk(
     while pos < end_rel && (read_start + pos as u64) < size {
         // The common records parse straight from the buffer, finding their newline as
         // they end; any other line is found with a scan and parsed in full.
-        if let Some((r, nl)) = fast::fast_record(&buf[pos..], &mut chunk.ar) {
+        if let Some((r, nl)) = fast::fast_record(&buf[pos..filled], &mut chunk.ar) {
             chunk.lines += 1;
             match r {
                 Rec::Expr { id, e } if placer.is_some() => {
@@ -302,16 +317,19 @@ fn parse_chunk(
         }
         // Find the end of the line, reading more if it runs past the buffer.
         let line_end = loop {
-            if let Some(i) = memchr(b'\n', &buf, pos) {
+            if let Some(i) = memchr(b'\n', &buf[..filled], pos) {
                 break i;
             }
-            let have = read_start + buf.len() as u64;
+            let have = read_start + filled as u64;
             if have >= size {
-                break buf.len();
+                break filled;
             }
-            if let Err(e) = read_range(src, &mut buf, have, 1 << 20) {
-                chunk.err = Some((chunk.lines, e));
-                return chunk;
+            match read_range(src, buf, filled, have, 1 << 20) {
+                Ok(n) => filled += n,
+                Err(e) => {
+                    chunk.err = Some((chunk.lines, e));
+                    return chunk;
+                }
             }
         };
         let line = &buf[pos..line_end];
@@ -394,6 +412,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
             let (next, bail, store) = (&next, &bail, &store);
             let tx = tx.clone();
             s.spawn(move || {
+                let mut buf = Vec::new();
                 loop {
                     let k = next.fetch_add(1, Ordering::Relaxed);
                     if k >= n_chunks || bail.load(Ordering::Relaxed) {
@@ -406,7 +425,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
                         chunk: k as u32,
                         id_bound,
                     };
-                    let c = parse_chunk(src, size, start, end, Some(placer));
+                    let c = parse_chunk(src, size, start, end, Some(placer), &mut buf);
                     if c.fallback || c.err.is_some() {
                         bail.store(true, Ordering::Relaxed);
                     }
@@ -619,6 +638,7 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
             let tx = tx.clone();
             let (next, abort) = (&next, &abort);
             s.spawn(move || {
+                let mut buf = Vec::new();
                 loop {
                     let k = next.fetch_add(1, Ordering::Relaxed);
                     if k >= n_chunks || abort.load(Ordering::Relaxed) {
@@ -626,7 +646,7 @@ fn read_slow(src: &dyn Source, size: u64, threads: usize) -> Result<Export, Expo
                     }
                     let start = k as u64 * chunk_size;
                     let end = (start + chunk_size).min(size);
-                    let c = parse_chunk(src, size, start, end, None);
+                    let c = parse_chunk(src, size, start, end, None, &mut buf);
                     if tx.send((k, c)).is_err() {
                         break;
                     }

@@ -1,15 +1,32 @@
-//! `slean-kcheck FILE.ndjson [-j THREADS]`: `slean check` with the evaluation-based kernel and
-//! nothing else. It links none of Lean's frontend, so it also builds with profile
-//! instrumentation: `cargo xtask kbench-build --pgo` runs it on training exports to make the
-//! profile `slean` is then built with (the kernel's functions are the same code in both).
+//! `slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only]`: `slean check` with the
+//! evaluation-based kernel and nothing else. It links none of Lean's frontend, so it builds in
+//! seconds, also with profile instrumentation: `cargo xtask kbench-build --pgo` runs it on
+//! training exports to make the profile `slean` is then built with (the kernel's functions are
+//! the same code in both). Its verdicts, exit codes (0 accepted, 1 rejected, 2 declined) and
+//! global allocator are those of the plain `slean check`, so `cargo xtask kbench --checker
+//! slean=PATH/slean-kcheck` measures the kernel and the export reader as `slean check` runs them.
 
 #![forbid(unsafe_code)]
+
+use slean_term::Terms;
+
+/// The plain `slean` build's allocator (transparent huge pages on large blocks).
+#[global_allocator]
+static GLOBAL: slean_kernel::alloc::HugePageAlloc = slean_kernel::alloc::HugePageAlloc;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut file = None;
     let mut threads = 4usize;
-    let mut it = args.iter();
+    let mut stats = false;
+    let mut read_only = false;
+    let mut slowest = 0usize;
+    let mut only_names: Vec<String> = Vec::new();
+    let mut it = args.iter().peekable();
+    // `slean check`'s subcommand, so kbench can run this binary as it runs `slean`.
+    if it.peek().is_some_and(|a| *a == "check") {
+        it.next();
+    }
     while let Some(a) = it.next() {
         match a.as_str() {
             "-j" => {
@@ -18,11 +35,25 @@ fn main() {
                     .and_then(|v| v.parse().ok())
                     .unwrap_or_else(|| usage("-j needs a thread count"));
             }
+            "--stats" => stats = true,
+            "--read-only" => read_only = true,
+            "--only" => only_names.push(
+                it.next()
+                    .cloned()
+                    .unwrap_or_else(|| usage("--only needs a declaration name")),
+            ),
+            "--slowest" => {
+                slowest = it
+                    .next()
+                    .and_then(|v| v.parse().ok())
+                    .unwrap_or_else(|| usage("--slowest needs a count"));
+            }
             s if s.starts_with('-') => usage(&format!("unknown option {s}")),
             s => file = Some(s.to_string()),
         }
     }
     let file = file.unwrap_or_else(|| usage("missing input file"));
+    let t0 = std::time::Instant::now();
     let export = match slean_export::read_file(std::path::Path::new(&file), threads) {
         Ok(e) => e,
         Err(e) => {
@@ -30,24 +61,68 @@ fn main() {
             std::process::exit(1);
         }
     };
+    if stats {
+        eprintln!(
+            "read {} lines, {} declarations, {} expression ids in {:.2?}",
+            export.lines,
+            export.decls.len(),
+            export.store.expr_capacity(),
+            t0.elapsed()
+        );
+    }
+    // `--read-only`: the export reader alone (for measuring it).
+    if read_only {
+        println!("read {} declarations", export.decls.len());
+        return;
+    }
+    let t1 = std::time::Instant::now();
     let opts = slean_kernel::CheckOptions {
         threads: threads.max(1),
-        only: None,
-        slowest: 0,
+        only: (!only_names.is_empty()).then(|| {
+            only_names
+                .iter()
+                .map(|n| {
+                    slean_kernel::find_decl(&export.store, &export.decls, n)
+                        .unwrap_or_else(|| usage(&format!("no declaration named {n} in the export")))
+                })
+                .collect()
+        }),
+        slowest,
         progress: None,
         keep_going: false,
     };
     let report = slean_kernel::nbe::check_export_nbe(&export.store, &export.decls, &opts);
+    if stats {
+        eprintln!("checked in {:.2?}", t1.elapsed());
+    }
+    if !report.slowest.is_empty() {
+        eprintln!("slowest declarations:");
+        for (secs, k) in &report.slowest {
+            let name = match &export.decls[*k] {
+                slean_export::ExportDecl::Constant(c) => export.store.name_to_string(c.name()),
+                slean_export::ExportDecl::Inductive { types, .. } => types
+                    .first()
+                    .map_or_else(String::new, |t| export.store.name_to_string(t.cval.name)),
+            };
+            eprintln!("  {secs:9.3} s  #{k} {name}");
+        }
+    }
     match report.result {
         Ok(()) => println!("accepted {} declarations", export.decls.len()),
-        Err(e) => {
-            println!("rejected: {e:?}");
-            std::process::exit(1);
-        }
+        Err(e) => match e.error.failure {
+            slean_kernel::Failure::Reject => {
+                println!("rejected: declaration #{} {e}", e.decl);
+                std::process::exit(1);
+            }
+            slean_kernel::Failure::Decline => {
+                println!("declined: declaration #{} {e}", e.decl);
+                std::process::exit(2);
+            }
+        },
     }
 }
 
 fn usage(msg: &str) -> ! {
-    eprintln!("usage: slean-kcheck FILE.ndjson [-j THREADS]\n{msg}");
+    eprintln!("usage: slean-kcheck [check] FILE.ndjson [-j THREADS] [--stats] [--slowest N] [--only NAME]... [--read-only]\n{msg}");
     std::process::exit(2);
 }

@@ -4,7 +4,7 @@
 use slean_term::decl::*;
 use slean_term::*;
 
-use super::Vk;
+use super::{TermNode, Vk};
 use super::value::*;
 use crate::tc::{R, reject};
 
@@ -36,7 +36,7 @@ impl Vk<'_> {
 
     /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
     #[inline(always)]
-    pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
+    pub(super) fn eval_node(&mut self, e: ExprId, n: TermNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
             return self.env_get(env, n.raw_a());
         }
@@ -107,7 +107,7 @@ impl Vk<'_> {
         self.apply_head(fv, &vs)
     }
 
-    fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
+    fn eval_miss(&mut self, e: ExprId, n: TermNode, env: EnvId, sub: Sub) -> R<V> {
         Ok(match n.view() {
             ExprView::BVar(i) => self.env_get(env, i)?,
             ExprView::Sort(l) => {

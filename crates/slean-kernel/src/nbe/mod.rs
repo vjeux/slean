@@ -41,6 +41,7 @@ macro_rules! stat {
 mod conv;
 mod decl;
 mod derive;
+mod terms;
 mod eval;
 mod infer;
 mod value;
@@ -48,6 +49,8 @@ mod whnf;
 
 pub use self::Supports as TermSupports;
 pub use decl::{NbeOptions, Worker, check_export_nbe, check_nbe_with_env};
+pub use terms::TermTable;
+use terms::TermNode;
 
 use hashbrown::HashTable;
 use rustc_hash::FxHashMap;
@@ -372,8 +375,8 @@ fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
 /// One worker of the evaluation-based checker.
 pub(crate) struct Vk<'a> {
     base: &'a Frozen,
-    /// `base`'s expressions, read without synchronization.
-    exprs: ExprTable<'a>,
+    /// `base`'s expressions as compact nodes ([`TermTable`]), shared by the workers.
+    exprs: &'a TermTable,
     /// Levels, level lists and big numerals made by the checker.
     st: Local<'a>,
     env: &'a Env,
@@ -496,22 +499,32 @@ struct WellKnown {
 
 impl<'a> Vk<'a> {
     /// A worker with its own support table (see [`Vk::with_supports`]).
-    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a> {
-        Vk::make(base, env, SupportsRef::Own(Supports::new(base)))
+    pub fn new(base: &'a Frozen, env: &'a Env, terms: &'a TermTable) -> Vk<'a> {
+        Vk::make(base, env, SupportsRef::Own(Supports::new(base)), terms)
     }
 
     /// A worker sharing the support table of `base`'s terms with the other workers of a
     /// check.
-    pub fn with_supports(base: &'a Frozen, env: &'a Env, supports: &'a Supports) -> Vk<'a> {
-        Vk::make(base, env, SupportsRef::Shared(supports))
+    pub fn with_supports(
+        base: &'a Frozen,
+        env: &'a Env,
+        supports: &'a Supports,
+        terms: &'a TermTable,
+    ) -> Vk<'a> {
+        Vk::make(base, env, SupportsRef::Shared(supports), terms)
     }
 
-    fn make(base: &'a Frozen, env: &'a Env, supports: SupportsRef<'a>) -> Vk<'a> {
+    fn make(
+        base: &'a Frozen,
+        env: &'a Env,
+        supports: SupportsRef<'a>,
+        terms: &'a TermTable,
+    ) -> Vk<'a> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let mut vk = Vk {
             base,
-            exprs: base.expr_table(),
+            exprs: terms,
             st,
             env,
             limit: u32::MAX,
@@ -708,7 +721,7 @@ impl<'a> Vk<'a> {
     // -------------------------------------------------------------------------------------
 
     #[inline(always)]
-    fn ex(&self, e: ExprId) -> &'a ExprNode {
+    fn ex(&self, e: ExprId) -> TermNode {
         self.exprs.get(e)
     }
 

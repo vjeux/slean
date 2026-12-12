@@ -1282,6 +1282,7 @@ version = "0.0.0"
 dependencies = [
  "slean-export",
  "slean-kernel",
+ "slean-term",
 ]
 
 [[package]]
