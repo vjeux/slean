@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5522b886159b332
+//! ports.txt fingerprint: 8deb7fae39f899e3
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13360,6 +13360,18 @@ lean_obj::export! {
     port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp" = crate::vocab::mk_binding::helpers::mk_mvar_app_entry {
         fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::Expr, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: u8 as lean_types::lean::metavar_context::MetavarKind) -> lean_types::lean::expr::Expr;
         boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp___boxed;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit" = crate::vocab::mk_binding::helpers::visit_entry {
+        fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_visit(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::metavar_context::MkBindingContext, x3: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_visit___boxed;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp" = crate::vocab::mk_binding::helpers::elim_app_entry {
+        fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimApp(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: &lean_types::lean::metavar_context::MkBindingContext, x4: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_elimApp___boxed;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType" = crate::vocab::mk_binding::helpers::mk_aux_mvar_type_entry {
+        fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType(x0: lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: u8 as lean_types::lean::metavar_context::MetavarKind, x3: lean_types::lean::expr::Expr, x4: bool, x5: &lean_types::lean::metavar_context::MkBindingContext, x6: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkAuxMVarType___boxed;
     }
     global l_Lean_instBEqLocalInstance = crate::gen_constants::c_l_lean_instbeqlocalinstance;
     global l_Lean_instHashableLocalInstance = crate::gen_constants::c_l_lean_insthashablelocalinstance;
