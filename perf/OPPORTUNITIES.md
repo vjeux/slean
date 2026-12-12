@@ -126,7 +126,6 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 
 | Opportunity | Evidence | Constraint | Owner, when |
 |---|---|---|---|
-| Speculative parallel kernel checks on by default (`SLEAN_PAR_KERNEL=1`, spec 013 FR9, DEC-5) | see the landing commit of spec 013 FR9 | spec 001 FR8: the default only once Lean's tests, lean-bench and Mathlib are identical with it on, and on vjeux's word | perf-elab-kernel, now |
 | Compare nested `let`s without copying join points (`leanprover/lean4#16547`) | claimed: exponential → linear on do-blocks whose join points differ only up to reducible definitions | changes the defeq algorithm, hence the ticks and which checks time out (spec 013 FR2): a fast mode (spec 001 FR8) | kernel perf, after the port |
 
 ## Imports, builds and the architecture
