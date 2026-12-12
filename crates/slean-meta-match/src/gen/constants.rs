@@ -4,6 +4,25 @@
 
 lean_obj::import! {
     fn f_lean_internal_get_believer_trust_level(a0: lean_obj::Obj) -> u32 = "lean_internal_get_believer_trust_level";
+    fn f_lean_internal_get_hardware_concurrency(a0: lean_obj::Obj) -> u32 = "lean_internal_get_hardware_concurrency";
+    fn f_lean_internal_has_llvm_backend(a0: lean_obj::Obj) -> u8 = "lean_internal_has_llvm_backend";
+    fn f_lean_internal_is_multi_thread(a0: lean_obj::Obj) -> u8 = "lean_internal_is_multi_thread";
+}
+
+/// `_private.Lean.Shell.0.Lean.defaultNumThreads`
+pub fn c_l_private_lean_shell_0_lean_defaultnumthreads() -> u32 {
+    let x_1 = c_l_private_lean_shell_0_lean_displayhelp_closed_40();
+    match x_1 {
+        0 => 0u32,
+        1 => c_l_private_lean_shell_0_lean_defaultnumthreads_closed_0(),
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `_private.Lean.Shell.0.Lean.defaultNumThreads._closed_0`
+pub fn c_l_private_lean_shell_0_lean_defaultnumthreads_closed_0() -> u32 {
+    let x_1 = lean_obj::Obj::boxed(0);
+    f_lean_internal_get_hardware_concurrency(x_1.clone())
 }
 
 /// `_private.Lean.Shell.0.Lean.defaultTrustLevel`
@@ -22,6 +41,45 @@ pub fn c_l_private_lean_shell_0_lean_defaulttrustlevel_closed_1() -> u32 {
     let x_1 = 1u32;
     let x_2 = c_l_private_lean_shell_0_lean_defaulttrustlevel_closed_0();
     x_2.wrapping_add(x_1)
+}
+
+/// `_private.Lean.Shell.0.Lean.displayHelp._closed_40`
+pub fn c_l_private_lean_shell_0_lean_displayhelp_closed_40() -> u8 {
+    let x_1 = lean_obj::Obj::boxed(0);
+    f_lean_internal_is_multi_thread(x_1.clone())
+}
+
+/// `_private.Lean.Shell.0.Lean.featuresString`
+pub fn c_l_private_lean_shell_0_lean_featuresstring() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_shell_0_lean_featuresstring_closed_0();
+        match x_1 {
+            0 => c_l_private_lean_shell_0_lean_featuresstring_closed_1(),
+            1 => c_l_private_lean_shell_0_lean_featuresstring_closed_2(),
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Shell.0.Lean.featuresString._closed_0`
+pub fn c_l_private_lean_shell_0_lean_featuresstring_closed_0() -> u8 {
+    let x_1 = lean_obj::Obj::boxed(0);
+    f_lean_internal_has_llvm_backend(x_1.clone())
+}
+
+/// `_private.Lean.Shell.0.Lean.featuresString._closed_1`
+pub fn c_l_private_lean_shell_0_lean_featuresstring_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("[]")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Shell.0.Lean.featuresString._closed_2`
+pub fn c_l_private_lean_shell_0_lean_featuresstring_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("[LLVM]")));
+    V.get().clone()
 }
 
 /// `_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1`

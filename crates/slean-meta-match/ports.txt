@@ -452,6 +452,8 @@ _private.Lean.Meta.Constructions.CtorElim.0.Lean.initFn._@.Lean.Meta.Constructio
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 # pending (generated constants, off until their landing gate): _private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1 = gen_constants::c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1
+# pending (generated constants, off until their landing gate): _private.Lean.Shell.0.Lean.featuresString = gen_constants::c_l_private_lean_shell_0_lean_featuresstring
+# pending (generated constants, off until their landing gate): _private.Lean.Shell.0.Lean.defaultNumThreads = gen_constants::c_l_private_lean_shell_0_lean_defaultnumthreads
 # pending (generated constants, off until their landing gate): _private.Lean.Shell.0.Lean.defaultTrustLevel = gen_constants::c_l_private_lean_shell_0_lean_defaulttrustlevel
 # pending (generated constants, off until their landing gate): _private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1 = gen_constants::c_l_private_lean_shell_0_lean_shelloptions_process_liftio_redarg_boxed_const_1
 # ---- end of generated constants ----
