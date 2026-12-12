@@ -1190,6 +1190,23 @@ static inline lean_object * lean_array_swap(lean_obj_arg a, b_lean_obj_arg i, b_
 LEAN_EXPORT lean_object * lean_array_push(lean_obj_arg a, lean_obj_arg v);
 LEAN_EXPORT lean_object * lean_mk_array(lean_obj_arg n, lean_obj_arg v);
 
+/* slean: `lean_array_push`'s exclusive, spare-capacity case inline (as the runtime's out-of-line
+   function does it); the rest goes to that function. The macro after it makes the compiled code's
+   calls, and its own declarations of `lean_array_push`, refer to this function; the runtime
+   still exports `lean_array_push`, for code compiled against Lean's `lean.h` and for the IR
+   interpreter. The same holds for the other `*_fast` functions of this header. */
+static inline lean_object * lean_array_push_fast(lean_obj_arg a, lean_obj_arg v) {
+    lean_array_object * o = lean_to_array(a);
+    size_t sz = o->m_size;
+    if (LEAN_LIKELY(lean_is_exclusive(a) && sz < o->m_capacity)) {
+        o->m_data[sz] = v;
+        o->m_size = sz + 1;
+        return a;
+    }
+    return lean_array_push(a, v);
+}
+#define lean_array_push lean_array_push_fast
+
 /* Array of scalars */
 
 static inline bool lean_alloc_sarray_would_overflow(unsigned elem_size, size_t capacity) {
@@ -1300,6 +1317,19 @@ static inline uint8_t lean_byte_array_fget(b_lean_obj_arg a, b_lean_obj_arg i) {
 }
 
 LEAN_EXPORT lean_obj_res lean_byte_array_push(lean_obj_arg a, uint8_t b);
+
+/* slean: `lean_byte_array_push`'s exclusive, spare-capacity case inline (see `lean_array_push_fast`). */
+static inline lean_obj_res lean_byte_array_push_fast(lean_obj_arg a, uint8_t b) {
+    lean_sarray_object * o = lean_to_sarray(a);
+    size_t sz = o->m_size;
+    if (LEAN_LIKELY(lean_is_exclusive(a) && sz < o->m_capacity)) {
+        o->m_data[sz] = b;
+        o->m_size = sz + 1;
+        return a;
+    }
+    return lean_byte_array_push(a, b);
+}
+#define lean_byte_array_push lean_byte_array_push_fast
 
 static inline lean_object * lean_byte_array_uset(lean_obj_arg a, size_t i, uint8_t v) {
     lean_obj_res r = lean_sarray_ensure_exclusive(a);
@@ -3262,6 +3292,41 @@ LEAN_EXPORT lean_obj_res lean_st_ref_put(b_lean_obj_arg, lean_obj_arg);
 LEAN_EXPORT lean_obj_res lean_st_ref_take(b_lean_obj_arg);
 LEAN_EXPORT lean_obj_res lean_st_ref_swap(b_lean_obj_arg, lean_obj_arg);
 
+/* slean: get, take and put of a reference no other thread can see (single-threaded: a positive
+   count; persistent references, made during initialization, and multi-threaded ones take the
+   runtime's atomic paths) inline, as the runtime's out-of-line functions do them (see
+   `lean_array_push_fast`). */
+static inline lean_obj_res lean_st_ref_get_fast(b_lean_obj_arg r) {
+    if (LEAN_LIKELY(lean_is_st(r))) {
+        lean_object * v = lean_to_ref(r)->m_value;
+        lean_inc(v);
+        return v;
+    }
+    return lean_st_ref_get(r);
+}
+#define lean_st_ref_get lean_st_ref_get_fast
+
+static inline lean_obj_res lean_st_ref_take_fast(b_lean_obj_arg r) {
+    if (LEAN_LIKELY(lean_is_st(r))) {
+        lean_object * v = lean_to_ref(r)->m_value;
+        lean_to_ref(r)->m_value = NULL;
+        return v;
+    }
+    return lean_st_ref_take(r);
+}
+#define lean_st_ref_take lean_st_ref_take_fast
+
+static inline lean_obj_res lean_st_ref_put_fast(b_lean_obj_arg r, lean_obj_arg a) {
+    if (LEAN_LIKELY(lean_is_st(r))) {
+        lean_object * old = lean_to_ref(r)->m_value;
+        if (old != NULL) lean_dec(old);
+        lean_to_ref(r)->m_value = a;
+        return lean_box(0);
+    }
+    return lean_st_ref_put(r, a);
+}
+#define lean_st_ref_put lean_st_ref_put_fast
+
 /* pointer address unsafe primitive  */
 static inline size_t lean_ptr_addr(b_lean_obj_arg a) { return (size_t)a; }
 
@@ -3272,6 +3337,17 @@ static inline uint64_t lean_name_hash_ptr(b_lean_obj_arg n) {
     assert(!lean_is_scalar(n));
     return lean_ctor_get_uint64(n, sizeof(lean_object*)*2);
 }
+
+/* slean: `lean_name_eq`'s quick answers inline (see `lean_array_push_fast`): the same object,
+   `Name.anonymous` (the only scalar name) against another name, and different cached hashes; the
+   runtime compares the components of names with equal hashes. */
+static inline uint8_t lean_name_eq_fast(b_lean_obj_arg n1, b_lean_obj_arg n2) {
+    if (n1 == n2) return 1;
+    if (lean_is_scalar(n1) || lean_is_scalar(n2)) return 0;
+    if (lean_name_hash_ptr(n1) != lean_name_hash_ptr(n2)) return 0;
+    return lean_name_eq(n1, n2);
+}
+#define lean_name_eq lean_name_eq_fast
 
 static inline uint64_t lean_name_hash(b_lean_obj_arg n) {
     if (lean_is_scalar(n))
