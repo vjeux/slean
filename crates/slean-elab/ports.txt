@@ -1375,6 +1375,11 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId.throwUnknownIdWithSuggestion
 _private.Lean.Elab.App.0.Lean.Elab.Term.findDeprecatedBinderName? = app::find_deprecated_binder_name_q
 _private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint = app::mk_tuple_hint
 _private.Lean.Elab.App.0.Lean.Elab.Term.mkTupleHint._redArg._lam_0 = app::mk_tuple_hint_code_action_title
+_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_1._lam_0 = app::invalid_named_arg_title
+_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn.throwNoExpectedType.spec_0._lam_0 = app::change_to_title
+_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.throwInvalidFieldAt.spec_4._lam_0 = app::change_to_field_title
+List.forIn'.loop._at_._private.Lean.Elab.App.0.Lean.Elab.Term.findDeprecatedBinderName?.spec_3._redArg._lam_0 = app::rename_argument_title
+List.forIn'.loop._at_._private.Lean.Elab.App.0.Lean.Elab.Term.ElabAppArgs.synthesizePendingAndNormalizeFunType.spec_1._redArg._lam_0 = app::delete_argument_title
 _private.Lean.Elab.App.0.Lean.Elab.Term.resolveLValAux.throwInvalidFieldAt = app::resolve_lval_aux_throw_invalid_field_at
 _private.Lean.Elab.App.0.Lean.Elab.Term.resolveDottedIdentFn = app::resolve_dotted_ident_fn
 _private.Lean.Elab.App.0.Lean.Elab.Term.mergeFailures = app::merge_failures

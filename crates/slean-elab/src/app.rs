@@ -6467,17 +6467,62 @@ pub fn forall_telescope_reducing_at_elab_as_elim(
     )
 }
 
-/// A `toCodeActionTitle?` closure `fun s => prefix ++ s` (`s!"<prefix>{·}"`).
-fn code_action_title(prefix: &str) -> Obj {
-    Closure::from_fn_with(vec![LString::new(prefix).into_obj()], 1, |caps, args| {
-        let s = format!(
-            "{}{}",
-            LString::cast_ref(&caps[0]).as_str(),
-            LString::cast_ref(&args[0]).as_str()
-        );
-        LString::new(&s).into_obj()
-    })
-    .into_obj()
+/// `throwInvalidNamedArg`'s code-action title (its suggestions' `_lam_0`):
+/// `` s!"Change argument name `{namedArg.name}` to `{s}`" `` (`tick` is the closing `` ` ``).
+pub fn invalid_named_arg_title(named_arg: Obj, escape: u8, tick: &Obj, s: &Obj) -> Obj {
+    use lean_types::lean::elab::arg::NamedArgApi as _;
+    let name = NamedArg::from_obj(named_arg).name().clone();
+    let name = lean_calls::init::data::to_string::name::to_string(name, escape != 0);
+    let t = format!(
+        "Change argument name `{}` to `{}{}",
+        name.as_str(),
+        LString::cast_ref(s).as_str(),
+        LString::cast_ref(tick).as_str()
+    );
+    LString::new(&t).into_obj()
+}
+
+/// `throwNoExpectedType`'s code-action title (its suggestions' `_lam_0`): `s!"Change to {s}"`.
+pub fn change_to_title(s: &Obj) -> Obj {
+    LString::new(&format!("Change to {}", LString::cast_ref(s).as_str())).into_obj()
+}
+
+/// `throwInvalidFieldAt`'s code-action title (its suggestions' `_lam_0`): `s!"Change to .{s}"`.
+pub fn change_to_field_title(s: &Obj) -> Obj {
+    LString::new(&format!("Change to .{}", LString::cast_ref(s).as_str())).into_obj()
+}
+
+/// `findDeprecatedBinderName?`'s code-action title (its loop's `_lam_0`):
+/// `` s!"Rename argument `{entry.oldArg}` to `{s}`" ``.
+pub fn rename_argument_title(old_arg: Obj, escape: u8, s: &Obj) -> Obj {
+    let old =
+        lean_calls::init::data::to_string::name::to_string(Name::from_obj(old_arg), escape != 0);
+    let t = format!(
+        "Rename argument `{}` to `{}`",
+        old.as_str(),
+        LString::cast_ref(s).as_str()
+    );
+    LString::new(&t).into_obj()
+}
+
+/// `synthesizePendingAndNormalizeFunType`'s code-action title (its loop's `_lam_0`):
+/// `` s!"Delete deprecated argument `{entry.oldArg}`" ``.
+pub fn delete_argument_title(old_arg: Obj, escape: u8, _s: &Obj) -> Obj {
+    let old =
+        lean_calls::init::data::to_string::name::to_string(Name::from_obj(old_arg), escape != 0);
+    LString::new(&format!("Delete deprecated argument `{}`", old.as_str())).into_obj()
+}
+
+/// The hint suggestions' code-action titles: closures over the exported lambda symbols (their
+/// Rust ports above), which header and command snapshots can compact, unlike Rust closures.
+mod title_paps {
+    lean_obj::import! {
+        pub pap fn invalid_named_arg(named_arg: lean_obj::Obj, escape: lean_obj::Obj, tick: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__1___lam__0___boxed" / 4;
+        pub pap fn change_to() -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_resolveDottedIdentFn_throwNoExpectedType_spec__0___lam__0___boxed" / 1;
+        pub pap fn change_to_field() -> lean_obj::closure::Closure = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_resolveLValAux_throwInvalidFieldAt_spec__4___lam__0___boxed" / 1;
+        pub pap fn rename_argument(old_arg: lean_obj::Obj, escape: lean_obj::Obj) -> lean_obj::closure::Closure = "l_List_forIn_x27_loop___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_findDeprecatedBinderName_x3f_spec__3___redArg___lam__0___boxed" / 3;
+        pub pap fn delete_argument(old_arg: lean_obj::Obj, escape: lean_obj::Obj) -> lean_obj::closure::Closure = "l_List_forIn_x27_loop___at___00__private_Lean_Elab_App_0__Lean_Elab_Term_ElabAppArgs_synthesizePendingAndNormalizeFunType_spec__1___redArg___lam__0___boxed" / 3;
+    }
 }
 
 /// `` m!"`{.ofConstName n}`" ``.
@@ -6509,20 +6554,15 @@ fn invalid_named_arg_suggestions(
     span: &Syntax,
     names: &LArray<Name>,
 ) -> LArray<lean_types::lean::meta::hint::Suggestion> {
-    use lean_types::lean::elab::arg::NamedArgApi as _;
     use lean_types::lean::meta::try_this::{
         Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
     };
     let to_s = |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
-    let arg_name = to_s(named_arg.name());
-    let title = Closure::from_fn_with(vec![arg_name.into_obj()], 1, |caps, args| {
-        let s = format!(
-            "Change argument name `{}` to `{}`",
-            LString::cast_ref(&caps[0]).as_str(),
-            LString::cast_ref(&args[0]).as_str()
-        );
-        LString::new(&s).into_obj()
-    });
+    let title = title_paps::invalid_named_arg(
+        named_arg.clone().into_obj(),
+        Obj::boxed(1),
+        LString::new("`").into_obj(),
+    );
     let v: Vec<_> = names
         .iter()
         .map(|n| {
@@ -6566,7 +6606,7 @@ fn dotted_ident_suggestions(
                     LOption::none(),
                     LOption::none(),
                     LOption::some(quoted_const_name(n)),
-                    LOption::some(code_action_title("Change to ")),
+                    LOption::some(title_paps::change_to().into_obj()),
                 ),
                 LOption::none(),
                 lean_types::lean::meta::hint::DiffGranularity::Auto,
@@ -6610,7 +6650,7 @@ fn invalid_field_suggestions(
                     LOption::none(),
                     LOption::none(),
                     msg,
-                    LOption::some(code_action_title("Change to .")),
+                    LOption::some(title_paps::change_to_field().into_obj()),
                 ),
                 LOption::none(),
                 granularity,
@@ -6660,17 +6700,10 @@ fn named_args_not_applicable(
                         lean_types::init::prelude::SourceInfoView::Original { .. }
                     );
                     let hint = if original {
-                        let old = lean_calls::init::data::to_string::name::to_string(
-                            entry.old_arg().clone(),
-                            true,
+                        let title = title_paps::delete_argument(
+                            entry.old_arg().clone().into_obj(),
+                            Obj::boxed(1),
                         );
-                        let title = Closure::from_fn_with(vec![old.into_obj()], 1, |caps, _| {
-                            let s = format!(
-                                "Delete deprecated argument `{}`",
-                                LString::cast_ref(&caps[0]).as_str()
-                            );
-                            LString::new(&s).into_obj()
-                        });
                         let s = hint_suggestion(
                             Suggestion::mk(
                                 SuggestionText::string(LString::new("")),
@@ -6755,15 +6788,8 @@ fn find_deprecated_binder_name_loop(
         let hint = if original {
             let to_s =
                 |n: &Name| lean_calls::init::data::to_string::name::to_string(n.clone(), true);
-            let old = to_s(entry.old_arg());
-            let title = Closure::from_fn_with(vec![old.into_obj()], 1, |caps, args| {
-                let s = format!(
-                    "Rename argument `{}` to `{}`",
-                    LString::cast_ref(&caps[0]).as_str(),
-                    LString::cast_ref(&args[0]).as_str()
-                );
-                LString::new(&s).into_obj()
-            });
+            let title =
+                title_paps::rename_argument(entry.old_arg().clone().into_obj(), Obj::boxed(1));
             let s = hint_suggestion(
                 Suggestion::mk(
                     SuggestionText::string(to_s(&new_arg)),
