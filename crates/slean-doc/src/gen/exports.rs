@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6789fc4df6d3f474
+//! ports.txt fingerprint: c26ae0d2790c586e
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -165,6 +165,30 @@ lean_obj::export! {
         boxed l_Lean_Doc_instReprDeferredCheckSite_repr___boxed;
     }
     global l_Lean_Doc_instReprDeferredCheckSite = crate::derived::lean_doc_inst_repr_deferred_check_site;
+    port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::init_fn_deferred_check_ext {
+        fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_obj::LArray<lean_types::lean::doc_string::deferred_check::DeferredCheck>>;
+        boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_0._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::deferred_check_ext_lam_0 {
+        fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_1._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::deferred_check_ext_lam_1 {
+        fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_2._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::deferred_check_ext_lam_2 {
+        fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_3._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::deferred_check_ext_lam_3 {
+        fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__3_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__3_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._lam_4._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::deferred_check_ext_lam_4 {
+        fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {

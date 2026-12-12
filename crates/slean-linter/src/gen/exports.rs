@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ea5e9a862bdeca3
+//! ports.txt fingerprint: 20e2ce6578b75d3b
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -1380,6 +1380,10 @@ lean_obj::export! {
     port "_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSimpArgs.2198311501._hygCtx._hyg.2" = crate::linter_init::init_fn_add_unused_simp_args {
         fn l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedSimpArgs_2198311501____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedSimpArgs_2198311501____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.warnUnused" = crate::unused_simp_args::warn_unused {
+        fn l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_warnUnused(x0: lean_types::init::prelude::Syntax, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Linter_UnusedSimpArgs_0__Lean_Linter_warnUnused___boxed;
     }
 }
 

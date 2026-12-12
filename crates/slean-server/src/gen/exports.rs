@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1f07be2a59c7edff
+//! ports.txt fingerprint: be8b49f12c690cc1
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -78,6 +78,10 @@ lean_obj::export! {
     port "Lean.IR.emitLLVM" = crate::compiler::ir::emit_llvm::emit_llvm {
         fn lean_ir_emit_llvm(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_obj::LString, x3: void) -> eio ();
         boxed l_Lean_IR_emitLLVM___boxed;
+    }
+    port "Lean.IR.EmitLLVM.instToStringRefcountKind._lam_0" = crate::options_startup::inst_to_string_refcount_kind_lam_0 {
+        fn l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0___boxed;
     }
     global l_Lean_IR_EmitLLVM_instToStringRefcountKind = crate::gen_constants::c_l_lean_ir_emitllvm_insttostringrefcountkind;
 }

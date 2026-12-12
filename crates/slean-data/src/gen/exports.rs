@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2f277a456b3cf7ad
+//! ports.txt fingerprint: f43f423583615f5d
 
 lean_obj::export! {
     module lean = "Lean";
@@ -6442,6 +6442,9 @@ lean_obj::export! {
     }
     global l_Lean_rootNamespace = crate::data::open_decl::root_namespace;
     global l_Lean_OpenDecl_instInhabited = crate::data::open_decl::inst_inhabited;
+    port "Lean.OpenDecl.instToString._lam_0" = crate::inst_lambdas::open_decl_inst_to_string_lam_0 {
+        fn l_Lean_OpenDecl_instToString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
     global l_Lean_OpenDecl_instToString = crate::gen_constants::c_l_lean_opendecl_insttostring;
 }
 
@@ -9657,6 +9660,18 @@ lean_obj::export! {
     port "Lean.FVarIdSet.ofArray" = crate::vocab::expr_odb::fvar_id_set_of_array {
         fn l_Lean_FVarIdSet_ofArray(x0: &lean_obj::LArray<lean_types::lean::expr::FVarId>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::lean::expr::FVarId>;
         boxed l_Lean_FVarIdSet_ofArray___boxed;
+    }
+    port "Lean.instCoeExprExprStructEq._lam_0" = crate::inst_lambdas::inst_coe_expr_expr_struct_eq_lam_0 {
+        fn l_Lean_instCoeExprExprStructEq___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instCoeExprExprStructEq___lam__0___boxed;
+    }
+    port "Lean.instReprData_1._lam_0" = crate::inst_lambdas::inst_repr_data_1_lam_0 {
+        fn l_Lean_instReprData__1___lam__0(x0: u64, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instReprData__1___lam__0___boxed;
+    }
+    port "_private.Lean.Expr.0.Lean.Expr.updateLet!Impl" = crate::vocab::expr_odb::update_let_bang_impl {
+        fn l___private_Lean_Expr_0__Lean_Expr_updateLet_x21Impl(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: bool) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_Expr_0__Lean_Expr_updateLet_x21Impl___boxed;
     }
     global l_Lean_Expr_instHashable = crate::gen_constants::c_l_lean_expr_insthashable;
     global l_Lean_instCoeExprExprStructEq = crate::gen_constants::c_l_lean_instcoeexprexprstructeq;
