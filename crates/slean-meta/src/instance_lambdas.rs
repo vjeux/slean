@@ -8,6 +8,7 @@
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
 use lean_types::ProdApi as _;
+use lean_types::OptionApi as _;
 
 /// `getMCtx := return (← get).mctx` at a `StateM` whose state holds the context in field
 /// `idx`: `(s.mctx, s)`, the state given twice (borrowed, then owned) as the compiled code does.
@@ -126,4 +127,59 @@ pub fn recursor_info_to_string(
     s.push_str(&list(produce_inst, 7));
     s.push_str("\n}");
     lean_obj::LString::new(&s).into_obj()
+}
+
+type StRef<T> = lean_types::init::system::st::Ref<Obj, T>;
+type CaState = lean_types::lean::meta::expr_def_eq::State;
+type CaCtx = lean_types::lean::meta::expr_def_eq::Context;
+
+/// The `ST.Ref` of `CheckAssignmentM`'s state. The state is a one-field structure, so the ref
+/// holds the cache, an `Std.HashMap Expr Expr` at `Expr`'s hash and `Expr.eqv`.
+fn ca_cache_ref(st: &StRef<CaState>) -> lean_obj::monad::LeanRef<Obj> {
+    lean_obj::monad::LeanRef::new(st.as_obj().clone()).expect("an ST.Ref")
+}
+
+/// `instMonadCacheExprCheckAssignmentM`'s `findCached?` (ExprDefEq.lean:991): `(← get).cache.get?
+/// e`, under the reader context and the state reference of `CheckAssignmentM`.
+#[allow(clippy::too_many_arguments)]
+pub fn check_assignment_find_cached(
+    e: &lean_types::lean::expr::Expr,
+    _ctx: &CaCtx,
+    st: &StRef<CaState>,
+    _meta_ctx: &lean_types::lean::meta::basic::Context,
+    _meta_st: &StRef<lean_types::lean::meta::basic::State>,
+    _core_ctx: &lean_types::lean::core_m::Context,
+    _core_st: &StRef<lean_types::lean::core_m::State>,
+) -> Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception>
+{
+    use lean_containers::HashMapExt as _;
+    let cache: lean_types::lean_std::data::hash_map::basic::HashMap<
+        lean_types::lean::expr::Expr,
+        lean_types::lean::expr::Expr,
+    > = Value::from_obj(ca_cache_ref(st).get());
+    Ok(lean_types::Option::from_option(cache.get(e).cloned()))
+}
+
+/// `instMonadCacheExprCheckAssignmentM`'s `cache` (ExprDefEq.lean:994): `modify fun s => { s with
+/// cache := s.cache.insert e r }`, the map taken out of the reference while it is updated.
+#[allow(clippy::too_many_arguments)]
+pub fn check_assignment_cache(
+    e: lean_types::lean::expr::Expr,
+    r: lean_types::lean::expr::Expr,
+    _ctx: &CaCtx,
+    st: &StRef<CaState>,
+    _meta_ctx: &lean_types::lean::meta::basic::Context,
+    _meta_st: &StRef<lean_types::lean::meta::basic::State>,
+    _core_ctx: &lean_types::lean::core_m::Context,
+    _core_st: &StRef<lean_types::lean::core_m::State>,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_containers::HashMapExt as _;
+    ca_cache_ref(st).modify(|m| {
+        let cache: lean_types::lean_std::data::hash_map::basic::HashMap<
+            lean_types::lean::expr::Expr,
+            lean_types::lean::expr::Expr,
+        > = Value::from_obj(m);
+        cache.insert(e, r).into_obj()
+    });
+    Ok(())
 }
