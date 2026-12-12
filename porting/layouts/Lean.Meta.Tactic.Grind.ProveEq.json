@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Tactic.Grind.ProveEq", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Tactic.Grind.ProveEq":4},"ctor":"_private.Lean.Meta.Tactic.Grind.ProveEq.0.Lean.Meta.Grind.AbstractM.State.mk","field_reads":{"cache":{"Lean.Meta.Tactic.Grind.ProveEq":3},"lhss":{"Lean.Meta.Tactic.Grind.ProveEq":3},"rhss":{"Lean.Meta.Tactic.Grind.ProveEq":3},"varTypes":{"Lean.Meta.Tactic.Grind.ProveEq":3}},"fields":["cache","varTypes","lhss","rhss"],"matched_by":{"Lean.Meta.Tactic.Grind.ProveEq":4}}],"type":"_private.Lean.Meta.Tactic.Grind.ProveEq.0.Lean.Meta.Grind.AbstractM.State"}
+]}

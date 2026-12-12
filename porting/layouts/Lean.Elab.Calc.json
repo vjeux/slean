@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Calc", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Calc":5},"ctor":"Lean.Elab.Term.CalcStepView.mk","field_reads":{"proof":{"Lean.Elab.Calc":1,"Mathlib.Tactic.Widget.Calc":1},"ref":{"Mathlib.Tactic.Widget.Calc":1},"term":{"Lean.Elab.Calc":7}},"fields":["ref","term","proof"],"matched_by":{"Lean.Elab.Calc":7,"Mathlib.Tactic.Widget.Calc":1}}],"type":"Lean.Elab.Term.CalcStepView"}
+]}

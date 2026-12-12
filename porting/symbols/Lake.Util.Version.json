@@ -1,0 +1,16 @@
+{"module": "Lake.Util.Version", "symbols": [
+{"boxed":null,"by_library":{"ImportGraph":2,"Lake":6},"decl":"Lake.Util.Version","form":"init","modules":8,"references":8,"symbol":"initialize_Lake_Util_Version"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.StdVer.parse","form":"call","modules":1,"references":1,"symbol":"l_Lake_StdVer_parse"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.StdVer.toString","form":"call","modules":1,"references":1,"symbol":"l_Lake_StdVer_toString"},
+{"boxed":"l_Lake_ToolchainVer_ofFile_x3f___boxed","by_library":{"ImportGraph":1},"decl":"Lake.ToolchainVer.ofFile?","form":"call","modules":1,"references":1,"symbol":"l_Lake_ToolchainVer_ofFile_x3f"},
+{"boxed":null,"by_library":{"ImportGraph":3},"decl":"Lake.ToolchainVer.ofString","form":"call","modules":2,"references":3,"symbol":"l_Lake_ToolchainVer_ofString"},
+{"boxed":null,"by_library":{"ImportGraph":1},"decl":"Lake.ToolchainVer.release._override","form":"call","modules":1,"references":1,"symbol":"l_Lake_ToolchainVer_release___override"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.VerRange.parse","form":"call","modules":1,"references":1,"symbol":"l_Lake_VerRange_parse"},
+{"boxed":"l_Lake_instDecidableEqStdVer_decEq___boxed","by_library":{"Lake":1},"decl":"Lake.instDecidableEqStdVer.decEq","form":"call","modules":1,"references":1,"symbol":"l_Lake_instDecidableEqStdVer_decEq"},
+{"boxed":"l_Lake_instDecidableEqToolchainVer_decEq___boxed","by_library":{"ImportGraph":1},"decl":"Lake.instDecidableEqToolchainVer.decEq","form":"call","modules":1,"references":1,"symbol":"l_Lake_instDecidableEqToolchainVer_decEq"},
+{"boxed":null,"by_library":{"ImportGraph":1},"decl":"Lake.instInhabitedStdVer.default","form":"global","modules":1,"references":1,"symbol":"l_Lake_instInhabitedStdVer_default"},
+{"boxed":"l_Lake_instReprToolchainVer_repr___boxed","by_library":{"ImportGraph":1},"decl":"Lake.instReprToolchainVer.repr","form":"call","modules":1,"references":1,"symbol":"l_Lake_instReprToolchainVer_repr"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instReprVerRange.repr._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_instReprVerRange_repr___redArg"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.normalizeToolchain","form":"call","modules":1,"references":1,"symbol":"l_Lake_normalizeToolchain"},
+{"boxed":null,"by_library":{"ImportGraph":1},"decl":"Lake.toolchainFileName","form":"global","modules":1,"references":1,"symbol":"l_Lake_toolchainFileName"}
+]}

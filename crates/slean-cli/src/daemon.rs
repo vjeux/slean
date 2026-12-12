@@ -1,0 +1,489 @@
+//! `slean daemon`: the warm Lean frontend behind slean-build's resident daemon (INCREMENTAL.md 12,
+//! spec 030 FR11-FR17; the socket, routing and cache are slean-build's `daemon` module).
+//!
+//! The process starts as the `lean` executable does (Lean's runtime and modules initialized, the
+//! search path from `LEAN_PATH`, initializers enabled, the task manager), then serves checks: each
+//! runs `runFrontend`'s steps (slean-elab's `frontend::run_frontend`) with the previous snapshot of
+//! the same file as `old?`, as the language server's file worker does on an edit, so Lean's
+//! language processor reuses the header (the imported environment) and every command before the
+//! first change; a new file with the same imports starts from another file's snapshot cut to its
+//! header (`--incr-header-save` then `--incr-load`, in memory). Snapshots keep full command data
+//! (`internal.cmdlineSnapshots` off, as with `--incr-save`), which reuse needs.
+
+use lean_containers::TreeMapExt;
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Nat, Obj, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::Name;
+use lean_types::init::system::file_path::FilePath;
+use lean_types::lean::data::options::Options;
+use lean_types::lean::language::lean::types::HeaderParsedSnapshot;
+use lean_types::prelude::*;
+use serde_json::{Value as Json, json};
+use slean_build::daemon::cache::{Cache, FileKey, HeaderKey, Start};
+use slean_build::daemon::server::{self, CheckRequest, CheckResult, Engine, ServeConfig};
+use std::path::PathBuf;
+use std::sync::OnceLock;
+use std::time::Instant;
+
+const USAGE: &str = "usage: slean daemon [--socket <path>] [--idle <seconds>] [--detach]
+       slean daemon --status | --stop | --socket-path
+
+Serves `slean <file>.lean` checks from a warm process: imported environments and each file's
+command snapshots stay in memory, so an edit re-elaborates only from the first changed command.
+Clients use it with SLEAN_DAEMON=1 (or `slean --daemon <file>.lean`) and start it on demand; one
+daemon serves one slean binary and environment. It exits after SLEAN_DAEMON_IDLE seconds without
+a request (default 900).
+
+  --status       print the state of the daemon serving this environment
+  --stop         stop it
+  --socket-path  print its socket";
+
+static CONFIG: OnceLock<ServeConfig> = OnceLock::new();
+
+/// `slean daemon <args>`; returns the exit code.
+pub fn main(args: &[String]) -> i32 {
+    let mut socket = None;
+    let mut idle = ServeConfig::idle_from_env();
+    let mut detach = false;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return 0;
+            }
+            "--socket" => match it.next() {
+                Some(s) => socket = Some(PathBuf::from(s)),
+                None => return usage("--socket needs a path"),
+            },
+            "--idle" => match it.next().and_then(|s| s.parse::<u64>().ok()) {
+                Some(s) => idle = std::time::Duration::from_secs(s.max(1)),
+                None => return usage("--idle needs a number of seconds"),
+            },
+            "--detach" => detach = true,
+            "--status" | "--stop" | "--socket-path" => return control(a),
+            s => return usage(&format!("unknown argument {s}")),
+        }
+    }
+    let socket = match socket {
+        Some(s) => s,
+        None => match slean_build::daemon::client::ClientContext::from_process()
+            .and_then(|c| c.socket())
+        {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("slean daemon: {e}");
+                return 1;
+            }
+        },
+    };
+    let _ = CONFIG.set(ServeConfig {
+        socket,
+        idle,
+        detach,
+    });
+    link_ports();
+    // Native code of the packages, as the frontend loads it (spec 015 FR4).
+    slean_build::aot::load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
+    lean_obj::lean_main::run_lean_main_with_args(cargs, init, serve_main)
+}
+
+fn usage(msg: &str) -> i32 {
+    eprintln!("slean daemon: {msg}\n\n{USAGE}");
+    2
+}
+
+/// `--status`, `--stop`, `--socket-path` for the daemon of this binary and environment.
+fn control(what: &str) -> i32 {
+    let socket =
+        match slean_build::daemon::client::ClientContext::from_process().and_then(|c| c.socket()) {
+            Ok(s) => s,
+            Err(e) => {
+                eprintln!("slean daemon: {e}");
+                return 1;
+            }
+        };
+    if what == "--socket-path" {
+        println!("{}", socket.display());
+        return 0;
+    }
+    let req = if what == "--stop" {
+        slean_build::daemon::protocol::Request::Stop
+    } else {
+        slean_build::daemon::protocol::Request::Status
+    };
+    match slean_build::daemon::client::control(&socket, req) {
+        Ok(v) => {
+            println!("{}", serde_json::to_string_pretty(&v).unwrap_or_default());
+            0
+        }
+        Err(e) => {
+            eprintln!("slean daemon: no daemon at {} ({e})", socket.display());
+            1
+        }
+    }
+}
+
+/// The ports' entry points, as `slean_frontend::lean_main_with` references them: each registers
+/// its crate's Rust-to-Rust slots (spec 016 FR26) and keeps its code in the link.
+fn link_ports() {
+    std::hint::black_box(slean_frontend::interpreter_entry_points());
+    std::hint::black_box(slean_frontend::compacted_region_entry_points());
+    std::hint::black_box(slean_olean_abi::lean::entry_points());
+    std::hint::black_box(slean_frontend::import_image_entry_points());
+    std::hint::black_box(slean_frontend::meta_entry_points());
+    std::hint::black_box(slean_frontend::kernel_entry_points());
+    std::hint::black_box(slean_frontend::legacy_entry_points());
+    std::hint::black_box(slean_frontend::do_entry_points());
+    std::hint::black_box(slean_frontend::parser_entry_points());
+    std::hint::black_box(slean_frontend::tactic_entry_points());
+    std::hint::black_box(slean_frontend::meta_match_entry_points());
+    std::hint::black_box(slean_frontend::simp_entry_points());
+    std::hint::black_box(slean_frontend::compiler_entry_points());
+    std::hint::black_box(slean_frontend::server_entry_points());
+    std::hint::black_box(slean_frontend::elab_decl_entry_points());
+}
+
+/// What `lean_main` does before option processing (src/util/shell.cpp): Lean's runtime and the
+/// `Init`, `Std` and `Lean` packages (`lean::initializer`), the search path under
+/// `IO.initializing`, initializers enabled. `run_lean_main_with_args` then marks the end of
+/// initialization and starts the task manager.
+fn init(_builtin: u8) -> Obj {
+    lean_obj::lean_main::lean_initialize(false);
+    if let Err(e) = lean_calls::lean::util::path::init_search_path_internal() {
+        return lean_obj::closure::est_out(Err(e.into_obj()));
+    }
+    lean_calls::lean::importing_flag::enable_initializers_execution();
+    lean_obj::closure::est_out(Ok(Obj::boxed(0)))
+}
+
+fn serve_main(_args: Obj) -> Result<Obj, Obj> {
+    let cfg = CONFIG.get().expect("set before Lean starts");
+    let mut engine = LeanEngine {
+        cache: Cache::new(Cache::<HeaderParsedSnapshot>::capacity_from_env()),
+        to_free: Vec::new(),
+        reported: Vec::new(),
+        checks: 0,
+    };
+    let code = server::serve(cfg, &mut engine);
+    Ok(Obj::boxed(code as usize))
+}
+
+lean_obj::import! {
+    /// `Lean.Internal.getOptionOverrides` (`lean_internal_get_option_overrides`, the stage's
+    /// option overrides `shellMain` merges into the command line's).
+    fn get_option_overrides(x0: Obj) -> Options = "lean_internal_get_option_overrides";
+}
+
+struct LeanEngine {
+    cache: Cache<HeaderParsedSnapshot>,
+    /// Snapshots replaced or dropped by the last check, freed after its reply.
+    to_free: Vec<HeaderParsedSnapshot>,
+    /// The imported module regions whose files the server has (kept alive, so that a
+    /// pointer comparison identifies them).
+    reported: Vec<LArray<lean_types::lean::compacted_region::CompactedRegion>>,
+    checks: u64,
+}
+
+/// Runs a compiled `IO` action (its closure applied to the world), as `shell::run_io` does.
+fn run_io(act: &Obj) -> Result<Obj, Obj> {
+    lean_obj::closure::decode_est_out(Closure::cast_ref(act).apply1(Obj::boxed(0)))
+}
+
+impl Engine for LeanEngine {
+    fn check(&mut self, req: &CheckRequest) -> CheckResult {
+        self.checks += 1;
+        let started = Instant::now();
+        // Each import (`withImporting`) clears the flag, which a cold process sets once at start
+        // (`lean_main`); `runFrontend` restores it the same way after loading a snapshot.
+        lean_calls::lean::importing_flag::enable_initializers_execution();
+        // `lean_main`'s option processing, through the shell's own `process`.
+        let mut sopts = slean_meta_match::shell::mk_shell_options(Obj::boxed(0));
+        for o in &req.args.opts {
+            let arg = match &o.arg {
+                Some(a) => LOption::some(LString::new(a)),
+                None => LOption::none(),
+            };
+            sopts = match slean_meta_match::shell::process(sopts, o.opt, arg) {
+                Ok(s) => s,
+                Err(_) => return CheckResult::Unsupported(format!("option -{}", o.opt)),
+            };
+        }
+        // `shellMain`: the stage's overrides win.
+        let keep_second = Closure::from_fn_with(Vec::new(), 3, |_, args| args[2].clone());
+        let lean_opts = lean_calls::lean::data::options::merge_by(
+            keep_second.into_obj(),
+            sopts.lean_opts().clone(),
+            get_option_overrides(Obj::boxed(0)),
+        );
+        let file_name = req.args.file.clone();
+        // The shell reads the file and decodes it lossily; files that are not UTF-8, and errors
+        // (with the shell's own message), go cold.
+        let Ok(bytes) = std::fs::read(&file_name) else {
+            return CheckResult::Unsupported(format!("reading {file_name}"));
+        };
+        let Ok(text) = String::from_utf8(bytes) else {
+            return CheckResult::Unsupported(format!("{file_name} is not UTF-8"));
+        };
+        // `shellMain`'s quick and dirty `#lang` support.
+        let contents = match text.strip_prefix("#lang") {
+            Some(rest) => {
+                let end_line_pos = rest.find('\n').unwrap_or(rest.len());
+                let lang_id = rest[..end_line_pos]
+                    .trim_matches(|c: char| c == ' ' || c == '\t' || c == '\r' || c == '\n');
+                if lang_id != "lean4" {
+                    return CheckResult::Unsupported(format!("#lang {lang_id}"));
+                }
+                rest[end_line_pos..].to_string()
+            }
+            None => text,
+        };
+        let main_module_name = match lean_calls::lean::util::path::module_name_of_file_name(
+            FilePath::mk(LString::new(&file_name)),
+            sopts.root_dir_q().clone(),
+        ) {
+            Ok(n) => n,
+            // Without `-o` or `-c` (never served), the shell names the module `_stdin`.
+            Err(_) => Name::str(Name::anonymous(), LString::new("_stdin")),
+        };
+        // `runFrontend`'s defaults, with the full snapshots that reuse needs.
+        let bool_value = || {
+            lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+                .get()
+                .clone()
+        };
+        let opts = lean_calls::lean::data::options::set_if_not_set(
+            bool_value(),
+            lean_opts,
+            lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get().clone(),
+            lean_types::Boxed::new(false),
+        );
+        let opts = lean_calls::lean::data::options::set_if_not_set(
+            bool_value(),
+            opts,
+            lean_calls::lean::core_m::R_ASYNC.get().clone(),
+            lean_types::Boxed::new(true),
+        );
+        // What the snapshot depends on besides the text: every option but the reporting ones.
+        let options_key: String = req
+            .args
+            .opts
+            .iter()
+            .filter(|o| !matches!(o.opt, 'J' | 'E'))
+            .map(|o| format!("-{}{}\0", o.opt, o.arg.as_deref().unwrap_or("")))
+            .collect();
+        let canonical =
+            std::fs::canonicalize(&file_name).unwrap_or_else(|_| req.cwd.join(&file_name));
+        let module = lean_calls::init::meta::defs::to_string(main_module_name.clone(), false)
+            .as_str()
+            .to_string();
+        let file_key = FileKey {
+            file: canonical,
+            module,
+            options: options_key.clone(),
+        };
+        let header_key = HeaderKey::of(&contents, &options_key);
+        let (old_q, origin) = match self.cache.start(&file_key, header_key.as_ref()) {
+            Start::Same(e) => {
+                let old = e.value.clone();
+                self.to_free.push(e.value);
+                if has_parse_messages(&old) {
+                    // Only the imports are reused (see `has_parse_messages`).
+                    let cut = slean_elab::language::lean::main::truncate_to_header(old);
+                    (LOption::some(cut), "file-header")
+                } else {
+                    (LOption::some(old), "file")
+                }
+            }
+            Start::Header(e) => {
+                let cut = slean_elab::language::lean::main::truncate_to_header(e.value.clone());
+                let snap = slean_elab::frontend::set_main_module(cut, main_module_name.clone());
+                (LOption::some(snap), "header")
+            }
+            Start::Fresh => (LOption::none(), "fresh"),
+        };
+        // `runFrontend`, from `old?`.
+        let end_pos = lean_types::init::prelude::PosRaw::mk(Nat::small(contents.len()));
+        let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+            LString::new(&contents),
+            LString::new(&file_name),
+            true,
+            end_pos,
+        );
+        let ctx = lean_types::lean::language::basic::ProcessingContext::mk(input_ctx);
+        let setup = Closure::from_fn_with(
+            vec![
+                Obj::boxed(sopts.trust_level() as usize),
+                opts.clone().into_obj(),
+                main_module_name.clone().into_obj(),
+            ],
+            3,
+            |caps, args| {
+                let stx = lean_types::init::prelude::TSyntax::cast_ref(&args[0]);
+                lean_obj::closure::est_out(Ok(setup_imports(caps, stx)))
+            },
+        );
+        let snap = slean_elab::language::lean::main::process(setup.into_obj(), old_q, &ctx);
+        let snaps = slean_elab::language::basic::to_snapshot_tree(
+            Value::from_obj(
+                slean_elab::language::lean::types::inst_to_snapshot_tree_header_parsed_snapshot(),
+            ),
+            snap.clone().into_obj(),
+        );
+        let severity_overrides = sopts.error_on_kinds().iter().fold(
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty(),
+            // `MessageSeverity.error`
+            |m, k| m.insert(lean_containers::name::quick_cmp, k.clone(), Obj::boxed(2)),
+        );
+        let has_errors = match lean_calls::lean::language::basic::run_and_report(
+            snaps,
+            &opts,
+            sopts.json_output(),
+            severity_overrides.as_obj(),
+        ) {
+            Ok(b) => b,
+            Err(e) => {
+                // As `lean_main` reports an uncaught `IO` error.
+                let msg = lean_calls::init::system::io_error::to_string(e);
+                eprintln!("uncaught exception: {}", msg.as_str());
+                return CheckResult::Exit {
+                    code: 1,
+                    stats: json!({"start": origin, "error": "report"}),
+                    read: Vec::new(),
+                };
+            }
+        };
+        let final_state =
+            slean_elab::language::lean::main::wait_for_final_cmd_state_q(snap.clone());
+        let code = if has_errors || final_state.get().is_none() {
+            1
+        } else {
+            0
+        };
+        let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
+        // Keep the snapshot when its header was processed (a failed header is processed again:
+        // its imports may be built by then). The server stamps the module files its imports read
+        // (spec 030 FR15); an import set already reported (the same regions, when Lean reused the
+        // header) is not listed again.
+        let mut read = Vec::new();
+        let mut kept = false;
+        if let Some(state) = final_state.get() {
+            let regions = lean_calls::lean::environment::header(state.env())
+                .regions()
+                .clone();
+            if !self
+                .reported
+                .iter()
+                .any(|r| r.as_obj().ptr_eq(regions.as_obj()))
+            {
+                read = regions
+                    .iter()
+                    .map(|r| PathBuf::from(r.file_path().to_string().as_str()))
+                    .collect();
+                self.reported.push(regions);
+            }
+            let dropped = self.cache.insert(file_key, header_key, snap);
+            self.to_free.extend(dropped);
+            kept = true;
+        }
+        let module_files = read.len();
+        CheckResult::Exit {
+            code,
+            stats: json!({
+                "start": origin,
+                "elab_ms": elab_ms,
+                "kept": kept,
+                "new_module_files": module_files,
+                "regions_ms": started.elapsed().as_secs_f64() * 1000.0 - elab_ms,
+            }),
+            read,
+        }
+    }
+
+    fn flush_output(&mut self) {
+        for stream in [
+            lean_calls::init::system::io::get_stdout(),
+            lean_calls::init::system::io::get_stderr(),
+        ] {
+            use lean_types::init::system::io::StreamApi;
+            let _ = run_io(stream.flush());
+        }
+    }
+
+    fn after_reply(&mut self) {
+        self.to_free.clear();
+    }
+
+    /// Lean marks an imported environment persistent (it is never freed), so every import a
+    /// process makes stays: past `SLEAN_DAEMON_IMPORTS` imports (default 3), a new process
+    /// serves the next check (spec 030 FR17).
+    fn should_exit(&self) -> Option<String> {
+        let max = std::env::var("SLEAN_DAEMON_IMPORTS")
+            .ok()
+            .and_then(|v| v.parse::<usize>().ok())
+            .unwrap_or(3);
+        (self.reported.len() > max).then(|| format!("{} imports", self.reported.len()))
+    }
+
+    fn status(&self) -> Json {
+        json!({
+            "checks": self.checks,
+            "snapshots": self.cache.summary().into_iter().map(|(f, m)| {
+                json!({"file": f, "module": m})
+            }).collect::<Vec<_>>(),
+        })
+    }
+}
+
+/// `runFrontend`'s `setup` without a module setup file: the header's own imports.
+fn setup_imports(caps: &[Obj], stx: &lean_types::init::prelude::TSyntax) -> Obj {
+    use lean_types::lean::language::lean::SetupImportsResult;
+    use lean_types::lean::language::lean::types::HeaderProcessedSnapshot;
+    let trust_level = caps[0].unbox().unwrap_or(0) as u32;
+    let opts = Options::cast_ref(&caps[1]).clone();
+    let main_module_name = Name::cast_ref(&caps[2]).clone();
+    let result = SetupImportsResult::mk(
+        main_module_name,
+        LOption::none(),
+        lean_calls::lean::elab::import::is_module(stx),
+        lean_calls::lean::elab::import::imports(stx.clone(), true),
+        opts,
+        trust_level,
+        lean_calls::lean::data::name_map::basic::mk_name_map(),
+        LArray::new(),
+    );
+    lean_types::init::prelude::Except::<HeaderProcessedSnapshot, SetupImportsResult>::ok(result)
+        .into_obj()
+}
+
+/// Whether a command of `snap` logged messages while it was parsed (an unterminated comment, a
+/// parse error). Lean's language processor reuses a command whose new syntax equals the old one
+/// (`Syntax.eqWithInfo`), and a command that failed to parse can have the same syntax after an
+/// edit inside it while its parse error moved: the old message, with its old position, would be
+/// kept (stock Lean v4.36.0 does the same with `--incr-save`/`--incr-load`). Such a file is
+/// processed again from its header (spec 030 FR12).
+fn has_parse_messages(snap: &HeaderParsedSnapshot) -> bool {
+    use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
+    use lean_types::lean::language::lean::types::{
+        CommandParsedSnapshot, CommandParsedSnapshotApi,
+    };
+    use lean_types::lean::message::MessageLogApi;
+    let check = Closure::from_fn_with(Vec::new(), 2, |_, args| {
+        let seen = args[0].unbox() == Some(1);
+        let cmd = CommandParsedSnapshot::cast_ref(&args[1]);
+        let log = cmd.to_snapshot().diagnostics().msg_log();
+        let logged = log.reported().view().size != &Nat::small(0)
+            || log.unreported().view().size != &Nat::small(0);
+        Obj::boxed(usize::from(seen || logged))
+    });
+    slean_elab::language::lean::main::fold_cmd_snaps_q(
+        snap.clone(),
+        Obj::boxed(0),
+        check.into_obj(),
+    )
+    .get()
+    .is_some_and(|r| r.unbox() == Some(1))
+}

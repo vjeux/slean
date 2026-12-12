@@ -1,0 +1,5 @@
+{"module": "Lean.Data.LBool", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.LBool","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_LBool"},
+{"boxed":"l_Lean_Bool_toLBool___boxed","by_library":{"Lean":37},"decl":"Lean.Bool.toLBool","form":"call","modules":7,"references":37,"symbol":"l_Lean_Bool_toLBool"},
+{"boxed":"l_Lean_instBEqLBool_beq___boxed","by_library":{"Lean":11},"decl":"Lean.instBEqLBool.beq","form":"call","modules":7,"references":11,"symbol":"l_Lean_instBEqLBool_beq"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.PrettyPrinter.Delaborator.Metavariable", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.Metavariable","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_PrettyPrinter_Delaborator_Metavariable"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_checkDelayedMVarAssignment___boxed","by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.checkDelayedMVarAssignment","form":"call","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_checkDelayedMVarAssignment"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_delabMVarAux___boxed","by_library":{"Lean":2},"decl":"Lean.PrettyPrinter.Delaborator.delabMVarAux","form":"call","modules":1,"references":2,"symbol":"l_Lean_PrettyPrinter_Delaborator_delabMVarAux"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_getDelayedMVarIdPending___boxed","by_library":{"Lean":1},"decl":"Lean.PrettyPrinter.Delaborator.getDelayedMVarIdPending","form":"call","modules":1,"references":1,"symbol":"l_Lean_PrettyPrinter_Delaborator_getDelayedMVarIdPending"},
+{"boxed":"l_Lean_PrettyPrinter_Delaborator_mkDescribeMVar___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.PrettyPrinter.Delaborator.mkDescribeMVar._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_PrettyPrinter_Delaborator_mkDescribeMVar___redArg"}
+]}

@@ -1,0 +1,14 @@
+{"module": "Lean.Server.Utils", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"LeanSearchClient":1,"Mathlib":1},"decl":"Lean.Server.Utils","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Server_Utils"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.IO.FS.Stream.withPrefix","form":"call","modules":1,"references":1,"symbol":"l_Lean_IO_FS_Stream_withPrefix"},
+{"boxed":"l_Lean_IO_throwServerError___redArg___boxed","by_library":{"Lean":25,"LeanSearchClient":12},"decl":"Lean.IO.throwServerError._redArg","form":"call","modules":5,"references":37,"symbol":"l_Lean_IO_throwServerError___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Server.DocumentMeta.mkInputContext","form":"call","modules":1,"references":2,"symbol":"l_Lean_Server_DocumentMeta_mkInputContext"},
+{"boxed":"l_Lean_Server_documentUriFromModule_x3f___boxed","by_library":{"ImportGraph":1,"Lean":8},"decl":"Lean.Server.documentUriFromModule?","form":"call","modules":5,"references":9,"symbol":"l_Lean_Server_documentUriFromModule_x3f"},
+{"boxed":"l_Lean_Server_foldDocumentChanges___boxed","by_library":{"Lean":2},"decl":"Lean.Server.foldDocumentChanges","form":"call","modules":2,"references":2,"symbol":"l_Lean_Server_foldDocumentChanges"},
+{"boxed":"l_Lean_Server_mkFileProgressAtPosNotification___boxed","by_library":{"Lean":3},"decl":"Lean.Server.mkFileProgressAtPosNotification","form":"call","modules":2,"references":3,"symbol":"l_Lean_Server_mkFileProgressAtPosNotification"},
+{"boxed":"l_Lean_Server_mkFileProgressDoneNotification___boxed","by_library":{"Lean":1},"decl":"Lean.Server.mkFileProgressDoneNotification","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_mkFileProgressDoneNotification"},
+{"boxed":"l_Lean_Server_mkFileProgressNotification___boxed","by_library":{"Lean":1},"decl":"Lean.Server.mkFileProgressNotification","form":"call","modules":1,"references":1,"symbol":"l_Lean_Server_mkFileProgressNotification"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Server.mkPublishDiagnosticsNotification","form":"call","modules":3,"references":5,"symbol":"l_Lean_Server_mkPublishDiagnosticsNotification"},
+{"boxed":"l_Lean_Server_moduleFromDocumentUri___boxed","by_library":{"Lean":2},"decl":"Lean.Server.moduleFromDocumentUri","form":"call","modules":2,"references":2,"symbol":"l_Lean_Server_moduleFromDocumentUri"},
+{"boxed":null,"by_library":{"Lean":23},"decl":"Lean.Syntax.Range.toLspRange","form":"call","modules":5,"references":23,"symbol":"l_Lean_Syntax_Range_toLspRange"}
+]}

@@ -1,0 +1,23 @@
+//! `Lean.Elab.Tactic.ExposeNames` (`Lean/Elab/Tactic/ExposeNames.lean`): the `expose_names` tactic.
+
+use crate::elab::tactic::basic::lift_meta_tactic1;
+use crate::runtime::TacticResult;
+use lean_types::init::prelude::Syntax;
+use lean_types::monad::TacticM;
+
+/// `evalExposeNames`: `expose_names`.
+pub fn eval_expose_names(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    lift_meta_tactic1(t, |m, g| {
+        crate::meta::tactic::expose_names::expose_names(m, &g).map(Some)
+    })
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    pub fn eval_expose_names(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_expose_names(t, stx)
+    }
+}

@@ -1,0 +1,11 @@
+{"module": "Lake.Config.InstallPath", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Config.InstallPath","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Config_InstallPath"},
+{"boxed":"l_Lake_LeanInstall_ccLinkFlags___boxed","by_library":{"Lake":4},"decl":"Lake.LeanInstall.ccLinkFlags","form":"call","modules":1,"references":4,"symbol":"l_Lake_LeanInstall_ccLinkFlags"},
+{"boxed":"l_Lake_LeanInstall_leanCc_x3f___boxed","by_library":{"Lake":1},"decl":"Lake.LeanInstall.leanCc?","form":"call","modules":1,"references":1,"symbol":"l_Lake_LeanInstall_leanCc_x3f"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.LeanInstall.leanCc?._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lake_LeanInstall_leanCc_x3f___boxed"},
+{"boxed":"l_Lake_LeanInstall_sharedLibPath___boxed","by_library":{"Lake":2},"decl":"Lake.LeanInstall.sharedLibPath","form":"call","modules":2,"references":2,"symbol":"l_Lake_LeanInstall_sharedLibPath"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.envToBool?","form":"call","modules":1,"references":3,"symbol":"l_Lake_envToBool_x3f"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instInhabitedLakeInstall.default","form":"global","modules":1,"references":1,"symbol":"l_Lake_instInhabitedLakeInstall_default"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.instInhabitedLeanInstall.default","form":"global","modules":1,"references":1,"symbol":"l_Lake_instInhabitedLeanInstall_default"},
+{"boxed":"l___private_Lake_Config_InstallPath_0__Lake_toolchain2Dir_go___boxed","by_library":{"Lake":2},"decl":"_private.Lake.Config.InstallPath.0.Lake.toolchain2Dir.go","form":"call","modules":2,"references":2,"symbol":"l___private_Lake_Config_InstallPath_0__Lake_toolchain2Dir_go"}
+]}

@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Sym.Arith.ToExpr", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Arith.ToExpr","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Sym_Arith_ToExpr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.Arith.ofMon","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_Arith_ofMon"},
+{"boxed":null,"by_library":{"Lean":7},"decl":"Lean.Meta.Sym.Arith.ofPoly","form":"call","modules":4,"references":7,"symbol":"l_Lean_Meta_Sym_Arith_ofPoly"},
+{"boxed":null,"by_library":{"Lean":75},"decl":"Lean.Meta.Sym.Arith.ofRingExpr","form":"call","modules":4,"references":75,"symbol":"l_Lean_Meta_Sym_Arith_ofRingExpr"}
+]}
