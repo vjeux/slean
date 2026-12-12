@@ -702,7 +702,7 @@ pub(crate) struct Fr19 {
     /// several, a registrar's call), each with its ordinal: one more attribute each.
     extra: Vec<(u32, Result<Extra, String>)>,
     /// `addBuiltinParser cat decl leading p prio`: the category, whether leading, the priority.
-    parser: Option<Result<(String, bool, u64), String>>,
+    pub(crate) parser: Option<Result<(String, bool, u64), String>>,
     /// `addBuiltinDocString decl doc`.
     pub(crate) doc: Option<Result<String, String>>,
     /// `addBuiltinDeclarationRanges decl ranges`: the range and the selection range.

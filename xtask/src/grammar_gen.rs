@@ -1170,7 +1170,9 @@ pub fn emit_module(lib: &Path, module: &str) -> Result<Emitted, String> {
                 .collect();
             let attr = registrations
                 .get(&g.name.to_string())
-                .filter(|_| params.is_empty())
+                // A parser registration needs the constant itself; a combinator's (a definition with
+                // parameters) doc string and ranges go on its function.
+                .filter(|d| params.is_empty() || d.parser.is_none())
                 .map(|d| {
                     (
                         d.doc.is_some(),
