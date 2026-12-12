@@ -156,3 +156,38 @@ example : 2 + 2 = 4 := by
 
 example : 2 + 2 = 4 := by
   decide (noSuchOption := true)
+
+/-! ## `rw` (`Rewrite.Config`), `omega` (`OmegaConfig`), `lift_lets` (`LiftLetsConfig`) and
+`exact?` (`LibrarySearchConfig`) -/
+
+example (a b : Nat) (h : a = b) : a + a = b + a := by
+  rw (occs := .pos [1]) [h]
+
+example (a b : Nat) (h : a = b) : a + a = b + b := by
+  rw (config := { occs := .all }) [h]
+
+example (a b : Nat) (h : a = b) : a = b := by
+  rw (noSuchOption := true) [h]
+
+example (x y : Nat) (h : x < y) : x + 1 ≤ y := by
+  omega -splitDisjunctions
+
+example (x y : Nat) (h : x < y ∨ x = y) : x ≤ y := by
+  omega (config := { splitDisjunctions := true })
+
+example (x : Nat) : x ≤ x := by
+  omega (splitNatSub := 1)
+
+example : (let x := 1; x + 1) = 2 := by
+  lift_lets +merge
+  rfl
+
+example : (let x := 1; x + 1) = 2 := by
+  lift_lets (config := { preserveBinderNames := false })
+  rfl
+
+example (p q : Prop) (hp : p) (hq : q) : p ∧ q := by
+  exact? (config := { grind := false })
+
+example (n : Nat) : n + 0 = n := by
+  exact? -try?
