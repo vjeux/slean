@@ -1087,6 +1087,18 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 .lines()
                 .filter_map(|l| l.trim().strip_prefix("global "))
                 .filter_map(|r| r.split(' ').next())
+                // A scalar global's port reads `global <sym>: u8 = …`.
+                .map(|s| s.trim_end_matches(':'))
+                .collect();
+            // spec 016 FR36: the scalar constants ported in Rust, with their C types (no longer
+            // among the scalar globals copied from the original).
+            let ported_scalars: std::collections::BTreeMap<&str, &str> = items
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("global "))
+                .filter_map(|r| {
+                    let (sym, rest) = r.split_once(": ")?;
+                    Some((sym, rest.split(' ').next()?))
+                })
                 .collect();
             {
                 use lean_abi_gen::calls::Step;
@@ -1221,8 +1233,16 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                                     if let Some((t, n)) = decl.and_then(boxed_literal) {
                                         format!("constant {sym} \"{name}\" box {t} {n}")
                                     } else if scalar {
-                                        let Some((_, t)) =
-                                            parts.scalars.iter().find(|(g, _)| *g == sym)
+                                        let Some(t) = parts
+                                            .scalars
+                                            .iter()
+                                            .find(|(g, _)| *g == sym)
+                                            .map(|(_, t)| t.to_string())
+                                            .or_else(|| {
+                                                ported_scalars
+                                                    .get(sym.as_str())
+                                                    .map(|t| t.to_string())
+                                            })
                                         else {
                                             return Err(format!(
                                                 "{module}: init!: the scalar constant {name} is not among the scalar globals"
