@@ -928,6 +928,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         let verdict = slean_oracle::gate::landing_gate_verdict(&runs)
             .map_err(|e| format!("landing gate: {e}"));
+        // spec 004 FR2: the whole lean-tests gate also runs the differential selftests (core,
+        // abi, tactic, elab-decl: Rust twins against the compiled originals) with the gated
+        // toolchain (the coordinator, Dec 12: the JIT default broke five core-selftest container
+        // tests and no gate ran them).
+        let verdict = match (verdict, &bin) {
+            (Ok(()), Some(b)) if corpus.name().starts_with("lean-tests") && patterns.is_empty() => {
+                crate::core_selftest::gate_selftests(b)
+                    .map_err(|e| format!("landing gate: selftests: {e}"))
+            }
+            (v, _) => v,
+        };
         // spec 004 FR16: the verdict, its counts and wall time, for `cargo xtask submit` to carry
         // to the lander's summary (target/landing-gate.txt, keyed by the toolchain's sources).
         if let Some(b) = &bin {

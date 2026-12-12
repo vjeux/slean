@@ -63,7 +63,11 @@ fn file_runs(text: &str) -> Vec<Vec<(String, String)>> {
 /// Runs each `.lean` file of `dir` with the slean toolchain's `lean --run`, once per `-- env:`
 /// line; each run must exit 0.
 pub fn run_dir(dir: &Path) -> Result<(), String> {
-    let lean = Path::new("target/slean-toolchain/bin/lean");
+    run_dir_with(Path::new("target/slean-toolchain/bin/lean"), dir)
+}
+
+/// [`run_dir`] with a given toolchain's `lean` (the landing gate's `--slean`).
+pub fn run_dir_with(lean: &Path, dir: &Path) -> Result<(), String> {
     if !lean.exists() {
         return Err(
             "target/slean-toolchain/bin/lean is missing: run `cargo xtask slean` first".into(),
@@ -119,4 +123,55 @@ pub const ELAB_DECL_USAGE: &str = "  elab-decl-selftest
 /// compiled code.
 pub fn run_elab_decl(_args: impl Iterator<Item = String>) -> Result<(), String> {
     run_dir(Path::new("crates/slean-elab-decl/tests/lean"))
+}
+
+/// The test directories the landing gate runs (spec 004 FR2), relative to the repository root.
+pub const GATE_SELFTEST_DIRS: &[&str] = &[
+    "crates/slean-core/tests/lean",
+    "crates/slean-core/tests/abi",
+    "crates/slean-tactic/tests/lean",
+    "crates/slean-elab-decl/tests/lean",
+];
+
+/// spec 004 FR2: every differential selftest with the gated toolchain's `lean`; the failures of
+/// all directories together.
+pub fn gate_selftests(lean: &Path) -> Result<(), String> {
+    let root = crate::util::repo_root();
+    let lean = if lean.is_absolute() {
+        lean.to_path_buf()
+    } else {
+        root.join(lean)
+    };
+    let failed: Vec<String> = GATE_SELFTEST_DIRS
+        .iter()
+        .filter(|d| root.join(d).is_dir())
+        .filter_map(|d| {
+            run_dir_with(&lean, &root.join(d))
+                .err()
+                .map(|e| format!("{d}: {e}"))
+        })
+        .collect();
+    if failed.is_empty() {
+        println!(
+            "landing gate: selftests passed ({})",
+            GATE_SELFTEST_DIRS.join(", ")
+        );
+        Ok(())
+    } else {
+        Err(failed.join("; "))
+    }
+}
+
+#[cfg(test)]
+mod gate_tests {
+    /// spec 004 FR2: the landing gate's selftest directories exist in the checkout (positive
+    /// control: a missing toolchain fails instead of passing).
+    #[test]
+    fn the_gate_runs_every_selftest_directory() {
+        let root = crate::util::repo_root();
+        for d in super::GATE_SELFTEST_DIRS {
+            assert!(root.join(d).is_dir(), "{d}");
+        }
+        assert!(super::gate_selftests(std::path::Path::new("/nonexistent/lean")).is_err());
+    }
 }
