@@ -1,0 +1,4 @@
+{"module": "Lean.DocString.Formatter", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.DocString.Formatter","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_DocString_Formatter"},
+{"boxed":"l_Lean_Doc_Parser_versoDocumentToString___boxed","by_library":{"Lean":1},"decl":"Lean.Doc.Parser.versoDocumentToString","form":"call","modules":1,"references":1,"symbol":"l_Lean_Doc_Parser_versoDocumentToString"}
+]}

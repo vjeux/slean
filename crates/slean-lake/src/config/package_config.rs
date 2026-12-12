@@ -1,0 +1,258 @@
+//! Port of Lake's `Lake.Config.PackageConfig` (`src/lake/Lake/Config/PackageConfig.lean`): the
+//! package configuration's default build archive name, its abbreviations, and what
+//! `configuration` generates for the structure (its fields and `ConfigInfo`; the field
+//! projections take the structure's parameters, so they are functions, the original's).
+
+#![forbid(unsafe_code)]
+
+use crate::config::lean_config::{
+    LEAN_CONFIG_FIELDS, canonical_fields, config_field_info, config_info, config_proj_fn,
+};
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::init::prelude::Name;
+
+/// `Lake.defaultBuildArchive name`: `s!"{name.toString false}-{System.Platform.target}.tar.gz"`.
+pub fn default_build_archive(name: Name) -> LString {
+    let n = lean_calls::init::data::to_string::name::to_string(name, false);
+    let target = crate::build::common::PLATFORM_TARGET.get();
+    LString::new(&format!("{}-{}.tar.gz", n.as_str(), target.as_str()))
+}
+
+/// `Lake.PackageConfig.origName cfg`: the configuration's original name parameter `n`.
+pub fn package_config_orig_name(_p: &Name, n: &Name, _cfg: &Obj) -> Name {
+    n.clone()
+}
+
+/// `Lake.PackageConfig.origName._redArg`.
+pub fn package_config_orig_name_red_arg(n: &Obj) -> Obj {
+    n.clone()
+}
+
+/// `Lake.PackageDecl.name decl`: its key name (`@keyName`, the declaration's second field).
+pub fn package_decl_name(decl: &Obj) -> Name {
+    Name::cast_ref(decl.ctor().expect("a PackageDecl").field(1)).clone()
+}
+
+/// `Lake.PackageConfig._fields`: its own fields (aliases not canonical), then those of its
+/// parents `WorkspaceConfig` and `LeanConfig`, each followed by the parent projection.
+pub fn package_config_fields() -> Obj {
+    let own = [
+        ("bootstrap", "bootstrap"),
+        ("extraDepTargets", "extraDepTargets"),
+        ("precompileModules", "precompileModules"),
+        ("moreGlobalServerArgs", "moreGlobalServerArgs"),
+        ("moreServerArgs", "moreGlobalServerArgs"),
+        ("srcDir", "srcDir"),
+        ("buildDir", "buildDir"),
+        ("leanLibDir", "leanLibDir"),
+        ("nativeLibDir", "nativeLibDir"),
+        ("binDir", "binDir"),
+        ("irDir", "irDir"),
+        ("releaseRepo", "releaseRepo"),
+        ("releaseRepo?", "releaseRepo"),
+        ("buildArchive", "buildArchive"),
+        ("buildArchive?", "buildArchive"),
+        ("preferReleaseBuild", "preferReleaseBuild"),
+        ("testDriver", "testDriver"),
+        ("testRunner", "testDriver"),
+        ("testDriverArgs", "testDriverArgs"),
+        ("lintDriver", "lintDriver"),
+        ("lintDriverArgs", "lintDriverArgs"),
+        ("version", "version"),
+        ("versionTags", "versionTags"),
+        ("description", "description"),
+        ("keywords", "keywords"),
+        ("homepage", "homepage"),
+        ("license", "license"),
+        ("licenseFiles", "licenseFiles"),
+        ("readmeFile", "readmeFile"),
+        ("reservoir", "reservoir"),
+        ("enableArtifactCache?", "enableArtifactCache?"),
+        ("enableArtifactCache", "enableArtifactCache?"),
+        ("restoreAllArtifacts?", "restoreAllArtifacts?"),
+        ("restoreAllArtifacts", "restoreAllArtifacts?"),
+        ("libPrefixOnWindows", "libPrefixOnWindows"),
+        ("allowImportAll", "allowImportAll"),
+        ("builtinLint?", "builtinLint?"),
+        ("builtinLint", "builtinLint?"),
+        ("checks", "checks"),
+        ("fixedToolchain", "fixedToolchain"),
+    ];
+    let mut fields: Vec<Obj> = own
+        .iter()
+        .map(|(name, real)| config_field_info(name, real, name == real, false))
+        .collect();
+    // `WorkspaceConfig`'s one field
+    fields.extend(canonical_fields(&["packagesDir"]));
+    fields.push(config_field_info(
+        "toWorkspaceConfig",
+        "toWorkspaceConfig",
+        false,
+        true,
+    ));
+    fields.extend(canonical_fields(&LEAN_CONFIG_FIELDS));
+    fields.push(config_field_info(
+        "toLeanConfig",
+        "toLeanConfig",
+        false,
+        true,
+    ));
+    LArray::from_vec(fields).into_obj()
+}
+
+/// `Lake.PackageConfig.instConfigInfo`: the fields of the structure (of two parameters, the
+/// package's key and original names).
+pub fn package_config_inst_config_info() -> Obj {
+    config_info(package_config_fields(), 2)
+}
+
+/// `Lake.instTypeNamePackageDecl` (`deriving TypeName`, and its hygienic `instImpl`).
+pub fn inst_type_name_package_decl() -> Obj {
+    crate::util::insts::dotted("Lake.PackageDecl").into_obj()
+}
+
+// ----- What `configuration` generates for each field: its `ConfigProj` (get, set, modify and
+// default closures over the compiled lambdas, as `lean_config.rs`'s), here the `_proj._redArg`
+// form (the projection's parameters, the package's names, are erased), returned shared. The
+// compiler shares equal lambdas between fields (a default such as `false` is `bootstrap`'s), so
+// each field names the lambdas its compiled closed term holds.
+config_proj_fn! {
+    /// `Lake.PackageConfig.allowImportAll._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    allow_import_all_proj_red_arg: allow_import_all_get = "l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__0___boxed", allow_import_all_set = "l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__1___boxed", allow_import_all_modify = "l_Lake_PackageConfig_allowImportAll___proj___redArg___lam__2", allow_import_all_default = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.binDir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    bin_dir_proj_red_arg: bin_dir_get = "l_Lake_PackageConfig_binDir___proj___redArg___lam__0___boxed", bin_dir_set = "l_Lake_PackageConfig_binDir___proj___redArg___lam__1", bin_dir_modify = "l_Lake_PackageConfig_binDir___proj___redArg___lam__2", bin_dir_default = "l_Lake_PackageConfig_binDir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.bootstrap._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    bootstrap_proj_red_arg: bootstrap_get = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__0___boxed", bootstrap_set = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__1___boxed", bootstrap_modify = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__2", bootstrap_default = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.buildArchive._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    build_archive_proj_red_arg: build_archive_get = "l_Lake_PackageConfig_buildArchive___proj___redArg___lam__0___boxed", build_archive_set = "l_Lake_PackageConfig_buildArchive___proj___redArg___lam__1", build_archive_modify = "l_Lake_PackageConfig_buildArchive___proj___redArg___lam__2", build_archive_default = "l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.buildDir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    build_dir_proj_red_arg: build_dir_get = "l_Lake_PackageConfig_buildDir___proj___redArg___lam__0___boxed", build_dir_set = "l_Lake_PackageConfig_buildDir___proj___redArg___lam__1", build_dir_modify = "l_Lake_PackageConfig_buildDir___proj___redArg___lam__2", build_dir_default = "l_Lake_PackageConfig_buildDir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.builtinLint?._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    builtin_lint_q_proj_red_arg: builtin_lint_q_get = "l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__0___boxed", builtin_lint_q_set = "l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__1", builtin_lint_q_modify = "l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___lam__2", builtin_lint_q_default = "l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.checks._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    checks_proj_red_arg: checks_get = "l_Lake_PackageConfig_checks___proj___redArg___lam__0___boxed", checks_set = "l_Lake_PackageConfig_checks___proj___redArg___lam__1", checks_modify = "l_Lake_PackageConfig_checks___proj___redArg___lam__2", checks_default = "l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.description._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    description_proj_red_arg: description_get = "l_Lake_PackageConfig_description___proj___redArg___lam__0___boxed", description_set = "l_Lake_PackageConfig_description___proj___redArg___lam__1", description_modify = "l_Lake_PackageConfig_description___proj___redArg___lam__2", description_default = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.enableArtifactCache?._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    enable_artifact_cache_q_proj_red_arg: enable_artifact_cache_q_get = "l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__0___boxed", enable_artifact_cache_q_set = "l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__1", enable_artifact_cache_q_modify = "l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__2", enable_artifact_cache_q_default = "l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.extraDepTargets._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    extra_dep_targets_proj_red_arg: extra_dep_targets_get = "l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__0___boxed", extra_dep_targets_set = "l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__1", extra_dep_targets_modify = "l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__2", extra_dep_targets_default = "l_Lake_PackageConfig_extraDepTargets___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.fixedToolchain._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    fixed_toolchain_proj_red_arg: fixed_toolchain_get = "l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__0___boxed", fixed_toolchain_set = "l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__1___boxed", fixed_toolchain_modify = "l_Lake_PackageConfig_fixedToolchain___proj___redArg___lam__2", fixed_toolchain_default = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.homepage._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    homepage_proj_red_arg: homepage_get = "l_Lake_PackageConfig_homepage___proj___redArg___lam__0___boxed", homepage_set = "l_Lake_PackageConfig_homepage___proj___redArg___lam__1", homepage_modify = "l_Lake_PackageConfig_homepage___proj___redArg___lam__2", homepage_default = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.irDir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    ir_dir_proj_red_arg: ir_dir_get = "l_Lake_PackageConfig_irDir___proj___redArg___lam__0___boxed", ir_dir_set = "l_Lake_PackageConfig_irDir___proj___redArg___lam__1", ir_dir_modify = "l_Lake_PackageConfig_irDir___proj___redArg___lam__2", ir_dir_default = "l_Lake_PackageConfig_irDir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.keywords._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    keywords_proj_red_arg: keywords_get = "l_Lake_PackageConfig_keywords___proj___redArg___lam__0___boxed", keywords_set = "l_Lake_PackageConfig_keywords___proj___redArg___lam__1", keywords_modify = "l_Lake_PackageConfig_keywords___proj___redArg___lam__2", keywords_default = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.leanLibDir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    lean_lib_dir_proj_red_arg: lean_lib_dir_get = "l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__0___boxed", lean_lib_dir_set = "l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__1", lean_lib_dir_modify = "l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__2", lean_lib_dir_default = "l_Lake_PackageConfig_leanLibDir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.libPrefixOnWindows._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    lib_prefix_on_windows_proj_red_arg: lib_prefix_on_windows_get = "l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__0___boxed", lib_prefix_on_windows_set = "l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__1___boxed", lib_prefix_on_windows_modify = "l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___lam__2", lib_prefix_on_windows_default = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.license._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    license_proj_red_arg: license_get = "l_Lake_PackageConfig_license___proj___redArg___lam__0___boxed", license_set = "l_Lake_PackageConfig_license___proj___redArg___lam__1", license_modify = "l_Lake_PackageConfig_license___proj___redArg___lam__2", license_default = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.licenseFiles._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    license_files_proj_red_arg: license_files_get = "l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__0___boxed", license_files_set = "l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__1", license_files_modify = "l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__2", license_files_default = "l_Lake_PackageConfig_licenseFiles___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.lintDriver._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    lint_driver_proj_red_arg: lint_driver_get = "l_Lake_PackageConfig_lintDriver___proj___redArg___lam__0___boxed", lint_driver_set = "l_Lake_PackageConfig_lintDriver___proj___redArg___lam__1", lint_driver_modify = "l_Lake_PackageConfig_lintDriver___proj___redArg___lam__2", lint_driver_default = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.lintDriverArgs._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    lint_driver_args_proj_red_arg: lint_driver_args_get = "l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__0___boxed", lint_driver_args_set = "l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__1", lint_driver_args_modify = "l_Lake_PackageConfig_lintDriverArgs___proj___redArg___lam__2", lint_driver_args_default = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.moreGlobalServerArgs._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    more_global_server_args_proj_red_arg: more_global_server_args_get = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__0___boxed", more_global_server_args_set = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__1", more_global_server_args_modify = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__2", more_global_server_args_default = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.nativeLibDir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    native_lib_dir_proj_red_arg: native_lib_dir_get = "l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__0___boxed", native_lib_dir_set = "l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__1", native_lib_dir_modify = "l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__2", native_lib_dir_default = "l_Lake_PackageConfig_nativeLibDir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.precompileModules._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    precompile_modules_proj_red_arg: precompile_modules_get = "l_Lake_PackageConfig_precompileModules___proj___redArg___lam__0___boxed", precompile_modules_set = "l_Lake_PackageConfig_precompileModules___proj___redArg___lam__1___boxed", precompile_modules_modify = "l_Lake_PackageConfig_precompileModules___proj___redArg___lam__2", precompile_modules_default = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.preferReleaseBuild._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    prefer_release_build_proj_red_arg: prefer_release_build_get = "l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__0___boxed", prefer_release_build_set = "l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__1___boxed", prefer_release_build_modify = "l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___lam__2", prefer_release_build_default = "l_Lake_PackageConfig_bootstrap___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.readmeFile._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    readme_file_proj_red_arg: readme_file_get = "l_Lake_PackageConfig_readmeFile___proj___redArg___lam__0___boxed", readme_file_set = "l_Lake_PackageConfig_readmeFile___proj___redArg___lam__1", readme_file_modify = "l_Lake_PackageConfig_readmeFile___proj___redArg___lam__2", readme_file_default = "l_Lake_PackageConfig_readmeFile___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.releaseRepo._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    release_repo_proj_red_arg: release_repo_get = "l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__0___boxed", release_repo_set = "l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__1", release_repo_modify = "l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__2", release_repo_default = "l_Lake_PackageConfig_releaseRepo___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.reservoir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    reservoir_proj_red_arg: reservoir_get = "l_Lake_PackageConfig_reservoir___proj___redArg___lam__0___boxed", reservoir_set = "l_Lake_PackageConfig_reservoir___proj___redArg___lam__1___boxed", reservoir_modify = "l_Lake_PackageConfig_reservoir___proj___redArg___lam__2", reservoir_default = "l_Lake_PackageConfig_reservoir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.restoreAllArtifacts?._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    restore_all_artifacts_q_proj_red_arg: restore_all_artifacts_q_get = "l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__0___boxed", restore_all_artifacts_q_set = "l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__1", restore_all_artifacts_q_modify = "l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___lam__2", restore_all_artifacts_q_default = "l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.srcDir._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    src_dir_proj_red_arg: src_dir_get = "l_Lake_PackageConfig_srcDir___proj___redArg___lam__0___boxed", src_dir_set = "l_Lake_PackageConfig_srcDir___proj___redArg___lam__1", src_dir_modify = "l_Lake_PackageConfig_srcDir___proj___redArg___lam__2", src_dir_default = "l_Lake_PackageConfig_srcDir___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.testDriver._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    test_driver_proj_red_arg: test_driver_get = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__0___boxed", test_driver_set = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__1", test_driver_modify = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__2", test_driver_default = "l_Lake_PackageConfig_testDriver___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.testDriverArgs._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    test_driver_args_proj_red_arg: test_driver_args_get = "l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__0___boxed", test_driver_args_set = "l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__1", test_driver_args_modify = "l_Lake_PackageConfig_testDriverArgs___proj___redArg___lam__2", test_driver_args_default = "l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.toLeanConfig._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    to_lean_config_proj_red_arg: to_lean_config_get = "l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__0___boxed", to_lean_config_set = "l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__1", to_lean_config_modify = "l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__2", to_lean_config_default = "l_Lake_PackageConfig_toLeanConfig___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.toWorkspaceConfig._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    to_workspace_config_proj_red_arg: to_workspace_config_get = "l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__0___boxed", to_workspace_config_set = "l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__1", to_workspace_config_modify = "l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__2", to_workspace_config_default = "l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.version._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    version_proj_red_arg: version_get = "l_Lake_PackageConfig_version___proj___redArg___lam__0___boxed", version_set = "l_Lake_PackageConfig_version___proj___redArg___lam__1", version_modify = "l_Lake_PackageConfig_version___proj___redArg___lam__2", version_default = "l_Lake_PackageConfig_version___proj___redArg___lam__3___boxed";
+}
+config_proj_fn! {
+    /// `Lake.PackageConfig.versionTags._proj._redArg`: the field's `ConfigProj` (`configuration`).
+    version_tags_proj_red_arg: version_tags_get = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__0___boxed", version_tags_set = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__1", version_tags_modify = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__2", version_tags_default = "l_Lake_PackageConfig_versionTags___proj___redArg___lam__3___boxed";
+}

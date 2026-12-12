@@ -1,0 +1,24 @@
+[package]
+name = "slean-rt"
+description = "The Lean runtime in Rust, with Lean's C ABI (lean.h): the tier-1 core (slean-rt-core) and the safe runtime functions (slean-rt-std) behind one crate"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+# `rlib` for Rust users (the IR interpreter, the frontend); `staticlib` for linking code generated
+# by Lean's compiler (`lean -c`) against slean-rt with a C toolchain.
+crate-type = ["rlib", "staticlib"]
+
+[dependencies]
+slean-rt-core = { path = "../slean-rt-core" }
+# The runtime functions on lean-obj's safe API, linked here so every user of slean-rt has them.
+slean-rt-std = { path = "../slean-rt-std" }
+
+[features]
+# The features of slean-rt-core (see its Cargo.toml).
+abi = ["slean-rt-core/abi", "slean-rt-std/abi"]
+lean-lib = ["abi", "slean-rt-core/lean-lib"]
+memcheck = ["abi", "slean-rt-core/memcheck"]
+asan = ["memcheck", "slean-rt-core/asan"]

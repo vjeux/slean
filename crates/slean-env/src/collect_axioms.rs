@@ -1,0 +1,424 @@
+//! Lean/Util/CollectAxioms.lean: the axioms a constant depends on (`CollectAxioms.collect`,
+//! `collectAndGet`), with the pre-computed entries of imported declarations
+//! (`ExportedAxiomsState.find?`). The state (`seen`, `axioms`) is Lean's maps, updated as Lean's
+//! code updates them; `collectAxioms` itself (generic over the monad) and the extension's export
+//! function stay Lean's and call these.
+
+use crate::environment::get_module_idx_for_q;
+use lean_containers::name::quick_cmp;
+use lean_containers::{TreeMapExt, TreeSetExt};
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, Obj, Value};
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView, InductiveValApi};
+use lean_types::lean::environment::{KernelEnvironment, LeanEnvironment, LeanEnvironmentApi};
+use lean_types::lean::util::collect_axioms::{
+    ExportedAxiomsState, ExportedAxiomsStateApi, State, StateApi,
+};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::lean_std::data::tree_set::basic::TreeSet;
+use lean_types::prelude::*;
+use lean_types::{Prod, ProdApi};
+use slean_data::vocab::declaration as decl;
+
+type LOption<T> = lean_types::Option<T>;
+type Seen = TreeMap<Name, LArray<Name>>;
+type NameSet = TreeSet<Name>;
+
+/// `CollectAxioms.insertArray s axs`.
+fn insert_array(s: NameSet, axs: &LArray<Name>) -> NameSet {
+    axs.iter()
+        .fold(s, |acc, ax| acc.insert(quick_cmp, ax.clone()))
+}
+
+struct M<'a> {
+    ext_find: &'a Closure,
+    env: &'a LeanEnvironment,
+    kenv: &'a KernelEnvironment,
+    seen: Seen,
+    axioms: NameSet,
+}
+
+impl M<'_> {
+    fn collect_expr(&mut self, e: &lean_types::lean::expr::Expr) {
+        for c in slean_data::util::fold_consts::get_used_constants(e.clone()).iter() {
+            self.collect(c);
+        }
+    }
+    /// `CollectAxioms.collect extFind? c`.
+    fn collect(&mut self, c: &Name) {
+        let found: LOption<LArray<Name>> = LOption::from_obj(
+            self.ext_find
+                .apply2(self.env.clone().into_obj(), c.clone().into_obj()),
+        );
+        if let Some(axs) = found.get() {
+            self.axioms = insert_array(std::mem::replace(&mut self.axioms, NameSet::empty()), axs);
+            self.seen = std::mem::replace(&mut self.seen, Seen::empty()).insert(
+                quick_cmp,
+                c.clone(),
+                axs.clone(),
+            );
+            return;
+        }
+        if let Some(axs) = self.seen.get(quick_cmp, c).cloned() {
+            self.axioms = insert_array(std::mem::replace(&mut self.axioms, NameSet::empty()), &axs);
+            return;
+        }
+        let saved = std::mem::replace(&mut self.axioms, NameSet::empty());
+        self.seen = std::mem::replace(&mut self.seen, Seen::empty()).insert(
+            quick_cmp,
+            c.clone(),
+            LArray::from_vec(Vec::new()),
+        );
+        let info: Option<ConstantInfo> =
+            crate::environment::kernel_find_q(self.kenv.clone(), c.clone())
+                .get()
+                .cloned();
+        if let Some(info) = info {
+            match info.view() {
+                ConstantInfoView::AxiomInfo { .. } => {
+                    self.axioms = std::mem::replace(&mut self.axioms, NameSet::empty())
+                        .insert(quick_cmp, c.clone());
+                    self.collect_expr(&decl::ci_type(&info));
+                }
+                ConstantInfoView::DefnInfo { .. }
+                | ConstantInfoView::ThmInfo { .. }
+                | ConstantInfoView::OpaqueInfo { .. } => {
+                    self.collect_expr(&decl::ci_type(&info));
+                    if let Some(v) = decl::value_q(info.clone(), true).get() {
+                        self.collect_expr(v);
+                    }
+                }
+                ConstantInfoView::QuotInfo { .. } => {}
+                ConstantInfoView::CtorInfo { .. } | ConstantInfoView::RecInfo { .. } => {
+                    self.collect_expr(&decl::ci_type(&info));
+                }
+                ConstantInfoView::InductInfo { val } => {
+                    self.collect_expr(&decl::ci_type(&info));
+                    for ctor in val.ctors().iter() {
+                        self.collect(ctor);
+                    }
+                }
+                _ => {}
+            }
+        }
+        let mut result: Vec<Name> = self.axioms.foldl(Vec::new(), |mut v, n| {
+            v.push(n.clone());
+            v
+        });
+        result.sort_by(|a, b| {
+            if slean_data::data::name::lt(a, b) {
+                std::cmp::Ordering::Less
+            } else if slean_data::data::name::lt(b, a) {
+                std::cmp::Ordering::Greater
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        });
+        let result = LArray::from_vec(result);
+        self.seen = std::mem::replace(&mut self.seen, Seen::empty()).insert(
+            quick_cmp,
+            c.clone(),
+            result.clone(),
+        );
+        self.axioms = insert_array(saved, &result);
+    }
+}
+
+fn run<R>(
+    ext_find: Obj,
+    env: &LeanEnvironment,
+    s: State,
+    f: impl FnOnce(&mut M<'_>) -> R,
+) -> (R, State) {
+    let ext_find = Closure::from_obj(ext_find);
+    let kenv = env.checked().get().clone();
+    let mut m = M {
+        ext_find: &ext_find,
+        env,
+        kenv: &kenv,
+        seen: Seen::from_obj(s.seen().clone()),
+        axioms: s.axioms().clone(),
+    };
+    drop(s);
+    let r = f(&mut m);
+    (r, State::mk(m.seen.into_obj(), m.axioms))
+}
+
+/// `CollectAxioms.collect extFind? c` (in `ReaderT Environment (StateM State)`).
+pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
+    let ((), s) = run(ext_find, env, s, |m| m.collect(&c));
+    Prod::new(Obj::boxed(0), s).into_obj()
+}
+/// `CollectAxioms.collectAndGet extFind? c`; a name missing from `seen` afterwards is the source's
+/// `panic!` (Lean/Util/CollectAxioms.lean:81), whose `default` at `M (Array Name)` is `pure #[]`.
+pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
+    let (axs, s) = run(ext_find, env, s, |m| {
+        m.collect(&c);
+        m.seen.get(quick_cmp, &c).cloned()
+    });
+    match axs {
+        Some(axs) => Prod::new(axs, s).into_obj(),
+        None => {
+            let axs = slean_data::panic::panic_with_pos(
+                LArray::<Name>::new(),
+                "Lean.Util.CollectAxioms",
+                "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet",
+                81,
+                41,
+                &format!(
+                    "collectAndGet: '{}' not in seen after collect",
+                    slean_data::panic::name_str(&c)
+                ),
+            );
+            Prod::new(axs, s).into_obj()
+        }
+    }
+}
+/// `ExportedAxiomsState.find? s env c`: a binary search in the module's sorted entries.
+pub fn exported_find_q(
+    s: &ExportedAxiomsState,
+    env: &LeanEnvironment,
+    c: Name,
+) -> LOption<LArray<Name>> {
+    let c = &c;
+    let Some(idx) = get_module_idx_for_q(env, c)
+        .get()
+        .and_then(|i| i.to_u64())
+        .map(|i| i as usize)
+    else {
+        return LOption::none();
+    };
+    let Some(entries) = s.imported_module_entries().get(idx) else {
+        return LOption::none();
+    };
+    // `binSearch (c, #[]) (Name.quickLt ·.1 ·.1)`.
+    let entries: &LArray<Prod<Name, LArray<Name>>> = LArray::cast_ref(entries.as_obj());
+    let (mut lo, mut hi) = (0usize, entries.len());
+    while lo < hi {
+        let mid = (lo + hi) / 2;
+        let e = entries.get(mid).expect("in bounds");
+        match quick_cmp(e.fst(), c) {
+            std::cmp::Ordering::Less => lo = mid + 1,
+            std::cmp::Ordering::Greater => hi = mid,
+            std::cmp::Ordering::Equal => return LOption::some(e.snd().clone()),
+        }
+    }
+    LOption::none()
+}
+
+/// `runM env x` (private): `x` run with the environment and an empty state, its value.
+pub fn run_m(env: LeanEnvironment, x: Obj) -> Obj {
+    use lean_types::lean::util::collect_axioms::{State as CState, StateApi as CStateApi};
+    use lean_types::{Prod, ProdApi};
+    let init = CState::mk(
+        TreeMap::<Name, Obj>::empty().into_obj(),
+        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty(),
+    );
+    let r = Closure::cast_ref(&x).apply2(env.into_obj(), init.into_obj());
+    Prod::<Obj, Obj>::from_obj(r).fst().clone()
+}
+
+/// `collectAxioms constName` (over the caller's `Monad`/`MonadEnv`), as the compiled code builds
+/// it: `getEnv >>= fun env => pure (runM (env.setExporting false) (collectAndGet find? c))` with
+/// `find?` the imported entries of `exportedAxiomsExt`.
+pub mod generic {
+    use super::*;
+    use lean_types::init::prelude::{ApplicativeApi, BindApi, Inhabited, Monad, MonadApi, PureApi};
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi, MonadEnv, MonadEnvApi};
+
+    lean_obj::global! {
+        /// `exportedAxiomsExt` (private).
+        pub static EXPORTED_AXIOMS_EXT: Obj = "l___private_Lean_Util_CollectAxioms_0__Lean_exportedAxiomsExt";
+        /// `instInhabitedExportedAxiomsState` (private).
+        pub static INST_INHABITED_STATE: Obj = "l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState";
+    }
+    lean_obj::import! {
+        pap fn find_q_pap(s: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed" / 3;
+        pap fn collect_and_get_pap(find: Obj, c: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_collectAndGet___boxed" / 4;
+        pap fn collect_lam_0_pap(inh: Obj, c: Obj, pure: Obj) -> Closure = "l_Lean_collectAxioms___redArg___lam__0" / 4;
+    }
+
+    /// `collectAxioms constName`.
+    pub fn collect_axioms(inst_monad: Monad<Obj>, inst_env: MonadEnv<Obj>, c: Name) -> Obj {
+        let pure = inst_monad.to_applicative().to_pure().pure().clone();
+        let k = collect_lam_0_pap(INST_INHABITED_STATE.get().clone(), c.into_obj(), pure);
+        Closure::cast_ref(inst_monad.to_bind().bind()).apply4(
+            Obj::boxed(0),
+            Obj::boxed(0),
+            inst_env.get_env().clone(),
+            k.into_obj(),
+        )
+    }
+
+    /// `collectAxioms`' continuation over the environment.
+    pub fn collect_lam_0(inh: Obj, c: Obj, pure: Obj, env: Obj) -> Obj {
+        let env = LeanEnvironment::from_obj(env);
+        let env2 = crate::environment::set_exporting(env.clone(), false);
+        let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+            EXPORTED_AXIOMS_EXT.get(),
+        );
+        let st = crate::environment::persistent_get_state(
+            Inhabited::<Obj>::from_obj(inh),
+            ext,
+            env,
+            &AsyncMode::main_only(),
+            Name::anonymous(),
+            false,
+        );
+        let find = find_q_pap(st);
+        let act = collect_and_get_pap(find.into_obj(), c);
+        let r = run_m(env2, act.into_obj());
+        Closure::cast_ref(&pure).apply2(Obj::boxed(0), r)
+    }
+}
+
+/// `CollectAxioms.insertArray s axs` (private): the compiled entry.
+pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
+    insert_array(s, axs)
+}
+
+// ----- `builtin_initialize exportedAxiomsExt …` (its `initFn` and lambdas) -----
+
+lean_obj::import! {
+    pap fn eae_mk_initial_pap(default: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
+    pap fn eae_add_imported_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 3;
+    pap fn eae_add_entry_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
+    pap fn eae_export_entries_ex_pap(capacity: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_" / 3;
+    pap fn eae_stats_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
+    pap fn eae_find_q_pap(s: Obj) -> Closure =
+        "l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed" / 3;
+    pap fn eae_export_entries_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
+}
+
+/// `builtin_initialize exportedAxiomsExt : PersistentEnvExtension (Name × Array Name) (Name ×
+/// Array Name) ExportedAxiomsState ← registerPersistentEnvExtension { mkInitial := pure {},
+/// addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries },
+/// addEntryFn := fun s _ => s, exportEntriesFnEx := …, asyncMode := .mainOnly }`: its `initFn`,
+/// the descriptor's defaults spelled out (`name := decl_name%`, `statsFn := fun _ => .nil`, no
+/// `replay?`, `exportEntriesFn := fun _ => #[]`).
+pub fn init_fn_exported_axioms_ext() -> Result<
+    lean_types::lean::environment::PersistentEnvExtension<
+        Prod<Name, LArray<Name>>,
+        Prod<Name, LArray<Name>>,
+        ExportedAxiomsState,
+    >,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
+        PersistentEnvExtensionDescrCoreApi as _,
+    };
+    let default = generic::INST_INHABITED_STATE.get().clone();
+    // `decl_name%`: the extension is private
+    let name = lean_obj::Shared::new(slean_core::rt::names::name(&[
+        "_private",
+        "Lean",
+        "Util",
+        "CollectAxioms",
+    ]))
+    .into_inner();
+    let name = Name::str(
+        Name::str(
+            Name::num(name, lean_obj::Nat::small(0)),
+            lean_obj::LString::new("Lean"),
+        ),
+        lean_obj::LString::new("exportedAxiomsExt"),
+    );
+    let name = lean_obj::Shared::new(name).into_inner();
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        name,
+        eae_mk_initial_pap(default.clone()).into_obj(),
+        eae_add_imported_pap().into_obj(),
+        eae_add_entry_pap().into_obj(),
+        eae_export_entries_ex_pap(Obj::boxed(0)).into_obj(),
+        eae_stats_pap().into_obj(),
+        AsyncMode::main_only(),
+        LOption::none(),
+        false,
+        false,
+    );
+    let descr =
+        PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, eae_export_entries_pap().into_obj());
+    crate::environment::register_persistent_env_extension_unsafe(
+        &lean_types::init::prelude::Inhabited::from_obj(default),
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(|e| lean_types::lean::environment::PersistentEnvExtension::from_obj(e.into_obj()))
+}
+
+/// `exportEntriesFn`'s default given `exportEntriesFnEx` (`_lam_0`): `fun _ => #[]`.
+pub fn eae_export_entries_l(_s: &Obj) -> Obj {
+    LArray::<Obj>::new().into_obj()
+}
+
+/// `statsFn`'s default (`_lam_1`): `fun _ => Format.nil`.
+pub fn eae_stats_l(_s: &Obj) -> Obj {
+    Obj::boxed(0)
+}
+
+/// `addEntryFn := fun s _ => s` (`_lam_2`).
+pub fn eae_add_entry_l(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries }`
+/// (`_lam_3`; a one-field structure is its field).
+pub fn eae_add_imported_l(imported: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(imported))
+}
+
+/// `mkInitial := pure {}` (`_lam_6`, given the default).
+pub fn eae_mk_initial_l(default: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(default))
+}
+
+/// `exportEntriesFnEx env s` (`_lam_5`): every current-module constant the exported view has
+/// (`env.checked.get.constants.foldStage2` filtered by `(env.setExporting true).find?`), with the
+/// axioms it depends on, computed in one shared state over the private view (`CollectAxioms.runM
+/// (env.setExporting false) (allNames.mapM fun name => return (name, ← collectAndGet s.find?
+/// name))`), sorted by `Name.quickLt` and the same at every level (`.uniform`).
+pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    let env = LeanEnvironment::from_obj(env);
+    let exported_env = crate::environment::set_exporting(env.clone(), true);
+    let private_env = crate::environment::set_exporting(env.clone(), false);
+    let kenv = env.checked().get().clone();
+    let map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, ConstantInfo>::cast_ref(
+        kenv.constants().map2(),
+    );
+    let all_names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
+        if crate::environment::find_q(exported_env.clone(), name.clone(), false)
+            .get()
+            .is_some()
+        {
+            names.push(name.clone());
+        }
+        names
+    });
+    let find = eae_find_q_pap(s);
+    let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
+    let (mut entries, _) = run(find.into_obj(), &private_env, init, |m| {
+        all_names
+            .iter()
+            .map(|n| {
+                m.collect(n);
+                // `collect` records `n` in `seen`, so the original's panic is unreachable
+                let axs = m.seen.get(quick_cmp, n).cloned().unwrap_or_default();
+                (n.clone(), axs)
+            })
+            .collect::<Vec<_>>()
+    });
+    // `qsort (Name.quickLt ·.1 ·.1)`: the names are distinct, so any sort gives Lean's order
+    entries.sort_by(|a, b| quick_cmp(&a.0, &b.0));
+    let entries = LArray::from_vec(
+        entries
+            .into_iter()
+            .map(|(n, axs)| Prod::<Name, LArray<Name>>::new(n, axs).into_obj())
+            .collect(),
+    );
+    crate::environment::olean_entries_uniform(entries.into_obj()).into_obj()
+}

@@ -1,0 +1,13 @@
+# spec 016 FR53: source declarations their owners chose to have translated from their IR by the
+# FR53 generator (with their module's unprovided compiler-made callees), module<TAB>C symbol; a
+# comment above each says whose and why.
+# compiler-ir, Dec 12: LCNF.ToImpureType's compileDecls caches, called from slean-compiler's
+# main_decls; the all-Rust boot (FL18) stopped at compileInductives.
+Lean.Compiler.LCNF.ToImpureType	l_Lean_Compiler_LCNF_compileInductives
+Lean.Compiler.LCNF.ToImpureType	l_Lean_Compiler_LCNF_setCtorLayout
+Lean.Compiler.LCNF.ToImpureType	l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f
+Lean.Compiler.LCNF.ToImpureType	l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_checkCtorLayout
+Lean.Compiler.LCNF.ToImpureType	l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_setCtorLayout_fillCache
+Lean.Compiler.LCNF.ToImpureType	l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureIrrelevantType
+# compiler-ir, Dec 12: CSimpAttr's lookup, called through lean_calls (FL18).
+Lean.Compiler.CSimpAttr	l_Lean_Compiler_CSimp_replaceConstant_x3f

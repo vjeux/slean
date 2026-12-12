@@ -1,0 +1,8 @@
+{"module": "Lean.Language.Lean.Types", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Language.Lean.Types","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Language_Lean_Types"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Language.Lean.HeaderParsedSnapshot.processedResult","form":"call","modules":2,"references":2,"symbol":"l_Lean_Language_Lean_HeaderParsedSnapshot_processedResult"},
+{"boxed":"l_Lean_Language_Lean_instToSnapshotTreeCommandParsedSnapshot_go___boxed","by_library":{"Lean":2},"decl":"Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot.go","form":"call","modules":2,"references":2,"symbol":"l_Lean_Language_Lean_instToSnapshotTreeCommandParsedSnapshot_go"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Language.Lean.instToSnapshotTreeCommandParsedSnapshot.go._boxed","form":"closure","modules":4,"references":4,"symbol":"l_Lean_Language_Lean_instToSnapshotTreeCommandParsedSnapshot_go___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Language.Lean.instToSnapshotTreeHeaderProcessedSnapshot","form":"global","modules":1,"references":1,"symbol":"l_Lean_Language_Lean_instToSnapshotTreeHeaderProcessedSnapshot"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Language.Lean.pushOpt._redArg","form":"call","modules":3,"references":6,"symbol":"l_Lean_Language_Lean_pushOpt___redArg"}
+]}

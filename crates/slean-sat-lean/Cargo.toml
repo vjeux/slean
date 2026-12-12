@@ -1,0 +1,15 @@
+[package]
+name = "slean-sat-lean"
+description = "Lean's side of slean-sat (perf-sat track): Std.Tactic.BVDecide.LRAT.Internal.check's compiled symbol replaced by slean-sat's flat checker (spec 002 DEC-5, spec 028), reading Lean's objects through lean-types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+slean-sat = { path = "../slean-sat" }
+# The export glue's runtime entry points and swap machinery (`lean_obj::export!`).
+slean-rt = { path = "../slean-rt" }
+slean-leanobj = { path = "../slean-leanobj" }

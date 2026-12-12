@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.SynthInstance", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"Lean":11,"Qq":1},"decl":"Lean.Meta.SynthInstance","form":"init","modules":14,"references":14,"symbol":"initialize_Lean_Meta_SynthInstance"},
+{"boxed":"l_Lean_Meta_SynthInstance_getInstances___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.SynthInstance.getInstances","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_SynthInstance_getInstances"},
+{"boxed":"l_Lean_Meta_synthInstance___boxed","by_library":{"Batteries":1,"Lean":31,"Mathlib":21,"Plausible":3,"Qq":1},"decl":"Lean.Meta.synthInstance","form":"call","modules":38,"references":57,"symbol":"l_Lean_Meta_synthInstance"},
+{"boxed":"l_Lean_Meta_synthInstanceCore_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.synthInstanceCore?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_synthInstanceCore_x3f"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":2},"decl":"Lean.Meta.synthInstance._boxed","form":"closure","modules":2,"references":4,"symbol":"l_Lean_Meta_synthInstance___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.synthInstance.maxHeartbeats","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_synthInstance_maxHeartbeats"},
+{"boxed":null,"by_library":{"Mathlib":3},"decl":"Lean.Meta.synthInstance.maxSize","form":"global","modules":2,"references":3,"symbol":"l_Lean_Meta_synthInstance_maxSize"},
+{"boxed":"l_Lean_Meta_synthInstance_x3f___boxed","by_library":{"Lean":13,"Mathlib":18,"Qq":2},"decl":"Lean.Meta.synthInstance?","form":"call","modules":21,"references":33,"symbol":"l_Lean_Meta_synthInstance_x3f"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.trace.Meta.synthInstance","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_trace_Meta_synthInstance"},
+{"boxed":"l_Lean_Meta_trySynthInstance___boxed","by_library":{"Lean":33,"Mathlib":17,"Qq":5},"decl":"Lean.Meta.trySynthInstance","form":"call","modules":33,"references":55,"symbol":"l_Lean_Meta_trySynthInstance"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Meta.trySynthInstance._boxed","form":"closure","modules":3,"references":3,"symbol":"l_Lean_Meta_trySynthInstance___boxed"}
+]}
