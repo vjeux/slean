@@ -162,7 +162,18 @@ pub fn record_extra_mod_use_core_in(
     let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()
         .clone();
-    let state = simple_state_local(&ext, &m.host_env(), EMPTY_SET.get().clone());
+    // spec 030 FR3: the check reads the one use, not the whole set (keyed by the use's content),
+    // and adding it writes that key; the set's read and write underneath are not recorded.
+    let key = use_key(&ext, &entry);
+    if let Some((ext_fp, use_fp)) = key {
+        slean_record::record_ext_key(ext_fp, use_fp);
+    }
+    let read_state = || simple_state_local(&ext, &env, EMPTY_SET.get().clone());
+    let state = if key.is_some() {
+        slean_record::unrecorded(read_state)
+    } else {
+        read_state()
+    };
     let contains = lean_calls::lean::data::persistent_hash_set::contains(
         INST_BEQ_EXTRA_MOD_USE.get().clone(),
         lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
@@ -207,16 +218,40 @@ pub fn record_extra_mod_use_core_in(
     };
     // the caller's `modifyEnv`
     m.host_modify_env(&mut |env| {
-        crate::environment::add_entry(
-            pext.clone(),
-            env,
-            entry.clone().into_obj(),
-            &mode,
-            Name::anonymous(),
-            WriteLog::missing(),
-        )
+        let add = || {
+            crate::environment::add_entry(
+                pext.clone(),
+                env,
+                entry.clone().into_obj(),
+                &mode,
+                Name::anonymous(),
+                WriteLog::missing(),
+            )
+        };
+        if key.is_some() {
+            slean_record::unrecorded(add)
+        } else {
+            add()
+        }
     });
+    if let Some((ext_fp, use_fp)) = key {
+        slean_record::write_ext_key(ext_fp, use_fp, use_fp);
+    }
     Ok(())
+}
+
+/// The recording key of a use in `extraModUses` while recording: the extension's fingerprint and the
+/// use's structural one (`None` when recording is off, or for a use too large to fingerprint,
+/// whose read and write then cover the whole set).
+fn use_key(ext: &Obj, entry: &ExtraModUse) -> Option<(slean_record::Fp, slean_record::Fp)> {
+    if !slean_record::recording_enabled() {
+        return None;
+    }
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    let pext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let ext_fp = slean_record::keyed::ext_fp(pext.to_env_extension().name());
+    let use_fp = lean_obj::graph::Walk::new(1_000).fingerprint(entry.as_obj())?;
+    Some((ext_fp, use_fp))
 }
 
 /// `recordExtraModUseFromDecl declName isMeta`: the module the declaration is imported from
