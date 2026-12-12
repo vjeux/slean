@@ -1,6 +1,6 @@
 # The lean-calls items the workspace's Rust reaches, one `<module path>::<item>` per line:
-# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by
 # `cargo xtask abi-gen --calls --prune`; add a line (or rerun it) for a new call.
+# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by
 init::control::basic::control_at
 init::control::basic::inst_monad_control_t_of_pure
 init::control::id::INST_MONAD
@@ -5561,6 +5561,7 @@ lean::resolve_name::resolve_local_name
 lean::resolve_name::resolve_name_resolve_global_name
 lean::resolve_name::resolve_name_resolve_namespace
 lean::resolve_name::unresolve_name_global_avoiding_locals
+lean::resolve_name::unresolve_name_global_avoiding_locals_q
 lean::runtime::CLOSURE_MAX_ARGS
 lean::runtime::MAX_CTOR_NUM_OBJS
 lean::runtime::MAX_CTOR_SCALARS_SIZE
