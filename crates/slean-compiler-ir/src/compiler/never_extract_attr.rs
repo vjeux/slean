@@ -18,7 +18,7 @@ fn has_never_extract_attribute_visit(env: &LeanEnvironment, n: &Name) -> bool {
         if slean_env::attributes::has_tag(NEVER_EXTRACT_ATTR.get(), env.clone(), n.clone()) {
             return true;
         }
-        if !lean_calls::lean::data::name::is_internal(n) {
+        if !slean_data::data::name::is_internal(n) {
             return false;
         }
         n = match n.view() {

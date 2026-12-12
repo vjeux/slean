@@ -19,8 +19,8 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::FVarId;
 use lean_types::monad::CoreM;
 use lean_types::{Option as LOption, OptionApi, Prod, ProdApi};
+use rustc_hash::FxHashMap as HashMap;
 use slean_core::rt::core_m::CoreOps;
-use std::collections::HashMap;
 
 type Res<T> = Result<T, Exception>;
 
@@ -35,8 +35,8 @@ struct Builder {
 impl Builder {
     fn new() -> Self {
         Builder {
-            vars: HashMap::new(),
-            join_points: HashMap::new(),
+            vars: HashMap::default(),
+            join_points: HashMap::default(),
             next_var_id: 1,
             next_jp_id: 1,
         }

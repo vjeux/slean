@@ -25,7 +25,7 @@ use lean_types::lean::expr::FVarId;
 use lean_types::lean_std::data::hash_set::basic::HashSet as LeanHashSet;
 use lean_types::monad::CompilerM;
 use lean_types::prelude::*;
-use std::collections::{HashMap, HashSet};
+use rustc_hash::{FxHashMap as HashMap, FxHashSet as HashSet};
 
 type Res<T> = Result<T, Exception>;
 type FSet = LeanHashSet<FVarId>;
@@ -897,7 +897,7 @@ impl Rc<'_, '_> {
 pub fn decl_explicit_rc(m: &mut CompilerM<'_>, decl: Decl) -> Res<Decl> {
     let value = match decl.value().view() {
         DeclValueView::Code { code } => {
-            let mut reset_targets = HashSet::new();
+            let mut reset_targets = HashSet::default();
             collect_reset_targets(code, &mut reset_targets);
             let mut rc = Rc {
                 m,

@@ -5,27 +5,23 @@
 
 use crate::compiler::ir::basic::{
     alt_body_ref, ctor_info_is_ref, decl_name_ref, decl_params_ref, ir_type_beq, ir_type_is_obj,
-    ir_type_is_scalar, jp_idx, local_context_add_jp, local_context_add_local,
-    local_context_add_param, local_context_get_type_ref, local_context_is_jp,
-    local_context_is_local_var, local_context_is_param, var_idx,
+    ir_type_is_scalar, jp_idx, var_idx,
 };
 use crate::compiler::ir::compiler_m::find_env_decl_prime_ref;
 use crate::compiler::ir::format::{format_ir_type, pretty};
 use lean_calls::lean::runtime::{
     MAX_CTOR_NUM_OBJS, MAX_CTOR_SCALARS_SIZE, MAX_CTOR_TAG, USIZE_SIZE,
 };
-use lean_containers::TreeMapExt;
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::lean::compiler::ir::basic::{
     Arg, ArgView, Decl, DeclView, Expr, ExprView, FnBody, FnBodyView, IRType, IRTypeView,
-    JoinPointId, LitValView, LocalContext, LocalContextApi, Param, VarId,
+    JoinPointId, LitValView, Param, VarId,
 };
 use lean_types::lean::exception::Exception;
-use lean_types::lean_std::data::tree_map::basic::TreeMap;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
+use rustc_hash::{FxHashMap, FxHashSet};
 use slean_core::rt::core_m::CoreOps;
-use std::collections::BTreeSet;
 
 type Res<T> = Result<T, Exception>;
 
@@ -34,8 +30,8 @@ type Res<T> = Result<T, Exception>;
 struct Checker<'d> {
     current_decl: &'d Decl,
     decls: &'d LArray<Decl>,
-    found_vars: BTreeSet<Nat>,
-    found_jps: BTreeSet<Nat>,
+    found_vars: FxHashSet<Idx>,
+    found_jps: FxHashSet<Idx>,
 }
 
 /// `toString (x : VarId)`.
@@ -68,25 +64,25 @@ impl Checker<'_> {
 
     /// `Lean.IR.Checker.markVar`.
     fn mark_var(&mut self, m: &mut CoreM<'_>, x: &VarId) -> Res<()> {
-        if self.found_vars.contains(var_idx(x)) {
+        if self.found_vars.contains(&Idx::of(var_idx(x))) {
             return self.throw_checker_error(
                 m,
                 &format!("variable index {} has already been used", var_idx(x)),
             );
         }
-        self.found_vars.insert(var_idx(x).clone());
+        self.found_vars.insert(Idx::of(var_idx(x)));
         Ok(())
     }
 
     /// `Lean.IR.Checker.markJP`.
     fn mark_jp(&mut self, m: &mut CoreM<'_>, j: &JoinPointId) -> Res<()> {
-        if self.found_jps.contains(jp_idx(j)) {
+        if self.found_jps.contains(&Idx::of(jp_idx(j))) {
             return self.throw_checker_error(
                 m,
                 &format!("join point index {} has already been used", jp_idx(j)),
             );
         }
-        self.found_jps.insert(jp_idx(j).clone());
+        self.found_jps.insert(Idx::of(jp_idx(j)));
         Ok(())
     }
 
@@ -105,23 +101,23 @@ impl Checker<'_> {
     }
 
     /// `Lean.IR.Checker.checkVar`.
-    fn check_var(&self, m: &mut CoreM<'_>, ctx: &LocalContext, x: &VarId) -> Res<()> {
-        if !(local_context_is_local_var(ctx, x) || local_context_is_param(ctx, x)) {
+    fn check_var(&self, m: &mut CoreM<'_>, ctx: &Scope, x: &VarId) -> Res<()> {
+        if !ctx.vars.contains_key(&Idx::of(var_idx(x))) {
             return self.throw_checker_error(m, &format!("unknown variable '{}'", var_str(x)));
         }
         Ok(())
     }
 
     /// `Lean.IR.Checker.checkJP`.
-    fn check_jp(&self, m: &mut CoreM<'_>, ctx: &LocalContext, j: &JoinPointId) -> Res<()> {
-        if !local_context_is_jp(ctx, j) {
+    fn check_jp(&self, m: &mut CoreM<'_>, ctx: &Scope, j: &JoinPointId) -> Res<()> {
+        if !ctx.jps.contains(&Idx::of(jp_idx(j))) {
             return self.throw_checker_error(m, &format!("unknown join point '{}'", jp_str(j)));
         }
         Ok(())
     }
 
     /// `Lean.IR.Checker.checkArg`.
-    fn check_arg(&self, m: &mut CoreM<'_>, ctx: &LocalContext, a: &Arg) -> Res<()> {
+    fn check_arg(&self, m: &mut CoreM<'_>, ctx: &Scope, a: &Arg) -> Res<()> {
         match a.view() {
             ArgView::Var { id } => self.check_var(m, ctx, id),
             _ => Ok(()),
@@ -129,7 +125,7 @@ impl Checker<'_> {
     }
 
     /// `Lean.IR.Checker.checkArgs`.
-    fn check_args(&self, m: &mut CoreM<'_>, ctx: &LocalContext, as_: &LArray<Arg>) -> Res<()> {
+    fn check_args(&self, m: &mut CoreM<'_>, ctx: &Scope, as_: &LArray<Arg>) -> Res<()> {
         for a in as_.iter() {
             self.check_arg(m, ctx, a)?;
         }
@@ -173,8 +169,8 @@ impl Checker<'_> {
     }
 
     /// `Lean.IR.Checker.getType`.
-    fn get_type(&self, m: &mut CoreM<'_>, ctx: &LocalContext, x: &VarId) -> Res<IRType> {
-        match local_context_get_type_ref(ctx, x) {
+    fn get_type(&self, m: &mut CoreM<'_>, ctx: &Scope, x: &VarId) -> Res<IRType> {
+        match ctx.vars.get(&Idx::of(var_idx(x))) {
             Some(ty) => Ok(ty.clone()),
             None => self.throw_checker_error(m, &format!("unknown variable '{}'", var_str(x))),
         }
@@ -184,7 +180,7 @@ impl Checker<'_> {
     fn check_var_type(
         &self,
         m: &mut CoreM<'_>,
-        ctx: &LocalContext,
+        ctx: &Scope,
         x: &VarId,
         p: impl Fn(&IRType) -> bool,
         suffix_q: Option<&str>,
@@ -194,12 +190,12 @@ impl Checker<'_> {
     }
 
     /// `Lean.IR.Checker.checkObjVar`.
-    fn check_obj_var(&self, m: &mut CoreM<'_>, ctx: &LocalContext, x: &VarId) -> Res<()> {
+    fn check_obj_var(&self, m: &mut CoreM<'_>, ctx: &Scope, x: &VarId) -> Res<()> {
         self.check_var_type(m, ctx, x, ir_type_is_obj, Some("object expected"))
     }
 
     /// `Lean.IR.Checker.checkScalarVar`.
-    fn check_scalar_var(&self, m: &mut CoreM<'_>, ctx: &LocalContext, x: &VarId) -> Res<()> {
+    fn check_scalar_var(&self, m: &mut CoreM<'_>, ctx: &Scope, x: &VarId) -> Res<()> {
         self.check_var_type(m, ctx, x, ir_type_is_scalar, Some("scalar expected"))
     }
 
@@ -207,7 +203,7 @@ impl Checker<'_> {
     fn check_full_app(
         &self,
         m: &mut CoreM<'_>,
-        ctx: &LocalContext,
+        ctx: &Scope,
         c: &lean_types::init::prelude::Name,
         ys: &LArray<Arg>,
     ) -> Res<()> {
@@ -231,7 +227,7 @@ impl Checker<'_> {
     fn check_partial_app(
         &self,
         m: &mut CoreM<'_>,
-        ctx: &LocalContext,
+        ctx: &Scope,
         c: &lean_types::init::prelude::Name,
         ys: &LArray<Arg>,
     ) -> Res<()> {
@@ -252,7 +248,7 @@ impl Checker<'_> {
     }
 
     /// `Lean.IR.Checker.checkExpr`.
-    fn check_expr(&self, m: &mut CoreM<'_>, ctx: &LocalContext, ty: &IRType, e: &Expr) -> Res<()> {
+    fn check_expr(&self, m: &mut CoreM<'_>, ctx: &Scope, ty: &IRType, e: &Expr) -> Res<()> {
         match e.view() {
             ExprView::Pap { c, ys } => {
                 self.check_partial_app(m, ctx, c, ys)?;
@@ -349,66 +345,71 @@ impl Checker<'_> {
         }
     }
 
-    /// `Lean.IR.Checker.withParams`: marks the parameters and adds them to the context.
-    fn with_params(
-        &mut self,
-        m: &mut CoreM<'_>,
-        ctx: &LocalContext,
-        ps: &LArray<Param>,
-    ) -> Res<LocalContext> {
-        let mut c = ctx.clone();
+    /// `Lean.IR.Checker.withParams`: marks the parameters and adds them to the context (the
+    /// caller restores it to its mark when the parameters' scope ends).
+    fn with_params(&mut self, m: &mut CoreM<'_>, ctx: &mut Scope, ps: &LArray<Param>) -> Res<()> {
         for p in ps.iter() {
             self.mark_var(m, p.x())?;
-            c = local_context_add_param(c, p);
+            ctx.add_var(var_idx(p.x()), p.ty().clone());
         }
-        Ok(c)
+        Ok(())
     }
 
     /// `Lean.IR.Checker.checkFnBody`.
-    fn check_fn_body(&mut self, m: &mut CoreM<'_>, ctx: &LocalContext, b: &FnBody) -> Res<()> {
-        let mut ctx = ctx.clone();
+    fn check_fn_body(&mut self, m: &mut CoreM<'_>, ctx: &mut Scope, b: &FnBody) -> Res<()> {
+        // The body's bindings are visible in the rest of the body only (Lean extends a persistent
+        // context): the scope goes back to this mark on return.
+        let mark = ctx.mark();
+        let r = self.check_fn_body_scoped(m, ctx, b);
+        ctx.restore(mark);
+        r
+    }
+
+    fn check_fn_body_scoped(&mut self, m: &mut CoreM<'_>, ctx: &mut Scope, b: &FnBody) -> Res<()> {
         let mut b = b;
         loop {
             match b.view() {
                 FnBodyView::Vdecl { x, ty, e, b: k } => {
-                    self.check_expr(m, &ctx, ty, e)?;
+                    self.check_expr(m, ctx, ty, e)?;
                     self.mark_var(m, x)?;
-                    ctx = local_context_add_local(ctx, x.clone(), ty.clone(), e.clone());
+                    ctx.add_var(var_idx(x), ty.clone());
                     b = k;
                 }
                 FnBodyView::Jdecl { j, xs, v, b: k } => {
                     self.mark_jp(m, j)?;
-                    let inner = self.with_params(m, &ctx, xs)?;
-                    self.check_fn_body(m, &inner, v)?;
-                    ctx = local_context_add_jp(ctx, j.clone(), xs.clone(), v.clone());
+                    let inner = ctx.mark();
+                    self.with_params(m, ctx, xs)?;
+                    self.check_fn_body(m, ctx, v)?;
+                    ctx.restore(inner);
+                    ctx.add_jp(jp_idx(j));
                     b = k;
                 }
                 FnBodyView::Set { x, y, b: k, .. } => {
-                    self.check_var(m, &ctx, x)?;
-                    self.check_arg(m, &ctx, y)?;
+                    self.check_var(m, ctx, x)?;
+                    self.check_arg(m, ctx, y)?;
                     b = k;
                 }
                 FnBodyView::Uset { x, y, b: k, .. } | FnBodyView::Sset { x, y, b: k, .. } => {
-                    self.check_var(m, &ctx, x)?;
-                    self.check_var(m, &ctx, y)?;
+                    self.check_var(m, ctx, x)?;
+                    self.check_var(m, ctx, y)?;
                     b = k;
                 }
                 FnBodyView::SetTag { x, b: k, .. }
                 | FnBodyView::Inc { x, b: k, .. }
                 | FnBodyView::Dec { x, b: k, .. }
                 | FnBodyView::Del { x, b: k } => {
-                    self.check_var(m, &ctx, x)?;
+                    self.check_var(m, ctx, x)?;
                     b = k;
                 }
                 FnBodyView::Jmp { j, ys } => {
-                    self.check_jp(m, &ctx, j)?;
-                    return self.check_args(m, &ctx, ys);
+                    self.check_jp(m, ctx, j)?;
+                    return self.check_args(m, ctx, ys);
                 }
-                FnBodyView::Ret { x } => return self.check_arg(m, &ctx, x),
+                FnBodyView::Ret { x } => return self.check_arg(m, ctx, x),
                 FnBodyView::Case { x, cs, .. } => {
-                    self.check_var(m, &ctx, x)?;
+                    self.check_var(m, ctx, x)?;
                     for alt in cs.iter() {
-                        self.check_fn_body(m, &ctx, alt_body_ref(alt))?;
+                        self.check_fn_body(m, ctx, alt_body_ref(alt))?;
                     }
                     return Ok(());
                 }
@@ -419,11 +420,11 @@ impl Checker<'_> {
     }
 
     /// `Lean.IR.Checker.checkDecl`.
-    fn check_decl(&mut self, m: &mut CoreM<'_>, ctx: &LocalContext, d: &Decl) -> Res<()> {
+    fn check_decl(&mut self, m: &mut CoreM<'_>, ctx: &mut Scope, d: &Decl) -> Res<()> {
         match d.view() {
             DeclView::Fdecl { xs, body, .. } => {
-                let inner = self.with_params(m, ctx, xs)?;
-                self.check_fn_body(m, &inner, body)
+                self.with_params(m, ctx, xs)?;
+                self.check_fn_body(m, ctx, body)
             }
             DeclView::Extern { xs, .. } => {
                 self.with_params(m, ctx, xs)?;
@@ -434,9 +435,77 @@ impl Checker<'_> {
     }
 }
 
-/// `{}` at `LocalContext`.
-fn empty_local_context() -> LocalContext {
-    LocalContext::mk(TreeMap::empty(), TreeMap::empty())
+/// A variable or join point index (`Lean.IR.Index`, a `Nat`) as a hash key: by value.
+#[derive(Clone, PartialEq, Eq)]
+struct Idx(Nat);
+
+impl Idx {
+    fn of(n: &Nat) -> Idx {
+        Idx(n.clone())
+    }
+}
+
+impl std::hash::Hash for Idx {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        match self.0.to_u64() {
+            Some(v) => v.hash(h),
+            None => self.0.to_string().hash(h),
+        }
+    }
+}
+
+/// The checker's local context: `Lean.IR.LocalContext` as the checks read it (each variable's
+/// type, parameter or local alike, and the join points), in hash maps scoped by an undo log where
+/// Lean extends a persistent tree map per binder (the checks and their errors are the same).
+#[derive(Default)]
+struct Scope {
+    vars: FxHashMap<Idx, IRType>,
+    jps: FxHashSet<Idx>,
+    undo: Vec<Undo>,
+}
+
+/// What an addition replaced, to put back.
+enum Undo {
+    Var(Idx, Option<IRType>),
+    Jp(Idx, bool),
+}
+
+impl Scope {
+    fn mark(&self) -> usize {
+        self.undo.len()
+    }
+
+    /// Undoes the additions made since `mark`, latest first.
+    fn restore(&mut self, mark: usize) {
+        while self.undo.len() > mark {
+            match self.undo.pop() {
+                Some(Undo::Var(k, Some(t))) => {
+                    self.vars.insert(k, t);
+                }
+                Some(Undo::Var(k, None)) => {
+                    self.vars.remove(&k);
+                }
+                Some(Undo::Jp(k, false)) => {
+                    self.jps.remove(&k);
+                }
+                _ => {}
+            }
+        }
+    }
+
+    /// `LocalContext.addLocal` or `addParam` (the entry replaces any earlier one at the index).
+    fn add_var(&mut self, x: &Nat, t: IRType) {
+        let k = Idx::of(x);
+        let old = self.vars.insert(k.clone(), t);
+        self.undo.push(Undo::Var(k, old));
+    }
+
+    /// `LocalContext.addJP`.
+    fn add_jp(&mut self, j: &Nat) {
+        let k = Idx::of(j);
+        let present = !self.jps.insert(k.clone());
+        self.undo.push(Undo::Jp(k, present));
+    }
 }
 
 /// `Lean.IR.checkDecl`: checks `decl`, whose callees may be among `decls`.
@@ -444,10 +513,10 @@ pub fn check_decl(m: &mut CoreM<'_>, decls: &LArray<Decl>, decl: &Decl) -> Res<O
     let mut c = Checker {
         current_decl: decl,
         decls,
-        found_vars: BTreeSet::new(),
-        found_jps: BTreeSet::new(),
+        found_vars: FxHashSet::default(),
+        found_jps: FxHashSet::default(),
     };
-    c.check_decl(m, &empty_local_context(), decl)?;
+    c.check_decl(m, &mut Scope::default(), decl)?;
     Ok(Obj::boxed(0))
 }
 

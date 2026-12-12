@@ -47,8 +47,8 @@ use lean_types::lean::setup::IRPhases;
 use lean_types::monad::{CompilerM, CoreM};
 use lean_types::prelude::*;
 use lean_types::{OptionApi, ProdApi};
+use rustc_hash::FxHashMap as HashMap;
 use slean_core::rt::core_m::CoreOps;
-use std::collections::HashMap;
 
 type Res<T> = Result<T, Exception>;
 
@@ -2081,18 +2081,34 @@ fn main_returns_uint32(env: &LeanEnvironment) -> bool {
 /// `Lean.Compiler.LCNF.emitCForDecls`: the C code of `decls` and what they use.
 pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>) -> Res<LString> {
     let names: Vec<Name> = decls.iter().cloned().collect();
-    let (mut local_decls, other_module_decls) = collect_used_decls_rs(m, &names)?;
+    let (local_decls, other_module_decls) = collect_used_decls_rs(m, &names)?;
     let env = m.env();
     let index_map =
         lean_calls::lean::compiler::lcnf::phase_ext::get_impure_decl_indices(env, decls);
-    let index = |d: &Decl| -> Nat {
+    // `qsort (fun l r => indexMap[l.name]! < indexMap[r.name]!)`: each declaration's index looked up
+    // once, not twice per comparison; a missing one is still `get!`'s panic at every comparison
+    // that reads it, left operand first, as Lean evaluates it.
+    let mut keyed: Vec<(Option<Nat>, Decl)> = {
         use lean_containers::hash_map::HashMapExt;
-        match index_map.get(decl_name(d)) {
+        local_decls
+            .into_iter()
+            .map(|d| (index_map.get(decl_name(&d)).cloned(), d))
+            .collect()
+    };
+    let index = |i: &Option<Nat>| -> Nat {
+        match i {
             Some(i) => i.clone(),
             None => crate::hash_map_get_bang_missing(Nat::small(0)),
         }
     };
-    crate::qsort(&mut local_decls, &|l: &Decl, r: &Decl| index(l) < index(r));
+    crate::qsort(
+        &mut keyed,
+        &|l: &(Option<Nat>, Decl), r: &(Option<Nat>, Decl)| match (&l.0, &r.0) {
+            (Some(a), Some(b)) => a < b,
+            _ => index(&l.0) < index(&r.0),
+        },
+    );
+    let local_decls: Vec<Decl> = keyed.into_iter().map(|(_, d)| d).collect();
     let opts = m.ctx().to_cold().options().clone();
     let ctx = lean_types::lean::compiler::lcnf::compiler_m::Context::mk(
         lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure,
@@ -2111,9 +2127,9 @@ pub fn emit_c_for_decls(m: &mut CoreM<'_>, mod_name: Name, decls: &LArray<Name>)
         curr_fn: Name::anonymous(),
         curr_params: Vec::new(),
         buf: String::new(),
-        var_mangle_cache: HashMap::new(),
-        fun_mangle_cache: HashMap::new(),
-        fun_init_mangle_cache: HashMap::new(),
+        var_mangle_cache: HashMap::default(),
+        fun_mangle_cache: HashMap::default(),
+        fun_init_mangle_cache: HashMap::default(),
     };
     let (r, _) = {
         use lean_obj::monad::MonadHandle;
