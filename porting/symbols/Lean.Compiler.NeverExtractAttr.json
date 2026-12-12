@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.NeverExtractAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Compiler.NeverExtractAttr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Compiler_NeverExtractAttr"},
+{"boxed":"l_Lean_hasNeverExtractAttribute___boxed","by_library":{"Lean":4},"decl":"Lean.hasNeverExtractAttribute","form":"call","modules":3,"references":4,"symbol":"l_Lean_hasNeverExtractAttribute"}
+]}

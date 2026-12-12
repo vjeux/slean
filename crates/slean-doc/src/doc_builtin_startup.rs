@@ -1,0 +1,318 @@
+//! Startup code of `Lean.Elab.DocString.Builtin` and `Lean.Elab.DocString.Builtin.Postponed`
+//! (`src/Lean/Elab/DocString/Builtin.lean`, `…/Builtin/Postponed.lean`): `leanOutputExt`, the
+//! deferred-check `handlerExt` and the `deferred_doc_check`/`builtin_deferred_doc_check`
+//! attributes, the `initFn`s and their exported lambdas (spec 002 FR24/FR26). Ported by
+//! compiler-ir (runtime's finish-line init steps).
+
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value as _};
+use lean_types::init::prelude::{Name, Syntax};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
+
+fn sh<T: lean_obj::Value>(v: T) -> T {
+    lean_obj::Shared::new(v).into_inner()
+}
+
+/// `private builtin_initialize leanOutputExt : EnvExtension (NameMap (Array (MessageSeverity ×
+/// String))) ← registerEnvExtension (asyncMode := .local) (pure {})` (Builtin.lean:715): its
+/// `initFn`.
+pub fn init_fn_lean_output_ext() -> Result<Obj, IoError> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::environment::register_env_extension::<Obj>(
+        sh(lean_output_ext_mk_initial(Obj::boxed(1)).into_obj()),
+        lean_types::Option::none(),
+        AsyncMode::local(),
+        sh(slean_data::data::options::private_name(
+            "Lean.Elab.DocString.Builtin",
+            "Lean.Doc.leanOutputExt",
+        )),
+        false,
+        false,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `leanOutputExt`'s `mkInitial := pure {}` (`initFn._lam_0`, over the hoisted `{}`).
+pub fn lean_output_ext_lam_0(v: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(v))
+}
+
+type HandlerMap = lean_types::lean_std::data::tree_map::basic::TreeMap<Name, Name>;
+
+fn name_cmp(a: &Name, b: &Name) -> std::cmp::Ordering {
+    lean_containers::name::quick_cmp(a, b)
+}
+
+/// `builtin_initialize handlerExt : SimplePersistentEnvExtension (Name × Name) (NameMap Name) ←
+/// registerSimplePersistentEnvExtension { addEntryFn := fun m (key, declName) => m.insert key
+/// declName, addImportedFn := … }` (Postponed.lean:63): its `initFn` (`toArrayFn` the default,
+/// `asyncMode := .mainOnly`).
+pub fn init_fn_handler_ext() -> Result<Obj, IoError> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        sh(slean_core::rt::names::name(&[
+            "Lean",
+            "Doc",
+            "DeferredCheck",
+            "handlerExt",
+        ])),
+        sh(handler_ext_add_entry().into_obj()),
+        sh(handler_ext_add_imported().into_obj()),
+        sh(handler_ext_to_array().into_obj()),
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+    );
+    let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(&inhabited, sh(descr))
+        .map(lean_obj::Value::into_obj)
+}
+
+/// `handlerExt`'s `addEntryFn` (`initFn._lam_0`).
+pub fn handler_ext_lam_0(m: Obj, e: Obj) -> Obj {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::{Prod, ProdApi as _};
+    let e = Prod::<Name, Name>::from_obj(e);
+    HandlerMap::from_obj(m)
+        .insert(name_cmp, e.fst().clone(), e.snd().clone())
+        .into_obj()
+}
+
+/// `handlerExt`'s `addImportedFn := fun nss => nss.foldl (init := {}) fun m ns => ns.foldl (init
+/// := m) fun m (key, declName) => m.insert key declName` (`initFn._lam_1`).
+pub fn handler_ext_lam_1(nss: &Obj) -> Obj {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::{Prod, ProdApi as _};
+    let mut m = HandlerMap::from_obj(Obj::boxed(1));
+    for ns in lean_obj::LArray::<lean_obj::LArray<Obj>>::cast_ref(nss).iter() {
+        for e in ns.iter() {
+            let e = Prod::<Name, Name>::cast_ref(e);
+            m = m.insert(name_cmp, e.fst().clone(), e.snd().clone());
+        }
+    }
+    m.into_obj()
+}
+
+/// `handlerExt`'s `toArrayFn := fun es => es.toArray` (`initFn._lam_2`).
+pub fn handler_ext_lam_2(es: Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    lean_obj::LArray::from_iter(lean_types::List::<Obj>::from_obj(es).iter().cloned()).into_obj()
+}
+
+fn throw_str<T>(m: &mut CoreM<'_>, s: &str) -> Result<T, Exception> {
+    slean_core::rt::monad_env::throw_error(
+        m,
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(s)),
+    )
+}
+
+/// The deferred-check attributes' common prefix of `add`: ``unless kind == .global do throwError
+/// "invalid attribute `<attr>`, must be global"``, then ``if let `(attr|<attr> $x) := stx then
+/// realizeGlobalConstNoOverload x else throwError "invalid `<attr>` syntax"``.
+fn attr_key(
+    m: &mut CoreM<'_>,
+    lean: &Obj,
+    zero: &Obj,
+    attr: &Obj,
+    stx: Obj,
+    kind: u8,
+    global_err: &str,
+    syntax_err: &str,
+) -> Result<Name, Exception> {
+    let attr = Name::cast_ref(attr);
+    if kind != 0 {
+        return throw_str(m, global_err);
+    }
+    let lean = lean_obj::LString::cast_ref(lean).as_str().to_owned();
+    let simple = slean_core::rt::names::name(&[&lean, "Parser", "Attr", "simple"]);
+    let stx = Syntax::from_obj(stx);
+    let zero = lean_obj::Nat::cast_ref(zero);
+    let one = lean_obj::Nat::from_u64(1);
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &simple) {
+        return throw_str(m, syntax_err);
+    }
+    if !lean_calls::init::prelude::matches_ident(
+        &lean_calls::init::prelude::get_arg(&stx, zero),
+        attr,
+    ) {
+        return throw_str(m, syntax_err);
+    }
+    let args = lean_calls::init::prelude::get_arg(&stx, &one);
+    if !lean_calls::init::prelude::matches_null(args.clone(), &one) {
+        return throw_str(m, syntax_err);
+    }
+    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+        m,
+        lean_calls::init::prelude::get_arg(&args, zero),
+    )
+}
+
+/// `builtin_initialize registerBuiltinAttribute { name := `deferred_doc_check, applicationTime :=
+/// .afterCompilation, add := fun decl stx kind => do …; modifyEnv (handlerExt.addEntry · (key,
+/// decl)) }` (Postponed.lean:91): its `initFn` (`ref` its own name, `erase` the default).
+pub fn init_fn_deferred_doc_check_attr() -> Result<Obj, IoError> {
+    let attr = sh(slean_core::rt::names::name(&["deferred_doc_check"]));
+    slean_meta::startup::register_builtin_attribute(
+        sh(slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Elab", "DocString", "Builtin", "Postponed"],
+            &["Lean", "Doc", "DeferredCheck", "initFn"],
+            1993970768,
+            2,
+        )),
+        attr.clone(),
+        "Registers a `DeferredCheckHandler` for deferred docstring checks whose data has the named type.",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        deferred_doc_check_add(
+            Obj::boxed(0),
+            lean_obj::LString::new("Lean").into_obj(),
+            lean_obj::Nat::from_u64(0).into_obj(),
+            attr.clone().into_obj(),
+        ),
+        deferred_doc_check_erase(attr.into_obj()),
+    )
+}
+
+/// `deferred_doc_check`'s `add` (`initFn._lam_1`, over `Name.anonymous`, `"Lean"`, `0` and the
+/// attribute's name).
+#[allow(clippy::too_many_arguments)]
+pub fn deferred_doc_check_attr_add(
+    m: &mut CoreM<'_>,
+    _anonymous: Obj,
+    lean: Obj,
+    zero: &Obj,
+    attr: &Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, Exception> {
+    use lean_types::ProdApi as _;
+    use lean_types::init::prelude::NameApi as _;
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtensionApi as _, WriteLogApi as _,
+    };
+    use slean_core::rt::core_m::CoreOps;
+    let key = attr_key(
+        m,
+        &lean,
+        zero,
+        attr,
+        stx,
+        kind,
+        "invalid attribute `deferred_doc_check`, must be global",
+        "invalid `deferred_doc_check` syntax",
+    )?;
+    let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+        HANDLER_EXT.get().clone(),
+    );
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let entry = lean_types::Prod::<Name, Obj>::new(key, decl).into_obj();
+    m.modify_env(|env| {
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry,
+            &async_mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
+    });
+    Ok(Obj::boxed(0))
+}
+
+/// Both deferred-check attributes' default `erase` (`initFn._lam_2`, over the attribute's name):
+/// ``throwError "Attribute `[{name}]` cannot be erased"``.
+pub fn deferred_doc_check_attr_erase(
+    m: &mut CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+/// `builtin_initialize registerBuiltinAttribute { name := `builtin_deferred_doc_check, …, add :=
+/// fun decl stx kind => do …; declareBuiltin decl <| mkAppB (.const ``addBuiltinHandler [])
+/// (toExpr key) (.const decl []) }` (Postponed.lean:106): its `initFn`.
+pub fn init_fn_builtin_deferred_doc_check_attr() -> Result<Obj, IoError> {
+    let attr = sh(slean_core::rt::names::name(&["builtin_deferred_doc_check"]));
+    let s = |x: &str| lean_obj::LString::new(x).into_obj();
+    slean_meta::startup::register_builtin_attribute(
+        sh(slean_core::rt::names::hygienic_private_name(
+            &["Lean", "Elab", "DocString", "Builtin", "Postponed"],
+            &["Lean", "Doc", "DeferredCheck", "initFn"],
+            195487833,
+            2,
+        )),
+        attr.clone(),
+        "Registers a builtin `DeferredCheckHandler` for deferred docstring checks whose data has the named type.",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        builtin_deferred_doc_check_add(
+            s("Lean"),
+            s("Doc"),
+            s("DeferredCheck"),
+            lean_obj::Nat::from_u64(0).into_obj(),
+            attr.clone().into_obj(),
+        ),
+        deferred_doc_check_erase(attr.into_obj()),
+    )
+}
+
+/// `builtin_deferred_doc_check`'s `add` (`initFn._lam_0`, over `"Lean"`, `"Doc"`,
+/// `"DeferredCheck"`, `0` and the attribute's name).
+#[allow(clippy::too_many_arguments)]
+pub fn builtin_deferred_doc_check_attr_add(
+    m: &mut CoreM<'_>,
+    lean: Obj,
+    doc: Obj,
+    deferred_check: Obj,
+    zero: &Obj,
+    attr: &Obj,
+    decl: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, Exception> {
+    use lean_types::containers::ListApi as _;
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    let key = attr_key(
+        m,
+        &lean,
+        zero,
+        attr,
+        stx,
+        kind,
+        "invalid attribute `builtin_deferred_doc_check`, must be global",
+        "invalid `builtin_deferred_doc_check` syntax",
+    )?;
+    let str_ = |o: &Obj| lean_obj::LString::cast_ref(o).as_str().to_owned();
+    let (lean, doc, deferred_check) = (str_(&lean), str_(&doc), str_(&deferred_check));
+    let add_builtin_handler =
+        slean_core::rt::names::name(&[&lean, &doc, &deferred_check, "addBuiltinHandler"]);
+    let decl = Name::from_obj(decl);
+    let value = lean_calls::lean::expr::mk_app_b(
+        Expr::r#const(add_builtin_handler, lean_types::List::nil()),
+        lean_calls::lean::to_expr::name_to_expr_aux(key),
+        Expr::r#const(decl.clone(), lean_types::List::nil()),
+    );
+    lean_calls::lean::compiler::init_attr::declare_builtin(m, decl, value)
+}
+
+lean_obj::global! {
+    pub static HANDLER_EXT: lean_obj::Obj = "l_Lean_Doc_DeferredCheck_handlerExt";
+}
+
+lean_obj::import! {
+    pap fn lean_output_ext_mk_initial(v: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_initFn___lam__0_00___x40_Lean_Elab_DocString_Builtin_765136268____hygCtx___hyg_2____boxed" / 2;
+    pap fn handler_ext_add_entry() -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__0_00___x40_Lean_Elab_DocString_Builtin_Postponed_3792406048____hygCtx___hyg_2_" / 2;
+    pap fn handler_ext_add_imported() -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__1_00___x40_Lean_Elab_DocString_Builtin_Postponed_3792406048____hygCtx___hyg_2____boxed" / 1;
+    pap fn handler_ext_to_array() -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__2_00___x40_Lean_Elab_DocString_Builtin_Postponed_3792406048____hygCtx___hyg_2_" / 1;
+    pap fn deferred_doc_check_add(anonymous: Obj, lean: Obj, zero: Obj, attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__1_00___x40_Lean_Elab_DocString_Builtin_Postponed_1993970768____hygCtx___hyg_2____boxed" / 10;
+    pap fn deferred_doc_check_erase(attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__2_00___x40_Lean_Elab_DocString_Builtin_Postponed_1993970768____hygCtx___hyg_2____boxed" / 5;
+    pap fn builtin_deferred_doc_check_add(lean: Obj, doc: Obj, deferred_check: Obj, zero: Obj, attr: Obj) -> Closure = "l___private_Lean_Elab_DocString_Builtin_Postponed_0__Lean_Doc_DeferredCheck_initFn___lam__0_00___x40_Lean_Elab_DocString_Builtin_Postponed_195487833____hygCtx___hyg_2____boxed" / 11;
+}

@@ -1,0 +1,5 @@
+{"module": "Lean.Linter.Basic", "symbols": [
+{"boxed":null,"by_library":{"Batteries":2,"Lean":10,"Mathlib":3},"decl":"Lean.Linter.Basic","form":"init","modules":15,"references":15,"symbol":"initialize_Lean_Linter_Basic"},
+{"boxed":null,"by_library":{"Batteries":2,"Lean":11,"Mathlib":23},"decl":"Lean.withSetOptionIn._boxed","form":"closure","modules":31,"references":36,"symbol":"l_Lean_withSetOptionIn___boxed"},
+{"boxed":"l_Lean_withSetOptionIn___redArg___boxed","by_library":{"Mathlib":1},"decl":"Lean.withSetOptionIn._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_withSetOptionIn___redArg"}
+]}

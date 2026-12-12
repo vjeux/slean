@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Match.Value", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Match.Value","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Match_Value"},
+{"boxed":"l_Lean_Meta_isMatchValue___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.isMatchValue","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_isMatchValue"}
+]}

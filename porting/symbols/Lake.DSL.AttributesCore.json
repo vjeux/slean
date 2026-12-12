@@ -1,0 +1,4 @@
+{"module": "Lake.DSL.AttributesCore", "symbols": [
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.DSL.AttributesCore","form":"init","modules":1,"references":1,"symbol":"initialize_Lake_DSL_AttributesCore"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.testDriverAttr","form":"global","modules":1,"references":1,"symbol":"l_Lake_testDriverAttr"}
+]}

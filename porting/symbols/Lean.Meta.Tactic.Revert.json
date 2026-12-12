@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Revert", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Revert","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Revert"},
+{"boxed":"l_Lean_MVarId_revert___boxed","by_library":{"Aesop":1,"Batteries":1,"Lean":16,"Mathlib":3,"Plausible":1},"decl":"Lean.MVarId.revert","form":"call","modules":19,"references":22,"symbol":"l_Lean_MVarId_revert"},
+{"boxed":"l_Lean_MVarId_revertAfter___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.revertAfter","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_revertAfter"},
+{"boxed":"l_Lean_MVarId_revertAll___boxed","by_library":{"Lean":2},"decl":"Lean.MVarId.revertAll","form":"call","modules":2,"references":2,"symbol":"l_Lean_MVarId_revertAll"},
+{"boxed":"l_Lean_MVarId_revertFrom___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.revertFrom","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_revertFrom"}
+]}
