@@ -3131,7 +3131,7 @@ pub fn add_auto_bound_implicits_go(
             lean_calls::lean::expr::fvar_id_bang(auto),
         )?;
         for x in xs.iter() {
-            if lean_calls::lean::elab::term::term_elab_m::local_decl_depends_on_at_add_auto_bound_implicits_go(
+            if local_decl_depends_on(
                 m,
                 decl.clone(),
                 lean_calls::lean::expr::fvar_id_bang(x),
@@ -3140,11 +3140,19 @@ pub fn add_auto_bound_implicits_go(
                 let parts = [
                     string_to_message_data(LString::new("invalid auto implicit argument `")),
                     of_expr(auto.clone()),
-                    string_to_message_data(LString::new("`, it depends on explicitly provided argument `")),
+                    string_to_message_data(LString::new(
+                        "`, it depends on explicitly provided argument `",
+                    )),
                     of_expr(x.clone()),
                     string_to_message_data(LString::new("`")),
                 ];
-                lean_calls::lean::elab::term::term_elab_m::term_throw_error(m, parts.into_iter().reduce(MessageData::compose).expect("nonempty"))?;
+                lean_calls::lean::elab::term::term_elab_m::term_throw_error(
+                    m,
+                    parts
+                        .into_iter()
+                        .reduce(MessageData::compose)
+                        .expect("nonempty"),
+                )?;
                 unreachable!("throwError returns no value");
             }
         }
@@ -6425,4 +6433,26 @@ pub fn profileit_term(
         m.state().set(s);
     }
     r.map(|o| o.unwrap_or_else(|| Obj::boxed(0)))
+}
+
+/// `localDeclDependsOn localDecl fvarId generalizeNondepLet` in `TermElabM` (Lean/MetavarContext.lean;
+/// the generic declaration, which slean-data ports, run on `MetaM`'s `Monad` and `MonadMCtx`).
+pub fn local_decl_depends_on(
+    m: &mut TermM<'_>,
+    decl: lean_types::lean::local_context::LocalDecl,
+    fvar_id: lean_types::lean::expr::FVarId,
+    generalize_nondep_let: bool,
+) -> TermResult<bool> {
+    let action = lean_calls::lean::metavar_context::local_decl_depends_on::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
+            .get()
+            .clone(),
+        decl,
+        fvar_id,
+        generalize_nondep_let,
+    );
+    Ok(slean_meta::dicts::run_meta(m.inner_mut(), action)?.unbox() == Some(1))
 }

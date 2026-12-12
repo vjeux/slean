@@ -1208,8 +1208,16 @@ pub fn elab_clear(m: &mut TermM<'_>, stx: &Syntax, expected_type_q: LOption<Expr
         use lean_types::lean::local_context::LocalContextApi as _;
         let decls = lean_calls::lean::data::persistent_array::to_array(lctx.decls());
         for decl in decls.iter().filter_map(|d| d.get().cloned()) {
-            if lean_containers::name::quick_cmp(Name::cast_ref(lean_calls::lean::local_context::fvar_id(&decl).as_obj()), Name::cast_ref(fvar_id.as_obj())) != std::cmp::Ordering::Equal
-                && lean_calls::lean::elab::term::term_elab_m::local_decl_depends_on_at_add_auto_bound_implicits_go(m, decl.clone(), fvar_id.clone(), true)?
+            if lean_containers::name::quick_cmp(
+                Name::cast_ref(lean_calls::lean::local_context::fvar_id(&decl).as_obj()),
+                Name::cast_ref(fvar_id.as_obj()),
+            ) != std::cmp::Ordering::Equal
+                && crate::term::term_elab_m::local_decl_depends_on(
+                    m,
+                    decl.clone(),
+                    fvar_id.clone(),
+                    true,
+                )?
             {
                 return Ok(false);
             }
