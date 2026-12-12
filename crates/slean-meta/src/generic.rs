@@ -2232,7 +2232,91 @@ pub fn declaration_for_each_sorry_m(
             )
         },
     );
-    lean_calls::lean::declaration::for_expr_m(monad, decl, g.into_obj())
+    declaration_for_expr_m(&monad, &decl, &g.into_obj())
+}
+
+/// `decl.forExprM f` (Declaration.lean:226, `decl.foldExprM (fun _ a => f a) ()`): `f` on each
+/// type and value in `foldExprM`'s order, chained with `bind`. An axiom is `f type` alone. A
+/// definition, theorem or opaque is `f type` then `f value`. `quotDecl`, `mutualDefnDecl` and
+/// `inductDecl` fold with `foldlM`, so they end in `pure ()`.
+pub fn declaration_for_expr_m(
+    monad: &Monad<Obj>,
+    decl: &lean_types::lean::declaration::Declaration,
+    f: &Obj,
+) -> Obj {
+    use lean_types::lean::declaration::{
+        AxiomValApi as _, ConstantValApi as _, ConstructorApi as _, DeclarationView,
+        DefinitionValApi as _, InductiveTypeApi as _, OpaqueValApi as _, TheoremValApi as _,
+    };
+    let (exprs, trailing_pure): (Vec<Expr>, bool) = match decl.view() {
+        DeclarationView::QuotDecl => (Vec::new(), true),
+        DeclarationView::AxiomDecl { val } => (vec![val.to_constant_val().r#type().clone()], false),
+        DeclarationView::DefnDecl { val } => (
+            vec![val.to_constant_val().r#type().clone(), val.value().clone()],
+            false,
+        ),
+        DeclarationView::ThmDecl { val } => (
+            vec![val.to_constant_val().r#type().clone(), val.value().clone()],
+            false,
+        ),
+        DeclarationView::OpaqueDecl { val } => (
+            vec![val.to_constant_val().r#type().clone(), val.value().clone()],
+            false,
+        ),
+        DeclarationView::MutualDefnDecl { defns } => (
+            defns
+                .iter()
+                .flat_map(|v| [v.to_constant_val().r#type().clone(), v.value().clone()])
+                .collect(),
+            true,
+        ),
+        DeclarationView::InductDecl { types, .. } => (
+            types
+                .iter()
+                .flat_map(|t| {
+                    std::iter::once(t.r#type().clone())
+                        .chain(t.ctors().iter().map(|c| c.r#type().clone()))
+                        .collect::<Vec<_>>()
+                })
+                .collect(),
+            true,
+        ),
+    };
+    let f = Closure::cast_ref(f);
+    let mut acc: Option<Obj> = trailing_pure.then(|| monad_pure(monad, Obj::boxed(0)));
+    for e in exprs.into_iter().rev() {
+        let act = f.apply1(e.into_obj());
+        acc = Some(match acc {
+            None => act,
+            Some(rest) => monad_bind(
+                monad,
+                act,
+                Closure::from_fn_with(vec![rest], 1, |caps, _| caps[0].clone()),
+            ),
+        });
+    }
+    acc.unwrap_or_else(|| monad_pure(monad, Obj::boxed(0)))
+}
+
+/// `forEachExpr e f` (Meta/ForEachExpr.lean:76): `forEachExpr' e fun e => do f e; return true`,
+/// generic over the monad's dictionaries.
+pub fn for_each_expr(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ctl: MonadControlT<Obj, Obj>,
+    e: Expr,
+    f: Obj,
+) -> Obj {
+    let visit = Closure::from_fn_with(vec![monad.clone().into_obj(), f], 1, |caps, args| {
+        let e = args.into_iter().next().expect("the subterm");
+        let monad = Monad::cast_ref(&caps[0]);
+        let fe = Closure::cast_ref(&caps[1]).apply1(e);
+        let cont = Closure::from_fn_with(vec![caps[0].clone()], 1, |caps, _| {
+            monad_pure(Monad::cast_ref(&caps[0]), Obj::boxed(1))
+        });
+        monad_bind(monad, fe, cont)
+    });
+    for_each_expr_prime(monad, lift, ctl, e, visit.into_obj())
 }
 
 /// A Lean `MetaM` action running the Rust `act` on its captures.
