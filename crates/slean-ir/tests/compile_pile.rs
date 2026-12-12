@@ -1,0 +1,155 @@
+//! Lean's interpreter tests (a copy of part of `tests/compile`, see `tests/compile/README.md`)
+//! and slean-ir's own (`tests/jit`), run by slean-ir: calling native code where Lean's
+//! interpreter would (`interpreter.prefer_native`, the default), interpreting everything it can
+//! (`--no-native`), with each test's functions compiled by Cranelift (`--jit`), with each
+//! test's module compiled ahead of time to a shared library (`--aot`), and with every function
+//! compiled just in time at its first interpreted call (`--hot`).
+
+use std::path::PathBuf;
+use std::time::Duration;
+
+use slean_ir::harness::{Outcome, Tools, run_pile};
+
+fn pile(dir: &str, run_args: &[&str], min_tests: usize) {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(dir);
+    let tools = Tools {
+        lean: sysroot.join("bin").join("lean"),
+        slean_ir: PathBuf::from(env!("CARGO_BIN_EXE_slean-ir")),
+        sysroot,
+        run_args: run_args
+            .iter()
+            .filter(|s| **s != "--aot" && **s != "--hot")
+            .map(|s| s.to_string())
+            .collect(),
+        aot: run_args.contains(&"--aot"),
+        run_env: if run_args.contains(&"--hot") {
+            vec![
+                ("SLEAN_JIT".to_string(), "1".to_string()),
+                ("SLEAN_JIT_THRESHOLD".to_string(), "1".to_string()),
+            ]
+        } else {
+            Vec::new()
+        },
+        tmp: std::env::temp_dir().join(format!(
+            "slean-ir-pile-{}-{dir}{}",
+            std::process::id(),
+            run_args.concat()
+        )),
+        timeout: Duration::from_secs(300),
+    };
+    let jobs = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let results = run_pile(&path, &tools, None, jobs);
+    let _ = std::fs::remove_dir_all(&tools.tmp);
+    assert!(
+        results.len() >= min_tests,
+        "found only {} tests",
+        results.len()
+    );
+    let failures: Vec<String> = results
+        .iter()
+        .filter_map(|(name, o)| match o {
+            Outcome::Fail(msg) => Some(format!("{name}: {msg}")),
+            _ => None,
+        })
+        .collect();
+    assert!(failures.is_empty(), "{}", failures.join("\n\n"));
+}
+
+#[test]
+fn compile_pile() {
+    pile("compile", &[], 30);
+}
+
+#[test]
+fn compile_pile_no_native() {
+    pile("compile", &["--no-native"], 30);
+}
+
+#[test]
+fn compile_pile_jit() {
+    pile("compile", &["--jit"], 30);
+}
+
+#[test]
+fn jit_pile() {
+    pile("jit", &[], 1);
+}
+
+#[test]
+fn jit_pile_jit() {
+    pile("jit", &["--jit"], 1);
+}
+
+#[test]
+fn compile_pile_aot() {
+    pile("compile", &["--aot"], 30);
+}
+
+#[test]
+fn jit_pile_aot() {
+    pile("jit", &["--aot"], 1);
+}
+
+#[test]
+fn compile_pile_hot() {
+    pile("compile", &["--hot"], 30);
+}
+
+#[test]
+fn jit_pile_hot() {
+    pile("jit", &["--hot"], 1);
+}
+
+/// spec 015 FR10: a batch compiles the hot function and only the callees the interpreter ran:
+/// `tests/jit/cold_callee.lean`'s `f` is compiled alone (it never called `g` before it got hot),
+/// and `g` later in a batch of its own, with the program's output unchanged.
+#[test]
+fn jit_compiles_hot_code_only() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("jit");
+    let tmp = std::env::temp_dir().join(format!("slean-ir-hot-only-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let log = tmp.join("jit.log");
+    let tools = Tools {
+        lean: sysroot.join("bin").join("lean"),
+        slean_ir: PathBuf::from(env!("CARGO_BIN_EXE_slean-ir")),
+        sysroot,
+        run_args: Vec::new(),
+        aot: false,
+        run_env: vec![
+            ("SLEAN_JIT".to_string(), "1".to_string()),
+            ("SLEAN_JIT_THRESHOLD".to_string(), "64".to_string()),
+            (
+                "SLEAN_JIT_LOG".to_string(),
+                log.to_string_lossy().into_owned(),
+            ),
+        ],
+        tmp: tmp.clone(),
+        timeout: Duration::from_secs(300),
+    };
+    let outcome = slean_ir::harness::run_test(&dir, "cold_callee.lean", &tools);
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&tmp);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    let batch = |f: &str| {
+        lines
+            .iter()
+            .position(|l| l.starts_with(&format!("slean-ir jit: {f} (")))
+            .unwrap_or_else(|| panic!("no batch for {f}:\n{text}"))
+    };
+    let (f, g) = (batch("f"), batch("g"));
+    assert!(f < g, "f must be compiled before g:\n{text}");
+    for i in [f, g] {
+        assert!(
+            lines[i].ends_with(" 1 functions)"),
+            "a batch of one function expected: {}",
+            lines[i]
+        );
+    }
+}

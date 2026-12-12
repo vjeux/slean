@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Match.CaseArraySizes", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Match.CaseArraySizes":4},"ctor":"Lean.Meta.CaseArraySizesSubgoal.mk","field_reads":{"elems":{"Lean.Meta.Match.Match":1},"mvarId":{"Lean.Meta.Match.Match":2},"subst":{"Lean.Meta.Match.Match":1}},"fields":["mvarId","elems","diseqs","subst"],"matched_by":{"Lean.Meta.Match.Match":2}}],"type":"Lean.Meta.CaseArraySizesSubgoal"}
+]}

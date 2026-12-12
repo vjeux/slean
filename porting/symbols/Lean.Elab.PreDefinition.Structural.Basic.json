@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.PreDefinition.Structural.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Elab.PreDefinition.Structural.Basic","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Elab_PreDefinition_Structural_Basic"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Structural.Positions.mapMwith._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Structural_Positions_mapMwith___redArg"},
+{"boxed":"l_Lean_Elab_Structural_Positions_numIndices___boxed","by_library":{"Lean":5},"decl":"Lean.Elab.Structural.Positions.numIndices","form":"call","modules":3,"references":5,"symbol":"l_Lean_Elab_Structural_Positions_numIndices"},
+{"boxed":"l_Lean_Elab_Structural_recArgHasLooseBVarsAt___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Structural.recArgHasLooseBVarsAt","form":"call","modules":3,"references":3,"symbol":"l_Lean_Elab_Structural_recArgHasLooseBVarsAt"}
+]}

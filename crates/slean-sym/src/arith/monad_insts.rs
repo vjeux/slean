@@ -1,0 +1,171 @@
+//! Port of the instances of Lean v4.36.0's `src/Lean/Meta/Sym/Arith/MonadRing.lean`,
+//! `MonadSemiring.lean`, `MonadCanon.lean` and `MonadVar.lean` (Copyright Amazon.com, Inc. or
+//! its affiliates, Apache 2.0): the classes' liftings through `MonadLift m n`, and `MonadRing m` /
+//! `MonadSemiring m` from the commutative structure's class.
+//!
+//! The instances are monad-generic, so compiled callers pass the instance dictionaries and these
+//! entries build the same dictionary through them (spec 002 DEC-4). A one-field class
+//! (`MonadLift`, `Pure`, `Bind`, `MonadGetVar`, `MonadMkVar`) is its function at runtime. The
+//! closures' Lean values are captures (spec 003 FR13).
+//!
+//! Safe code over lean-types handles; entries from export!.
+
+#![forbid(unsafe_code)]
+
+use lean_obj::closure::Closure;
+use lean_obj::{Obj, Value};
+use lean_types::init::prelude::{
+    ApplicativeApi as _, BindApi as _, Monad, MonadApi as _, MonadLift, MonadLiftApi as _,
+    PureApi as _,
+};
+use lean_types::lean::meta::sym::arith::monad_canon::{MonadCanon, MonadCanonApi as _};
+use lean_types::lean::meta::sym::arith::monad_ring::{
+    MonadCommRing, MonadCommRingApi as _, MonadRing, MonadRingApi as _,
+};
+use lean_types::lean::meta::sym::arith::monad_semiring::{
+    MonadCommSemiring, MonadCommSemiringApi as _, MonadSemiring, MonadSemiringApi as _,
+};
+use lean_types::lean::meta::sym::arith::monad_var::{
+    MonadGetVar, MonadGetVarApi as _, MonadMkVar, MonadMkVarApi as _,
+};
+use lean_types::lean::meta::sym::arith::types::{
+    CommRing, CommRingApi as _, CommSemiring, CommSemiringApi as _, Ring, Semiring,
+};
+
+/// `liftM x` through the `MonadLift m n` dictionary (its `monadLift`).
+fn lift(inst_lift: &MonadLift<Obj>, x: Obj) -> Obj {
+    lift_with(inst_lift.monad_lift(), x)
+}
+
+/// `liftM x` through `monadLift` itself.
+fn lift_with(monad_lift: &Obj, x: Obj) -> Obj {
+    Closure::cast_ref(monad_lift).apply2(Obj::boxed(0), x)
+}
+
+/// `fun a => liftM (f a)`: a lifted operation of one argument.
+fn lift1(inst_lift: &MonadLift<Obj>, f: Obj) -> Obj {
+    Closure::from_fn_with(vec![f, inst_lift.monad_lift().clone()], 1, |caps, args| {
+        let x = Closure::cast_ref(&caps[0]).apply1(args[0].clone());
+        lift_with(&caps[1], x)
+    })
+    .into_obj()
+}
+
+/// `instance [MonadLift m n] [MonadRing m] : MonadRing n`: `getRing := liftM getRing`,
+/// `modifyRing f := liftM (modifyRing f)`.
+pub fn inst_monad_ring_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadRing<Obj>,
+) -> MonadRing<Obj> {
+    let get = lift(&inst_lift, inst.get_ring().clone());
+    MonadRing::mk(get, lift1(&inst_lift, inst.modify_ring().clone()))
+}
+
+/// `instance [MonadLift m n] [MonadCommRing m] : MonadCommRing n`.
+pub fn inst_monad_comm_ring_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadCommRing<Obj>,
+) -> MonadCommRing<Obj> {
+    let get = lift(&inst_lift, inst.get_comm_ring().clone());
+    MonadCommRing::mk(get, lift1(&inst_lift, inst.modify_comm_ring().clone()))
+}
+
+/// `instance [MonadLift m n] [MonadSemiring m] : MonadSemiring n`.
+pub fn inst_monad_semiring_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadSemiring<Obj>,
+) -> MonadSemiring<Obj> {
+    let get = lift(&inst_lift, inst.get_semiring().clone());
+    MonadSemiring::mk(get, lift1(&inst_lift, inst.modify_semiring().clone()))
+}
+
+/// `instance [MonadLift m n] [MonadCommSemiring m] : MonadCommSemiring n`.
+pub fn inst_monad_comm_semiring_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadCommSemiring<Obj>,
+) -> MonadCommSemiring<Obj> {
+    let get = lift(&inst_lift, inst.get_comm_semiring().clone());
+    MonadCommSemiring::mk(get, lift1(&inst_lift, inst.modify_comm_semiring().clone()))
+}
+
+/// `instance [MonadLift m n] [MonadCanon m] : MonadCanon n`: `canonExpr e := liftM (canonExpr e)`,
+/// `synthInstance? e := liftM (synthInstance? e)`.
+pub fn inst_monad_canon_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadCanon<Obj>,
+) -> MonadCanon<Obj> {
+    MonadCanon::mk(
+        lift1(&inst_lift, inst.canon_expr().clone()),
+        lift1(&inst_lift, inst.synth_instance_q().clone()),
+    )
+}
+
+/// `instance [MonadLift m n] [MonadGetVar m] : MonadGetVar n`: `getVar x := liftM (getVar x)`.
+pub fn inst_monad_get_var_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadGetVar<Obj>,
+) -> MonadGetVar<Obj> {
+    MonadGetVar::mk(lift1(&inst_lift, inst.get_var().clone()))
+}
+
+/// `instance [MonadLift m n] [MonadMkVar m] : MonadMkVar n`: `mkVar e := liftM (mkVar e)`.
+pub fn inst_monad_mk_var_of_monad_lift(
+    inst_lift: MonadLift<Obj>,
+    inst: MonadMkVar<Obj>,
+) -> MonadMkVar<Obj> {
+    MonadMkVar::mk(lift1(&inst_lift, inst.mk_var().clone()))
+}
+
+/// `x >>= fun a => pure (g a)` through the `Monad m` dictionary.
+fn map_pure(monad: &Monad<Obj>, x: Obj, g: fn(Obj) -> Obj) -> Obj {
+    let pure = monad.to_applicative().to_pure().pure().clone();
+    let k = Closure::from_fn_with(vec![pure], 1, move |caps, args| {
+        Closure::cast_ref(&caps[0]).apply2(Obj::boxed(0), g(args[0].clone()))
+    });
+    Closure::cast_ref(monad.to_bind().bind()).apply4(Obj::boxed(0), Obj::boxed(0), x, k.into_obj())
+}
+
+/// `instance [Monad m] [MonadCommRing m] : MonadRing m`: `getRing := return (← getCommRing).toRing`,
+/// `modifyRing f := modifyCommRing fun s => { s with toRing := f s.toRing }`.
+pub fn inst_monad_ring_of_monad_of_monad_comm_ring(
+    monad: Monad<Obj>,
+    inst: MonadCommRing<Obj>,
+) -> MonadRing<Obj> {
+    let get = map_pure(&monad, inst.get_comm_ring().clone(), |c| {
+        CommRing::from_obj(c).to_ring().clone().into_obj()
+    });
+    let modify = Closure::from_fn_with(vec![inst.modify_comm_ring().clone()], 1, |caps, args| {
+        let upd = Closure::from_fn_with(vec![args[0].clone()], 1, |caps, args| {
+            let s = CommRing::from_obj(args[0].clone());
+            let r = Closure::cast_ref(&caps[0]).apply1(s.to_ring().clone().into_obj());
+            s.with_to_ring(Ring::from_obj(r)).into_obj()
+        });
+        Closure::cast_ref(&caps[0]).apply1(upd.into_obj())
+    });
+    MonadRing::mk(get, modify.into_obj())
+}
+
+/// `instance [Monad m] [MonadCommSemiring m] : MonadSemiring m`: `getSemiring := return
+/// (← getCommSemiring).toSemiring`, `modifySemiring f := modifyCommSemiring fun s => { s with
+/// toSemiring := f s.toSemiring }`.
+pub fn inst_monad_semiring_of_monad_of_monad_comm_semiring(
+    monad: Monad<Obj>,
+    inst: MonadCommSemiring<Obj>,
+) -> MonadSemiring<Obj> {
+    let get = map_pure(&monad, inst.get_comm_semiring().clone(), |c| {
+        CommSemiring::from_obj(c).to_semiring().clone().into_obj()
+    });
+    let modify = Closure::from_fn_with(
+        vec![inst.modify_comm_semiring().clone()],
+        1,
+        |caps, args| {
+            let upd = Closure::from_fn_with(vec![args[0].clone()], 1, |caps, args| {
+                let s = CommSemiring::from_obj(args[0].clone());
+                let r = Closure::cast_ref(&caps[0]).apply1(s.to_semiring().clone().into_obj());
+                s.with_to_semiring(Semiring::from_obj(r)).into_obj()
+            });
+            Closure::cast_ref(&caps[0]).apply1(upd.into_obj())
+        },
+    );
+    MonadSemiring::mk(get, modify.into_obj())
+}

@@ -1,0 +1,5 @@
+{"module": "Lean.Compiler.LCNF.ReduceJpArity", "symbols": [
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.ReduceJpArity","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Compiler_LCNF_ReduceJpArity"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_reduceJpArity___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Decl.reduceJpArity","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Decl_reduceJpArity"},
+{"boxed":"l_Lean_Compiler_LCNF_reduceJpArity___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.reduceJpArity","form":"call","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_reduceJpArity"}
+]}

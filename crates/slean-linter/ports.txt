@@ -1,0 +1,397 @@
+# Ported declarations of Lean's linters (spec 004 FR3: listed here, the crate is not linked into
+# the toolchain until its batch's landing gate).
+Lean.Linter.getLinterAll = entries::get_linter_all
+Lean.Linter.getLinterValue = entries::get_linter_value
+# Linter.Init's startup code (compiler-ir, for elaborator core): its option and IO.Ref initFns
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3413348210._hygCtx._hyg.4 = init_startup::init_fn_linter_all
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3810413623._hygCtx._hyg.4 = init_startup::init_fn_linter_extra
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.1194077636._hygCtx._hyg.4 = init_startup::init_fn_linter_core_internal
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.2175836875._hygCtx._hyg.2 = init_startup::init_fn_builtin_linter_sets_ref
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.677559138._hygCtx._hyg.2 = init_startup::init_fn_env_linter_options_ref
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::init_fn_linter_sets_ext
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_add_entry
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_export_entries_ex
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_stats
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_export_entries
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_4._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_mk_initial
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_add_imported
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.4120500210._hygCtx._hyg.2 = init_startup::init_fn_env_linter_snapshot_ext
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Init.4120500210._hygCtx._hyg.2 = init_startup::env_linter_snapshot_export
+Lean.Linter.isLinterEnabledByOptions = entries::is_linter_enabled_by_options
+# UnusedVariables, MissingDocs, Deprecated and the linters' run bodies (batch switched on after its landing gate):
+Lean.Linter.getLinterUnusedVariables = unused_variables::entries::get_linter_unused_variables
+Lean.Linter.getLinterUnusedVariablesFunArgs = unused_variables::entries::get_linter_unused_variables_fun_args
+Lean.Linter.getLinterUnusedVariablesPatternVars = unused_variables::entries::get_linter_unused_variables_pattern_vars
+Lean.Linter.addBuiltinUnusedVariablesIgnoreFn = unused_variables::entries::add_builtin_unused_variables_ignore_fn
+Lean.Linter.UnusedVariables.followAliases = unused_variables::entries::follow_aliases
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.hasSorry = unused_variables::entries::has_sorry
+Lean.Linter.UnusedVariables.collectReferences = unused_variables::entries::collect_references
+Lean.Linter.UnusedVariables.visitAssignments = unused_variables::entries::visit_assignments
+Lean.MessageData.isUnusedVariableWarning = unused_variables::entries::is_unused_variable_warning
+Lean.Linter.getLinterMissingDocs = missing_docs::entries::get_linter_missing_docs
+Lean.Linter.MissingDocs.SimpleHandler.toHandler = missing_docs::entries::simple_handler_to_handler
+Lean.Linter.MissingDocs.addBuiltinHandler = missing_docs::entries::add_builtin_handler
+Lean.Linter.MissingDocs.lint = missing_docs::entries::lint
+Lean.Linter.MissingDocs.lintEmpty = missing_docs::entries::lint_empty
+Lean.Linter.MissingDocs.lintNamed = missing_docs::entries::lint_named
+Lean.Linter.MissingDocs.lintEmptyNamed = missing_docs::entries::lint_empty_named
+Lean.Linter.MissingDocs.lintField = missing_docs::entries::lint_field
+Lean.Linter.MissingDocs.lintEmptyField = missing_docs::entries::lint_empty_field
+Lean.Linter.MissingDocs.lintStructField = missing_docs::entries::lint_struct_field
+Lean.Linter.MissingDocs.isMissingDoc = missing_docs::entries::is_missing_doc
+Lean.Linter.MissingDocs.hasInheritDoc = missing_docs::entries::has_inherit_doc
+Lean.Linter.MissingDocs.hasTacticAlt = missing_docs::entries::has_tactic_alt
+Lean.Linter.MissingDocs.declModifiersDocStatus = missing_docs::entries::decl_modifiers_doc_status
+Lean.Linter.MissingDocs.declModifiersPubNoDoc = missing_docs::entries::decl_modifiers_pub_no_doc
+Lean.Linter.MissingDocs.lintDeclHead = missing_docs::entries::lint_decl_head
+Lean.Linter.MissingDocs.checkDecl = missing_docs::entries::check_decl
+Lean.Linter.MissingDocs.checkInit = missing_docs::entries::check_init
+Lean.Linter.MissingDocs.checkNotation = missing_docs::entries::check_notation
+Lean.Linter.MissingDocs.checkMixfix = missing_docs::entries::check_mixfix
+Lean.Linter.MissingDocs.checkSyntax = missing_docs::entries::check_syntax
+Lean.Linter.MissingDocs.mkSimpleHandler = missing_docs::entries::mk_simple_handler
+Lean.Linter.MissingDocs.checkSyntaxAbbrev = missing_docs::entries::check_syntax_abbrev
+Lean.Linter.MissingDocs.checkSyntaxCat = missing_docs::entries::check_syntax_cat
+Lean.Linter.MissingDocs.checkMacro = missing_docs::entries::check_macro
+Lean.Linter.MissingDocs.checkElab = missing_docs::entries::check_elab
+Lean.Linter.MissingDocs.checkClassAbbrev = missing_docs::entries::check_class_abbrev
+Lean.Linter.MissingDocs.checkSimpLike = missing_docs::entries::check_simp_like
+Lean.Linter.MissingDocs.checkRegisterBuiltinOption = missing_docs::entries::check_register_builtin_option
+Lean.Linter.MissingDocs.checkRegisterOption = missing_docs::entries::check_register_option
+Lean.Linter.MissingDocs.checkRegisterSimpAttr = missing_docs::entries::check_register_simp_attr
+Lean.Linter.isDeprecated = deprecated::entries::is_deprecated
+Lean.Linter.getDeprecatedNewName = deprecated::entries::get_deprecated_new_name
+Lean.MessageData.isDeprecationWarning = deprecated::entries::is_deprecation_warning
+Lean.Linter.checkDeprecated = deprecated::entries::check_deprecated
+Lean.Linter.omit._lam_0 = omit::entries::lam_0
+Lean.Linter.omit._lam_1 = omit::entries::lam_1 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.Coe.coeLinter._lam_0 = coe::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.DefProp.defPropLinter._lam_0 = def_prop::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.getLinterDocsOnAlt = docs_on_alt::entries::get_linter_docs_on_alt
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt.isAltAttr = docs_on_alt::entries::is_alt_attr
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_0 = docs_on_alt::entries::lam_0
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_1 = docs_on_alt::entries::lam_1
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_2 = docs_on_alt::entries::lam_2
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.docsOnAlt._lam_3 = docs_on_alt::entries::lam_3 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.constructorNameAsVariable._lam_0 = constructor_as_variable::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.CheckUnivs.checkUnivsLinter._lam_0 = check_univs::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.UnusedVariables.unusedVariables._lam_0 = unused_variables::run_entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.MissingDocs.missingDocs._lam_0 = missing_docs::run_entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.MissingDocs.handleMutual = missing_docs::run_entries::handle_mutual
+Lean.Linter.getDeclsByBody = util::entries::get_decls_by_body
+Lean.Linter.getNewDecls = util::entries::get_new_decls
+_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.getGlobalAttributesIn? = global_attribute_in::entries::get_global_attributes_in
+_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.globalAttributeIn._lam_0 = global_attribute_in::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.InternalModule.hasInternalNameComponent = internal_module::entries::has_internal_name_component
+Lean.Linter.InternalModule.isInternalModule = internal_module::entries::is_internal_module
+Lean.Linter.InternalModule.isInternalDecl = internal_module::entries::is_internal_decl
+Lean.Linter.InternalModule.internalModuleLinter._lam_0 = internal_module::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.Extra.UnreachableTactic.isIgnoreTacticKind = unreachable_tactic::entries::is_ignore_tactic_kind
+Lean.Linter.Extra.UnreachableTactic.addIgnoreTacticKind = unreachable_tactic::entries::add_ignore_tactic_kind
+Lean.Linter.Extra.UnreachableTactic.getTactics = unreachable_tactic::m_entries::get_tactics
+Lean.Linter.Extra.UnreachableTactic.eraseUsedTactics = unreachable_tactic::m_entries::erase_used_tactics
+Lean.Linter.Extra.UnreachableTactic.eraseUsedTacticsList = unreachable_tactic::m_entries::erase_used_tactics_list
+Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter._lam_0 = unreachable_tactic::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.Extra.UnreachableTactic.unreachableTacticLinter = constants::unreachable_tactic_linter
+_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.949854657._hygCtx._hyg.2 = unreachable_tactic::init_fn_ignore_tactic_kinds_ref
+_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.UnreachableTactic.initFn._@.Lean.Linter.Extra.UnreachableTactic.1366347041._hygCtx._hyg.2 = unreachable_tactic::init_fn_add_linter
+
+# Linters (Extra, List, Builtin, EnvLinter, PersistentLintLog), Tactic/Term.Doc, ParserCompiler.getDeclFor?, the rest of PrettyPrinter and ConfigEval helpers (batch switched on after its landing gate):
+Lean.Linter.unusedSimpArgs._lam_0 = unused_simp_args::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.withSetOptionIn = basic::entries::with_set_option_in
+Lean.Linter.insertLinterSetEntry = init::set_entries::insert_linter_set_entry
+Lean.Linter.addBuiltinLinterSet = init::set_entries::add_builtin_linter_set
+Lean.Linter.LinterOptions.getSet = init::set_entries::get_set
+Lean.Linter.addEnvLinterOption = init::tag_entries::add_env_linter_option
+Lean.Linter.linterMessageTag = init::tag_entries::linter_message_tag
+Lean.MessageData.isLinterMessage = init::tag_entries::is_linter_message
+Lean.Linter.Extra.DupNamespaceLinter.dupNamespace._lam_0 = dup_namespace::entries::lam_0
+Lean.Linter.Extra.DupNamespaceLinter.dupNamespace._lam_1 = dup_namespace::entries::lam_1 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.Extra.UnnecessarySeqFocus.addBuiltinMultigoalKind = unnecessary_seq_focus::entries::add_builtin_multigoal_kind
+Lean.Linter.Extra.UnnecessarySeqFocus.addBuiltinMultigoalKinds = unnecessary_seq_focus::entries::add_builtin_multigoal_kinds
+Lean.Linter.Extra.UnnecessarySeqFocus.isMultigoalKind = unnecessary_seq_focus::entries::is_multigoal_kind
+Lean.Linter.Extra.UnnecessarySeqFocus.isSeqFocus = unnecessary_seq_focus::entries::is_seq_focus
+Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter._lam_1 = unnecessary_seq_focus::entries::lam_1 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.List.indexLinter._lam_0 = list::entries::index_linter_lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.List.stripBinderName = list::entries::strip_binder_name
+Lean.Linter.List.listVariablesLinter._lam_0 = list::list_entries::list_variables_linter_lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Linter.getAllLints = persistent_lint_log::entries::get_all_lints
+Lean.Linter.getAllCodeQualityEntries = persistent_lint_log::entries::get_all_code_quality_entries
+Lean.Linter.EnvLinter.isLinterEnabledFor = env_linter_frontend::entries::is_linter_enabled_for
+Lean.Linter.EnvLinter.getDeclsInCurrModule = env_linter_frontend::entries::get_decls_in_curr_module
+Lean.Linter.EnvLinter.getAllDecls = env_linter_frontend::entries::get_all_decls
+Lean.Linter.EnvLinter.getDeclsInPackage = env_linter_frontend::entries::get_decls_in_package
+Lean.Linter.getLinterSuspiciousUnexpanderPatterns = builtin::entries::get_linter_suspicious_unexpander_patterns
+Lean.Linter.suspiciousUnexpanderPatterns._lam_0 = builtin::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.isAppOrForallOfConstP = unused_decidable_in_type::entries::is_app_or_forall_of_const_p
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.hasInstanceBinderOf = unused_decidable_in_type::entries::has_instance_binder_of
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere.go = unused_decidable_in_type::entries::get_unused_forall_instance_binder_idxs_where_go
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Expr.getUnusedForallInstanceBinderIdxsWhere = unused_decidable_in_type::entries::get_unused_forall_instance_binder_idxs_where
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findTheoremConstVal? = unused_decidable_in_type::entries::find_theorem_const_val_q
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.getTheorems = unused_decidable_in_type::entries::get_theorems
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.isDecidableVariant = unused_decidable_in_type::entries::is_decidable_variant
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.unusedInstancesMsg = unused_decidable_in_type::entries::unused_instances_msg
+Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter._lam_0 = unused_decidable_in_type::entries::lam_0 (via Lean.Elab.Command.CommandElabM)
+# runtime: closed-term constants built from their definitions (spec 002 FR16), instead of the originals' globals:
+Lean.Linter.Coe.coeLinter = constants::coe_linter
+Lean.Linter.MissingDocs.missingDocs = constants::missing_docs
+Lean.Linter.unusedSimpArgs = constants::unused_simp_args
+Lean.Linter.constructorNameAsVariable = constants::constructor_name_as_variable
+Lean.Linter.suspiciousUnexpanderPatterns = constants::suspicious_unexpander_patterns
+Lean.Linter.List.allowedIndices = constants::allowed_indices
+Lean.Linter.List.allowedWidths = constants::allowed_widths
+Lean.Linter.List.allowedBitVecWidths = constants::allowed_bit_vec_widths
+Lean.Linter.List.allowedListNames = constants::allowed_list_names
+Lean.Linter.List.allowedArrayNames = constants::allowed_array_names
+Lean.Linter.List.allowedVectorNames = constants::allowed_vector_names
+Lean.Linter.InternalModule.internalNameComponents = constants::internal_name_components
+Lean.Linter.InternalModule.internalModulePrefixes = constants::internal_module_prefixes
+Lean.Linter.InternalModule.internalDeclNamespaces = constants::internal_decl_namespaces
+Lean.Linter.Coe.coercionsBannedInCore = constants::coercions_banned_in_core
+Lean.Linter.CheckUnivs.checkUnivsLinter = constants::check_univs_linter
+Lean.Linter.DefProp.defPropLinter = constants::def_prop_linter
+Lean.Linter.List.indexLinter = constants::index_linter
+Lean.Linter.List.listVariablesLinter = constants::list_variables_linter
+Lean.Linter.InternalModule.internalModuleLinter = constants::internal_module_linter
+Lean.Linter.Extra.UnusedDecidableInType.unusedDecidableInTypeLinter = constants::unused_decidable_in_type_linter
+Lean.Linter.MissingDocs.handleIn = missing_docs::run_entries::handle_in
+Lean.Linter.MissingDocs.getHandlers = missing_docs::get_handlers
+Lean.Linter.getUnusedVariablesIgnoreFns = unused_variables::get_unused_variables_ignore_fns
+Lean.Linter.getEnvLinterSnapshotEntry? = init::get_env_linter_snapshot_entry_q
+Lean.Linter.EnvLinter.getEnvLinters = env_linter_frontend::entries::get_env_linters
+Lean.Linter.EnvLinter.lintCore = env_linter_frontend::entries::lint_core
+Lean.Linter.EnvLinter.sortResults = env_linter_frontend::entries::sort_results
+Lean.Linter.EnvLinter.printWarning = env_linter_frontend::entries::print_warning
+Lean.Linter.EnvLinter.printWarnings = env_linter_frontend::entries::print_warnings
+Lean.Linter.EnvLinter.groupedByFilename = env_linter_frontend::entries::grouped_by_filename
+Lean.Linter.EnvLinter.formatLinterResults = env_linter_frontend::entries::format_linter_results
+Lean.Linter.EnvLinter.getEnvLinter = env_linter_frontend::entries::get_env_linter
+Lean.Linter.recordLints = persistent_lint_log::entries::record_lints
+Lean.Linter.registerSet = sets::entries::register_set
+Lean.Linter.insertLinterSet = sets::entries::insert_linter_set
+Lean.Linter.logCodeQualityEntry = persistent_lint_log::entries::log_code_quality_entry
+# Batch V (kernel-perf): Linter.List's numericalIndices, numericalWidths and bitVecWidths.
+Lean.Linter.List.numericalIndices = list::entries::numerical_indices
+Lean.Linter.List.numericalWidths = list::entries::numerical_widths
+Lean.Linter.List.bitVecWidths = list::entries::bit_vec_widths
+# Batch V (kernel-perf): Linter.Deprecated's currentDate, mkSinceHint, areTypesReduciblyDefEq and mkDeprecationHint?.
+_private.Lean.Linter.Deprecated.0.Lean.Linter.currentDate = deprecated::hint_entries::current_date
+Lean.Linter.mkSinceHint = deprecated::hint_entries::mk_since_hint
+Lean.Linter.mkSinceHint._lam_0 = deprecated::hint_entries::mk_since_hint_lam_0
+_private.Lean.Linter.Deprecated.0.Lean.Linter.areTypesReduciblyDefEq = deprecated::hint_entries::are_types_reducibly_def_eq
+_private.Lean.Linter.Deprecated.0.Lean.Linter.mkDeprecationHint? = deprecated::hint_entries::mk_deprecation_hint_q
+# Batch V (kernel-perf): Linter.UnusedVariables' mkIgnoreFnImpl (mkIgnoreFn's implementation).
+Lean.Linter.mkIgnoreFnImpl = unused_variables::entry_mk_ignore_fn_impl
+# Batch V (kernel-perf): Linter.List's binders.
+Lean.Linter.List.binders = list::list_entries::binders
+# Batch V (kernel-perf): the unusedVariables and omit linters (closed terms).
+Lean.Linter.UnusedVariables.unusedVariables = constants::unused_variables
+Lean.Linter.omit = constants::omit
+Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
+# Lean.Linter.AmbiguousOpen (tactic-meta):
+# runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter
+# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Linter.Extra.UnnecessarySeqFocus.getPath
+# Batch AA (kernel-perf): declarations nothing references (FR33).
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.collectMacroExpansions?
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.findMatchingDecl?
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.findCodeQualitySource?
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Util: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.findCodeQualitySource
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.Deprecated: no reference in Lean's compiled C or slean, every caller specialized; Mathlib's compiled C not built on this machine): Lean.Linter.setDeprecated
+# unreferenced (oracle refscan 7c9c1644 --module Lean.Linter.UnusedVariables: no reference in Lean's compiled C or slean (the Rust visitAssignments keeps its own pointer set); Mathlib's compiled C not built on this machine): Lean.Linter.UnusedVariables.insertObjImpl
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.1679277753._hygCtx._hyg.4 = options_startup::init_fn_linter_extra_unnecessary_seq_focus
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnusedDecidableInType.3995904732._hygCtx._hyg.4 = options_startup::init_fn_linter_extra_unused_decidable_in_type
+_private.Lean.Linter.Extra.DupNamespace.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.DupNamespace.8692490._hygCtx._hyg.4 = options_startup::init_fn_linter_extra_dup_namespace_consecutive_only
+_private.Lean.Linter.Extra.DupNamespace.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.DupNamespace.2308209999._hygCtx._hyg.4 = options_startup::init_fn_linter_extra_dup_namespace
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.745145867._hygCtx._hyg.4 = options_startup::init_fn_linter_unused_variables
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.477737835._hygCtx._hyg.4 = options_startup::init_fn_linter_unused_variables_fun_args
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1654543230._hygCtx._hyg.4 = options_startup::init_fn_linter_unused_variables_analyze_tactics
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.452823168._hygCtx._hyg.4 = options_startup::init_fn_linter_unused_variables_pattern_vars
+_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.651724526._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated_deprecated_target
+_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1975727962._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated
+_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.95049808._hygCtx._hyg.4 = options_startup::init_fn_linter_index_variables
+_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.3536400388._hygCtx._hyg.4 = options_startup::init_fn_linter_list_variables
+_private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1271794952._hygCtx._hyg.4 = options_startup::init_fn_linter_suspicious_unexpander_patterns
+_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3596935212._hygCtx._hyg.4 = options_startup::init_fn_linter_omit
+# register_builtin_option initFns, continued (compiler-ir, for the modules' owners, agreed per module)
+_private.Lean.Linter.CheckUnivs.0.Lean.Linter.initFn._@.Lean.Linter.CheckUnivs.1878690737._hygCtx._hyg.4 = options_startup::init_fn_linter_check_univs
+_private.Lean.Linter.Coe.0.Lean.Linter.Coe.initFn._@.Lean.Linter.Coe.2393295658._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated_coercions
+_private.Lean.Linter.ConstructorAsVariable.0.Lean.Linter.initFn._@.Lean.Linter.ConstructorAsVariable.4011908533._hygCtx._hyg.4 = options_startup::init_fn_linter_constructor_name_as_variable
+_private.Lean.Linter.DefProp.0.Lean.Linter.initFn._@.Lean.Linter.DefProp.814211969._hygCtx._hyg.4 = options_startup::init_fn_linter_def_prop
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.initFn._@.Lean.Linter.DocsOnAlt.861232146._hygCtx._hyg.4 = options_startup::init_fn_linter_tactic_docs_on_alt
+_private.Lean.Linter.Extra.UnreachableTactic.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnreachableTactic.3804698830._hygCtx._hyg.4 = options_startup::init_fn_linter_extra_unreachable_tactic
+_private.Lean.Linter.InternalModule.0.Lean.Linter.initFn._@.Lean.Linter.InternalModule.2831130310._hygCtx._hyg.4 = options_startup::init_fn_linter_core_internal_internal_module
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.initFn._@.Lean.Linter.MissingDocs.3645095946._hygCtx._hyg.4 = options_startup::init_fn_linter_missing_docs
+Lean.Linter.MissingDocs.addHandler = missing_docs::add_handler
+Lean.Linter.Coe.shouldWarnOnDeprecatedCoercions = coe::should_warn_on_deprecated_coercions
+Lean.Linter.Extra.UnnecessarySeqFocus.unnecessarySeqFocusLinter = constants::unnecessary_seq_focus_linter
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.onUnusedInstancesWhere = unused_decidable_in_type::entries::on_unused_instances_where
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.collectUnnecessaryInstanceBinderIdxsWhere = unused_decidable_in_type::entries::collect_unnecessary_instance_binder_idxs_where
+Lean.Options.toLinterOptions = init::generic_entries::to_linter_options
+Lean.Linter.getLinterOptions = init::generic_entries::get_linter_options
+Lean.Linter.logLint = init::generic_entries::log_lint
+Lean.Linter.logLintIf = init::generic_entries::log_lint_if
+Lean.Linter.Extra.DupNamespaceLinter.dupNamespace = constants::dup_namespace_linter
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getNamesFrom._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.DupNamespaceLinter.getAliasSyntax._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.getTactics
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.getTactics._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTacticsList._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.Extra.UnnecessarySeqFocus.markUsedTactics._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get?
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Linter.LinterOptions.get?._redArg
+# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.instForInTopDownSkipQuotSyntaxOfMonad
+Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
+_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates
+_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.initFn._@.Lean.Linter.AmbiguousOpen.603296505._hygCtx._hyg.4 = options_startup::init_fn_linter_ambiguous_open
+# Lean.Linter.CodeQuality.Frontend (tactic-meta):
+Lean.Linter.CodeQuality.getPackageCheck = code_quality_frontend::entries::get_package_check
+Lean.Linter.CodeQuality.getPackageChecks = code_quality_frontend::entries::get_package_checks
+Lean.Linter.CodeQuality.runPackageChecks = code_quality_frontend::entries::run_package_checks
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+Lean.Linter = module
+# Lean.Linter.TacticTypeCheck (tactic-meta): the whole module
+_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.2385551297._hygCtx._hyg.4 = tactic_type_check::init_fn_linter_tactic_check_instances
+_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.initFn._@.Lean.Linter.TacticTypeCheck.490307252._hygCtx._hyg.2 = tactic_type_check::init_fn_add_linter
+_private.Lean.Linter.TacticTypeCheck.0.Lean.Linter.tacticCheckInstances = tactic_type_check::entries::tactic_check_instances
+
+# Lean.Linter.PersistentLintLog's startup code (tactic-meta): its two persistent extensions
+_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.3011828955._hygCtx._hyg.2 = persistent_lint_log::init_fn_lint_log_ext
+_private.Lean.Linter.PersistentLintLog.0.Lean.Linter.initFn._@.Lean.Linter.PersistentLintLog.2419959412._hygCtx._hyg.2 = persistent_lint_log::init_fn_code_quality_log_ext
+
+# Lean.Linter.EnvLinter.Basic's envLinterExt (tactic-meta)
+_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.487034324._hygCtx._hyg.2 = env_linter_frontend::basic_startup::init_fn_env_linter_ext
+
+# PersistentLintLog's MonadFileMap instance (tactic-meta)
+Lean.Linter.instMonadFileMapReaderTFileMapBaseIO = persistent_lint_log::inst_monad_file_map_reader_t_file_map_base_io
+
+_private.Lean.Linter.CheckUnivs.0.Lean.Linter.CheckUnivs.initFn._@.Lean.Linter.CheckUnivs.3475882223._hygCtx._hyg.2 = linter_init::init_fn_add_check_univs_linter
+_private.Lean.Linter.Coe.0.Lean.Linter.Coe.initFn._@.Lean.Linter.Coe.650813316._hygCtx._hyg.2 = linter_init::init_fn_add_coe_linter
+_private.Lean.Linter.ConstructorAsVariable.0.Lean.Linter.initFn._@.Lean.Linter.ConstructorAsVariable.3137021433._hygCtx._hyg.2 = linter_init::init_fn_add_constructor_name_as_variable
+_private.Lean.Linter.DefProp.0.Lean.Linter.DefProp.initFn._@.Lean.Linter.DefProp.3668228144._hygCtx._hyg.2 = linter_init::init_fn_add_def_prop_linter
+_private.Lean.Linter.InternalModule.0.Lean.Linter.InternalModule.initFn._@.Lean.Linter.InternalModule.2150894783._hygCtx._hyg.2 = linter_init::init_fn_add_internal_module_linter
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.2727349317._hygCtx._hyg.2 = linter_init::init_fn_add_missing_docs
+_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSimpArgs.2198311501._hygCtx._hyg.2 = linter_init::init_fn_add_unused_simp_args
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2 = linter_init::init_fn_missing_docs_builtin_handlers_ref
+
+_private.Lean.Linter.Extra.0.Lean.Linter.initFn._@.Lean.Linter.Extra.4111276407._hygCtx._hyg.2 = linter_init::init_fn_linter_extra_set
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.initFn._@.Lean.Linter.DocsOnAlt.3556210182._hygCtx._hyg.2 = compiler_ir_startup::init_fn_add_docs_on_alt
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::init_fn_missing_docs_ext
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_0
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_1._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_1
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_2
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_3._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_3
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_4._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_4
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_5._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_5
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2 = compiler_ir_startup::init_fn_missing_docs_handler_attrs
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_handler_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_handler_attr_add (via Lean.Core.CoreM)
+# Computed constants (kernel perf, abi-gen --init-gaps): Linter.Sets initializes through init! steps (spec 016 FR37)
+Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
+_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.warnUnused = unused_simp_args::warn_unused
+# elab-do (elaborator core's finish-line startup items, the coordinator's Dec 11 split)
+_private.Lean.Linter.Extra.DupNamespace.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.DupNamespace.528843787._hygCtx._hyg.2 = extra_startup::init_fn_dup_namespace
+_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.UnnecessarySeqFocus.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.3107221289._hygCtx._hyg.2 = extra_startup::init_fn_multigoal_kinds_ref
+_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.UnnecessarySeqFocus.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.1921352623._hygCtx._hyg.2 = extra_startup::init_fn_builtin_multigoal_kinds
+_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.3917858151._hygCtx._hyg.2 = extra_startup::init_fn_unnecessary_seq_focus
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.initFn._@.Lean.Linter.Extra.UnusedDecidableInType.1360886744._hygCtx._hyg.2 = extra_startup::init_fn_unused_decidable_in_type
+_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.initFn._@.Lean.Linter.GlobalAttributeIn.801426259._hygCtx._hyg.2 = extra_startup::init_fn_global_attribute_in
+_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.globalAttributeIn = constants::global_attribute_in_linter
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
+# pending (generated constants, off until their landing gate): Lean.Linter.instEmptyCollectionLinterSets = gen_constants::c_l_lean_linter_instemptycollectionlintersets
+# pending (generated constants, off until their landing gate): Lean.Linter.instInhabitedLinterSets = gen_constants::c_l_lean_linter_instinhabitedlintersets
+# pending (generated constants, off until their landing gate): Lean.Linter.instEmptyCollectionLinterSets._aux_1 = gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1
+# pending (generated constants, off until their landing gate): Lean.Linter.instInhabitedLinterSets._aux_1 = gen_constants::c_l_lean_linter_instinhabitedlintersets_aux_1
+# ---- end of generated constants ----
+# Lean.Linter.CodeQuality.Frontend's packageCheckExt (tactic-meta)
+_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = code_quality_frontend::init_fn_package_check_ext
+
+# UnusedVariables' builtin ignore functions (kernel perf, the all-Rust finish line's init steps): each lambda and its addBuiltinUnusedVariablesIgnoreFn initFn
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_variable
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2 = unused_variables_startup::ignore_variable
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1718240125._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_structure_inductive_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1718240125._hygCtx._hyg.2 = unused_variables_startup::ignore_structure_inductive_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.4137261419._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_ctor_field_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.4137261419._hygCtx._hyg.2 = unused_variables_startup::ignore_ctor_field_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1582690914._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_opaque_axiom_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1582690914._hygCtx._hyg.2 = unused_variables_startup::ignore_opaque_axiom_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.2270162977._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_dep_arrow
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.2270162977._hygCtx._hyg.2 = unused_variables_startup::ignore_dep_arrow
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.2349931167._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_let_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.2349931167._hygCtx._hyg.2 = unused_variables_startup::ignore_let_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3301546665._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_decl_sig_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3301546665._hygCtx._hyg.2 = unused_variables_startup::ignore_decl_sig_fun_arg
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.625197502._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_fun_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.625197502._hygCtx._hyg.2 = unused_variables_startup::ignore_fun_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_pattern_var
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2 = unused_variables_startup::ignore_pattern_var
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1110682914._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_foreign_def_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1110682914._hygCtx._hyg.2 = unused_variables_startup::ignore_foreign_def_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_fns_ext
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_0
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_1
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_2
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_3
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_4._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_4
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_5
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_fn_attrs
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2 = unused_variables_startup::attr_add (via Lean.Core.CoreM)
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2 = unused_variables_startup::attr_erase (via Lean.Core.CoreM)
+# The linters' addLinter initFns (kernel perf, the all-Rust finish line's init steps)
+_private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1774244096._hygCtx._hyg.2 = linter_startup::init_fn_add_suspicious_unexpander_patterns
+_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.88313950._hygCtx._hyg.2 = linter_startup::init_fn_add_index_linter
+_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.4228040398._hygCtx._hyg.2 = linter_startup::init_fn_add_list_variables_linter
+_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3756037646._hygCtx._hyg.2 = linter_startup::init_fn_add_omit
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.initFn._@.Lean.Linter.UnusedVariables.1044370963._hygCtx._hyg.2 = linter_startup::init_fn_add_unused_variables
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3334728626._hygCtx._hyg.2 = linter_startup::init_fn_builtin_unused_variables_ignore_fns_ref
+_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = deprecated_startup::init_fn_deprecated_attr
+_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_1._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::builtin_env_linter_attr_add (via Lean.Core.CoreM)
+_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_2._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::builtin_env_linter_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::init_fn_builtin_env_linter_attr
+_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_1._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = code_quality_frontend::package_code_quality_check_attr::package_code_quality_check_attr_add (via Lean.Core.CoreM)
+_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._lam_2._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = code_quality_frontend::package_code_quality_check_attr::package_code_quality_check_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.3402679419._hygCtx._hyg.2 = code_quality_frontend::package_code_quality_check_attr::init_fn_package_code_quality_check_attr
+# tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
+# unreferenced (refscan 01663261 with Mathlib v4.36.0's C, the first round's lines marked dead: no reference in slean or Mathlib's compiled code): Lean.Linter.checkAmbiguousOpen
+
+
+# tactics share, Left declarations nothing references (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C, the earlier rounds' lines marked dead
+
+# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Linter.logCodeQualityEntryIf
+# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.setDeprecated._redArg
+# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.UnusedVariables.insertObjImpl._redArg
+# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.collectMacroExpansions?._redArg
+# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource._redArg
+# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource?._redArg
+# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findMatchingDecl?._redArg
+
+
+# owns: Lean.Linter.CodeQuality.Basic
+# Imports-only umbrella modules and CoreInternal's startup (all-Rust finish line: spec 016 FR31, spec 002 FR24)
+Lean.Linter.CodeQuality = module
+Lean.Linter.EnvLinter = module
+_private.Lean.Linter.CoreInternal.0.Lean.Linter.initFn._@.Lean.Linter.CoreInternal.1031680685._hygCtx._hyg.2 = init_startup::init_fn_core_internal_linter_set
+# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
+Lean.Linter.CodeQuality.instToJsonEntry.toJson = derived::lean_linter_code_quality_inst_to_json_entry_to_json
+Lean.Linter.CodeQuality.instToJsonEntry = derived::lean_linter_code_quality_inst_to_json_entry
+Lean.Linter.CodeQuality.instToJsonSource.toJson = derived::lean_linter_code_quality_inst_to_json_source_to_json
+Lean.Linter.CodeQuality.instToJsonSource = derived::lean_linter_code_quality_inst_to_json_source
+Lean.Linter.CodeQuality.instToJsonValue.toJson = derived::lean_linter_code_quality_inst_to_json_value_to_json
+Lean.Linter.CodeQuality.instToJsonValue = derived::lean_linter_code_quality_inst_to_json_value
+Lean.Linter.instInhabitedDeprecationEntry = derived::lean_linter_inst_inhabited_deprecation_entry
+Lean.Linter.instInhabitedDeprecationEntry.default = derived::lean_linter_inst_inhabited_deprecation_entry_default
+Lean.Linter.instInhabitedLinterSetsState = derived::lean_linter_inst_inhabited_linter_sets_state
+Lean.Linter.instInhabitedLinterSetsState.default = derived::lean_linter_inst_inhabited_linter_sets_state_default
+# ---- end of derived instances ----
