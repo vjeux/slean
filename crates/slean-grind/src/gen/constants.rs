@@ -3,13 +3,36 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_lean_name_mkstr8(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr8";
+    fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
+    fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+    pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+    pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+    pap fn p_l_lean_meta_grind_arith_commring_ringm_getcommringstate_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_CommRing_RingM_getCommRingState___boxed" / 12;
+    pap fn p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM___lam__0___boxed" / 13;
+    pap fn p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM___lam__2___boxed" / 13;
+    pap fn p_l_lean_meta_grind_arith_linear_withringm_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_withRingM___boxed" / 14;
     pap fn p_l_lean_meta_grind_instandthenvarcollector_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instAndThenVarCollector___lam__0" / 3;
     pap fn p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0___boxed" / 3;
+    pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+    pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+    pap fn p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM___lam__0___boxed" / 7;
+    pap fn p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM___lam__1___boxed" / 7;
+    pap fn p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateM___lam__0___boxed" / 7;
+    pap fn p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateM___lam__1___boxed" / 7;
     pap fn p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM___lam__0___boxed" / 8;
+    pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_statet_bind_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_bind" / 8;
+    pap fn p_l_statet_get_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_get" / 4;
     pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
 }
 
@@ -22,6 +45,188 @@ pub fn c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1() -> lean_obj::Obj
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 48u32;
         lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_2();
+        let x_8 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_4();
+        let x_28 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_5();
+        let x_29 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_6();
+        let x_30 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_7();
+        let x_31 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_32 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_33 = lean_obj::Obj::new_ctor(0, [x_31.clone(), x_32.clone()], 0).finish();
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_35 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_36 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_50 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_33.clone(),
+                x_29.clone(),
+                x_36.clone(),
+                x_35.clone(),
+                x_34.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_37 = x_50.clone();
+        let x_49 = lean_obj::Obj::new_ctor(0, [x_37.clone(), x_30.clone()], 0).finish();
+        let x_38 = x_49.clone();
+        let x_39 = f_l_statereft_x27_instmonad_redarg(x_38.clone());
+        let x_40 = f_l_readert_instmonad_redarg(x_39.clone());
+        let x_41 = f_l_statereft_x27_instmonad_redarg(x_40.clone());
+        let x_42 = f_l_readert_instmonad_redarg(x_41.clone());
+        let x_43 = f_l_readert_instmonad_redarg(x_42.clone());
+        let x_44 = f_l_statereft_x27_instmonad_redarg(x_43.clone());
+        let x_45 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_8();
+        let x_46 = lean_obj::Value::into_obj(p_l_readert_bind_boxed_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_44.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_45.clone(),
+            x_27.clone(),
+        ));
+        let x_47 = lean_obj::Value::into_obj(p_l_lean_meta_grind_arith_linear_withringm_boxed_2(
+            lean_obj::Obj::boxed(0),
+            x_46.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_47.clone(), x_28.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_0`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_1`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_0();
+        f_l_statereft_x27_instmonad_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_2`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_3`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_4`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_0_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_5`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_lam_2_boxed_0(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_6`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_7`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM._closed_8`
+pub fn c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_lean_meta_grind_arith_commring_ringm_getcommringstate_boxed_0(),
+        )
     });
     V.get().clone()
 }
@@ -605,6 +810,435 @@ pub fn c_l_lean_parser_command_registergrindattr_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_registergrindattr_closed_8();
         f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_2();
+        let x_8 = c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_4();
+        let x_28 = c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_5();
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_39 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_39.clone();
+        let x_38 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_38.clone();
+        lean_obj::Value::into_obj(p_l_statet_get_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_36.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM._closed_0`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM._closed_1`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_0();
+        f_l_statereft_x27_instmonad_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM._closed_2`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM._closed_3`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM._closed_4`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM._closed_5`
+pub fn c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm_closed_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_2();
+        let x_8 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_4();
+        let x_28 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_5();
+        let x_29 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_6();
+        let x_30 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_7();
+        let x_31 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_32 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_33 = lean_obj::Obj::new_ctor(0, [x_31.clone(), x_32.clone()], 0).finish();
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_35 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_36 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_43 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_33.clone(),
+                x_29.clone(),
+                x_36.clone(),
+                x_35.clone(),
+                x_34.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_37 = x_43.clone();
+        let x_42 = lean_obj::Obj::new_ctor(0, [x_37.clone(), x_30.clone()], 0).finish();
+        let x_38 = x_42.clone();
+        let x_39 = lean_obj::Value::into_obj(p_l_statet_get_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_38.clone(),
+        ));
+        let x_40 = lean_obj::Value::into_obj(p_l_statet_bind_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_38.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_39.clone(),
+            x_27.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_40.clone(), x_28.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_0`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_1`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_0();
+        f_l_statereft_x27_instmonad_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_2`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_3`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_4`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_5`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_6`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_6()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM._closed_7`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_7()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_2();
+        let x_8 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_closed_0();
+        let x_28 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_closed_1();
+        let x_29 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_6();
+        let x_30 = c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm_closed_7();
+        let x_31 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_32 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_33 = lean_obj::Obj::new_ctor(0, [x_31.clone(), x_32.clone()], 0).finish();
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_35 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_36 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_43 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_33.clone(),
+                x_29.clone(),
+                x_36.clone(),
+                x_35.clone(),
+                x_34.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_37 = x_43.clone();
+        let x_42 = lean_obj::Obj::new_ctor(0, [x_37.clone(), x_30.clone()], 0).finish();
+        let x_38 = x_42.clone();
+        let x_39 = lean_obj::Value::into_obj(p_l_statet_get_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_38.clone(),
+        ));
+        let x_40 = lean_obj::Value::into_obj(p_l_statet_bind_7(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_38.clone(),
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_39.clone(),
+            x_27.clone(),
+        ));
+        lean_obj::Obj::new_ctor(0, [x_40.clone(), x_28.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM._closed_0`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM._closed_1`
+pub fn c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem_lam_1_boxed_0())
     });
     V.get().clone()
 }

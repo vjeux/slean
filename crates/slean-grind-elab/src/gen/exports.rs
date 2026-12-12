@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f8d54ace28060eb8
+//! ports.txt fingerprint: 3c8bae3968c06a60
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -179,8 +179,9 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_Grind_grindTacElabAttribute, l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM];
+    globals [l_Lean_Elab_Tactic_Grind_grindTacElabAttribute];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_Tactic_Grind_instMonadGrindTacticM "Lean.Elab.Tactic.Grind.instMonadGrindTacticM", init l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2_ -> l_Lean_Elab_Tactic_Grind_grindTacElabAttribute, constant l_Lean_Elab_Tactic_Grind_instMonadBacktrackSavedStateGrindTacticM "Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM", constant l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM "Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM"] meta [];
     port "Lean.Elab.Tactic.Grind.instBEqDSimpArgs.beq" = crate::derived::lean_elab_tactic_grind_inst_beq_dsimp_args_beq {
         fn l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq(x0: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs, x1: &lean_types::lean::elab::tactic::grind::basic::DSimpArgs) -> bool;
         boxed l_Lean_Elab_Tactic_Grind_instBEqDSimpArgs_beq___boxed;
@@ -437,6 +438,7 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
         boxed l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM = crate::gen_constants::c_l_lean_elab_tactic_grind_instalternativegrindtacticm;
 }
 
 lean_obj::export! {

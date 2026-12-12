@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eb5a822affb0160e
+//! ports.txt fingerprint: 4c6cba629b4e81cc
 
 lean_obj::export! {
     module lean = "Lean";
@@ -6480,8 +6480,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_instInhabitedOptionDecls, l_Lean_OptionDecl_declName___autoParam, l_Lean_Option_register___auto__1, l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
+    globals [l___private_Lean_Data_Options_0__Lean_optionDeclsRef];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedOptionDecl_default "Lean.instInhabitedOptionDecl.default", constant l_Lean_instInhabitedOptionDecl "Lean.instInhabitedOptionDecl", constant l_Lean_instInhabitedOptionDecls "Lean.instInhabitedOptionDecls", init l___private_Lean_Data_Options_0__Lean_initFn_00___x40_Lean_Data_Options_2861175937____hygCtx___hyg_2_ -> l___private_Lean_Data_Options_0__Lean_optionDeclsRef] meta [constant l_Lean_OptionDecl_declName___autoParam "Lean.OptionDecl.declName._autoParam", constant l_Lean_Option_register___auto__1 "Lean.Option.register._auto_1"];
     global l_Lean_instInhabitedOptionDecl = crate::derived::lean_inst_inhabited_option_decl;
     global l_Lean_instInhabitedOptionDecl_default = crate::derived::lean_inst_inhabited_option_decl_default;
     global l_Lean_instInhabitedOptionDeprecation = crate::derived::lean_inst_inhabited_option_deprecation;
@@ -6671,6 +6672,9 @@ lean_obj::export! {
     global l_Lean_Option_registerOption = crate::gen_constants::c_l_lean_option_registeroption;
     global l_Lean_Options_instBEq = crate::gen_constants::c_l_lean_options_instbeq;
     global l_Lean_Options_instInhabited = crate::gen_constants::c_l_lean_options_instinhabited;
+    global l_Lean_instInhabitedOptionDecls = crate::gen_constants::c_l_lean_instinhabitedoptiondecls;
+    global l_Lean_OptionDecl_declName___autoParam = crate::gen_constants::c_l_lean_optiondecl_declname_autoparam;
+    global l_Lean_Option_register___auto__1 = crate::gen_constants::c_l_lean_option_register_auto_1;
     port "Lean.Options.instBEq._lam_0" = crate::data::options::options_beq {
         fn l_Lean_Options_instBEq___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
         boxed l_Lean_Options_instBEq___lam__0___boxed;
@@ -14482,13 +14486,6 @@ lean_obj::export! {
         fn l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_data_options_pending;
-    global l_Lean_instInhabitedOptionDecls = crate::gen_constants::c_l_lean_instinhabitedoptiondecls;
-    global l_Lean_OptionDecl_declName___autoParam = crate::gen_constants::c_l_lean_optiondecl_declname_autoparam;
-    global l_Lean_Option_register___auto__1 = crate::gen_constants::c_l_lean_option_register_auto_1;
 }
 
 lean_obj::export! {
