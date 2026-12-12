@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 783d597e923d950b
+//! ports.txt fingerprint: edef762e82d04834
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -2158,8 +2158,14 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1, l___private_Lean_Shell_0__Lean_featuresString, l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_shortVersionString, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose, l___private_Lean_Shell_0__Lean_versionHeader];
-    scalar_globals [l___private_Lean_Shell_0__Lean_defaultNumThreads: u32, l___private_Lean_Shell_0__Lean_defaultTrustLevel: u32];
+    globals [l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1, l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose];
+    scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Shell_0__Lean_shortVersionString "_private.Lean.Shell.0.Lean.shortVersionString", constant l___private_Lean_Shell_0__Lean_versionHeader "_private.Lean.Shell.0.Lean.versionHeader", constant l___private_Lean_Shell_0__Lean_featuresString "_private.Lean.Shell.0.Lean.featuresString", init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_maxMemory, init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_2938679178____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_timeout, init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1321479241____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_verbose, constant l___private_Lean_Shell_0__Lean_defaultTrustLevel "_private.Lean.Shell.0.Lean.defaultTrustLevel" u32, constant l___private_Lean_Shell_0__Lean_defaultNumThreads "_private.Lean.Shell.0.Lean.defaultNumThreads" u32, constant l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" box u32 0] meta [];
+    global l___private_Lean_Shell_0__Lean_shortVersionString = crate::shell::short_version_string;
+    global l___private_Lean_Shell_0__Lean_versionHeader = crate::shell::version_header;
+    global l___private_Lean_Shell_0__Lean_featuresString = crate::shell::features_string;
+    global l___private_Lean_Shell_0__Lean_defaultTrustLevel: u32 = crate::shell::default_trust_level_const;
+    global l___private_Lean_Shell_0__Lean_defaultNumThreads: u32 = crate::shell::default_num_threads_const;
     port "_private.Lean.Shell.0.Lean.mkShellOptions" = crate::shell::mk_shell_options {
         fn lean_shell_options_mk(x0: lean_obj::Obj) -> lean_types::lean::shell::ShellOptions;
         red_arg l___private_Lean_Shell_0__Lean_mkShellOptions___redArg(void) boxed l___private_Lean_Shell_0__Lean_mkShellOptions___redArg___boxed;
