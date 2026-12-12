@@ -208,21 +208,30 @@ fn import_modules_with_image(
         return body();
     }
     // `profileitIO "import" opts`: the body as an `IO` action timed under "import".
-    let body = std::sync::Mutex::new(Some(body));
-    let act = lean_obj::closure::Closure::from_fn(1, move |_| {
-        let f = body
-            .lock()
-            .expect("the import body")
-            .take()
-            .expect("run once");
+    // The closure `profileitIOUnsafe` applies (on this thread, before it returns) takes the body
+    // from a thread-local slot, so it captures no Lean value.
+    IMPORT_BODY.with(|b| *b.borrow_mut() = Some(Box::new(body)));
+    let act = lean_obj::closure::Closure::from_fn(1, |_| {
+        let f = IMPORT_BODY
+            .with(|b| b.borrow_mut().take())
+            .expect("the import body, run once");
         lean_obj::closure::est_out(f().map(Value::into_obj).map_err(Value::into_obj))
     });
-    lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, LeanEnvironment>(
+    let r = lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, LeanEnvironment>(
         &LString::new("import"),
         &prof_opts,
         act.into_obj(),
         Name::anonymous(),
-    )
+    );
+    IMPORT_BODY.with(|b| b.borrow_mut().take());
+    r
+}
+
+type ImportBody = Box<dyn FnOnce() -> Result<LeanEnvironment, IoError>>;
+
+thread_local! {
+    /// The body of this thread's `importModulesWithImage` under the profiler.
+    static IMPORT_BODY: std::cell::RefCell<Option<ImportBody>> = const { std::cell::RefCell::new(None) };
 }
 
 fn nat(n: usize) -> Nat {
