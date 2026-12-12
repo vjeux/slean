@@ -216,7 +216,12 @@ enum Ty {
     Other,
 }
 
-fn ty_of(a: &Expr) -> Ty {
+/// The type of a `match_expr α with | Int | Nat | Fin n` `do` element: as Lean's monadic
+/// `match_expr` does, `α` is matched after `instantiateMVarsIfMVarApp`. An elaborated `x = y`
+/// can carry its type as an assigned metavariable (a tactic `let`'s value, for one), and a
+/// structural check alone then falls through to the `_` alternative.
+fn ty_of(m: &mut MetaM<'_>, a: &Expr) -> Ty {
+    let a = &slean_meta::offset::instantiate_mvars_if_mvar_app(m, a);
     if match_app(a, &N_NAT, 0).is_some() {
         Ty::Nat
     } else if match_app(a, &N_INT, 0).is_some() {
@@ -291,9 +296,10 @@ pub fn push_not(m: &mut MetaM<'_>, h: &Expr, p: &Expr) -> MetaResult<Option<Expr
         }
         ExprView::App { .. } => {
             let h = h.clone();
+            let p = slean_meta::offset::instantiate_mvars_if_mvar_app(m, &p);
             if let Some(a) = match_app(&p, &N_LT, 4) {
                 let (x, y) = (a[2].clone(), a[3].clone());
-                return Ok(match ty_of(&a[0]) {
+                return Ok(match ty_of(m, &a[0]) {
                     Ty::Nat => Some(app(&N_NAT_LE_OF_NOT_LT, vec![x, y, h])),
                     Ty::Int => Some(app(&N_INT_LE_OF_NOT_LT, vec![x, y, h])),
                     Ty::Fin(n) => Some(app(&N_FIN_LE_OF_NOT_LT, vec![n, x, y, h])),
@@ -302,7 +308,7 @@ pub fn push_not(m: &mut MetaM<'_>, h: &Expr, p: &Expr) -> MetaResult<Option<Expr
             }
             if let Some(a) = match_app(&p, &N_LE, 4) {
                 let (x, y) = (a[2].clone(), a[3].clone());
-                return Ok(match ty_of(&a[0]) {
+                return Ok(match ty_of(m, &a[0]) {
                     Ty::Nat => Some(app(&N_NAT_LT_OF_NOT_LE, vec![x, y, h])),
                     Ty::Int => Some(app(&N_INT_LT_OF_NOT_LE, vec![x, y, h])),
                     Ty::Fin(n) => Some(app(&N_FIN_LT_OF_NOT_LE, vec![n, x, y, h])),
@@ -311,7 +317,7 @@ pub fn push_not(m: &mut MetaM<'_>, h: &Expr, p: &Expr) -> MetaResult<Option<Expr
             }
             if let Some(a) = match_app(&p, &N_EQ, 3) {
                 let (x, y) = (a[1].clone(), a[2].clone());
-                return Ok(match ty_of(&a[0]) {
+                return Ok(match ty_of(m, &a[0]) {
                     Ty::Nat => Some(app(&N_NAT_LT_OR_GT_OF_NE, vec![x, y, h])),
                     Ty::Int => Some(app(&N_INT_LT_OR_GT_OF_NE, vec![x, y, h])),
                     Ty::Fin(n) => Some(app(&N_FIN_LT_OR_GT_OF_NE, vec![n, x, y, h])),
@@ -320,7 +326,7 @@ pub fn push_not(m: &mut MetaM<'_>, h: &Expr, p: &Expr) -> MetaResult<Option<Expr
             }
             if let Some(a) = match_app(&p, &N_DVD, 4) {
                 let (k, x) = (a[2].clone(), a[3].clone());
-                return Ok(match ty_of(&a[0]) {
+                return Ok(match ty_of(m, &a[0]) {
                     Ty::Nat => Some(app(&N_NAT_EMOD_POS_OF_NOT_DVD, vec![k, x, h])),
                     Ty::Int => Some(app(&N_INT_EMOD_POS_OF_NOT_DVD, vec![k, x, h])),
                     _ => None,
@@ -576,7 +582,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
         ExprView::App { .. } => {
             if let Some(a) = match_app(&t, &N_EQ, 3) {
                 let (x, y) = (a[1].clone(), a[2].clone());
-                return match ty_of(&a[0]) {
+                return match ty_of(meta(m), &a[0]) {
                     Ty::Int => {
                         if lean_calls::lean::expr::int_q(y.clone())
                             .get()
@@ -594,7 +600,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
             }
             if let Some(a) = match_app(&t, &N_LE, 4) {
                 let (x, y) = (a[2].clone(), a[3].clone());
-                return match ty_of(&a[0]) {
+                return match ty_of(meta(m), &a[0]) {
                     Ty::Int => {
                         if lean_calls::lean::expr::int_q(x.clone())
                             .get()
@@ -619,7 +625,7 @@ pub fn add_fact(m: &mut OmegaM<'_>, p: MetaProblem, h: Expr) -> MetaResult<(Meta
                        h: Expr|
              -> MetaResult<(MetaProblem, Nat)> {
                 let (x, y) = (a[a.len() - 2].clone(), a[a.len() - 1].clone());
-                match ty_of(&a[0]) {
+                match ty_of(meta(m), &a[0]) {
                     Ty::Int => add_fact(m, p, app(int, vec![x, y, h])),
                     Ty::Nat => add_fact(m, p, app(nat, vec![x, y, h])),
                     Ty::Fin(n) => match fin {
@@ -1219,7 +1225,7 @@ pub fn as_linear_combo_impl(m: &mut OmegaM<'_>, e: &Expr) -> MetaResult<LcResult
         };
     }
     if is(&f, &N_NAT_CAST) && n == 3 {
-        return if matches!(ty_of(&args[0]), Ty::Int) {
+        return if matches!(ty_of(meta(m), &args[0]), Ty::Int) {
             handle_nat_cast(m, e, &args[1], &args[2])
         } else {
             mk_atom_linear_combo(m, e)
@@ -1780,7 +1786,10 @@ pub fn split_disjunction(m: &mut OmegaM<'_>, p: MetaProblem) -> MetaResult<Expr>
     slean_core::rt::trace::trace(meta(m), N_TRACE_OMEGA.get(), || {
         slean_core::m!("Case splitting on ", h_type.clone())
     })?;
-    let Some(args) = match_app(&h_type, &N_OR, 2) else {
+    // `let_expr Or hType₁ hType₂ := hType`: a monadic `match_expr`, so on
+    // `instantiateMVarsIfMVarApp hType`.
+    let h_type_m = slean_meta::offset::instantiate_mvars_if_mvar_app(meta(m), &h_type);
+    let Some(args) = match_app(&h_type_m, &N_OR, 2) else {
         return throw_error(
             meta(m),
             slean_core::m!("Unexpected disjunction ", h_type.clone()),
