@@ -562,6 +562,34 @@ pub(crate) fn mk_fresh_fvar_id(m: &mut CompilerM<'_>) -> FVarId {
     FVarId::mk(out.expect("set by the update"))
 }
 
+/// Advances CoreM's name generator by `n` names, as `n` calls of `mkFreshFVarId` would.
+pub(crate) fn advance_fresh_fvar_ids(m: &mut CompilerM<'_>, n: u64) {
+    if n == 0 {
+        return;
+    }
+    m.inner_mut().state().update(|s| {
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let g = lean_types::init::meta_types::NameGenerator::from_obj(sm.take(2));
+            let next = g.idx().add(&Nat::from_u64(n));
+            sm.set(2, g.with_idx(next).into_obj());
+        }
+        lean_types::lean::core_m::State::from_obj(o)
+    });
+}
+
+/// Advances `nextIdx` by `n`, as `n` calls of `mkFreshBinderName` would.
+pub(crate) fn advance_next_idx(m: &mut CompilerM<'_>, n: u64) {
+    if n == 0 {
+        return;
+    }
+    m.state().update(|s| {
+        let next = s.next_idx().add(&Nat::from_u64(n));
+        s.with_next_idx(next)
+    });
+}
+
 /// `modifyGetThe CompilerM.State fun s => (s.nextIdx, { s with nextIdx := s.nextIdx + 1 })`.
 pub(crate) fn next_idx(m: &mut CompilerM<'_>) -> Nat {
     let mut out = None;
