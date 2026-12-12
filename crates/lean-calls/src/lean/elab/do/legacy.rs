@@ -55,8 +55,6 @@ lean_obj::import! {
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
-    /// `Lean.throwError._at_.Lean.Elab.Term.Do.ToCodeBlock.checkReassignable.spec_0` (calls-aux.txt)
-    pub fn throw_error_tcb(m: &mut lean_types::monad::ToCodeBlockM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Term_Do_ToCodeBlock_checkReassignable_spec__0"(_, msg, m..7);
     /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.Do.concat.spec_0` (calls-aux.txt)
     pub fn lift_macro_m_legacy(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_Do_concat_spec__0"(_, x, m..6);
     /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.Do.ToCodeBlock.mkForInBody.spec_0` (calls-aux.txt)

@@ -29,14 +29,3 @@ lean_obj::import! {
     #[slot]
     pub fn non_indices_first(rec_arg_infos0: &lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo>) -> lean_obj::LArray<lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo> = "l_Lean_Elab_Structural_nonIndicesFirst";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.addMessageContextFull._at_.Lean.Elab.Structural.prettyParam.spec_0` (calls-aux.txt)
-    pub fn add_message_context_full_at_pretty_param(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_types::lean::message::MessageData, lean_types::lean::exception::Exception> = "l_Lean_addMessageContextFull___at___00Lean_Elab_Structural_prettyParam_spec__0"(msg, m..4);
-    /// `Lean.Meta.lambdaTelescope._at_.Lean.Elab.Structural.prettyRecArg.spec_0._redArg` (calls-aux.txt)
-    pub fn lambda_telescope_at_pretty_rec_arg(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, k: lean_obj::Obj, cleanup_annotations: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_lambdaTelescope___at___00Lean_Elab_Structural_prettyRecArg_spec__0___redArg"(e, k, cleanup_annotations, m..4);
-    /// `Lean.exprDependsOn._at_._private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadIndexDep?.spec_0` (calls-aux.txt)
-    pub fn expr_depends_on_at_has_bad_index_dep(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, fvar_id: lean_types::lean::expr::FVarId) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_exprDependsOn___at___00__private_Lean_Elab_PreDefinition_Structural_FindRecArg_0__Lean_Elab_Structural_hasBadIndexDep_x3f_spec__0"(e, fvar_id, m..4);
-    /// `Lean.instantiateMVars._at_.Lean.Elab.Structural.argsInGroup.spec_0` (calls-aux.txt)
-    pub fn instantiate_mvars_at_args_in_group(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_instantiateMVars___at___00Lean_Elab_Structural_argsInGroup_spec__0"(e, m..4);
-}

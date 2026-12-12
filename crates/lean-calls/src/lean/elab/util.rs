@@ -34,12 +34,6 @@ lean_obj::global! {
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
-    /// `Lean.Elab.checkSyntaxNodeKindAtNamespaces._at_.Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces.spec_0` (calls-aux.txt)
-    pub fn check_syntax_node_kind_at_namespaces_at_current(m: &mut lean_types::monad::CoreM<'_>, k: lean_types::init::prelude::Name, ns: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces_spec__0"(k, ns, m..2);
-    /// `Lean.Elab.checkSyntaxNodeKind._at_.Lean.Elab.checkSyntaxNodeKindAtNamespaces._at_.Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces.spec_0.spec_0` (calls-aux.txt)
-    pub fn check_syntax_node_kind_at_current(m: &mut lean_types::monad::CoreM<'_>, k: lean_types::init::prelude::Name) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_Elab_checkSyntaxNodeKind___at___00Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces_spec__0_spec__0"(k, m..2);
-    /// `Lean.throwError._at_.Lean.Elab.checkSyntaxNodeKindAtNamespaces._at_.Lean.Elab.checkSyntaxNodeKindAtCurrentNamespaces.spec_0.spec_1._redArg` (calls-aux.txt)
-    pub fn throw_error_at_syntax_node_kind(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_checkSyntaxNodeKindAtNamespaces___at___00Lean_Elab_checkSyntaxNodeKindAtCurrentNamespaces_spec__0_spec__1___redArg"(msg, m..2);
     /// `Lean.Elab.liftMacroM._redArg` (calls-aux.txt)
     pub fn lift_macro_m_red_arg(inst1: lean_obj::Obj, inst2: lean_obj::Obj, inst3: lean_obj::Obj, inst4: lean_obj::Obj, inst5: lean_obj::Obj, inst6: lean_obj::Obj, inst7: lean_obj::Obj, inst8: lean_obj::Obj, inst9: lean_obj::Obj, x: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_liftMacroM___redArg"(inst1, inst2, inst3, inst4, inst5, inst6, inst7, inst8, inst9, x);
     /// `Lean.Elab.logException._redArg` (calls-aux.txt)

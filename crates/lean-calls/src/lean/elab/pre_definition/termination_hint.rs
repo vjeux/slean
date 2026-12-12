@@ -5,8 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn elab_termination_hints<T0: lean_obj::Value>(inst1: lean_types::init::prelude::Monad<T0>, inst2: lean_types::lean::exception::MonadError<T0>, stx3: lean_types::init::prelude::TSyntax) -> T0 = "l_Lean_Elab_elabTerminationHints"(_, inst1, inst2, stx3);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logWarningAt._at_.Lean.Elab.TerminationHints.ensureNone.spec_0` (calls-aux.txt)
-    pub fn log_warning_at_at_ensure_none(m: &mut lean_types::monad::CoreM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarningAt___at___00Lean_Elab_TerminationHints_ensureNone_spec__0"(r#ref, msg, m..2);
-}

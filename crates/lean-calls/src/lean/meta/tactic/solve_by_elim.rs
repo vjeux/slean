@@ -5,8 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn mk_assumption_set(m: &mut lean_types::monad::MetaM<'_>, no_defaults0: bool, star1: bool, add2: lean_types::List<lean_types::init::prelude::TSyntax>, remove3: lean_types::List<lean_types::init::prelude::TSyntax>, r_use4: lean_obj::LArray<lean_types::init::prelude::TSyntax>) -> core::result::Result<lean_types::Prod<lean_types::List<lean_obj::Obj>, lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_Meta_SolveByElim_mkAssumptionSet"(no_defaults0, star1, add2, remove3, r_use4, m..4);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.repeat1'._at_._private.Lean.Meta.Tactic.SolveByElim.0.Lean.Meta.SolveByElim.solveByElim.run.spec_0` (calls-aux.txt)
-    pub fn repeat1_prime_at_solve_by_elim(m: &mut lean_types::monad::MetaM<'_>, f: lean_obj::Obj, goals: lean_types::List<lean_types::lean::expr::MVarId>, max_iters: lean_obj::Nat) -> core::result::Result<lean_types::List<lean_types::lean::expr::MVarId>, lean_types::lean::exception::Exception> = "l_Lean_Meta_repeat1_x27___at___00__private_Lean_Meta_Tactic_SolveByElim_0__Lean_Meta_SolveByElim_solveByElim_run_spec__0"(f, goals, max_iters, m..4);
-}

@@ -11,10 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn with_jp<T0: lean_obj::Value>(m: &mut lean_types::monad::DoVCGenM<'_>, jp1: lean_types::lean::expr::FVarId, info2: lean_types::lean::elab::tactic::r#do::vc_gen::basic::JumpSiteInfo, a3: lean_obj::Obj) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Do_withJP"(_, jp1, info2, a3, m..6);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.throwUnknownConstant._at_.Lean.Elab.Tactic.Do.mkSpecContext.spec_3._redArg` (calls-aux.txt)
-    pub fn throw_unknown_constant_tactic<T0: lean_obj::Value>(m: &mut lean_types::monad::TacticM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_throwUnknownConstant___at___00Lean_Elab_Tactic_Do_mkSpecContext_spec__3___redArg"(n, m..8);
-    /// `Lean.getConstInfo._at_.Lean.Elab.Tactic.Do.mkSpecContext.spec_2` (calls-aux.txt)
-    pub fn get_const_info_tactic(m: &mut lean_types::monad::TacticM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantInfo, lean_types::lean::exception::Exception> = "l_Lean_getConstInfo___at___00Lean_Elab_Tactic_Do_mkSpecContext_spec__2"(n, m..8);
-}

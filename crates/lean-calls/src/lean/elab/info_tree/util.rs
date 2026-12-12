@@ -59,14 +59,3 @@ lean_obj::import! {
     #[slot]
     pub fn contains(i0: &lean_types::lean::elab::info_tree::types::Info, pos1: &lean_types::init::prelude::PosRaw, include_stop2: bool) -> bool = "l_Lean_Elab_Info_contains";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.findMarkdownDocString?._at_.Lean.Elab.Info.docString?.spec_0` (calls-aux.txt)
-    pub fn find_markdown_doc_string_q_at_doc_string_q(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name, include_builtin: bool) -> core::result::Result<lean_types::Option<lean_obj::LString>, lean_types::lean::exception::Exception> = "l_Lean_findMarkdownDocString_x3f___at___00Lean_Elab_Info_docString_x3f_spec__0"(decl_name, include_builtin, m..4);
-    /// `Lean.getErrorExplanation?._at_.Lean.Elab.Info.docString?.spec_1` (calls-aux.txt)
-    pub fn get_error_explanation_q_at_doc_string_q(m: &mut lean_types::monad::MetaM<'_>, name: &lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::lean::error_explanation::ErrorExplanation>, lean_types::lean::exception::Exception> = "l_Lean_getErrorExplanation_x3f___at___00Lean_Elab_Info_docString_x3f_spec__1"(name, m..4);
-    /// `Lean.instantiateMVars._at_._private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtTermAndModule?.spec_0` (calls-aux.txt)
-    pub fn instantiate_mvars_at_fmt_term_and_module_q(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_instantiateMVars___at___00__private_Lean_Elab_InfoTree_Util_0__Lean_Elab_Info_fmtHover_x3f_fmtTermAndModule_x3f_spec__0"(e, m..4);
-    /// `Lean.findModuleOf?._at_._private.Lean.Elab.InfoTree.Util.0.Lean.Elab.Info.fmtHover?.fmtModule?.spec_0` (calls-aux.txt)
-    pub fn find_module_of_q_at_fmt_module_q(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_types::init::prelude::Name>, lean_types::lean::exception::Exception> = "l_Lean_findModuleOf_x3f___at___00__private_Lean_Elab_InfoTree_Util_0__Lean_Elab_Info_fmtHover_x3f_fmtModule_x3f_spec__0"(decl_name, m..4);
-}

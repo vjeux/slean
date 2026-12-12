@@ -20,12 +20,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_rewrite_suggestion(m: &mut lean_types::monad::TacticM<'_>, r_ref0: lean_types::init::prelude::Syntax, rules1: lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::Boxed<bool>>>, type_q2: lean_types::lean::data::l_option::LOption<lean_types::lean::expr::Expr>, loc_q3: lean_types::Option<lean_types::lean::expr::Expr>, orig_span_q4: lean_types::Option<lean_types::init::prelude::Syntax>, check_state_q5: lean_types::Option<lean_types::lean::elab::term::term_elab_m::TacticSavedState>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_Tactic_TryThis_addRewriteSuggestion"(r_ref0, rules1, type_q2, loc_q3, orig_span_q4, check_state_q5, m..8);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logInfoAt._at_.Lean.Meta.Tactic.TryThis.addSuggestion.spec_0` (calls-aux.txt)
-    pub fn log_info_at_at_add_suggestion(m: &mut lean_types::monad::CoreM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfoAt___at___00Lean_Meta_Tactic_TryThis_addSuggestion_spec__0"(r#ref, msg, m..2);
-    /// `Lean.throwErrorAt._at_.Lean.Meta.Tactic.TryThis.addSuggestions.spec_1._redArg` (calls-aux.txt)
-    pub fn throw_error_at_at_add_suggestions(m: &mut lean_types::monad::CoreM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwErrorAt___at___00Lean_Meta_Tactic_TryThis_addSuggestions_spec__1___redArg"(r#ref, msg, m..2);
-    /// `Lean.logInfo._at_.Lean.Meta.Tactic.TryThis.addExactSuggestion.spec_0` (calls-aux.txt)
-    pub fn log_info_at_add_exact_suggestion(m: &mut lean_types::monad::TacticM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfo___at___00Lean_Meta_Tactic_TryThis_addExactSuggestion_spec__0"(msg, m..8);
-}

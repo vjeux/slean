@@ -5,8 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn preprocess(m: &mut lean_types::monad::CoreM<'_>, e0: lean_types::lean::expr::Expr, rec_fn_names1: lean_obj::LArray<lean_types::init::prelude::Name>, num_fixed_params2: lean_obj::Nat) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Structural_preprocess"(e0, rec_fn_names1, num_fixed_params2, m..2);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Core.transform._at_.Lean.Elab.Structural.preprocess.spec_1` (calls-aux.txt)
-    pub fn core_transform_at_preprocess(m: &mut lean_types::monad::CoreM<'_>, input: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_transform___at___00Lean_Elab_Structural_preprocess_spec__1"(input, pre, post, m..2);
-}

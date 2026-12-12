@@ -87,10 +87,3 @@ lean_obj::global! {
     /// `Lean.Elab.cleanup.letToHave`
     pub static LET_TO_HAVE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_cleanup_letToHave";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.forEachExpr._at_.Lean.Elab.ensureNoRecFn.spec_1` (calls-aux.txt)
-    pub fn for_each_expr_at_ensure_no_rec_fn(m: &mut lean_types::monad::MetaM<'_>, e: lean_types::lean::expr::Expr, f: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forEachExpr___at___00Lean_Elab_ensureNoRecFn_spec__1"(e, f, m..4);
-    /// `Lean.Core.transform._at_.Lean.Elab.eraseRecAppSyntaxExpr.spec_0` (calls-aux.txt)
-    pub fn core_transform_at_erase_rec_app_syntax_expr(m: &mut lean_types::monad::CoreM<'_>, input: lean_types::lean::expr::Expr, pre: lean_obj::Obj, post: lean_obj::Obj) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Core_transform___at___00Lean_Elab_eraseRecAppSyntaxExpr_spec__0"(input, pre, post, m..2);
-}

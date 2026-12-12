@@ -20,10 +20,3 @@ lean_obj::import! {
     #[slot]
     pub fn mk_value_type_closure(m: &mut lean_types::monad::MetaM<'_>, r_type0: lean_types::lean::expr::Expr, value1: lean_types::lean::expr::Expr, zeta_delta2: bool) -> core::result::Result<lean_types::lean::meta::closure::MkValueTypeClosureResult, lean_types::lean::exception::Exception> = "l_Lean_Meta_Closure_mkValueTypeClosure"(r_type0, value1, zeta_delta2, m..4);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Meta.Closure.mkForall` (calls-aux.txt)
-    pub fn closure_mk_forall(decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, b: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Closure_mkForall"(decls, b);
-    /// `Lean.Meta.Closure.mkLambda` (calls-aux.txt)
-    pub fn closure_mk_lambda(decls: lean_obj::LArray<lean_types::lean::local_context::LocalDecl>, b: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = "l_Lean_Meta_Closure_mkLambda"(decls, b);
-}

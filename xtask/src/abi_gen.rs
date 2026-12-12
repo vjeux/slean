@@ -8,7 +8,8 @@ use std::path::PathBuf;
 pub const USAGE: &str = "  abi-gen --calls [--prune | --all]
       lean-calls (crates/lean-calls/src) from crates/lean-abi-gen/calls.txt and calls-aux.txt: only
       the items crates/lean-abi-gen/calls-used.txt lists (spec 016 FR47). --prune rewrites that list
-      first from what the workspace's Rust reaches; --all generates every item.
+      first from what the workspace's Rust reaches, and drops the calls-aux.txt entries nothing
+      reaches; --all generates every item.
   abi-gen --stats TYPE...
       Prints the layout data read from Lean v4.36.0's .olean files ($LEAN_SYSROOT) and the Rust
       type of each field of the named types.
@@ -1402,7 +1403,15 @@ fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String>
     let aux_file = std::path::Path::new("crates/lean-abi-gen/calls-aux.txt");
     if aux_file.exists() {
         use slean_ir::interp::Env as _;
-        let text = std::fs::read_to_string(aux_file).map_err(|e| e.to_string())?;
+        let mut text = std::fs::read_to_string(aux_file).map_err(|e| e.to_string())?;
+        // spec 016 FR47: `--prune` drops the entries the workspace's Rust no longer reaches (each
+        // one's extern is an unresolved symbol of the all-Rust link otherwise).
+        if let Some(u) = &usage {
+            text = lean_abi_gen::calls::aux::prune_aux(&text, |l| {
+                u.reaches(&lean_abi_gen::types::module_path(&l.module), l.item_name())
+            })?;
+            std::fs::write(aux_file, &text).map_err(|e| e.to_string())?;
+        }
         let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::aux::AuxLine>> =
             BTreeMap::new();
         for l in lean_abi_gen::calls::aux::read_aux(&text)? {

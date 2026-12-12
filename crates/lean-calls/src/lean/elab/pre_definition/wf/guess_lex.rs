@@ -20,10 +20,3 @@ lean_obj::global! {
     /// `Lean.Elab.WF.GuessLex.instInhabitedBasicMeasure.default`
     pub static DEFAULT: lean_types::lean::elab::pre_definition::wf::guess_lex::BasicMeasure = "l_Lean_Elab_WF_GuessLex_instInhabitedBasicMeasure_default";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.resolveGlobalName._at_._private.Lean.Elab.PreDefinition.WF.GuessLex.0.Lean.Elab.WF.GuessLex.naryVarNames.freshen.spec_0` (calls-aux.txt)
-    pub fn resolve_global_name_at_freshen(m: &mut lean_types::monad::MetaM<'_>, id: lean_types::init::prelude::Name, enable_log: bool) -> core::result::Result<lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::List<lean_obj::LString>>>, lean_types::lean::exception::Exception> = "l_Lean_resolveGlobalName___at___00__private_Lean_Elab_PreDefinition_WF_GuessLex_0__Lean_Elab_WF_GuessLex_naryVarNames_freshen_spec__0"(id, enable_log, m..4);
-    /// `Lean.logInfoAt._at_.Lean.Elab.WF.GuessLex.reportTerminationMeasures.spec_0` (calls-aux.txt)
-    pub fn log_info_at_at_report_termination_measures(m: &mut lean_types::monad::MetaM<'_>, r#ref: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logInfoAt___at___00Lean_Elab_WF_GuessLex_reportTerminationMeasures_spec__0"(r#ref, msg, m..4);
-}

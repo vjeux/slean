@@ -17,14 +17,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_doc_string(m: &mut lean_types::monad::TermM<'_>, decl_name0: lean_types::init::prelude::Name, binders1: lean_types::init::prelude::Syntax, doc_comment2: lean_types::init::prelude::TSyntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addDocString"(decl_name0, binders1, doc_comment2, m..6);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logAt._at_._private.Lean.DocString.Add.0.Lean.execVersoBlocks.spec_2` (calls-aux.txt)
-    pub fn add_log_at(m: &mut lean_types::monad::TermM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData, severity: u8, is_silent: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logAt___at___00__private_Lean_DocString_Add_0__Lean_execVersoBlocks_spec__2"(r, msg, severity, is_silent, m..6);
-    /// `Lean.logError._at_.Lean.versoDocStringOfText.spec_0` (calls-aux.txt)
-    pub fn add_log_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_versoDocStringOfText_spec__0"(msg, m..6);
-    /// `Lean.throwError._at_.Lean.parseVersoDocString.spec_0` (calls-aux.txt)
-    pub fn add_core_throw_error(m: &mut lean_types::monad::CoreM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_parseVersoDocString_spec__0"(_, msg, m..2);
-    /// `Lean.throwError._at_.Lean.addVersoDocString.spec_1` (calls-aux.txt)
-    pub fn add_term_throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_addVersoDocString_spec__1"(_, msg, m..6);
-}

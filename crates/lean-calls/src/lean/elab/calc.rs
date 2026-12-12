@@ -25,16 +25,10 @@ lean_obj::global! {
 lean_obj::import! {
     /// `Lean.throwError._at_._private.Lean.Elab.Calc.0.Lean.Elab.Term.getRelUniv.spec_0._redArg` (calls-aux.txt)
     pub fn throw_error_at_get_rel_univ(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Calc_0__Lean_Elab_Term_getRelUniv_spec__0___redArg"(msg, m..4);
-    /// `Lean.Meta.forallTelescopeReducing._at_._private.Lean.Elab.Calc.0.Lean.Elab.Term.getRelUniv.spec_1._redArg` (calls-aux.txt)
-    pub fn forall_telescope_reducing_at_get_rel_univ(m: &mut lean_types::monad::MetaM<'_>, ty: lean_types::lean::expr::Expr, k: lean_obj::Obj, whnf_type: bool, cleanup_annotations: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Elab_Calc_0__Lean_Elab_Term_getRelUniv_spec__1___redArg"(ty, k, whnf_type, cleanup_annotations, m..4);
     /// `panic._at_.Lean.Elab.Term.mkCalcTrans.spec_1` (calls-aux.txt)
     pub fn panic_at_mk_calc_trans(m: &mut lean_types::monad::MetaM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_panic___at___00Lean_Elab_Term_mkCalcTrans_spec__1"(msg, m..4);
     /// `panic._at_.Lean.Elab.Term.elabCalcSteps.spec_2` (calls-aux.txt)
     pub fn panic_at_elab_calc_steps(msg: lean_obj::LString) -> lean_obj::Obj = "l_panic___at___00Lean_Elab_Term_elabCalcSteps_spec__2"(msg);
     /// `panic._at_.Lean.Elab.Term.throwCalcFailure.spec_2._redArg` (calls-aux.txt)
     pub fn panic_at_throw_calc_failure(m: &mut lean_types::monad::MetaM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_panic___at___00Lean_Elab_Term_throwCalcFailure_spec__2___redArg"(msg, m..4);
-    /// `Lean.logErrorAt._at_.Lean.Elab.Term.throwCalcFailure.spec_1` (calls-aux.txt)
-    pub fn log_error_at_throw_calc_failure(m: &mut lean_types::monad::MetaM<'_>, r: &lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logErrorAt___at___00Lean_Elab_Term_throwCalcFailure_spec__1"(r, msg, m..4);
-    /// `Lean.Elab.throwAbortTerm._at_.Lean.Elab.Term.throwCalcFailure.spec_0` (calls-aux.txt)
-    pub fn throw_abort_term_at_throw_calc_failure(m: &mut lean_types::monad::MetaM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwAbortTerm___at___00Lean_Elab_Term_throwCalcFailure_spec__0"(_, m..4);
 }

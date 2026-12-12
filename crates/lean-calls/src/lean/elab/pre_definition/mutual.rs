@@ -11,8 +11,3 @@ lean_obj::import! {
     #[slot]
     pub fn add_pre_defs_from_unary(m: &mut lean_types::monad::TermM<'_>, doc_ctx0: lean_types::Prod<lean_types::lean::local_context::LocalContext, lean_obj::LArray<lean_types::lean::metavar_context::LocalInstance>>, pre_defs1: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, pre_defs_nonrec2: &lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, unary_pre_def_non_rec3: lean_types::lean::elab::pre_definition::basic::PreDefinition, cache_proofs4: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Mutual_addPreDefsFromUnary"(doc_ctx0, pre_defs1, pre_defs_nonrec2, unary_pre_def_non_rec3, cache_proofs4, m..6);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.setIrreducibleAttribute._at_.Lean.Elab.Mutual.addPreDefAttributes.spec_0` (calls-aux.txt)
-    pub fn set_irreducible_attribute_at_add_pre_def_attributes(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_setIrreducibleAttribute___at___00Lean_Elab_Mutual_addPreDefAttributes_spec__0"(decl_name, m..6);
-}

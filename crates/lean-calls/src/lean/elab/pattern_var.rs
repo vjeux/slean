@@ -81,8 +81,4 @@ lean_obj::import! {
 lean_obj::import! {
     /// `Lean.Elab.liftMacroM._at_.Lean.Elab.Term.getPatternVars.spec_0._redArg` (calls-aux.txt)
     pub fn lift_macro_m_at_get_pattern_vars(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_getPatternVars_spec__0___redArg"(x, m..6);
-    /// `panic._at_._private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.processCtorApp.spec_0` (calls-aux.txt)
-    pub fn panic_at_process_ctor_app(m: &mut lean_types::monad::CollectPatternVarsM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_types::init::prelude::Syntax, lean_types::lean::exception::Exception> = "l_panic___at___00__private_Lean_Elab_PatternVar_0__Lean_Elab_Term_CollectPatternVars_collect_processCtorApp_spec__0"(msg, m..7);
-    /// `panic._at_._private.Lean.Elab.PatternVar.0.Lean.Elab.Term.CollectPatternVars.collect.pushNewArg.spec_11` (calls-aux.txt)
-    pub fn panic_at_push_new_arg(m: &mut lean_types::monad::CollectPatternVarsM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_types::lean::elab::pattern_var::Context, lean_types::lean::exception::Exception> = "l_panic___at___00__private_Lean_Elab_PatternVar_0__Lean_Elab_Term_CollectPatternVars_collect_pushNewArg_spec__11"(msg, m..7);
 }

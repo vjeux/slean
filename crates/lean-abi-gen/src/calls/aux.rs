@@ -19,6 +19,13 @@ pub struct AuxLine {
     pub ret: String,
 }
 
+impl AuxLine {
+    /// The generated item's name: `name` without its generic parameters (`f<T0: Value>` is `f`).
+    pub fn item_name(&self) -> &str {
+        self.name.split('<').next().unwrap_or("").trim()
+    }
+}
+
 /// `s` split at the commas outside `<>`, `()` and `[]`.
 fn split_top(s: &str) -> Vec<String> {
     let mut out = Vec::new();
@@ -68,6 +75,21 @@ pub fn read_aux(text: &str) -> Result<Vec<AuxLine>, String> {
             params,
             ret: sig[close + 5..].trim().to_string(),
         });
+    }
+    Ok(out)
+}
+
+/// spec 016 FR47: `text` (calls-aux.txt) without the entries `keep` rejects; comments, blank
+/// lines and the kept entries stay as written, in order.
+pub fn prune_aux(text: &str, keep: impl Fn(&AuxLine) -> bool) -> Result<String, String> {
+    let mut out = String::new();
+    for l in text.lines() {
+        let t = l.trim();
+        let kept = t.is_empty() || t.starts_with('#') || read_aux(t)?.first().is_none_or(&keep);
+        if kept {
+            out.push_str(l);
+            out.push('\n');
+        }
     }
     Ok(out)
 }
@@ -314,5 +336,21 @@ mod tests {
         let ir = [(IrType::Erased, false), (IrType::Object, false)];
         let item = aux_item(&line("f(a: Name) -> Name"), "l_f", &ir, &IrType::Object).unwrap();
         assert!(item.contains("= \"l_f\"(_, a);"), "{item}");
+    }
+
+    /// spec 016 FR47: `--prune` drops the calls-aux entries nothing reaches and keeps the rest,
+    /// the comments and the blank lines as written.
+    #[test]
+    fn prune_aux_drops_unreached_entries() {
+        let text = "# header\n\nA.B: A.f._at_.g.spec_0 = fn used(a: Name) -> Name\nA.B: A.h._at_.g.spec_1 = fn dead(a: Name) -> Name\n  # indented note\nA.C: A.k = fn kept(m: &mut lean_types::monad::MetaM<'_>) -> Name\n";
+        let out = prune_aux(text, |l| l.name != "dead").unwrap();
+        assert_eq!(
+            out,
+            "# header\n\nA.B: A.f._at_.g.spec_0 = fn used(a: Name) -> Name\n  # indented note\nA.C: A.k = fn kept(m: &mut lean_types::monad::MetaM<'_>) -> Name\n"
+        );
+        assert!(prune_aux("not an entry\n", |_| true).is_err());
+        // A generic entry is reached by its name without the generic parameters.
+        let generic = &read_aux("A.B: A.t._at_.g.spec_0 = fn throw_at<T0: lean_obj::Value>(m: &mut lean_types::monad::MetaM<'_>) -> T0").unwrap()[0];
+        assert_eq!(generic.item_name(), "throw_at");
     }
 }

@@ -18,12 +18,3 @@ lean_obj::global! {
     /// `Lean.Elab.Tactic.linter.unnecessaryRwa`
     pub static UNNECESSARY_RWA: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Tactic_linter_unnecessaryRwa";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Linter.getLinterOptions._at_._private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.logUnnecessaryRwa.spec_0` (calls-aux.txt)
-    pub fn get_linter_options_at_log_unnecessary_rwa(m: &mut lean_types::monad::TacticM<'_>) -> core::result::Result<lean_types::lean::linter::init::LinterOptions, lean_types::lean::exception::Exception> = "l_Lean_Linter_getLinterOptions___at___00__private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_logUnnecessaryRwa_spec__0"(m..8);
-    /// `Lean.Linter.logLint._at_._private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.logUnnecessaryRwa.spec_1` (calls-aux.txt)
-    pub fn log_lint_at_log_unnecessary_rwa(m: &mut lean_types::monad::TacticM<'_>, linter_option: lean_obj::Obj, stx: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Linter_logLint___at___00__private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_logUnnecessaryRwa_spec__1"(linter_option, stx, msg, m..8);
-    /// `Lean.throwError._at_._private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.closeUsingFVar.spec_0._redArg` (calls-aux.txt)
-    pub fn throw_error_at_close_using_fvar(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_closeUsingFVar_spec__0___redArg"(msg, m..4);
-}

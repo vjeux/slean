@@ -5,6 +5,5 @@ pub mod entails;
 pub mod frame_proc;
 pub mod frame_proc_attr;
 pub mod frontend;
-pub mod rule_construction;
 pub mod solve;
 pub mod spec_db;

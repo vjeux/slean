@@ -113,28 +113,20 @@ lean_obj::global! {
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
-    /// `Lean.Elab.isIncrementalElab._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_2` (calls-aux.txt)
-    pub fn is_incremental_elab_at_elab_command_using(m: &mut lean_types::monad::CommandM<'_>, decl: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_Elab_isIncrementalElab___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__2"(decl, m..2);
     /// `Lean.throwError._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing.spec_0` (calls-aux.txt)
     pub fn command_throw_error(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommandUsing_spec__0"(_, msg, m..2);
-    /// `Lean.Elab.throwAlreadyDeclaredUniverseLevel._at_.Lean.Elab.Command.addUnivLevel.spec_1._redArg` (calls-aux.txt)
-    pub fn throw_already_declared_universe_level_at_add_univ_level(m: &mut lean_types::monad::CommandM<'_>, id: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_throwAlreadyDeclaredUniverseLevel___at___00Lean_Elab_Command_addUnivLevel_spec__1___redArg"(id, m..2);
     /// `Lean.Meta.forallBoundedTelescope._at_.Lean.Elab.Command.runTermElabM.spec_2._redArg` (calls-aux.txt)
     pub fn forall_bounded_telescope_at_run_term_elab_m(m: &mut lean_types::monad::TermM<'_>, ty: lean_types::lean::expr::Expr, max_fvars: lean_types::Option<lean_obj::Nat>, k: lean_obj::Obj, cleanup_annotations: bool, whnf_type: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_forallBoundedTelescope___at___00Lean_Elab_Command_runTermElabM_spec__2___redArg"(ty, max_fvars, k, cleanup_annotations, whnf_type, m..6);
     /// `Lean.Meta.withLCtx._at_.Lean.Elab.Command.runTermElabM.spec_3._redArg` (calls-aux.txt)
     pub fn with_lctx_at_run_term_elab_m(m: &mut lean_types::monad::TermM<'_>, lctx: lean_types::lean::local_context::LocalContext, local_insts: lean_obj::Obj, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Meta_withLCtx___at___00Lean_Elab_Command_runTermElabM_spec__3___redArg"(lctx, local_insts, x, m..6);
     /// `Lean.Elab.logException._at_.Lean.Elab.Command.runLinters.spec_4` (calls-aux.txt)
     pub fn log_exception_at_run_linters(m: &mut lean_types::monad::CommandM<'_>, ex: lean_types::lean::exception::Exception) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_logException___at___00Lean_Elab_Command_runLinters_spec__4"(ex, m..2);
-    /// `Lean.PersistentHashMap.contains._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.recordUsedSyntaxKinds.spec_1._redArg` (calls-aux.txt)
-    pub fn syntax_node_kind_set_contains_at_record_used_syntax_kinds(set: &lean_obj::Obj, kind: &lean_types::init::prelude::Name) -> bool = "l_Lean_PersistentHashMap_contains___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_recordUsedSyntaxKinds_spec__1___redArg"(set, kind);
     /// `Lean.recordExtraModUseFromDecl._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go.spec_2.spec_4` (calls-aux.txt)
     pub fn record_extra_mod_use_from_decl_at_elab_command_go(m: &mut lean_types::monad::CommandM<'_>, decl_name: lean_types::init::prelude::Name, is_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go_spec__2_spec__4"(decl_name, is_meta, m..2);
     /// `_private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommand.go` (calls-aux.txt)
     pub fn elab_command_go(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::Syntax) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Command_0__Lean_Elab_Command_elabCommand_go"(stx, m..2);
     /// `Lean.addTraceAsMessages._at_.Lean.Elab.Command.wrapAsyncAsSnapshot.spec_0` (calls-aux.txt)
     pub fn add_trace_as_messages_at_wrap_async_as_snapshot(m: &mut lean_types::monad::CommandM<'_>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_addTraceAsMessages___at___00Lean_Elab_Command_wrapAsyncAsSnapshot_spec__0"(m..2);
-    /// `Lean.Option.get._at_.Lean.Elab.Command.mkState.spec_0` (calls-aux.txt)
-    pub fn nat_option_get_at_mk_state(opts: &lean_types::lean::data::options::Options, opt: &lean_obj::Obj) -> lean_obj::Nat = "l_Lean_Option_get___at___00Lean_Elab_Command_mkState_spec__0"(opts, opt);
     /// `Lean.profileitM._at_.Lean.Elab.Command.runLinters.spec_7._redArg` (calls-aux.txt)
     pub fn profileit_m_at_run_linters(m: &mut lean_types::monad::CommandM<'_>, category: &lean_obj::LString, opts: &lean_types::lean::data::options::Options, act: lean_obj::Obj, decl: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_profileitM___at___00Lean_Elab_Command_runLinters_spec__7___redArg"(category, opts, act, decl, m..2);
 }
