@@ -305,6 +305,14 @@ pub fn lean_compiler_lcnf_inst_inhabited_pass_manager()
         <lean_types::lean::compiler::lcnf::pass_manager::PassManager as Inhabited>::default_value(),
     )
 }
+/// `Lean.Compiler.LCNF.instInhabitedPhase.default`: a scalar constant.
+pub fn lean_compiler_lcnf_inst_inhabited_phase_default() -> u8 {
+    <lean_types::lean::compiler::lcnf::compiler_m::Phase as Inhabited>::default_value() as u8
+}
+/// `Lean.Compiler.LCNF.instInhabitedPhase`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_compiler_lcnf_inst_inhabited_phase() -> u8 {
+    lean_compiler_lcnf_inst_inhabited_phase_default()
+}
 /// `Lean.Compiler.LCNF.PullFunDecls.instInhabitedToPull.default`.
 pub fn lean_compiler_lcnf_pull_fun_decls_inst_inhabited_to_pull_default()
 -> lean_types::lean::compiler::lcnf::pull_fun_decls::ToPull {
@@ -337,6 +345,14 @@ pub fn lean_compiler_lcnf_inst_hashable_purity() -> lean_types::init::prelude::H
         lean_compiler_lcnf_inst_hashable_purity_closure(),
     ))
 }
+/// `Lean.Compiler.LCNF.instInhabitedPurity.default`: a scalar constant.
+pub fn lean_compiler_lcnf_inst_inhabited_purity_default() -> u8 {
+    <lean_types::lean::compiler::lcnf::basic::Purity as Inhabited>::default_value() as u8
+}
+/// `Lean.Compiler.LCNF.instInhabitedPurity`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_compiler_lcnf_inst_inhabited_purity() -> u8 {
+    lean_compiler_lcnf_inst_inhabited_purity_default()
+}
 /// `Lean.Compiler.LCNF.instBEqSignature.beq`.
 pub fn lean_compiler_lcnf_inst_beq_signature_beq<P0>(
     _p0: P0,
@@ -344,6 +360,15 @@ pub fn lean_compiler_lcnf_inst_beq_signature_beq<P0>(
     b: &lean_types::lean::compiler::lcnf::basic::Signature,
 ) -> bool {
     BEq::beq(a, b)
+}
+/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfo.default`: a scalar constant.
+pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_default() -> u8 {
+    <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo as Inhabited>::default_value(
+    ) as u8
+}
+/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfo`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info() -> u8 {
+    lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_default()
 }
 /// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
 pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
@@ -539,4 +564,14 @@ lean_obj::import! {
 pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key()
 -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure()))
+}
+/// `Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default`.
+pub fn lean_compiler_lcnf_to_lcnf_inst_inhabited_element_default()
+-> lean_types::lean::compiler::lcnf::to_lcnf::Element {
+    <lean_types::lean::compiler::lcnf::to_lcnf::Element as Inhabited>::default_value()
+}
+/// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instInhabitedElement`: its default (a one-field class is its field).
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_inhabited_element()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_lcnf::Element>>::mk(<lean_types::lean::compiler::lcnf::to_lcnf::Element as Inhabited>::default_value())
 }

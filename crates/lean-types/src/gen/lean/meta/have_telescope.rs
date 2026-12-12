@@ -659,5 +659,14 @@ pub mod kinds {
     #[lean(field = "bodyType", get = body_type, ty = crate::lean::expr::Expr)]
     #[lean(field = "level", get = level, ty = crate::lean::level::Level)]
     pub struct HaveTelescopeInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::have_telescope::SimpHaveResult as crate::lean::meta::have_telescope::SimpHaveResultApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), false))]
+    #[lean(name = "_private.Lean.Meta.HaveTelescope.0.Lean.Meta.SimpHaveResult", rust = crate::lean::meta::have_telescope::SimpHaveResult, structure)]
+    #[lean(field = "expr", get = expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "exprType", get = expr_type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "exprInit", get = expr_init, ty = crate::lean::expr::Expr)]
+    #[lean(field = "exprResult", get = expr_result, ty = crate::lean::expr::Expr)]
+    #[lean(field = "proof", get = proof, ty = crate::lean::expr::Expr)]
+    #[lean(field = "modified", get = modified, ty = bool)]
     pub struct SimpHaveResult;
 }

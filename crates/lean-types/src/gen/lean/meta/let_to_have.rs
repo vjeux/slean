@@ -264,6 +264,11 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::let_to_have::Result as crate::lean::meta::let_to_have::ResultApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Result", rust = crate::lean::meta::let_to_have::Result, structure)]
+    #[lean(field = "expr", get = expr, ty = crate::lean::expr::Expr)]
+    #[lean(field = "type?", get = type_q, ty = crate::Option<crate::lean::expr::Expr>)]
     pub struct Result;
     pub struct State;
 }

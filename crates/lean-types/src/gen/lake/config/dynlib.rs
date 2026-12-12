@@ -198,7 +198,7 @@ impl DynlibApi for Dynlib {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lake::config::dynlib::Dynlib as crate::lake::config::dynlib::DynlibApi>::mk(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), lean_obj::LString::new(""), false, lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
     #[lean(name = "Lake.Dynlib", rust = crate::lake::config::dynlib::Dynlib, structure)]
     #[lean(field = "path", get = path, ty = crate::init::system::file_path::FilePath)]
@@ -206,5 +206,10 @@ pub mod kinds {
     #[lean(field = "plugin", get = plugin, ty = bool)]
     #[lean(field = "deps", get = deps, ty = lean_obj::LArray<crate::lake::config::dynlib::Dynlib>)]
     #[lean(field = "runtimeOnlyDeps", get = runtime_only_deps, ty = lean_obj::LArray<crate::lake::config::dynlib::Dynlib>)]
+    #[lean(reprfield = "path", get = path)]
+    #[lean(reprfield = "name", get = name)]
+    #[lean(reprfield = "plugin", get = plugin)]
+    #[lean(reprfield = "deps", get = deps)]
+    #[lean(reprfield = "runtimeOnlyDeps", get = runtime_only_deps)]
     pub struct Dynlib;
 }

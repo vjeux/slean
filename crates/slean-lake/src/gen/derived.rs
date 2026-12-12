@@ -136,6 +136,14 @@ pub fn lake_inst_repr_build_key()
 -> lean_types::init::data::repr::Repr<lean_types::lake::build::key::BuildKey> {
     <lean_types::init::data::repr::Repr<lean_types::lake::build::key::BuildKey> as lean_types::init::data::repr::ReprApi<lean_types::lake::build::key::BuildKey>>::mk(lean_obj::Value::into_obj(lake_inst_repr_build_key_closure()))
 }
+/// `Lake.instInhabitedBuildType.default`: a scalar constant.
+pub fn lake_inst_inhabited_build_type_default() -> u8 {
+    <lean_types::lake::config::lean_config::BuildType as Inhabited>::default_value() as u8
+}
+/// `Lake.instInhabitedBuildType`: its default (a one-field class is its field), a scalar constant.
+pub fn lake_inst_inhabited_build_type() -> u8 {
+    lake_inst_inhabited_build_type_default()
+}
 /// `Lake.instOrdBuildType.ord`.
 pub fn lake_inst_ord_build_type_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
     lean_types::derive::lean_ordering(LeanOrd::ord(
@@ -237,6 +245,14 @@ pub fn lake_inst_inhabited_cache_service_config()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::CacheServiceConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::CacheServiceConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lake_config::CacheServiceConfig>>::mk(<lean_types::lake::config::lake_config::CacheServiceConfig as Inhabited>::default_value())
 }
+/// `Lake.instInhabitedCacheServiceKind.default`: a scalar constant.
+pub fn lake_inst_inhabited_cache_service_kind_default() -> u8 {
+    <lean_types::lake::config::lake_config::CacheServiceKind as Inhabited>::default_value() as u8
+}
+/// `Lake.instInhabitedCacheServiceKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lake_inst_inhabited_cache_service_kind() -> u8 {
+    lake_inst_inhabited_cache_service_kind_default()
+}
 /// `Lake.Check.instToJsonConfig.toJson`.
 pub fn lake_check_inst_to_json_config_to_json(
     x: lean_obj::Obj,
@@ -260,6 +276,14 @@ pub fn lake_inst_inhabited_cli_error_default() -> lean_types::lake::cli::error::
 pub fn lake_inst_inhabited_cli_error()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::cli::error::CliError> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::cli::error::CliError> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::error::CliError>>::mk(<lean_types::lake::cli::error::CliError as Inhabited>::default_value())
+}
+/// `Lake.instInhabitedComparatorOp.default`: a scalar constant.
+pub fn lake_inst_inhabited_comparator_op_default() -> u8 {
+    <lean_types::lake::util::version::ComparatorOp as Inhabited>::default_value() as u8
+}
+/// `Lake.instInhabitedComparatorOp`: its default (a one-field class is its field), a scalar constant.
+pub fn lake_inst_inhabited_comparator_op() -> u8 {
+    lake_inst_inhabited_comparator_op_default()
 }
 /// `Lake.instReprComparatorOp.repr`.
 pub fn lake_inst_repr_comparator_op_repr(
@@ -387,6 +411,25 @@ pub fn lake_inst_inhabited_dependency_src()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::config::dependency::DependencySrc> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::dependency::DependencySrc> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::dependency::DependencySrc>>::mk(<lean_types::lake::config::dependency::DependencySrc as Inhabited>::default_value())
 }
+/// `Lake.instReprDependencySrc.repr`.
+pub fn lake_inst_repr_dependency_src_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::config::dependency::DependencySrc as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprDependencySrc.repr`.
+    pap fn lake_inst_repr_dependency_src_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDependencySrc_repr___boxed" / 2;
+}
+/// `Lake.instReprDependencySrc`: the closure over its one method.
+pub fn lake_inst_repr_dependency_src()
+-> lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::DependencySrc> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::DependencySrc> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dependency::DependencySrc>>::mk(lean_obj::Value::into_obj(lake_inst_repr_dependency_src_closure()))
+}
 /// `Lake.instInhabitedDynlib.default`.
 pub fn lake_inst_inhabited_dynlib_default() -> lean_types::lake::config::dynlib::Dynlib {
     <lean_types::lake::config::dynlib::Dynlib as Inhabited>::default_value()
@@ -395,6 +438,44 @@ pub fn lake_inst_inhabited_dynlib_default() -> lean_types::lake::config::dynlib:
 pub fn lake_inst_inhabited_dynlib()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::config::dynlib::Dynlib> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::dynlib::Dynlib> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::dynlib::Dynlib>>::mk(<lean_types::lake::config::dynlib::Dynlib as Inhabited>::default_value())
+}
+/// `Lake.instReprDynlib.repr`.
+pub fn lake_inst_repr_dynlib_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::config::dynlib::Dynlib as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprDynlib.repr`.
+    pap fn lake_inst_repr_dynlib_closure() -> lean_obj::closure::Closure = "l_Lake_instReprDynlib_repr___boxed" / 2;
+}
+/// `Lake.instReprDynlib`: the closure over its one method.
+pub fn lake_inst_repr_dynlib()
+-> lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dynlib::Dynlib>>::mk(lean_obj::Value::into_obj(lake_inst_repr_dynlib_closure()))
+}
+/// `Lake.instReprElanInstall.repr`.
+pub fn lake_inst_repr_elan_install_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::config::install_path::ElanInstall as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprElanInstall.repr`.
+    pap fn lake_inst_repr_elan_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprElanInstall_repr___boxed" / 2;
+}
+/// `Lake.instReprElanInstall`: the closure over its one method.
+pub fn lake_inst_repr_elan_install()
+-> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::ElanInstall> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::ElanInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::ElanInstall>>::mk(lean_obj::Value::into_obj(lake_inst_repr_elan_install_closure()))
 }
 /// `Lake.instDecidableEqGlob.decEq`.
 pub fn lake_inst_decidable_eq_glob_dec_eq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {
@@ -479,6 +560,14 @@ pub fn lake_inst_repr_input_ver()
 -> lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::InputVer> {
     <lean_types::init::data::repr::Repr<lean_types::lake::config::dependency::InputVer> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dependency::InputVer>>::mk(lean_obj::Value::into_obj(lake_inst_repr_input_ver_closure()))
 }
+/// `Lake.instInhabitedJobAction.default`: a scalar constant.
+pub fn lake_inst_inhabited_job_action_default() -> u8 {
+    <lean_types::lake::build::job::basic::JobAction as Inhabited>::default_value() as u8
+}
+/// `Lake.instInhabitedJobAction`: its default (a one-field class is its field), a scalar constant.
+pub fn lake_inst_inhabited_job_action() -> u8 {
+    lake_inst_inhabited_job_action_default()
+}
 /// `Lake.instOrdJobAction.ord`.
 pub fn lake_inst_ord_job_action_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
     lean_types::derive::lean_ordering(LeanOrd::ord(
@@ -545,6 +634,25 @@ pub fn lake_inst_inhabited_lake_config()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::LakeConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::lake_config::LakeConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lake_config::LakeConfig>>::mk(<lean_types::lake::config::lake_config::LakeConfig as Inhabited>::default_value())
 }
+/// `Lake.instReprLakeInstall.repr`.
+pub fn lake_inst_repr_lake_install_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::config::install_path::LakeInstall as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprLakeInstall.repr`.
+    pap fn lake_inst_repr_lake_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLakeInstall_repr___boxed" / 2;
+}
+/// `Lake.instReprLakeInstall`: the closure over its one method.
+pub fn lake_inst_repr_lake_install()
+-> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LakeInstall> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LakeInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::LakeInstall>>::mk(lean_obj::Value::into_obj(lake_inst_repr_lake_install_closure()))
+}
 /// `Lake.instInhabitedLeanConfig.default`.
 pub fn lake_inst_inhabited_lean_config_default() -> lean_types::lake::config::lean_config::LeanConfig
 {
@@ -554,6 +662,25 @@ pub fn lake_inst_inhabited_lean_config_default() -> lean_types::lake::config::le
 pub fn lake_inst_inhabited_lean_config()
 -> lean_types::init::prelude::Inhabited<lean_types::lake::config::lean_config::LeanConfig> {
     <lean_types::init::prelude::Inhabited<lean_types::lake::config::lean_config::LeanConfig> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::lean_config::LeanConfig>>::mk(<lean_types::lake::config::lean_config::LeanConfig as Inhabited>::default_value())
+}
+/// `Lake.instReprLeanInstall.repr`.
+pub fn lake_inst_repr_lean_install_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::config::install_path::LeanInstall as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lake.instReprLeanInstall.repr`.
+    pap fn lake_inst_repr_lean_install_closure() -> lean_obj::closure::Closure = "l_Lake_instReprLeanInstall_repr___boxed" / 2;
+}
+/// `Lake.instReprLeanInstall`: the closure over its one method.
+pub fn lake_inst_repr_lean_install()
+-> lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LeanInstall> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::config::install_path::LeanInstall> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::install_path::LeanInstall>>::mk(lean_obj::Value::into_obj(lake_inst_repr_lean_install_closure()))
 }
 /// `Lake.instInhabitedLog.default`.
 pub fn lake_inst_inhabited_log_default() -> lean_types::lake::util::log::Log {
@@ -656,6 +783,14 @@ pub fn lake_inst_from_json_log_level()
     >>::mk(lean_obj::Value::into_obj(
         lake_inst_from_json_log_level_closure(),
     ))
+}
+/// `Lake.instInhabitedLogLevel.default`: a scalar constant.
+pub fn lake_inst_inhabited_log_level_default() -> u8 {
+    <lean_types::lake::util::log::LogLevel as Inhabited>::default_value() as u8
+}
+/// `Lake.instInhabitedLogLevel`: its default (a one-field class is its field), a scalar constant.
+pub fn lake_inst_inhabited_log_level() -> u8 {
+    lake_inst_inhabited_log_level_default()
 }
 /// `Lake.instOrdLogLevel.ord`.
 pub fn lake_inst_ord_log_level_ord(a: u8, b: u8) -> lean_types::init::data::ord::basic::Ordering {
@@ -1033,6 +1168,44 @@ pub fn lake_inst_repr_verbosity()
 -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::Verbosity>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::Verbosity>>>::mk(lean_obj::Value::into_obj(lake_inst_repr_verbosity_closure()))
 }
+/// `Lake.instInhabitedModuleDeps.default`.
+pub fn lake_inst_inhabited_module_deps_default() -> lean_types::lake::build::module::ModuleDeps {
+    <lean_types::lake::build::module::ModuleDeps as Inhabited>::default_value()
+}
+/// `_private.Lake.Build.Module.0.Lake.instInhabitedModuleDeps`: its default (a one-field class is its field).
+pub fn _private_lake_build_module_0_lake_inst_inhabited_module_deps()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::build::module::ModuleDeps> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::build::module::ModuleDeps> as lean_types::init::prelude::InhabitedApi<lean_types::lake::build::module::ModuleDeps>>::mk(<lean_types::lake::build::module::ModuleDeps as Inhabited>::default_value())
+}
+/// `_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr`.
+pub fn _private_lake_build_module_0_lake_inst_repr_module_deps_repr(
+    x: lean_obj::Obj,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(
+        <lean_types::lake::build::module::ModuleDeps as lean_obj::Value>::cast_ref(&x),
+        lean_types::derive::prec_of(prec),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr`.
+    pap fn _private_lake_build_module_0_lake_inst_repr_module_deps_closure() -> lean_obj::closure::Closure = "l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___boxed" / 2;
+}
+/// `_private.Lake.Build.Module.0.Lake.instReprModuleDeps`: the closure over its one method.
+pub fn _private_lake_build_module_0_lake_inst_repr_module_deps()
+-> lean_types::init::data::repr::Repr<lean_types::lake::build::module::ModuleDeps> {
+    <lean_types::init::data::repr::Repr<lean_types::lake::build::module::ModuleDeps> as lean_types::init::data::repr::ReprApi<lean_types::lake::build::module::ModuleDeps>>::mk(lean_obj::Value::into_obj(_private_lake_build_module_0_lake_inst_repr_module_deps_closure()))
+}
+/// `Lake.BuiltinLint.instInhabitedExceptionRecord.default`.
+pub fn lake_builtin_lint_inst_inhabited_exception_record_default()
+-> lean_types::lake::cli::builtin_lint::ExceptionRecord {
+    <lean_types::lake::cli::builtin_lint::ExceptionRecord as Inhabited>::default_value()
+}
+/// `_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.instInhabitedExceptionRecord`: its default (a one-field class is its field).
+pub fn _private_lake_cli_builtin_lint_0_lake_builtin_lint_inst_inhabited_exception_record()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::cli::builtin_lint::ExceptionRecord> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::cli::builtin_lint::ExceptionRecord> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::builtin_lint::ExceptionRecord>>::mk(<lean_types::lake::cli::builtin_lint::ExceptionRecord as Inhabited>::default_value())
+}
 /// `_private.Lake.CLI.Check.0.Lake.Check.instHashableModuleKind.hash`.
 pub fn _private_lake_cli_check_0_lake_check_inst_hashable_module_kind_hash(x: u8) -> u64 {
     Hashable::hash(&<lean_types::lake::cli::check::ModuleKind>::from_repr(x))
@@ -1076,6 +1249,10 @@ pub fn _private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset_dec_eq(
         <lean_types::lake::cli::shake::Bitset as lean_obj::Value>::cast_ref(b),
     )
 }
+/// `Lake.Shake.instInhabitedBitset.default`.
+pub fn lake_shake_inst_inhabited_bitset_default() -> lean_types::lake::cli::shake::Bitset {
+    <lean_types::lake::cli::shake::Bitset as Inhabited>::default_value()
+}
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr`.
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset_repr(
     x: lean_obj::Obj,
@@ -1094,6 +1271,15 @@ lean_obj::import! {
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_bitset()
 -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Bitset> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::Bitset> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::Bitset>>::mk(lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_bitset_closure()))
+}
+/// `Lake.Shake.instInhabitedNeeds.default`.
+pub fn lake_shake_inst_inhabited_needs_default() -> lean_types::lake::cli::shake::Needs {
+    <lean_types::lake::cli::shake::Needs as Inhabited>::default_value()
+}
+/// `_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedNeeds`: its default (a one-field class is its field).
+pub fn _private_lake_cli_shake_0_lake_shake_inst_inhabited_needs()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::Needs> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::Needs> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::shake::Needs>>::mk(<lean_types::lake::cli::shake::Needs as Inhabited>::default_value())
 }
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds.repr`.
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_repr(
@@ -1148,6 +1334,15 @@ pub fn _private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind()
 -> lean_types::init::prelude::Hashable<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::prelude::Hashable<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::HashableApi<lean_types::lake::cli::shake::NeedsKind>>::mk(lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_hashable_needs_kind_closure()))
 }
+/// `Lake.Shake.instInhabitedNeedsKind.default`.
+pub fn lake_shake_inst_inhabited_needs_kind_default() -> lean_types::lake::cli::shake::NeedsKind {
+    <lean_types::lake::cli::shake::NeedsKind as Inhabited>::default_value()
+}
+/// `_private.Lake.CLI.Shake.0.Lake.Shake.instInhabitedNeedsKind`: its default (a one-field class is its field).
+pub fn _private_lake_cli_shake_0_lake_shake_inst_inhabited_needs_kind()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::NeedsKind> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::prelude::InhabitedApi<lean_types::lake::cli::shake::NeedsKind>>::mk(<lean_types::lake::cli::shake::NeedsKind as Inhabited>::default_value())
+}
 /// `_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind.repr`.
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_repr(
     x: &lean_obj::Obj,
@@ -1166,4 +1361,32 @@ lean_obj::import! {
 pub fn _private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind()
 -> lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::NeedsKind> {
     <lean_types::init::data::repr::Repr<lean_types::lake::cli::shake::NeedsKind> as lean_types::init::data::repr::ReprApi<lean_types::lake::cli::shake::NeedsKind>>::mk(lean_obj::Value::into_obj(_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_closure()))
+}
+/// `Lake.instInhabitedPackageEntryV6.default`.
+pub fn lake_inst_inhabited_package_entry_v6_default()
+-> lean_types::lake::load::manifest::PackageEntryV6 {
+    <lean_types::lake::load::manifest::PackageEntryV6 as Inhabited>::default_value()
+}
+/// `_private.Lake.Load.Manifest.0.Lake.instInhabitedPackageEntryV6`: its default (a one-field class is its field).
+pub fn _private_lake_load_manifest_0_lake_inst_inhabited_package_entry_v6()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::load::manifest::PackageEntryV6> as lean_types::init::prelude::InhabitedApi<lean_types::lake::load::manifest::PackageEntryV6>>::mk(<lean_types::lake::load::manifest::PackageEntryV6 as Inhabited>::default_value())
+}
+/// `Lake.Toml.instInhabitedElabState.default`.
+pub fn lake_toml_inst_inhabited_elab_state_default()
+-> lean_types::lake::toml::elab::expression::ElabState {
+    <lean_types::lake::toml::elab::expression::ElabState as Inhabited>::default_value()
+}
+/// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedElabState`: its default (a one-field class is its field).
+pub fn _private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_elab_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::toml::elab::expression::ElabState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::toml::elab::expression::ElabState> as lean_types::init::prelude::InhabitedApi<lean_types::lake::toml::elab::expression::ElabState>>::mk(<lean_types::lake::toml::elab::expression::ElabState as Inhabited>::default_value())
+}
+/// `Lake.Toml.instInhabitedKeyTy.default`: a scalar constant.
+pub fn lake_toml_inst_inhabited_key_ty_default() -> u8 {
+    <lean_types::lake::toml::elab::expression::KeyTy as Inhabited>::default_value() as u8
+}
+/// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedKeyTy`: its default (a one-field class is its field), a scalar constant.
+pub fn _private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty() -> u8 {
+    lake_toml_inst_inhabited_key_ty_default()
 }

@@ -845,6 +845,14 @@ impl StateApi for State {
 pub mod kinds {
     pub struct EvalConfigItemHandler;
     pub struct EvalConfigItemView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::config_eval::derive_eval_config_item::HandlerTrie as crate::lean::elab::config_eval::derive_eval_config_item::HandlerTrieApi>::mk(<crate::Option<crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler> as crate::OptionApi<_>>::none(), lean_obj::LArray::from_vec(vec![]), <crate::Option<crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "_private.Lean.Elab.ConfigEval.DeriveEvalConfigItem.0.Lean.Elab.ConfigEval.HandlerTrie", rust = crate::lean::elab::config_eval::derive_eval_config_item::HandlerTrie, structure)]
+    #[lean(field = "exact?", get = exact_q, ty = crate::Option<crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler>)]
+    #[lean(field = "children", get = children, ty = lean_obj::LArray<crate::Prod<lean_obj::LString, crate::lean::elab::config_eval::derive_eval_config_item::HandlerTrie>>)]
+    #[lean(field = "wildcard?", get = wildcard_q, ty = crate::Option<crate::lean::elab::config_eval::derive_eval_config_item::EvalConfigItemHandler>)]
+    #[lean(field = "projFn?", get = proj_fn_q, ty = crate::Option<crate::init::prelude::Name>)]
+    #[lean(field = "struct?", get = struct_q, ty = crate::Option<crate::init::prelude::Name>)]
     pub struct HandlerTrie;
     pub struct State;
 }

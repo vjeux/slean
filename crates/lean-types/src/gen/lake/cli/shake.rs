@@ -1015,20 +1015,32 @@ impl StateApi for State {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Args;
-    #[derive(lean_derive::Repr, lean_derive::DecidableEq)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited, lean_derive::DecidableEq)]
+    #[lean(default = <crate::lake::cli::shake::Bitset as crate::lake::cli::shake::BitsetApi>::mk(lean_obj::Nat::from_u64(0)))]
     #[lean(name = "_private.Lake.CLI.Shake.0.Lake.Shake.Bitset", rust = crate::lake::cli::shake::Bitset, structure)]
+    #[lean(field = "toNat", get = to_nat, ty = lean_obj::Nat)]
     #[lean(raw = to_nat)]
     #[lean(reprfield = "toNat", get = to_nat)]
     pub struct Bitset;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::cli::shake::Needs as crate::lake::cli::shake::NeedsApi>::mk(<crate::lake::cli::shake::Bitset as crate::derive::Inhabited>::default_value(), <crate::lake::cli::shake::Bitset as crate::derive::Inhabited>::default_value(), <crate::lake::cli::shake::Bitset as crate::derive::Inhabited>::default_value(), <crate::lake::cli::shake::Bitset as crate::derive::Inhabited>::default_value()))]
     #[lean(name = "_private.Lake.CLI.Shake.0.Lake.Shake.Needs", rust = crate::lake::cli::shake::Needs, structure)]
+    #[lean(field = "pub", get = r#pub, ty = crate::lake::cli::shake::Bitset)]
+    #[lean(field = "priv", get = r#priv, ty = crate::lake::cli::shake::Bitset)]
+    #[lean(field = "metaPub", get = meta_pub, ty = crate::lake::cli::shake::Bitset)]
+    #[lean(field = "metaPriv", get = meta_priv, ty = crate::lake::cli::shake::Bitset)]
     #[lean(reprfield = "pub", get = r#pub)]
     #[lean(reprfield = "priv", get = r#priv)]
     #[lean(reprfield = "metaPub", get = meta_pub)]
     #[lean(reprfield = "metaPriv", get = meta_priv)]
     pub struct Needs;
-    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
+    #[lean(default = <crate::lake::cli::shake::NeedsKind as crate::lake::cli::shake::NeedsKindApi>::mk(false, false))]
     #[lean(name = "_private.Lake.CLI.Shake.0.Lake.Shake.NeedsKind", rust = crate::lake::cli::shake::NeedsKind, structure)]
+    #[lean(field = "isExported", get = is_exported, ty = bool)]
+    #[lean(field = "isMeta", get = is_meta, ty = bool)]
     #[lean(raw = is_exported)]
     #[lean(raw = is_meta)]
     #[lean(reprfield = "isExported", get = is_exported)]

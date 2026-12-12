@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 447e39c78bed4b9d
+//! ports.txt fingerprint: 3f20ab6329355b2f
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -2858,7 +2858,7 @@ lean_obj::export! {
         l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___redArg(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_ConfigEval_EvalConfigItemHandlerKind_wildcard_elim___redArg___boxed(O) -> O; // Lean.Elab.ConfigEval.EvalConfigItemHandlerKind.wildcard.elim._redArg (boxed)
     ];
-    aliases [l_Lean_Elab_ConfigEval_instInhabitedHandlerTrie_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -2867,6 +2867,8 @@ lean_obj::export! {
         boxed l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind_beq___boxed;
     }
     global l_Lean_Elab_ConfigEval_instBEqEvalConfigItemHandlerKind = crate::derived::lean_elab_config_eval_inst_beq_eval_config_item_handler_kind;
+    global l___private_Lean_Elab_ConfigEval_DeriveEvalConfigItem_0__Lean_Elab_ConfigEval_instInhabitedHandlerTrie = crate::derived::_private_lean_elab_config_eval_derive_eval_config_item_0_lean_elab_config_eval_inst_inhabited_handler_trie;
+    global l_Lean_Elab_ConfigEval_instInhabitedHandlerTrie_default = crate::derived::lean_elab_config_eval_inst_inhabited_handler_trie_default;
     port "Lean.Elab.ConfigEval.evalBoolItem" = crate::config_eval::derive_eval_config_item::entries::eval_bool_item {
         fn l_Lean_Elab_ConfigEval_evalBoolItem(x0: lean_types::lean::elab::config_eval::types::ConfigItem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio bool via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_ConfigEval_evalBoolItem___boxed;
@@ -3344,12 +3346,15 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_linter_redundantVisibility];
-    scalar_globals [l_Lean_Elab_instInhabitedComputeKind: u8, l_Lean_Elab_instInhabitedComputeKind_default: u8, l_Lean_Elab_instInhabitedRecKind: u8, l_Lean_Elab_instInhabitedRecKind_default: u8, l_Lean_Elab_instInhabitedVisibility: u8, l_Lean_Elab_instInhabitedVisibility_default: u8];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_DeclModifiers_0__Lean_initFn_00___x40_Lean_Elab_DeclModifiers_1403674367____hygCtx___hyg_4_ -> l_Lean_linter_redundantVisibility, constant l_Lean_Elab_instInhabitedVisibility_default "Lean.Elab.instInhabitedVisibility.default" u8, constant l_Lean_Elab_instInhabitedVisibility "Lean.Elab.instInhabitedVisibility" u8, constant l_Lean_Elab_instInhabitedRecKind_default "Lean.Elab.instInhabitedRecKind.default" u8, constant l_Lean_Elab_instInhabitedRecKind "Lean.Elab.instInhabitedRecKind" u8, constant l_Lean_Elab_instInhabitedComputeKind_default "Lean.Elab.instInhabitedComputeKind.default" u8, constant l_Lean_Elab_instInhabitedComputeKind "Lean.Elab.instInhabitedComputeKind" u8] meta [];
     port "Lean.Elab.instBEqComputeKind.beq" = crate::derived::lean_elab_inst_beq_compute_kind_beq {
         fn l_Lean_Elab_instBEqComputeKind_beq(x0: u8 as lean_types::lean::elab::decl_modifiers::ComputeKind, x1: u8 as lean_types::lean::elab::decl_modifiers::ComputeKind) -> bool;
         boxed l_Lean_Elab_instBEqComputeKind_beq___boxed;
     }
     global l_Lean_Elab_instBEqComputeKind = crate::derived::lean_elab_inst_beq_compute_kind;
+    global l_Lean_Elab_instInhabitedComputeKind: u8 = crate::derived::lean_elab_inst_inhabited_compute_kind;
+    global l_Lean_Elab_instInhabitedComputeKind_default: u8 = crate::derived::lean_elab_inst_inhabited_compute_kind_default;
     port "Lean.Elab.instReprComputeKind.repr" = crate::derived::lean_elab_inst_repr_compute_kind_repr {
         fn l_Lean_Elab_instReprComputeKind_repr(x0: u8 as lean_types::lean::elab::decl_modifiers::ComputeKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_instReprComputeKind_repr___boxed;
@@ -3357,6 +3362,10 @@ lean_obj::export! {
     global l_Lean_Elab_instReprComputeKind = crate::derived::lean_elab_inst_repr_compute_kind;
     global l_Lean_Elab_instInhabitedModifiers = crate::derived::lean_elab_inst_inhabited_modifiers;
     global l_Lean_Elab_instInhabitedModifiers_default = crate::derived::lean_elab_inst_inhabited_modifiers_default;
+    global l_Lean_Elab_instInhabitedRecKind: u8 = crate::derived::lean_elab_inst_inhabited_rec_kind;
+    global l_Lean_Elab_instInhabitedRecKind_default: u8 = crate::derived::lean_elab_inst_inhabited_rec_kind_default;
+    global l_Lean_Elab_instInhabitedVisibility: u8 = crate::derived::lean_elab_inst_inhabited_visibility;
+    global l_Lean_Elab_instInhabitedVisibility_default: u8 = crate::derived::lean_elab_inst_inhabited_visibility_default;
     port "Lean.Elab.Visibility.isPrivate" = crate::decl_modifiers::visibility_is_private {
         fn l_Lean_Elab_Visibility_isPrivate(x0: u8 as lean_types::lean::elab::decl_modifiers::Visibility) -> bool;
         boxed l_Lean_Elab_Visibility_isPrivate___boxed;
@@ -3709,12 +3718,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Elab_instToSnapshotTreeDefsParsedSnapshot, l_Lean_Elab_instToSnapshotTreeHeaderProcessedSnapshot];
-    scalar_globals [l_Lean_Elab_instInhabitedDefKind: u8, l_Lean_Elab_instInhabitedDefKind_default: u8];
+    scalar_globals [];
     port "Lean.Elab.instBEqDefKind.beq" = crate::derived::lean_elab_inst_beq_def_kind_beq {
         fn l_Lean_Elab_instBEqDefKind_beq(x0: u8 as lean_types::lean::elab::def_view::DefKind, x1: u8 as lean_types::lean::elab::def_view::DefKind) -> bool;
         boxed l_Lean_Elab_instBEqDefKind_beq___boxed;
     }
     global l_Lean_Elab_instBEqDefKind = crate::derived::lean_elab_inst_beq_def_kind;
+    global l_Lean_Elab_instInhabitedDefKind: u8 = crate::derived::lean_elab_inst_inhabited_def_kind;
+    global l_Lean_Elab_instInhabitedDefKind_default: u8 = crate::derived::lean_elab_inst_inhabited_def_kind_default;
     global l_Lean_Elab_instInhabitedDefView = crate::derived::lean_elab_inst_inhabited_def_view;
     global l_Lean_Elab_instInhabitedDefView_default = crate::derived::lean_elab_inst_inhabited_def_view_default;
     global l_Lean_Elab_instInhabitedDefViewElabHeaderData = crate::derived::lean_elab_inst_inhabited_def_view_elab_header_data;
@@ -7395,11 +7406,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Elab_instInhabitedPartialFixpointType: u8, l_Lean_Elab_instInhabitedPartialFixpointType_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_instInhabitedPartialFixpointType_default "Lean.Elab.instInhabitedPartialFixpointType.default" u8, constant l_Lean_Elab_instInhabitedPartialFixpointType "Lean.Elab.instInhabitedPartialFixpointType" u8] meta [];
     global l_Lean_Elab_instInhabitedDecreasingBy = crate::derived::lean_elab_inst_inhabited_decreasing_by;
     global l_Lean_Elab_instInhabitedDecreasingBy_default = crate::derived::lean_elab_inst_inhabited_decreasing_by_default;
     global l_Lean_Elab_instInhabitedPartialFixpoint = crate::derived::lean_elab_inst_inhabited_partial_fixpoint;
     global l_Lean_Elab_instInhabitedPartialFixpoint_default = crate::derived::lean_elab_inst_inhabited_partial_fixpoint_default;
+    global l_Lean_Elab_instInhabitedPartialFixpointType: u8 = crate::derived::lean_elab_inst_inhabited_partial_fixpoint_type;
+    global l_Lean_Elab_instInhabitedPartialFixpointType_default: u8 = crate::derived::lean_elab_inst_inhabited_partial_fixpoint_type_default;
     global l_Lean_Elab_instInhabitedTerminationBy = crate::derived::lean_elab_inst_inhabited_termination_by;
     global l_Lean_Elab_instInhabitedTerminationBy_default = crate::derived::lean_elab_inst_inhabited_termination_by_default;
     global l_Lean_Elab_instInhabitedTerminationHints = crate::derived::lean_elab_inst_inhabited_termination_hints;
@@ -8022,9 +8036,22 @@ lean_obj::export! {
         l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim(O, O, O, O) -> O; // Lean.Elab.Term.StructInst.FieldLHS.parentFieldName.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim___redArg(O, O) -> O; // Lean.Elab.Term.StructInst.FieldLHS.parentFieldName.elim._redArg def (Object, TObject) : TObject
     ];
-    aliases [l_Lean_Elab_Term_StructInst_instInhabitedFieldLHS, l_Lean_Elab_Term_StructInst_instInhabitedFieldLHS_default, l_Lean_Elab_Term_StructInst_instInhabitedFieldView, l_Lean_Elab_Term_StructInst_instInhabitedFieldView_default, l_Lean_Elab_Term_StructInst_instInhabitedSourcesView, l_Lean_Elab_Term_StructInst_instInhabitedSourcesView_default, l_Lean_Elab_Term_StructInst_instInhabitedStructInstView, l_Lean_Elab_Term_StructInst_instInhabitedStructInstView_default];
-    globals [l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView, l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView_default, l_Lean_Elab_Term_StructInst_instInhabitedStructInstState_default, l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instInhabitedStructInstState];
+    aliases [];
+    globals [];
     scalar_globals [];
+    init_steps runtime [builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType__1 "Lean.Elab.Term.StructInst.expandStructInstExpectedType" Declare, builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType_docString__3 "Lean.Elab.Term.StructInst.expandStructInstExpectedType" DocString, builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstExpectedType___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstExpectedType_declRange__5 "Lean.Elab.Term.StructInst.expandStructInstExpectedType" DeclRange, builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstFields___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstFields__1 "Lean.Elab.Term.StructInst.expandStructInstFields" Declare, builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_expandStructInstFields___regBuiltin_Lean_Elab_Term_StructInst_expandStructInstFields_docString__3 "Lean.Elab.Term.StructInst.expandStructInstFields" DocString, constant l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView_default "Lean.Elab.Term.StructInst.instInhabitedExplicitSourceView.default", constant l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView "Lean.Elab.Term.StructInst.instInhabitedExplicitSourceView", constant l_Lean_Elab_Term_StructInst_instInhabitedStructInstState_default "Lean.Elab.Term.StructInst.instInhabitedStructInstState.default", constant l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instInhabitedStructInstState "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instInhabitedStructInstState", constant l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instMonadBacktrackSavedStateStructInstM "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instMonadBacktrackSavedStateStructInstM", builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInst___regBuiltin_Lean_Elab_Term_StructInst_elabStructInst__1 "Lean.Elab.Term.StructInst.elabStructInst" Declare, builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInst___regBuiltin_Lean_Elab_Term_StructInst_elabStructInst_declRange__3 "Lean.Elab.Term.StructInst.elabStructInst" DeclRange, builtin l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_elabStructInstDefault___regBuiltin_Lean_Elab_Term_StructInst_elabStructInstDefault__1 "Lean.Elab.Term.StructInst.elabStructInstDefault" Declare, init l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_initFn_00___x40_Lean_Elab_StructInst_3342835160____hygCtx___hyg_2_] meta [];
+    global l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_explicit_source_view;
+    global l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_explicit_source_view_default;
+    global l_Lean_Elab_Term_StructInst_instInhabitedFieldLHS = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_lhs;
+    global l_Lean_Elab_Term_StructInst_instInhabitedFieldLHS_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_lhs_default;
+    global l_Lean_Elab_Term_StructInst_instInhabitedFieldView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_view;
+    global l_Lean_Elab_Term_StructInst_instInhabitedFieldView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_view_default;
+    global l_Lean_Elab_Term_StructInst_instInhabitedSourcesView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_sources_view;
+    global l_Lean_Elab_Term_StructInst_instInhabitedSourcesView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_sources_view_default;
+    global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view;
+    global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default;
+    global l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instInhabitedStructInstState = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_inst_inhabited_struct_inst_state;
+    global l_Lean_Elab_Term_StructInst_instInhabitedStructInstState_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_state_default;
     port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.saveState" = crate::struct_inst::save_state {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_saveState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::elab::struct_inst::SavedState via lean_types::monad::StructInstM<'_>;
         boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_saveState___boxed;
@@ -8489,12 +8516,15 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Elab_Term_backward_proofsInPublic];
-    scalar_globals [l_Lean_Elab_Term_instInhabitedPostponeBehavior: u8, l_Lean_Elab_Term_instInhabitedPostponeBehavior_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_Term_instInhabitedPostponeBehavior_default "Lean.Elab.Term.instInhabitedPostponeBehavior.default" u8, constant l_Lean_Elab_Term_instInhabitedPostponeBehavior "Lean.Elab.Term.instInhabitedPostponeBehavior" u8, init l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_SyntheticMVars_3625312754____hygCtx___hyg_4_ -> l_Lean_Elab_Term_backward_proofsInPublic, init l___private_Lean_Elab_SyntheticMVars_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_SyntheticMVars_1767111920____hygCtx___hyg_2_] meta [];
     port "Lean.Elab.Term.instBEqPostponeBehavior.beq" = crate::derived::lean_elab_term_inst_beq_postpone_behavior_beq {
         fn l_Lean_Elab_Term_instBEqPostponeBehavior_beq(x0: u8 as lean_types::lean::elab::synthetic_m_vars::PostponeBehavior, x1: u8 as lean_types::lean::elab::synthetic_m_vars::PostponeBehavior) -> bool;
         boxed l_Lean_Elab_Term_instBEqPostponeBehavior_beq___boxed;
     }
     global l_Lean_Elab_Term_instBEqPostponeBehavior = crate::derived::lean_elab_term_inst_beq_postpone_behavior;
+    global l_Lean_Elab_Term_instInhabitedPostponeBehavior: u8 = crate::derived::lean_elab_term_inst_inhabited_postpone_behavior;
+    global l_Lean_Elab_Term_instInhabitedPostponeBehavior_default: u8 = crate::derived::lean_elab_term_inst_inhabited_postpone_behavior_default;
     port "Lean.Elab.Term.instReprPostponeBehavior.repr" = crate::derived::lean_elab_term_inst_repr_postpone_behavior_repr {
         fn l_Lean_Elab_Term_instReprPostponeBehavior_repr(x0: u8 as lean_types::lean::elab::synthetic_m_vars::PostponeBehavior, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_Term_instReprPostponeBehavior_repr___boxed;
@@ -10614,20 +10644,6 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Quotation_Util_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_Util_137815056____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Quotation_Util_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_Util_137815056____hygCtx___hyg_4____boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_structinst_pending;
-    global l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_explicit_source_view;
-    global l_Lean_Elab_Term_StructInst_instInhabitedExplicitSourceView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_explicit_source_view_default;
-    global l_Lean_Elab_Term_StructInst_instInhabitedFieldLHS = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_lhs;
-    global l_Lean_Elab_Term_StructInst_instInhabitedFieldLHS_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_lhs_default;
-    global l_Lean_Elab_Term_StructInst_instInhabitedFieldView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_view;
-    global l_Lean_Elab_Term_StructInst_instInhabitedFieldView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_field_view_default;
-    global l_Lean_Elab_Term_StructInst_instInhabitedSourcesView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_sources_view;
-    global l_Lean_Elab_Term_StructInst_instInhabitedSourcesView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_sources_view_default;
-    global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view;
-    global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default;
 }
 
 lean_obj::export! {

@@ -817,6 +817,12 @@ pub mod kinds {
     pub struct Args;
     pub struct DeferredCheckOutcome;
     pub struct DeferredCheckResults;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::cli::builtin_lint::ExceptionRecord as crate::lake::cli::builtin_lint::ExceptionRecordApi>::mk(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), <crate::lean::data::position::Position as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
+    #[lean(name = "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.ExceptionRecord", rust = crate::lake::cli::builtin_lint::ExceptionRecord, structure)]
+    #[lean(field = "file", get = file, ty = crate::init::system::file_path::FilePath)]
+    #[lean(field = "pos", get = pos, ty = crate::lean::data::position::Position)]
+    #[lean(field = "option", get = option, ty = crate::init::prelude::Name)]
     pub struct ExceptionRecord;
     pub struct LintingOutcome;
     pub struct PackageCodeQualityCheckOutcome;

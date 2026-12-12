@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 06725f0969ba36f7
+//! ports.txt fingerprint: 233f27750bd624e6
 
 lean_obj::export! {
     module lean = "Lean";
@@ -410,7 +410,9 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_FuzzyMatching_instInhabitedCharRole: u8, l_Lean_FuzzyMatching_instInhabitedCharRole_default: u8, l_Lean_FuzzyMatching_instInhabitedScore_default: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16];
+    scalar_globals [l_Lean_FuzzyMatching_instInhabitedScore_default: u16, l___private_Lean_Data_FuzzyMatching_0__Lean_FuzzyMatching_instInhabitedScore: u16];
+    global l_Lean_FuzzyMatching_instInhabitedCharRole: u8 = crate::derived::lean_fuzzy_matching_inst_inhabited_char_role;
+    global l_Lean_FuzzyMatching_instInhabitedCharRole_default: u8 = crate::derived::lean_fuzzy_matching_inst_inhabited_char_role_default;
     port "Lean.FuzzyMatching.charType" = crate::data::fuzzy_matching::char_type {
         fn l_Lean_FuzzyMatching_charType(x0: char) -> u8 as lean_types::lean::data::fuzzy_matching::CharType;
         boxed l_Lean_FuzzyMatching_charType___boxed;
@@ -2133,18 +2135,23 @@ lean_obj::export! {
     ];
     aliases [l_Lean_JsonRpc_instBEqRequestID, l_Lean_JsonRpc_instOrdRequestID];
     globals [];
-    scalar_globals [l_Lean_JsonRpc_instInhabitedErrorCode: u8, l_Lean_JsonRpc_instInhabitedErrorCode_default: u8, l_Lean_JsonRpc_instInhabitedMessageDirection: u8, l_Lean_JsonRpc_instInhabitedMessageDirection_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_JsonRpc_instInhabitedErrorCode_default "Lean.JsonRpc.instInhabitedErrorCode.default" u8, constant l_Lean_JsonRpc_instInhabitedErrorCode "Lean.JsonRpc.instInhabitedErrorCode" u8, constant l_Lean_JsonRpc_RequestID_ltProp "Lean.JsonRpc.RequestID.ltProp", constant l_Lean_JsonRpc_instLTRequestID "Lean.JsonRpc.instLTRequestID", constant l_Lean_JsonRpc_instInhabitedMessageDirection_default "Lean.JsonRpc.instInhabitedMessageDirection.default" u8, constant l_Lean_JsonRpc_instInhabitedMessageDirection "Lean.JsonRpc.instInhabitedMessageDirection" u8] meta [];
     port "Lean.JsonRpc.instBEqErrorCode.beq" = crate::derived::lean_json_rpc_inst_beq_error_code_beq {
         fn l_Lean_JsonRpc_instBEqErrorCode_beq(x0: u8 as lean_types::lean::data::json_rpc::ErrorCode, x1: u8 as lean_types::lean::data::json_rpc::ErrorCode) -> bool;
         boxed l_Lean_JsonRpc_instBEqErrorCode_beq___boxed;
     }
     global l_Lean_JsonRpc_instBEqErrorCode = crate::derived::lean_json_rpc_inst_beq_error_code;
+    global l_Lean_JsonRpc_instInhabitedErrorCode: u8 = crate::derived::lean_json_rpc_inst_inhabited_error_code;
+    global l_Lean_JsonRpc_instInhabitedErrorCode_default: u8 = crate::derived::lean_json_rpc_inst_inhabited_error_code_default;
     global l_Lean_JsonRpc_instInhabitedMessage = crate::derived::lean_json_rpc_inst_inhabited_message;
     global l_Lean_JsonRpc_instInhabitedMessage_default = crate::derived::lean_json_rpc_inst_inhabited_message_default;
     port "Lean.JsonRpc.instFromJsonMessageDirection.fromJson" = crate::derived::lean_json_rpc_inst_from_json_message_direction_from_json {
         fn l_Lean_JsonRpc_instFromJsonMessageDirection_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::json_rpc::MessageDirection>>;
     }
     global l_Lean_JsonRpc_instFromJsonMessageDirection = crate::derived::lean_json_rpc_inst_from_json_message_direction;
+    global l_Lean_JsonRpc_instInhabitedMessageDirection: u8 = crate::derived::lean_json_rpc_inst_inhabited_message_direction;
+    global l_Lean_JsonRpc_instInhabitedMessageDirection_default: u8 = crate::derived::lean_json_rpc_inst_inhabited_message_direction_default;
     port "Lean.JsonRpc.instToJsonMessageDirection.toJson" = crate::derived::lean_json_rpc_inst_to_json_message_direction_to_json {
         fn l_Lean_JsonRpc_instToJsonMessageDirection_toJson(x0: u8 as lean_types::lean::data::json_rpc::MessageDirection) -> lean_types::lean::data::json::basic::Json;
         boxed l_Lean_JsonRpc_instToJsonMessageDirection_toJson___boxed;
@@ -2634,12 +2641,15 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_instInhabitedLBool: u8, l_Lean_instInhabitedLBool_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedLBool_default "Lean.instInhabitedLBool.default" u8, constant l_Lean_instInhabitedLBool "Lean.instInhabitedLBool" u8] meta [];
     port "Lean.instBEqLBool.beq" = crate::derived::lean_inst_beq_lbool_beq {
         fn l_Lean_instBEqLBool_beq(x0: u8 as lean_types::lean::data::l_bool::LBool, x1: u8 as lean_types::lean::data::l_bool::LBool) -> bool;
         boxed l_Lean_instBEqLBool_beq___boxed;
     }
     global l_Lean_instBEqLBool = crate::derived::lean_inst_beq_lbool;
+    global l_Lean_instInhabitedLBool: u8 = crate::derived::lean_inst_inhabited_lbool;
+    global l_Lean_instInhabitedLBool_default: u8 = crate::derived::lean_inst_inhabited_lbool_default;
     port "Lean.LBool.neg" = crate::data::l_bool::neg {
         fn l_Lean_LBool_neg(x0: u8 as lean_types::lean::data::l_bool::LBool) -> u8 as lean_types::lean::data::l_bool::LBool;
         boxed l_Lean_LBool_neg___boxed;
@@ -3575,7 +3585,8 @@ lean_obj::export! {
     ];
     aliases [l_Lean_Lsp_instBEqPublishDiagnosticsParams, l_Lean_Lsp_instFromJsonPublishDiagnosticsParams, l_Lean_Lsp_instToJsonPublishDiagnosticsParams];
     globals [];
-    scalar_globals [l_Lean_Lsp_instInhabitedDiagnosticSeverity: u8, l_Lean_Lsp_instInhabitedDiagnosticSeverity_default: u8, l_Lean_Lsp_instInhabitedDiagnosticTag: u8, l_Lean_Lsp_instInhabitedDiagnosticTag_default: u8, l_Lean_Lsp_instInhabitedLeanDiagnosticTag: u8, l_Lean_Lsp_instInhabitedLeanDiagnosticTag_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_instInhabitedDiagnosticSeverity_default "Lean.Lsp.instInhabitedDiagnosticSeverity.default" u8, constant l_Lean_Lsp_instInhabitedDiagnosticSeverity "Lean.Lsp.instInhabitedDiagnosticSeverity" u8, constant l_Lean_Lsp_instInhabitedDiagnosticCode_default "Lean.Lsp.instInhabitedDiagnosticCode.default", constant l_Lean_Lsp_instInhabitedDiagnosticCode "Lean.Lsp.instInhabitedDiagnosticCode", constant l_Lean_Lsp_instInhabitedDiagnosticTag_default "Lean.Lsp.instInhabitedDiagnosticTag.default" u8, constant l_Lean_Lsp_instInhabitedDiagnosticTag "Lean.Lsp.instInhabitedDiagnosticTag" u8, constant l_Lean_Lsp_instInhabitedLeanDiagnosticTag_default "Lean.Lsp.instInhabitedLeanDiagnosticTag.default" u8, constant l_Lean_Lsp_instInhabitedLeanDiagnosticTag "Lean.Lsp.instInhabitedLeanDiagnosticTag" u8, constant l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation_default "Lean.Lsp.instInhabitedDiagnosticRelatedInformation.default", constant l_Lean_Lsp_instInhabitedDiagnosticRelatedInformation "Lean.Lsp.instInhabitedDiagnosticRelatedInformation"] meta [];
     port "Lean.Lsp.instBEqDiagnosticCode.beq" = crate::derived::lean_lsp_inst_beq_diagnostic_code_beq {
         fn l_Lean_Lsp_instBEqDiagnosticCode_beq(x0: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode, x1: &lean_types::lean::data::lsp::diagnostics::DiagnosticCode) -> bool;
         boxed l_Lean_Lsp_instBEqDiagnosticCode_beq___boxed;
@@ -3613,6 +3624,8 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instBEqDiagnosticSeverity_beq___boxed;
     }
     global l_Lean_Lsp_instBEqDiagnosticSeverity = crate::derived::lean_lsp_inst_beq_diagnostic_severity;
+    global l_Lean_Lsp_instInhabitedDiagnosticSeverity: u8 = crate::derived::lean_lsp_inst_inhabited_diagnostic_severity;
+    global l_Lean_Lsp_instInhabitedDiagnosticSeverity_default: u8 = crate::derived::lean_lsp_inst_inhabited_diagnostic_severity_default;
     port "Lean.Lsp.instOrdDiagnosticSeverity.ord" = crate::derived::lean_lsp_inst_ord_diagnostic_severity_ord {
         fn l_Lean_Lsp_instOrdDiagnosticSeverity_ord(x0: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity, x1: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Lsp_instOrdDiagnosticSeverity_ord___boxed;
@@ -3623,6 +3636,8 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instBEqDiagnosticTag_beq___boxed;
     }
     global l_Lean_Lsp_instBEqDiagnosticTag = crate::derived::lean_lsp_inst_beq_diagnostic_tag;
+    global l_Lean_Lsp_instInhabitedDiagnosticTag: u8 = crate::derived::lean_lsp_inst_inhabited_diagnostic_tag;
+    global l_Lean_Lsp_instInhabitedDiagnosticTag_default: u8 = crate::derived::lean_lsp_inst_inhabited_diagnostic_tag_default;
     port "Lean.Lsp.instOrdDiagnosticTag.ord" = crate::derived::lean_lsp_inst_ord_diagnostic_tag_ord {
         fn l_Lean_Lsp_instOrdDiagnosticTag_ord(x0: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticTag, x1: u8 as lean_types::lean::data::lsp::diagnostics::DiagnosticTag) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Lsp_instOrdDiagnosticTag_ord___boxed;
@@ -3633,6 +3648,8 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instBEqLeanDiagnosticTag_beq___boxed;
     }
     global l_Lean_Lsp_instBEqLeanDiagnosticTag = crate::derived::lean_lsp_inst_beq_lean_diagnostic_tag;
+    global l_Lean_Lsp_instInhabitedLeanDiagnosticTag: u8 = crate::derived::lean_lsp_inst_inhabited_lean_diagnostic_tag;
+    global l_Lean_Lsp_instInhabitedLeanDiagnosticTag_default: u8 = crate::derived::lean_lsp_inst_inhabited_lean_diagnostic_tag_default;
     port "Lean.Lsp.instOrdLeanDiagnosticTag.ord" = crate::derived::lean_lsp_inst_ord_lean_diagnostic_tag_ord {
         fn l_Lean_Lsp_instOrdLeanDiagnosticTag_ord(x0: u8 as lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag, x1: u8 as lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Lsp_instOrdLeanDiagnosticTag_ord___boxed;
@@ -3738,11 +3755,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Lsp_instInhabitedDependencyBuildMode: u8, l_Lean_Lsp_instInhabitedDependencyBuildMode_default: u8, l_Lean_Lsp_instInhabitedLeanFileProgressKind: u8, l_Lean_Lsp_instInhabitedLeanFileProgressKind_default: u8, l_Lean_Lsp_instInhabitedLeanImportMetaKind: u8, l_Lean_Lsp_instInhabitedLeanImportMetaKind_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_instInhabitedDependencyBuildMode_default "Lean.Lsp.instInhabitedDependencyBuildMode.default" u8, constant l_Lean_Lsp_instInhabitedDependencyBuildMode "Lean.Lsp.instInhabitedDependencyBuildMode" u8, constant l_Lean_Lsp_instInhabitedLeanFileProgressKind_default "Lean.Lsp.instInhabitedLeanFileProgressKind.default" u8, constant l_Lean_Lsp_instInhabitedLeanFileProgressKind "Lean.Lsp.instInhabitedLeanFileProgressKind" u8, constant l_Lean_Lsp_instInhabitedLeanImportMetaKind_default "Lean.Lsp.instInhabitedLeanImportMetaKind.default" u8, constant l_Lean_Lsp_instInhabitedLeanImportMetaKind "Lean.Lsp.instInhabitedLeanImportMetaKind" u8] meta [];
     port "Lean.Lsp.instFromJsonDependencyBuildMode.fromJson" = crate::derived::lean_lsp_inst_from_json_dependency_build_mode_from_json {
         fn l_Lean_Lsp_instFromJsonDependencyBuildMode_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::extra::DependencyBuildMode>>;
     }
     global l_Lean_Lsp_instFromJsonDependencyBuildMode = crate::derived::lean_lsp_inst_from_json_dependency_build_mode;
+    global l_Lean_Lsp_instInhabitedDependencyBuildMode: u8 = crate::derived::lean_lsp_inst_inhabited_dependency_build_mode;
+    global l_Lean_Lsp_instInhabitedDependencyBuildMode_default: u8 = crate::derived::lean_lsp_inst_inhabited_dependency_build_mode_default;
     port "Lean.Lsp.instToJsonDependencyBuildMode.toJson" = crate::derived::lean_lsp_inst_to_json_dependency_build_mode_to_json {
         fn l_Lean_Lsp_instToJsonDependencyBuildMode_toJson(x0: u8 as lean_types::lean::data::lsp::extra::DependencyBuildMode) -> lean_types::lean::data::json::basic::Json;
         boxed l_Lean_Lsp_instToJsonDependencyBuildMode_toJson___boxed;
@@ -3772,6 +3792,8 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instBEqLeanFileProgressKind_beq___boxed;
     }
     global l_Lean_Lsp_instBEqLeanFileProgressKind = crate::derived::lean_lsp_inst_beq_lean_file_progress_kind;
+    global l_Lean_Lsp_instInhabitedLeanFileProgressKind: u8 = crate::derived::lean_lsp_inst_inhabited_lean_file_progress_kind;
+    global l_Lean_Lsp_instInhabitedLeanFileProgressKind_default: u8 = crate::derived::lean_lsp_inst_inhabited_lean_file_progress_kind_default;
     port "Lean.Lsp.instFromJsonLeanFileProgressParams.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_file_progress_params_from_json {
         fn l_Lean_Lsp_instFromJsonLeanFileProgressParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::LeanFileProgressParams>;
     }
@@ -3809,6 +3831,8 @@ lean_obj::export! {
         fn l_Lean_Lsp_instFromJsonLeanImportMetaKind_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::data::lsp::extra::LeanImportMetaKind>>;
     }
     global l_Lean_Lsp_instFromJsonLeanImportMetaKind = crate::derived::lean_lsp_inst_from_json_lean_import_meta_kind;
+    global l_Lean_Lsp_instInhabitedLeanImportMetaKind: u8 = crate::derived::lean_lsp_inst_inhabited_lean_import_meta_kind;
+    global l_Lean_Lsp_instInhabitedLeanImportMetaKind_default: u8 = crate::derived::lean_lsp_inst_inhabited_lean_import_meta_kind_default;
     port "Lean.Lsp.instToJsonLeanImportMetaKind.toJson" = crate::derived::lean_lsp_inst_to_json_lean_import_meta_kind_to_json {
         fn l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson(x0: u8 as lean_types::lean::data::lsp::extra::LeanImportMetaKind) -> lean_types::lean::data::json::basic::Json;
         boxed l_Lean_Lsp_instToJsonLeanImportMetaKind_toJson___boxed;
@@ -4951,7 +4975,8 @@ lean_obj::export! {
     ];
     aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation];
     globals [];
-    scalar_globals [l_Lean_Lsp_instInhabitedCompletionItemKind: u8, l_Lean_Lsp_instInhabitedCompletionItemKind_default: u8, l_Lean_Lsp_instInhabitedSymbolKind: u8, l_Lean_Lsp_instInhabitedSymbolKind_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_instInhabitedCompletionItemKind_default "Lean.Lsp.instInhabitedCompletionItemKind.default" u8, constant l_Lean_Lsp_instInhabitedCompletionItemKind "Lean.Lsp.instInhabitedCompletionItemKind" u8, constant l_Lean_Lsp_instInhabitedCompletionItemTag_default "Lean.Lsp.instInhabitedCompletionItemTag.default", constant l_Lean_Lsp_instInhabitedCompletionItemTag "Lean.Lsp.instInhabitedCompletionItemTag", constant l_Lean_Lsp_instInhabitedSymbolKind_default "Lean.Lsp.instInhabitedSymbolKind.default" u8, constant l_Lean_Lsp_instInhabitedSymbolKind "Lean.Lsp.instInhabitedSymbolKind" u8, constant l_Lean_Lsp_instInhabitedSymbolTag_default "Lean.Lsp.instInhabitedSymbolTag.default", constant l_Lean_Lsp_instInhabitedSymbolTag "Lean.Lsp.instInhabitedSymbolTag", constant l_Lean_Lsp_instInhabitedCallHierarchyItem_default "Lean.Lsp.instInhabitedCallHierarchyItem.default", constant l_Lean_Lsp_instInhabitedCallHierarchyItem "Lean.Lsp.instInhabitedCallHierarchyItem", constant l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall_default "Lean.Lsp.instInhabitedCallHierarchyIncomingCall.default", constant l_Lean_Lsp_instInhabitedCallHierarchyIncomingCall "Lean.Lsp.instInhabitedCallHierarchyIncomingCall", constant l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall_default "Lean.Lsp.instInhabitedCallHierarchyOutgoingCall.default", constant l_Lean_Lsp_instInhabitedCallHierarchyOutgoingCall "Lean.Lsp.instInhabitedCallHierarchyOutgoingCall"] meta [];
     port "Lean.Lsp.instFromJsonCallHierarchyIncomingCall.fromJson" = crate::derived::lean_lsp_inst_from_json_call_hierarchy_incoming_call_from_json {
         fn l_Lean_Lsp_instFromJsonCallHierarchyIncomingCall_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::CallHierarchyIncomingCall>;
     }
@@ -5040,6 +5065,8 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instHashableCompletionItemKind_hash___boxed;
     }
     global l_Lean_Lsp_instHashableCompletionItemKind = crate::derived::lean_lsp_inst_hashable_completion_item_kind;
+    global l_Lean_Lsp_instInhabitedCompletionItemKind: u8 = crate::derived::lean_lsp_inst_inhabited_completion_item_kind;
+    global l_Lean_Lsp_instInhabitedCompletionItemKind_default: u8 = crate::derived::lean_lsp_inst_inhabited_completion_item_kind_default;
     port "Lean.Lsp.instReprCompletionItemKind.repr" = crate::derived::lean_lsp_inst_repr_completion_item_kind_repr {
         fn l_Lean_Lsp_instReprCompletionItemKind_repr(x0: u8 as lean_types::lean::data::lsp::language_features::CompletionItemKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Lsp_instReprCompletionItemKind_repr___boxed;
@@ -5343,6 +5370,8 @@ lean_obj::export! {
         boxed l_Lean_Lsp_instHashableSymbolKind_hash___boxed;
     }
     global l_Lean_Lsp_instHashableSymbolKind = crate::derived::lean_lsp_inst_hashable_symbol_kind;
+    global l_Lean_Lsp_instInhabitedSymbolKind: u8 = crate::derived::lean_lsp_inst_inhabited_symbol_kind;
+    global l_Lean_Lsp_instInhabitedSymbolKind_default: u8 = crate::derived::lean_lsp_inst_inhabited_symbol_kind_default;
     port "Lean.Lsp.instBEqSymbolTag.beq" = crate::derived::lean_lsp_inst_beq_symbol_tag_beq {
         fn l_Lean_Lsp_instBEqSymbolTag_beq(x0: lean_types::lean::data::lsp::language_features::SymbolTag, x1: lean_types::lean::data::lsp::language_features::SymbolTag) -> bool;
         boxed l_Lean_Lsp_instBEqSymbolTag_beq___boxed;
@@ -8230,7 +8259,7 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_instInhabitedDefinitionVal, l_Lean_instInhabitedDefinitionVal_default, l_Lean_instInhabitedOpaqueVal, l_Lean_instInhabitedOpaqueVal_default, l_Lean_instInhabitedTheoremVal, l_Lean_instInhabitedTheoremVal_default];
-    scalar_globals [l_Lean_instInhabitedDefinitionSafety: u8, l_Lean_instInhabitedDefinitionSafety_default: u8, l_Lean_instInhabitedQuotKind: u8, l_Lean_instInhabitedQuotKind_default: u8];
+    scalar_globals [];
     port "Lean.instBEqAxiomVal.beq" = crate::derived::lean_inst_beq_axiom_val_beq {
         fn l_Lean_instBEqAxiomVal_beq(x0: &lean_types::lean::declaration::AxiomVal, x1: &lean_types::lean::declaration::AxiomVal) -> bool;
         boxed l_Lean_instBEqAxiomVal_beq___boxed;
@@ -8278,6 +8307,8 @@ lean_obj::export! {
         boxed l_Lean_instBEqDefinitionSafety_beq___boxed;
     }
     global l_Lean_instBEqDefinitionSafety = crate::derived::lean_inst_beq_definition_safety;
+    global l_Lean_instInhabitedDefinitionSafety: u8 = crate::derived::lean_inst_inhabited_definition_safety;
+    global l_Lean_instInhabitedDefinitionSafety_default: u8 = crate::derived::lean_inst_inhabited_definition_safety_default;
     port "Lean.instReprDefinitionSafety.repr" = crate::derived::lean_inst_repr_definition_safety_repr {
         fn l_Lean_instReprDefinitionSafety_repr(x0: u8 as lean_types::lean::declaration::DefinitionSafety, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprDefinitionSafety_repr___boxed;
@@ -8312,6 +8343,8 @@ lean_obj::export! {
         boxed l_Lean_instBEqQuotKind_beq___boxed;
     }
     global l_Lean_instBEqQuotKind = crate::derived::lean_inst_beq_quot_kind;
+    global l_Lean_instInhabitedQuotKind: u8 = crate::derived::lean_inst_inhabited_quot_kind;
+    global l_Lean_instInhabitedQuotKind_default: u8 = crate::derived::lean_inst_inhabited_quot_kind_default;
     port "Lean.instBEqQuotVal.beq" = crate::derived::lean_inst_beq_quot_val_beq {
         fn l_Lean_instBEqQuotVal_beq(x0: &lean_types::lean::declaration::QuotVal, x1: &lean_types::lean::declaration::QuotVal) -> bool;
         boxed l_Lean_instBEqQuotVal_beq___boxed;
@@ -9205,12 +9238,14 @@ lean_obj::export! {
     ];
     aliases [l_Lean_instBEqFVarId, l_Lean_instBEqMVarId, l_Lean_instHashableFVarId, l_Lean_instHashableMVarId, l_Lean_instReprExpr];
     globals [l_Lean_MData_empty, l_Lean_instLTLiteral];
-    scalar_globals [l_Lean_instInhabitedBinderInfo: u8, l_Lean_instInhabitedBinderInfo_default: u8];
+    scalar_globals [];
     port "Lean.instBEqBinderInfo.beq" = crate::derived::lean_inst_beq_binder_info_beq {
         fn l_Lean_instBEqBinderInfo_beq(x0: u8 as lean_types::lean::expr::BinderInfo, x1: u8 as lean_types::lean::expr::BinderInfo) -> bool;
         boxed l_Lean_instBEqBinderInfo_beq___boxed;
     }
     global l_Lean_instBEqBinderInfo = crate::derived::lean_inst_beq_binder_info;
+    global l_Lean_instInhabitedBinderInfo: u8 = crate::derived::lean_inst_inhabited_binder_info;
+    global l_Lean_instInhabitedBinderInfo_default: u8 = crate::derived::lean_inst_inhabited_binder_info_default;
     port "Lean.instReprBinderInfo.repr" = crate::derived::lean_inst_repr_binder_info_repr {
         fn l_Lean_instReprBinderInfo_repr(x0: u8 as lean_types::lean::expr::BinderInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprBinderInfo_repr___boxed;
@@ -10324,7 +10359,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_instInhabitedLocalDeclKind: u8, l_Lean_instInhabitedLocalDeclKind_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedLocalDeclKind_default "Lean.instInhabitedLocalDeclKind.default" u8, constant l_Lean_instInhabitedLocalDeclKind "Lean.instInhabitedLocalDeclKind" u8, constant l_Lean_instInhabitedLocalDecl_default "Lean.instInhabitedLocalDecl.default", constant l_Lean_instInhabitedLocalDecl "Lean.instInhabitedLocalDecl", constant l_Lean_instInhabitedLocalContext_default "Lean.instInhabitedLocalContext.default", constant l_Lean_instInhabitedLocalContext "Lean.instInhabitedLocalContext", constant l_Lean_LocalContext_empty "Lean.LocalContext.empty"] meta [];
     global l_Lean_instInhabitedLocalContext = crate::derived::lean_inst_inhabited_local_context;
     global l_Lean_instInhabitedLocalContext_default = crate::derived::lean_inst_inhabited_local_context_default;
     global l_Lean_instInhabitedLocalDecl = crate::derived::lean_inst_inhabited_local_decl;
@@ -10334,6 +10370,8 @@ lean_obj::export! {
         boxed l_Lean_instHashableLocalDeclKind_hash___boxed;
     }
     global l_Lean_instHashableLocalDeclKind = crate::derived::lean_inst_hashable_local_decl_kind;
+    global l_Lean_instInhabitedLocalDeclKind: u8 = crate::derived::lean_inst_inhabited_local_decl_kind;
+    global l_Lean_instInhabitedLocalDeclKind_default: u8 = crate::derived::lean_inst_inhabited_local_decl_kind_default;
     port "Lean.instReprLocalDeclKind.repr" = crate::derived::lean_inst_repr_local_decl_kind_repr {
         fn l_Lean_instReprLocalDeclKind_repr(x0: u8 as lean_types::lean::local_context::LocalDeclKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprLocalDeclKind_repr___boxed;
@@ -10568,7 +10606,8 @@ lean_obj::export! {
     ];
     aliases [l_Lean_instFromJsonSerialMessage, l_Lean_instToJsonSerialMessage];
     globals [l_Lean_MessageData_maxTraceChildren];
-    scalar_globals [l_Lean_instInhabitedMessageSeverity: u8, l_Lean_instInhabitedMessageSeverity_default: u8, l_Lean_instInhabitedTraceResult: u8, l_Lean_instInhabitedTraceResult_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedMessageSeverity_default "Lean.instInhabitedMessageSeverity.default" u8, constant l_Lean_instInhabitedMessageSeverity "Lean.instInhabitedMessageSeverity" u8, constant l_Lean_instInhabitedTraceResult_default "Lean.instInhabitedTraceResult.default" u8, constant l_Lean_instInhabitedTraceResult "Lean.instInhabitedTraceResult" u8, constant l_Lean_MessageData_nil "Lean.MessageData.nil", init l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4_ -> l_Lean_MessageData_maxTraceChildren, constant l_Lean_instInhabitedMessageLog_default "Lean.instInhabitedMessageLog.default", constant l_Lean_instInhabitedMessageLog "Lean.instInhabitedMessageLog", constant l_Lean_MessageLog_empty "Lean.MessageLog.empty"] meta [];
     global l_Lean_instInhabitedMessageData = crate::derived::lean_inst_inhabited_message_data;
     global l_Lean_instInhabitedMessageData_default = crate::derived::lean_inst_inhabited_message_data_default;
     global l_Lean_instInhabitedMessageLog = crate::derived::lean_inst_inhabited_message_log;
@@ -10582,6 +10621,8 @@ lean_obj::export! {
         fn l_Lean_instFromJsonMessageSeverity_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<lean_types::lean::message::MessageSeverity>>;
     }
     global l_Lean_instFromJsonMessageSeverity = crate::derived::lean_inst_from_json_message_severity;
+    global l_Lean_instInhabitedMessageSeverity: u8 = crate::derived::lean_inst_inhabited_message_severity;
+    global l_Lean_instInhabitedMessageSeverity_default: u8 = crate::derived::lean_inst_inhabited_message_severity_default;
     port "Lean.instToJsonMessageSeverity.toJson" = crate::derived::lean_inst_to_json_message_severity_to_json {
         fn l_Lean_instToJsonMessageSeverity_toJson(x0: u8 as lean_types::lean::message::MessageSeverity) -> lean_types::lean::data::json::basic::Json;
         boxed l_Lean_instToJsonMessageSeverity_toJson___boxed;
@@ -10592,6 +10633,8 @@ lean_obj::export! {
         boxed l_Lean_instBEqTraceResult_beq___boxed;
     }
     global l_Lean_instBEqTraceResult = crate::derived::lean_inst_beq_trace_result;
+    global l_Lean_instInhabitedTraceResult: u8 = crate::derived::lean_inst_inhabited_trace_result;
+    global l_Lean_instInhabitedTraceResult_default: u8 = crate::derived::lean_inst_inhabited_trace_result_default;
     port "Lean.instReprTraceResult.repr" = crate::derived::lean_inst_repr_trace_result_repr {
         fn l_Lean_instReprTraceResult_repr(x0: u8 as lean_types::lean::message::TraceResult, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprTraceResult_repr___boxed;
@@ -11087,13 +11130,15 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_instInhabitedMetavarContext];
-    scalar_globals [l_Lean_instInhabitedMetavarKind: u8, l_Lean_instInhabitedMetavarKind_default: u8];
+    scalar_globals [];
     global l_Lean_instInhabitedLevelMetavarDecl = crate::derived::lean_inst_inhabited_level_metavar_decl;
     global l_Lean_instInhabitedLevelMetavarDecl_default = crate::derived::lean_inst_inhabited_level_metavar_decl_default;
     global l_Lean_instInhabitedLocalInstance = crate::derived::lean_inst_inhabited_local_instance;
     global l_Lean_instInhabitedLocalInstance_default = crate::derived::lean_inst_inhabited_local_instance_default;
     global l_Lean_instInhabitedMetavarDecl = crate::derived::lean_inst_inhabited_metavar_decl;
     global l_Lean_instInhabitedMetavarDecl_default = crate::derived::lean_inst_inhabited_metavar_decl_default;
+    global l_Lean_instInhabitedMetavarKind: u8 = crate::derived::lean_inst_inhabited_metavar_kind;
+    global l_Lean_instInhabitedMetavarKind_default: u8 = crate::derived::lean_inst_inhabited_metavar_kind_default;
     port "Lean.instReprMetavarKind.repr" = crate::derived::lean_inst_repr_metavar_kind_repr {
         fn l_Lean_instReprMetavarKind_repr(x0: u8 as lean_types::lean::metavar_context::MetavarKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprMetavarKind_repr___boxed;
@@ -12789,7 +12834,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Diff_instInhabitedAction: u8, l_Lean_Diff_instInhabitedAction_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Diff_instInhabitedAction_default "Lean.Diff.instInhabitedAction.default" u8, constant l_Lean_Diff_instInhabitedAction "Lean.Diff.instInhabitedAction" u8] meta [];
     port "Lean.Diff.instBEqAction.beq" = crate::derived::lean_diff_inst_beq_action_beq {
         fn l_Lean_Diff_instBEqAction_beq(x0: u8 as lean_types::lean::util::diff::Action, x1: u8 as lean_types::lean::util::diff::Action) -> bool;
         boxed l_Lean_Diff_instBEqAction_beq___boxed;
@@ -12800,6 +12846,8 @@ lean_obj::export! {
         boxed l_Lean_Diff_instHashableAction_hash___boxed;
     }
     global l_Lean_Diff_instHashableAction = crate::derived::lean_diff_inst_hashable_action;
+    global l_Lean_Diff_instInhabitedAction: u8 = crate::derived::lean_diff_inst_inhabited_action;
+    global l_Lean_Diff_instInhabitedAction_default: u8 = crate::derived::lean_diff_inst_inhabited_action_default;
     port "Lean.Diff.instReprAction.repr" = crate::derived::lean_diff_inst_repr_action_repr {
         fn l_Lean_Diff_instReprAction_repr(x0: u8 as lean_types::lean::util::diff::Action, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Diff_instReprAction_repr___boxed;
@@ -13743,7 +13791,10 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Util_ParamMinimizer_instInhabitedStatus: u8, l_Lean_Util_ParamMinimizer_instInhabitedStatus_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Util_ParamMinimizer_instInhabitedStatus_default "Lean.Util.ParamMinimizer.instInhabitedStatus.default" u8, constant l_Lean_Util_ParamMinimizer_instInhabitedStatus "Lean.Util.ParamMinimizer.instInhabitedStatus" u8] meta [];
+    global l_Lean_Util_ParamMinimizer_instInhabitedStatus: u8 = crate::derived::lean_util_param_minimizer_inst_inhabited_status;
+    global l_Lean_Util_ParamMinimizer_instInhabitedStatus_default: u8 = crate::derived::lean_util_param_minimizer_inst_inhabited_status_default;
     port "Lean.Util.ParamMinimizer.instReprStatus.repr" = crate::derived::lean_util_param_minimizer_inst_repr_status_repr {
         fn l_Lean_Util_ParamMinimizer_instReprStatus_repr(x0: u8 as lean_types::lean::util::param_minimizer::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Util_ParamMinimizer_instReprStatus_repr___boxed;

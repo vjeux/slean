@@ -1013,12 +1013,15 @@ pub mod kinds {
     #[lean(reprfield = "isMeta", get = is_meta)]
     #[lean(mk = <crate::lean::setup::Import as crate::lean::setup::ImportApi>::mk(module, import_all, is_exported, is_meta))]
     pub struct Import;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::setup::ImportArtifacts as crate::lean::setup::ImportArtifactsApi>::mk(<lean_obj::LArray<lean_obj::LArray<crate::init::system::file_path::FilePath>>>::new()))]
     #[lean(name = "Lean.ImportArtifacts", rust = crate::lean::setup::ImportArtifacts, structure)]
     #[lean(field = "toArrays", get = to_arrays, ty = lean_obj::LArray<lean_obj::LArray<crate::init::system::file_path::FilePath>>)]
+    #[lean(reprfield = "toArrays", get = to_arrays)]
     pub struct ImportArtifacts;
-    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::ToJson, lean_derive::FromJson, lean_derive::Repr, lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::lean::setup::ModuleArtifacts as crate::lean::setup::ModuleArtifactsApi>::mk(<crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none(), <crate::Option<crate::init::system::file_path::FilePath> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.ModuleArtifacts", rust = crate::lean::setup::ModuleArtifacts, structure)]
     #[lean(field = "lean?", get = lean_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
@@ -1030,6 +1033,15 @@ pub mod kinds {
     #[lean(field = "ir?", get = ir_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
     #[lean(field = "c?", get = c_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
     #[lean(field = "bc?", get = bc_q, ty = crate::Option<crate::init::system::file_path::FilePath>)]
+    #[lean(reprfield = "lean?", get = lean_q)]
+    #[lean(reprfield = "olean?", get = olean_q)]
+    #[lean(reprfield = "oleanServer?", get = olean_server_q)]
+    #[lean(reprfield = "oleanPrivate?", get = olean_private_q)]
+    #[lean(reprfield = "ilean?", get = ilean_q)]
+    #[lean(reprfield = "irSig?", get = ir_sig_q)]
+    #[lean(reprfield = "ir?", get = ir_q)]
+    #[lean(reprfield = "c?", get = c_q)]
+    #[lean(reprfield = "bc?", get = bc_q)]
     #[lean(mk = <crate::lean::setup::ModuleArtifacts as crate::lean::setup::ModuleArtifactsApi>::mk(lean_q, olean_q, olean_server_q, olean_private_q, ilean_q, ir_sig_q, ir_q, c_q, bc_q))]
     pub struct ModuleArtifacts;
     #[derive(
@@ -1055,9 +1067,11 @@ pub mod kinds {
     #[lean(field = "plugins", get = plugins, ty = lean_obj::LArray<crate::lean::setup::Plugin>)]
     #[lean(field = "options", get = options, ty = crate::lean::util::lean_options::LeanOptions)]
     pub struct ModuleSetup;
-    #[derive(lean_derive::ToJson)]
+    #[derive(lean_derive::ToJson, lean_derive::Repr)]
     #[lean(name = "Lean.Plugin", rust = crate::lean::setup::Plugin, structure)]
     #[lean(field = "path", get = path, ty = crate::init::system::file_path::FilePath)]
     #[lean(field = "initFn?", get = init_fn_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(reprfield = "path", get = path)]
+    #[lean(reprfield = "initFn?", get = init_fn_q)]
     pub struct Plugin;
 }

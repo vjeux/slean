@@ -45,6 +45,14 @@ pub fn lean_inst_beq_attribute_application_time() -> lean_types::init::prelude::
         lean_inst_beq_attribute_application_time_closure(),
     ))
 }
+/// `Lean.instInhabitedAttributeApplicationTime.default`: a scalar constant.
+pub fn lean_inst_inhabited_attribute_application_time_default() -> u8 {
+    <lean_types::lean::attributes::AttributeApplicationTime as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedAttributeApplicationTime`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_attribute_application_time() -> u8 {
+    lean_inst_inhabited_attribute_application_time_default()
+}
 /// `Lean.instInhabitedAttributeExtensionState.default`.
 pub fn lean_inst_inhabited_attribute_extension_state_default()
 -> lean_types::lean::attributes::AttributeExtensionState {
@@ -81,6 +89,14 @@ pub fn lean_inst_beq_attribute_kind()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_attribute_kind_closure()))
 }
+/// `Lean.instInhabitedAttributeKind.default`: a scalar constant.
+pub fn lean_inst_inhabited_attribute_kind_default() -> u8 {
+    <lean_types::lean::attributes::AttributeKind as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedAttributeKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_attribute_kind() -> u8 {
+    lean_inst_inhabited_attribute_kind_default()
+}
 /// `Lean.instInhabitedClassState.default`.
 pub fn lean_inst_inhabited_class_state_default() -> lean_types::lean::class::ClassState {
     <lean_types::lean::class::ClassState as Inhabited>::default_value()
@@ -105,6 +121,14 @@ lean_obj::import! {
 pub fn lean_inst_beq_constant_kind()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::ConstantKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_constant_kind_closure()))
+}
+/// `Lean.instInhabitedConstantKind.default`: a scalar constant.
+pub fn lean_inst_inhabited_constant_kind_default() -> u8 {
+    <lean_types::lean::environment::ConstantKind as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedConstantKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_constant_kind() -> u8 {
+    lean_inst_inhabited_constant_kind_default()
 }
 /// `Lean.instReprConstantKind.repr`.
 pub fn lean_inst_repr_constant_kind_repr(
@@ -204,6 +228,14 @@ lean_obj::import! {
 pub fn lean_environment_inst_beq_visibility()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::Visibility>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::Visibility>>>::mk(lean_obj::Value::into_obj(lean_environment_inst_beq_visibility_closure()))
+}
+/// `Lean.Environment.instInhabitedVisibility.default`: a scalar constant.
+pub fn lean_environment_inst_inhabited_visibility_default() -> u8 {
+    <lean_types::lean::environment::Visibility as Inhabited>::default_value() as u8
+}
+/// `Lean.Environment.instInhabitedVisibility`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_environment_inst_inhabited_visibility() -> u8 {
+    lean_environment_inst_inhabited_visibility_default()
 }
 /// `Lean.ErrorExplanation.instFromJsonMetadata.fromJson`.
 pub fn lean_error_explanation_inst_from_json_metadata_from_json(
@@ -317,6 +349,14 @@ pub fn lean_inst_beq_irphases()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::setup::IRPhases>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::setup::IRPhases>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::setup::IRPhases>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_irphases_closure()))
 }
+/// `Lean.instInhabitedIRPhases.default`: a scalar constant.
+pub fn lean_inst_inhabited_irphases_default() -> u8 {
+    <lean_types::lean::setup::IRPhases as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedIRPhases`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_irphases() -> u8 {
+    lean_inst_inhabited_irphases_default()
+}
 /// `Lean.instReprIRPhases.repr`.
 pub fn lean_inst_repr_irphases_repr(
     x: lean_types::lean::setup::IRPhases,
@@ -424,6 +464,22 @@ pub fn lean_inst_inhabited_import_artifacts_default() -> lean_types::lean::setup
 pub fn lean_inst_inhabited_import_artifacts()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::setup::ImportArtifacts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::setup::ImportArtifacts>>::mk(<lean_types::lean::setup::ImportArtifacts as Inhabited>::default_value())
+}
+/// `Lean.instReprImportArtifacts.repr`.
+pub fn lean_inst_repr_import_artifacts_repr(
+    x: lean_types::lean::setup::ImportArtifacts,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprImportArtifacts.repr`.
+    pap fn lean_inst_repr_import_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instReprImportArtifacts_repr___boxed" / 2;
+}
+/// `Lean.instReprImportArtifacts`: the closure over its one method.
+pub fn lean_inst_repr_import_artifacts()
+-> lean_types::init::data::repr::Repr<lean_types::lean::setup::ImportArtifacts> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::setup::ImportArtifacts> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ImportArtifacts>>::mk(lean_obj::Value::into_obj(lean_inst_repr_import_artifacts_closure()))
 }
 /// `Lean.instInhabitedImportState.default`.
 pub fn lean_inst_inhabited_import_state_default() -> lean_types::lean::environment::ImportState {
@@ -536,6 +592,22 @@ pub fn lean_inst_inhabited_module_artifacts_default() -> lean_types::lean::setup
 pub fn lean_inst_inhabited_module_artifacts()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::setup::ModuleArtifacts> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::setup::ModuleArtifacts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::setup::ModuleArtifacts>>::mk(<lean_types::lean::setup::ModuleArtifacts as Inhabited>::default_value())
+}
+/// `Lean.instReprModuleArtifacts.repr`.
+pub fn lean_inst_repr_module_artifacts_repr(
+    x: lean_types::lean::setup::ModuleArtifacts,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprModuleArtifacts.repr`.
+    pap fn lean_inst_repr_module_artifacts_closure() -> lean_obj::closure::Closure = "l_Lean_instReprModuleArtifacts_repr___boxed" / 2;
+}
+/// `Lean.instReprModuleArtifacts`: the closure over its one method.
+pub fn lean_inst_repr_module_artifacts()
+-> lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleArtifacts> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleArtifacts> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ModuleArtifacts>>::mk(lean_obj::Value::into_obj(lean_inst_repr_module_artifacts_closure()))
 }
 /// `Lean.instToJsonModuleArtifacts.toJson`.
 pub fn lean_inst_to_json_module_artifacts_to_json(
@@ -711,6 +783,22 @@ pub fn lean_inst_hashable_option_flags()
 -> lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_option_flags_closure()))
 }
+/// `Lean.instReprPlugin.repr`.
+pub fn lean_inst_repr_plugin_repr(
+    x: lean_types::lean::setup::Plugin,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprPlugin.repr`.
+    pap fn lean_inst_repr_plugin_closure() -> lean_obj::closure::Closure = "l_Lean_instReprPlugin_repr___boxed" / 2;
+}
+/// `Lean.instReprPlugin`: the closure over its one method.
+pub fn lean_inst_repr_plugin() -> lean_types::init::data::repr::Repr<lean_types::lean::setup::Plugin>
+{
+    <lean_types::init::data::repr::Repr<lean_types::lean::setup::Plugin> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::Plugin>>::mk(lean_obj::Value::into_obj(lean_inst_repr_plugin_closure()))
+}
 /// `Lean.instToJsonPlugin.toJson`.
 pub fn lean_inst_to_json_plugin_to_json(
     x: lean_types::lean::setup::Plugin,
@@ -757,6 +845,14 @@ pub fn lean_inst_beq_reducibility_status() -> lean_types::init::prelude::BEq<
     >>::mk(lean_obj::Value::into_obj(
         lean_inst_beq_reducibility_status_closure(),
     ))
+}
+/// `Lean.instInhabitedReducibilityStatus.default`: a scalar constant.
+pub fn lean_inst_inhabited_reducibility_status_default() -> u8 {
+    <lean_types::lean::reducibility_attrs::ReducibilityStatus as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedReducibilityStatus`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_reducibility_status() -> u8 {
+    lean_inst_inhabited_reducibility_status_default()
 }
 /// `Lean.instReprReducibilityStatus.repr`.
 pub fn lean_inst_repr_reducibility_status_repr(
@@ -866,6 +962,15 @@ pub fn lean_inst_inhabited_structure_resolution_state()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureResolutionState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureResolutionState>>::mk(<lean_types::lean::structure::StructureResolutionState as Inhabited>::default_value())
 }
+/// `Lean.instInhabitedAsyncConsts.default`.
+pub fn lean_inst_inhabited_async_consts_default() -> lean_types::lean::environment::AsyncConsts {
+    <lean_types::lean::environment::AsyncConsts as Inhabited>::default_value()
+}
+/// `_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts`: its default (a one-field class is its field).
+pub fn _private_lean_environment_0_lean_inst_inhabited_async_consts()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConsts> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConsts> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::AsyncConsts>>::mk(<lean_types::lean::environment::AsyncConsts as Inhabited>::default_value())
+}
 /// `_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq`.
 pub fn _private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq(
     a: &lean_types::lean::environment::RealizeConstKey,
@@ -896,4 +1001,14 @@ lean_obj::import! {
 pub fn _private_lean_environment_0_lean_environment_inst_hashable_realize_const_key()
 -> lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::environment::RealizeConstKey> as lean_types::init::prelude::HashableApi<lean_types::lean::environment::RealizeConstKey>>::mk(lean_obj::Value::into_obj(_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_closure()))
+}
+/// `Lean.instInhabitedStructureState.default`.
+pub fn lean_inst_inhabited_structure_state_default() -> lean_types::lean::structure::StructureState
+{
+    <lean_types::lean::structure::StructureState as Inhabited>::default_value()
+}
+/// `_private.Lean.Structure.0.Lean.instInhabitedStructureState`: its default (a one-field class is its field).
+pub fn _private_lean_structure_0_lean_inst_inhabited_structure_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureState>>::mk(<lean_types::lean::structure::StructureState as Inhabited>::default_value())
 }

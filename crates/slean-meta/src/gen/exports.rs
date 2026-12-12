@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2bfcf9946065a2cf
+//! ports.txt fingerprint: 2ad1fc1cff063c25
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -760,8 +760,8 @@ lean_obj::export! {
         l_Lean_Meta_whnf___boxed = lean_whnf(O, O, O, O, O, void) -> O; // Lean.Meta.whnf (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_instBEqSynthInstanceCacheKey, l_Lean_Meta_instHashableSynthInstanceCacheKey, l_Lean_Meta_instReprCanUnfoldPredicateConfig, l_Lean_Meta_instReprConfig__2];
-    globals [l_Lean_Meta_instInhabitedConfigWithKey, l_Lean_Meta_instInhabitedContext, l_Lean_Meta_instInhabitedContext_default, l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default, l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth, l_Lean_Meta_instInhabitedConfigWithKey___private__1, l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache];
-    scalar_globals [l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8, l_Lean_Meta_CanUnfoldPredicateConfig_default: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default: u8, l_Lean_Meta_instInhabitedProjReductionKind: u8, l_Lean_Meta_instInhabitedProjReductionKind_default: u8];
+    globals [l_Lean_Meta_instInhabitedConfigWithKey, l_Lean_Meta_instInhabitedContext, l_Lean_Meta_instInhabitedContext_default, l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth, l_Lean_Meta_instInhabitedConfigWithKey___private__1];
+    scalar_globals [l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8, l_Lean_Meta_CanUnfoldPredicateConfig_default: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default: u8];
     port "Lean.Meta.instBEqAbstractMVarsResult.beq" = crate::derived::lean_meta_inst_beq_abstract_mvars_result_beq {
         fn l_Lean_Meta_instBEqAbstractMVarsResult_beq(x0: &lean_types::lean::meta::basic::AbstractMVarsResult, x1: &lean_types::lean::meta::basic::AbstractMVarsResult) -> bool;
         boxed l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed;
@@ -797,6 +797,8 @@ lean_obj::export! {
     global l_Lean_Meta_instInhabitedParamInfo_default = crate::derived::lean_meta_inst_inhabited_param_info_default;
     global l_Lean_Meta_instInhabitedPostponedEntry = crate::derived::lean_meta_inst_inhabited_postponed_entry;
     global l_Lean_Meta_instInhabitedPostponedEntry_default = crate::derived::lean_meta_inst_inhabited_postponed_entry_default;
+    global l_Lean_Meta_instInhabitedProjReductionKind: u8 = crate::derived::lean_meta_inst_inhabited_proj_reduction_kind;
+    global l_Lean_Meta_instInhabitedProjReductionKind_default: u8 = crate::derived::lean_meta_inst_inhabited_proj_reduction_kind_default;
     port "Lean.Meta.instReprProjReductionKind.repr" = crate::derived::lean_meta_inst_repr_proj_reduction_kind_repr {
         fn l_Lean_Meta_instReprProjReductionKind_repr(x0: u8 as lean_types::lean::meta::basic::ProjReductionKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprProjReductionKind_repr___boxed;
@@ -804,6 +806,8 @@ lean_obj::export! {
     global l_Lean_Meta_instReprProjReductionKind = crate::derived::lean_meta_inst_repr_proj_reduction_kind;
     global l_Lean_Meta_instInhabitedState = crate::derived::lean_meta_inst_inhabited_state;
     global l_Lean_Meta_instInhabitedState_default = crate::derived::lean_meta_inst_inhabited_state_default;
+    global l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache = crate::derived::_private_lean_meta_basic_0_lean_meta_inst_inhabited_persistent_synth_instance_cache;
+    global l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default = crate::derived::lean_meta_inst_inhabited_persistent_synth_instance_cache_default;
     port "Lean.Meta.whnfForall" = crate::meta_basic::exports::whnf_forall {
         fn l_Lean_Meta_whnfForall(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_whnfForall___boxed;
@@ -2443,7 +2447,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Meta_coeExt];
-    scalar_globals [l_Lean_Meta_instInhabitedCoeFnType: u8, l_Lean_Meta_instInhabitedCoeFnType_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_instInhabitedCoeFnType_default "Lean.Meta.instInhabitedCoeFnType.default" u8, constant l_Lean_Meta_instInhabitedCoeFnType "Lean.Meta.instInhabitedCoeFnType" u8, constant l_Lean_Meta_instToExprCoeFnType "Lean.Meta.instToExprCoeFnType", constant l_Lean_Meta_instToExprCoeFnInfo "Lean.Meta.instToExprCoeFnInfo", init l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn_00___x40_Lean_Meta_CoeAttr_477343235____hygCtx___hyg_2_ -> l_Lean_Meta_coeExt, init l___private_Lean_Meta_CoeAttr_0__Lean_Meta_initFn_00___x40_Lean_Meta_CoeAttr_3842861879____hygCtx___hyg_2_] meta [];
     global l_Lean_Meta_instInhabitedCoeFnInfo = crate::derived::lean_meta_inst_inhabited_coe_fn_info;
     global l_Lean_Meta_instInhabitedCoeFnInfo_default = crate::derived::lean_meta_inst_inhabited_coe_fn_info_default;
     port "Lean.Meta.instReprCoeFnInfo.repr" = crate::derived::lean_meta_inst_repr_coe_fn_info_repr {
@@ -2452,6 +2457,8 @@ lean_obj::export! {
         red_arg l_Lean_Meta_instReprCoeFnInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_instReprCoeFnInfo = crate::derived::lean_meta_inst_repr_coe_fn_info;
+    global l_Lean_Meta_instInhabitedCoeFnType: u8 = crate::derived::lean_meta_inst_inhabited_coe_fn_type;
+    global l_Lean_Meta_instInhabitedCoeFnType_default: u8 = crate::derived::lean_meta_inst_inhabited_coe_fn_type_default;
     port "Lean.Meta.instReprCoeFnType.repr" = crate::derived::lean_meta_inst_repr_coe_fn_type_repr {
         fn l_Lean_Meta_instReprCoeFnType_repr(x0: u8 as lean_types::lean::meta::coe_attr::CoeFnType, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprCoeFnType_repr___boxed;
@@ -2642,12 +2649,15 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Meta_congrKindsExt];
-    scalar_globals [l_Lean_Meta_instInhabitedCongrArgKind: u8, l_Lean_Meta_instInhabitedCongrArgKind_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_instInhabitedCongrArgKind_default "Lean.Meta.instInhabitedCongrArgKind.default" u8, constant l_Lean_Meta_instInhabitedCongrArgKind "Lean.Meta.instInhabitedCongrArgKind" u8, init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_3482611248____hygCtx___hyg_2_, init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_118617060____hygCtx___hyg_2_ -> l_Lean_Meta_congrKindsExt, init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_1395845979____hygCtx___hyg_2_, init l___private_Lean_Meta_CongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_CongrTheorems_4172217453____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.instBEqCongrArgKind.beq" = crate::derived::lean_meta_inst_beq_congr_arg_kind_beq {
         fn l_Lean_Meta_instBEqCongrArgKind_beq(x0: u8 as lean_types::lean::meta::congr_theorems::CongrArgKind, x1: u8 as lean_types::lean::meta::congr_theorems::CongrArgKind) -> bool;
         boxed l_Lean_Meta_instBEqCongrArgKind_beq___boxed;
     }
     global l_Lean_Meta_instBEqCongrArgKind = crate::derived::lean_meta_inst_beq_congr_arg_kind;
+    global l_Lean_Meta_instInhabitedCongrArgKind: u8 = crate::derived::lean_meta_inst_inhabited_congr_arg_kind;
+    global l_Lean_Meta_instInhabitedCongrArgKind_default: u8 = crate::derived::lean_meta_inst_inhabited_congr_arg_kind_default;
     port "Lean.Meta.instReprCongrArgKind.repr" = crate::derived::lean_meta_inst_repr_congr_arg_kind_repr {
         fn l_Lean_Meta_instReprCongrArgKind_repr(x0: u8 as lean_types::lean::meta::congr_theorems::CongrArgKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprCongrArgKind_repr___boxed;
@@ -3997,12 +4007,15 @@ lean_obj::export! {
         l_Lean_Meta_simpHaveTelescope___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.simpHaveTelescope._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_instInhabitedSimpHaveResult_default, l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_instInhabitedSimpHaveResult];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_instInhabitedHaveInfo_default "Lean.Meta.instInhabitedHaveInfo.default", constant l_Lean_Meta_instInhabitedHaveInfo "Lean.Meta.instInhabitedHaveInfo", constant l_Lean_Meta_instInhabitedHaveTelescopeInfo_default "Lean.Meta.instInhabitedHaveTelescopeInfo.default", constant l_Lean_Meta_instInhabitedHaveTelescopeInfo "Lean.Meta.instInhabitedHaveTelescopeInfo", constant l_Lean_Meta_instInhabitedSimpHaveResult_default "Lean.Meta.instInhabitedSimpHaveResult.default", constant l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_instInhabitedSimpHaveResult "_private.Lean.Meta.HaveTelescope.0.Lean.Meta.instInhabitedSimpHaveResult"] meta [];
     global l_Lean_Meta_instInhabitedHaveInfo = crate::derived::lean_meta_inst_inhabited_have_info;
     global l_Lean_Meta_instInhabitedHaveInfo_default = crate::derived::lean_meta_inst_inhabited_have_info_default;
     global l_Lean_Meta_instInhabitedHaveTelescopeInfo = crate::derived::lean_meta_inst_inhabited_have_telescope_info;
     global l_Lean_Meta_instInhabitedHaveTelescopeInfo_default = crate::derived::lean_meta_inst_inhabited_have_telescope_info_default;
+    global l___private_Lean_Meta_HaveTelescope_0__Lean_Meta_instInhabitedSimpHaveResult = crate::derived::_private_lean_meta_have_telescope_0_lean_meta_inst_inhabited_simp_have_result;
+    global l_Lean_Meta_instInhabitedSimpHaveResult_default = crate::derived::lean_meta_inst_inhabited_simp_have_result_default;
     port "Lean.Meta.zetaUnused" = crate::have_telescope::exports::zeta_unused {
         fn l_Lean_Meta_zetaUnused(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_zetaUnused___boxed;
@@ -5156,8 +5169,11 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_LetToHave_instInhabitedResult_default, l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instInhabitedResult];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_LetToHave_instInhabitedResult_default "Lean.Meta.LetToHave.instInhabitedResult.default", constant l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instInhabitedResult "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.instInhabitedResult", init l___private_Lean_Meta_LetToHave_0__Lean_Meta_initFn_00___x40_Lean_Meta_LetToHave_1606831773____hygCtx___hyg_2_] meta [];
+    global l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_instInhabitedResult = crate::derived::_private_lean_meta_let_to_have_0_lean_meta_let_to_have_inst_inhabited_result;
+    global l_Lean_Meta_LetToHave_instInhabitedResult_default = crate::derived::lean_meta_let_to_have_inst_inhabited_result_default;
     port "Lean.Meta.letToHave" = crate::let_to_have::exports::let_to_have {
         fn l_Lean_Meta_letToHave(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_letToHave___boxed;

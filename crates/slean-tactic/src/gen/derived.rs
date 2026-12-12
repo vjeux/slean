@@ -67,6 +67,14 @@ pub fn lean_elab_tactic_inst_beq_simp_kind()
         lean_elab_tactic_inst_beq_simp_kind_closure(),
     ))
 }
+/// `Lean.Elab.Tactic.instInhabitedSimpKind.default`: a scalar constant.
+pub fn lean_elab_tactic_inst_inhabited_simp_kind_default() -> u8 {
+    <lean_types::lean::elab::tactic::simp::SimpKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Elab.Tactic.instInhabitedSimpKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_elab_tactic_inst_inhabited_simp_kind() -> u8 {
+    lean_elab_tactic_inst_inhabited_simp_kind_default()
+}
 /// `Lean.Meta.AC.instInhabitedPreContext.default`.
 pub fn lean_meta_ac_inst_inhabited_pre_context_default()
 -> lean_types::lean::meta::tactic::ac::main::PreContext {
@@ -274,6 +282,15 @@ pub fn lean_meta_inst_beq_fun_ind_param_kind() -> lean_types::init::prelude::BEq
         lean_meta_inst_beq_fun_ind_param_kind_closure(),
     ))
 }
+/// `Lean.Meta.instInhabitedFunIndParamKind.default`: a scalar constant.
+pub fn lean_meta_inst_inhabited_fun_ind_param_kind_default() -> u8 {
+    <lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind as Inhabited>::default_value()
+        as u8
+}
+/// `Lean.Meta.instInhabitedFunIndParamKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_inst_inhabited_fun_ind_param_kind() -> u8 {
+    lean_meta_inst_inhabited_fun_ind_param_kind_default()
+}
 /// `Lean.Meta.instReprFunIndParamKind.repr`.
 pub fn lean_meta_inst_repr_fun_ind_param_kind_repr(
     x: lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind,
@@ -346,6 +363,14 @@ pub fn lean_meta_library_search_inst_hashable_decl_mod() -> lean_types::init::pr
         lean_meta_library_search_inst_hashable_decl_mod_closure(),
     ))
 }
+/// `Lean.Meta.LibrarySearch.instInhabitedDeclMod.default`: a scalar constant.
+pub fn lean_meta_library_search_inst_inhabited_decl_mod_default() -> u8 {
+    <lean_types::lean::meta::tactic::library_search::DeclMod as Inhabited>::default_value() as u8
+}
+/// `Lean.Meta.LibrarySearch.instInhabitedDeclMod`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_library_search_inst_inhabited_decl_mod() -> u8 {
+    lean_meta_library_search_inst_inhabited_decl_mod_default()
+}
 /// `Lean.Meta.LibrarySearch.instOrdDeclMod.ord`.
 pub fn lean_meta_library_search_inst_ord_decl_mod_ord(
     a: lean_types::lean::meta::tactic::library_search::DeclMod,
@@ -368,6 +393,14 @@ pub fn lean_meta_library_search_inst_ord_decl_mod() -> lean_types::init::data::o
     >>::mk(lean_obj::Value::into_obj(
         lean_meta_library_search_inst_ord_decl_mod_closure(),
     ))
+}
+/// `Lean.Meta.NormCast.instInhabitedLabel.default`: a scalar constant.
+pub fn lean_meta_norm_cast_inst_inhabited_label_default() -> u8 {
+    <lean_types::lean::meta::tactic::norm_cast::Label as Inhabited>::default_value() as u8
+}
+/// `Lean.Meta.NormCast.instInhabitedLabel`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_norm_cast_inst_inhabited_label() -> u8 {
+    lean_meta_norm_cast_inst_inhabited_label_default()
 }
 /// `Lean.Meta.NormCast.instReprLabel.repr`.
 pub fn lean_meta_norm_cast_inst_repr_label_repr(

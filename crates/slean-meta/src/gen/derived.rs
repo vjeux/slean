@@ -97,6 +97,14 @@ pub fn lean_meta_inst_repr_coe_fn_info()
 -> lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::meta::coe_attr::CoeFnInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::coe_attr::CoeFnInfo>>::mk(lean_obj::Value::into_obj(lean_meta_inst_repr_coe_fn_info_closure()))
 }
+/// `Lean.Meta.instInhabitedCoeFnType.default`: a scalar constant.
+pub fn lean_meta_inst_inhabited_coe_fn_type_default() -> u8 {
+    <lean_types::lean::meta::coe_attr::CoeFnType as Inhabited>::default_value() as u8
+}
+/// `Lean.Meta.instInhabitedCoeFnType`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_inst_inhabited_coe_fn_type() -> u8 {
+    lean_meta_inst_inhabited_coe_fn_type_default()
+}
 /// `Lean.Meta.instReprCoeFnType.repr`.
 pub fn lean_meta_inst_repr_coe_fn_type_repr(
     x: lean_types::lean::meta::coe_attr::CoeFnType,
@@ -151,6 +159,14 @@ pub fn lean_meta_inst_beq_congr_arg_kind() -> lean_types::init::prelude::BEq<
     >>::mk(lean_obj::Value::into_obj(
         lean_meta_inst_beq_congr_arg_kind_closure(),
     ))
+}
+/// `Lean.Meta.instInhabitedCongrArgKind.default`: a scalar constant.
+pub fn lean_meta_inst_inhabited_congr_arg_kind_default() -> u8 {
+    <lean_types::lean::meta::congr_theorems::CongrArgKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Meta.instInhabitedCongrArgKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_inst_inhabited_congr_arg_kind() -> u8 {
+    lean_meta_inst_inhabited_congr_arg_kind_default()
 }
 /// `Lean.Meta.instReprCongrArgKind.repr`.
 pub fn lean_meta_inst_repr_congr_arg_kind_repr(
@@ -440,6 +456,14 @@ pub fn lean_meta_inst_inhabited_postponed_entry()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PostponedEntry> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PostponedEntry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::PostponedEntry>>::mk(<lean_types::lean::meta::basic::PostponedEntry as Inhabited>::default_value())
 }
+/// `Lean.Meta.instInhabitedProjReductionKind.default`: a scalar constant.
+pub fn lean_meta_inst_inhabited_proj_reduction_kind_default() -> u8 {
+    <lean_types::lean::meta::basic::ProjReductionKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Meta.instInhabitedProjReductionKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_inst_inhabited_proj_reduction_kind() -> u8 {
+    lean_meta_inst_inhabited_proj_reduction_kind_default()
+}
 /// `Lean.Meta.instReprProjReductionKind.repr`.
 pub fn lean_meta_inst_repr_proj_reduction_kind_repr(
     x: lean_types::lean::meta::basic::ProjReductionKind,
@@ -574,6 +598,23 @@ pub fn lean_inst_inhabited_transform_step()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::transform::TransformStep>>::mk(<lean_types::lean::meta::transform::TransformStep as Inhabited>::default_value())
 }
+/// `Lean.Meta.instInhabitedPersistentSynthInstanceCache.default`.
+pub fn lean_meta_inst_inhabited_persistent_synth_instance_cache_default()
+-> lean_types::lean::meta::basic::PersistentSynthInstanceCache {
+    <lean_types::lean::meta::basic::PersistentSynthInstanceCache as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.Basic.0.Lean.Meta.instInhabitedPersistentSynthInstanceCache`: its default (a one-field class is its field).
+pub fn _private_lean_meta_basic_0_lean_meta_inst_inhabited_persistent_synth_instance_cache()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::PersistentSynthInstanceCache>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::basic::PersistentSynthInstanceCache,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::meta::basic::PersistentSynthInstanceCache,
+    >>::mk(
+        <lean_types::lean::meta::basic::PersistentSynthInstanceCache as Inhabited>::default_value(),
+    )
+}
 /// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey.beq`.
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_beq(
     a: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey,
@@ -604,4 +645,24 @@ lean_obj::import! {
 pub fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key()
 -> lean_types::init::prelude::Hashable<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_closure()))
+}
+/// `Lean.Meta.instInhabitedSimpHaveResult.default`.
+pub fn lean_meta_inst_inhabited_simp_have_result_default()
+-> lean_types::lean::meta::have_telescope::SimpHaveResult {
+    <lean_types::lean::meta::have_telescope::SimpHaveResult as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.HaveTelescope.0.Lean.Meta.instInhabitedSimpHaveResult`: its default (a one-field class is its field).
+pub fn _private_lean_meta_have_telescope_0_lean_meta_inst_inhabited_simp_have_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::have_telescope::SimpHaveResult> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::have_telescope::SimpHaveResult> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::have_telescope::SimpHaveResult>>::mk(<lean_types::lean::meta::have_telescope::SimpHaveResult as Inhabited>::default_value())
+}
+/// `Lean.Meta.LetToHave.instInhabitedResult.default`.
+pub fn lean_meta_let_to_have_inst_inhabited_result_default()
+-> lean_types::lean::meta::let_to_have::Result {
+    <lean_types::lean::meta::let_to_have::Result as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.instInhabitedResult`: its default (a one-field class is its field).
+pub fn _private_lean_meta_let_to_have_0_lean_meta_let_to_have_inst_inhabited_result()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::let_to_have::Result> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::let_to_have::Result> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::let_to_have::Result>>::mk(<lean_types::lean::meta::let_to_have::Result as Inhabited>::default_value())
 }

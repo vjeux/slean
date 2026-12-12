@@ -1361,6 +1361,16 @@ Lean.Widget.instInhabitedWidgetSource = derived::lean_widget_inst_inhabited_widg
 Lean.Widget.instInhabitedWidgetSource.default = derived::lean_widget_inst_inhabited_widget_source_default
 Lean.Widget.instToJsonWidgetSource.toJson = derived::lean_widget_inst_to_json_widget_source_to_json
 Lean.Widget.instToJsonWidgetSource = derived::lean_widget_inst_to_json_widget_source
+_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind = derived::_private_lean_library_suggestions_basic_0_lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind
+Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind.default = derived::lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind_default
+_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.instInhabitedReportSnapshotsState = derived::_private_lean_server_file_worker_0_lean_server_file_worker_inst_inhabited_report_snapshots_state
+Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default = derived::lean_server_file_worker_inst_inhabited_report_snapshots_state_default
+_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.instInhabitedHandleOverlapState = derived::_private_lean_server_file_worker_semantic_highlighting_0_lean_server_file_worker_inst_inhabited_handle_overlap_state
+Lean.Server.FileWorker.instInhabitedHandleOverlapState.default = derived::lean_server_file_worker_inst_inhabited_handle_overlap_state_default
+_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.instInhabitedEmbedFmt = derived::_private_lean_widget_interactive_diagnostic_0_lean_widget_inst_inhabited_embed_fmt
+Lean.Widget.instInhabitedEmbedFmt.default = derived::lean_widget_inst_inhabited_embed_fmt_default
+_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instInhabitedTaggedState = derived::_private_lean_widget_tagged_text_0_lean_widget_tagged_text_inst_inhabited_tagged_state
+Lean.Widget.TaggedText.instInhabitedTaggedState.default = derived::lean_widget_tagged_text_inst_inhabited_tagged_state_default
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

@@ -266,6 +266,8 @@ Lean.Elab.Term.CollectPatternVars.instInhabitedContext = derived::lean_elab_term
 Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default = derived::lean_elab_term_collect_pattern_vars_inst_inhabited_context_default
 Lean.Elab.Term.CollectPatternVars.instInhabitedState = derived::lean_elab_term_collect_pattern_vars_inst_inhabited_state
 Lean.Elab.Term.CollectPatternVars.instInhabitedState.default = derived::lean_elab_term_collect_pattern_vars_inst_inhabited_state_default
+_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedState = derived::_private_lean_elab_structure_0_lean_elab_command_structure_inst_inhabited_state
+Lean.Elab.Command.Structure.instInhabitedState.default = derived::lean_elab_command_structure_inst_inhabited_state_default
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

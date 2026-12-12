@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c99105253ffa82c6
+//! ports.txt fingerprint: 1f3841c5d53fadd9
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2152,12 +2152,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Parser_categoryParserFnExtension, l_Lean_Parser_categoryParserFnRef, l_Lean_Parser_withForbiddens___auto__1];
-    scalar_globals [l_Lean_Parser_instInhabitedLeadingIdentBehavior: u8, l_Lean_Parser_instInhabitedLeadingIdentBehavior_default: u8];
+    scalar_globals [];
     port "Lean.Parser.instBEqLeadingIdentBehavior.beq" = crate::derived::lean_parser_inst_beq_leading_ident_behavior_beq {
         fn l_Lean_Parser_instBEqLeadingIdentBehavior_beq(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior) -> bool;
         boxed l_Lean_Parser_instBEqLeadingIdentBehavior_beq___boxed;
     }
     global l_Lean_Parser_instBEqLeadingIdentBehavior = crate::derived::lean_parser_inst_beq_leading_ident_behavior;
+    global l_Lean_Parser_instInhabitedLeadingIdentBehavior: u8 = crate::derived::lean_parser_inst_inhabited_leading_ident_behavior;
+    global l_Lean_Parser_instInhabitedLeadingIdentBehavior_default: u8 = crate::derived::lean_parser_inst_inhabited_leading_ident_behavior_default;
     port "Lean.Parser.instReprLeadingIdentBehavior.repr" = crate::derived::lean_parser_inst_repr_leading_ident_behavior_repr {
         fn l_Lean_Parser_instReprLeadingIdentBehavior_repr(x0: u8 as lean_types::lean::parser::basic::LeadingIdentBehavior, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Parser_instReprLeadingIdentBehavior_repr___boxed;

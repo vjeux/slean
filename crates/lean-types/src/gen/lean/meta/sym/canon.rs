@@ -6,15 +6,33 @@ pub type Context = bool;
 
 /// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::meta::sym::canon::ShouldCanonResult::CanonType)]
+#[lean(name = "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult", rust = crate::lean::meta::sym::canon::ShouldCanonResult, enumeration)]
 pub enum ShouldCanonResult {
     /// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonType`
+    #[lean(
+        ctor = "canonType",
+        full = "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonType"
+    )]
     CanonType = 0,
     /// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonInst`
+    #[lean(
+        ctor = "canonInst",
+        full = "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonInst"
+    )]
     CanonInst = 1,
     /// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonImplicit`
+    #[lean(
+        ctor = "canonImplicit",
+        full = "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonImplicit"
+    )]
     CanonImplicit = 2,
     /// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.visit`
+    #[lean(
+        ctor = "visit",
+        full = "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.visit"
+    )]
     Visit = 3,
 }
 

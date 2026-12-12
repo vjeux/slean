@@ -3,13 +3,27 @@
 
 /// `_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::meta::tactic::grind::pp::Result::Num)]
+#[lean(name = "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result", rust = crate::lean::meta::tactic::grind::pp::Result, enumeration)]
 pub enum Result {
     /// `_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result.num`
+    #[lean(
+        ctor = "num",
+        full = "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result.num"
+    )]
     Num = 0,
     /// `_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result.cast`
+    #[lean(
+        ctor = "cast",
+        full = "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result.cast"
+    )]
     Cast = 1,
     /// `_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result.no`
+    #[lean(
+        ctor = "no",
+        full = "_private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.Result.no"
+    )]
     No = 2,
 }
 

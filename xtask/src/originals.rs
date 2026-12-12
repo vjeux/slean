@@ -236,7 +236,8 @@ pub fn interpreted_constants(text: &str) -> Vec<(String, String)> {
             continue;
         }
         if let Some(rest) = t.strip_prefix("global ") {
-            if let Some(sym) = rest.split_whitespace().next() {
+            // `global sym = path;` or a scalar constant's `global sym: u8 = path;` (spec 016 FR36).
+            if let Some(sym) = rest.split(|c: char| c.is_whitespace() || c == ':').next() {
                 globals.insert(sym.to_string());
             }
             continue;

@@ -986,5 +986,9 @@ pub mod kinds {
     #[lean(name = "Lean.StructureResolutionState", rust = crate::lean::structure::StructureResolutionState, structure)]
     #[lean(field = "resolutions", get = resolutions, ty = lean_obj::Obj)]
     pub struct StructureResolutionState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::structure::StructureState as crate::lean::structure::StructureStateApi>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::lean::structure::StructureInfo> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::init::prelude::Name, crate::lean::structure::StructureInfo>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::structure::StructureInfo> as crate::lean::data::persistent_hash_map::NodeApi<crate::init::prelude::Name, crate::lean::structure::StructureInfo>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::init::prelude::Name, crate::lean::structure::StructureInfo, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::structure::StructureInfo>> as crate::lean::data::persistent_hash_map::EntryApi<crate::init::prelude::Name, crate::lean::structure::StructureInfo, crate::lean::data::persistent_hash_map::Node<crate::init::prelude::Name, crate::lean::structure::StructureInfo>>>::null(); 32])))))]
+    #[lean(name = "_private.Lean.Structure.0.Lean.StructureState", rust = crate::lean::structure::StructureState, structure)]
+    #[lean(field = "map", get = map, ty = crate::lean::data::persistent_hash_map::PersistentHashMap<crate::init::prelude::Name, crate::lean::structure::StructureInfo>)]
     pub struct StructureState;
 }

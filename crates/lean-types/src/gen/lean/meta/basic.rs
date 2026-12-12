@@ -4505,6 +4505,11 @@ pub mod kinds {
     pub struct SynthInstanceCacheKey;
     pub struct SynthNormClosure;
     pub struct SynthNormClosureMemo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::basic::PersistentSynthInstanceCache as crate::lean::meta::basic::PersistentSynthInstanceCacheApi>::mk(lean_obj::Nat::from_u64(0), <crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>>>>::null(); 32])))))]
+    #[lean(name = "_private.Lean.Meta.Basic.0.Lean.Meta.PersistentSynthInstanceCache", rust = crate::lean::meta::basic::PersistentSynthInstanceCache, structure)]
+    #[lean(field = "gen", get = r#gen, ty = lean_obj::Nat)]
+    #[lean(field = "entries", get = entries, ty = crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::meta::basic::SynthInstanceCacheKey, crate::List<crate::lean::meta::basic::SynthInstanceCacheEntry>>)]
     pub struct PersistentSynthInstanceCache;
     pub struct RealizeConstantResult;
     pub struct RealizeValueResult;

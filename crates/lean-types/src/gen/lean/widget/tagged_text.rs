@@ -335,5 +335,11 @@ impl TaggedStateApi for TaggedState {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct TaggedText<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::widget::tagged_text::TaggedState as crate::lean::widget::tagged_text::TaggedStateApi>::mk(<crate::lean::widget::tagged_text::TaggedText<crate::Prod<lean_obj::Nat, lean_obj::Nat>> as crate::lean::widget::tagged_text::TaggedTextApi<crate::Prod<lean_obj::Nat, lean_obj::Nat>>>::text(lean_obj::LString::new("")), <crate::List<crate::Prod<lean_obj::Nat, crate::Prod<lean_obj::Nat, crate::lean::widget::tagged_text::TaggedText<crate::Prod<lean_obj::Nat, lean_obj::Nat>>>>> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.TaggedState", rust = crate::lean::widget::tagged_text::TaggedState, structure)]
+    #[lean(field = "out", get = out, ty = crate::lean::widget::tagged_text::TaggedText<crate::Prod<lean_obj::Nat, lean_obj::Nat>>)]
+    #[lean(field = "tagStack", get = tag_stack, ty = crate::List<crate::Prod<lean_obj::Nat, crate::Prod<lean_obj::Nat, crate::lean::widget::tagged_text::TaggedText<crate::Prod<lean_obj::Nat, lean_obj::Nat>>>>>)]
+    #[lean(field = "column", get = column, ty = lean_obj::Nat)]
     pub struct TaggedState;
 }

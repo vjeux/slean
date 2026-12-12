@@ -256,7 +256,8 @@ impl StartsWithResultApi for StartsWithResult {
 pub mod kinds {
     pub struct SubseqResult;
     pub struct SubsetResult;
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::ac::seq::StartsWithResult as crate::lean::meta::tactic::grind::ac::seq::StartsWithResultApi>::r#false())]
     #[lean(name = "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult", rust = crate::lean::meta::tactic::grind::ac::seq::StartsWithResult, inductive)]
     #[lean(ctor = "false", variant = False, mk = <crate::lean::meta::tactic::grind::ac::seq::StartsWithResult as crate::lean::meta::tactic::grind::ac::seq::StartsWithResultApi>::r#false(), fields())]
     #[lean(reprctor = "_private.Lean.Meta.Tactic.Grind.AC.Seq.0.Lean.Grind.AC.StartsWithResult.false", variant = False, args())]

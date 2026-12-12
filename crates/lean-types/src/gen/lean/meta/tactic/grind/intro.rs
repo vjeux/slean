@@ -145,5 +145,12 @@ impl IntroResultApi for IntroResult {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::tactic::grind::intro::IntroResult as crate::lean::meta::tactic::grind::intro::IntroResultApi>::done(<crate::lean::meta::tactic::grind::types::Goal as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "_private.Lean.Meta.Tactic.Grind.Intro.0.Lean.Meta.Grind.IntroResult", rust = crate::lean::meta::tactic::grind::intro::IntroResult, inductive)]
+    #[lean(ctor = "done", variant = Done, mk = <crate::lean::meta::tactic::grind::intro::IntroResult as crate::lean::meta::tactic::grind::intro::IntroResultApi>::done(goal), fields(goal: crate::lean::meta::tactic::grind::types::Goal = "goal"))]
+    #[lean(ctor = "newHyp", variant = NewHyp, mk = <crate::lean::meta::tactic::grind::intro::IntroResult as crate::lean::meta::tactic::grind::intro::IntroResultApi>::new_hyp(fvar_id, goal), fields(fvar_id: crate::lean::expr::FVarId = "fvarId", goal: crate::lean::meta::tactic::grind::types::Goal = "goal"))]
+    #[lean(ctor = "newDepHyp", variant = NewDepHyp, mk = <crate::lean::meta::tactic::grind::intro::IntroResult as crate::lean::meta::tactic::grind::intro::IntroResultApi>::new_dep_hyp(goal), fields(goal: crate::lean::meta::tactic::grind::types::Goal = "goal"))]
+    #[lean(ctor = "newLocal", variant = NewLocal, mk = <crate::lean::meta::tactic::grind::intro::IntroResult as crate::lean::meta::tactic::grind::intro::IntroResultApi>::new_local(fvar_id, goal), fields(fvar_id: crate::lean::expr::FVarId = "fvarId", goal: crate::lean::meta::tactic::grind::types::Goal = "goal"))]
     pub struct IntroResult;
 }

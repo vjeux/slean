@@ -224,6 +224,15 @@ pub fn lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase() -> lean_types::ini
         lean_meta_tactic_cbv_inst_hashable_cbv_simproc_phase_closure(),
     ))
 }
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocPhase.default`: a scalar constant.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_phase_default() -> u8 {
+    <lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase as Inhabited>::default_value(
+    ) as u8
+}
+/// `Lean.Meta.Tactic.Cbv.instInhabitedCbvSimprocPhase`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_phase() -> u8 {
+    lean_meta_tactic_cbv_inst_inhabited_cbv_simproc_phase_default()
+}
 /// `Lean.Meta.Tactic.Cbv.instReprCbvSimprocPhase.repr`.
 pub fn lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase_repr(
     x: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase,

@@ -1472,6 +1472,13 @@ pub mod kinds {
     pub struct RefreshInfo;
     pub struct WorkerContext;
     pub struct WorkerState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::ReportSnapshotsState as crate::lean::server::file_worker::ReportSnapshotsStateApi>::mk(false, lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), false))]
+    #[lean(name = "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.ReportSnapshotsState", rust = crate::lean::server::file_worker::ReportSnapshotsState, structure)]
+    #[lean(field = "hasBlocked", get = has_blocked, ty = bool)]
+    #[lean(field = "allInfoTrees", get = all_info_trees, ty = lean_obj::LArray<crate::lean::elab::info_tree::types::InfoTree>)]
+    #[lean(field = "newInfoTrees", get = new_info_trees, ty = lean_obj::LArray<crate::lean::elab::info_tree::types::InfoTree>)]
+    #[lean(field = "hasFatal", get = has_fatal, ty = bool)]
     pub struct ReportSnapshotsState;
 }
 pub mod example_hover;

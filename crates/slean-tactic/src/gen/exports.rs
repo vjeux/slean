@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b87ce6b9637109b4
+//! ports.txt fingerprint: ab4286df404eb88a
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -3868,12 +3868,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_linter_unusedSimpArgs, l_Lean_Elab_Tactic_simpOnlyPos, l_Lean_Elab_Tactic_simpParamsPos, l_Lean_Elab_Tactic_tactic_simp_trace, l_Lean_Elab_Tactic_tactic_simp_user_exampleBool, l_Lean_Elab_Tactic_tactic_simp_user_exampleInt, l_Lean_Elab_Tactic_tactic_simp_user_exampleNat, l_Lean_Elab_Tactic_tactic_simp_user_exampleString, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfigCtx, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig__1];
-    scalar_globals [l_Lean_Elab_Tactic_instInhabitedSimpKind: u8, l_Lean_Elab_Tactic_instInhabitedSimpKind_default: u8];
+    scalar_globals [];
     port "Lean.Elab.Tactic.instBEqSimpKind.beq" = crate::derived::lean_elab_tactic_inst_beq_simp_kind_beq {
         fn l_Lean_Elab_Tactic_instBEqSimpKind_beq(x0: u8 as lean_types::lean::elab::tactic::simp::SimpKind, x1: u8 as lean_types::lean::elab::tactic::simp::SimpKind) -> bool;
         boxed l_Lean_Elab_Tactic_instBEqSimpKind_beq___boxed;
     }
     global l_Lean_Elab_Tactic_instBEqSimpKind = crate::derived::lean_elab_tactic_inst_beq_simp_kind;
+    global l_Lean_Elab_Tactic_instInhabitedSimpKind: u8 = crate::derived::lean_elab_tactic_inst_inhabited_simp_kind;
+    global l_Lean_Elab_Tactic_instInhabitedSimpKind_default: u8 = crate::derived::lean_elab_tactic_inst_inhabited_simp_kind_default;
     port "Lean.Elab.Tactic.isSimpOnly" = crate::elab::tactic::simp::exports::is_simp_only {
         fn l_Lean_Elab_Tactic_isSimpOnly(x0: lean_types::init::prelude::TSyntax) -> bool;
         boxed l_Lean_Elab_Tactic_isSimpOnly___boxed;
@@ -5218,7 +5220,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Meta_funIndInfoExt];
-    scalar_globals [l_Lean_Meta_instInhabitedFunIndParamKind: u8, l_Lean_Meta_instInhabitedFunIndParamKind_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_instInhabitedFunIndParamKind_default "Lean.Meta.instInhabitedFunIndParamKind.default" u8, constant l_Lean_Meta_instInhabitedFunIndParamKind "Lean.Meta.instInhabitedFunIndParamKind" u8, init l___private_Lean_Meta_Tactic_FunIndInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_FunIndInfo_2193198776____hygCtx___hyg_2_ -> l_Lean_Meta_funIndInfoExt] meta [];
     global l_Lean_Meta_instInhabitedFunIndInfo = crate::derived::lean_meta_inst_inhabited_fun_ind_info;
     global l_Lean_Meta_instInhabitedFunIndInfo_default = crate::derived::lean_meta_inst_inhabited_fun_ind_info_default;
     port "Lean.Meta.instReprFunIndInfo.repr" = crate::derived::lean_meta_inst_repr_fun_ind_info_repr {
@@ -5232,6 +5235,8 @@ lean_obj::export! {
         boxed l_Lean_Meta_instBEqFunIndParamKind_beq___boxed;
     }
     global l_Lean_Meta_instBEqFunIndParamKind = crate::derived::lean_meta_inst_beq_fun_ind_param_kind;
+    global l_Lean_Meta_instInhabitedFunIndParamKind: u8 = crate::derived::lean_meta_inst_inhabited_fun_ind_param_kind;
+    global l_Lean_Meta_instInhabitedFunIndParamKind_default: u8 = crate::derived::lean_meta_inst_inhabited_fun_ind_param_kind_default;
     port "Lean.Meta.instReprFunIndParamKind.repr" = crate::derived::lean_meta_inst_repr_fun_ind_param_kind_repr {
         fn l_Lean_Meta_instReprFunIndParamKind_repr(x0: u8 as lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprFunIndParamKind_repr___boxed;
@@ -5617,12 +5622,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_abortSpeculationId, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_constantsPerImportTask, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_ext, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_starLemmasExt];
-    scalar_globals [l_Lean_Meta_LibrarySearch_instInhabitedDeclMod: u8, l_Lean_Meta_LibrarySearch_instInhabitedDeclMod_default: u8];
+    scalar_globals [];
     port "Lean.Meta.LibrarySearch.instHashableDeclMod.hash" = crate::derived::lean_meta_library_search_inst_hashable_decl_mod_hash {
         fn l_Lean_Meta_LibrarySearch_instHashableDeclMod_hash(x0: u8 as lean_types::lean::meta::tactic::library_search::DeclMod) -> u64;
         boxed l_Lean_Meta_LibrarySearch_instHashableDeclMod_hash___boxed;
     }
     global l_Lean_Meta_LibrarySearch_instHashableDeclMod = crate::derived::lean_meta_library_search_inst_hashable_decl_mod;
+    global l_Lean_Meta_LibrarySearch_instInhabitedDeclMod: u8 = crate::derived::lean_meta_library_search_inst_inhabited_decl_mod;
+    global l_Lean_Meta_LibrarySearch_instInhabitedDeclMod_default: u8 = crate::derived::lean_meta_library_search_inst_inhabited_decl_mod_default;
     port "Lean.Meta.LibrarySearch.instOrdDeclMod.ord" = crate::derived::lean_meta_library_search_inst_ord_decl_mod_ord {
         fn l_Lean_Meta_LibrarySearch_instOrdDeclMod_ord(x0: u8 as lean_types::lean::meta::tactic::library_search::DeclMod, x1: u8 as lean_types::lean::meta::tactic::library_search::DeclMod) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Meta_LibrarySearch_instOrdDeclMod_ord___boxed;
@@ -5715,7 +5722,9 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Meta_NormCast_instInhabitedNormCastExtension, l_Lean_Meta_NormCast_instInhabitedNormCastExtension_default, l_Lean_Meta_NormCast_normCastExt, l_Lean_Meta_NormCast_pushCastExt];
-    scalar_globals [l_Lean_Meta_NormCast_instInhabitedLabel: u8, l_Lean_Meta_NormCast_instInhabitedLabel_default: u8];
+    scalar_globals [];
+    global l_Lean_Meta_NormCast_instInhabitedLabel: u8 = crate::derived::lean_meta_norm_cast_inst_inhabited_label;
+    global l_Lean_Meta_NormCast_instInhabitedLabel_default: u8 = crate::derived::lean_meta_norm_cast_inst_inhabited_label_default;
     port "Lean.Meta.NormCast.instReprLabel.repr" = crate::derived::lean_meta_norm_cast_inst_repr_label_repr {
         fn l_Lean_Meta_NormCast_instReprLabel_repr(x0: u8 as lean_types::lean::meta::tactic::norm_cast::Label, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_NormCast_instReprLabel_repr___boxed;

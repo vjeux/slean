@@ -2450,7 +2450,11 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .get(&(name.clone(), *class))
             .cloned()
             .unwrap_or_else(|| format!("{ns}inst{class}{last}"));
-        let decl = format!("{inst}.{method}");
+        let decl = tdb
+            .derived_decl
+            .get(&(name.clone(), *class))
+            .cloned()
+            .unwrap_or_else(|| format!("{inst}.{method}"));
         let module = tdb.module_of(&decl).unwrap_or_default();
         let owner = if hand_ported.contains(&decl) {
             Err(format!("{decl} (hand-ported)"))
@@ -2518,6 +2522,16 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             }
         };
         let f = snake_decl(&decl);
+        // The instance object: its own name (`derived_inst`), else `<ns>.inst<Class><Last>`, the
+        // private one of a private type even when its `.default` is public.
+        let row_inst = tdb
+            .derived_inst
+            .get(&(name.clone(), *class))
+            .cloned()
+            .unwrap_or_else(|| match name.rsplit_once('.') {
+                Some((ns, last)) => format!("{ns}.inst{class}{last}"),
+                None => format!("inst{class}{name}"),
+            });
         // A one-field structure's row names its field's Rust type (compiled code holds the field).
         // `trivial:<field type>|<view>|<field name>` (the name for a scalar field's JSON).
         let trivial_parts = path
@@ -2625,19 +2639,39 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
                 "/// `{decl}`.\npub fn {f}(x: {param}) -> u64 {{\n    Hashable::hash({arg})\n}}\n"
             ));
         } else if *class == "Inhabited" && enumeration {
-            // An enumeration's default is a scalar constant, which export!'s `global` cannot hold:
-            // it stays compiled (lean-derive's impl still serves the other defaults).
-            skipped.push(format!("{decl} (a scalar constant)"));
-            continue;
+            // An enumeration's default, and its instance (a one-field class is its field), are
+            // scalar constants: `global sym: u8 = path` (spec 016 FR36).
+            let repr = tdb
+                .impure
+                .get(name)
+                .copied()
+                .and_then(|i| i.scalar())
+                .map_or("u8", |s| s.rust());
+            s.push_str(&format!(
+                "/// `{decl}`: a scalar constant.\npub fn {f}() -> {repr} {{\n    <{ty} as Inhabited>::default_value() as {repr}\n}}\n"
+            ));
+            globals.insert(format!("{decl} = derived::{f}"));
+            let inst = row_inst.clone();
+            if hand_ported.contains(&inst) {
+                skipped.push(format!("{inst} (hand-ported)"));
+            } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
+                let fi = snake_decl(&inst);
+                s.push_str(&format!(
+                    "/// `{inst}`: its default (a one-field class is its field), a scalar constant.\npub fn {fi}() -> {repr} {{\n    {f}()\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+                globals.insert(format!("{inst} = derived::{fi}"));
+            }
         } else if *class == "Inhabited" {
             // `<inst>.default`: a constant, the default value.
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}() -> {ty} {{\n    <{ty} as Inhabited>::default_value()\n}}\n"
             ));
             globals.insert(format!("{decl} = derived::{f}"));
-            let inst = decl
-                .rsplit_once('.')
-                .map_or(decl.clone(), |(i, _)| i.to_string());
+            let inst = row_inst.clone();
             if hand_ported.contains(&inst) {
                 skipped.push(format!("{inst} (hand-ported)"));
             } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
@@ -2726,9 +2760,7 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .get(&decl)
             .filter(|d| d.inst_const && d.arity > 0)
         {
-            let inst = decl
-                .rsplit_once('.')
-                .map_or(decl.clone(), |(i, _)| i.to_string());
+            let inst = row_inst.clone();
             if hand_ported.contains(&inst) {
                 // The crate builds this instance object itself (a hand-written `global`).
                 skipped.push(format!("{inst} (hand-ported)"));

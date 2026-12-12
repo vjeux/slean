@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 850a8421842fdde3
+//! ports.txt fingerprint: 68baf411b4ce94ac
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -489,12 +489,15 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Elab_Tactic_Do_instInhabitedUses: u8, l_Lean_Elab_Tactic_Do_instInhabitedUses_default: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_Tactic_Do_instInhabitedUses_default "Lean.Elab.Tactic.Do.instInhabitedUses.default" u8, constant l_Lean_Elab_Tactic_Do_instInhabitedUses "Lean.Elab.Tactic.Do.instInhabitedUses" u8] meta [constant l_Lean_Elab_Tactic_Do_BVarUses_single___auto__1 "Lean.Elab.Tactic.Do.BVarUses.single._auto_1"];
     port "Lean.Elab.Tactic.Do.instBEqUses.beq" = crate::derived::lean_elab_tactic_do_inst_beq_uses_beq {
         fn l_Lean_Elab_Tactic_Do_instBEqUses_beq(x0: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses, x1: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses) -> bool;
         boxed l_Lean_Elab_Tactic_Do_instBEqUses_beq___boxed;
     }
     global l_Lean_Elab_Tactic_Do_instBEqUses = crate::derived::lean_elab_tactic_do_inst_beq_uses;
+    global l_Lean_Elab_Tactic_Do_instInhabitedUses: u8 = crate::derived::lean_elab_tactic_do_inst_inhabited_uses;
+    global l_Lean_Elab_Tactic_Do_instInhabitedUses_default: u8 = crate::derived::lean_elab_tactic_do_inst_inhabited_uses_default;
     port "Lean.Elab.Tactic.Do.instOrdUses.ord" = crate::derived::lean_elab_tactic_do_inst_ord_uses_ord {
         fn l_Lean_Elab_Tactic_Do_instOrdUses_ord(x0: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses, x1: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Elab_Tactic_Do_instOrdUses_ord___boxed;

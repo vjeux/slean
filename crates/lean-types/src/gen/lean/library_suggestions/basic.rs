@@ -279,15 +279,33 @@ impl SuggestionApi for Suggestion {
 
 /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lean::library_suggestions::basic::ArgKind::InstImplicit)]
+#[lean(name = "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind", rust = crate::lean::library_suggestions::basic::ArgKind, enumeration)]
 pub enum ArgKind {
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.instImplicit`
+    #[lean(
+        ctor = "instImplicit",
+        full = "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.instImplicit"
+    )]
     InstImplicit = 0,
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.proof`
+    #[lean(
+        ctor = "proof",
+        full = "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.proof"
+    )]
     Proof = 1,
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.value`
+    #[lean(
+        ctor = "value",
+        full = "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.value"
+    )]
     Value = 2,
     /// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.unknown`
+    #[lean(
+        ctor = "unknown",
+        full = "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.ArgKind.unknown"
+    )]
     Unknown = 3,
 }
 

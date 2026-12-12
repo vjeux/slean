@@ -851,3 +851,62 @@ pub fn lean_widget_inst_to_json_widget_source()
         lean_widget_inst_to_json_widget_source_closure(),
     ))
 }
+/// `Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind.default`: a scalar constant.
+pub fn lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind_default() -> u8 {
+    <lean_types::lean::library_suggestions::basic::ArgKind as Inhabited>::default_value() as u8
+}
+/// `_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.instInhabitedArgKind`: its default (a one-field class is its field), a scalar constant.
+pub fn _private_lean_library_suggestions_basic_0_lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind()
+-> u8 {
+    lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind_default()
+}
+/// `Lean.Server.FileWorker.instInhabitedReportSnapshotsState.default`.
+pub fn lean_server_file_worker_inst_inhabited_report_snapshots_state_default()
+-> lean_types::lean::server::file_worker::ReportSnapshotsState {
+    <lean_types::lean::server::file_worker::ReportSnapshotsState as Inhabited>::default_value()
+}
+/// `_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.instInhabitedReportSnapshotsState`: its default (a one-field class is its field).
+pub fn _private_lean_server_file_worker_0_lean_server_file_worker_inst_inhabited_report_snapshots_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::ReportSnapshotsState>
+{
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::server::file_worker::ReportSnapshotsState,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::server::file_worker::ReportSnapshotsState,
+    >>::mk(
+        <lean_types::lean::server::file_worker::ReportSnapshotsState as Inhabited>::default_value(),
+    )
+}
+/// `Lean.Server.FileWorker.instInhabitedHandleOverlapState.default`.
+pub fn lean_server_file_worker_inst_inhabited_handle_overlap_state_default()
+-> lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState {
+    <lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState as Inhabited>::default_value()
+}
+/// `_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.instInhabitedHandleOverlapState`: its default (a one-field class is its field).
+pub fn _private_lean_server_file_worker_semantic_highlighting_0_lean_server_file_worker_inst_inhabited_handle_overlap_state()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState>>::mk(<lean_types::lean::server::file_worker::semantic_highlighting::HandleOverlapState as Inhabited>::default_value())
+}
+/// `Lean.Widget.instInhabitedEmbedFmt.default`.
+pub fn lean_widget_inst_inhabited_embed_fmt_default()
+-> lean_types::lean::widget::interactive_diagnostic::EmbedFmt {
+    <lean_types::lean::widget::interactive_diagnostic::EmbedFmt as Inhabited>::default_value()
+}
+/// `_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.instInhabitedEmbedFmt`: its default (a one-field class is its field).
+pub fn _private_lean_widget_interactive_diagnostic_0_lean_widget_inst_inhabited_embed_fmt()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::interactive_diagnostic::EmbedFmt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::interactive_diagnostic::EmbedFmt>>::mk(<lean_types::lean::widget::interactive_diagnostic::EmbedFmt as Inhabited>::default_value())
+}
+/// `Lean.Widget.TaggedText.instInhabitedTaggedState.default`.
+pub fn lean_widget_tagged_text_inst_inhabited_tagged_state_default()
+-> lean_types::lean::widget::tagged_text::TaggedState {
+    <lean_types::lean::widget::tagged_text::TaggedState as Inhabited>::default_value()
+}
+/// `_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instInhabitedTaggedState`: its default (a one-field class is its field).
+pub fn _private_lean_widget_tagged_text_0_lean_widget_tagged_text_inst_inhabited_tagged_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::widget::tagged_text::TaggedState> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::widget::tagged_text::TaggedState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::tagged_text::TaggedState>>::mk(<lean_types::lean::widget::tagged_text::TaggedState as Inhabited>::default_value())
+}
