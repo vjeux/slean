@@ -94,6 +94,10 @@ struct CorpusArgs {
     /// The reference toolchain directory (default: elan's leanprover/lean4:v4.36.0).
     #[arg(long)]
     reference: Option<PathBuf>,
+    /// `report`: the verdicts again from the recorded runs with the current comparison rules
+    /// (the report is rewritten).
+    #[arg(long)]
+    recompare: bool,
     /// Build with the reference only.
     #[arg(long)]
     reference_only: bool,
@@ -169,7 +173,18 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .first()
                 .ok_or("usage: cargo xtask corpus report <report.json>")?;
             let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
-            let r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            let mut r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            if a.recompare {
+                // The verdicts again from the recorded runs, with the current comparison rules.
+                for p in r.packages.iter_mut().filter(|p| !p.slean.is_empty()) {
+                    let (v, problems) = judge(&p.reference, &p.slean);
+                    p.verdict = v;
+                    p.problems = problems;
+                }
+                if let Some(dir) = f.parent() {
+                    write_report(&r, dir)?;
+                }
+            }
             print!("{}", r.markdown());
             Ok(())
         }
@@ -605,50 +620,8 @@ fn run_package(
         res.verdict = Verdict::ReferenceOnly;
         return res;
     };
-    let (verdict, mut problems) = compare::compare(
-        &compare::Side {
-            exit: r0.exit,
-            log: &r0.log,
-            outputs: &r0.outputs,
-        },
-        &compare::Side {
-            exit: s0.exit,
-            log: &s0.log,
-            outputs: &s0.outputs,
-        },
-        8,
-    );
-    // FR9: the no-op rebuilds end alike and write nothing on either side.
-    if let (Some(rn), Some(sn)) = (&r0.noop, &s0.noop) {
-        if rn.exit != sn.exit {
-            problems.push(format!(
-                "the no-op rebuild ends with {} on the reference, {} on slean",
-                rn.exit, sn.exit
-            ));
-        }
-        if rn.changed != sn.changed {
-            problems.push(format!(
-                "the no-op rebuild writes {:?} on the reference, {:?} on slean",
-                rn.changed, sn.changed
-            ));
-        }
-    }
-    // Later rounds must repeat the first round's outputs on each side (determinism).
-    for (name, runs) in [("reference", &res.reference), ("slean", &res.slean)] {
-        for (i, r) in runs.iter().enumerate().skip(1) {
-            if r.outputs != runs[0].outputs || r.exit != runs[0].exit {
-                problems.push(format!(
-                    "the {name}'s round {} differs from its first round",
-                    i + 1
-                ));
-            }
-        }
-    }
-    res.verdict = if problems.is_empty() || verdict == Verdict::Timeout {
-        verdict
-    } else {
-        Verdict::Differs
-    };
+    let (verdict, problems) = judge(&res.reference, &res.slean);
+    res.verdict = verdict;
     res.problems = problems;
     if res.verdict == Verdict::Differs {
         res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
@@ -784,4 +757,57 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
         println!("{l}");
     }
     Ok(())
+}
+
+/// A package's verdict and problems from its runs (FR3–FR5, FR9): the first rounds compared, the
+/// no-op rebuilds compared, and every later round checked against its side's first.
+pub fn judge(reference: &[SideRun], slean: &[SideRun]) -> (Verdict, Vec<String>) {
+    let (Some(r0), Some(s0)) = (reference.first(), slean.first()) else {
+        return (Verdict::ReferenceOnly, vec![]);
+    };
+    let (verdict, mut problems) = compare::compare(
+        &compare::Side {
+            exit: r0.exit,
+            log: &r0.log,
+            outputs: &r0.outputs,
+        },
+        &compare::Side {
+            exit: s0.exit,
+            log: &s0.log,
+            outputs: &s0.outputs,
+        },
+        8,
+    );
+    // FR9: the no-op rebuilds end alike and write nothing on either side.
+    if let (Some(rn), Some(sn)) = (&r0.noop, &s0.noop) {
+        if rn.exit != sn.exit {
+            problems.push(format!(
+                "the no-op rebuild ends with {} on the reference, {} on slean",
+                rn.exit, sn.exit
+            ));
+        }
+        if rn.changed != sn.changed {
+            problems.push(format!(
+                "the no-op rebuild writes {:?} on the reference, {:?} on slean",
+                rn.changed, sn.changed
+            ));
+        }
+    }
+    // Later rounds must repeat the first round's outputs on each side (determinism).
+    for (name, runs) in [("reference", reference), ("slean", slean)] {
+        for (i, r) in runs.iter().enumerate().skip(1) {
+            if r.outputs != runs[0].outputs || r.exit != runs[0].exit {
+                problems.push(format!(
+                    "the {name}'s round {} differs from its first round",
+                    i + 1
+                ));
+            }
+        }
+    }
+    let verdict = if problems.is_empty() || verdict == Verdict::Timeout {
+        verdict
+    } else {
+        Verdict::Differs
+    };
+    (verdict, problems)
 }

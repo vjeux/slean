@@ -124,6 +124,10 @@ pub struct NormalizedLog {
     /// The job count of `Build completed successfully (N jobs).`, without the job computation
     /// when Lake counted it ([`JOB_COMPUTATION`]).
     pub jobs: Option<u64>,
+    /// Whether the log shows the job computation's line (a verbose build), so that `jobs` is
+    /// known without it.
+    #[serde(default)]
+    pub computation_shown: bool,
     pub warnings: usize,
     pub errors: usize,
 }
@@ -212,8 +216,11 @@ pub fn normalize_log(text: &str, replacements: &[(String, String)]) -> Normalize
         }
         match job_line(l) {
             Some((j, index)) => {
-                if j.ends_with(JOB_COMPUTATION) && index.is_some_and(|i| i > 0) {
-                    computation_counted = true;
+                if j.ends_with(JOB_COMPUTATION) {
+                    n.computation_shown = true;
+                    if index.is_some_and(|i| i > 0) {
+                        computation_counted = true;
+                    }
                 }
                 if !current.is_empty() {
                     blocks.push(std::mem::take(&mut current));
@@ -317,7 +324,11 @@ pub fn compare(r: &Side, s: &Side, max: usize) -> (Verdict, Vec<String>) {
             r.exit, s.exit
         ));
     }
-    if r.log.jobs != s.log.jobs {
+    // A log that does not show the job computation (not verbose) cannot tell whether Lake counted
+    // it, so totals one apart are its count, not a difference.
+    let one_apart = matches!((r.log.jobs, s.log.jobs), (Some(a), Some(b)) if a.abs_diff(b) == 1);
+    let hidden = !r.log.computation_shown || !s.log.computation_shown;
+    if r.log.jobs != s.log.jobs && !(one_apart && hidden) {
         problems.push(format!(
             "job counts differ: reference {:?}, slean {:?}",
             r.log.jobs, s.log.jobs
@@ -474,6 +485,26 @@ mod tests {
             compare(&r, &side(Exit::Timeout, &log, &o), 5).0,
             Verdict::Timeout
         );
+        // Without the job computation's line (not verbose), totals one apart are its count.
+        let three = normalize_log(
+            "✔ [1/2] Built A\nBuild completed successfully (3 jobs).\n",
+            &[],
+        );
+        let two = normalize_log(
+            "✔ [1/2] Built A\nBuild completed successfully (2 jobs).\n",
+            &[],
+        );
+        let five = normalize_log(
+            "✔ [1/2] Built A\nBuild completed successfully (5 jobs).\n",
+            &[],
+        );
+        let (s3, s2, s5) = (
+            side(Exit::Code(0), &three, &o),
+            side(Exit::Code(0), &two, &o),
+            side(Exit::Code(0), &five, &o),
+        );
+        assert_eq!(compare(&s3, &s2, 5).0, Verdict::Identical);
+        assert_eq!(compare(&s3, &s5, 5).0, Verdict::Differs);
     }
 
     /// spec 041 FR3: outputs are the files a build created, restamped or deleted; only traces
