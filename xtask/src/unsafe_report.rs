@@ -263,7 +263,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-kernel-lean", 175),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
-    ("slean-leanobj", 261),
+    ("slean-leanobj", 151),
     ("slean-hooks", 46),
     ("slean-record", 30),
     ("slean-olean", 16),
