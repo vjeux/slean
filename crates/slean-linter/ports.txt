@@ -190,7 +190,7 @@ Lean.Linter.omit = constants::omit
 Lean.Linter.MissingDocs.mkHandlerUnsafe = missing_docs::mk_handler_unsafe
 # Lean.Linter.AmbiguousOpen (tactic-meta):
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?
+_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind? = unused_decidable_in_type::entries::find_const_val_of_kind_q
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.instToMessageDataParameter
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Linter.Extra.UnnecessarySeqFocus.getPath
 # Batch AA (kernel-perf): declarations nothing references (FR33).

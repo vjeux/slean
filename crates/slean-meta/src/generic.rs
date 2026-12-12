@@ -2627,6 +2627,120 @@ type DTrie = lean_types::lean::meta::discr_tree::types::Trie<Obj>;
 type DKey = lean_types::lean::meta::discr_tree::types::Key;
 type DChild = lean_types::Prod<DKey, DTrie>;
 
+/// `Trie.foldM initialKeys f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
+/// chain's child under its key, or a node's values in order (`Array.foldlM`, `f s keys v`) and
+/// then its children's, each under its key.
+pub fn trie_fold_m(
+    monad: Monad<Obj>,
+    keys: lean_obj::LArray<DKey>,
+    f: Obj,
+    init: Obj,
+    t: DTrie,
+) -> Obj {
+    fold_m_trie(&monad, &f, keys, init, t)
+}
+
+fn fold_m_trie(
+    monad: &Monad<Obj>,
+    f: &Obj,
+    keys: lean_obj::LArray<DKey>,
+    init: Obj,
+    t: DTrie,
+) -> Obj {
+    use lean_types::lean::meta::discr_tree::types::TrieView;
+    match t.view() {
+        TrieView::Chain { key, child } => {
+            fold_m_trie(monad, f, keys.push(key.clone()), init, child.clone())
+        }
+        TrieView::Node { vs, children } => {
+            let after = Closure::from_fn_with(
+                vec![
+                    monad.clone().into_obj(),
+                    f.clone(),
+                    keys.clone().into_obj(),
+                    children.clone().into_obj(),
+                ],
+                1,
+                |caps, args| {
+                    let s = args.into_iter().next().expect("the accumulator");
+                    let keys = lean_obj::LArray::<DKey>::cast_ref(&caps[2]).clone();
+                    let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[3]).clone();
+                    fold_m_children(Monad::cast_ref(&caps[0]), &caps[1], keys, cs, 0, s)
+                },
+            );
+            let vals = fold_m_vals(monad, f, keys, vs.clone(), 0, init);
+            monad_bind(monad, vals, after)
+        }
+    }
+}
+
+/// `vs.foldlM (init := s) fun s v => f s keys v` from index `i`.
+fn fold_m_vals(
+    monad: &Monad<Obj>,
+    f: &Obj,
+    keys: lean_obj::LArray<DKey>,
+    vs: lean_obj::LArray<Obj>,
+    i: usize,
+    s: Obj,
+) -> Obj {
+    let Some(a) = vs.get(i).cloned() else {
+        return monad_pure(monad, s);
+    };
+    let step = Closure::cast_ref(f).apply(vec![s, keys.clone().into_obj(), a]);
+    let k = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            keys.into_obj(),
+            vs.into_obj(),
+            Obj::boxed(i + 1),
+        ],
+        1,
+        |caps, args| {
+            let s = args.into_iter().next().expect("the accumulator");
+            let keys = lean_obj::LArray::<DKey>::cast_ref(&caps[2]).clone();
+            let vs = lean_obj::LArray::<Obj>::cast_ref(&caps[3]).clone();
+            let i = caps[4].unbox().unwrap_or(usize::MAX);
+            fold_m_vals(Monad::cast_ref(&caps[0]), &caps[1], keys, vs, i, s)
+        },
+    );
+    monad_bind(monad, step, k)
+}
+
+/// `children.foldlM (init := s) fun s (k, t) => t.foldM (keys.push k) f s` from index `j`.
+fn fold_m_children(
+    monad: &Monad<Obj>,
+    f: &Obj,
+    keys: lean_obj::LArray<DKey>,
+    cs: lean_obj::LArray<DChild>,
+    j: usize,
+    s: Obj,
+) -> Obj {
+    use lean_types::ProdApi as _;
+    let Some((k, c)) = cs.get(j).map(|p| (p.fst().clone(), p.snd().clone())) else {
+        return monad_pure(monad, s);
+    };
+    let step = fold_m_trie(monad, f, keys.clone().push(k), s, c);
+    let next = Closure::from_fn_with(
+        vec![
+            monad.clone().into_obj(),
+            f.clone(),
+            keys.into_obj(),
+            cs.into_obj(),
+            Obj::boxed(j + 1),
+        ],
+        1,
+        |caps, args| {
+            let s = args.into_iter().next().expect("the accumulator");
+            let keys = lean_obj::LArray::<DKey>::cast_ref(&caps[2]).clone();
+            let cs = lean_obj::LArray::<DChild>::cast_ref(&caps[3]).clone();
+            let j = caps[4].unbox().unwrap_or(usize::MAX);
+            fold_m_children(Monad::cast_ref(&caps[0]), &caps[1], keys, cs, j, s)
+        },
+    );
+    monad_bind(monad, step, next)
+}
+
 /// `Trie.foldValuesM f init t` (Lean.Meta.DiscrTree.Util), through the caller's `Monad`: a
 /// chain's child, or a node's values in order (`Array.foldlM`) and then its children's.
 pub fn trie_fold_values_m(monad: Monad<Obj>, f: Obj, init: Obj, t: DTrie) -> Obj {
@@ -3178,6 +3292,31 @@ pub fn view_subexpr(
         coords.into_obj(),
     ]);
     vs_aux(&ctx, visit, lean_obj::LArray::new(), 0, root)
+}
+
+/// `viewAux k fvars coords e` (private, Lean.Meta.ExprLens), through the caller's dictionaries:
+/// [`view_subexpr`]'s walk from the given coordinates and free variables (inlined user code, such
+/// as `viewSubexpr`'s, calls it by name).
+#[allow(clippy::too_many_arguments)]
+pub fn view_aux(
+    monad: Monad<Obj>,
+    lift: lean_types::init::prelude::MonadLiftT<Obj, Obj>,
+    ctl: MonadControlT<Obj, Obj>,
+    err: lean_types::lean::exception::MonadError<Obj>,
+    k: Obj,
+    fvars: lean_obj::LArray<Expr>,
+    coords: lean_types::List<Nat>,
+    e: Expr,
+) -> Obj {
+    let coords = lean_obj::LArray::from_vec(coords.iter().cloned().collect::<Vec<Nat>>());
+    let ctx = lean_obj::LArray::from_vec(vec![
+        monad.into_obj(),
+        lift.into_obj(),
+        ctl.into_obj(),
+        err.into_obj(),
+        coords.into_obj(),
+    ]);
+    vs_aux(&ctx, k, fvars, 0, e)
 }
 
 /// `viewAux k fvars (coords[i:]) e`.

@@ -868,6 +868,45 @@ pub mod exports {
         // `[]` is the scalar `List.nil`; a `cons` is a constructor object.
         ctx.as_obj().ctor().is_some()
     }
+    /// `whenCheck e m` (private, LetToHave.lean:114): the Lean action `m` when full checking is
+    /// needed (`Context.check`), else `{ expr := e, type? := none }`. Inlined user code (and
+    /// `visit`'s compiled callers) call it by name.
+    #[allow(clippy::too_many_arguments)]
+    pub fn when_check(
+        e: Expr,
+        m: lean_obj::Obj,
+        ctx: &lean_types::lean::meta::let_to_have::Context,
+        st: &lean_types::init::system::st::Ref<
+            lean_obj::Obj,
+            lean_types::lean::meta::let_to_have::State,
+        >,
+        meta_ctx: &lean_types::lean::meta::basic::Context,
+        meta_st: &lean_types::init::system::st::Ref<
+            lean_obj::Obj,
+            lean_types::lean::meta::basic::State,
+        >,
+        core_ctx: &lean_types::lean::core_m::Context,
+        core_st: &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::core_m::State>,
+    ) -> Result<lean_types::lean::meta::let_to_have::Result, lean_types::lean::exception::Exception>
+    {
+        use lean_obj::Value as _;
+        use lean_types::lean::meta::let_to_have::{Result as LResult, ResultApi};
+        if !context_check(ctx) {
+            return Ok(LResult::mk(e, lean_types::Option::none()));
+        }
+        let out = lean_obj::closure::Closure::from_obj(m).apply(vec![
+            ctx.clone().into_obj(),
+            st.clone().into_obj(),
+            meta_ctx.clone().into_obj(),
+            meta_st.clone().into_obj(),
+            core_ctx.clone().into_obj(),
+            core_st.clone().into_obj(),
+            lean_obj::Obj::boxed(0),
+        ]);
+        lean_obj::closure::decode_est_out(out)
+            .map(LResult::from_obj)
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    }
     use super::*;
 
     /// `Lean.Meta.letToHave`.

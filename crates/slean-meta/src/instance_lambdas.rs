@@ -184,6 +184,37 @@ pub fn check_assignment_cache(
     Ok(())
 }
 
+/// `CheckAssignment.findCached? e` (private, ExprDefEq.lean): the instance's `findCached?`
+/// (inlined user code calls it by name).
+#[allow(clippy::too_many_arguments)]
+pub fn check_assignment_find_cached_private(
+    e: &lean_types::lean::expr::Expr,
+    ctx: &CaCtx,
+    st: &StRef<CaState>,
+    meta_ctx: &lean_types::lean::meta::basic::Context,
+    meta_st: &StRef<lean_types::lean::meta::basic::State>,
+    core_ctx: &lean_types::lean::core_m::Context,
+    core_st: &StRef<lean_types::lean::core_m::State>,
+) -> Result<lean_types::Option<lean_types::lean::expr::Expr>, lean_types::lean::exception::Exception>
+{
+    check_assignment_find_cached(e, ctx, st, meta_ctx, meta_st, core_ctx, core_st)
+}
+
+/// `CheckAssignment.cache e r` (private, ExprDefEq.lean): the instance's `cache`.
+#[allow(clippy::too_many_arguments)]
+pub fn check_assignment_cache_private(
+    e: lean_types::lean::expr::Expr,
+    r: lean_types::lean::expr::Expr,
+    ctx: &CaCtx,
+    st: &StRef<CaState>,
+    meta_ctx: &lean_types::lean::meta::basic::Context,
+    meta_st: &StRef<lean_types::lean::meta::basic::State>,
+    core_ctx: &lean_types::lean::core_m::Context,
+    core_st: &StRef<lean_types::lean::core_m::State>,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    check_assignment_cache(e, r, ctx, st, meta_ctx, meta_st, core_ctx, core_st)
+}
+
 /// `instToFormatUnificationHints._lam_0 inst h` (UnificationHint.lean, `format h.discrTree`), the
 /// closure FR46's generated instance constant is: `DiscrTree.format` at the captured
 /// `ToFormat Name`. `UnificationHints` is a one-field structure, so `h` is its tree.

@@ -1162,7 +1162,7 @@ Lean.Expr.instantiateLevelParamsCore = level_params::exports::instantiate_level_
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkApp
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.checkAssignmentAux
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignmentQuick.check
-# unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignmentQuick.checkImpl
+Lean.Meta.CheckAssignmentQuick.checkImpl = expr_def_eq::exports::check_assignment_quick_impl
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.run
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.throwCheckAssignmentFailure
 # unreferenced (oracle refscan 2873d704: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.throwOutOfScopeFVar
@@ -1225,7 +1225,7 @@ Lean.Meta.instantiateStructDefaultValueFn? = generic::instantiate_struct_default
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.foldValuesM
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.mapArrays
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.mapArraysM
-# unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.DiscrTree.Trie.foldM
+Lean.Meta.DiscrTree.Trie.foldM = generic::trie_fold_m
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.forEachExpr
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.simpHaveTelescope
 # unreferenced (oracle refscan 9b888d71: no reference in slean or Mathlib's compiled code): Lean.Meta.SynthInstance.addAnswer
@@ -1254,9 +1254,9 @@ Lean.Meta.forEachExpr' = generic::for_each_expr_prime
 Lean.Meta.forEachExpr = generic::for_each_expr
 Lean.Meta.DiscrTree.Trie.foldValuesM = generic::trie_fold_values_m
 Lean.Meta.DiscrTree.Trie.mapArraysM = generic::trie_map_arrays_m
-# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached?
-# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache
-# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.findCached? = instance_lambdas::check_assignment_find_cached_private
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.CheckAssignment.cache = instance_lambdas::check_assignment_cache_private
+_private.Lean.Meta.ExprDefEq.0.Lean.Meta.typeOccursCheckImp = expr_def_eq::exports::type_occurs_check_imp_e
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.simpAssignmentArgAux
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.getDefEqCacheKind
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprDefEq.0.Lean.Meta.mkCacheKey
@@ -1301,11 +1301,11 @@ _private.Lean.Meta.WHNF.0.Lean.Meta.unfoldNestedDIte = whnf::exports::unfold_nes
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.CongrTheorems.0.Lean.Meta.addPrimeToFVarUserNames
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.CongrTheorems.0.Lean.Meta.setBinderInfosD
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): Lean.Expr.instantiateLevelParamsHook
-# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray
+_private.Lean.Util.InstantiateLevelParams.0.Lean.Expr.getParamSubstArray = level_params::exports::get_param_subst_array
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.SynthInstance.0.Lean.Meta.panicCacheHitDiffers
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.BinderNameHint.0.Lean.enterScope
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.BinderNameHint.0.Lean.makeFresh
-# unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.whenCheck
+_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.whenCheck = let_to_have::exports::when_check
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.withLetFVars
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.incCount
 # unreferenced (oracle refscan ccf6dae0: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Offset.0.Lean.Meta.withInstantiatedMVars
@@ -1399,7 +1399,7 @@ Lean.Meta.DiscrTree.instHashableKey = discr_tree::types::exports::inst_hashable_
 # unreferenced (oracle refscan d7ec34b4: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.withNewLocalInstancesImpAux
 Lean.Meta.Canonicalizer.instInhabitedState = canonicalizer::exports::inst_inhabited_state
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Meta.CheckAssignment.instMonadCacheExprCheckAssignmentM
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux
+_private.Lean.Meta.ExprLens.0.Lean.Meta.viewAux = generic::view_aux
 
 # Lean.ReservedNameAction (olean/db; the all-Rust link's finish line).
 Lean.registerReservedNameAction = reserved_name_action::register_reserved_name_action
@@ -1590,7 +1590,6 @@ _private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hy
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.trySynthInstance
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.throwFailedToSynthesize
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.synthInstance
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.SynthInstance.0.Lean.Meta.synthPendingImp
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.ProjReductionKind.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.ProjReductionKind.ctorElim._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.ProjReductionKind.no.elim
@@ -1612,7 +1611,6 @@ _private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hy
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.EtaStructMode.toUInt64
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.ProjReductionKind.toUInt64
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.CanUnfoldPredicateConfig.default
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.Config.toKey
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.Config.toConfigWithKey
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.ConfigWithKey.withCanUnfoldAtMatcherPred
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.ConfigWithKey.setTransparency
@@ -1779,7 +1777,6 @@ _private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hy
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.lambdaMetaTelescope
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.withNewFVar
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.withLocalDeclImp
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.withLocalDecl
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.withLocalDeclD
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.withLocalDeclNoLocalInstanceUpdate
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.withLocalDecls
@@ -1863,7 +1860,6 @@ _private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hy
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.etaExpand
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.instantiateMVarsIfMVarApp
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.instantiateMVarsProfiling
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Basic.0.Lean.Meta.setAllDiagRanges
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.realizeValue
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Meta.realizeConst
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.PPContext.runCoreM
