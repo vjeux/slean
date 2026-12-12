@@ -267,7 +267,30 @@ pub fn changes(
         }
         let ext_fp = keyed::ext_fp(ext.name());
         changed.names.insert(ext_fp, name_str(ext.name()));
-        changed.extension(ext_fp, changed_keys(ext_fp, old_rec, new_rec));
+        let keys = changed_keys(ext_fp, old_rec, new_rec);
+        if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+            let status = |r: Option<&Recording>| {
+                r.map(|r| {
+                    format!(
+                        "whole={} opaque={} key_writes={}",
+                        r.whole.contains(&ext_fp),
+                        r.opaque.contains(&ext_fp),
+                        r.key_writes.iter().filter(|w| w.0 == ext_fp).count()
+                    )
+                })
+            };
+            eprintln!(
+                "slean daemon: changed extension {}: keys {:?}; old {:?}; new {:?}",
+                name_str(ext.name()),
+                keys.as_ref().map(|k| k.len()),
+                status(old_rec),
+                status(new_rec)
+            );
+        }
+        changed.extension(ext_fp, keys);
+        if name_str(ext.name()) == "Lean.declRangeExt" {
+            changed.positional.insert(ext_fp);
+        }
     }
     let (oq, nq) = (quot_contexts(old)?, quot_contexts(new)?);
     Ok(Effects {

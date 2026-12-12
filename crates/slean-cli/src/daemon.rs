@@ -418,8 +418,14 @@ impl LeanEngine {
                 return Err("a later command's quotation context may move".into());
             }
         }
-        for rec in &later {
+        for (k, rec) in later.iter().enumerate() {
             if let Some(r) = fast::conflict(&rec.reads, changed) {
+                if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
+                    eprintln!(
+                        "slean daemon: the command at byte {} read {r:?}",
+                        spans[i + 1 + k].0
+                    );
+                }
                 return Err(format!("a later command read {}", read_name(&r, changed)));
             }
         }
@@ -501,7 +507,8 @@ fn read_name(r: &slean_build::record::Read, changed: &fast::Changed) -> String {
     let named = |fp: &u128| changed.names.get(fp).cloned().unwrap_or_default();
     match r {
         Read::Const { name, part } => format!("{part:?} of {}", named(name)),
-        Read::Ext { ext } | Read::ExtKey { ext, .. } => format!("extension {}", named(ext)),
+        Read::Ext { ext } => format!("extension {}", named(ext)),
+        Read::ExtKey { ext, .. } => format!("a key of extension {}", named(ext)),
         other => format!("{other:?}")
             .split([' ', '{'])
             .next()

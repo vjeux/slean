@@ -72,6 +72,11 @@ pub struct Changed {
     pub exts: HashMap<Fp, Option<HashSet<Fp>>>,
     /// Names of the changed constants and extensions, for the daemon's reasons.
     pub names: HashMap<Fp, String>,
+    /// Extensions keyed by declaration whose whole-state readers only look at the declarations
+    /// at or after their own command (Lean's `declRangeExt`: the linters' `getNamesFrom` and
+    /// `Position.getDeclsAfter`): a change to the keys of the edited command's declarations,
+    /// which all come before the later commands, is invisible to their whole reads.
+    pub positional: HashSet<Fp>,
 }
 
 impl Changed {
@@ -108,7 +113,11 @@ pub fn conflict(reads: &[(Read, Fp)], changed: &Changed) -> Option<Read> {
             .get(&name)
             .is_some_and(|&first| part >= first),
         Read::ConstSet { .. } => changed.const_set,
-        Read::Ext { ext } => changed.exts.contains_key(&ext),
+        Read::Ext { ext } => match changed.exts.get(&ext) {
+            Some(Some(_)) => !changed.positional.contains(&ext),
+            Some(None) => true,
+            None => false,
+        },
         Read::ExtKey { ext, key } => match changed.exts.get(&ext) {
             Some(Some(keys)) => keys.contains(&key),
             Some(None) => true,
@@ -257,5 +266,20 @@ mod tests {
         // A search from 20 runs through 21 into 22.
         assert!(!quot_contexts_kept(&[m(22)], &taken, &[]));
         assert!(quot_contexts_kept(&[], &taken, &[1]));
+    }
+
+    /// spec 030 FR18: a whole read of a positional extension (declaration ranges) does not see a
+    /// key-by-key change to the edited command's declarations; a key read of a changed key, and
+    /// a whole read after a whole change, do.
+    #[test]
+    fn positional_extensions_hide_earlier_declarations_from_whole_reads() {
+        let mut changed = Changed::default();
+        changed.positional.insert(10);
+        changed.extension(10, Some([100].into_iter().collect()));
+        let read = |r: Read| vec![(r, 0)];
+        assert_eq!(conflict(&read(Read::Ext { ext: 10 }), &changed), None);
+        assert!(conflict(&read(Read::ExtKey { ext: 10, key: 100 }), &changed).is_some());
+        changed.extension(10, None);
+        assert!(conflict(&read(Read::Ext { ext: 10 }), &changed).is_some());
     }
 }
