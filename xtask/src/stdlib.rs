@@ -108,6 +108,8 @@ pub const USAGE: &str =
       the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
+      Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
+      the host target (target/x86_64-unknown-linux-gnu/release): direct calls, no GOT.
       Profile-guided optimization (thin LTO): --pgo-generate builds target/slean-pgo-gen-toolchain
       instrumented (its lean only; raw profiles where LLVM_PROFILE_FILE says); --pgo-use FILE
       builds target/slean-pgo-toolchain with a merged profile; --pgo does both, training on every
@@ -262,6 +264,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         "target"
     });
+    // The profile (spec 004 FR18, DEC-3): `gate` (no LTO, relinks in seconds) for the gates and the
+    // lander; `release` (thin LTO) with --lto, and for the debug, coverage and PGO variants, whose
+    // numbers and baselines come from it.
+    let profile: &str = if args.has("lto") || coverage || memcheck || asan || pgo != Pgo::Off {
+        "release"
+    } else {
+        "gate"
+    };
+    // The binaries' own codegen flags (spec 004 FR21, FR22), under an explicit target so that
+    // they stay off build scripts and procedural macros.
+    let codegen = binary_rustflags(profile, coverage || memcheck || asan, &pgo);
     let features: Vec<&str> = if coverage {
         vec!["--features", "slean-runtime,coverage"]
     } else if memcheck {
@@ -269,8 +282,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else if asan {
         // an explicit target keeps the sanitizer off build scripts and procedural macros
         vec!["--features", "slean-runtime,asan", "--target", HOST_TARGET]
-    } else if pgo != Pgo::Off {
-        // the same for the profile flags
+    } else if !codegen.is_empty() {
         let mut f = features.to_vec();
         f.extend(["--target", HOST_TARGET]);
         f
@@ -278,8 +290,9 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
         features.to_vec()
     };
     // AddressSanitizer on stable rustc: an unstable flag, so RUSTC_BOOTSTRAP (only for --asan:
-    // setting RUSTFLAGS at all would replace the configuration's). PGO's flags go to the binaries'
-    // builds only (`pgo_env`): the symbol scan below reads the normal build's libraries.
+    // setting RUSTFLAGS at all would replace the configuration's). The binaries' codegen flags go
+    // to their builds only (`codegen_env`): the symbol scan below reads the normal build's
+    // libraries.
     let sanitizer_env: Vec<(&str, String)> = if asan {
         let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
         vec![
@@ -292,27 +305,17 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     } else {
         Vec::new()
     };
-    let pgo_env: Vec<(&str, String)> = match &pgo {
-        Pgo::Off => Vec::new(),
-        Pgo::Generate | Pgo::Use(_) => {
-            let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
-            let flag = match &pgo {
-                Pgo::Use(p) => format!("-Cprofile-use={}", p.display()),
-                _ => "-Cprofile-generate".to_string(),
-            };
-            vec![("RUSTFLAGS", format!("{flags} {flag}").trim().to_string())]
-        }
-    };
-    // The profile (spec 004 FR18, DEC-3): `gate` (no LTO, relinks in seconds) for the gates and the
-    // lander; `release` (thin LTO) with --lto, and for the debug, coverage and PGO variants, whose
-    // numbers and baselines come from it.
-    let profile: &str = if args.has("lto") || coverage || memcheck || asan || pgo != Pgo::Off {
-        "release"
+    let codegen_env: Vec<(&str, String)> = if codegen.is_empty() {
+        Vec::new()
     } else {
-        "gate"
+        let flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+        vec![(
+            "RUSTFLAGS",
+            format!("{flags} {}", codegen.join(" ")).trim().to_string(),
+        )]
     };
     // where cargo puts the binaries
-    let bin_dir = if asan || pgo != Pgo::Off {
+    let bin_dir = if asan || !codegen.is_empty() {
         target.join(HOST_TARGET).join(profile)
     } else {
         target.join(profile)
@@ -387,10 +390,10 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
     let rust_symbols = {
         let mut scan: Vec<String> = cargo_args.clone();
         scan[2] = "gate".into();
-        // A PGO build reads the normal build's libraries (the same symbols, nothing compiled
-        // twice): no explicit target, no profile flags, the normal target directory and
-        // link-argument files.
-        let (scan_target, scan_links) = if pgo != Pgo::Off {
+        // A build with its own codegen flags (thin LTO, PGO) reads the normal build's libraries (the
+        // same symbols, nothing compiled twice): no explicit target, no codegen flags, the normal
+        // target directory and link-argument files.
+        let (scan_target, scan_links) = if !codegen.is_empty() {
             if let Some(i) = scan.iter().position(|a| a == "--target") {
                 scan.drain(i..i + 2);
             }
@@ -495,7 +498,7 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
             .env("CARGO_TARGET_DIR", &target)
             .envs(sanitizer_env.iter().map(|(k, v)| (*k, v.as_str())))
-            .envs(pgo_env.iter().map(|(k, v)| (*k, v.as_str())))
+            .envs(codegen_env.iter().map(|(k, v)| (*k, v.as_str())))
             .env("SLEAN_LINK_ARGS", &link_file)
             .env("SLEAN_LAKE_LINK_ARGS", &lake_link)
             .env("SLEAN_LEANEXPORT_LINK_ARGS", &leanexport_link)
@@ -827,6 +830,25 @@ fn pgo_mode(args: &Args) -> Result<Pgo, String> {
             .map_err(|e| format!("--pgo-use {f}: {e}")),
         (false, None) => Ok(Pgo::Off),
     }
+}
+
+/// The Rust codegen flags of the toolchain binaries' build, beyond the profile's: a thin-LTO
+/// build (`release` without coverage, memcheck or asan instrumentation) compiles non-PIC
+/// (`-Crelocation-model=static`, spec 004 FR22), and a PGO build adds its profile flag (FR21).
+/// Under the PIE default, rustc's x86-64 Linux target calls every function it cannot prove local
+/// (one of another codegen unit) through the GOT, with relocations the linker cannot relax; the
+/// static relocation model makes those calls, and accesses to statics, direct.
+fn binary_rustflags(profile: &str, instrumented: bool, pgo: &Pgo) -> Vec<String> {
+    let mut flags = Vec::new();
+    if profile == "release" && !instrumented {
+        flags.push("-Crelocation-model=static".to_string());
+    }
+    match pgo {
+        Pgo::Off => {}
+        Pgo::Generate => flags.push("-Cprofile-generate".to_string()),
+        Pgo::Use(p) => flags.push(format!("-Cprofile-use={}", p.display())),
+    }
+    flags
 }
 
 /// The C compiler flags of a PGO build, and what its object cache key must also cover (the
@@ -2099,6 +2121,26 @@ mod tests {
         );
     }
     use super::resolve_cc_in;
+
+    /// spec 004 FR22: thin-LTO builds (`--lto`, PGO) compile the binaries non-PIC; the gate
+    /// profile and the instrumented debug builds keep rustc's default.
+    #[test]
+    fn thin_lto_builds_compile_non_pic() {
+        use super::{Pgo, binary_rustflags};
+        let static_reloc = vec!["-Crelocation-model=static".to_string()];
+        assert_eq!(binary_rustflags("release", false, &Pgo::Off), static_reloc);
+        assert!(binary_rustflags("gate", false, &Pgo::Off).is_empty());
+        assert!(binary_rustflags("release", true, &Pgo::Off).is_empty());
+        assert_eq!(
+            binary_rustflags("release", false, &Pgo::Generate),
+            vec![static_reloc[0].clone(), "-Cprofile-generate".to_string()]
+        );
+        let p = std::path::PathBuf::from("/t/slean.profdata");
+        assert_eq!(
+            binary_rustflags("release", false, &Pgo::Use(p))[1],
+            "-Cprofile-use=/t/slean.profdata"
+        );
+    }
 
     /// spec 004 FR21: PGO builds have their own output directories, pass their profile flags to
     /// the C compiler, and key the objects by the profile's content (a new profile at the same
