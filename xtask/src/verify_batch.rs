@@ -438,7 +438,8 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let slow = vec![
         (
             "slow".to_string(),
-            "#eval (List.range 300000000).foldl (· + ·) 0\n".to_string(),
+            // A sleep: slow on any build (a computation got faster than the limit once, Dec 12).
+            "#eval IO.sleep 20000\n".to_string(),
         ),
         (
             "quick".to_string(),
