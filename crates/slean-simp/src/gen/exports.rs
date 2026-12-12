@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5bd67c93492c54a2
+//! ports.txt fingerprint: e3b3e07c254f97c2
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3467,6 +3467,14 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isPerm" = crate::simp_theorems::exports::is_perm {
         fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isPerm(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_isPerm___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess.go" = crate::simp_theorems::exports::preprocess_go_e {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess_go(x0: bool, x1: bool, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess_go___boxed;
+    }
+    port "Lean.Meta.instBEqSimpTheorem._lam_0" = crate::simp_theorems::exports::inst_beq_simp_theorem_lam_0 {
+        fn l_Lean_Meta_instBEqSimpTheorem___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed;
     }
     port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite" = crate::simp_theorems::exports::check_bad_rewrite {
         fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::MetaM<'_>;
