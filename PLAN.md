@@ -96,11 +96,53 @@ Owners (ten agents, spec 006 DEC-4):
 - kernel performance: the kernels, `grind`, `sym`, import performance.
 - runtime: the parser, the parser compiler, linters, `Lean.Expr`/`LocalContext`, the shared core helpers (`slean_core::rt`), `Lean.Server`, `Lean.Widget`, `Lean.DocString` and `Lean.Elab.DocString`.
 
-## Rough timeline
+## Post-port master plan (approved by vjeux, Dec 12 2026)
 
-| Weeks | Milestones |
-|---|---|
-| 1 | K1, R1, F1, I1 started, O1, O2, Q1, B0, B1 started, E0 |
-| 2 | K2, K3, R2, O3, Q2, B1, E1 |
-| 3–4 | F2, R3, I2, B2, E2 |
-| 4–6 | F3, B3, B4; elaborator fast mode; published speed comparison with Lean |
+Every stage below runs in parallel across disjoint crates except where a dependency on Gate 0 (compiled `Lean.*`/`Lake.*` leaving the binary) is explicit. Every item respects the specs (`specs/001`–`041`, including `spec 003` FR14 zero-ACE file loading and `spec 035` SemVer release tags `v<lean>-slean.<major>.<minor>.<patch>`).
+
+### Gate 0 — Zero-stub all-Rust `main`
+- Land the final 4 finish-line branches (`perf-jit` FR15/FR17/FR43 + FR18 plugin AOT shim + 4 IO symbols, `IR` `liftMacroM` = 0 Left across 151k lines, `olean/db` batch 18 dropping 2 dead `Hygiene` arms + regen, `compiler-ir` `handport1`).
+- Flip `cargo xtask slean` default build to zero compiled `Lean.*`/`Lake.*`/`LeanExport.*` objects and zero link stubs.
+- Verify straight off `main`: 4,560/4,560 real Lean tests, 8,713/8,713 Mathlib `--strict`, 71/71 community REPL, and a fresh 20-benchmark alternating-order all-Rust PGO `lean-bench` v2 scorecard.
+
+### Phase 1 — Unify, delete sprint debt, and ship `v4.36.0-slean.1.0.0`
+*No new features until duplication and transitional hybrid glue are cleaned up.*
+1. **Single multi-call `slean` binary (`perf-daemon`, `perf-db`, spec 035):** collapse the 7 binary crates (`lean`, `lake`, `leanc`, `leanchecker`, `leanexport`, `leanir`, `kcheck`) into one `slean` executable dispatching on `argv[0]` with relative symlinks; drop compiled `Lean.*`/`Lake.*` from the archive (~1.39 GB → ~500–650 MB); keep bin-only splits for <10 s incremental dev rebuilds.
+2. **Darwin arm64 & Linux portability (`perf-db`, spec 035):** finish native Apple Silicon build & Seatbelt `release verify` (`darwin_aarch64`), add macOS `getloadavg()`/`vm_statistics64`, and audit/lower Linux glibc/`libstdc++` portability floor.
+3. **Public `README.md` & `v4.36.0-slean.1.0.0` release (`coordinator`, `perf-db`, on vjeux's go-ahead):** replace placeholder README with `elan` install instructions + honest all-Rust PGO `lean-bench` scorecard; publish `v4.36.0-slean.1.0.0` (and `stable`) on `vjeux/slean`.
+4. **Delete hybrid swap glue (`oracle`, `frontend`, `IR`, `compiler-ir` — after Gate 0):** remove `originals`, `SLEAN_RUST`/`SLEAN_RUST_CHECK`/`port::enabled` dispatch, `slean-leanobj` hybrid swap/crosscheck code, ~17,000 eager startup `dynsym::find` lookups, `porting/translate.tsv`, and hybrid-only `lean-patches`; prune `lean-calls` (20.4k LOC) and `lean-glue` strictly to `Init`/`Std`.
+5. **Collapse duplicated crates & helpers:**
+   - Unify `slean-export` + `slean-leanexport` onto one NDJSON codec (`kernel-perf`, `perf-kernel`) + upstream `#16705` peak-RAM cut (1,076 → 363 MB).
+   - Wire `slean-build`'s daemon/action-cache directly onto `slean-lake` and delete `slean-build`'s duplicate Lake TOML/manifest/DAG parser (`IR`, `perf-daemon`).
+   - Delete `slean-hooks` (superseded by `slean-record`, after Gate 0) and memoize `slean_record::keyed::ext_fp` (`perf-daemon`).
+   - Consolidate `slean-core` into `lean-containers` + `slean-lean-core` (`frontend`, `olean/db`).
+   - Replace remaining ~170 local `fn name(...)` helpers with `slean_core::rt::names::name` (`perf-rt`), sweep ~19 remaining monad-generic dictionary call sites (`tactics`), retire 136 inline-reached marks (`oracle`), and delete stray `main.rs` in `slean-ir`/`slean-simp`.
+6. **Finish in-flight spec tracks:** `slean repl` FR6 (`cargo xtask repl bench` + pipelined parallelism, `perf-snapshot`, spec 034 → 11/11 FRs) and Reservoir (175) + Lean law (247) + Mega (5/5) corpora (`perf-corpus-lake`, spec 041).
+
+### Phase 2 — Unlock held post-port performance & memory wins
+*Exit: all 20 `lean-bench` v2 benchmarks ≤ 1.0× stock, `slean-kcheck` beats `gruszka` on wall & RAM, `slean-kcheck --olean` checks Mathlib ≤ 3 GB RAM, ship `v4.36.0-slean.2.0.0`.*
+- **Porting ABI & runtime (`IR`, `olean/db`, `compiler-ir`, `perf-rt`, `runtime`):** direct Rust-to-Rust calls + inline all 583 held hot accessors (after Gate 0); `&Expr`/`&Name`/`&Environment` borrow sweep + `oracle` debug CoW detector; cut MT `lean_dec_ref_cold` contention (unlocking 16-core `slean repl` batch scaling); parallel HAMT `Drop` + fast pointer hashers; cross-language ThinLTO (`Init`/`Std` C + Rust) & BOLT evaluation; upstream runtime PRs (`#17085`, `#17053`/`#16098`/`#17071`, `#16014`/`#16015`/`#16013`/`#15992`, `#15258`, `#15693`, `ArrayMut::insert` `memmove`).
+- **Elaborator, Meta, tactics & CLI (`perf-meta`, `elaborator core`, `kernel-perf`, `tactics`, `perf-sat`, `frontend`):** `slean-env` (`ParametricAttribute.getParam?`, borrowed `contains`/`findAsync?`, direct `isReservedName`, `resolveLocalName`); tag-test fast paths over `Expr::view`, `isDefEq`/`whnf`, reducibility memo, `DiscrTree.getKeyArgs`, upstream Meta/simp/TC PRs (`#16348`, `#16620`, `#17064`, `#17034`/`#17032`/`#15755`, `#15670`, `#14448`, `#15638`/`#15639`, `#8883`, `#16336`); postponed TC blocker wakeup + negative TC `SearchCard`; `LazyDiscrTree` in-place append + `IO.Ref` fix + per-module slices (`exact?`/`apply?`/`rw?`); `grind` `#16983`/`#16985`/`#16989` + opt-in e-graph lane; flat-`Vec` `bv_decide` bit-blasting/AIG; early batch `InfoTree` free (`#17088`), linter snapshot plumbing, `KeyedDeclsAttribute.addBuiltin` O(1) (`#17072`).
+- **Fast kernel (`perf-kernel`, `olean/db`, spec 014):** 16-byte `ExprNode`s; skip 0.67 GB base expression index in `slean-kcheck` (Mathlib NDJSON 4.8 → ~3.2 GB); wire `slean-kcheck --olean` onto `slean-db`'s bounded proof tier (Mathlib `.olean` 24.8 → ~2.5 GB, enabling 50–220 GB closures); reclaimable `mmap` expression arena; parallelize `bulk_build_exprs` + outlier fixes (`3^D` `try_eta_struct`, bitset fvar dedup, multi-limb Nat peel, alpha-canonical digest).
+- **Lake, incremental builds & AOT/JIT (`IR`, `perf-daemon`, `perf-jit`, `compiler-ir`):** native Lake builds on custom-target workspaces (`lean-patches/0071`, Mathlib no-op ~11 s → ~1 s) + `#15712`/`#15714`/`#16969`/`#15576`/`#15578`/`#16636`; declaration-level incremental elaboration B2–B4 + CoW zygote workers (spec 030); opt-in AOT/JIT passes (`flattenStructParams`, machine-word loops/bounds elision, unboxed `Option`/`Except`/`EST.Out`, `ScalarArgs` `#15641`, `PerceusReuse`, unified register VM, lazy `[init]` IR).
+
+### Phase 3 — Compact `.slean` format & `vjeux/slean-cdn`
+- **Compact `.slean` interface tier (`olean/db`, `perf-db`, spec 018):** apply our existing relative-varint + zstd proof codec (~3 B/expr) to interface terms, drop per-expression fingerprints (772 → ~13 MB per-constant/per-module only), compress records/indexes, and add 8-lane SIMD BLAKE3 → Mathlib **~180–250 MB interface** (+ 271 MB optional proofs) and Lean core **~50–80 MB**.
+- **Standalone `.slean` hydration (`olean/db`, `perf-db`):** hydrate `Lean.Environment`, pure-data extension entries (zero raw pointers), and prebuilt global `DiscrTree`s directly from `.slean` with zero `.olean` files required on disk; lazy `addImportedFn` (`#17152`); transparent `.olean` fallback + `--emit-olean` for `comparator`/mixed teams.
+- **`vjeux/slean-cdn` & <50 MB bootstrapper (`perf-db`, `perf-daemon`):** host Lean core, tagged Mathlib releases, and top Reservoir packages on GitHub Releases indexed by a static `index.json` keyed on `(lean_version, format_version)` (zero API limits, 1-line switch to Cloudflare R2 if daily commits are ever added), plus an optional ~15–35 MB multi-call installer pulling `.slean` from the CDN.
+
+### Phase 4 — Memory safety & zero-ACE file loading (parallel)
+- **Complete `spec 003 DEC-4` unsafe removal (`frontend`):** 100% of non-tier-1 crates under `#![forbid(unsafe_code)]`, every tier-1 block audited with a checked `// SAFETY:` comment; audit `slean-rt-core` and `slean-ir` with routine `--memcheck`/ASAN/Miri checks (`frontend`, `perf-rt`).
+- **Close all 6 disk file-loading ACE gaps (`spec 003 FR14`, `spec 017 DEC-2`):**
+  1. `slean-olean-abi` (`olean/db`): validate every pointer, alignment, tag, region bound, and `LeanMPZ.m_digits` (including fast path); forbid v3 closures/thunks/tasks on import & REPL unpickle; fall back to regenerating from `.lean` source on failure.
+  2. `slean-db` / `slean-term` (`olean/db`, `perf-kernel`): never trust `PartRec.root` on untrusted `.slean`; bounds-check `Frozen` `mmap` headers/IDs; keep extension entries pointer-free.
+  3. `slean-image` (`runtime`): validate pointers + restrict targets to known registered functions, or replace with pointer-free `.slean` hydration.
+  4. `slean-ir` cached `.so` (`perf-jit`): compile in memory with Cranelift JIT or require verified-only cache (never `dlopen` unverified disk `.so`s).
+  5. Lake `preferReleaseBuild` / `precompileModules` (`IR`, `perf-daemon`): never `dlopen` prebuilt `.so`/`.dylib` from downloaded archives; run `.ir` through our compiler/JIT and keep `dlopen` strictly for explicit CLI `--plugin`/`--load-dynlib` or locally compiled sources.
+  6. `.ir` `@[extern]` (`perf-jit`): allowlist runtime/`Init`/`Std` symbols or gate untrusted FFI `dlsym`.
+
+### Phase 5 — Ecosystem, platforms, AI-for-math & Lean v4.37.0
+- **`linux_aarch64` packaging + macOS single-range `mmap` reservation** (`perf-db`, spec 035); Windows if requested.
+- **AI-for-math prover benchmarks** (`perf-snapshot`, `perf-corpus-lake`): `slean repl` + `verify-batch` on Goedel-Prover, Kimina, Pantograph, LeanDojo, MiniF2F, PutnamBench, OpenAI math (`EffectiveABC`), `grh-lean`.
+- **Branding & Lean v4.37.0 readiness** (`coordinator`, all tracks): reserve `slean` on crates.io / org / domain on go-ahead; rebase onto v4.37.0 on release.
+- **Long-horizon bets (after Phases 1–3):** `NativeHeap`/lazy `CompatHeap` membrane, compiled `simp` automata, cross-build proof cache, deterministic parallel elaboration + pure-Rust `Float` transcendentals, defunctionalized scheduler.
