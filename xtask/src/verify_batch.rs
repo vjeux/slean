@@ -1,0 +1,491 @@
+//! `cargo xtask verify-batch test|bench`: `slean verify-batch` end to end, and against cold
+//! `lean` runs on Mathlib files (spec 033).
+
+use crate::snapshot::{
+    LeanMsg, decl_ranges, default_slean, lake_lean_path, parse_lean_output, run_lean,
+    uses_sorry_warning,
+};
+use serde_json::{Value, json};
+use slean_snapshot_client::holes::{find_sorries, splice};
+use std::path::{Path, PathBuf};
+use std::time::Instant;
+
+pub const USAGE: &str = "\
+  verify-batch test [--slean BIN] [--lean BIN] [--keep DIR]
+      `slean verify-batch` on a batch of small files in three header groups: every file's
+      verdict (error, sorry, ok) against the reference Lean's on the file
+  verify-batch bench --mathlib DIR [--copies N (default 1)] [--jobs N (default 8)]
+                     [--slean BIN] [--lean BIN] [--json OUT] [--batch-only]
+      the snapshot benchmark's Mathlib holes x candidates, each pair its own file
+      (`import Mathlib` and one theorem), checked by one `slean verify-batch` and by cold
+      `lean` processes (slean's and the reference's, N at a time): wall time, peak RSS and the
+      agreement of every verdict
+";
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let with_values = ["slean", "lean", "keep", "mathlib", "copies", "jobs", "json"];
+    let a = crate::util::Args::parse(args, &with_values)?;
+    let mut known = with_values.to_vec();
+    known.push("batch-only");
+    a.check(&known)?;
+    match a.positional.first().map(String::as_str) {
+        Some("test") => test(&a),
+        Some("bench") => bench(&a),
+        _ => Err(format!("usage:\n{USAGE}")),
+    }
+}
+
+fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
+    match a.value("lean") {
+        Some(p) => Ok(PathBuf::from(p)),
+        None => Ok(crate::gen_check::lean_sysroot()?.join("bin/lean")),
+    }
+}
+
+/// A file's verdict: whether it has an error, whether a declaration uses `sorry`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct Verdict {
+    error: bool,
+    sorry: bool,
+}
+
+impl Verdict {
+    fn of_lean(msgs: &[LeanMsg]) -> Verdict {
+        Verdict {
+            error: msgs.iter().any(|m| m.severity == "error"),
+            sorry: msgs
+                .iter()
+                .any(|m| m.severity == "warning" && uses_sorry_warning(&m.text)),
+        }
+    }
+
+    fn of_batch(r: &Value) -> Verdict {
+        Verdict {
+            error: r["errors"].as_u64().unwrap_or(1) > 0,
+            sorry: r["sorry"] == true,
+        }
+    }
+}
+
+/// Runs `slean verify-batch` on `files` (id, code); its results in order, and the run's wall time
+/// and peak RSS.
+fn run_batch(
+    slean: &Path,
+    dir: &Path,
+    files: &[(String, String)],
+    extra: &[&str],
+    lean_path: Option<&str>,
+) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
+    let input = dir.join("batch.jsonl");
+    let output = dir.join("batch.out.jsonl");
+    let mut text = String::new();
+    for (id, code) in files {
+        text.push_str(&json!({"id": id, "code": code}).to_string());
+        text.push('\n');
+    }
+    std::fs::write(&input, text).map_err(|e| e.to_string())?;
+    let mut spec = slean_oracle::process::Spec::new(slean, dir)
+        .arg("verify-batch")
+        .arg(&input)
+        .arg("--out")
+        .arg(&output)
+        .timeout(std::time::Duration::from_secs(3600))
+        .env_remove("LEAN_SYSROOT")
+        .env_remove("LEAN_WORKER_PATH");
+    for x in extra {
+        spec = spec.arg(x);
+    }
+    if let Some(p) = lean_path {
+        spec = spec.env("LEAN_PATH", p);
+    }
+    let log = dir.join("batch.log");
+    let o = slean_oracle::process::run(&spec, &log)?;
+    let stderr = std::fs::read_to_string(&log).unwrap_or_default();
+    let results: Vec<Value> = std::fs::read_to_string(&output)
+        .map_err(|e| format!("{}: {e} ({stderr})", output.display()))?
+        .lines()
+        .map(|l| serde_json::from_str(l).unwrap_or(Value::Null))
+        .collect();
+    Ok((results, o, stderr))
+}
+
+/// Cold `lean` on each file, `jobs` at a time; each file's verdict, wall time and peak RSS (KiB),
+/// and the whole run's wall time.
+fn run_cold(
+    lean: &Path,
+    files: &[PathBuf],
+    lean_path: Option<&str>,
+    jobs: usize,
+    tag: &str,
+) -> Result<(f64, Vec<(Verdict, f64, u64)>), String> {
+    let t = Instant::now();
+    let results = std::sync::Mutex::new(vec![None; files.len()]);
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|sc| {
+        for _ in 0..jobs.max(1) {
+            sc.spawn(|| {
+                loop {
+                    let k = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                    let Some(f) = files.get(k) else { return };
+                    let log = f.with_extension(format!("{tag}.out"));
+                    let r = run_lean(lean, f, lean_path, &log).map(|(out, o)| {
+                        let msgs =
+                            parse_lean_output(&out, &f.file_name().unwrap().to_string_lossy());
+                        (Verdict::of_lean(&msgs), o.usage.wall_s, o.usage.max_rss_kb)
+                    });
+                    results.lock().unwrap()[k] = Some(r);
+                }
+            });
+        }
+    });
+    let wall = t.elapsed().as_secs_f64();
+    let rs = results
+        .into_inner()
+        .unwrap()
+        .into_iter()
+        .map(|r| r.unwrap_or_else(|| Err("not run".into())))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((wall, rs))
+}
+
+/// The end-to-end batch: small files in three header groups (none, `import Lean`, `import Std`),
+/// with errors, `sorry`, parse errors, unsolved goals, output and same-named declarations in
+/// different files.
+fn e2e_files() -> Vec<(&'static str, &'static str)> {
+    vec![
+        ("ok", "theorem a : 1 + 1 = 2 := rfl\n"),
+        ("wrong", "theorem b : 1 + 1 = 3 := rfl\n"),
+        ("sorry", "theorem c : True := sorry\n"),
+        ("foo1", "def foo := 1\ntheorem d : foo = 1 := rfl\n"),
+        ("foo2", "def foo := 2\ntheorem e : foo = 2 := rfl\n"),
+        (
+            "lean",
+            "import Lean\nopen Lean in\n#eval toString (Name.mkSimple \"x\")\ntheorem g : 2 + 2 = 4 := by decide\n",
+        ),
+        ("parse", "theorem f : := rfl\n"),
+        (
+            "tactic",
+            "theorem h (a b : Nat) : a + b = b + a := by\n  omega\n",
+        ),
+        (
+            "unsolved",
+            "theorem k (p q : Prop) (hp : p) : p ∧ q := by\n  constructor\n  exact hp\n",
+        ),
+        (
+            "std",
+            "import Std\nopen Std in\ntheorem m : (HashMap.emptyWithCapacity 4 : HashMap Nat Nat).size = 0 := by simp\n",
+        ),
+        (
+            "lean-err",
+            "import Lean\nopen Lean Meta in\ntheorem n : (1 : Nat) = 2 := by decide\n",
+        ),
+        (
+            "heartbeats",
+            "set_option maxHeartbeats 1 in\ntheorem p (a b c : Nat) : a * (b + c) = a * b + a * c := by\n  simp [Nat.mul_add]\n",
+        ),
+        ("unknown", "theorem q : x = x := rfl\n"),
+        (
+            "comment-header",
+            "/- a comment -/\n-- another\ntheorem r : 3 = 3 := rfl\n",
+        ),
+        // Brings its process down (a stack overflow aborts Lean): the other files of its header
+        // group must not go with it (spec 033 FR6).
+        (
+            CRASH,
+            "partial def deep (n : Nat) : Nat := if n == 0 then 0 else deep (n - 1) + 1\n#eval deep 1000000000\n",
+        ),
+        ("after-crash", "theorem s : 4 = 4 := rfl\n"),
+    ]
+}
+
+/// The end-to-end file that crashes its checker.
+const CRASH: &str = "crash";
+
+fn test(a: &crate::util::Args) -> Result<(), String> {
+    let slean = a
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_slean);
+    let reference = reference_lean(a)?;
+    let dir = match a.value("keep") {
+        Some(d) => PathBuf::from(d),
+        None => {
+            std::env::temp_dir().join(format!("slean-verify-batch-test-{}", std::process::id()))
+        }
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let files: Vec<(String, String)> = e2e_files()
+        .into_iter()
+        .map(|(i, c)| (i.to_string(), c.to_string()))
+        .collect();
+    let (results, _, stderr) = run_batch(&slean, &dir, &files, &[], None)?;
+    let mut failed = vec![];
+    let mut passed = 0;
+    let mut check = |what: String, ok: bool, detail: String| {
+        if ok {
+            passed += 1;
+        } else {
+            println!("  FAIL {what}: {detail}");
+            failed.push(what);
+        }
+    };
+    check(
+        "one result per file, in order".into(),
+        results.len() == files.len()
+            && results
+                .iter()
+                .zip(&files)
+                .all(|(r, (id, _))| r["id"] == id.as_str()),
+        format!("{results:?}"),
+    );
+    check(
+        "three header groups".into(),
+        stderr.contains("3 header group(s)"),
+        stderr.clone(),
+    );
+    for (k, (id, code)) in files.iter().enumerate() {
+        let r = results.get(k).cloned().unwrap_or(Value::Null);
+        if id == CRASH {
+            check(
+                format!("`{id}`: fails alone as a crash"),
+                r["ok"] == false
+                    && r["messages"][0]["text"]
+                        .as_str()
+                        .is_some_and(|t| t.contains("crashed")),
+                r.to_string(),
+            );
+            continue;
+        }
+        let f = dir.join(format!("File_{k}.lean"));
+        std::fs::write(&f, code).map_err(|e| e.to_string())?;
+        let (out, _) = run_lean(&reference, &f, None, &dir.join(format!("File_{k}.out")))?;
+        let want = Verdict::of_lean(&parse_lean_output(&out, &format!("File_{k}.lean")));
+        let got = Verdict::of_batch(&r);
+        check(
+            format!("`{id}`: the reference Lean's verdict"),
+            got == want && r["ok"] == (!want.error && !want.sorry),
+            format!("batch {got:?} {r}, reference {want:?}: {out}"),
+        );
+    }
+    // FR7: a wall-clock limit stops a file that runs past it, not the others.
+    let tdir = dir.join("timeout");
+    std::fs::create_dir_all(&tdir).map_err(|e| e.to_string())?;
+    let slow = vec![
+        (
+            "slow".to_string(),
+            "#eval (List.range 300000000).foldl (· + ·) 0\n".to_string(),
+        ),
+        (
+            "quick".to_string(),
+            "theorem t : 5 = 5 := rfl\n".to_string(),
+        ),
+    ];
+    let t0 = Instant::now();
+    let (tres, _, _) = run_batch(&slean, &tdir, &slow, &["--timeout-ms", "2000"], None)?;
+    let took = t0.elapsed();
+    check(
+        "--timeout-ms fails the slow file alone, in time".into(),
+        tres.len() == 2
+            && tres[0]["ok"] == false
+            && tres[0]["messages"][0]["text"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("timeout"))
+            && tres[1]["ok"] == true
+            && took < std::time::Duration::from_secs(30),
+        format!("{tres:?} in {took:?}"),
+    );
+    println!(
+        "verify-batch test: {passed} passed, {} failed",
+        failed.len()
+    );
+    if failed.is_empty() {
+        if a.value("keep").is_none() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        Ok(())
+    } else {
+        Err(format!(
+            "{} checks failed (outputs in {})",
+            failed.len(),
+            dir.display()
+        ))
+    }
+}
+
+/// The benchmark's files: for each hole of tests/snapshot/mathlib_bench.lean and each candidate,
+/// the file's header and that hole's declaration with the candidate spliced in.
+fn bench_files() -> Result<Vec<(String, String)>, String> {
+    let root = crate::util::repo_root();
+    let text = std::fs::read_to_string(root.join("tests/snapshot/mathlib_bench.lean"))
+        .map_err(|e| e.to_string())?;
+    let candidates: Vec<String> =
+        std::fs::read_to_string(root.join("tests/snapshot/mathlib_candidates.txt"))
+            .map_err(|e| e.to_string())?
+            .lines()
+            .filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("--"))
+            .map(str::to_string)
+            .collect();
+    let ranges = decl_ranges(&text);
+    let lines: Vec<&str> = text.lines().collect();
+    let header_end = ranges.first().map_or(0, |r| r.0 as usize);
+    let header = lines[..header_end].join("\n");
+    let mut out = vec![];
+    for (i, h) in find_sorries(&text).iter().enumerate() {
+        let (s, e) = ranges
+            .iter()
+            .copied()
+            .filter(|r| r.0 <= h.line && h.line < r.1)
+            .next_back()
+            .ok_or("a hole outside every declaration")?;
+        let decl = lines[s as usize..(e as usize).min(lines.len())].join("\n");
+        let decl_holes = find_sorries(&decl);
+        let local = decl_holes
+            .iter()
+            .find(|d| d.line == h.line - s)
+            .ok_or("the hole's position")?;
+        for (j, c) in candidates.iter().enumerate() {
+            out.push((
+                format!("h{i}c{j}"),
+                format!("{header}\n{}\n", splice(&decl, local, c)),
+            ));
+        }
+    }
+    Ok(out)
+}
+
+/// Whether every copy of the base files got the first copy's verdicts (a soak's consistency).
+fn base_ok(results: &[Value], base: usize) -> bool {
+    results
+        .iter()
+        .enumerate()
+        .all(|(k, r)| Verdict::of_batch(r) == Verdict::of_batch(&results[k % base.max(1)]))
+}
+
+fn bench(a: &crate::util::Args) -> Result<(), String> {
+    let slean = a
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_slean);
+    let reference = reference_lean(a)?;
+    let mathlib = a.value("mathlib").ok_or("--mathlib DIR is required")?;
+    let lean_path = lake_lean_path(Path::new(mathlib))?;
+    let jobs = match a.value("jobs") {
+        Some(j) => j.parse::<usize>().map_err(|_| format!("--jobs: {j}"))?,
+        None => 8,
+    };
+    let copies = match a.value("copies") {
+        Some(c) => c
+            .parse::<usize>()
+            .map_err(|_| format!("--copies: {c}"))?
+            .max(1),
+        None => 1,
+    };
+    let base = bench_files()?;
+    let mut files = vec![];
+    for k in 0..copies {
+        for (id, code) in &base {
+            files.push((format!("{id}x{k}"), code.clone()));
+        }
+    }
+    let dir = std::env::temp_dir().join(format!("slean-verify-batch-bench-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let paths: Vec<PathBuf> = files
+        .iter()
+        .enumerate()
+        .map(|(k, (_, code))| {
+            let p = dir.join(format!("F{k}.lean"));
+            std::fs::write(&p, code).map(|_| p)
+        })
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
+    println!(
+        "verify-batch bench: {} files ({} x {copies}); cold runs {jobs} at a time; {}",
+        files.len(),
+        base.len(),
+        dir.display()
+    );
+    // Warm-up: slean writes an import image on the second miss of a header; two runs of each
+    // kind, and the page cache for the reference.
+    for _ in 0..2 {
+        let _ = run_batch(&slean, &dir, &files[..1], &[], Some(&lean_path))?;
+        let _ = run_cold(&slean, &paths[..1], Some(&lean_path), 1, "warm")?;
+    }
+    let _ = run_cold(&reference, &paths[..1], Some(&lean_path), 1, "warmref")?;
+
+    let (results, batch, _) = run_batch(&slean, &dir, &files, &[], Some(&lean_path))?;
+    if a.has("batch-only") {
+        // A soak: the batch alone, its throughput and peak RSS (no cold runs, no agreement).
+        let ok = results.iter().filter(|r| r["ok"] == true).count();
+        let expected = base_ok(&results, base.len());
+        println!(
+            "verify-batch: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok{}",
+            batch.usage.wall_s,
+            files.len(),
+            files.len() as f64 / batch.usage.wall_s.max(1e-9),
+            batch.usage.max_rss_kb / 1024,
+            if expected { "" } else { " (copies disagree)" },
+        );
+        return if expected {
+            Ok(())
+        } else {
+            Err("the copies' verdicts differ".into())
+        };
+    }
+    let (slean_wall, slean_runs) = run_cold(&slean, &paths, Some(&lean_path), jobs, "slean")?;
+    let (ref_wall, ref_runs) = run_cold(&reference, &paths, Some(&lean_path), jobs, "ref")?;
+    let mut disagreements = vec![];
+    for (k, (id, _)) in files.iter().enumerate() {
+        let got = Verdict::of_batch(&results[k]);
+        let (want, cold) = (ref_runs[k].0, slean_runs[k].0);
+        if got != want || cold != want {
+            disagreements.push(format!(
+                "{id}: batch {got:?}, cold slean {cold:?}, reference {want:?}"
+            ));
+        }
+    }
+    let ok = results.iter().filter(|r| r["ok"] == true).count();
+    let max_rss = |v: &[(Verdict, f64, u64)]| v.iter().map(|r| r.2).max().unwrap_or(0);
+    let n = files.len() as f64;
+    let summary = format!(
+        "verify-batch: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok\n\
+         cold slean: {:.2} s with {jobs} jobs ({:.1} files/s), {} MiB per process\n\
+         cold reference: {:.2} s with {jobs} jobs ({:.1} files/s), {} MiB per process\n\
+         speedup: {:.1}x vs cold slean, {:.1}x vs the reference; agreement: {}/{}",
+        batch.usage.wall_s,
+        files.len(),
+        n / batch.usage.wall_s.max(1e-9),
+        batch.usage.max_rss_kb / 1024,
+        slean_wall,
+        n / slean_wall.max(1e-9),
+        max_rss(&slean_runs) / 1024,
+        ref_wall,
+        n / ref_wall.max(1e-9),
+        max_rss(&ref_runs) / 1024,
+        slean_wall / batch.usage.wall_s.max(1e-9),
+        ref_wall / batch.usage.wall_s.max(1e-9),
+        files.len() - disagreements.len(),
+        files.len(),
+    );
+    println!("{summary}");
+    for d in disagreements.iter().take(10) {
+        println!("  disagreement: {d}");
+    }
+    if let Some(out) = a.value("json") {
+        let report = json!({
+            "files": files.len(),
+            "copies": copies,
+            "jobs": jobs,
+            "batch": {"wall_s": batch.usage.wall_s, "max_rss_kib": batch.usage.max_rss_kb, "ok": ok},
+            "cold_slean": {"wall_s": slean_wall, "max_rss_kib_per_process": max_rss(&slean_runs)},
+            "cold_reference": {"wall_s": ref_wall, "max_rss_kib_per_process": max_rss(&ref_runs)},
+            "disagreements": disagreements,
+        });
+        std::fs::write(out, serde_json::to_string_pretty(&report).unwrap())
+            .map_err(|e| format!("{out}: {e}"))?;
+    }
+    if disagreements.is_empty() {
+        Ok(())
+    } else {
+        Err(format!("{} disagreements", disagreements.len()))
+    }
+}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.EqResolution", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.EqResolution","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_EqResolution"},
+{"boxed":"l_Lean_Meta_Grind_eqResolution___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.eqResolution","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_eqResolution"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.FunInfo", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.FunInfo":2},"ctor":"_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey.mk","field_reads":{"c":{"Lean.Meta.FunInfo":3},"ls":{"Lean.Meta.FunInfo":3},"maxArgs?":{"Lean.Meta.FunInfo":3}},"fields":["c","ls","maxArgs?"],"matched_by":{"Lean.Meta.FunInfo":3}}],"type":"_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey"}
+]}

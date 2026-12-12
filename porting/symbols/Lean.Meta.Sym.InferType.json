@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Sym.InferType", "symbols": [
+{"boxed":null,"by_library":{"Lean":24},"decl":"Lean.Meta.Sym.InferType","form":"init","modules":24,"references":24,"symbol":"initialize_Lean_Meta_Sym_InferType"},
+{"boxed":"l_Lean_Meta_Sym_getLevel___redArg___boxed","by_library":{"Lean":45},"decl":"Lean.Meta.Sym.getLevel._redArg","form":"call","modules":10,"references":45,"symbol":"l_Lean_Meta_Sym_getLevel___redArg"},
+{"boxed":"l_Lean_Meta_Sym_inferType___boxed","by_library":{"Lean":36},"decl":"Lean.Meta.Sym.inferType","form":"call","modules":13,"references":36,"symbol":"l_Lean_Meta_Sym_inferType"},
+{"boxed":"l_Lean_Meta_Sym_mkEqRefl___boxed","by_library":{"Lean":24},"decl":"Lean.Meta.Sym.mkEqRefl","form":"call","modules":10,"references":24,"symbol":"l_Lean_Meta_Sym_mkEqRefl"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Sym.mkEqRefl._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Sym_mkEqRefl___boxed"}
+]}

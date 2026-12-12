@@ -1,0 +1,205 @@
+//! Startup code of `Lean.PrettyPrinter.Delaborator.Basic` (Lean v4.36.0's
+//! `src/Lean/PrettyPrinter/Delaborator/Basic.lean`, Copyright Microsoft Corporation and Lean FRO,
+//! Apache 2.0): `delabFailureId`, the `delab` and `app_unexpander` attributes
+//! (`KeyedDeclsAttribute.init`, their `evalKey`s and the shared default `onAdded`) and the
+//! `PrettyPrinter.delab` trace classes, as their `initFn`s and lambdas. The attributes' closures
+//! are paps of the lambdas' exported symbols (no Rust closure reaches the attribute tables).
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, Obj, Value};
+use lean_types::init::prelude::{Name, NameView, Syntax};
+use lean_types::init::system::io_error::Error as IoError;
+use lean_types::lean::exception::Exception;
+use lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute;
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+use slean_core::rt::names::hygienic_private_name;
+
+type CoreResult<T> = Result<T, Exception>;
+
+fn name(parts: &[&str]) -> Name {
+    lean_obj::Shared::new(slean_core::rt::names::name(parts)).into_inner()
+}
+
+lean_obj::import! {
+    pap fn delab_on_added_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 6;
+    pap fn delab_eval_key_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed" / 5;
+    pap fn app_unexpander_eval_key_pap() -> Closure =
+        "l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `builtin_initialize delabFailureId : InternalExceptionId ← registerInternalExceptionId
+/// `delabFailure` (Basic.lean:67): its `initFn`.
+pub fn init_fn_delab_failure_id() -> Result<Obj, IoError> {
+    lean_calls::lean::internal_exception_id::register_internal_exception_id(name(&["delabFailure"]))
+        .map(Value::into_obj)
+}
+
+/// `KeyedDeclsAttribute.init { builtinName, name, descr, valueTypeName, evalKey, onAdded }
+/// attrDeclName`.
+fn keyed_attr(
+    builtin_name: Name,
+    attr: &str,
+    descr: &str,
+    value_type_name: &[&str],
+    eval_key: Closure,
+    on_added: Closure,
+    attr_decl_name: &[&str],
+) -> Result<KeyedDeclsAttribute<Obj>, IoError> {
+    use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
+    let def = Def::<Obj>::mk(
+        builtin_name,
+        name(&[attr]),
+        lean_obj::Shared::new(LString::new(descr)).into_inner(),
+        name(value_type_name),
+        eval_key.into_obj(),
+        on_added.into_obj(),
+    );
+    lean_calls::lean::keyed_decls_attribute::init(
+        lean_obj::Shared::new(def).into_inner(),
+        name(attr_decl_name),
+    )
+}
+
+/// `unsafe builtin_initialize delabAttribute : KeyedDeclsAttribute Delab ← KeyedDeclsAttribute.init
+/// { builtinName := `builtin_delab, name := `delab, … }` (Basic.lean:112): its `initFn`.
+pub fn init_fn_delab_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
+    keyed_attr(
+        name(&["builtin_delab"]),
+        "delab",
+        "Register a delaborator",
+        &["Lean", "PrettyPrinter", "Delaborator", "Delab"],
+        delab_eval_key_pap(),
+        delab_on_added_pap(),
+        &["Lean", "PrettyPrinter", "Delaborator", "delabAttribute"],
+    )
+}
+
+/// `unsafe builtin_initialize appUnexpanderAttribute : KeyedDeclsAttribute Unexpander ←
+/// KeyedDeclsAttribute.init { name := `app_unexpander, … }` (Basic.lean:485): its `initFn` (no
+/// builtin name; the default `onAdded` is `delabAttribute`'s, which the compiler shares).
+pub fn init_fn_app_unexpander_attribute() -> Result<KeyedDeclsAttribute<Obj>, IoError> {
+    keyed_attr(
+        Name::anonymous(),
+        "app_unexpander",
+        "Register an unexpander for applications of a given constant.",
+        &["Lean", "PrettyPrinter", "Unexpander"],
+        app_unexpander_eval_key_pap(),
+        delab_on_added_pap(),
+        &[
+            "Lean",
+            "PrettyPrinter",
+            "Delaborator",
+            "appUnexpanderAttribute",
+        ],
+    )
+}
+
+/// The attributes' `onAdded`, the `Def` default (`_lam_0`): `pure ()`.
+pub fn delab_on_added_l(
+    _m: &mut CoreM<'_>,
+    _builtin: u8,
+    _decl: &Obj,
+    _key: &Obj,
+) -> CoreResult<Obj> {
+    Ok(Obj::boxed(0))
+}
+
+/// `Name.isAtomic n`.
+fn is_atomic(n: &Name) -> bool {
+    match n.view() {
+        NameView::Anonymous => true,
+        NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
+            matches!(pre.view(), NameView::Anonymous)
+        }
+    }
+}
+
+/// `Name.getRoot n`.
+fn get_root(n: &Name) -> Name {
+    let mut c = n.clone();
+    loop {
+        let next = match c.view() {
+            NameView::Anonymous => return c,
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
+                if matches!(pre.view(), NameView::Anonymous) {
+                    return c;
+                }
+                pre.clone()
+            }
+        };
+        c = next;
+    }
+}
+
+/// `delabAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:118): the identifier's name; for an
+/// `app.c` key with info trees enabled, a completion info for `c` (the identifier without its `app`
+/// component) and, when `c` exists, its extra module use and a constant info.
+pub fn delab_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::elab::info_tree::types::{
+        CompletionInfo, CompletionInfoApi as _, Info, InfoApi as _, InfoStateApi as _,
+    };
+    let stx = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
+    let kind = lean_calls::init::prelude::get_id(&stx);
+    let app = name(&["app"]);
+    let enabled = m.with_state(|s| s.info_state().enabled());
+    if enabled && !is_atomic(&kind) && get_root(&kind) == app {
+        let c =
+            lean_calls::init::meta::defs::replace_prefix(kind.clone(), &app, &Name::anonymous());
+        // `mkIdentFrom (mkNullNode (Syntax.identComponents stx).tail.toArray) c (canonical := true)`
+        let comps =
+            slean_data::vocab::syntax::ident_components(stx.clone(), &lean_types::Option::none());
+        let tail: Vec<Syntax> = comps.iter().skip(1).cloned().collect();
+        let null = lean_calls::init::prelude::mk_null_node(LArray::from_vec(tail));
+        let stx2: Syntax = lean_calls::init::meta::defs::mk_ident_from(&null, c.clone(), true)
+            .raw()
+            .clone();
+        let info = CompletionInfo::id(
+            stx2.clone(),
+            c.clone(),
+            false,
+            lean_calls::lean::local_context::EMPTY.get().clone(),
+            lean_types::Option::none(),
+        );
+        slean_meta::info_core::push_info_leaf_core(m, Info::of_completion_info(info));
+        let env = m.with_state(|s| s.env().clone());
+        if lean_calls::lean::environment::contains(env, c.clone(), true) {
+            slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &c, false)?;
+            slean_meta::info_core::add_const_info_core(m, &stx2, &c, None)?;
+        }
+    }
+    Ok(kind.into_obj())
+}
+
+/// `appUnexpanderAttribute`'s `evalKey _ stx` (`_lam_1`, Basic.lean:490): the constant the
+/// identifier resolves to (`realizeGlobalConstNoOverloadWithInfo`), its extra module use recorded.
+pub fn app_unexpander_eval_key_l(m: &mut CoreM<'_>, _builtin: u8, stx: Obj) -> CoreResult<Obj> {
+    let id = slean_env::attributes::get_ident(m, Syntax::from_obj(stx))?;
+    let id = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+        m,
+        id,
+        lean_types::Option::none(),
+    )?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &id, false)?;
+    Ok(id.into_obj())
+}
+
+/// Basic.lean:544, `builtin_initialize registerTraceClass `PrettyPrinter.delab` (and `.input`):
+/// its `initFn`.
+pub fn init_fn_trace_delab_407216755() -> Result<Obj, IoError> {
+    slean_core::rt::trace::register_trace_classes(
+        &[
+            ("PrettyPrinter.delab", false),
+            ("PrettyPrinter.delab.input", false),
+        ],
+        hygienic_private_name(
+            &["Lean", "PrettyPrinter", "Delaborator", "Basic"],
+            &["Lean", "PrettyPrinter", "initFn"],
+            407216755,
+            2,
+        ),
+    )
+}

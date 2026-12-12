@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.PreDefinition.WF.PackMutual", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.WF.PackMutual","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_WF_PackMutual"},
+{"boxed":"l_Lean_Elab_WF_packMutual___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.packMutual","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_packMutual"},
+{"boxed":"l_Lean_Elab_WF_preDefsFromUnaryNonRec___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.preDefsFromUnaryNonRec","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_preDefsFromUnaryNonRec"},
+{"boxed":"l_Lean_Elab_WF_varyingVarNames___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.varyingVarNames","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_varyingVarNames"}
+]}

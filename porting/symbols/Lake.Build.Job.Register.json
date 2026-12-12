@@ -1,0 +1,5 @@
+{"module": "Lake.Build.Job.Register", "symbols": [
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.Build.Job.Register","form":"init","modules":7,"references":7,"symbol":"initialize_Lake_Build_Job_Register"},
+{"boxed":null,"by_library":{"Lake":31},"decl":"Lake.Job.renew._redArg","form":"call","modules":7,"references":31,"symbol":"l_Lake_Job_renew___redArg"},
+{"boxed":"l_Lake_ensureJob___redArg___boxed","by_library":{"Lake":38},"decl":"Lake.ensureJob._redArg","form":"call","modules":7,"references":38,"symbol":"l_Lake_ensureJob___redArg"}
+]}

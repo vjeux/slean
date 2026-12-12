@@ -1,0 +1,147 @@
+//! Startup code of this crate's modules (spec 002 FR24): their `registerTraceClass` `initFn`s
+//! (`ref := decl_name%`, the initFn's own name). Ported by compiler-ir (the coordinator's startup
+//! assignment of Dec 11).
+
+use lean_obj::Obj;
+use lean_types::init::system::io_error::Error as IoError;
+use slean_core::rt::names::hygienic_private_name;
+use slean_core::rt::trace::register_trace_classes;
+
+/// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_basic_3237160090() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Elab.tactic", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "Basic"],
+            &["Lean", "Elab", "Tactic", "initFn"],
+            3237160090,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_basic_778036212() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Elab.tactic.backtrack", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "Basic"],
+            &["Lean", "Elab", "Tactic", "initFn"],
+            778036212,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Induction.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_induction_1722949572() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Elab.cases", false), ("Elab.induction", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "Induction"],
+            &["Lean", "Elab", "Tactic", "initFn"],
+            1722949572,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Monotonicity.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_monotonicity_67824763() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Elab.Tactic.monotonicity", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "Monotonicity"],
+            &["initFn"],
+            67824763,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Tactic/NormCast.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_norm_cast_1508164376() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Tactic.norm_cast", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "NormCast"],
+            &["Lean", "Elab", "Tactic", "NormCast", "initFn"],
+            1508164376,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Omega/Core.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_core_3193685152() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("omega", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Tactic", "Omega", "Core"],
+            &["Lean", "Elab", "Tactic", "Omega", "initFn"],
+            3193685152,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Basic.lean`'s `builtin_initialize noFallbackAttr : TagAttribute ←
+/// registerTagAttribute `no_fallback "…"`: its `initFn`.
+pub fn init_fn_no_fallback_attr() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
+    lean_calls::lean::attributes::register_tag_attribute(
+        s("no_fallback"),
+        lean_obj::Shared::new(lean_obj::LString::new(
+            "disables automatic fallback on tactic macro/elab failure",
+        ))
+        .into_inner(),
+        lean_obj::Shared::new(no_fallback_validate().into_obj()).into_inner(),
+        s("Lean.Elab.Tactic.noFallbackAttr"),
+        0,
+        AsyncMode::main_only(),
+        false,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `noFallbackAttr`'s `validate := fun _ => pure ()`.
+pub fn init_fn_no_fallback_attr_lam_0(_decl: &Obj, _ctx: &Obj, _s: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(Obj::boxed(0)))
+}
+
+/// `src/Lean/Elab/Tactic/Omega/Frontend.lean`'s `builtin_initialize bitvec_to_nat : SimpExtension
+/// ← registerSimpAttr `bitvec_to_nat "…"`: its `initFn`.
+pub fn init_fn_bitvec_to_nat() -> Result<Obj, IoError> {
+    let s = |v: &str| lean_obj::Shared::new(slean_data::data::options::name(v)).into_inner();
+    lean_calls::lean::meta::tactic::simp::attr::register_simp_attr(
+        s("bitvec_to_nat"),
+        lean_obj::Shared::new(lean_obj::LString::new(
+            "simp lemmas converting `BitVec` goals to `Nat` goals",
+        ))
+        .into_inner(),
+        s("Lean.Elab.Tactic.Omega.bitvec_to_nat"),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn no_fallback_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `src/Lean/Elab/Tactic/Basic.lean`'s `unsafe builtin_initialize tacticElabAttribute :
+/// KeyedDeclsAttribute Tactic ← mkElabAttribute Tactic `builtin_tactic `tactic `Lean.Parser.Tactic
+/// `Lean.Elab.Tactic.Tactic "tactic"`: its `initFn`, every value multi-threaded (spec 002 FR25).
+pub fn init_fn_tactic_elab_attribute() -> Result<Obj, IoError> {
+    let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
+    slean_elab::util::mk_elab_attribute(
+        s(&["builtin_tactic"]),
+        s(&["tactic"]),
+        s(&["Lean", "Parser", "Tactic"]),
+        s(&["Lean", "Elab", "Tactic", "Tactic"]),
+        lean_obj::Shared::new(lean_obj::LString::new("tactic")).into_inner(),
+        s(&["Lean", "Elab", "Tactic", "tacticElabAttribute"]),
+    )
+    .map(lean_obj::Value::into_obj)
+}

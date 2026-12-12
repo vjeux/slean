@@ -1,0 +1,10 @@
+[package]
+name = "slean-coverage"
+description = "Function coverage hooks for the oracle's test selection (`cargo xtask slean --coverage`)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+libc = "0.2"
