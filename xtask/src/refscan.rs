@@ -152,6 +152,32 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     if let Some(f) = value("--owners") {
         return owners_of(&lean_c, &f);
     }
+    // --drop-stale-marks: delete every `# unreferenced` mark whose declaration has an active
+    // entry in the same ports.txt (stale by construction: the port provides it; IR and runtime,
+    // Dec 12: 13 of IR's 14 "live" marks were such).
+    if args.iter().any(|a| a == "--drop-stale-marks") {
+        let mut total = 0;
+        let mut dirs: Vec<PathBuf> = std::fs::read_dir(root.join("crates"))
+            .map_err(|e| e.to_string())?
+            .flatten()
+            .map(|d| d.path())
+            .collect();
+        dirs.sort();
+        for d in dirs {
+            let p = d.join("ports.txt");
+            let Ok(text) = std::fs::read_to_string(&p) else {
+                continue;
+            };
+            let (kept, n) = drop_stale_marks(&text);
+            if n > 0 {
+                std::fs::write(&p, kept).map_err(|e| format!("{}: {e}", p.display()))?;
+                println!("{}: {n} stale mark(s) dropped", p.display());
+                total += n;
+            }
+        }
+        println!("refscan --drop-stale-marks: {total} mark(s) dropped");
+        return Ok(());
+    }
     // --calls [--list]: compiled Lean code hand-written Rust calls through lean-calls.
     if args.iter().any(|a| a == "--calls") {
         return calls(&root, &lean_c, args.iter().any(|a| a == "--list"));
@@ -1973,6 +1999,33 @@ pub fn small_functions(c: &str) -> std::collections::HashSet<String> {
 /// small enough to inline: one call with its reference counting and boxing.
 const SMALL_BODY: usize = 8;
 
+/// spec 040 FR33: `text` (a ports.txt) without its stale `# unreferenced` marks, those whose
+/// declaration has an active entry in the same file, and how many went.
+pub fn drop_stale_marks(text: &str) -> (String, usize) {
+    let active: std::collections::HashSet<&str> = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.starts_with('#'))
+        .filter_map(|l| l.split_once(" = ").map(|(d, _)| d.trim()))
+        .collect();
+    let mut out = String::with_capacity(text.len());
+    let mut n = 0;
+    for l in text.split_inclusive('\n') {
+        let stale = l
+            .trim()
+            .strip_prefix("# unreferenced (")
+            .and_then(|r| r.split_once("): "))
+            .and_then(|(_, name)| name.split_whitespace().next())
+            .is_some_and(|name| active.contains(name));
+        if stale {
+            n += 1;
+        } else {
+            out.push_str(l);
+        }
+    }
+    (out, n)
+}
+
 static LEAN_SRC_FLAG: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
 
 /// spec 040 FR33: `--verify` refuses to run without Lean's sources (its `@[export]` and inline
@@ -1995,6 +2048,19 @@ fn lean_sources() -> Option<PathBuf> {
 
 #[cfg(test)]
 mod export_tests {
+    /// spec 040 FR33: a mark whose declaration has an active entry is stale and goes; a mark
+    /// without one, and the active line itself, stay (positive controls).
+    #[test]
+    fn stale_marks_beside_active_ports_are_dropped() {
+        let text = "# unreferenced (oracle refscan c4: no reference): Lake.A.f\n# unreferenced (oracle refscan c4: no reference): Lake.A.g\nLake.A.f = util::f\n# compiled (hot): Lake.A.h = util::h\n";
+        let (kept, n) = super::drop_stale_marks(text);
+        assert_eq!(n, 1);
+        assert_eq!(
+            kept,
+            "# unreferenced (oracle refscan c4: no reference): Lake.A.g\nLake.A.f = util::f\n# compiled (hot): Lake.A.h = util::h\n"
+        );
+    }
+
     /// spec 040 FR33: `--verify` refuses to run without Lean's sources, which its `@[export]`
     /// and inline checks read (a missing directory once turned both off and every @[export] mark
     /// passed as dead; positive control: a directory found is returned).
