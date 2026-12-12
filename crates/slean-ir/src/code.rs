@@ -75,6 +75,10 @@ pub type FxMap<K, V> = HashMap<K, V, std::hash::BuildHasherDefault<FxHasher>>;
 struct Interner {
     ids: FxMap<Name, FnId>,
     names: Vec<Name>,
+    /// The ids by [`Name::addr`] of the names in `names`, which keeps them alive: a name passed
+    /// again as the same allocation (the decoder shares one per persistent name object) is found
+    /// without hashing its components.
+    by_addr: FxMap<usize, FnId>,
 }
 
 fn interner() -> &'static RwLock<Interner> {
@@ -83,14 +87,21 @@ fn interner() -> &'static RwLock<Interner> {
         RwLock::new(Interner {
             ids: FxMap::default(),
             names: Vec::new(),
+            by_addr: FxMap::default(),
         })
     })
 }
 
 /// The id of a function name.
 pub fn intern(n: &Name) -> FnId {
-    if let Some(&id) = interner().read().unwrap().ids.get(n) {
-        return id;
+    {
+        let i = interner().read().unwrap();
+        if let Some(&id) = i.by_addr.get(&n.addr()) {
+            return id;
+        }
+        if let Some(&id) = i.ids.get(n) {
+            return id;
+        }
     }
     let mut i = interner().write().unwrap();
     if let Some(&id) = i.ids.get(n) {
@@ -99,6 +110,7 @@ pub fn intern(n: &Name) -> FnId {
     let id = i.names.len() as FnId;
     i.names.push(n.clone());
     i.ids.insert(n.clone(), id);
+    i.by_addr.insert(n.addr(), id);
     id
 }
 
@@ -705,4 +717,27 @@ pub fn compile_body(d: &Decl) -> Result<Body, String> {
         ));
     }
     Ok(Body { frame, entry, jps })
+}
+
+#[cfg(test)]
+mod intern_tests {
+    use super::{intern, name_of};
+    use crate::name::Name;
+
+    /// spec 015 FR1: a function's id is the same however its name is passed (the interned
+    /// allocation, a clone of it, an equal name built apart), and different names get different
+    /// ids.
+    #[test]
+    fn names_intern_to_one_id_whatever_their_allocation() {
+        let a = Name::from_dotted("Slean.Test.intern.a");
+        let id = intern(&a);
+        assert_eq!(intern(&a.clone()), id);
+        let apart = Name::from_dotted("Slean.Test").str("intern").str("a");
+        assert_ne!(apart.addr(), a.addr());
+        assert_eq!(intern(&apart), id);
+        assert_eq!(name_of(id), a);
+        let b = Name::from_dotted("Slean.Test.intern.b");
+        assert_ne!(intern(&b), id);
+        assert_eq!(intern(&apart), id);
+    }
 }
