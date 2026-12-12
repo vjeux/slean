@@ -1940,7 +1940,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
             #({
                 let v: #sgp_types = #sgp_paths();
                 #sgp_syms = v;
-                *(::slean_leanobj::port::original_addr(#sgp_names) as *mut #sgp_types) = v;
+                // spec 040 FR36: the all-Rust binary has no original to store into.
+                if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#sgp_names) {
+                    *(p as *mut #sgp_types) = v;
+                }
             })*
         }
     };
@@ -1996,7 +1999,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                                     let b = lean_io_result_get_value(res);
                                     let v: #t = #unbox;
                                     #g = v;
-                                    *(::slean_leanobj::port::original_addr(#g_s) as *mut #t) = v;
+                                    // spec 040 FR36: the all-Rust binary has no original to store into.
+                                    if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#g_s) {
+                                        *(p as *mut #t) = v;
+                                    }
                                 }
                             }
                         }
@@ -2080,7 +2086,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         Some((_, _, path)) => quote! {
                             let v: #t = #path();
                             #sym = v;
-                            *(::slean_leanobj::port::original_addr(#sym_s) as *mut #t) = v;
+                            // spec 040 FR36: the all-Rust binary has no original to store into.
+                            if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#sym_s) {
+                                *(p as *mut #t) = v;
+                            }
                         },
                         None => {
                             let value = match c {
@@ -2092,7 +2101,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                                 let bits = ::slean_leanobj::port::eval_constant_bits(MODULE, #decl);
                                 let v: #t = #value;
                                 #sym = v;
-                                *(::slean_leanobj::port::original_addr(#sym_s) as *mut #t) = v;
+                                // spec 040 FR36: the all-Rust binary has no original to store into.
+                                if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#sym_s) {
+                                    *(p as *mut #t) = v;
+                                }
                             }
                         }
                     }
@@ -2184,7 +2196,10 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                     #({
                         let v: #srest_types = #srest_paths();
                         #srest_syms = v;
-                        *(::slean_leanobj::port::original_addr(#srest_names) as *mut #srest_types) = v;
+                        // spec 040 FR36: the all-Rust binary has no original to store into.
+                        if let Some(p) = ::slean_leanobj::port::original_addr_if_linked(#srest_names) {
+                            *(p as *mut #srest_types) = v;
+                        }
                     })*
                     #rt_steps
                 },
