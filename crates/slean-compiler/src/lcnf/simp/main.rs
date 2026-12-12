@@ -207,12 +207,13 @@ impl Simp {
         else {
             return Ok(None);
         };
-        let s_type = compiler_m::get_type(m, s.clone())?;
-        if types::is_class_q(m.inner_mut(), &s_type)?.get().is_none() {
+        // The lookups and type queries are this crate's, called in place (not through Lean's ABI).
+        let s_type = crate::lcnf::compiler_m_ports::get_type(m, s)?;
+        if crate::lcnf::types::is_class_q(m.inner_mut(), &s_type).is_none() {
             return Ok(None);
         }
-        let e_type = infer_type::let_value_infer_type(m, PURE, e.clone())?;
-        if types::is_class_q(m.inner_mut(), &e_type)?.get().is_some() {
+        let e_type = crate::lcnf::infer_type::let_value_infer_type(m, e)?;
+        if crate::lcnf::types::is_class_q(m.inner_mut(), &e_type).is_some() {
             return Ok(None);
         }
         let mut decls = Vec::new();
@@ -221,7 +222,9 @@ impl Simp {
         match r {
             Some(f) => Ok(Some((decls, f))),
             None => {
-                compiler_m::erase_code_decls(m, PURE, &LArray::from_vec(decls))?;
+                for d in &decls {
+                    crate::lcnf::compiler_m_ports::erase_code_decl(m, Purity::Pure, d);
+                }
                 Ok(None)
             }
         }
@@ -264,7 +267,10 @@ impl Simp {
                         let f = match arg.view() {
                             ArgView::Fvar { fvar_id } => fvar_id.clone(),
                             ArgView::Erased | ArgView::Type { .. } => {
-                                let aux = compiler_m::mk_let_decl_erased(m, PURE)?;
+                                let aux = crate::lcnf::compiler_m_ports::mk_let_decl_erased(
+                                    m,
+                                    Purity::Pure,
+                                );
                                 let f = aux.fvar_id().clone();
                                 decls.push(CodeDecl::r#let(aux));
                                 f
@@ -275,12 +281,10 @@ impl Simp {
                         }
                         fvar_id = f;
                     } else {
-                        let Some(sig) = lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(
-                            m,
-                            decl_name.clone(),
-                        )?
-                        .get()
-                        .cloned() else {
+                        let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+                            .get()
+                            .cloned()
+                        else {
                             return Ok(None);
                         };
                         if sig.fst().get() as u8 != Purity::Pure as u8 {
@@ -325,7 +329,11 @@ impl Simp {
                                     break;
                                 }
                                 _ => {
-                                    compiler_m::erase_code(m, PURE, &c)?;
+                                    crate::lcnf::compiler_m_ports::entries::erase_code(
+                                        m,
+                                        Purity::Pure,
+                                        &c,
+                                    )?;
                                     return Ok(None);
                                 }
                             }
