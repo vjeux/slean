@@ -1108,3 +1108,49 @@ pub fn default_trust_level_const() -> u32 {
 pub fn default_num_threads_const() -> u32 {
     default_num_threads()
 }
+
+// ----- The module's option registrations (Shell.lean:184-191), whose defaults come from the
+// runtime's externs at start-up: init steps once the module starts up on init_steps (batch 29). -----
+
+lean_obj::import! {
+    /// `Internal.getDefaultMaxMemory ()` (Shell.lean:63).
+    fn internal_get_default_max_memory(u: Obj) -> Nat = "lean_internal_get_default_max_memory";
+    /// `Internal.getDefaultMaxHeartbeat ()` (Shell.lean:74).
+    fn internal_get_default_max_heartbeat(u: Obj) -> Nat = "lean_internal_get_default_max_heartbeat";
+    /// `Internal.getDefaultVerbose ()` (Shell.lean:82).
+    fn internal_get_default_verbose(u: Obj) -> bool = "lean_internal_get_default_verbose";
+}
+
+/// `builtin_initialize maxMemory : Lean.Option Nat ← Lean.Option.register `max_memory {defValue
+/// := Internal.getDefaultMaxMemory ()}`: its `initFn` (`ref := decl_name%`, the private
+/// `maxMemory`, no description).
+pub fn init_fn_max_memory() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
+    slean_data::data::options::register_builtin_nat_option(
+        slean_data::data::options::name("max_memory"),
+        internal_get_default_max_memory(unit()),
+        "",
+        slean_data::data::options::private_name("Lean.Shell", "Lean.maxMemory"),
+    )
+}
+
+/// `builtin_initialize timeout : Lean.Option Nat ← Lean.Option.register `timeout {defValue :=
+/// Internal.getDefaultMaxHeartbeat ()}`: its `initFn`.
+pub fn init_fn_timeout() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
+    slean_data::data::options::register_builtin_nat_option(
+        slean_data::data::options::name("timeout"),
+        internal_get_default_max_heartbeat(unit()),
+        "",
+        slean_data::data::options::private_name("Lean.Shell", "Lean.timeout"),
+    )
+}
+
+/// `builtin_initialize verbose : Lean.Option Bool ← Lean.Option.register `verbose {defValue :=
+/// Internal.getDefaultVerbose ()}`: its `initFn`.
+pub fn init_fn_verbose() -> IoResult<lean_types::lean::data::options::Option<Obj>> {
+    slean_data::data::options::register_builtin_bool_option(
+        slean_data::data::options::name("verbose"),
+        internal_get_default_verbose(unit()),
+        "",
+        slean_data::data::options::private_name("Lean.Shell", "Lean.verbose"),
+    )
+}
