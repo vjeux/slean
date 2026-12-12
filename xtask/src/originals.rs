@@ -207,6 +207,81 @@ fn list_len(buf: &str) -> usize {
     inner.split(',').filter(|e| !e.trim().is_empty()).count()
 }
 
+/// Every forwarder of the export! blocks in `text`: (module, symbol) of their `forward [...]`
+/// entries, aux forms (`___boxed`, `_redArg`, …) included, in order.
+pub fn forward_symbols_of(text: &str) -> Vec<(String, String)> {
+    let mut out = vec![];
+    let mut module = String::new();
+    let mut open = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(m) = t
+            .strip_prefix("module ")
+            .and_then(|r| r.split_once('"'))
+            .and_then(|(_, r)| r.split_once('"'))
+        {
+            module = m.0.to_string();
+            continue;
+        }
+        if let Some(rest) = t.strip_prefix("forward [") {
+            open = !rest.trim_end().ends_with("];");
+            continue;
+        }
+        if !open {
+            continue;
+        }
+        if t.starts_with("];") || t == "]" {
+            open = false;
+            continue;
+        }
+        if t.contains("->")
+            && let Some((sym, _)) = t.split_once('(')
+        {
+            out.push((module.clone(), sym.trim().to_string()));
+        }
+        if t.ends_with("];") {
+            open = false;
+        }
+    }
+    out
+}
+
+/// spec 040 FR43: the forwarders the crates' generated export! blocks define
+/// ([`forward_symbols_of`] over each crate's sources) whose module's compiled original the link
+/// lacks (`kept(module)` false: the all-Rust link keeps only Init's and Std's). Such a
+/// forwarder can only reach a missing original, so link-check's all-Rust relink makes them local
+/// (its version script): the interpreter then finds none of them by dlsym and runs the
+/// declarations' IR, as the final binary would.
+pub fn forward_symbols(
+    root: &Path,
+    kept: impl Fn(&str) -> bool,
+) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let mut files = vec![];
+        crate::util::walk(&d.path().join("src"), &mut files);
+        for f in files
+            .iter()
+            .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+        {
+            if let Ok(text) = std::fs::read_to_string(f)
+                && text.contains("forward [")
+            {
+                out.extend(
+                    forward_symbols_of(&text)
+                        .into_iter()
+                        .filter(|(m, _)| !kept(m))
+                        .map(|(_, s)| s),
+                );
+            }
+        }
+    }
+    out
+}
+
 /// The (a) forwards of each export! block (a declaration unported, not an aux symbol of a ported
 /// one): (module, symbol).
 pub fn unported_forwards(
@@ -725,6 +800,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR43: every `forward [...]` entry of an export! block is a forwarder (aux forms
+    /// included, one-line empty sections skipped), listed with its block's module; the
+    /// forwarders of modules whose original the link keeps (Init, Std) are not hidden.
+    #[test]
+    fn forwarders_of_modules_without_originals_are_listed() {
+        let text = "lean_obj::export! {\n    module a = \"Lake.Config.Glob\";\n    forward [\n        l_a(O) -> O; // Lake.a def\n        l_a___boxed(O) -> O; // Lake.a (boxed)\n    ];\n    aliases [];\n}\nlean_obj::export! {\n    module b = \"Std.Data.X\";\n    forward [\n        l_b(u8) -> u8; // Std.b\n    ];\n}\nlean_obj::export! {\n    module c = \"Lean.Y\";\n    forward [\n    ];\n    globals [l_g];\n}\n";
+        let all = forward_symbols_of(text);
+        assert_eq!(
+            all,
+            vec![
+                ("Lake.Config.Glob".to_string(), "l_a".to_string()),
+                ("Lake.Config.Glob".to_string(), "l_a___boxed".to_string()),
+                ("Std.Data.X".to_string(), "l_b".to_string()),
+            ]
+        );
+        let kept = |m: &str| m.starts_with("Init.") || m.starts_with("Std.");
+        let hidden: Vec<&str> = all
+            .iter()
+            .filter(|(m, _)| !kept(m))
+            .map(|(_, s)| s.as_str())
+            .collect();
+        assert_eq!(hidden, ["l_a", "l_a___boxed"]);
+    }
 
     /// spec 040 FR28: an export! block's forwards, copied globals and (without init_steps) its
     /// spec 040 FR28: an export! block's forwards (split into unported declarations and aux
