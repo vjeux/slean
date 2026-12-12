@@ -286,3 +286,28 @@ pub fn lean_meta_tactic_cbv_inst_inhabited_cbv_theorems_lookup_state()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState>>::mk(<lean_types::lean::meta::tactic::cbv::theorems_lookup::CbvTheoremsLookupState as Inhabited>::default_value())
 }
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Parser.Tactic.ImpossibleConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_impossible_0_lean_elab_tactic_inst_eval_expr_impossible_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<bool, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::tactics::ImpossibleConfigCfg as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(|o| o.unbox() == Some(1))
+}
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Try.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_try_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::r#try::Config, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::r#try::Config as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}

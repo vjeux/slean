@@ -1317,6 +1317,19 @@ impl crate::BoxedScalar for CodeActionTriggerKind {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeAction", rust = crate::lean::data::lsp::code_actions::CodeAction, structure)]
+    #[lean(field = "workDoneToken?", get = to_work_done_progress_params.work_done_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "partialResultToken?", get = to_partial_result_params.partial_result_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "title", get = title, ty = lean_obj::LString)]
+    #[lean(field = "kind?", get = kind_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "diagnostics?", get = diagnostics_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>>>)]
+    #[lean(field = "isPreferred?", get = is_preferred_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "disabled?", get = disabled_q, ty = crate::Option<crate::lean::data::lsp::code_actions::CodeActionDisabled>)]
+    #[lean(field = "edit?", get = edit_q, ty = crate::Option<crate::lean::data::lsp::basic::WorkspaceEdit>)]
+    #[lean(field = "command?", get = command_q, ty = crate::Option<crate::lean::data::lsp::basic::Command>)]
+    #[lean(field = "data?", get = data_q, ty = crate::Option<crate::lean::data::json::basic::Json>)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeAction as crate::lean::data::lsp::code_actions::CodeActionApi>::mk(<crate::lean::data::lsp::basic::WorkDoneProgressParams as crate::lean::data::lsp::basic::WorkDoneProgressParamsApi>::mk(work_done_token_q), <crate::lean::data::lsp::basic::PartialResultParams as crate::lean::data::lsp::basic::PartialResultParamsApi>::mk(partial_result_token_q), title, kind_q, diagnostics_q, is_preferred_q, disabled_q, edit_q, command_q, data_q))]
     pub struct CodeAction;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.CodeActionClientCapabilities", rust = crate::lean::data::lsp::code_actions::CodeActionClientCapabilities, structure)]

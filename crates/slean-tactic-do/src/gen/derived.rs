@@ -282,3 +282,18 @@ pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_theorems()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems>>::mk(<lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecTheorems as Inhabited>::default_value())
 }
+/// `_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Elab.Tactic.Do.VCGen.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_inst_eval_expr_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<
+    lean_types::lean_std::tactic::r#do::syntax::Config,
+    lean_types::lean::exception::Exception,
+> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::lean_std::tactic::r#do::syntax::Config as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}

@@ -271,6 +271,18 @@ pub fn mk_obj(o: &List<Prod<LString, Json>>) -> Json {
     Json::obj_(Obj_::from_obj(m.into_obj()))
 }
 
+/// A `Std.TreeMap String α compare` with `pairs` inserted in order into `∅` (the derived
+/// `FromJson` of such a map, Lean/Data/Json/FromToJson/Extra.lean's `TreeMap.fromJson?`): its object.
+/// The tree's shape depends on the keys and their order only, so `Json`'s map type builds it.
+pub fn str_map_of_pairs(pairs: Vec<(LString, lean_obj::Obj)>) -> lean_obj::Obj {
+    pairs
+        .into_iter()
+        .fold(TreeMap::<LString, lean_obj::Obj>::empty(), |m, (k, v)| {
+            m.insert(cmp, k, v)
+        })
+        .into_obj()
+}
+
 // The rest of Lean/Data/Json/Basic.lean: the instances, floats, `Json`'s `BEq` and `Hashable`.
 
 lean_obj::import! {

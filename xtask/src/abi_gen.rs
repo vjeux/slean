@@ -2545,9 +2545,18 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 },
                 None => line,
             };
-            let Some((decl, _)) = line.split_once(" = ") else {
+            let Some((decl, path)) = line.split_once(" = ") else {
                 continue;
             };
+            // spec 016 FR46's generated constants (a derived-left-out.txt default among them)
+            // are generated, not hand-written.
+            if path.trim_start().starts_with("gen_constants::") {
+                other_gen.insert(decl.trim().to_string());
+                if let Some(m) = tdb.module_of(decl.trim()) {
+                    owners.entry(m).or_insert_with(|| crate_name.clone());
+                }
+                continue;
+            }
             hand_ported.insert(decl.trim().to_string());
             hand_entries.push((crate_name.clone(), decl.trim().to_string()));
             if let Some(m) = tdb.module_of(decl.trim()) {
@@ -3187,6 +3196,95 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                     }
                 }
             }
+        }
+    }
+    // spec 002 FR17: `declare_config_elab`'s derived `EvalExpr` instances (`ensureEvalExpr`).
+    // Each `evalExpr` is config_eval's reader over the configuration's descriptor (slean-elab's
+    // engine, the one the configuration elaborators run), and the instance object the closure
+    // over it; a crate without slean-elab keeps them compiled.
+    let config_types = tdb.config_types();
+    for (ty, inst, eval) in tdb.eval_expr_instances() {
+        let module = tdb.module_of(&inst).unwrap_or_default();
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+            || !config_types.contains(&ty)
+            || hand_ported.contains(&eval)
+            || other_gen.contains(&eval)
+        {
+            continue;
+        }
+        let Some(owner) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            skipped.push(format!("{eval} (no crate defines {module} yet)"));
+            continue;
+        };
+        let Some(c) = derived_crates
+            .iter()
+            .map(|s| s.as_str())
+            .find(|c| *c == owner)
+        else {
+            skipped.push(format!("{eval} ({owner})"));
+            continue;
+        };
+        let elab = if c == "slean-elab" {
+            "crate"
+        } else if std::fs::read_to_string(format!("crates/{c}/Cargo.toml"))
+            .is_ok_and(|t| t.lines().any(|l| l.starts_with("slean-elab ")))
+        {
+            "slean_elab"
+        } else {
+            skipped.push(format!("{eval} ({c} does not depend on slean-elab)"));
+            continue;
+        };
+        let Some(path) = tdb.view_path(&ty) else {
+            skipped.push(format!("{eval} (no view of {ty})"));
+            continue;
+        };
+        // A one-field structure over a `Bool` is a `bool` to the glue, its descriptor its
+        // `<Type>Cfg`'s (safe_views).
+        let (rust, ret, conv) =
+            if tdb.trivial.contains_key(&ty) && tdb.trivial_field_rust(&ty) == Some("bool") {
+                (
+                    format!("lean_types::{path}Cfg"),
+                    "bool".to_string(),
+                    ".map(|o| o.unbox() == Some(1))",
+                )
+            } else {
+                (
+                    format!("lean_types::{path}"),
+                    format!("lean_types::{path}"),
+                    ".map(lean_obj::Value::from_obj)",
+                )
+            };
+        let snake = |d: &str| {
+            snake_decl(d)
+                .split('_')
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || !w.is_empty())
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+                .join("_")
+        };
+        let f = snake(&eval);
+        let fi = snake(&inst);
+        let sym = slean_ir::name::Name::from_dotted(&eval).mangle("l_");
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{eval}`: `declare_config_elab`'s derived `EvalExpr {ty}` (`ensureEvalExpr`), config_eval's\n/// reader over the configuration's descriptor.\npub fn {f}(\n    m: &mut lean_types::monad::MetaM<'_>,\n    e: lean_types::lean::expr::Expr,\n) -> Result<{ret}, lean_types::lean::exception::Exception> {{\n    {elab}::config_eval::engine::derived_eval_expr(\n        m,\n        &<{rust} as lean_types::derive_config::LeanConfigTy>::TY,\n        &e,\n    ){conv}\n}}\n"
+        ));
+        let es = entries.get_mut(c).expect("a derived crate");
+        es.push(format!("{eval} = derived::{f}"));
+        // The instance object, unless FR46 generates it (a closed term over `evalExpr._boxed`).
+        if !other_gen.contains(&inst) && !hand_ported.contains(&inst) {
+            code.get_mut(c).expect("a derived crate").push_str(&format!(
+                "lean_obj::import! {{\n    /// The closure compiled code builds over `{eval}`.\n    pap fn {fi}_closure() -> lean_obj::closure::Closure = \"{sym}___boxed\" / 6;\n}}\n/// `{inst}`: the closure over its one method.\npub fn {fi}() -> lean_obj::Obj {{\n    lean_obj::Value::into_obj({fi}_closure())\n}}\n"
+            ));
+            let es = entries.get_mut(c).expect("a derived crate");
+            es.push(format!("{inst} = derived::{fi}"));
+            globals.insert(format!("{inst} = derived::{fi}"));
         }
     }
     for (c, l) in &lams {

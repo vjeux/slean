@@ -34,6 +34,11 @@ pub trait JsonRt {
     fn u64_from_json(j: &Json) -> Result<u64, LString>;
     /// `USize.fromJson? j` (a string-encoded number).
     fn usize_from_json(j: &Json) -> Result<usize, LString>;
+    /// A `Std.TreeMap String α compare` with `pairs` inserted in order into `∅` (`compare` on
+    /// strings): its object.
+    fn str_map_of_pairs(pairs: Vec<(LString, lean_obj::Obj)>) -> lean_obj::Obj;
+    /// `j.setObjVal! k v` on an object: the property set (`kvPairs.insert k v`).
+    fn set_obj_val(j: Json, k: &str, v: Json) -> Json;
 }
 
 /// `ToJson α`.

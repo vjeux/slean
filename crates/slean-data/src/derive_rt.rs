@@ -82,6 +82,12 @@ impl JsonRt for Rt {
             _ => unreachable!(),
         }
     }
+    fn str_map_of_pairs(pairs: Vec<(LString, lean_obj::Obj)>) -> lean_obj::Obj {
+        crate::data::json::str_map_of_pairs(pairs)
+    }
+    fn set_obj_val(j: Json, k: &str, v: Json) -> Json {
+        crate::data::json::set_obj_val_bang(j, LString::new(k), v)
+    }
 }
 
 /// A derived `fromJson?`'s result as Lean's `Except String α`.

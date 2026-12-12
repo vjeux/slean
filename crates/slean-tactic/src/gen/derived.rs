@@ -441,3 +441,156 @@ pub fn lean_meta_norm_cast_inst_repr_label() -> lean_types::init::data::repr::Re
         lean_meta_norm_cast_inst_repr_label_closure(),
     ))
 }
+/// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.DSimp.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_1_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::DSimpConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::DSimpConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.ExtractLetsConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_lets_0_lean_elab_tactic_inst_eval_expr_extract_lets_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::ExtractLetsConfig, lean_types::lean::exception::Exception>
+{
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::ExtractLetsConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.LiftLetsConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_lets_0_lean_elab_tactic_inst_eval_expr_lift_lets_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::LiftLetsConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::LiftLetsConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Omega.OmegaConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_inst_eval_expr_omega_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta::defs::OmegaConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta::defs::OmegaConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Rewrite.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_rewrite_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta::defs::Config, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta::defs::Config as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Simp.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_norm_cast_0_lean_elab_tactic_norm_cast_inst_eval_expr_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::SimpConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::SimpConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Simp.Config` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::SimpConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::SimpConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Simp.ConfigCtx` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_simp_0_lean_elab_tactic_inst_eval_expr_config_ctx_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::ConfigCtx, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::ConfigCtx as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Simp.NormCastConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_norm_cast_0_lean_elab_tactic_norm_cast_inst_eval_expr_norm_cast_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::NormCastConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::NormCastConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Parser.Tactic.ConstructorConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_elab_term_0_lean_elab_tactic_inst_eval_expr_constructor_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<bool, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::tactics::ConstructorConfigCfg as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(|o| o.unbox() == Some(1))
+}
+/// `_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Parser.Tactic.DecideConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_decide_0_lean_elab_tactic_inst_eval_expr_decide_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::tactics::DecideConfig, lean_types::lean::exception::Exception> {
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::tactics::DecideConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+/// `_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Parser.Tactic.LibrarySearchConfig` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn _private_lean_elab_tactic_library_search_0_lean_elab_library_search_inst_eval_expr_library_search_config_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::tactics::LibrarySearchConfig, lean_types::lean::exception::Exception>
+{
+    slean_elab::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::tactics::LibrarySearchConfig as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(lean_obj::Value::from_obj)
+}
