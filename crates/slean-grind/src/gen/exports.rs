@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ef2d5b5c8cb73ba1
+//! ports.txt fingerprint: 7420920b72c921ce
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -884,6 +884,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_ac_var = "Lean.Meta.Tactic.Grind.AC.Var";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_Var, meta_initialize_Lean_Meta_Tactic_Grind_AC_Var, initialize_Lean_Meta_Tactic_Grind_AC_Var;
+    imports [
+        Lean_Meta_Tactic_Grind_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Util, initialize_Lean_Meta_Tactic_Grind_Util;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Util] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_ac_varrename = "Lean.Meta.Tactic.Grind.AC.VarRename";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, meta_initialize_Lean_Meta_Tactic_Grind_AC_VarRename, initialize_Lean_Meta_Tactic_Grind_AC_VarRename;
     imports [
@@ -1119,6 +1134,115 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_arith_commring = "Lean.Meta.Tactic.Grind.Arith.CommRing";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing, meta_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing;
+    imports [
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_RingId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_RingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_PP: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action;
+        Lean_Meta_Tactic_Grind_Arith_CommRing_Power: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power, initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_RingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_SemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommRingM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_NonCommSemiringM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Action, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Power] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3846929371____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2457222630____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3098732122____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2186548928____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_1969170405____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3179228936____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2108750218____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3534157571____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3068134925____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2227562522____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3134173114____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_384311930____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_4257455002____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_4255071972____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_849718559____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3800764929____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3383779916____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3006444232____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3846929371._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3846929371____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3846929371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2457222630._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_internalize {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2457222630____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2457222630____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3098732122._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_assert {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3098732122____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3098732122____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2186548928._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_assert_unsat {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2186548928____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2186548928____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.1969170405._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_assert_trivial {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_1969170405____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_1969170405____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3179228936._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_assert_queue {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3179228936____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3179228936____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2108750218._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_assert_basis {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2108750218____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2108750218____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3534157571._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_assert_store {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3534157571____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3534157571____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3068134925._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_simp {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3068134925____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3068134925____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2227562522._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_superpose {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2227562522____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2227562522____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3134173114._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_ring_imp_eq {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3134173114____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3134173114____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.384311930._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_simp {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_384311930____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_384311930____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.4257455002._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_proof {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_4257455002____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_4257455002____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.4255071972._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_check {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_4255071972____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_4255071972____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.849718559._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_imp_eq {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_849718559____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_849718559____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3800764929._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_simp_basis {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3800764929____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3800764929____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3383779916._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_basis {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3383779916____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3383779916____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.3006444232._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_ring_rabinowitsch {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3006444232____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_3006444232____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2586229517._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_ring_set_methods {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.0.Lean.Meta.Grind.Arith.CommRing.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Arith.CommRing.2586229517._hygCtx._hyg.2" = crate::grind_arith_startup::ring_set_methods_lam_0 {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2_(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_2586229517____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2338,6 +2462,120 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.0.Lean.Meta.Grind.Arith.CommRing.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.2273073757._hygCtx._hyg.2" = crate::solver_ext_startup::mk_initial_lam {
         fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_arith_cutsat = "Lean.Meta.Tactic.Grind.Arith.Cutsat";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat;
+    imports [
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Search: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename;
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_DvdCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Search, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_EqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Action] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1544613409____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2341206022____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1905195225____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3762227469____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_537780665____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3140426734____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2860508919____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2288204289____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1839615665____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_179901175____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_798741302____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2124775375____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1019473888____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_655095259____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2719854357____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2389350560____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2594082301____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3902918421____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_372033____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_69582620____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_340198817____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.1544613409._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1544613409____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1544613409____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.537780665._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_assert {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_537780665____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_537780665____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.3140426734._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_assert_trivial {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3140426734____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3140426734____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2860508919._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_assert_unsat {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2860508919____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2860508919____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2288204289._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_assert_store {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2288204289____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2288204289____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.1839615665._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_assert_nonlinear {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1839615665____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1839615665____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.1905195225._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_model {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1905195225____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1905195225____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2341206022._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_nonlinear {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2341206022____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2341206022____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.3762227469._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_lia_reorder {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3762227469____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3762227469____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.798741302._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_798741302____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_798741302____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.655095259._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search_conflict {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_655095259____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_655095259____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.1019473888._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search_assign {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1019473888____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_1019473888____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2124775375._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search_split {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2124775375____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2124775375____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2719854357._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search_backtrack {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2719854357____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2719854357____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.3902918421._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search_cnstrs {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3902918421____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_3902918421____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.372033._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_search_reorder {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_372033____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_372033____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.179901175._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_subst {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_179901175____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_179901175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2389350560._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_internalize {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2389350560____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2389350560____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.2594082301._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_to_int {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2594082301____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_2594082301____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.69582620._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_lia_elim_eq {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_69582620____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_69582620____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.340198817._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_cutsat_set_methods {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_340198817____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_340198817____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -3813,6 +4051,100 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_meta_tactic_grind_arith_linear = "Lean.Meta.Tactic.Grind.Arith.Linear";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear, initialize_Lean_Meta_Tactic_Grind_Arith_Linear;
+    imports [
+        Lean_Meta_Tactic_Grind_Arith_Linear_Types: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Util: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Var: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var;
+        Lean_Meta_Tactic_Grind_Arith_Linear_StructId: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId;
+        Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Reify: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify;
+        Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr;
+        Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Proof: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof;
+        Lean_Meta_Tactic_Grind_Arith_Linear_SearchM: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Search: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search;
+        Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Internalize: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model;
+        Lean_Meta_Tactic_Grind_Arith_Linear_PP: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Inv: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv;
+        Lean_Meta_Tactic_Grind_Arith_Linear_MBTC: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC;
+        Lean_Meta_Tactic_Grind_Arith_Linear_VarRename: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename;
+        Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule;
+        Lean_Meta_Tactic_Grind_Arith_Linear_Action: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Types, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_StructId, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_IneqCnstr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Reify, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_DenoteExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_ToExpr, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Proof, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_SearchM, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Search, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PropagateEq, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Internalize, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Model, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_PP, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Inv, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_MBTC, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_VarRename, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_OfNatModule, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1977064142____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_864946378____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2867706376____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_273425714____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_118464817____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3761402091____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1769673126____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2188899847____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1878016030____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_356702522____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1398474614____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1427258088____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3602332852____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2917960733____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1206742861____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1977064142._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1977064142____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1977064142____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.864946378._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_internalize {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_864946378____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_864946378____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.2867706376._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_assert {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2867706376____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2867706376____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.118464817._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_assert_unsat {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_118464817____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_118464817____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.3761402091._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_assert_trivial {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3761402091____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3761402091____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1769673126._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_assert_store {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1769673126____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1769673126____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.2188899847._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_assert_ignored {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2188899847____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2188899847____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.273425714._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_linarith_model {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_273425714____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_273425714____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1878016030._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_linarith_search {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1878016030____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1878016030____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.356702522._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_linarith_search_conflict {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_356702522____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_356702522____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1398474614._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_linarith_search_assign {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1398474614____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1398474614____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1427258088._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_linarith_search_split {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1427258088____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1427258088____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.3602332852._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_linarith_search_backtrack {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3602332852____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_3602332852____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.2917960733._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_grind_debug_linarith_subst {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2917960733____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_2917960733____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.1206742861._hygCtx._hyg.2" = crate::grind_arith_startup::init_fn_linear_set_methods {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1206742861____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_1206742861____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_meta_tactic_grind_arith_linear_action = "Lean.Meta.Tactic.Grind.Arith.Linear.Action";
     initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action, initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Action;
     imports [
@@ -5230,6 +5562,21 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_Arith_propagateLT(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_propagateLT___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_tactic_grind_arith_model = "Lean.Meta.Tactic.Grind.Arith.Model";
+    initializers runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Model, meta_initialize_Lean_Meta_Tactic_Grind_Arith_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Model;
+    imports [
+        Lean_Meta_Tactic_Grind_Arith_Cutsat_Model: runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model, initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Model] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -11254,5 +11601,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_meta_tactic_grind, lean_meta_tactic_grind_ac, lean_meta_tactic_grind_ac_action, lean_meta_tactic_grind_ac_denoteexpr, lean_meta_tactic_grind_ac_eq, lean_meta_tactic_grind_ac_internalize, lean_meta_tactic_grind_ac_inv, lean_meta_tactic_grind_ac_pp, lean_meta_tactic_grind_ac_proof, lean_meta_tactic_grind_ac_seq, lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_types, lean_meta_tactic_grind_ac_util, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_action, lean_meta_tactic_grind_anchor, lean_meta_tactic_grind_arith, lean_meta_tactic_grind_arith_commring_action, lean_meta_tactic_grind_arith_commring_denoteexpr, lean_meta_tactic_grind_arith_commring_eqcnstr, lean_meta_tactic_grind_arith_commring_internalize, lean_meta_tactic_grind_arith_commring_inv, lean_meta_tactic_grind_arith_commring_noncommringm, lean_meta_tactic_grind_arith_commring_noncommsemiringm, lean_meta_tactic_grind_arith_commring_pp, lean_meta_tactic_grind_arith_commring_power, lean_meta_tactic_grind_arith_commring_proof, lean_meta_tactic_grind_arith_commring_reify, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_commring_ringm, lean_meta_tactic_grind_arith_commring_safepoly, lean_meta_tactic_grind_arith_commring_semiringm, lean_meta_tactic_grind_arith_commring_types, lean_meta_tactic_grind_arith_cutsat_action, lean_meta_tactic_grind_arith_cutsat_commring, lean_meta_tactic_grind_arith_cutsat_dvdcnstr, lean_meta_tactic_grind_arith_cutsat_eqcnstr, lean_meta_tactic_grind_arith_cutsat_inv, lean_meta_tactic_grind_arith_cutsat_lecnstr, lean_meta_tactic_grind_arith_cutsat_mbtc, lean_meta_tactic_grind_arith_cutsat_model, lean_meta_tactic_grind_arith_cutsat_nat, lean_meta_tactic_grind_arith_cutsat_norm, lean_meta_tactic_grind_arith_cutsat_proof, lean_meta_tactic_grind_arith_cutsat_reordervars, lean_meta_tactic_grind_arith_cutsat_search, lean_meta_tactic_grind_arith_cutsat_searchm, lean_meta_tactic_grind_arith_cutsat_types, lean_meta_tactic_grind_arith_cutsat_util, lean_meta_tactic_grind_arith_cutsat_var, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_fieldnormnum, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear_action, lean_meta_tactic_grind_arith_linear_den, lean_meta_tactic_grind_arith_linear_denoteexpr, lean_meta_tactic_grind_arith_linear_ineqcnstr, lean_meta_tactic_grind_arith_linear_internalize, lean_meta_tactic_grind_arith_linear_inv, lean_meta_tactic_grind_arith_linear_linearm, lean_meta_tactic_grind_arith_linear_mbtc, lean_meta_tactic_grind_arith_linear_model, lean_meta_tactic_grind_arith_linear_ofnatmodule, lean_meta_tactic_grind_arith_linear_pp, lean_meta_tactic_grind_arith_linear_proof, lean_meta_tactic_grind_arith_linear_propagateeq, lean_meta_tactic_grind_arith_linear_reify, lean_meta_tactic_grind_arith_linear_search, lean_meta_tactic_grind_arith_linear_searchm, lean_meta_tactic_grind_arith_linear_structid, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_types, lean_meta_tactic_grind_arith_linear_util, lean_meta_tactic_grind_arith_linear_var, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_main, lean_meta_tactic_grind_arith_modelutil, lean_meta_tactic_grind_arith_propagate, lean_meta_tactic_grind_arith_simproc, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_attr, lean_meta_tactic_grind_bvdecide, lean_meta_tactic_grind_bvdecide_types, lean_meta_tactic_grind_beta, lean_meta_tactic_grind_bitvec, lean_meta_tactic_grind_cases, lean_meta_tactic_grind_casesmatch, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_checkresult, lean_meta_tactic_grind_collectparams, lean_meta_tactic_grind_core, lean_meta_tactic_grind_ctor, lean_meta_tactic_grind_ctoridx, lean_meta_tactic_grind_diseq, lean_meta_tactic_grind_ematch, lean_meta_tactic_grind_ematchaction, lean_meta_tactic_grind_ematchdiagnostics, lean_meta_tactic_grind_ematchtheorem, lean_meta_tactic_grind_ematchtheoremparam, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_eqresolution, lean_meta_tactic_grind_ext, lean_meta_tactic_grind_extattr, lean_meta_tactic_grind_extension, lean_meta_tactic_grind_filter, lean_meta_tactic_grind_finish, lean_meta_tactic_grind_foralland, lean_meta_tactic_grind_forallprop, lean_meta_tactic_grind_homo, lean_meta_tactic_grind_homomorphism, lean_meta_tactic_grind_injection, lean_meta_tactic_grind_injective, lean_meta_tactic_grind_internalize, lean_meta_tactic_grind_intro, lean_meta_tactic_grind_inv, lean_meta_tactic_grind_lawfuleqcmp, lean_meta_tactic_grind_lookahead, lean_meta_tactic_grind_mbtc, lean_meta_tactic_grind_main, lean_meta_tactic_grind_markaccessible, lean_meta_tactic_grind_marknestedsubsingletons, lean_meta_tactic_grind_matchcond, lean_meta_tactic_grind_matchdiscronly, lean_meta_tactic_grind_normsym, lean_meta_tactic_grind_normsymprocs, lean_meta_tactic_grind_normalizer, lean_meta_tactic_grind_order, lean_meta_tactic_grind_order_assert, lean_meta_tactic_grind_order_internalize, lean_meta_tactic_grind_order_orderm, lean_meta_tactic_grind_order_proof, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_order_types, lean_meta_tactic_grind_order_util, lean_meta_tactic_grind_pp, lean_meta_tactic_grind_parser, lean_meta_tactic_grind_proj, lean_meta_tactic_grind_proof, lean_meta_tactic_grind_proofutil, lean_meta_tactic_grind_propagate, lean_meta_tactic_grind_propagatechar, lean_meta_tactic_grind_propagateinj, lean_meta_tactic_grind_propagatorattr, lean_meta_tactic_grind_proveeq, lean_meta_tactic_grind_reflcmp, lean_meta_tactic_grind_registercommand, lean_meta_tactic_grind_simp, lean_meta_tactic_grind_simputil, lean_meta_tactic_grind_solve, lean_meta_tactic_grind_split, lean_meta_tactic_grind_synthinstance, lean_meta_tactic_grind_theorems, lean_meta_tactic_grind_types, lean_meta_tactic_grind_util, lean_meta_tactic_grind_varrename];
+    entry_points [lean_meta_tactic_grind, lean_meta_tactic_grind_ac, lean_meta_tactic_grind_ac_action, lean_meta_tactic_grind_ac_denoteexpr, lean_meta_tactic_grind_ac_eq, lean_meta_tactic_grind_ac_internalize, lean_meta_tactic_grind_ac_inv, lean_meta_tactic_grind_ac_pp, lean_meta_tactic_grind_ac_proof, lean_meta_tactic_grind_ac_seq, lean_meta_tactic_grind_ac_toexpr, lean_meta_tactic_grind_ac_types, lean_meta_tactic_grind_ac_util, lean_meta_tactic_grind_ac_var, lean_meta_tactic_grind_ac_varrename, lean_meta_tactic_grind_action, lean_meta_tactic_grind_anchor, lean_meta_tactic_grind_arith, lean_meta_tactic_grind_arith_commring, lean_meta_tactic_grind_arith_commring_action, lean_meta_tactic_grind_arith_commring_denoteexpr, lean_meta_tactic_grind_arith_commring_eqcnstr, lean_meta_tactic_grind_arith_commring_internalize, lean_meta_tactic_grind_arith_commring_inv, lean_meta_tactic_grind_arith_commring_noncommringm, lean_meta_tactic_grind_arith_commring_noncommsemiringm, lean_meta_tactic_grind_arith_commring_pp, lean_meta_tactic_grind_arith_commring_power, lean_meta_tactic_grind_arith_commring_proof, lean_meta_tactic_grind_arith_commring_reify, lean_meta_tactic_grind_arith_commring_ringid, lean_meta_tactic_grind_arith_commring_ringm, lean_meta_tactic_grind_arith_commring_safepoly, lean_meta_tactic_grind_arith_commring_semiringm, lean_meta_tactic_grind_arith_commring_types, lean_meta_tactic_grind_arith_cutsat, lean_meta_tactic_grind_arith_cutsat_action, lean_meta_tactic_grind_arith_cutsat_commring, lean_meta_tactic_grind_arith_cutsat_dvdcnstr, lean_meta_tactic_grind_arith_cutsat_eqcnstr, lean_meta_tactic_grind_arith_cutsat_inv, lean_meta_tactic_grind_arith_cutsat_lecnstr, lean_meta_tactic_grind_arith_cutsat_mbtc, lean_meta_tactic_grind_arith_cutsat_model, lean_meta_tactic_grind_arith_cutsat_nat, lean_meta_tactic_grind_arith_cutsat_norm, lean_meta_tactic_grind_arith_cutsat_proof, lean_meta_tactic_grind_arith_cutsat_reordervars, lean_meta_tactic_grind_arith_cutsat_search, lean_meta_tactic_grind_arith_cutsat_searchm, lean_meta_tactic_grind_arith_cutsat_types, lean_meta_tactic_grind_arith_cutsat_util, lean_meta_tactic_grind_arith_cutsat_var, lean_meta_tactic_grind_arith_cutsat_varrename, lean_meta_tactic_grind_arith_fieldnormnum, lean_meta_tactic_grind_arith_isrelevant, lean_meta_tactic_grind_arith_linear, lean_meta_tactic_grind_arith_linear_action, lean_meta_tactic_grind_arith_linear_den, lean_meta_tactic_grind_arith_linear_denoteexpr, lean_meta_tactic_grind_arith_linear_ineqcnstr, lean_meta_tactic_grind_arith_linear_internalize, lean_meta_tactic_grind_arith_linear_inv, lean_meta_tactic_grind_arith_linear_linearm, lean_meta_tactic_grind_arith_linear_mbtc, lean_meta_tactic_grind_arith_linear_model, lean_meta_tactic_grind_arith_linear_ofnatmodule, lean_meta_tactic_grind_arith_linear_pp, lean_meta_tactic_grind_arith_linear_proof, lean_meta_tactic_grind_arith_linear_propagateeq, lean_meta_tactic_grind_arith_linear_reify, lean_meta_tactic_grind_arith_linear_search, lean_meta_tactic_grind_arith_linear_searchm, lean_meta_tactic_grind_arith_linear_structid, lean_meta_tactic_grind_arith_linear_toexpr, lean_meta_tactic_grind_arith_linear_types, lean_meta_tactic_grind_arith_linear_util, lean_meta_tactic_grind_arith_linear_var, lean_meta_tactic_grind_arith_linear_varrename, lean_meta_tactic_grind_arith_main, lean_meta_tactic_grind_arith_model, lean_meta_tactic_grind_arith_modelutil, lean_meta_tactic_grind_arith_propagate, lean_meta_tactic_grind_arith_simproc, lean_meta_tactic_grind_arith_util, lean_meta_tactic_grind_attr, lean_meta_tactic_grind_bvdecide, lean_meta_tactic_grind_bvdecide_types, lean_meta_tactic_grind_beta, lean_meta_tactic_grind_bitvec, lean_meta_tactic_grind_cases, lean_meta_tactic_grind_casesmatch, lean_meta_tactic_grind_castlike, lean_meta_tactic_grind_checkresult, lean_meta_tactic_grind_collectparams, lean_meta_tactic_grind_core, lean_meta_tactic_grind_ctor, lean_meta_tactic_grind_ctoridx, lean_meta_tactic_grind_diseq, lean_meta_tactic_grind_ematch, lean_meta_tactic_grind_ematchaction, lean_meta_tactic_grind_ematchdiagnostics, lean_meta_tactic_grind_ematchtheorem, lean_meta_tactic_grind_ematchtheoremparam, lean_meta_tactic_grind_ematchtheoremptr, lean_meta_tactic_grind_eqresolution, lean_meta_tactic_grind_ext, lean_meta_tactic_grind_extattr, lean_meta_tactic_grind_extension, lean_meta_tactic_grind_filter, lean_meta_tactic_grind_finish, lean_meta_tactic_grind_foralland, lean_meta_tactic_grind_forallprop, lean_meta_tactic_grind_homo, lean_meta_tactic_grind_homomorphism, lean_meta_tactic_grind_injection, lean_meta_tactic_grind_injective, lean_meta_tactic_grind_internalize, lean_meta_tactic_grind_intro, lean_meta_tactic_grind_inv, lean_meta_tactic_grind_lawfuleqcmp, lean_meta_tactic_grind_lookahead, lean_meta_tactic_grind_mbtc, lean_meta_tactic_grind_main, lean_meta_tactic_grind_markaccessible, lean_meta_tactic_grind_marknestedsubsingletons, lean_meta_tactic_grind_matchcond, lean_meta_tactic_grind_matchdiscronly, lean_meta_tactic_grind_normsym, lean_meta_tactic_grind_normsymprocs, lean_meta_tactic_grind_normalizer, lean_meta_tactic_grind_order, lean_meta_tactic_grind_order_assert, lean_meta_tactic_grind_order_internalize, lean_meta_tactic_grind_order_orderm, lean_meta_tactic_grind_order_proof, lean_meta_tactic_grind_order_structid, lean_meta_tactic_grind_order_types, lean_meta_tactic_grind_order_util, lean_meta_tactic_grind_pp, lean_meta_tactic_grind_parser, lean_meta_tactic_grind_proj, lean_meta_tactic_grind_proof, lean_meta_tactic_grind_proofutil, lean_meta_tactic_grind_propagate, lean_meta_tactic_grind_propagatechar, lean_meta_tactic_grind_propagateinj, lean_meta_tactic_grind_propagatorattr, lean_meta_tactic_grind_proveeq, lean_meta_tactic_grind_reflcmp, lean_meta_tactic_grind_registercommand, lean_meta_tactic_grind_simp, lean_meta_tactic_grind_simputil, lean_meta_tactic_grind_solve, lean_meta_tactic_grind_split, lean_meta_tactic_grind_synthinstance, lean_meta_tactic_grind_theorems, lean_meta_tactic_grind_types, lean_meta_tactic_grind_util, lean_meta_tactic_grind_varrename];
 }

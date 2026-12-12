@@ -12,6 +12,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod ematch_theorem_startup;
+pub mod grind_arith_startup;
 pub mod grind_module_trace_startup;
 pub mod homo_startup;
 pub mod homomorphism_startup;
