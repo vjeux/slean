@@ -75,7 +75,8 @@ impl Simp {
             acc
         });
         s.binder_renaming = TreeMap::from_obj(st.binder_renaming().clone());
-        s.fun_decl_info = st.fun_decl_info_map().map().clone();
+        s.fun_decl_info =
+            crate::lcnf::overlay::OverlayMap::over(st.fun_decl_info_map().map().clone());
         s.simplified = st.simplified();
         s.visited = nat_usize(st.visited());
         s.inline = nat_usize(st.inline());
@@ -97,7 +98,7 @@ impl Simp {
             self.subst.clone().into_obj(),
             used,
             self.binder_renaming.clone().into_obj(),
-            FunDeclInfoMap::mk(self.fun_decl_info.clone()),
+            FunDeclInfoMap::mk(self.fun_decl_info.to_lean()),
             self.simplified,
             n(self.visited),
             n(self.inline),

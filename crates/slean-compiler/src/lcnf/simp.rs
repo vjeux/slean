@@ -185,7 +185,7 @@ struct Simp {
     used: FxHashSet<FKey>,
     /// `Renaming` (`FVarIdMap Name`: a `Std.TreeMap` ordered by `Name.quickCmp` on the names).
     binder_renaming: TreeMap<FVarId, Name>,
-    fun_decl_info: HashMap<FVarId, Boxed<FunDeclInfo>>,
+    fun_decl_info: crate::lcnf::overlay::OverlayMap<Boxed<FunDeclInfo>>,
     simplified: bool,
     visited: usize,
     inline: usize,
@@ -417,12 +417,11 @@ impl Simp {
 
     /// `FunDeclInfoMap`'s entry of `f`.
     fn fun_decl_info_of(&self, f: &FVarId) -> Option<FunDeclInfo> {
-        self.fun_decl_info.get(f).map(|b| b.get())
+        self.fun_decl_info.find(f).map(|b| b.get())
     }
 
     fn set_fun_decl_info(&mut self, f: &FVarId, info: FunDeclInfo) {
-        let map = std::mem::replace(&mut self.fun_decl_info, HashMapExt::empty());
-        self.fun_decl_info = map.insert(f.clone(), Boxed::new(info));
+        self.fun_decl_info.add(f.clone(), Boxed::new(info));
     }
 
     /// `FunDeclInfoMap.add`.
