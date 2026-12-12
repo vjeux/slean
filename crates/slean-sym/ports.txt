@@ -737,6 +737,7 @@ _private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.removeUnusedEqnHypotheses
 _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.rwFixEq = elab::pre_definition::wf::unfold::entry_rw_fix_eq
 _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.mkUnfoldProof = elab::pre_definition::wf::unfold::entry_mk_unfold_proof
 _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.isForallMotive = elab::pre_definition::wf::unfold::entry_is_forall_motive
+_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.matcherPushArg = elab::pre_definition::wf::unfold::simprocs::matcher_push_arg
 _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn = elab::pre_definition::wf::unfold::entry_split_match_or_cases_on
 Lean.Elab.WF.checkCodomains = elab::pre_definition::wf::rel::entry_check_codomains
 Lean.Elab.WF.elabWFRel = elab::pre_definition::wf::rel::elab_wf_rel
@@ -762,6 +763,9 @@ Lean.Elab.WF.mkWfParam = elab::pre_definition::wf::preprocess::entry_mk_wf_param
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.anyLetValueIsWfParam = elab::pre_definition::wf::preprocess::entry_any_let_value_is_wf_param
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.numLetsWithValueNotIsWfParam = elab::pre_definition::wf::preprocess::entry_num_lets_with_value_not_is_wf_param
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet = elab::pre_definition::wf::preprocess::entry_process_param_let
+Lean.Elab.WF.paramProj = elab::pre_definition::wf::preprocess::simprocs::param_proj
+Lean.Elab.WF.paramMatcher = elab::pre_definition::wf::preprocess::simprocs::param_matcher
+Lean.Elab.WF.paramLet = elab::pre_definition::wf::preprocess::simprocs::param_let
 _private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.getSimpContext = elab::pre_definition::wf::preprocess::get_simp_context
 Lean.Elab.WF.preprocess = elab::pre_definition::wf::preprocess::preprocess
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Main.0.Lean.Elab.mkMonoPProd = elab::pre_definition::partial_fixpoint::main::entry_mk_mono_pprod

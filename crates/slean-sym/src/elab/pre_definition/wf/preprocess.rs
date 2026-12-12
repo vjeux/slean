@@ -294,3 +294,112 @@ pub fn preprocess(
         },
     )
 }
+
+/// The simprocs of well-founded preprocessing (`builtin_dsimproc_decl`s, which `preprocess` adds
+/// to its `SimprocsArray`), at Meta's `SimpM`.
+pub mod simprocs {
+    use super::*;
+    use crate::elab::pre_definition::structural::b_rec_on::{lambda_telescope, mk_lambda_fvars};
+    use lean_types::lean::meta::transform::TransformStep;
+    use lean_types::monad::MetaSimpM;
+
+    fn meta<'a, 'b>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
+        m.inner_mut().inner_mut()
+    }
+
+    fn dcontinue() -> TransformStep {
+        TransformStep::r#continue(lean_types::Option::none())
+    }
+
+    /// `paramProj`: `f (wfParam x) ==> wfParam (f x)` if `f` is a projection.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Elab.WF.paramProj",
+        lean_src = "Lean/Elab/PreDefinition/WF/Preprocess.lean:96",
+        keys = "*",
+        sets = ""
+    )]
+    pub fn param_proj(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+        use slean_core::rt::core_m::CoreOps as _;
+        let ExprView::App { r#fn, arg } = e.view() else {
+            return Ok(dcontinue());
+        };
+        let Some(a2) = is_wf_param_q(arg) else {
+            return Ok(dcontinue());
+        };
+        let f = lean_calls::lean::expr::get_app_fn(&e);
+        let ExprView::Const { decl_name, .. } = f.view() else {
+            return Ok(dcontinue());
+        };
+        let env = meta(m).inner().env();
+        if !lean_calls::lean::proj_fns::environment_is_projection_fn(env, decl_name.clone()) {
+            return Ok(dcontinue());
+        }
+        let e2 = mk_wf_param(meta(m), &Expr::app(r#fn.clone(), a2))?;
+        Ok(TransformStep::done(e2))
+    }
+
+    /// `paramMatcher`: `match (wfParam x) with con y => alt[y] ==> match x with con y =>
+    /// alt[wfParam y]`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Elab.WF.paramMatcher",
+        lean_src = "Lean/Elab/PreDefinition/WF/Preprocess.lean:108",
+        keys = "*",
+        sets = ""
+    )]
+    pub fn param_matcher(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+        let mm = meta(m);
+        let Some(ma) =
+            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(mm, e, true)?
+                .get()
+                .cloned()
+        else {
+            return Ok(dcontinue());
+        };
+        if !ma.discrs().iter().any(|d| is_wf_param_q(d).is_some()) {
+            return Ok(dcontinue());
+        }
+        let discrs2: Vec<Expr> = ma
+            .discrs()
+            .iter()
+            .map(|d| is_wf_param_q(d).unwrap_or_else(|| d.clone()))
+            .collect();
+        let mut alts2 = Vec::with_capacity(ma.alts().len());
+        for alt in ma.alts().iter() {
+            alts2.push(lambda_telescope(mm, alt.clone(), |m, xs, body| {
+                // Annotate all xs with `wfParam`
+                let mut xs2 = Vec::with_capacity(xs.len());
+                for x in xs {
+                    xs2.push(mk_wf_param(m, x)?);
+                }
+                let body2 = lean_calls::lean::expr::replace_f_vars(
+                    &body,
+                    &LArray::from_vec(xs.to_vec()),
+                    &LArray::from_vec(xs2),
+                );
+                mk_lambda_fvars(m, xs, body2)
+            })?);
+        }
+        let ma2 = ma
+            .with_discrs(LArray::from_vec(discrs2))
+            .with_alts(LArray::from_vec(alts2));
+        let e2 = lean_calls::lean::meta::r#match::matcher_app::basic::to_expr(ma2);
+        Ok(TransformStep::r#continue(lean_types::Option::some(e2)))
+    }
+
+    /// `paramLet`: `let x : T := (wfParam e); body[x] ==> let x : T := e; body[wfParam y]` if `T`
+    /// is not a proposition, otherwise `... ==> let x : T := e; body[x]`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Lean.Elab.WF.paramLet",
+        lean_src = "Lean/Elab/PreDefinition/WF/Preprocess.lean:155",
+        keys = "*",
+        sets = ""
+    )]
+    pub fn param_let(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
+        let is_let = matches!(e.view(), ExprView::LetE { .. });
+        if !(is_let || any_let_value_is_wf_param(&e)) {
+            return Ok(dcontinue());
+        }
+        let e2 = process_param_let(meta(m), &e)?;
+        Ok(TransformStep::r#continue(lean_types::Option::some(e2)))
+    }
+}

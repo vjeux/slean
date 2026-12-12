@@ -839,3 +839,154 @@ pub fn mk_unfold_proof(m: &mut MetaM<'_>, decl_name: &Name, mvar_id: &MVarId) ->
 pub fn entry_mk_unfold_proof(m: &mut MetaM<'_>, decl_name: Name, mvar_id: MVarId) -> Res<()> {
     mk_unfold_proof(m, &decl_name, &mvar_id)
 }
+
+/// `matcherPushArg` (a `builtin_simproc_decl`, which `mkUnfoldProof` adds to its
+/// `SimprocsArray`), at Meta's `SimpM`.
+pub mod simprocs {
+    use super::*;
+    use crate::elab::pre_definition::structural::b_rec_on::lambda_telescope;
+    use lean_calls::lean::expr::{
+        app_arg_bang, app_fn_bang, binding_body_bang, binding_domain_bang, binding_name_bang,
+        has_loose_b_var,
+    };
+    use lean_types::lean::expr::{BinderInfo, ExprView};
+    use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, Step};
+    use lean_types::monad::MetaSimpM;
+
+    fn meta<'a, 'b>(m: &'b mut MetaSimpM<'a>) -> &'b mut MetaM<'a> {
+        m.inner_mut().inner_mut()
+    }
+
+    fn scontinue() -> Step {
+        Step::r#continue(lean_types::Option::none())
+    }
+
+    fn is_lambda(e: &Expr) -> bool {
+        matches!(e.view(), ExprView::Lam { .. })
+    }
+
+    /// `simp` with `matcherPushArg` turns `match … with alts (fun x p => f x) rest` into
+    /// `f (match … with alts')` applied to `rest`, by the match's `mkMatchArgPusher` lemma.
+    #[lean_obj::builtin_simproc(
+        decl = "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.matcherPushArg",
+        lean_src = "Lean/Elab/PreDefinition/WF/Unfold.lean:167",
+        keys = "*",
+        sets = ""
+    )]
+    pub fn matcher_push_arg(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
+        use lean_types::init::meta_types::TransparencyMode;
+        let mm = meta(m);
+        let e = lean_calls::lean::expr::head_beta(e);
+        let Some(ma) =
+            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(mm, e, true)?
+                .get()
+                .cloned()
+        else {
+            return Ok(scontinue());
+        };
+        // Check that the first remaining argument is of the form `(fun (x : α) p => (f x : β x))`
+        let Some(f_arg) = ma.remaining().iter().next().cloned() else {
+            return Ok(scontinue());
+        };
+        if !is_lambda(&f_arg) {
+            return Ok(scontinue());
+        }
+        let b1 = binding_body_bang(&f_arg);
+        if !is_lambda(&b1) {
+            return Ok(scontinue());
+        }
+        let b2 = binding_body_bang(&b1);
+        if !matches!(b2.view(), ExprView::App { .. }) {
+            return Ok(scontinue());
+        }
+        if has_loose_b_var(&b2, &lean_obj::Nat::small(0)) {
+            return Ok(scontinue());
+        }
+        if app_arg_bang(&b2) != Expr::bvar(lean_obj::Nat::small(1)) {
+            return Ok(scontinue());
+        }
+        if has_loose_b_var(&app_fn_bang(&b2), &lean_obj::Nat::small(1)) {
+            return Ok(scontinue());
+        }
+
+        let f_expr = app_fn_bang(&b2);
+        let f_expr_type = mm.infer_type(f_expr.clone())?;
+        let f_expr_type = mm.with_transparency(TransparencyMode::All, |m| {
+            lean_calls::lean::meta::basic::whnf_forall(m, f_expr_type)
+        })?;
+        if !matches!(f_expr_type.view(), ExprView::ForallE { .. }) {
+            crate::sym_m::lean_panic(
+                "PANIC at _private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.matcherPushArg Lean.Elab.PreDefinition.WF.Unfold:182:2: assertion violation: fExprType.isForall\n  ",
+            );
+            // `SimpM`'s `default`: `throw default`.
+            use lean_types::lean::exception::ExceptionApi as _;
+            return Err(lean_types::lean::exception::Exception::error(
+                lean_types::init::prelude::Syntax::from_obj(lean_obj::Obj::boxed(0)),
+                lean_calls::lean::message::INST_INHABITED_MESSAGE_DATA_DEFAULT
+                    .get()
+                    .clone(),
+            ));
+        }
+        let alpha = binding_domain_bang(&f_expr_type);
+        let beta = Expr::lam(
+            binding_name_bang(&f_expr_type),
+            binding_domain_bang(&f_expr_type),
+            binding_body_bang(&f_expr_type),
+            BinderInfo::Default,
+        );
+
+        // Check that the motive has an extra parameter (from MatcherApp.addArg)
+        let Some(motive2) = is_forall_motive(mm, &ma)? else {
+            return Ok(scontinue());
+        };
+        let rel = lambda_telescope(mm, ma.motive().clone(), |m, xs, motive_body| {
+            let mba = binding_domain_bang(&motive_body);
+            mk_lambda_fvars(
+                m,
+                xs,
+                Expr::lam(
+                    binding_name_bang(&mba),
+                    binding_domain_bang(&mba),
+                    binding_domain_bang(&binding_body_bang(&mba)),
+                    BinderInfo::Default,
+                ),
+            )
+        })?;
+
+        let arg_pusher =
+            mk_match_arg_pusher(mm, ma.matcher_name().clone(), ma.to_matcher_info().clone())?;
+        // Let's infer the level parameters:
+        let mut args: Vec<lean_types::Option<Expr>> = Vec::new();
+        let some = |x: &Expr| lean_types::Option::some(x.clone());
+        args.extend(ma.params().iter().map(some));
+        args.extend(
+            [&motive2, &alpha, &beta, &f_expr, &rel]
+                .into_iter()
+                .map(some),
+        );
+        args.extend(ma.discrs().iter().map(some));
+        args.extend(ma.alts().iter().map(some));
+        let proof = mm.with_transparency(TransparencyMode::All, |m| {
+            lean_calls::lean::meta::app_builder::mk_app_opt_m(m, arg_pusher, LArray::from_vec(args))
+        })?;
+        let proof_type = mm.infer_type(proof.clone())?;
+        let Some((_, _, rhs)) = eq_q(&proof_type) else {
+            let ty = mm.infer_type(proof.clone())?;
+            return throw(
+                mm,
+                c(
+                    of_str("matcherPushArg: expected equality:"),
+                    slean_core::rt::message::indent_expr(&ty),
+                ),
+            );
+        };
+        let step = SimpResult::mk(rhs, lean_types::Option::some(proof), true);
+        let extra: Vec<Expr> = ma.remaining().iter().skip(1).cloned().collect();
+        let step = lean_calls::lean::meta::tactic::simp::types::result_add_extra_args(
+            mm,
+            step,
+            &LArray::from_vec(extra),
+        )?;
+        Ok(Step::r#continue(lean_types::Option::some(step)))
+    }
+}
