@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Canonicalizer", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.Tactic.Omega.OmegaM":2,"Lean.Meta.Canonicalizer":8},"ctor":"Lean.Meta.Canonicalizer.State.mk","field_reads":{"cache":{"Lean.Meta.Canonicalizer":8},"keyToExprs":{"Lean.Meta.Canonicalizer":8}},"fields":["cache","keyToExprs"],"matched_by":{"Lean.Meta.Canonicalizer":10}}],"type":"Lean.Meta.Canonicalizer.State"}
+]}

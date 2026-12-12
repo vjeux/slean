@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.PreDefinition.WF.Fix", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.WF.Fix","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_WF_Fix"},
+{"boxed":"l_Lean_Elab_WF_isNatLtWF___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.isNatLtWF","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_isNatLtWF"},
+{"boxed":"l_Lean_Elab_WF_mkFix___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.WF.mkFix","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_WF_mkFix"}
+]}

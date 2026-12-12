@@ -1,0 +1,11 @@
+{"module": "Lean.Meta.Tactic.Grind.Attr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Attr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Attr"},
+{"boxed":"l_Lean_Meta_Grind_getAttrKindCore___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.getAttrKindCore","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_Grind_getAttrKindCore"},
+{"boxed":"l_Lean_Meta_Grind_getExtension_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.getExtension?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_getExtension_x3f"},
+{"boxed":null,"by_library":{"Lean":10},"decl":"Lean.Meta.Grind.grindExt","form":"global","modules":6,"references":10,"symbol":"l_Lean_Meta_Grind_grindExt"},
+{"boxed":"l_Lean_Meta_Grind_isGlobalSplit___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.isGlobalSplit._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_isGlobalSplit___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.liaExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_liaExt"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Grind.normExt","form":"global","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_normExt"},
+{"boxed":"l_Lean_Meta_Grind_registerAttr___boxed","by_library":{"Mathlib":3},"decl":"Lean.Meta.Grind.registerAttr","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_Grind_registerAttr"},
+{"boxed":"l_Lean_Meta_Grind_throwInvalidUsrModifier___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.throwInvalidUsrModifier._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_throwInvalidUsrModifier___redArg"}
+]}

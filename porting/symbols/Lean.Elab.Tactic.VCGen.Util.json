@@ -1,0 +1,15 @@
+{"module": "Lean.Elab.Tactic.VCGen.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Elab.Tactic.VCGen.Util","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Elab_Tactic_VCGen_Util"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_Lean_Meta_Sym_BackwardRule_applyChecked___boxed","by_library":{"Lean":10},"decl":"Lean.Elab.Tactic.VCGen.Lean.Meta.Sym.BackwardRule.applyChecked","form":"call","modules":2,"references":10,"symbol":"l_Lean_Elab_Tactic_VCGen_Lean_Meta_Sym_BackwardRule_applyChecked"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_cleanupVC___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.cleanupVC","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_cleanupVC"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_introsExcessArgs___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.introsExcessArgs","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_introsExcessArgs"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_introsHygienic___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.VCGen.introsHygienic","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Tactic_VCGen_introsHygienic"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_introsHygienicN___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.introsHygienicN","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_introsHygienicN"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_isProgramName___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.VCGen.isProgramName","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_Tactic_VCGen_isProgramName"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_numBindersToIntro___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.VCGen.numBindersToIntro","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_VCGen_numBindersToIntro"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_processHypotheses___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.VCGen.processHypotheses._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_Tactic_VCGen_processHypotheses___redArg"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_simpGoalTelescope___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.VCGen.simpGoalTelescope._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Elab_Tactic_VCGen_simpGoalTelescope___redArg"},
+{"boxed":"l_Lean_Elab_Tactic_VCGen_synthInstanceOpt_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Tactic.VCGen.synthInstanceOpt?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Tactic_VCGen_synthInstanceOpt_x3f"},
+{"boxed":"l_Lean_MVarId_replaceTargetDefEqFast___boxed","by_library":{"Lean":9},"decl":"Lean.MVarId.replaceTargetDefEqFast","form":"call","modules":3,"references":9,"symbol":"l_Lean_MVarId_replaceTargetDefEqFast"},
+{"boxed":"l_Lean_Meta_Sym_BackwardRule_shareCommon___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Sym.BackwardRule.shareCommon","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Sym_BackwardRule_shareCommon"}
+]}

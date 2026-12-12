@@ -1,0 +1,12 @@
+{"module": "Lean.Linter.Deprecated", "symbols": [
+{"boxed":null,"by_library":{"Batteries":1,"Lean":7,"Mathlib":2},"decl":"Lean.Linter.Deprecated","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_Linter_Deprecated"},
+{"boxed":"l_Lean_Linter_checkDeprecated___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.checkDeprecated","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_checkDeprecated"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":3},"decl":"Lean.Linter.deprecatedAttr","form":"global","modules":5,"references":5,"symbol":"l_Lean_Linter_deprecatedAttr"},
+{"boxed":null,"by_library":{"Batteries":1},"decl":"Lean.Linter.getDeprecatedNewName","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_getDeprecatedNewName"},
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":3},"decl":"Lean.Linter.instInhabitedDeprecationEntry.default","form":"global","modules":5,"references":5,"symbol":"l_Lean_Linter_instInhabitedDeprecationEntry_default"},
+{"boxed":"l_Lean_Linter_isDeprecated___boxed","by_library":{"Batteries":2,"Lean":4,"Mathlib":4},"decl":"Lean.Linter.isDeprecated","form":"call","modules":9,"references":10,"symbol":"l_Lean_Linter_isDeprecated"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Linter.linter.deprecated","form":"global","modules":3,"references":3,"symbol":"l_Lean_Linter_linter_deprecated"},
+{"boxed":"l_Lean_Linter_mkSinceHint___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.mkSinceHint","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_mkSinceHint"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Linter.mkSinceHint._boxed","form":"closure","modules":1,"references":2,"symbol":"l_Lean_Linter_mkSinceHint___boxed"},
+{"boxed":"l_Lean_MessageData_isDeprecationWarning___boxed","by_library":{"Batteries":1,"Lean":1},"decl":"Lean.MessageData.isDeprecationWarning","form":"call","modules":2,"references":2,"symbol":"l_Lean_MessageData_isDeprecationWarning"}
+]}

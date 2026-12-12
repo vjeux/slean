@@ -1,0 +1,3 @@
+{"module": "Lean.DeprecatedModule", "types": [
+{"ctors":[{"built_by":{"Lean.DeprecatedModule":2,"Lean.Elab.BuiltinCommand":1},"ctor":"Lean.DeprecatedModuleEntry.mk","field_reads":{"message?":{"Lean.DeprecatedModule":1,"Lean.Elab.BuiltinCommand":2}},"fields":["message?","since?"],"matched_by":{"Lean.DeprecatedModule":1,"Lean.Elab.BuiltinCommand":2}}],"type":"Lean.DeprecatedModuleEntry"}
+]}

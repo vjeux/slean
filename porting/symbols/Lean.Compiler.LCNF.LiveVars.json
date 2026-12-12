@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.LiveVars", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.LiveVars","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_LiveVars"},
+{"boxed":"l_Lean_Compiler_LCNF_Code_isFVarLiveIn___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.Code.isFVarLiveIn","form":"call","modules":1,"references":4,"symbol":"l_Lean_Compiler_LCNF_Code_isFVarLiveIn"}
+]}

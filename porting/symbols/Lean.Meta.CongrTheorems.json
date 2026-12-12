@@ -1,0 +1,15 @@
+{"module": "Lean.Meta.CongrTheorems", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.CongrTheorems","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_CongrTheorems"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Meta.congrSimpSuffix","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_congrSimpSuffix"},
+{"boxed":"l_Lean_Meta_getCongrSimpKinds___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.getCongrSimpKinds","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_getCongrSimpKinds"},
+{"boxed":"l_Lean_Meta_getCongrSimpKindsForArgZero___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getCongrSimpKindsForArgZero","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getCongrSimpKindsForArgZero"},
+{"boxed":"l_Lean_Meta_instBEqCongrArgKind_beq___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.instBEqCongrArgKind.beq","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_instBEqCongrArgKind_beq"},
+{"boxed":"l_Lean_Meta_instReprCongrArgKind_repr___boxed","by_library":{"Mathlib":3},"decl":"Lean.Meta.instReprCongrArgKind.repr","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_instReprCongrArgKind_repr"},
+{"boxed":"l_Lean_Meta_isHCongrReservedNameSuffix___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.isHCongrReservedNameSuffix","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_isHCongrReservedNameSuffix"},
+{"boxed":"l_Lean_Meta_mkCongrSimpCore_x3f___boxed","by_library":{"Lean":9,"Mathlib":1},"decl":"Lean.Meta.mkCongrSimpCore?","form":"call","modules":4,"references":10,"symbol":"l_Lean_Meta_mkCongrSimpCore_x3f"},
+{"boxed":"l_Lean_Meta_mkCongrSimpForConst_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.mkCongrSimpForConst?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_mkCongrSimpForConst_x3f"},
+{"boxed":"l_Lean_Meta_mkCongrSimp_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.mkCongrSimp?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_mkCongrSimp_x3f"},
+{"boxed":"l_Lean_Meta_mkHCongr___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.mkHCongr","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_mkHCongr"},
+{"boxed":"l_Lean_Meta_mkHCongrWithArity___boxed","by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.mkHCongrWithArity","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_mkHCongrWithArity"},
+{"boxed":"l_Lean_Meta_mkHCongrWithArityForConst_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.mkHCongrWithArityForConst?","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_mkHCongrWithArityForConst_x3f"}
+]}

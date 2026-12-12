@@ -1,0 +1,233 @@
+//! `Lean.Meta.Sym.Simp.RegisterCommand` (src/Lean/Meta/Sym/Simp/RegisterCommand.lean): the
+//! `register_sym_simp_attr` macro's expander, its quotation the compiled one's tree (`namespace
+//! Lean.Meta.Sym.Simp`), run in the macro's context: source information from its reference,
+//! identifiers under its main module and macro scope. Ported by compiler-ir (kernel-perf's
+//! link-check slice).
+
+use lean_obj::{LArray, LString, Nat, Value as _};
+use lean_types::init::prelude::{
+    Context, ContextApi as _, Exception, ExceptionApi as _, Name, NameApi as _, Preresolved,
+    PreresolvedApi as _, Result as MacroResult, ResultApi as _, SourceInfo, SourceInfoApi as _,
+    State, Syntax, SyntaxApi as _, SyntaxView, TSyntax,
+};
+use lean_types::prelude::*;
+
+fn names(parts: &[&str]) -> Name {
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+/// A quotation's context in `MacroM`.
+struct Quot {
+    info: SourceInfo,
+    main_module: Name,
+    scp: Nat,
+}
+
+impl Quot {
+    fn of(ctx: &Context) -> Self {
+        Quot {
+            info: lean_calls::init::prelude::from_ref(ctx.r#ref(), false),
+            main_module: ctx.quot_context().clone(),
+            scp: ctx.curr_macro_scope().clone(),
+        }
+    }
+    fn atom(&self, v: &str) -> Syntax {
+        Syntax::atom(self.info.clone(), LString::new(v))
+    }
+    fn node(&self, kind: Name, args: Vec<Syntax>) -> Syntax {
+        Syntax::node(self.info.clone(), kind, LArray::from_vec(args))
+    }
+    fn null(&self, args: Vec<Syntax>) -> Syntax {
+        self.node(names(&["null"]), args)
+    }
+    fn ident(&self, raw: &str, pre: Vec<Preresolved>) -> Syntax {
+        Syntax::ident(
+            self.info.clone(),
+            lean_calls::init::prelude::to_raw_substring_prime(LString::new(raw)),
+            lean_calls::init::prelude::lean_add_macro_scope(
+                self.main_module.clone(),
+                names(&[raw]),
+                self.scp.clone(),
+            ),
+            lean_types::List::from_vec(pre),
+        )
+    }
+}
+
+fn arg(stx: &Syntax, i: usize) -> Syntax {
+    match stx.view() {
+        SyntaxView::Node { args, .. } => {
+            args.iter().nth(i).cloned().unwrap_or_else(Syntax::missing)
+        }
+        _ => Syntax::missing(),
+    }
+}
+
+/// `Syntax.getOptional?`: the argument of a one-argument null node.
+fn get_optional(stx: &Syntax) -> Option<Syntax> {
+    match stx.view() {
+        SyntaxView::Node { kind, args, .. } if *kind == names(&["null"]) && args.len() == 1 => {
+            args.iter().next().cloned()
+        }
+        _ => None,
+    }
+}
+
+/// `quote n` for a name (`Lean.instQuoteNameMkStr1`): the escaped name literal `` `a.b `` when
+/// the name allows it, else its `Name.mkStr …` term (`quoteNameMk`); no source information.
+fn quote_name(n: &Name) -> Syntax {
+    match lean_calls::init::meta::defs::get_escaped_name_parts_q(lean_types::List::nil(), n.clone())
+        .get()
+    {
+        Some(parts) => {
+            let ss: Vec<String> = parts.iter().map(|s| s.as_str().to_string()).collect();
+            let lit = lean_calls::init::meta::defs::mk_name_lit(
+                LString::new(&format!("`{}", ss.join("."))),
+                SourceInfo::none(),
+            );
+            Syntax::node(
+                SourceInfo::none(),
+                names(&["Lean", "Parser", "Term", "quotedName"]),
+                LArray::from_vec(vec![Syntax::from_obj(lit.into_obj())]),
+            )
+        }
+        None => Syntax::from_obj(lean_calls::init::meta::defs::quote_name_mk(n.clone()).into_obj()),
+    }
+}
+
+/// The `macro_rules` of `register_sym_simp_attr` (`_aux_…_macroRules_…registerSymSimpAttr_1`):
+/// `` `($[$doc]? public meta initialize ext : SymSimpExtension ← registerSymSimpAttr
+/// $(quote id.getId) $descr
+///   $[$doc]? syntax (name := $idParser:ident) $(quote str):str : attr) ``, where `str` is
+/// `id.getId.toString`, `idParser` is `mkIdentFrom id (`Parser.Attr ++ id.getId)` and `descr`
+/// quotes the doc string, or `s!"Sym.simp set for {str}"`, without leading spaces.
+pub fn register_sym_simp_attr_macro(
+    stx: Syntax,
+    ctx: &Context,
+    st: State,
+) -> MacroResult<Exception, State, TSyntax> {
+    let kind = names(&[
+        "Lean",
+        "Meta",
+        "Sym",
+        "Simp",
+        "_root_",
+        "Lean",
+        "Parser",
+        "Command",
+        "registerSymSimpAttr",
+    ]);
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &kind) {
+        return MacroResult::error(Exception::unsupported_syntax(), st);
+    }
+    let doc = get_optional(&arg(&stx, 0));
+    let id = arg(&stx, 2);
+    let id_name = lean_calls::init::prelude::get_id(&id);
+    let str_ = lean_calls::init::data::to_string::name::to_string(id_name.clone(), true);
+    let id_parser = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_ident_from(
+            &id,
+            lean_calls::init::prelude::name_append(names(&["Parser", "Attr"]), id_name.clone()),
+            false,
+        )
+        .into_obj(),
+    );
+    let descr_str = match &doc {
+        None => LString::new(&format!("Sym.simp set for {}", str_.as_str())),
+        Some(d) => lean_calls::init::meta::defs::get_doc_string(TSyntax::cast_ref(d.as_obj())),
+    };
+    let descr = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(
+            lean_calls::init::data::string::extra::remove_leading_spaces(descr_str),
+            SourceInfo::none(),
+        )
+        .into_obj(),
+    );
+    let q = Quot::of(ctx);
+    let cmd = |k: &str| names(&["Lean", "Parser", "Command", k]);
+    let term = |k: &str| names(&["Lean", "Parser", "Term", k]);
+    let docs = q.null(doc.into_iter().collect());
+    let empty = || q.null(Vec::new());
+    let mods = q.node(
+        cmd("declModifiers"),
+        vec![
+            docs.clone(),
+            empty(),
+            q.null(vec![q.node(cmd("public"), vec![q.atom("public")])]),
+            empty(),
+            q.null(vec![q.node(cmd("meta"), vec![q.atom("meta")])]),
+            empty(),
+            empty(),
+        ],
+    );
+    let init_kw = q.node(cmd("initializeKeyword"), vec![q.atom("initialize")]);
+    let ext_ty = names(&["Lean", "Meta", "Sym", "Simp", "SymSimpExtension"]);
+    let ty = q.ident(
+        "SymSimpExtension",
+        vec![
+            Preresolved::decl(ext_ty.clone(), lean_types::List::nil()),
+            Preresolved::namespace(ext_ty),
+        ],
+    );
+    let colon = q.atom(":");
+    let header = q.null(vec![
+        q.ident("ext", Vec::new()),
+        q.node(term("typeSpec"), vec![colon.clone(), ty]),
+        q.atom("←"),
+    ]);
+    let register = q.ident(
+        "registerSymSimpAttr",
+        vec![Preresolved::decl(
+            names(&["Lean", "Meta", "Sym", "Simp", "registerSymSimpAttr"]),
+            lean_types::List::nil(),
+        )],
+    );
+    let app = q.node(
+        term("app"),
+        vec![register, q.null(vec![quote_name(&id_name), descr])],
+    );
+    let seq = q.node(
+        term("doSeqIndent"),
+        vec![q.null(vec![q.node(
+            term("doSeqItem"),
+            vec![q.node(term("doExpr"), vec![app]), empty()],
+        )])],
+    );
+    let init_cmd = q.node(cmd("initialize"), vec![mods, init_kw, header, seq]);
+    let named = q.node(
+        cmd("namedName"),
+        vec![
+            q.atom("("),
+            q.atom("name"),
+            q.atom(":="),
+            id_parser,
+            q.atom(")"),
+        ],
+    );
+    let lit = Syntax::from_obj(
+        lean_calls::init::meta::defs::mk_str_lit(str_, SourceInfo::none()).into_obj(),
+    );
+    let syntax_cmd = q.node(
+        cmd("syntax"),
+        vec![
+            docs,
+            empty(),
+            q.node(term("attrKind"), vec![empty()]),
+            q.atom("syntax"),
+            empty(),
+            q.null(vec![named]),
+            empty(),
+            q.null(vec![
+                q.node(names(&["Lean", "Parser", "Syntax", "atom"]), vec![lit]),
+            ]),
+            colon,
+            q.ident("attr", Vec::new()),
+        ],
+    );
+    MacroResult::ok(
+        TSyntax::from_obj(q.null(vec![init_cmd, syntax_cmd]).into_obj()),
+        st,
+    )
+}
