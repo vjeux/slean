@@ -214,12 +214,22 @@ pub(crate) fn has_inline_attr(decl: &Decl, k: InlineAttributeKind) -> bool {
         .is_some_and(|b| b.get() as u8 == k as u8)
 }
 
+// The local context's lookups are read in place (compiler_m_ports.rs), not through Lean's ABI
+// (`findLetDecl?` & co. as exported entries): no Option boxed per lookup.
 pub(crate) fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<LetDecl>> {
-    Ok(compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned())
+    Ok(crate::lcnf::compiler_m_ports::find_let_decl(
+        m,
+        Purity::Pure,
+        f,
+    ))
 }
 
 fn find_fun_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
-    Ok(compiler_m::find_fun_decl_q(m, PURE, f)?.get().cloned())
+    Ok(crate::lcnf::compiler_m_ports::find_fun_decl(
+        m,
+        Purity::Pure,
+        f,
+    ))
 }
 
 /// `Simp.findFunDecl'?`: `findFunDecl?`, following aliases `let _x.i := _x.j`.
@@ -229,12 +239,20 @@ pub(crate) fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Opt
 
 /// `findFunDecl'? fvarId` (Simp/Basic.lean): `findFunDecl?`, following `let _x.i := _x.j` aliases.
 fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Option<FunDecl>> {
+    let pu = if pu == PURE {
+        Purity::Pure
+    } else {
+        Purity::Impure
+    };
     let mut f = f.clone();
     loop {
-        if let Some(d) = compiler_m::find_fun_decl_q(m, pu, &f)?.get().cloned() {
+        if let Some(d) = crate::lcnf::compiler_m_ports::find_fun_decl(m, pu, &f) {
             return Ok(Some(d));
         }
-        match compiler_m::find_let_value_q(m, pu, &f)?.get() {
+        match crate::lcnf::compiler_m_ports::find_let_decl(m, pu, &f)
+            .as_ref()
+            .map(|d| d.value())
+        {
             Some(v) => match v.view() {
                 LetValueView::Fvar { fvar_id, args } if args.is_empty() => f = fvar_id.clone(),
                 _ => return Ok(None),
@@ -467,7 +485,7 @@ impl Simp {
                     return Ok(());
                 }
                 CodeView::Jmp { fvar_id, args } => {
-                    let fd = compiler_m::get_fun_decl(m, PURE, fvar_id.clone())?;
+                    let fd = crate::lcnf::compiler_m_ports::get_fun_decl(m, Purity::Pure, fvar_id)?;
                     self.add_fun_occ(fd.fvar_id());
                     for a in args.iter() {
                         self.add_arg_occ(m, a)?;
