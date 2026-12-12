@@ -225,6 +225,34 @@ impl Bisect<'_> {
     }
 }
 
+/// Moves a traced compilation off the runner's per-run toolchain directory (named after the
+/// run's process, which may still be building with it) to this bisection's own: the paths in its
+/// arguments, its `LEAN_PATH` and its setup file (in the work copy) are rewritten.
+fn privatize(c: &mut Compile) -> Result<(), String> {
+    let old = c.toolchain.to_string_lossy().to_string();
+    let Some(root) = c.toolchain.parent() else {
+        return Ok(());
+    };
+    if old.is_empty() || root.file_name().is_none_or(|n| n != "toolchain") {
+        return Ok(());
+    }
+    let new_dir = root.join(format!("bisect-{}", std::process::id()));
+    let new = new_dir.to_string_lossy().to_string();
+    for a in c.args.iter_mut() {
+        *a = a.replace(&old, &new);
+    }
+    c.lean_path = c.lean_path.replace(&old, &new);
+    if let Some(i) = c.args.iter().position(|a| a == "--setup")
+        && let Some(setup) = c.args.get(i + 1)
+        && let Ok(text) = std::fs::read_to_string(setup)
+        && text.contains(&old)
+    {
+        std::fs::write(setup, text.replace(&old, &new)).map_err(|e| format!("{setup}: {e}"))?;
+    }
+    c.toolchain = new_dir;
+    Ok(())
+}
+
 /// The runner's per-run toolchain directories that traced compilations read from (Lake's shared
 /// library as a plugin, say), recreated for the side that compiles and removed afterwards.
 #[derive(Default)]
@@ -305,7 +333,8 @@ pub fn bisect(
                 .join(format!("{}.trace", m.replace('.', "/")));
             let text =
                 std::fs::read_to_string(&trace).map_err(|e| format!("{}: {e}", trace.display()))?;
-            let c = compile_of_trace(m, &text)?;
+            let mut c = compile_of_trace(m, &text)?;
+            privatize(&mut c)?;
             let want = hashes(&original_outputs(&c.args));
             let _ = b.failure();
             slots.use_side(&c.toolchain, &b.reference_lean)?;
@@ -577,6 +606,39 @@ pub fn from_report(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 041 FR8: a traced compilation moves off the runner's per-run toolchain directory
+    /// (its run may still be building with it) to the bisection's own, in its arguments,
+    /// LEAN_PATH and setup file.
+    #[test]
+    fn bisection_never_uses_a_runs_toolchain_directory() {
+        let d = std::env::temp_dir().join(format!("slean-privatize-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let setup = d.join("M.setup.json");
+        std::fs::write(
+            &setup,
+            "{\"plugins\":[\"/c/toolchain/42/lib/lean/libLake_shared.so\"]}",
+        )
+        .unwrap();
+        let mut c = Compile {
+            module: "M".into(),
+            lean_path: "/c/toolchain/42/lib/lean:/w/.lake/build/lib/lean".into(),
+            args: vec![
+                "M.lean".into(),
+                "--setup".into(),
+                setup.to_string_lossy().to_string(),
+            ],
+            toolchain: PathBuf::from("/c/toolchain/42"),
+        };
+        privatize(&mut c).unwrap();
+        let mine = format!("/c/toolchain/bisect-{}", std::process::id());
+        assert_eq!(c.toolchain, PathBuf::from(&mine));
+        assert!(c.lean_path.starts_with(&mine));
+        assert!(std::fs::read_to_string(&setup).unwrap().contains(&mine));
+        assert!(!std::fs::read_to_string(&setup).unwrap().contains("/42/"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
 
     /// spec 041 FR8: a module's compilation is read from its trace and its outputs redirected;
     /// the differing modules are named from the differing outputs.
