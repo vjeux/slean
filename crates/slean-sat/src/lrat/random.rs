@@ -381,3 +381,143 @@ pub fn random_case(rng: &mut Rng) -> Case {
     }
     case
 }
+
+/// The proof of `case` with every number Lean's printers cannot print back as the same action
+/// made printable: step and hint ids at least 1, clause literals not 0. The printed text then
+/// parses back to these actions, up to the action kinds the formats do not record.
+pub fn printable(case: &Case) -> Vec<Action> {
+    let pos = |x: u128| x.max(1);
+    let ids = |xs: &[u128]| xs.iter().map(|&x| pos(x)).collect::<Vec<_>>();
+    let lits = |xs: &[i128]| xs.iter().copied().filter(|&l| l != 0).collect::<Vec<_>>();
+    case.proof
+        .iter()
+        .map(|a| match a {
+            Action::AddEmpty { id, hints } => Action::AddEmpty {
+                id: pos(*id),
+                hints: ids(hints),
+            },
+            Action::AddRup { id, clause, hints } => Action::AddRup {
+                id: pos(*id),
+                clause: lits(clause),
+                hints: ids(hints),
+            },
+            Action::AddRat {
+                id,
+                clause,
+                pivot,
+                hints,
+                rat_hints,
+            } => Action::AddRat {
+                id: pos(*id),
+                clause: lits(clause),
+                pivot: *pivot,
+                hints: ids(hints),
+                rat_hints: rat_hints.iter().map(|(r, hs)| (pos(*r), ids(hs))).collect(),
+            },
+            Action::Del { ids: xs } => Action::Del { ids: ids(xs) },
+        })
+        .collect()
+}
+
+/// Random bytes near Lean's LRAT formats: a random proof printed as text or binary, then edited
+/// byte by byte (deleted, inserted or replaced bytes from the formats' alphabet, comment lines,
+/// `\r\n` newlines, leading zeros, huge numbers, truncation).
+pub fn random_proof_bytes(rng: &mut Rng) -> Vec<u8> {
+    let case = random_case(rng);
+    let proof = printable(&case);
+    let binary = rng.chance(1, 3);
+    let mut bytes = if binary {
+        // The binary printer only prints numbers of up to 63 bits.
+        let fits = |x: u128| x < 1 << 62;
+        let ok = proof.iter().all(|a| match a {
+            Action::AddEmpty { id, hints } => fits(*id) && hints.iter().all(|&h| fits(h)),
+            Action::AddRup { id, clause, hints } => {
+                fits(*id)
+                    && clause.iter().all(|&l| fits(l.unsigned_abs()))
+                    && hints.iter().all(|&h| fits(h))
+            }
+            Action::AddRat {
+                id,
+                clause,
+                hints,
+                rat_hints,
+                ..
+            } => {
+                fits(*id)
+                    && clause.iter().all(|&l| fits(l.unsigned_abs()))
+                    && hints.iter().all(|&h| fits(h))
+                    && rat_hints
+                        .iter()
+                        .all(|(r, hs)| fits(*r) && hs.iter().all(|&h| fits(h)))
+            }
+            Action::Del { ids } => ids.iter().all(|&h| fits(h)),
+        });
+        if ok {
+            super::format::to_binary(&proof)
+        } else {
+            super::format::to_text(&proof).into_bytes()
+        }
+    } else {
+        super::format::to_text(&proof).into_bytes()
+    };
+    const ALPHABET: &[u8] = b"0123456789 -dca\n\r\x00\x01\x80\xff";
+    let edits = match rng.below(3) {
+        0 => 0,
+        _ => 1 + rng.below(3),
+    };
+    for _ in 0..edits {
+        let n = bytes.len() as u64;
+        let at = rng.below(n + 1) as usize;
+        match rng.below(9) {
+            0 if at < bytes.len() => {
+                bytes.remove(at);
+            }
+            1 => bytes.insert(at, *rng.pick(ALPHABET)),
+            2 if at < bytes.len() => bytes[at] = *rng.pick(ALPHABET),
+            3 => {
+                // A comment line at a line start.
+                let line_start = bytes[..at]
+                    .iter()
+                    .rposition(|&b| b == b'\n')
+                    .map_or(0, |p| p + 1);
+                let comment: &[u8] = if rng.chance(1, 2) {
+                    b"c hello\n"
+                } else {
+                    b"c\r\n"
+                };
+                bytes.splice(line_start..line_start, comment.iter().copied());
+            }
+            4 => {
+                // `\n` to `\r\n`.
+                if let Some(p) = bytes[at..].iter().position(|&b| b == b'\n') {
+                    bytes.insert(at + p, b'\r');
+                }
+            }
+            5 => {
+                // A leading zero before a number.
+                if let Some(p) = bytes[at..].iter().position(|b| b.is_ascii_digit()) {
+                    bytes.insert(at + p, b'0');
+                }
+            }
+            6 => {
+                // A huge number.
+                let big: &[u8] = if rng.chance(1, 2) {
+                    b"18446744073709551617"
+                } else {
+                    b"9223372036854775808"
+                };
+                if let Some(p) = bytes[at..].iter().position(|b| b.is_ascii_digit()) {
+                    bytes.splice(at + p..at + p, big.iter().copied());
+                }
+            }
+            7 => bytes.truncate(at),
+            _ => {
+                // A duplicated segment.
+                let end = (at + 1 + rng.below(12) as usize).min(bytes.len());
+                let seg: Vec<u8> = bytes[at.min(end)..end].to_vec();
+                bytes.splice(end..end, seg);
+            }
+        }
+    }
+    bytes
+}

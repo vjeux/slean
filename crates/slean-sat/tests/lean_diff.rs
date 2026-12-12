@@ -73,3 +73,70 @@ fn lrat_random_cases_match_lean() {
     );
     assert!(yes > n / 10 && no > n / 10);
 }
+
+/// spec 028 FR2: `slean_sat::lrat::parse` accepts exactly the inputs Lean's own
+/// `LRAT.parseLRATProof` accepts, with the same actions, on random bytes near both formats.
+#[test]
+#[ignore = "needs a Lean toolchain in SLEAN_SAT_LEAN"]
+fn lrat_parser_matches_lean() {
+    use slean_sat::lrat::format::Recorder;
+    use slean_sat::lrat::random::random_proof_bytes;
+    let lean = std::env::var_os("SLEAN_SAT_LEAN").expect("SLEAN_SAT_LEAN=<lean binary>");
+    let n: usize = std::env::var("SLEAN_SAT_CASES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(100_000);
+    let mut rng = Rng::new(0x9a45_e5ed);
+    let inputs: Vec<Vec<u8>> = (0..n).map(|_| random_proof_bytes(&mut rng)).collect();
+    let dir = std::env::temp_dir().join(format!("slean-sat-parse-diff-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("inputs.bin");
+    let mut framed = Vec::new();
+    for i in &inputs {
+        framed.extend_from_slice(&(i.len() as u32).to_le_bytes());
+        framed.extend_from_slice(i);
+    }
+    std::fs::write(&file, framed).unwrap();
+    let driver = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/LratParseDiff.lean");
+    let out = std::process::Command::new(&lean)
+        .arg("--run")
+        .arg(&driver)
+        .arg(&file)
+        .output()
+        .expect("run lean");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        out.status.success(),
+        "lean failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let blocks: Vec<&str> = text.split("=\n").collect();
+    assert_eq!(blocks.len(), inputs.len() + 1, "one block per input");
+    let (mut accepted, mut rejected) = (0, 0);
+    for (input, lean_says) in inputs.iter().zip(&blocks) {
+        let mut r = Recorder::default();
+        match slean_sat::lrat::parse(input, &mut r) {
+            Ok(()) => {
+                assert_eq!(
+                    r.0,
+                    *lean_says,
+                    "parse differs on {:?}",
+                    String::from_utf8_lossy(input)
+                );
+                accepted += 1;
+            }
+            Err(e) => {
+                assert_eq!(
+                    *lean_says,
+                    "E\n",
+                    "slean-sat rejects ({e:?}) what Lean accepts: {:?}",
+                    String::from_utf8_lossy(input)
+                );
+                rejected += 1;
+            }
+        }
+    }
+    eprintln!("{n} inputs: both accept {accepted}, both reject {rejected}");
+    assert!(accepted > n / 10 && rejected > n / 10);
+}
