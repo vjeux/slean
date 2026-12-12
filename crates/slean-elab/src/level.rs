@@ -200,3 +200,66 @@ pub fn inst_add_message_context_level_elab_m() -> lean_obj::Obj {
     use lean_obj::Value as _;
     add_message_context_paps::add_message_context().into_obj()
 }
+
+/// `instMonadNameGeneratorLevelElabM`'s `getNGen` start (its `_lam_0`, `get` of `EStateM`): the
+/// state as the value.
+pub fn inst_monad_name_generator_lam_0(_ctx: &lean_obj::Obj, s: lean_obj::Obj) -> lean_obj::Obj {
+    EResult::<Exception, State, State>::ok(State::from_obj(s.clone()), State::from_obj(s))
+        .into_obj()
+}
+
+/// `instMonadNameGeneratorLevelElabM`'s `getNGen` (its `_lam_1`, after `get`): the state's name
+/// generator.
+pub fn inst_monad_name_generator_lam_1(
+    st: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let ngen = State::cast_ref(st).ngen().clone();
+    EResult::<Exception, State, lean_obj::Obj>::ok(ngen.into_obj(), State::from_obj(s)).into_obj()
+}
+
+/// `instMonadNameGeneratorLevelElabM`'s `setNGen ngen` (its `_lam_2`): the state with the name
+/// generator replaced.
+pub fn inst_monad_name_generator_lam_2(
+    ngen: lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let s =
+        State::from_obj(s).with_ngen(lean_types::init::meta_types::NameGenerator::from_obj(ngen));
+    EResult::<Exception, State, lean_obj::Obj>::ok(lean_obj::Obj::boxed(0), s).into_obj()
+}
+
+/// `instMonadOptionsLevelElabM`'s `getOptions` (its `_lam_0`, after `read`): the context's
+/// options.
+pub fn inst_monad_options_lam_0(
+    ctx: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let opts = Context::cast_ref(ctx).options().clone();
+    EResult::<Exception, State, lean_obj::Obj>::ok(opts.into_obj(), State::from_obj(s)).into_obj()
+}
+
+/// `instMonadRefLevelElabM`'s `getRef` (its `_lam_0`, after `read`): the context's reference.
+pub fn inst_monad_ref_lam_0(
+    ctx: &lean_obj::Obj,
+    _ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let r = Context::cast_ref(ctx).r#ref().clone();
+    EResult::<Exception, State, lean_obj::Obj>::ok(r.into_obj(), State::from_obj(s)).into_obj()
+}
+
+/// `instMonadRefLevelElabM`'s `withRef ref x` (its `_lam_1`): `x` with the context's reference
+/// replaced by `ref`.
+pub fn inst_monad_ref_lam_1(
+    r: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let ctx = Context::from_obj(ctx.clone()).with_ref(Syntax::from_obj(r));
+    lean_obj::closure::Closure::cast_ref(&x).apply2(ctx.into_obj(), s)
+}
