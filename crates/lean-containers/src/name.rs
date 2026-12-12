@@ -2,7 +2,7 @@
 //! (`NameMap α := Std.TreeMap Name α Name.quickCmp`, `NameSet`).
 
 use lean_obj::{LString, Nat, Value};
-use lean_types::init::prelude::{Name, NameApi, NameView};
+use lean_types::init::prelude::{Name, NameView};
 use std::cmp::Ordering;
 
 /// `Name.quickCmpAux`: component by component from the last one; anonymous first, numbers
@@ -42,21 +42,45 @@ pub fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
     }
 }
 
-fn hash(n: &Name) -> u64 {
-    // `Name.hash`: anonymous hashes to 1723.
-    match n.obj().unbox() {
-        Some(_) => 1723,
-        None => n.hash(),
+/// `Name.hash` of a name object: the hash `str` and `num` store as their first scalar (what
+/// the generated `NameApi::hash` reads), 1723 for `anonymous` (`box(0)`). One checked header
+/// read, no call.
+#[inline]
+pub fn hash_of(o: &lean_obj::Obj) -> u64 {
+    match o.ctor() {
+        Some(c) => c.u64(0),
+        None => 1723,
     }
+}
+
+fn hash(n: &Name) -> u64 {
+    hash_of(n.obj())
 }
 
 /// `Name.quickCmp` (its implementation `quickCmpImpl`): the same object is equal, then by hash,
 /// then `quickCmpAux`.
+#[inline]
 pub fn quick_cmp(a: &Name, b: &Name) -> Ordering {
-    if a.ptr_eq(b) {
+    if a.obj().ptr_eq(b.obj()) {
         return Ordering::Equal;
     }
-    hash(a).cmp(&hash(b)).then_with(|| quick_cmp_aux(a, b))
+    match hash(a).cmp(&hash(b)) {
+        Ordering::Equal => quick_cmp_aux(a, b),
+        o => o,
+    }
+}
+
+/// `Name.quickCmp key k2` for a lookup whose key's hash `hk` is read once ([`hash_of`]): the
+/// same order as [`quick_cmp`], with one hash read per comparison instead of two.
+#[inline]
+pub fn quick_cmp_hashed(key: &Name, hk: u64, k2: &lean_obj::Obj) -> Ordering {
+    if key.obj().ptr_eq(k2) {
+        return Ordering::Equal;
+    }
+    match hk.cmp(&hash_of(k2)) {
+        Ordering::Equal => quick_cmp_aux(key, Name::cast_ref(k2)),
+        o => o,
+    }
 }
 
 /// `Name.cmp`: lexicographic from the first component; anonymous first, numbers before strings.

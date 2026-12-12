@@ -17,8 +17,11 @@ thread_local! {
         const { RefCell::new(Vec::new()) };
 }
 
-/// A cache above this capacity is freed instead of pooled: clearing costs its capacity.
-const POOLED_CACHE_CAPACITY: usize = 1 << 12;
+/// A cache above this capacity is freed instead of pooled: `clear` costs its capacity (a memset of
+/// the control bytes and a scan for the cached values), which a small replace reusing a large map
+/// pays in full (at 4096: `drop_glue` 1.5% + `memset` 0.9% of core/grind, more than the
+/// allocations saved). 448 is hashbrown's capacity at 512 buckets.
+const POOLED_CACHE_CAPACITY: usize = 448;
 
 /// C++ `replace_rec_fn`: `f(e, offset)` returns the replacement of `e` under `offset` binders,
 /// or `None` to visit its children. Results for subterms that are not likely unshared are

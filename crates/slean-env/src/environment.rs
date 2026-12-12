@@ -687,7 +687,10 @@ fn private_to_user_name(n: &Name) -> Name {
 /// `AsyncConsts.find? aconsts declName`, borrowed from the map (the environment's objects are
 /// shared between threads, so every reference count change is an atomic operation).
 fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst> {
-    NameMapOf::<AsyncConst>::cast_ref(ac.map()).get(quick_cmp, n)
+    // `aconsts.map.find? declName`, through lean-containers' Name-keyed lookup (the key's hash
+    // read once): the hottest NameMap lookup of an elaboration (every `find?` of a constant of
+    // the current file).
+    lean_containers::tree_map::get_entry_name(ac.map(), n).map(|(_, v)| AsyncConst::cast_ref(v))
 }
 /// `AsyncConsts.findPrefix? aconsts declName`: the constant whose user name is the longest
 /// prefix of `declName`'s.
@@ -1274,7 +1277,9 @@ pub fn get_local_constant_infos(
 pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
     use lean_types::lean::expr::ExprView;
     let env = set_exporting(env, false);
-    let mut seen: std::collections::HashSet<usize> = std::collections::HashSet::new();
+    // Addresses of the visited subterms: FxHash (SipHash's `RandomState` was 0.4% of lean-bench
+    // core/grind in its rehashing alone).
+    let mut seen: slean_leanobj::fx::FxHashSet<usize> = Default::default();
     let mut todo: Vec<Expr> = vec![e.clone()];
     while let Some(x) = todo.pop() {
         if !seen.insert(x.as_obj().addr()) {
@@ -1282,8 +1287,8 @@ pub fn has_unsafe(env: LeanEnvironment, e: &Expr) -> bool {
         }
         match x.view() {
             ExprView::Const { decl_name, .. } => {
-                if let Some(ci) = find_async_q(env.clone(), decl_name.clone(), false).get() {
-                    if aci_is_unsafe(ci.clone()) {
+                if let Some(ci) = find_async_info(&env, decl_name, false) {
+                    if aci_is_unsafe(ci) {
                         return true;
                     }
                 }

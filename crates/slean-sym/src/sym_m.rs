@@ -87,7 +87,7 @@ pub fn unfold_reducible_step(m: &mut MetaM<'_>, e: Expr) -> Res<TransformStep> {
 /// `e.find? p` (`Lean/Util/FindExpr.lean`) reduced to whether some subterm satisfies `p`:
 /// every subterm is visited once (by address), in any order.
 pub(crate) fn exists_subterm(e: &Expr, p: &mut impl FnMut(&Expr) -> bool) -> bool {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = slean_leanobj::fx::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {

@@ -265,7 +265,7 @@ fn _uses(_: Nat) {}
 /// `(e.find? p).isSome`: whether a subterm of `e` satisfies `p`, shared subterms visited once.
 pub(crate) fn find_any(e: &Expr, p: impl Fn(&Expr) -> bool) -> bool {
     use lean_types::lean::expr::ExprView;
-    let mut visited = std::collections::HashSet::new();
+    let mut visited = slean_leanobj::fx::FxHashSet::default();
     let mut stack = vec![e.clone()];
     while let Some(x) = stack.pop() {
         if !visited.insert(x.obj().addr()) {

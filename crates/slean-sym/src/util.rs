@@ -160,7 +160,7 @@ fn throw_not_max_shared<T>(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<T> {
 /// `e.checkMaxShared msg`: an error at the first subterm (in `Expr.forEach`'s order) that is
 /// not its own representative in the table of maximally shared terms.
 pub fn expr_check_max_shared(s: &mut SymM<'_>, e: &Expr, msg: &str) -> Res<()> {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = slean_leanobj::fx::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {
@@ -212,7 +212,7 @@ pub fn mvar_id_check_max_shared(s: &mut SymM<'_>, mvar_id: MVarId, msg: &str) ->
 
 /// `levelsAlreadyNormalized e` (private): no constant's or sort's level needs normalizing.
 pub fn levels_already_normalized(e: &Expr) -> bool {
-    let mut seen = std::collections::HashSet::new();
+    let mut seen = slean_leanobj::fx::FxHashSet::default();
     let mut todo = vec![e.clone()];
     while let Some(e) = todo.pop() {
         if !seen.insert(e.obj().addr()) {

@@ -302,9 +302,39 @@ pub(crate) fn get_entry_obj<'a, K: Value>(
     mut t: &'a Obj,
     k: &K,
 ) -> Option<(&'a Obj, &'a Obj)> {
-    while !is_leaf(t) {
-        let (_, k2, v, l, r) = node(t);
+    while let Some((k2, v, l, r)) = node_kvlr(t) {
         t = match cmp(k, K::cast_ref(k2)) {
+            Ordering::Less => l,
+            Ordering::Greater => r,
+            Ordering::Equal => return Some((k2, v)),
+        };
+    }
+    None
+}
+
+/// An inner node's key, value and subtrees, borrowed, `None` for `leaf`: [`node`] without
+/// decoding the size, which a lookup never reads.
+#[inline]
+fn node_kvlr(t: &Obj) -> Option<(&Obj, &Obj, &Obj, &Obj)> {
+    let c = t.ctor()?;
+    if c.tag() != 0 || c.num_objs() != 5 {
+        panic!("Std.TreeMap: not a tree node: {t:?}");
+    }
+    Some((c.field(1), c.field(2), c.field(3), c.field(4)))
+}
+
+/// `NameMap.find?` with its stored key (`Std.TreeMap Name α Name.quickCmp`): [`get_entry_obj`]
+/// with `Name.quickCmp`, the key's hash read once ([`crate::name::quick_cmp_hashed`], the same
+/// order, so the same node). The environment's asynchronous-constant lookups go through it:
+/// callgrind on lean-bench core/simp's bubble sort counted the generic lookup at 584 instructions
+/// against compiled Lean's 325, for the same number of lookups.
+pub fn get_entry_name<'a>(
+    mut t: &'a Obj,
+    k: &lean_types::init::prelude::Name,
+) -> Option<(&'a Obj, &'a Obj)> {
+    let hk = crate::name::hash_of(k.obj());
+    while let Some((k2, v, l, r)) = node_kvlr(t) {
+        t = match crate::name::quick_cmp_hashed(k, hk, k2) {
             Ordering::Less => l,
             Ordering::Greater => r,
             Ordering::Equal => return Some((k2, v)),
