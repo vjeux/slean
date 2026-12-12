@@ -246,6 +246,33 @@ pub mod exports {
         Ok(DefeqError::Change.message(&p, &tgt))
     }
 
+    /// `change` can be used to replace the main goal or its hypotheses with
+    /// different, yet definitionally equal, goal or hypotheses.
+    ///
+    /// For example, if `n : Nat` and the current goal is `⊢ n + 2 = 2`, then
+    /// ```lean
+    /// change _ + 1 = _
+    /// ```
+    /// changes the goal to `⊢ n + 1 + 1 = 2`.
+    ///
+    /// The tactic also applies to hypotheses. If `h : n + 2 = 2` and `h' : n + 3 = 4`
+    /// are hypotheses, then
+    /// ```lean
+    /// change _ + 1 = _ at h h'
+    /// ```
+    /// changes their types to be `h : n + 1 + 1 = 2` and `h' : n + 2 + 1 = 4`.
+    ///
+    /// Change is like `refine` in that every placeholder needs to be solved for by unification,
+    /// but using named placeholders or `?_` results in `change` to creating new goals.
+    ///
+    /// The tactic `show e` is interchangeable with `change e`, where the pattern `e` is applied to
+    /// the main goal.
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.change",
+        decl = "Lean.Elab.Tactic.evalChange",
+        lean_src = "Lean/Elab/Tactic/Change.lean:72",
+        doc
+    )]
     pub fn eval_change(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_change(t, &stx)

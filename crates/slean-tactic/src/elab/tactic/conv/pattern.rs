@@ -331,6 +331,13 @@ pub mod exports {
         super::get_context(m)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.pattern",
+        decl = "Lean.Elab.Tactic.Conv.evalPattern",
+        lean_src = "Lean/Elab/Tactic/Conv/Pattern.lean:105",
+        range = "105:50-142:31",
+        selection = "105:54-105:65"
+    )]
     pub fn eval_pattern(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_pattern(t, &stx)

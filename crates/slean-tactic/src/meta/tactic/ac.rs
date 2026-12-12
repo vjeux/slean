@@ -669,6 +669,13 @@ pub mod exports {
         super::rewrite_unnormalized_refl(m, &g).map(|()| Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.acRfl",
+        decl = "Lean.Meta.AC.acRflTactic",
+        lean_src = "Lean/Meta/Tactic/AC/Main.lean:174",
+        range = "174:24-176:46",
+        selection = "174:28-174:39"
+    )]
     pub fn ac_rfl_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::ac_rfl_tactic(t, stx)
@@ -696,6 +703,11 @@ pub mod exports {
         super::ac_nf_hyp_tactic(t, &fv)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.acNf0",
+        decl = "Lean.Meta.AC.evalNf0",
+        lean_src = "Lean/Meta/Tactic/AC/Main.lean:228"
+    )]
     pub fn eval_nf0(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_nf0(t, &stx)

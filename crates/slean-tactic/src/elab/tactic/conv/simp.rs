@@ -38,6 +38,13 @@ pub mod exports {
         super::apply_simp_result(t, &result)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.simpMatch",
+        decl = "Lean.Elab.Tactic.Conv.evalSimpMatch",
+        lean_src = "Lean/Elab/Tactic/Conv/Simp.lean:26",
+        range = "26:52-27:48",
+        selection = "26:56-26:69"
+    )]
     pub fn eval_simp_match(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_simp_match(t, stx)

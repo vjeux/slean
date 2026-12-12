@@ -199,6 +199,13 @@ pub fn change_lhs(t: &mut TacticM<'_>, lhs2: Expr) -> TacticResult<()> {
 }
 
 /// `evalWhnf`: `whnf`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.whnf",
+    decl = "Lean.Elab.Tactic.Conv.evalWhnf",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:89",
+    range = "89:47-91:34",
+    selection = "89:51-89:59"
+)]
 pub fn eval_whnf(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
@@ -208,6 +215,13 @@ pub fn eval_whnf(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalReduce`: `reduce`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.reduce",
+    decl = "Lean.Elab.Tactic.Conv.evalReduce",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:93",
+    range = "93:49-95:36",
+    selection = "93:53-93:63"
+)]
 pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
@@ -217,6 +231,13 @@ pub fn eval_reduce(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalZeta`: `zeta`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.zeta",
+    decl = "Lean.Elab.Tactic.Conv.evalZeta",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:97",
+    range = "97:47-99:40",
+    selection = "97:51-97:59"
+)]
 pub fn eval_zeta(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     with_main_context(t, |t| {
         let lhs = get_lhs(t)?;
@@ -271,16 +292,37 @@ pub fn eval_conv_conv_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 }
 
 /// `evalParen`: `(convSeq)`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.paren",
+    decl = "Lean.Elab.Tactic.Conv.evalParen",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:131",
+    range = "131:48-132:19",
+    selection = "131:52-131:61"
+)]
 pub fn eval_paren(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval_tactic(t, syntax::arg(stx, 1))
 }
 
 /// `evalConvSeq`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.convSeq",
+    decl = "Lean.Elab.Tactic.Conv.evalConvSeq",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:123",
+    range = "123:50-124:19",
+    selection = "123:54-123:65"
+)]
 pub fn eval_conv_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval_tactic(t, syntax::arg(stx, 0))
 }
 
 /// `evalConvTactic`: `tactic => tacticSeq`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.convTactic",
+    decl = "Lean.Elab.Tactic.Conv.evalConvTactic",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:159",
+    range = "159:53-160:19",
+    selection = "159:57-159:71"
+)]
 pub fn eval_conv_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval_tactic(t, syntax::arg(stx, 2))
 }
@@ -312,12 +354,26 @@ pub fn remark_as_conv_goal(t: &mut TacticM<'_>) -> TacticResult<()> {
 }
 
 /// `evalNestedTacticCore`: `tactic' => tacticSeq`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.nestedTacticCore",
+    decl = "Lean.Elab.Tactic.Conv.evalNestedTacticCore",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:147",
+    range = "147:59-149:34",
+    selection = "147:63-147:83"
+)]
 pub fn eval_nested_tactic_core(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval_tactic(t, syntax::arg(stx, 2))?;
     remark_as_conv_goal(t)
 }
 
 /// `evalNestedTactic`: `tactic => tacticSeq` with the `conv` annotation removed first.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.Conv.nestedTactic",
+    decl = "Lean.Elab.Tactic.Conv.evalNestedTactic",
+    lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:151",
+    range = "151:55-157:43",
+    selection = "151:59-151:75"
+)]
 pub fn eval_nested_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let seq = syntax::arg(stx, 2);
     let target = get_main_target(t)?;
@@ -398,11 +454,23 @@ pub mod exports {
         super::remark_as_conv_goal(t)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.clear",
+        decl = "Lean.Elab.Tactic.Conv.evalClear",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:122"
+    )]
     pub fn eval_clear(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_clear(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.convConvSeq",
+        decl = "Lean.Elab.Tactic.Conv.evalConvConvSeq",
+        lean_src = "Lean/Elab/Tactic/Conv/Basic.lean:126",
+        range = "126:54-129:26",
+        selection = "126:58-126:73"
+    )]
     pub fn eval_conv_conv_seq(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_conv_conv_seq(t, &stx)
