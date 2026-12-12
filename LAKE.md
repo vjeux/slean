@@ -47,11 +47,13 @@ slean's `lake` runs these natively and hands everything else to the compiled Lak
   option among the arguments for the commands that process them all, `-x=arg`, `"-x arg"`,
   `--long=arg`.
 - `lake env` (`Lake.Config.Env`, `Workspace.augmentedEnvVars`).
-- `lake build` of library and module targets in `lakefile.toml` workspaces, with Lake's job
-  accounting: the package's `extraDep`, two jobs per module (`Built M` and `M:irArts`), a
-  `default` job per library target; `[0/N] Ran job computation` is not counted. A no-op Mathlib
-  build counts 18,249 jobs (2 × 9,117 modules + 15) and takes 4.1 s with Lean's `lake` against
-  0.41 s for `slean build`.
+- `lake build` of library, module and executable targets in `lakefile.toml` workspaces, with
+  Lake's job accounting: the package's `extraDep`, two jobs per module (`Built M` and
+  `M:irArts`), a `default` job per library target, and for an executable an object file job
+  per linked module (`M:c.o`, the C file compiled with Lake's `leanc` arguments) and its link
+  job (`exe:exe`, through Lake's response file); `[0/N] Ran job computation` is not
+  counted. A no-op Mathlib build counts 18,249 jobs (2 × 9,117 modules + 15) and takes 4.1 s
+  with Lean's `lake` against 0.41 s for `slean build`.
 - `lake setup-file`, which the Lean server runs for every file it opens: jobs on stderr, the
   setup as compressed JSON, the stdin header relayed to Lake when delegating.
 - `lakefile.lean` workspaces through Lake's own loader (lean-patches/0071, spec 031 FR14): a
@@ -64,7 +66,7 @@ In the tests/lake and tests/pkg gate, 207 of 1,249 runs are native (87 through L
 ## Next
 
 1. Lake's verbose monitor and its ANSI progress line on terminals (both delegated now).
-2. Executables, shared libraries and other facets on the build engine.
+2. Shared libraries, static libraries and other facets on the build engine.
 3. Custom targets (ProofWidgets', hence Mathlib's builds): the described child could build them
    on request, then custom facets through the views. In-process loading once SAFETY.md's
    export glue exists.

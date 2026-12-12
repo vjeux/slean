@@ -52,7 +52,7 @@ pub fn lake_summary(
     opts: &BuildOptions,
     report: &crate::lake::build::BuildReport,
 ) -> i32 {
-    if !report.failed.is_empty() {
+    if !report.ok() {
         crate::lake::build::lake_write(opts, &lake_failures(report));
         // `finalizeBuild`: `--no-build` exits with `noBuildCode` once a job wanted a rebuild;
         // otherwise the build throws and Lake's CLI reports it.
@@ -199,7 +199,7 @@ pub fn main(args: &[String]) -> i32 {
         total.as_secs_f64(),
         loaded.as_secs_f64()
     );
-    if !report.failed.is_empty() {
+    if !report.ok() {
         eprintln!("error: build failed");
         return 1;
     }
@@ -407,7 +407,7 @@ pub fn setup_file_in(
     };
     let mut setup = None;
     let report = plan.build_for(&opts, Some(&edited), &mut setup);
-    if !report.failed.is_empty() {
+    if !report.ok() {
         return Err(if no_build {
             (3, String::new())
         } else {

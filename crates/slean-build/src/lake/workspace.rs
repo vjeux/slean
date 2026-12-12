@@ -78,6 +78,11 @@ impl Package {
         join(&self.build_dir(), &self.config.ir_dir)
     }
 
+    /// `Package.binDir`.
+    pub fn bin_dir(&self) -> PathBuf {
+        join(&self.build_dir(), &self.config.bin_dir)
+    }
+
     pub fn lib_src_dir(&self, lib: &LeanLibConfig) -> PathBuf {
         join(&self.src_dir(), &lib.src_dir)
     }

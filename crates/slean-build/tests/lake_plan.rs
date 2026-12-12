@@ -226,3 +226,81 @@ fn precompiled_libraries_and_archives_go_to_lake() {
     assert!(err.contains(".ltar"), "{err}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// spec 031 FR17: an executable target plans natively: its root module (with the executable as
+/// its library), an object file job for the root and each of its transitive imports, in Lake's
+/// link order (each import's transitive imports first, then the import), and the executable's
+/// job; Lake counts no `default` job for it. What slean-build does not reproduce goes to Lake.
+#[test]
+fn executables_plan_as_lake_does() {
+    let root = fresh("exe");
+    let sysroot = root.join("toolchain");
+    write(&sysroot.join("bin/clang"), "");
+    let tc = Toolchain {
+        sysroot: sysroot.clone(),
+        ..toolchain()
+    };
+    let plan_with = |targets: &[&str]| {
+        let ws = Workspace::load(&root, Path::new("/nonexistent/bin/lake")).map_err(|e| e.0)?;
+        let targets: Vec<String> = targets.iter().map(|t| t.to_string()).collect();
+        Plan::new(ws, tc.clone(), &targets)
+    };
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"app\"\ndefaultTargets = [\"Foo\", \"main\"]\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\nsrcDir = \"app\"\nsupportInterpreter = true\n",
+    );
+    write(&root.join("Foo.lean"), "import Foo.A\nimport Foo.B\n");
+    write(&root.join("Foo/A.lean"), "def a := 1\n");
+    write(&root.join("Foo/B.lean"), "import Foo.A\ndef b := 2\n");
+    write(
+        &root.join("app/Main.lean"),
+        "import Foo.B\nimport Foo.A\ndef main : IO Unit := pure ()\n",
+    );
+    let p = plan_with(&["main"]).unwrap();
+    assert_eq!(p.exes.len(), 1);
+    let names = |ms: &[usize]| -> Vec<String> {
+        ms.iter().map(|&m| p.modules[m].name.to_string()).collect()
+    };
+    assert_eq!(names(&p.exes[0].objs), ["Main", "Foo.A", "Foo.B"]);
+    assert_eq!(names(&p.cos), ["Main", "Foo.A", "Foo.B"]);
+    assert!(p.exes[0].support_interpreter);
+    assert_eq!(p.exes[0].file, root.join(".lake/build/bin/main"));
+    let main = &p.modules[p.exes[0].objs[0]];
+    assert_eq!(main.lean_file, root.join("app/Main.lean"));
+    // One package `extraDep`, two jobs per module, one per object file, the executable.
+    assert_eq!(p.lake_job_count(), 1 + 2 * 3 + 3 + 1);
+    // The default targets: the library adds its module and its `default` job.
+    assert_eq!(
+        plan_with(&[]).unwrap().lake_job_count(),
+        1 + 2 * 4 + 3 + 1 + 1
+    );
+    // A default target whose name Lean escapes (`«my-app»`).
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"app\"\ndefaultTargets = [\"my-app\"]\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"my-app\"\nroot = \"Main\"\nsrcDir = \"app\"\n",
+    );
+    let p = plan_with(&[]).unwrap();
+    assert_eq!(p.exes[0].file, root.join(".lake/build/bin/my-app"));
+    assert!(!p.exes[0].support_interpreter);
+    // An executable that needs other targets, or whose root a library builds, goes to Lake.
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"app\"\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\nsrcDir = \"app\"\nneeds = [\"Foo\"]\n\n[[lean_exe]]\nname = \"foo\"\nroot = \"Foo.B\"\n",
+    );
+    let err = plan_with(&["main"]).err().expect("planned");
+    assert!(err.contains("needs or extraDepTargets"), "{err}");
+    let err = plan_with(&["foo"]).err().expect("planned");
+    assert!(
+        err.contains("a root module that a library also builds"),
+        "{err}"
+    );
+    // Without the toolchain's C compiler, executables go to Lake.
+    std::fs::remove_file(sysroot.join("bin/clang")).unwrap();
+    write(
+        &root.join("lakefile.toml"),
+        "name = \"app\"\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\nsrcDir = \"app\"\n",
+    );
+    let err = plan_with(&["main"]).err().expect("planned");
+    assert!(err.contains("C compiler"), "{err}");
+    let _ = std::fs::remove_dir_all(&root);
+}

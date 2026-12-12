@@ -439,7 +439,7 @@ fn build_setup(plan: &Plan, edited: &super::build::EditedFile, inv: &Invocation)
     };
     let mut setup = None;
     let report = plan.build_for(&opts, Some(edited), &mut setup);
-    if !report.failed.is_empty() {
+    if !report.ok() {
         super::build::lake_write(&opts, &crate::cli::lake_failures(&report));
         if opts.no_build {
             return 3;
