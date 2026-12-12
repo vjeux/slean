@@ -2458,6 +2458,13 @@ _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lea
 _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.360195806._hygCtx._hyg.3 = quotation::startup::init_fn_reg_elab_quot_command
 _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.1586858797._hygCtx._hyg.4 = quotation::startup::init_fn_quot_precheck
 _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Precheck.1009736623._hygCtx._hyg.4 = quotation::startup::init_fn_quot_precheck_allow_section_vars
+# pending (runtime batch 36): Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_0 = def_view::defs_parsed_snapshot_lam_0
+# pending (runtime batch 36): Lean.Elab.instToSnapshotTreeDefsParsedSnapshot._lam_1 = def_view::defs_parsed_snapshot_lam_1
+# pending (runtime batch 36): Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot._lam_0 = def_view::header_processed_snapshot_lam_0
+# pending (runtime batch 36): Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot._lam_2 = def_view::header_processed_snapshot_lam_2
+# pending (runtime batch 36): Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._lam_0 = def_view::body_processed_snapshot_lam_0
+# pending (runtime batch 36): Lean.Elab.instToSnapshotTreeBodyProcessedSnapshot._lam_1 = def_view::body_processed_snapshot_lam_1
+
 # elab-do (elaborator core's finish-line startup items, the coordinator's Dec 11 split)
 _private.Lean.Elab.GuardMsgs.0.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction._regBuiltin.Lean.Elab.Tactic.GuardMsgs.guardMsgsCodeAction.declare_1._@.Lean.Elab.GuardMsgs.1904941021._hygCtx._hyg.354 = guard_msgs::init_fn_guard_msgs_code_action
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

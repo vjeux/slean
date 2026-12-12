@@ -26,6 +26,7 @@ init::data::array::basic::foldr_m_unsafe_fold
 init::data::array::basic::for_in_prime_unsafe
 init::data::array::basic::for_m
 init::data::array::basic::map_m_unsafe
+init::data::array::basic::map_m_unsafe_map
 init::data::array::basic::repr
 init::data::array::basic::zip_with_m
 init::data::bit_vec::basic::abs
@@ -643,7 +644,6 @@ lean::attributes::register_parametric_attribute_ext
 lean::attributes::register_parametric_attribute_for_ext
 lean::attributes::register_tag_attribute
 lean::attributes::set_param
-lean::attributes::set_tag
 lean::attributes::set_value
 lean::aux_recursor::AUX_REC_EXT
 lean::aux_recursor::BELOW_SUFFIX
@@ -5897,7 +5897,6 @@ lean::util::path::find_module_with_ext
 lean::util::path::find_o_lean
 lean::util::path::find_sysroot
 lean::util::path::find_with_ext
-lean::util::path::for_each_module_in_dir
 lean::util::path::get_build_dir
 lean::util::path::get_lib_dir
 lean::util::path::get_src_search_path
@@ -5990,6 +5989,7 @@ lean_std::data::hash_map::basic::get_bang
 lean_std::data::hash_map::basic::get_q
 lean_std::data::hash_map::basic::insert
 lean_std::data::hash_map::basic::is_empty
+lean_std::data::hash_map::basic::keys
 lean_std::data::hash_map::basic::of_list
 lean_std::data::hash_map::basic::size
 lean_std::data::hash_map::basic::to_array

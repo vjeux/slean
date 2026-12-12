@@ -67,3 +67,66 @@ pub fn open_decl_inst_to_string_lam_0(_beq: Obj, _to_string: Obj, decl: Obj) -> 
     };
     LString::new(&out).into_obj()
 }
+
+/// `toExpr r` of a `DeclarationRange` (src/Lean/Data/DeclarationRange.lean:34):
+/// `DeclarationRange.mk ⟨line, column⟩ charUtf16 ⟨endLine, endColumn⟩ endCharUtf16`, each `Nat` a
+/// `mkNatLit`.
+fn decl_range_to_expr(r: &Obj) -> lean_types::lean::expr::Expr {
+    use crate::vocab::expr::{mk_app_n, mk_nat_lit};
+    use lean_obj::LArray;
+    use lean_types::prelude::*;
+    let konst = |parts: &[&str]| {
+        crate::vocab::expr::mk_const(name_of_parts(parts), lean_types::List::nil())
+    };
+    let nat = |o: &Obj| mk_nat_lit(<Nat as Value>::from_obj(o.clone()));
+    let c = r.ctor().expect("a DeclarationRange");
+    let pos = |p: &Obj| {
+        let pc = p.ctor().expect("a Position");
+        mk_app_n(
+            konst(&["Lean", "Position", "mk"]),
+            &LArray::from_vec(vec![nat(pc.field(0)), nat(pc.field(1))]),
+        )
+    };
+    mk_app_n(
+        konst(&["Lean", "DeclarationRange", "mk"]),
+        &LArray::from_vec(vec![
+            pos(c.field(0)),
+            nat(c.field(1)),
+            pos(c.field(2)),
+            nat(c.field(3)),
+        ]),
+    )
+}
+
+/// A `Name` of string components.
+fn name_of_parts(parts: &[&str]) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::{Name, NameApi as _};
+    parts
+        .iter()
+        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+}
+
+/// `instance : ToExpr DeclarationRange`'s `toExpr` (its `_lam_0`).
+pub fn inst_to_expr_declaration_range_lam_0(r: Obj) -> Obj {
+    decl_range_to_expr(&r).into_obj()
+}
+
+/// `instance : ToExpr DeclarationRanges`'s `toExpr` (its `_lam_0`, src/Lean/Data/DeclarationRange.lean:43):
+/// `DeclarationRanges.mk (toExpr range) (toExpr selectionRange)`.
+pub fn inst_to_expr_declaration_ranges_lam_0(r: Obj) -> Obj {
+    use crate::vocab::expr::mk_app_n;
+    use lean_obj::LArray;
+    use lean_types::prelude::*;
+    let c = r.ctor().expect("a DeclarationRanges");
+    mk_app_n(
+        crate::vocab::expr::mk_const(
+            name_of_parts(&["Lean", "DeclarationRanges", "mk"]),
+            lean_types::List::nil(),
+        ),
+        &LArray::from_vec(vec![
+            decl_range_to_expr(c.field(0)),
+            decl_range_to_expr(c.field(1)),
+        ]),
+    )
+    .into_obj()
+}

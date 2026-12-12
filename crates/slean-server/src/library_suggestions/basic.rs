@@ -1157,3 +1157,33 @@ pub fn elab_set_library_suggestions(
     lean_calls::lean::elab::command::elab_command(m, decl)?;
     Ok(())
 }
+
+/// A boxed `Float` (`lean_box_float`).
+fn boxed_float(v: f64) -> lean_obj::Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(v))
+}
+
+/// `Selector.intersperse._closed_2._boxed_const_1`: `0.0` (`Float.ofScientific 0 true 1`, the
+/// initial counts), boxed: a closed constant of the module's initializer.
+pub fn intersperse_closed_2_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(0.0)
+}
+
+/// `_librarySuggestions._closed_1._boxed_const_1` (Lean.LibrarySuggestions.Default):
+/// `Float.ofScientific 15 true 1` (`1.5`), boxed.
+pub fn library_suggestions_default_closed_1_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(1.5)
+}
+
+/// `SineQuaNon.triggersOf._closed_0._boxed_const_1`: `default : Float` (`UInt64.toFloat 0`),
+/// boxed.
+pub fn sine_qua_non_triggers_of_closed_0_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(0.0)
+}
+
+/// `SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1`: `Float.ofScientific 30 true 1`
+/// (`3.0`), boxed.
+pub fn sine_qua_non_trigger_map_closed_1_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(3.0)
+}

@@ -24,6 +24,7 @@ use slean_core::rt::trace::MetaStack;
 type Res<T> = Result<T, Exception>;
 
 crate::name! {
+    META_TACTIC_BV = "Meta.Tactic.bv",
     BITVEC = "BitVec",
     BOOL = "Bool",
     UINT8 = "UInt8",
@@ -357,4 +358,122 @@ pub fn entry_add_default_type_analysis_lemmas(
     methods: lean_types::lean::meta::sym::simp::simp_m::Methods,
 ) -> Res<lean_types::lean::meta::sym::simp::simp_m::Methods> {
     add_default_type_analysis_lemmas(m, methods)
+}
+
+// `typeAnalysisPass.run'` and its `checkContext`/`analyzeType` (src/Lean/Meta/Tactic/BVDecide/
+// Normalize/TypeAnalysis.lean:151): the pass function its constant's closure runs.
+
+/// `typeAnalysisPass.analyzeType expr`: `analyzeConst` on every constant of `expr`
+/// (`expr.forEachWhere Expr.isConst`).
+fn analyze_type(m: &mut AnalysisM<'_>, e: &Expr) -> Res<()> {
+    slean_data::util::for_each_expr_where::for_each_where(
+        e,
+        |e| matches!(e.view(), ExprView::Const { .. }),
+        |e| {
+            let ExprView::Const { decl_name, .. } = e.view() else {
+                unreachable!("forEachWhere Expr.isConst passes constants");
+            };
+            analyze_const(m, decl_name).map(drop)
+        },
+        false,
+    )
+}
+
+/// `typeAnalysisPass.checkContext goal`: in the goal's context, the types of the local
+/// declarations that are neither `let`s nor implementation details nor propositions
+/// (`Sym.instantiateMVarsS`'d), then those of the hypotheses, analyzed.
+fn check_context(m: &mut AnalysisM<'_>, goal: &lean_types::lean::expr::MVarId) -> Res<()> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+        HypApi as _, PreProcessStateApi as _,
+    };
+    use slean_meta::basic::MetaOps as _;
+    let restricted = m.val();
+    super::basic::with_mvar_context(m.inner_mut(), goal, |pm| {
+        let lctx = MetaStack::meta_m_mut(pm).lctx().clone();
+        let mut am = AnalysisM::new(restricted, pm.reborrow());
+        for decl in crate::elab::pre_definition::eqns::lctx_decls_pub(&lctx) {
+            if slean_data::vocab::local_context::is_let(&decl, false)
+                || slean_data::vocab::local_context::is_implementation_detail(&decl)
+            {
+                continue;
+            }
+            let ty = slean_data::vocab::local_context::ty(&decl);
+            if slean_meta::infer_type::is_prop(MetaStack::meta_m_mut(am.inner_mut()), &ty)? {
+                continue;
+            }
+            let ty = crate::instantiate_mvars_s::instantiate_mvars_s(
+                am.inner_mut().inner_mut().inner_mut().inner_mut(),
+                ty,
+            )?;
+            analyze_type(&mut am, &ty)?;
+        }
+        let hyps: LArray<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> =
+            am.inner().with_state(|s| s.hypotheses().clone());
+        for hyp in hyps.iter() {
+            analyze_type(&mut am, hyp.r#type())?;
+        }
+        Ok(())
+    })
+}
+
+/// `typeAnalysisPass.run'`: the restricted types seeded, the goal's context analyzed, the
+/// findings traced; it never changes the goal (`false`).
+pub fn type_analysis_run(m: &mut PreProcessM<'_>) -> Res<bool> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+        PreProcessContextApi as _, PreProcessStateApi as _, TypeAnalysisApi as _,
+    };
+    let restricted = super::basic::mode_restricted_types(m.ctx().mode());
+    if let Some(types) = restricted.get() {
+        seed_restricted_types(m, types)?;
+    }
+    let goal = m.with_state(|s| super::basic::target_mvar_id(s.target()));
+    {
+        let mut am = AnalysisM::new(restricted.get().is_some() as u8, m.reborrow());
+        check_context(&mut am, &goal)?;
+    }
+    let analysis = m.with_state(|s| s.type_analysis().clone());
+    let beq = lean_calls::init::prelude::INST_B_EQ.get();
+    let hashable = lean_calls::init::prelude::INST_HASHABLE_NAME.get();
+    let names_msg = |l: lean_types::List<Name>| {
+        let msgs: Vec<MessageData> = l
+            .iter()
+            .map(|n| lean_calls::lean::message::of_name(n.clone()))
+            .collect();
+        lean_calls::lean::message::of_list(lean_types::List::from_vec(msgs))
+    };
+    let structures = analysis.interesting_structures().clone();
+    slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+        MessageData::compose(
+            of_str("Type analysis found structures: "),
+            names_msg(lean_calls::lean_std::data::hash_set::basic::to_list(
+                beq, hashable, structures,
+            )),
+        )
+    })?;
+    let enums = analysis.interesting_enums().clone();
+    slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+        MessageData::compose(
+            of_str("Type analysis found enums: "),
+            names_msg(lean_calls::lean_std::data::hash_set::basic::to_list(
+                beq, hashable, enums,
+            )),
+        )
+    })?;
+    let matchers = analysis.interesting_matchers().clone();
+    slean_core::rt::trace::trace(m, META_TACTIC_BV.get(), || {
+        MessageData::compose(
+            of_str("Type analysis found matchers: "),
+            names_msg(lean_calls::lean_std::data::hash_map::basic::keys(
+                beq, hashable, matchers,
+            )),
+        )
+    })?;
+    Ok(false)
+}
+
+/// `typeAnalysisPass._lam_1`, the pass function its constant's closure runs.
+pub fn entry_type_analysis_run(m: &mut PreProcessM<'_>) -> Res<lean_obj::Obj> {
+    Ok(lean_obj::Obj::boxed(type_analysis_run(m)? as usize))
 }
