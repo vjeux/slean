@@ -46,3 +46,24 @@ pub fn lib_uv_version() -> Nat {
 pub fn open_ssl_version() -> Nat {
     rt::open_ssl_version_fn(Obj::boxed(0))
 }
+
+/// `getMaxCtorNumObjs ()` (`@[extern "lean_get_max_ctor_num_objs"]`, `static inline` in lean.h):
+/// the native and the boxed form compiled code calls.
+pub fn get_max_ctor_num_objs(_: Obj) -> Nat {
+    max_ctor_num_objs()
+}
+
+/// `getMaxCtorScalarsSize ()` (`lean_get_max_ctor_scalars_size`).
+pub fn get_max_ctor_scalars_size(_: Obj) -> Nat {
+    max_ctor_scalars_size()
+}
+
+/// `getMaxCtorTag ()` (`lean_get_max_ctor_tag`).
+pub fn get_max_ctor_tag(_: Obj) -> Nat {
+    max_ctor_tag()
+}
+
+/// `getUSizeSize ()` (`lean_get_usize_size`).
+pub fn get_usize_size(_: Obj) -> Nat {
+    usize_size()
+}

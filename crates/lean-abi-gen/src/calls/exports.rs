@@ -366,9 +366,19 @@ pub fn port_items(
                     p.lean
                 ));
             };
+            // spec 016 FR35: the boxed form compiled code has for every `@[extern]` declaration
+            // with parameters (`ExplicitBoxing.requiresBoxedVersion`), built in Rust over the
+            // native (so over a `static inline` lean.h function too, which has no C symbol).
+            let boxed = if d.params().is_empty() {
+                String::new()
+            } else {
+                let bsym = format!("{}___boxed", d.name().mangle("l_"));
+                symbols.push(bsym.clone());
+                format!(" boxed {bsym}")
+            };
             let _ = writeln!(
                 natives,
-                "    native fn {csym}({}) -> {ret}{via} = {};",
+                "    native fn {csym}({}) -> {ret}{via} = {}{boxed};",
                 params.join(", "),
                 rust_path(&p.rust)
             );

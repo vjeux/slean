@@ -76,6 +76,21 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ("lean::expr::Literal", &["Hashable"]),
     ("lean::meta::discr_tree::types::Key", &["Hashable"]),
     ("lean::meta::sym::simp::theorems::Theorem", &["BEq"]),
+    (
+        "lean::util::lean_options::LeanOptionValue",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::util::lean_options::LeanOptions",
+        &["ToJson", "FromJson"],
+    ),
+    ("lean::setup::ImportArtifacts", &["ToJson", "FromJson"]),
+    ("lean::setup::Plugin", &["FromJson"]),
+    (
+        "lean_std::time::date_time::DateTime",
+        &["ToJson", "FromJson"],
+    ),
+    ("lean::data::json_rpc::Message", &["ToJson", "FromJson"]),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -972,8 +987,12 @@ impl TypeDb {
                 })
             }
             // A `NameMap α` (a definition, untyped in the views) reads as the `Std.TreeMap`
-            // it is for `Repr` (NameMap's instance is TreeMap's, `inferInstanceAs`).
-            RustTy::Obj if classes == ["Repr"] => {
+            // it is for `Repr` (NameMap's instance is TreeMap's, `inferInstanceAs`) and JSON.
+            RustTy::Obj
+                if classes
+                    .iter()
+                    .any(|c| matches!(*c, "Repr" | "ToJson" | "FromJson")) =>
+            {
                 let (a, aty) = self.name_map_arg(head.as_deref()?, arg(0))?;
                 let s = self
                     .cast_ty(classes, &aty, Some(a))
@@ -1124,8 +1143,9 @@ impl TypeDb {
             }
         }
         match ty {
-            // A `NameMap α` field's `Repr`: TreeMap's over `α`'s (`cast_ty`).
-            RustTy::Obj if repr => head
+            // A `NameMap α` field's `Repr` or JSON: TreeMap's over `α`'s (`cast_ty`; NameMap's
+            // JSON instances are `NameMap.toJson`/`fromJson?`, written for `TreeMap Name α`).
+            RustTy::Obj if repr || matches!(class, "ToJson" | "FromJson") => head
                 .as_deref()
                 .and_then(|h| self.name_map_arg(h, arg(0)))
                 .is_some_and(|(a, aty)| self.derive_ty_ok(class, &aty, Some(a), ok)),

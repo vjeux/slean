@@ -39,6 +39,19 @@ pub trait JsonRt {
     fn str_map_of_pairs(pairs: Vec<(LString, lean_obj::Obj)>) -> lean_obj::Obj;
     /// `j.setObjVal! k v` on an object: the property set (`kvPairs.insert k v`).
     fn set_obj_val(j: Json, k: &str, v: Json) -> Json;
+    /// `String.toName s`.
+    fn string_to_name(s: &LString) -> Name;
+    /// A `NameMap α` with `pairs` inserted in order into `∅` (`Name.quickCmp`): its object.
+    fn name_map_of_pairs(pairs: Vec<(Name, lean_obj::Obj)>) -> lean_obj::Obj;
+    /// `dt.toISO8601String` of a `Std.Time.DateTime`.
+    fn date_time_to_iso8601(dt: lean_obj::Obj) -> LString;
+    /// `Std.Time.DateTime.fromISO8601String s`: the date-time object, or the parse error.
+    fn date_time_of_iso8601(s: LString) -> Result<lean_obj::Obj, LString>;
+    /// `toJson m` of a `JsonRpc.Message` (`instToJsonMessage`, hand-written in
+    /// Lean/Data/JsonRpc.lean).
+    fn json_rpc_message_to_json(m: lean_obj::Obj) -> Json;
+    /// `fromJson? j` of a `JsonRpc.Message` (`instFromJsonMessage`).
+    fn json_rpc_message_from_json(j: &Json) -> Result<lean_obj::Obj, LString>;
 }
 
 /// `ToJson α`.

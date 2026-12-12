@@ -3,14 +3,11 @@
 //! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.
 
 #[allow(unused_imports)]
-use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
-#[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+#[allow(unused_imports)]
+use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 /// `Lean.Doc.Data.instReprAttribute.repr`.
-pub fn lean_doc_data_inst_repr_attribute_repr(
-    x: lean_types::lean::elab::doc_string::builtin::Attribute,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_attribute_repr(x: lean_types::lean::elab::doc_string::builtin::Attribute, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -18,15 +15,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_attribute_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprAttribute_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprAttribute`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_attribute()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attribute> {
+pub fn lean_doc_data_inst_repr_attribute() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attribute> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attribute> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Attribute>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_attribute_closure()))
 }
 /// `Lean.Doc.Data.instReprAttributes.repr`.
-pub fn lean_doc_data_inst_repr_attributes_repr(
-    x: lean_types::lean::elab::doc_string::builtin::Attributes,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_attributes_repr(x: lean_types::lean::elab::doc_string::builtin::Attributes, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -34,15 +27,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_attributes_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprAttributes_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprAttributes`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_attributes()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attributes> {
+pub fn lean_doc_data_inst_repr_attributes() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attributes> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Attributes> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Attributes>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_attributes_closure()))
 }
 /// `Lean.Doc.Data.instReprConst.repr`.
-pub fn lean_doc_data_inst_repr_const_repr(
-    x: lean_types::lean::elab::doc_string::builtin::Const,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_const_repr(x: lean_types::lean::elab::doc_string::builtin::Const, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -50,15 +39,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_const_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprConst_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprConst`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_const()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Const> {
+pub fn lean_doc_data_inst_repr_const() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Const> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Const> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Const>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_const_closure()))
 }
 /// `Lean.Doc.Data.instReprConvTactic.repr`.
-pub fn lean_doc_data_inst_repr_conv_tactic_repr(
-    x: lean_types::lean::elab::doc_string::builtin::ConvTactic,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_conv_tactic_repr(x: lean_types::lean::elab::doc_string::builtin::ConvTactic, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -66,15 +51,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_conv_tactic_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprConvTactic_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprConvTactic`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_conv_tactic()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> {
+pub fn lean_doc_data_inst_repr_conv_tactic() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ConvTactic> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ConvTactic>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_conv_tactic_closure()))
 }
 /// `Lean.Doc.Data.instReprModuleName.repr`.
-pub fn lean_doc_data_inst_repr_module_name_repr(
-    x: lean_types::lean::elab::doc_string::builtin::ModuleName,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_module_name_repr(x: lean_types::lean::elab::doc_string::builtin::ModuleName, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -82,15 +63,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_module_name_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprModuleName_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprModuleName`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_module_name()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> {
+pub fn lean_doc_data_inst_repr_module_name() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::ModuleName> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::ModuleName>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_module_name_closure()))
 }
 /// `Lean.Doc.Data.instReprOption.repr`.
-pub fn lean_doc_data_inst_repr_option_repr(
-    x: lean_types::lean::elab::doc_string::builtin::Option,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_option_repr(x: lean_types::lean::elab::doc_string::builtin::Option, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -98,15 +75,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_option_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprOption_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprOption`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_option()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> {
+pub fn lean_doc_data_inst_repr_option() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Option> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Option>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_option_closure()))
 }
 /// `Lean.Doc.Data.instReprSyntax.repr`.
-pub fn lean_doc_data_inst_repr_syntax_repr(
-    x: lean_types::lean::elab::doc_string::builtin::Syntax,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_syntax_repr(x: lean_types::lean::elab::doc_string::builtin::Syntax, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -114,15 +87,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_syntax_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprSyntax_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprSyntax`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_syntax()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Syntax> {
+pub fn lean_doc_data_inst_repr_syntax() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Syntax> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Syntax> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Syntax>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_syntax_closure()))
 }
 /// `Lean.Doc.Data.instReprSyntaxCat.repr`.
-pub fn lean_doc_data_inst_repr_syntax_cat_repr(
-    x: lean_types::lean::elab::doc_string::builtin::SyntaxCat,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_syntax_cat_repr(x: lean_types::lean::elab::doc_string::builtin::SyntaxCat, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -130,15 +99,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_syntax_cat_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprSyntaxCat_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprSyntaxCat`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_syntax_cat()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> {
+pub fn lean_doc_data_inst_repr_syntax_cat() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::SyntaxCat> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::SyntaxCat>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_syntax_cat_closure()))
 }
 /// `Lean.Doc.Data.instReprTactic.repr`.
-pub fn lean_doc_data_inst_repr_tactic_repr(
-    x: lean_types::lean::elab::doc_string::builtin::Tactic,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_data_inst_repr_tactic_repr(x: lean_types::lean::elab::doc_string::builtin::Tactic, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -146,15 +111,11 @@ lean_obj::import! {
     pap fn lean_doc_data_inst_repr_tactic_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_Data_instReprTactic_repr___boxed" / 2;
 }
 /// `Lean.Doc.Data.instReprTactic`: the closure over its one method.
-pub fn lean_doc_data_inst_repr_tactic()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> {
+pub fn lean_doc_data_inst_repr_tactic() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::builtin::Tactic> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::builtin::Tactic>>::mk(lean_obj::Value::into_obj(lean_doc_data_inst_repr_tactic_closure()))
 }
 /// `Lean.Doc.instBEqDeferredCheckSite.beq`.
-pub fn lean_doc_inst_beq_deferred_check_site_beq(
-    a: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    b: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-) -> bool {
+pub fn lean_doc_inst_beq_deferred_check_site_beq(a: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite, b: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool {
     BEq::beq(a, b)
 }
 lean_obj::import! {
@@ -162,26 +123,19 @@ lean_obj::import! {
     pap fn lean_doc_inst_beq_deferred_check_site_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed" / 2;
 }
 /// `Lean.Doc.instBEqDeferredCheckSite`: the closure over its one method.
-pub fn lean_doc_inst_beq_deferred_check_site()
--> lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
+pub fn lean_doc_inst_beq_deferred_check_site() -> lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
     <lean_types::init::prelude::BEq<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::BEqApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(lean_obj::Value::into_obj(lean_doc_inst_beq_deferred_check_site_closure()))
 }
 /// `Lean.Doc.instInhabitedDeferredCheckSite.default`.
-pub fn lean_doc_inst_inhabited_deferred_check_site_default()
--> lean_types::lean::doc_string::deferred_check::DeferredCheckSite {
+pub fn lean_doc_inst_inhabited_deferred_check_site_default() -> lean_types::lean::doc_string::deferred_check::DeferredCheckSite {
     <lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value()
 }
 /// `Lean.Doc.instInhabitedDeferredCheckSite`: its default (a one-field class is its field).
-pub fn lean_doc_inst_inhabited_deferred_check_site() -> lean_types::init::prelude::Inhabited<
-    lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-> {
+pub fn lean_doc_inst_inhabited_deferred_check_site() -> lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::prelude::InhabitedApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(<lean_types::lean::doc_string::deferred_check::DeferredCheckSite as Inhabited>::default_value())
 }
 /// `Lean.Doc.instReprDeferredCheckSite.repr`.
-pub fn lean_doc_inst_repr_deferred_check_site_repr(
-    x: lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_inst_repr_deferred_check_site_repr(x: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -189,22 +143,11 @@ lean_obj::import! {
     pap fn lean_doc_inst_repr_deferred_check_site_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprDeferredCheckSite_repr___boxed" / 2;
 }
 /// `Lean.Doc.instReprDeferredCheckSite`: the closure over its one method.
-pub fn lean_doc_inst_repr_deferred_check_site() -> lean_types::init::data::repr::Repr<
-    lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::lean::doc_string::deferred_check::DeferredCheckSite,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_doc_inst_repr_deferred_check_site_closure(),
-    ))
+pub fn lean_doc_inst_repr_deferred_check_site() -> lean_types::init::data::repr::Repr<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::doc_string::deferred_check::DeferredCheckSite> as lean_types::init::data::repr::ReprApi<lean_types::lean::doc_string::deferred_check::DeferredCheckSite>>::mk(lean_obj::Value::into_obj(lean_doc_inst_repr_deferred_check_site_closure()))
 }
 /// `Lean.Doc.instBEqSuggestionMode.beq`.
-pub fn lean_doc_inst_beq_suggestion_mode_beq(
-    a: lean_types::lean::elab::doc_string::SuggestionMode,
-    b: lean_types::lean::elab::doc_string::SuggestionMode,
-) -> bool {
+pub fn lean_doc_inst_beq_suggestion_mode_beq(a: lean_types::lean::elab::doc_string::SuggestionMode, b: lean_types::lean::elab::doc_string::SuggestionMode) -> bool {
     BEq::beq(&a, &b)
 }
 lean_obj::import! {
@@ -212,22 +155,11 @@ lean_obj::import! {
     pap fn lean_doc_inst_beq_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instBEqSuggestionMode_beq___boxed" / 2;
 }
 /// `Lean.Doc.instBEqSuggestionMode`: the closure over its one method.
-pub fn lean_doc_inst_beq_suggestion_mode() -> lean_types::init::prelude::BEq<
-    lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
-> {
-    <lean_types::init::prelude::BEq<
-        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
-    > as lean_types::init::prelude::BEqApi<
-        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_doc_inst_beq_suggestion_mode_closure(),
-    ))
+pub fn lean_doc_inst_beq_suggestion_mode() -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>>>::mk(lean_obj::Value::into_obj(lean_doc_inst_beq_suggestion_mode_closure()))
 }
 /// `Lean.Doc.instReprSuggestionMode.repr`.
-pub fn lean_doc_inst_repr_suggestion_mode_repr(
-    x: lean_types::lean::elab::doc_string::SuggestionMode,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn lean_doc_inst_repr_suggestion_mode_repr(x: lean_types::lean::elab::doc_string::SuggestionMode, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -235,22 +167,11 @@ lean_obj::import! {
     pap fn lean_doc_inst_repr_suggestion_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Doc_instReprSuggestionMode_repr___boxed" / 2;
 }
 /// `Lean.Doc.instReprSuggestionMode`: the closure over its one method.
-pub fn lean_doc_inst_repr_suggestion_mode() -> lean_types::init::data::repr::Repr<
-    lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
-> {
-    <lean_types::init::data::repr::Repr<
-        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
-    > as lean_types::init::data::repr::ReprApi<
-        lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>,
-    >>::mk(lean_obj::Value::into_obj(
-        lean_doc_inst_repr_suggestion_mode_closure(),
-    ))
+pub fn lean_doc_inst_repr_suggestion_mode() -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> {
+    <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::elab::doc_string::SuggestionMode>>>::mk(lean_obj::Value::into_obj(lean_doc_inst_repr_suggestion_mode_closure()))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr(
-    x: lean_types::lean::elab::doc_string::ArgSpec,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr(x: lean_types::lean::elab::doc_string::ArgSpec, prec: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format {
     Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
 }
 lean_obj::import! {
@@ -258,656 +179,249 @@ lean_obj::import! {
     pap fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_closure() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DocString_0__Lean_Doc_instReprArgSpec_repr___boxed" / 2;
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec`: the closure over its one method.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec()
--> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec() -> lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> {
     <lean_types::init::data::repr::Repr<lean_types::lean::elab::doc_string::ArgSpec> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::doc_string::ArgSpec>>::mk(lean_obj::Value::into_obj(_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_closure()))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Tactic`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Tactic"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10`: `deriving TypeName`'s name of `Lean.Doc.Data.Syntax`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1741536020_hyg_ctx_hyg_10()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1741536020_hyg_ctx_hyg_10() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Syntax"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.SyntaxCat`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_2108039916_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_2108039916_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("SyntaxCat"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15`: `deriving TypeName`'s name of `Lean.Doc.Data.LeanBlock`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_264819094_hyg_ctx_hyg_15()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_264819094_hyg_ctx_hyg_15() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("LeanBlock"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15`: `deriving TypeName`'s name of `Lean.Doc.Data.SetOption`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3070054517_hyg_ctx_hyg_15()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3070054517_hyg_ctx_hyg_15() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("SetOption"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10`: `deriving TypeName`'s name of `Lean.Doc.Data.Option`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3165776479_hyg_ctx_hyg_10()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3165776479_hyg_ctx_hyg_10() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Option"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Attribute`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3372342900_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3372342900_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Attribute"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.ConvTactic`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3430689252_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3430689252_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("ConvTactic"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14`: `deriving TypeName`'s name of `Lean.Doc.Data.Local`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3817989530_hyg_ctx_hyg_14()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3817989530_hyg_ctx_hyg_14() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Local"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Attributes`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3992687814_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3992687814_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Attributes"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15`: `deriving TypeName`'s name of `Lean.Doc.Data.LeanTerm`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_933202971_hyg_ctx_hyg_15()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_933202971_hyg_ctx_hyg_15() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("LeanTerm"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.ModuleName`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_975656928_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_975656928_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("ModuleName"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Doc.Data.Const`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Const"))
 }
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`: `deriving TypeName`'s name of `Lean.Doc.Data.Atom`.
-pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_keywords_1640796728_hyg_ctx_hyg_10()
--> lean_types::init::prelude::Name {
+pub fn lean_doc_data_inst_impl_lean_elab_doc_string_builtin_keywords_1640796728_hyg_ctx_hyg_10() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("Data")), lean_obj::LString::new("Atom"))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_2947527990_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_2947527990_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("ElabFootnote"))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_3059754301_hyg_ctx_hyg_10()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_3059754301_hyg_ctx_hyg_10() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("ElabImage"))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_316072650_hyg_ctx_hyg_8()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_316072650_hyg_ctx_hyg_8() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("ElabLink"))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabFootnote`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_footnote()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_footnote() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("ElabFootnote"))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabImage`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_image()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_image() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("ElabImage"))
 }
 /// `_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.0.Lean.Doc.ElabLink`.
-pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_link()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_link() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("ElabLink"))
 }
 /// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo`.
-pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_string_builtin_805460910_hyg_ctx_hyg_7()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_string_builtin_805460910_hyg_ctx_hyg_7() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::LString::new("Builtin")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("NoInfo"))
 }
 /// `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo`: `deriving TypeName`'s name of `_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.NoInfo`.
-pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info()
--> lean_types::init::prelude::Name {
+pub fn _private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info() -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("DocString")), lean_obj::LString::new("Builtin")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("Doc")), lean_obj::LString::new("NoInfo"))
 }
 /// `Lean.VersoDocstringMarkup.parseFailure.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_verso_docstring_markup_parse_failure_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_verso_docstring_markup_parse_failure_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.VersoDocstringMarkup.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_verso_docstring_markup_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_verso_docstring_markup_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_6
 }
 /// `Lean.VersoDocstringMarkup.document.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_verso_docstring_markup_document_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_verso_docstring_markup_document_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.DeferredCheckSite.moduleDoc.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_deferred_check_site_module_doc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_deferred_check_site_module_doc_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.DeferredCheckSite.decl.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_deferred_check_site_decl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_deferred_check_site_decl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.DeferredCheckSite.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_deferred_check_site_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_doc_deferred_check_site_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_6
 }
 /// `Lean.Doc.SuggestionMode.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_suggestion_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(
-    _x_2: &A2,
-    _x_3: A3,
-    x_5: &A5,
-) -> lean_obj::Obj {
+pub fn lean_doc_suggestion_mode_ctor_elim<A2: lean_obj::Value, A3, A5: lean_obj::Value>(_x_2: &A2, _x_3: A3, x_5: &A5) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
 /// `Lean.Doc.DocArg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_arg_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_6
 }
 /// `Lean.Doc.DocArg.num.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_num_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_arg_num_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.SuggestionMode.interactive.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_suggestion_mode_interactive_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_suggestion_mode_interactive_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Doc.DocArg.str.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_arg_str_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.SuggestionMode.batch.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_suggestion_mode_batch_elim<A2, A4: lean_obj::Value>(
-    _x_2: A2,
-    x_4: &A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_suggestion_mode_batch_elim<A2, A4: lean_obj::Value>(_x_2: A2, x_4: &A4) -> lean_obj::Obj {
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
 /// `Lean.Doc.DocArg.ident.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_arg_ident_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_arg_ident_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-        let i1_4: lean_obj::Obj =
-            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                .apply(vec![i1_3.clone()]);
-        i1_4
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),); let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 };
     x_5
 }
 /// `Lean.Doc.DocHighlight.var.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_var_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_var_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_5
 }
 /// `Lean.Doc.DocHighlight.const.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_const_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_const_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_5
 }
 /// `Lean.Doc.DocHighlight.keyword.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_keyword_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_keyword_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_5
 }
 /// `Lean.Doc.DocHighlight.field.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_field_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_field_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_5
 }
 /// `Lean.Doc.DocHighlight.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_6
 }
 /// `Lean.Doc.DocHighlight.option.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_option_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_option_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_5
 }
 /// `Lean.Doc.DocHighlight.literal.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_highlight_literal_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_highlight_literal_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
-                let i1_6: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]);
-                i1_6
-            }
-            4 => i1_2,
-            _ => {
-                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
-                let i1_9: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_7.clone(), i1_8.clone()]);
-                i1_9
-            }
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone(); let i1_6: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone(), i1_4.clone(), i1_5.clone()]); i1_6 } 4 => {  i1_2 } _ => { let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone(); let i1_9: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_7.clone(), i1_8.clone()]); i1_9 } } };
     x_5
 }
 /// `Lean.Doc.DocScope.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_scope_ctor_elim<
-    A2: lean_obj::Value,
-    A3: lean_obj::Value,
-    A5: lean_obj::Value,
->(
-    _x_2: &A2,
-    x_3: A3,
-    x_5: A5,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_scope_ctor_elim<A2: lean_obj::Value, A3: lean_obj::Value, A5: lean_obj::Value>(_x_2: &A2, x_3: A3, x_5: A5) -> lean_obj::Obj {
     let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
     let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
-    let x_6: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_6: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_3.clone(), x_5.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 0 => {  i1_2 } 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 } _ => unreachable!("a constructor the case lists") } };
     x_6
 }
 /// `Lean.Doc.DocScope.local.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_scope_local_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_scope_local_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 0 => {  i1_2 } 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 } _ => unreachable!("a constructor the case lists") } };
     x_5
 }
 /// `Lean.Doc.DocScope.import.elim`: a derived instance of a parametric type (its IR, straight-line).
-pub fn lean_doc_doc_scope_import_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
-    x_2: A2,
-    x_4: A4,
-) -> lean_obj::Obj {
+pub fn lean_doc_doc_scope_import_elim<A2: lean_obj::Value, A4: lean_obj::Value>(x_2: A2, x_4: A4) -> lean_obj::Obj {
     let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
     let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
-    let x_5: lean_obj::Obj = {
-        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
-        match i1_1
-            .unbox()
-            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
-        {
-            0 => i1_2,
-            1 => {
-                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
-                let i1_4: lean_obj::Obj =
-                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
-                        .apply(vec![i1_3.clone()]);
-                i1_4
-            }
-            _ => unreachable!("a constructor the case lists"),
-        }
-    };
+    let x_5: lean_obj::Obj = { let (i1_1, i1_2,): (lean_obj::Obj, lean_obj::Obj,) = (x_2.clone(), x_4.clone(),);  match i1_1.unbox().unwrap_or_else(|| usize::from(i1_1.tag().expect("an object"))) { 0 => {  i1_2 } 1 => { let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone(); let i1_4: lean_obj::Obj = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone()).apply(vec![i1_3.clone()]); i1_4 } _ => unreachable!("a constructor the case lists") } };
     x_5
 }

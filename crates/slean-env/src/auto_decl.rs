@@ -133,3 +133,13 @@ pub fn register_name_prefixes(env: LeanEnvironment, name: Name) -> LeanEnvironme
         cur = p;
     }
 }
+
+/// `List.elem s l` at `isAutoDeclOrPrivate_Internal` (its `String` specialization, Init's
+/// `List.elem` with `String.decEq`): whether `l` contains `s`.
+pub fn list_elem_string(s: &lean_obj::Obj, l: &lean_obj::Obj) -> u8 {
+    use lean_obj::Value as _;
+    use lean_types::ListApi as _;
+    let s = LString::cast_ref(s).as_str();
+    let l = <lean_types::List<LString> as lean_obj::Value>::cast_ref(l);
+    u8::from(l.iter().any(|t| t.as_str() == s))
+}

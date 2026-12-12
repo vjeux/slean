@@ -42,6 +42,9 @@ enum Held {
     Owned,
     Borrowed,
     Scalar,
+    /// An object local of the body around a join point, which the join point's closure reads by
+    /// reference.
+    Captured,
 }
 
 /// The static a closed constant's C symbol is read through.
@@ -60,6 +63,45 @@ fn is_closed(c: &Name) -> bool {
         .rsplit('.')
         .next()
         .is_some_and(|l| l.starts_with("_closed_"))
+}
+
+/// The constructors a body allocates (`ctor`, `reuse`; its alternatives and join points
+/// included), by tag: their object field counts and scalar bytes.
+fn ctor_shapes(body: &FnBody) -> HashMap<u32, BTreeSet<(usize, usize)>> {
+    fn walk(b: &FnBody, out: &mut HashMap<u32, BTreeSet<(usize, usize)>>) {
+        for i in &b.instrs {
+            match i {
+                Instr::Vdecl(_, _, Expr::Ctor(info, _) | Expr::Reuse(_, info, _, _)) => {
+                    out.entry(info.cidx).or_default().insert((
+                        info.size as usize,
+                        8 * info.usize as usize + info.ssize as usize,
+                    ));
+                }
+                Instr::Jdecl(_, _, jb) => walk(jb, out),
+                _ => {}
+            }
+        }
+        if let Terminal::Case { alts, .. } = &b.term {
+            for a in alts {
+                walk(a.body(), out);
+            }
+        }
+    }
+    let mut out = HashMap::new();
+    walk(body, &mut out);
+    out
+}
+
+/// Whether the body (its `case` alternatives included) updates `x` in place (`set`, `setTag`,
+/// `sset`, `uset`).
+fn updates(body: &FnBody, x: u32) -> bool {
+    body.instrs.iter().any(|i| match i {
+        Instr::Set(y, ..) | Instr::SetTag(y, _) | Instr::SSet(y, ..) | Instr::USet(y, ..) => {
+            *y == x
+        }
+        Instr::Jdecl(_, _, b) => updates(b, x),
+        _ => false,
+    }) || matches!(&body.term, Terminal::Case { alts, .. } if alts.iter().any(|a| updates(a.body(), x)))
 }
 
 /// `s` with each variable `x_N` (a whole word) renamed `<pre>N`.
@@ -114,6 +156,11 @@ pub struct Lams<'a> {
     ctor_sizes: Option<&'a dyn Fn(&Name) -> Option<Vec<(u32, u32)>>>,
     /// How deep calls are inlined now (a bound: straight-line bodies only call further down).
     depth: u32,
+    /// The join points in scope: their parameters' types.
+    jps: HashMap<u32, Vec<IrType>>,
+    /// The constructors the body being translated allocates, by tag: their object field counts
+    /// and scalar bytes (a reused cell's `setTag` names the constructor by tag only).
+    shapes: HashMap<u32, BTreeSet<(usize, usize)>>,
     /// The C symbols read through `lean_obj::global!` statics.
     pub globals: BTreeSet<String>,
     /// The closed terms built here: C symbol -> their `LeanLazy` static.
@@ -131,6 +178,8 @@ impl<'a> Lams<'a> {
             paps: BTreeMap::new(),
             ctor_sizes: None,
             depth: 0,
+            jps: HashMap::new(),
+            shapes: HashMap::new(),
             globals: BTreeSet::new(),
             statics: BTreeMap::new(),
         }
@@ -176,6 +225,8 @@ impl<'a> Lams<'a> {
         let ret_ty = rust_ty(ty)
             .ok_or_else(|| format!("{name}: returns a {ty:?}"))?
             .to_string();
+        self.shapes = ctor_shapes(body);
+        self.jps.clear();
         let mut held: HashMap<u32, Held> = HashMap::new();
         // The parameters a Rust function takes: the world token and erased arguments have none.
         let mut ps = Vec::new();
@@ -203,7 +254,17 @@ impl<'a> Lams<'a> {
         for (x, t, h) in ps {
             let v = format!("x_{x}");
             let used = uses(&lines, &ret, &v, usize::MAX);
-            let name = if used { v.clone() } else { format!("_{v}") };
+            // An owned parameter the body updates in place (`set`, `setTag`) is mutable.
+            let m = if h == Held::Owned && updates(body, x) {
+                "mut "
+            } else {
+                ""
+            };
+            let name = if used {
+                format!("{}{v}", if typed { "" } else { m })
+            } else {
+                format!("_{v}")
+            };
             let rust = if typed {
                 let g = format!("A{x}");
                 match (h, used) {
@@ -223,7 +284,9 @@ impl<'a> Lams<'a> {
                             views.push(if h == Held::Borrowed {
                                 format!("let {v}: &lean_obj::Obj = lean_obj::Value::as_obj({v});")
                             } else {
-                                format!("let {v}: lean_obj::Obj = lean_obj::Value::into_obj({v});")
+                                format!(
+                                    "let {m}{v}: lean_obj::Obj = lean_obj::Value::into_obj({v});"
+                                )
                             });
                         }
                     }
@@ -328,7 +391,9 @@ impl<'a> Lams<'a> {
             let v = match a {
                 Arg::Erased => "lean_obj::Obj::boxed(0)".to_string(),
                 Arg::Var(x) => match caller.get(x) {
-                    Some(Held::Owned | Held::Borrowed) if is_obj(&p.ty) => format!("x_{x}.clone()"),
+                    Some(Held::Owned | Held::Borrowed | Held::Captured) if is_obj(&p.ty) => {
+                        format!("x_{x}.clone()")
+                    }
                     Some(Held::Scalar) if !is_obj(&p.ty) => format!("x_{x}"),
                     _ => return Err(format!("{c}: argument x_{x}")),
                 },
@@ -343,7 +408,12 @@ impl<'a> Lams<'a> {
         }
         self.depth += 1;
         let tys = params.iter().map(|p| (p.x, p.ty.clone())).collect();
+        // The callee's join points and constructors are its own.
+        let jps = std::mem::take(&mut self.jps);
+        let shapes = std::mem::replace(&mut self.shapes, ctor_shapes(body));
         let r = self.body(c, body, held, tys, HashMap::new());
+        self.jps = jps;
+        self.shapes = shapes;
         self.depth -= 1;
         let (lines, ret) = r?;
         // The callee's variables renamed apart from the caller's (`i<depth>_N`), so that no
@@ -389,7 +459,7 @@ impl<'a> Lams<'a> {
         let mut lines = Vec::new();
         let obj = |x: u32, held: &HashMap<u32, Held>| -> Result<String, String> {
             match held.get(&x) {
-                Some(Held::Owned | Held::Borrowed) => Ok(format!("x_{x}.clone()")),
+                Some(Held::Owned | Held::Borrowed | Held::Captured) => Ok(format!("x_{x}.clone()")),
                 Some(Held::Scalar) => Err(format!("x_{x}: a scalar where an object goes")),
                 None => Err(format!("x_{x}: not in scope")),
             }
@@ -406,7 +476,39 @@ impl<'a> Lams<'a> {
                         Expr::Ctor(info, _) if !info.is_ref() => {
                             format!("lean_obj::Obj::boxed({})", info.cidx)
                         }
-                        Expr::Ctor(info, args) => {
+                        // `isShared x` (the reset/reuse expansion's test): whether `x` has other
+                        // references, so that an update in place happens only to an exclusive
+                        // object.
+                        Expr::IsShared(y) => {
+                            let v = obj(*y, &held)?;
+                            format!(
+                                "u8::from(!{}.is_exclusive())",
+                                v.trim_end_matches(".clone()")
+                            )
+                        }
+                        // `reset x`: the token `reuse` builds in place of `x` when unshared;
+                        // here `reuse` always builds anew, which is the same value.
+                        Expr::Reset(_, _) => "lean_obj::Obj::boxed(0)".to_string(),
+                        // `ST.Prim.Ref.get r` (`lean_st_ref_get`, the world erased): the cell's
+                        // value.
+                        Expr::Fap(c, args)
+                            if c.to_string() == "ST.Prim.Ref.get"
+                                && args.iter().filter(|a| matches!(a, Arg::Var(_))).count()
+                                    == 1 =>
+                        {
+                            let Some(Arg::Var(r)) = args.iter().find(|a| matches!(a, Arg::Var(_)))
+                            else {
+                                unreachable!("one variable argument")
+                            };
+                            self.paps.insert(
+                                "st_ref_get".to_string(),
+                                "    fn st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = \"lean_st_ref_get\";\n"
+                                    .to_string(),
+                            );
+                            let v = obj(*r, &held)?;
+                            format!("st_ref_get(&{})", v.trim_end_matches(".clone()"))
+                        }
+                        Expr::Ctor(info, args) | Expr::Reuse(_, info, _, args) => {
                             if args.len() != info.size as usize {
                                 return Err(format!(
                                     "{name}: {} built from other fields",
@@ -504,6 +606,7 @@ impl<'a> Lams<'a> {
                                         | "Array.replicate"
                                         | "Array.push"
                                         | "Task.pure"
+                                        | "Int.ofNat"
                                 ) =>
                         {
                             let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
@@ -542,10 +645,13 @@ impl<'a> Lams<'a> {
                                             (true, Some(Held::Borrowed)) => {
                                                 ("&lean_obj::Obj".to_string(), format!("x_{y}"))
                                             }
-                                            (true, Some(Held::Owned)) => {
+                                            (true, Some(Held::Owned | Held::Captured)) => {
                                                 ("&lean_obj::Obj".to_string(), format!("&x_{y}"))
                                             }
-                                            (false, Some(Held::Owned | Held::Borrowed)) => (
+                                            (
+                                                false,
+                                                Some(Held::Owned | Held::Borrowed | Held::Captured),
+                                            ) => (
                                                 "lean_obj::Obj".to_string(),
                                                 format!("x_{y}.clone()"),
                                             ),
@@ -586,7 +692,7 @@ impl<'a> Lams<'a> {
                         Expr::Fap(c, args)
                             if matches!(
                                 c.to_string().as_str(),
-                                "Array.replicate" | "Array.push" | "Task.pure"
+                                "Array.replicate" | "Array.push" | "Task.pure" | "Int.ofNat"
                             ) =>
                         {
                             let vs: Vec<String> = args
@@ -602,6 +708,9 @@ impl<'a> Lams<'a> {
                                 ),
                                 ("Task.pure", [_, v]) => format!(
                                     "lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure({v}))"
+                                ),
+                                ("Int.ofNat", [n]) => format!(
+                                    "lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&{n})))"
                                 ),
                                 _ => {
                                     return Err(format!(
@@ -644,13 +753,18 @@ impl<'a> Lams<'a> {
                             "{}.ctor().expect(\"a constructor\").field({i}).clone()",
                             obj(*y, &held)?.trim_end_matches(".clone()")
                         ),
-                        Expr::UProj(i, y) | Expr::SProj(i, _, y) if !sizes.contains_key(y) => {
-                            return Err(format!("{name}: a scalar of x_{y}, not matched"));
-                        }
-                        Expr::UProj(i, y) => format!(
-                            "x_{y}.ctor().expect(\"a constructor\").usize({})",
-                            i - sizes[y]
-                        ),
+                        // A scalar field of the constructor a `case` alternative matched: its
+                        // offset past that constructor's object fields, read off the object at
+                        // run time in a default alternative covering constructors of several
+                        // layouts (`n` counts the object and `usize` fields before it).
+                        Expr::UProj(i, y) => match sizes.get(y) {
+                            Some(s) => {
+                                format!("x_{y}.ctor().expect(\"a constructor\").usize({})", i - s)
+                            }
+                            None => format!(
+                                "{{ let c = x_{y}.ctor().expect(\"a constructor\"); c.usize({i} - c.num_objs()) }}"
+                            ),
+                        },
                         Expr::SProj(n, off, y) => {
                             let read = match ty {
                                 IrType::UInt8 => "u8",
@@ -661,10 +775,15 @@ impl<'a> Lams<'a> {
                                 IrType::Float32 => "f32",
                                 _ => return Err(format!("{name}: sproj of a {ty:?}")),
                             };
-                            format!(
-                                "x_{y}.ctor().expect(\"a constructor\").{read}({})",
-                                8 * (n - sizes[y]) + off
-                            )
+                            match sizes.get(y) {
+                                Some(s) => format!(
+                                    "x_{y}.ctor().expect(\"a constructor\").{read}({})",
+                                    8 * (n - s) + off
+                                ),
+                                None => format!(
+                                    "{{ let c = x_{y}.ctor().expect(\"a constructor\"); c.{read}(8 * ({n} - c.num_objs()) + {off}) }}"
+                                ),
+                            }
                         }
                         // A closure applied (`lean_apply_n`), its arguments owned.
                         Expr::Ap(f, args) => {
@@ -687,15 +806,7 @@ impl<'a> Lams<'a> {
                     };
                     held.insert(*x, h);
                     tys.insert(*x, ty.clone());
-                    let m = if body
-                        .instrs
-                        .iter()
-                        .any(|i| matches!(i, Instr::SSet(y, ..) if y == x))
-                    {
-                        "mut "
-                    } else {
-                        ""
-                    };
+                    let m = if updates(body, *x) { "mut " } else { "" };
                     lines.push(format!("let {m}x_{x}: {t} = {v};"));
                 }
                 Instr::SSet(x, n, off, y, ty) => {
@@ -716,15 +827,106 @@ impl<'a> Lams<'a> {
                         "x_{x}.make_mut().expect(\"a new constructor\").{set}({at}, x_{y});"
                     ));
                 }
+                // `set x[i] := y` and `setTag x t` (the reset/reuse expansion's update of an
+                // exclusive object; `make_mut` copies a shared one).
+                Instr::Set(x, i, a) if held.get(x) == Some(&Held::Owned) => {
+                    lines.push(format!(
+                        "x_{x}.make_mut().expect(\"a constructor\").set({i}, {});",
+                        arg(a, &held)?
+                    ));
+                }
+                Instr::SetTag(x, t) if held.get(x) == Some(&Held::Owned) => {
+                    // The constructor the cell is reused for: the one of tag `t` the expansion
+                    // allocates when the cell is shared (its layout, which `set_tag` checks
+                    // against the cell's).
+                    let shapes: Vec<&(usize, usize)> = self
+                        .shapes
+                        .get(t)
+                        .map(|s| s.iter().collect())
+                        .unwrap_or_default();
+                    let [(objs, scalars)] = shapes[..] else {
+                        return Err(format!("{name}: setTag {t} of no single constructor shape"));
+                    };
+                    lines.push(format!(
+                        "x_{x}.make_mut().expect(\"a constructor\").set_tag({t}, {objs}, {scalars});"
+                    ));
+                }
+                Instr::Set(x, ..) | Instr::SetTag(x, _) => {
+                    return Err(format!("{name}: an update of x_{x}, not owned here"));
+                }
+                // `del x`: the object freed without its fields (they moved); Rust's drop.
+                Instr::Del(_) => {}
+                // `jdecl j ps := b`: a closure over the body's locals (read by reference),
+                // applied by `jmp j`.
+                Instr::Jdecl(j, ps, jb) => {
+                    let mut h: HashMap<u32, Held> = held
+                        .iter()
+                        .map(|(k, v)| {
+                            (
+                                *k,
+                                if *v == Held::Owned {
+                                    Held::Captured
+                                } else {
+                                    *v
+                                },
+                            )
+                        })
+                        .collect();
+                    let mut t = tys.clone();
+                    let mut sig = Vec::new();
+                    for p in ps {
+                        let rt = rust_ty(&p.ty)
+                            .ok_or_else(|| format!("{name}: a {:?} join point parameter", p.ty))?;
+                        h.insert(
+                            p.x,
+                            if is_obj(&p.ty) {
+                                Held::Owned
+                            } else {
+                                Held::Scalar
+                            },
+                        );
+                        t.insert(p.x, p.ty.clone());
+                        sig.push((p.x, rt));
+                    }
+                    let (ls, r) = self.body(name, jb, h, t, sizes.clone())?;
+                    let sig: Vec<String> = sig
+                        .into_iter()
+                        .map(|(x, rt)| {
+                            let v = format!("x_{x}");
+                            let m = if updates(jb, x) { "mut " } else { "" };
+                            if uses(&ls, &r, &v, usize::MAX) {
+                                format!("{m}{v}: {rt}")
+                            } else {
+                                format!("_{v}: {rt}")
+                            }
+                        })
+                        .collect();
+                    lines.push(format!(
+                        "let jp_{j} = |{}| {{ {} {r} }};",
+                        sig.join(", "),
+                        ls.join(" ")
+                    ));
+                    self.jps
+                        .insert(*j, ps.iter().map(|p| p.ty.clone()).collect());
+                }
+                // `uset x[i] := y`: `usize` field `i - size` of a constructor built here.
+                Instr::USet(x, i, y) => {
+                    let objs = *ctor_objs
+                        .get(x)
+                        .ok_or_else(|| format!("{name}: uset on a value not built here"))?;
+                    lines.push(format!(
+                        "x_{x}.make_mut().expect(\"a new constructor\").set_usize({}, x_{y});",
+                        i - objs
+                    ));
+                }
                 // Reference counts are Rust's: every use above clones.
                 Instr::Inc { .. } | Instr::Dec { .. } => {}
-                i => return Err(format!("{name}: {i:?}")),
             }
         }
         let ret = match &body.term {
             Terminal::Ret(Arg::Var(x)) => match held.get(x) {
                 Some(Held::Owned) | Some(Held::Scalar) => format!("x_{x}"),
-                Some(Held::Borrowed) => format!("x_{x}.clone()"),
+                Some(Held::Borrowed | Held::Captured) => format!("x_{x}.clone()"),
                 None => return Err(format!("{name}: returns x_{x}, not in scope")),
             },
             Terminal::Ret(Arg::Erased) => "lean_obj::Obj::boxed(0)".into(),
@@ -794,7 +996,27 @@ impl<'a> Lams<'a> {
                 format!("match {tag} {{ {} }}", arms.join(" "))
             }
             Terminal::Unreachable => "unreachable!(\"unreachable code\")".to_string(),
-            t => return Err(format!("{name}: ends in {t:?}")),
+            // A jump to a join point declared above: its closure applied, an object argument a
+            // new reference, a scalar one by value.
+            Terminal::Jmp(j, args) => {
+                let ps = self
+                    .jps
+                    .get(j)
+                    .cloned()
+                    .ok_or_else(|| format!("{name}: a jump to an undeclared join point"))?;
+                let mut vs = Vec::new();
+                for (p, a) in ps.iter().zip(args) {
+                    vs.push(match (a, is_obj(p)) {
+                        (Arg::Erased, _) => "lean_obj::Obj::boxed(0)".to_string(),
+                        (Arg::Var(y), true) => obj(*y, &held)?,
+                        (Arg::Var(y), false) if held.get(y) == Some(&Held::Scalar) => {
+                            format!("x_{y}")
+                        }
+                        (Arg::Var(y), false) => return Err(format!("{name}: jump argument x_{y}")),
+                    });
+                }
+                format!("jp_{j}({})", vs.join(", "))
+            }
         };
         // A local nothing reads (`#[]`'s capacity) is `_x_N`.
         let lines = lines
@@ -804,7 +1026,7 @@ impl<'a> Lams<'a> {
                 let decl = l
                     .strip_prefix("let ")
                     .map(|r| r.strip_prefix("mut ").unwrap_or(r));
-                match decl.and_then(|r| r.split(':').next()) {
+                match decl.and_then(|r| r.split([':', ' ']).next()) {
                     Some(v) if !uses(&lines, &ret, v, i) => l.replacen(v, &format!("_{v}"), 1),
                     _ => l.clone(),
                 }
@@ -1228,6 +1450,76 @@ mod tests {
                 "    fn call_l_lean_g(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = \"l_Lean_g\";\n"
             )
         );
+    }
+
+    /// The reset/reuse expansion is its IR: `isShared` tests the object, a join point is a
+    /// closure applied by `jmp`, and the exclusive branch updates the object in place (`set`,
+    /// `setTag` through `make_mut`, a copy when shared) while the other builds anew.
+    #[test]
+    fn join_points_and_the_reuse_expansion() {
+        let lookup = |_: &Name| None;
+        let constant = |_: &Name| false;
+        let mut lams = Lams::new(&lookup, &constant);
+        let d = fdecl(
+            "Lean.instInhabitedT.default._lam_0",
+            vec![p(1, false, IrType::Object), p(2, false, IrType::Object)],
+            vec![
+                Instr::Vdecl(3, IrType::UInt8, Expr::IsShared(1)),
+                Instr::Jdecl(
+                    1,
+                    vec![p(4, false, IrType::Object)],
+                    FnBody {
+                        instrs: vec![],
+                        term: Terminal::Ret(Arg::Var(4)),
+                    },
+                ),
+            ],
+            Terminal::Case {
+                tid: Name::from_dotted("obj"),
+                x: 3,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(
+                        ctor("Bool.false", 0, 0, 0),
+                        FnBody {
+                            instrs: vec![Instr::SetTag(1, 1), Instr::Set(1, 0, Arg::Var(2))],
+                            term: Terminal::Jmp(1, vec![Arg::Var(1)]),
+                        },
+                    ),
+                    Alt::Default(FnBody {
+                        instrs: vec![Instr::Vdecl(
+                            5,
+                            IrType::Object,
+                            Expr::Ctor(ctor("Except.ok", 1, 1, 0), vec![Arg::Var(2)]),
+                        )],
+                        term: Terminal::Jmp(1, vec![Arg::Var(5)]),
+                    }),
+                ],
+            },
+        );
+        let src = lams.lambda_fn(&d, "lam_0", false).expect("translated");
+        assert!(
+            src.contains("pub fn lam_0(mut x_1: lean_obj::Obj, x_2: lean_obj::Obj)"),
+            "{src}"
+        );
+        assert!(
+            src.contains("let x_3: u8 = u8::from(!x_1.is_exclusive());"),
+            "{src}"
+        );
+        assert!(
+            src.contains("let jp_1 = |x_4: lean_obj::Obj| {  x_4 };"),
+            "{src}"
+        );
+        assert!(
+            src.contains("x_1.make_mut().expect(\"a constructor\").set_tag(1, 1, 0);"),
+            "{src}"
+        );
+        assert!(
+            src.contains("x_1.make_mut().expect(\"a constructor\").set(0, x_2.clone());"),
+            "{src}"
+        );
+        assert!(src.contains("jp_1(x_1.clone())"), "{src}");
+        assert!(src.contains("jp_1(x_5.clone())"), "{src}");
     }
 
     /// spec 002 FR17: a body calling a function with no IR, or reading a closed term with none, is

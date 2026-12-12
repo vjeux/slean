@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 239dded28543de3a
+//! ports.txt fingerprint: 8927060099ac0ac3
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7245,14 +7245,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_instInhabitedPersistentArray_default(O) -> O; // Lean.instInhabitedPersistentArray.default def (Erased) : Object
-        l_Lean_instInhabitedPersistentArray_default___redArg() -> O; // Lean.instInhabitedPersistentArray.default._redArg def (Void) : Object
-        l_Lean_instInhabitedPersistentArray_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArray.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_PersistentArray_initShift "Lean.PersistentArray.initShift" usize, constant l_Lean_PersistentArray_branching "Lean.PersistentArray.branching" usize, constant l_Lean_PersistentArray_tooBig "Lean.PersistentArray.tooBig"] meta [];
+    port "Lean.instInhabitedPersistentArray" = crate::derived::lean_inst_inhabited_persistent_array {
+        fn l_Lean_instInhabitedPersistentArray(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedPersistentArray___redArg(void) boxed l_Lean_instInhabitedPersistentArray___redArg___boxed;
+    }
+    port "Lean.instInhabitedPersistentArray.default" = crate::derived::lean_inst_inhabited_persistent_array_default {
+        fn l_Lean_instInhabitedPersistentArray_default(x0: _ O) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedPersistentArray_default___redArg(void) boxed l_Lean_instInhabitedPersistentArray_default___redArg___boxed;
+    }
     port "Lean.instInhabitedPersistentArrayNode" = crate::derived::lean_inst_inhabited_persistent_array_node {
         fn l_Lean_instInhabitedPersistentArrayNode(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>;
         red_arg l_Lean_instInhabitedPersistentArrayNode___redArg(void) boxed l_Lean_instInhabitedPersistentArrayNode___redArg___boxed;
@@ -12688,33 +12693,8 @@ lean_obj::export! {
     forward [
         l_Lean_Elab_PostprocessTraces_evalPostprocessorTopLevel(O, O, O) -> O; // Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_PostprocessTraces_evalPostprocessorTopLevel___boxed(O, O, O, O) -> O; // Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel (boxed)
-        l_Lean_Elab_PostprocessTraces_postprocessMessage(O, O, O, O) -> O; // Lean.Elab.PostprocessTraces.postprocessMessage def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_PostprocessTraces_postprocessMessage___boxed(O, O, O, O, O) -> O; // Lean.Elab.PostprocessTraces.postprocessMessage (boxed)
         l_Lean_Elab_PostprocessTraces_runAndCollectMessages(O, O, O) -> O; // Lean.Elab.PostprocessTraces.runAndCollectMessages def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_PostprocessTraces_runAndCollectMessages___boxed(O, O, O, O) -> O; // Lean.Elab.PostprocessTraces.runAndCollectMessages (boxed)
-        l_Lean_Elab_PostprocessTraces_traceContainer_x3f(O) -> O; // Lean.Elab.PostprocessTraces.traceContainer? def (Object) : TObject
-        l_Lean_PostprocessTraces_TraceTree_children(O) -> O; // Lean.PostprocessTraces.TraceTree.children def (@& Object) : Object
-        l_Lean_PostprocessTraces_TraceTree_children___boxed(O) -> O; // Lean.PostprocessTraces.TraceTree.children (boxed)
-        l_Lean_PostprocessTraces_TraceTree_cls_x3f(O) -> O; // Lean.PostprocessTraces.TraceTree.cls? def (@& Object) : TObject
-        l_Lean_PostprocessTraces_TraceTree_cls_x3f___boxed(O) -> O; // Lean.PostprocessTraces.TraceTree.cls? (boxed)
-        l_Lean_PostprocessTraces_TraceTree_collectSubtrees(O, O, O, O, O) -> O; // Lean.PostprocessTraces.TraceTree.collectSubtrees def (Object, Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_TraceTree_collectSubtrees___boxed(O, O, O, O, O, O) -> O; // Lean.PostprocessTraces.TraceTree.collectSubtrees (boxed)
-        l_Lean_PostprocessTraces_TraceTree_data_x3f(O) -> O; // Lean.PostprocessTraces.TraceTree.data? def (@& Object) : TObject
-        l_Lean_PostprocessTraces_TraceTree_data_x3f___boxed(O) -> O; // Lean.PostprocessTraces.TraceTree.data? (boxed)
-        l_Lean_PostprocessTraces_TraceTree_elapsed(O) -> f64; // Lean.PostprocessTraces.TraceTree.elapsed def (@& Object) : Float
-        l_Lean_PostprocessTraces_TraceTree_elapsed___boxed(O) -> O; // Lean.PostprocessTraces.TraceTree.elapsed (boxed)
-        l_Lean_PostprocessTraces_TraceTree_filterSubtrees(O, O, O, O) -> O; // Lean.PostprocessTraces.TraceTree.filterSubtrees def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_TraceTree_filterSubtrees___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.TraceTree.filterSubtrees (boxed)
-        l_Lean_PostprocessTraces_TraceTree_headText(O) -> O; // Lean.PostprocessTraces.TraceTree.headText def (Object, Void) : Object
-        l_Lean_PostprocessTraces_TraceTree_headText___boxed(O, O) -> O; // Lean.PostprocessTraces.TraceTree.headText (boxed)
-        l_Lean_PostprocessTraces_TraceTree_modifyData(O, O) -> O; // Lean.PostprocessTraces.TraceTree.modifyData def (Object, Object) : Object
-        l_Lean_PostprocessTraces_TraceTree_ofMessageData(O) -> O; // Lean.PostprocessTraces.TraceTree.ofMessageData def (Object) : Object
-        l_Lean_PostprocessTraces_TraceTree_result_x3f(O) -> O; // Lean.PostprocessTraces.TraceTree.result? def (@& Object) : TObject
-        l_Lean_PostprocessTraces_TraceTree_result_x3f___boxed(O) -> O; // Lean.PostprocessTraces.TraceTree.result? (boxed)
-        l_Lean_PostprocessTraces_TraceTree_selfElapsed(O) -> f64; // Lean.PostprocessTraces.TraceTree.selfElapsed def (@& Object) : Float
-        l_Lean_PostprocessTraces_TraceTree_selfElapsed___boxed(O) -> O; // Lean.PostprocessTraces.TraceTree.selfElapsed (boxed)
-        l_Lean_PostprocessTraces_TraceTree_toMessageData(O) -> O; // Lean.PostprocessTraces.TraceTree.toMessageData def (Object) : Object
-        l_Lean_PostprocessTraces_TraceTree_withChildren(O, O) -> O; // Lean.PostprocessTraces.TraceTree.withChildren def (Object, Object) : Object
     ];
     aliases [];
     globals [];
@@ -12732,6 +12712,61 @@ lean_obj::export! {
     port "Lean.PostprocessTraces.TraceTree.leaf.elim" = crate::derived::lean_postprocess_traces_trace_tree_leaf_elim {
         fn l_Lean_PostprocessTraces_TraceTree_leaf_elim(x0: _ O, x1: lean_types::lean::postprocess_traces::basic::TraceTree, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_PostprocessTraces_TraceTree_leaf_elim___redArg(x1, x3);
+    }
+    port "Lean.PostprocessTraces.TraceTree.data?" = crate::postprocess_traces::data_q {
+        fn l_Lean_PostprocessTraces_TraceTree_data_x3f(x0: &lean_types::lean::postprocess_traces::basic::TraceTree) -> lean_types::Option<lean_types::lean::message::TraceData>;
+        boxed l_Lean_PostprocessTraces_TraceTree_data_x3f___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.children" = crate::postprocess_traces::children {
+        fn l_Lean_PostprocessTraces_TraceTree_children(x0: &lean_types::lean::postprocess_traces::basic::TraceTree) -> lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>;
+        boxed l_Lean_PostprocessTraces_TraceTree_children___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.withChildren" = crate::postprocess_traces::with_children {
+        fn l_Lean_PostprocessTraces_TraceTree_withChildren(x0: lean_types::lean::postprocess_traces::basic::TraceTree, x1: lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>) -> lean_types::lean::postprocess_traces::basic::TraceTree;
+    }
+    port "Lean.PostprocessTraces.TraceTree.modifyData" = crate::postprocess_traces::modify_data {
+        fn l_Lean_PostprocessTraces_TraceTree_modifyData(x0: lean_types::lean::postprocess_traces::basic::TraceTree, x1: lean_obj::Obj) -> lean_types::lean::postprocess_traces::basic::TraceTree;
+    }
+    port "Lean.PostprocessTraces.TraceTree.elapsed" = crate::postprocess_traces::elapsed {
+        fn l_Lean_PostprocessTraces_TraceTree_elapsed(x0: &lean_types::lean::postprocess_traces::basic::TraceTree) -> f64;
+        boxed l_Lean_PostprocessTraces_TraceTree_elapsed___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.selfElapsed" = crate::postprocess_traces::self_elapsed {
+        fn l_Lean_PostprocessTraces_TraceTree_selfElapsed(x0: &lean_types::lean::postprocess_traces::basic::TraceTree) -> f64;
+        boxed l_Lean_PostprocessTraces_TraceTree_selfElapsed___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.ofMessageData" = crate::postprocess_traces::of_message_data {
+        fn l_Lean_PostprocessTraces_TraceTree_ofMessageData(x0: lean_types::lean::message::MessageData) -> lean_types::lean::postprocess_traces::basic::TraceTree;
+    }
+    port "Lean.PostprocessTraces.TraceTree.toMessageData" = crate::postprocess_traces::to_message_data {
+        fn l_Lean_PostprocessTraces_TraceTree_toMessageData(x0: lean_types::lean::postprocess_traces::basic::TraceTree) -> lean_types::lean::message::MessageData;
+    }
+    port "Lean.PostprocessTraces.TraceTree.collectSubtrees" = crate::postprocess_traces::collect_subtrees {
+        fn l_Lean_PostprocessTraces_TraceTree_collectSubtrees(x0: lean_obj::Obj, x1: lean_types::lean::postprocess_traces::basic::TraceTree, x2: lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_TraceTree_collectSubtrees___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.filterSubtrees" = crate::postprocess_traces::filter_subtrees {
+        fn l_Lean_PostprocessTraces_TraceTree_filterSubtrees(x0: lean_obj::Obj, x1: lean_types::lean::postprocess_traces::basic::TraceTree, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Option<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_TraceTree_filterSubtrees___boxed;
+    }
+    port "Lean.Elab.PostprocessTraces.traceContainer?" = crate::postprocess_traces::trace_container_q {
+        fn l_Lean_Elab_PostprocessTraces_traceContainer_x3f(x0: lean_types::lean::message::MessageData) -> lean_types::Option<lean_types::Prod<lean_obj::Obj, lean_obj::LArray<lean_types::lean::message::MessageData>>>;
+    }
+    port "Lean.Elab.PostprocessTraces.postprocessMessage" = crate::postprocess_traces::postprocess_message {
+        fn l_Lean_Elab_PostprocessTraces_postprocessMessage(x0: lean_obj::Obj, x1: lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Option<lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Elab_PostprocessTraces_postprocessMessage___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.cls?" = crate::postprocess_traces::cls_q {
+        fn l_Lean_PostprocessTraces_TraceTree_cls_x3f(x0: &lean_types::lean::postprocess_traces::basic::TraceTree) -> lean_types::Option<lean_types::init::prelude::Name>;
+        boxed l_Lean_PostprocessTraces_TraceTree_cls_x3f___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.result?" = crate::postprocess_traces::result_q_obj {
+        fn l_Lean_PostprocessTraces_TraceTree_result_x3f(x0: &lean_types::lean::postprocess_traces::basic::TraceTree) -> lean_types::Option<lean_types::Boxed<lean_types::lean::message::TraceResult>>;
+        boxed l_Lean_PostprocessTraces_TraceTree_result_x3f___boxed;
+    }
+    port "Lean.PostprocessTraces.TraceTree.headText" = crate::postprocess_traces::head_text {
+        fn l_Lean_PostprocessTraces_TraceTree_headText(x0: lean_types::lean::postprocess_traces::basic::TraceTree, x1: void) -> lean_obj::LString;
+        boxed l_Lean_PostprocessTraces_TraceTree_headText___boxed;
     }
     global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
     global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
@@ -12765,57 +12800,73 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_PostprocessTraces_Basic, runtime_initialize_Lean_CoreM] meta [];
     forward [
-        l_Lean_PostprocessTraces_containsString(O, O, O, O) -> O; // Lean.PostprocessTraces.containsString def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_containsString___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.containsString (boxed)
-        l_Lean_PostprocessTraces_containsString___redArg(O, O) -> O; // Lean.PostprocessTraces.containsString._redArg def (Object, Object, Void) : Object
-        l_Lean_PostprocessTraces_containsString___redArg___boxed(O, O, O) -> O; // Lean.PostprocessTraces.containsString._redArg (boxed)
-        l_Lean_PostprocessTraces_countNodes(O, O, O) -> O; // Lean.PostprocessTraces.countNodes def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_countNodes___boxed(O, O, O, O) -> O; // Lean.PostprocessTraces.countNodes (boxed)
-        l_Lean_PostprocessTraces_countNodes___redArg(O) -> O; // Lean.PostprocessTraces.countNodes._redArg def (Object, Void) : Object
-        l_Lean_PostprocessTraces_countNodes___redArg___boxed(O, O) -> O; // Lean.PostprocessTraces.countNodes._redArg (boxed)
-        l_Lean_PostprocessTraces_errored(O, O, O) -> O; // Lean.PostprocessTraces.errored def (@& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_errored___boxed(O, O, O, O) -> O; // Lean.PostprocessTraces.errored (boxed)
-        l_Lean_PostprocessTraces_errored___redArg(O) -> O; // Lean.PostprocessTraces.errored._redArg def (@& Object, Void) : Object
-        l_Lean_PostprocessTraces_errored___redArg___boxed(O, O) -> O; // Lean.PostprocessTraces.errored._redArg (boxed)
-        l_Lean_PostprocessTraces_exposeSubtrees(O, O, O, O) -> O; // Lean.PostprocessTraces.exposeSubtrees def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_exposeSubtrees___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.exposeSubtrees (boxed)
-        l_Lean_PostprocessTraces_failed(O, O, O) -> O; // Lean.PostprocessTraces.failed def (@& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_failed___boxed(O, O, O, O) -> O; // Lean.PostprocessTraces.failed (boxed)
-        l_Lean_PostprocessTraces_failed___redArg(O) -> O; // Lean.PostprocessTraces.failed._redArg def (@& Object, Void) : Object
-        l_Lean_PostprocessTraces_failed___redArg___boxed(O, O) -> O; // Lean.PostprocessTraces.failed._redArg (boxed)
-        l_Lean_PostprocessTraces_filterSubtrees(O, O, O, O) -> O; // Lean.PostprocessTraces.filterSubtrees def (Object, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_filterSubtrees___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.filterSubtrees (boxed)
-        l_Lean_PostprocessTraces_hoist(O, O, O, O) -> O; // Lean.PostprocessTraces.hoist def (Object, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_hoist___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.hoist (boxed)
-        l_Lean_PostprocessTraces_minSelfTimeMs(f64, O, O, O) -> O; // Lean.PostprocessTraces.minSelfTimeMs def (Float, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_minSelfTimeMs___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.minSelfTimeMs (boxed)
-        l_Lean_PostprocessTraces_minSelfTimeMs___redArg(f64, O) -> O; // Lean.PostprocessTraces.minSelfTimeMs._redArg def (Float, @& Object, Void) : Object
-        l_Lean_PostprocessTraces_minSelfTimeMs___redArg___boxed(O, O, O) -> O; // Lean.PostprocessTraces.minSelfTimeMs._redArg (boxed)
-        l_Lean_PostprocessTraces_minTimeMs(f64, O, O, O) -> O; // Lean.PostprocessTraces.minTimeMs def (Float, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_minTimeMs___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.minTimeMs (boxed)
-        l_Lean_PostprocessTraces_minTimeMs___redArg(f64, O) -> O; // Lean.PostprocessTraces.minTimeMs._redArg def (Float, @& Object, Void) : Object
-        l_Lean_PostprocessTraces_minTimeMs___redArg___boxed(O, O, O) -> O; // Lean.PostprocessTraces.minTimeMs._redArg (boxed)
-        l_Lean_PostprocessTraces_ofClass(O, O, O, O) -> O; // Lean.PostprocessTraces.ofClass def (TObject, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_ofClass___boxed(O, O, O, O, O) -> O; // Lean.PostprocessTraces.ofClass (boxed)
-        l_Lean_PostprocessTraces_ofClass___redArg(O, O) -> O; // Lean.PostprocessTraces.ofClass._redArg def (TObject, @& Object, Void) : Object
-        l_Lean_PostprocessTraces_ofClass___redArg___boxed(O, O, O) -> O; // Lean.PostprocessTraces.ofClass._redArg (boxed)
-        l_Lean_PostprocessTraces_selfTime(O, O, O) -> O; // Lean.PostprocessTraces.selfTime def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_selfTime___boxed(O, O, O, O) -> O; // Lean.PostprocessTraces.selfTime (boxed)
-        l_Lean_PostprocessTraces_selfTime___redArg(O) -> O; // Lean.PostprocessTraces.selfTime._redArg def (Object, Void) : Object
-        l_Lean_PostprocessTraces_selfTime___redArg___boxed(O, O) -> O; // Lean.PostprocessTraces.selfTime._redArg (boxed)
-        l_Lean_PostprocessTraces_succeeded(O, O, O) -> O; // Lean.PostprocessTraces.succeeded def (@& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_succeeded___boxed(O, O, O, O) -> O; // Lean.PostprocessTraces.succeeded (boxed)
-        l_Lean_PostprocessTraces_succeeded___redArg(O) -> O; // Lean.PostprocessTraces.succeeded._redArg def (@& Object, Void) : Object
-        l_Lean_PostprocessTraces_succeeded___redArg___boxed(O, O) -> O; // Lean.PostprocessTraces.succeeded._redArg (boxed)
-        l_Lean_PostprocessTraces_unsuccessful(O, O, O) -> O; // Lean.PostprocessTraces.unsuccessful def (@& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_PostprocessTraces_unsuccessful___boxed(O, O, O, O) -> O; // Lean.PostprocessTraces.unsuccessful (boxed)
-        l_Lean_PostprocessTraces_unsuccessful___redArg(O) -> O; // Lean.PostprocessTraces.unsuccessful._redArg def (@& Object, Void) : Object
-        l_Lean_PostprocessTraces_unsuccessful___redArg___boxed(O, O) -> O; // Lean.PostprocessTraces.unsuccessful._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.PostprocessTraces.ofClass" = crate::postprocess_traces::of_class {
+        fn l_Lean_PostprocessTraces_ofClass(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::postprocess_traces::basic::TraceTree, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_ofClass___boxed;
+        red_arg l_Lean_PostprocessTraces_ofClass___redArg(x0, x1 borrowed, void) boxed l_Lean_PostprocessTraces_ofClass___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.containsString" = crate::postprocess_traces::contains_string {
+        fn l_Lean_PostprocessTraces_containsString(x0: lean_obj::LString, x1: lean_types::lean::postprocess_traces::basic::TraceTree, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_containsString___boxed;
+        red_arg l_Lean_PostprocessTraces_containsString___redArg(x0, x1, void) boxed l_Lean_PostprocessTraces_containsString___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.succeeded" = crate::postprocess_traces::succeeded {
+        fn l_Lean_PostprocessTraces_succeeded(x0: &lean_types::lean::postprocess_traces::basic::TraceTree, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_succeeded___boxed;
+        red_arg l_Lean_PostprocessTraces_succeeded___redArg(x0 borrowed, void) boxed l_Lean_PostprocessTraces_succeeded___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.failed" = crate::postprocess_traces::failed {
+        fn l_Lean_PostprocessTraces_failed(x0: &lean_types::lean::postprocess_traces::basic::TraceTree, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_failed___boxed;
+        red_arg l_Lean_PostprocessTraces_failed___redArg(x0 borrowed, void) boxed l_Lean_PostprocessTraces_failed___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.errored" = crate::postprocess_traces::errored {
+        fn l_Lean_PostprocessTraces_errored(x0: &lean_types::lean::postprocess_traces::basic::TraceTree, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_errored___boxed;
+        red_arg l_Lean_PostprocessTraces_errored___redArg(x0 borrowed, void) boxed l_Lean_PostprocessTraces_errored___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.unsuccessful" = crate::postprocess_traces::unsuccessful {
+        fn l_Lean_PostprocessTraces_unsuccessful(x0: &lean_types::lean::postprocess_traces::basic::TraceTree, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_unsuccessful___boxed;
+        red_arg l_Lean_PostprocessTraces_unsuccessful___redArg(x0 borrowed, void) boxed l_Lean_PostprocessTraces_unsuccessful___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.minTimeMs" = crate::postprocess_traces::min_time_ms {
+        fn l_Lean_PostprocessTraces_minTimeMs(x0: f64, x1: &lean_types::lean::postprocess_traces::basic::TraceTree, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_minTimeMs___boxed;
+        red_arg l_Lean_PostprocessTraces_minTimeMs___redArg(x0, x1 borrowed, void) boxed l_Lean_PostprocessTraces_minTimeMs___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.minSelfTimeMs" = crate::postprocess_traces::min_self_time_ms {
+        fn l_Lean_PostprocessTraces_minSelfTimeMs(x0: f64, x1: &lean_types::lean::postprocess_traces::basic::TraceTree, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_minSelfTimeMs___boxed;
+        red_arg l_Lean_PostprocessTraces_minSelfTimeMs___redArg(x0, x1 borrowed, void) boxed l_Lean_PostprocessTraces_minSelfTimeMs___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.filterSubtrees" = crate::postprocess_traces::filter_roots {
+        fn l_Lean_PostprocessTraces_filterSubtrees(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_filterSubtrees___boxed;
+    }
+    port "Lean.PostprocessTraces.hoist" = crate::postprocess_traces::hoist {
+        fn l_Lean_PostprocessTraces_hoist(x0: lean_obj::Obj, x1: &lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_hoist___boxed;
+    }
+    port "Lean.PostprocessTraces.exposeSubtrees" = crate::postprocess_traces::expose_subtrees {
+        fn l_Lean_PostprocessTraces_exposeSubtrees(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_exposeSubtrees___boxed;
+    }
+    port "Lean.PostprocessTraces.countNodes" = crate::postprocess_traces::count_nodes {
+        fn l_Lean_PostprocessTraces_countNodes(x0: lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_countNodes___boxed;
+        red_arg l_Lean_PostprocessTraces_countNodes___redArg(x0, void) boxed l_Lean_PostprocessTraces_countNodes___redArg___boxed;
+    }
+    port "Lean.PostprocessTraces.selfTime" = crate::postprocess_traces::self_time {
+        fn l_Lean_PostprocessTraces_selfTime(x0: lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree>, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::LArray<lean_types::lean::postprocess_traces::basic::TraceTree> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_PostprocessTraces_selfTime___boxed;
+        red_arg l_Lean_PostprocessTraces_selfTime___redArg(x0, void) boxed l_Lean_PostprocessTraces_selfTime___redArg___boxed;
+    }
 }
 
 lean_obj::export! {

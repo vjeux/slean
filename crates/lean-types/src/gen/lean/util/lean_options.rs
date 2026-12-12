@@ -234,7 +234,7 @@ pub mod kinds {
     #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::util::lean_options::LeanOptions as crate::lean::util::lean_options::LeanOptionsApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
     #[lean(name = "Lean.LeanOptions", rust = crate::lean::util::lean_options::LeanOptions, structure)]
-    #[lean(field = "values", get = values, ty = lean_obj::Obj)]
+    #[lean(field = "values", get = values, ty = lean_obj::Obj, cast = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::util::lean_options::LeanOptionValue>)]
     #[lean(reprfield = "values", get = values, cast = crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, crate::lean::util::lean_options::LeanOptionValue>)]
     pub struct LeanOptions;
 }

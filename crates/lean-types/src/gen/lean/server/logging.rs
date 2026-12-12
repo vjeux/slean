@@ -435,5 +435,12 @@ pub mod kinds {
     #[lean(ctor = "rpcRequest", variant = RpcRequest, mk = <crate::lean::server::logging::MessageMethod as crate::lean::server::logging::MessageMethodApi>::rpc_request(method), fields(method: lean_obj::LString = "method"))]
     #[lean(ctor = "notification", variant = Notification, mk = <crate::lean::server::logging::MessageMethod as crate::lean::server::logging::MessageMethodApi>::notification(method), fields(method: lean_obj::LString = "method"))]
     pub struct MessageMethod;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "_private.Lean.Server.Logging.0.Lean.Server.Logging.LogEntry", rust = crate::lean::server::logging::LogEntry, structure)]
+    #[lean(field = "time", get = time, ty = crate::lean_std::time::date_time::DateTime)]
+    #[lean(field = "direction", get = direction, ty = crate::lean::data::json_rpc::MessageDirection)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::data::json_rpc::MessageKind)]
+    #[lean(field = "msg", get = msg, ty = crate::lean::data::json_rpc::Message)]
+    #[lean(mk = <crate::lean::server::logging::LogEntry as crate::lean::server::logging::LogEntryApi>::mk(time, direction, kind, msg))]
     pub struct LogEntry;
 }

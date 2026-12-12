@@ -812,3 +812,12 @@ pub fn univ_out_params_add(
     });
     Ok(Obj::boxed(0))
 }
+
+/// `List.elem n l` in `univ_out_params`' initializer (Lean/Class.lean; its `Name`
+/// specialization, `Name.beq`): whether `l` contains `n`.
+pub fn list_elem_name(n: &Obj, l: &Obj) -> u8 {
+    use lean_types::ListApi as _;
+    let n = Name::cast_ref(n);
+    let l = <lean_types::List<Name> as lean_obj::Value>::cast_ref(l);
+    u8::from(l.iter().any(|m| lean_types::derive::BEq::beq(m, n)))
+}
