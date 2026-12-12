@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a5f2ddf1a31d7316
+//! ports.txt fingerprint: 68e6d864f95f27d6
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10222,18 +10222,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_DeclModifiers, runtime_initialize_Lean_Elab_ErrorUtils, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Elab_Term_hintAutoImplicitFailure(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_hintAutoImplicitFailure___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure (boxed)
-        l_Lean_Elab_Term_hintAutoImplicitFailure___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure._redArg def (@& Object, Object, @& Object, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Term_hintAutoImplicitFailure___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure._redArg (boxed)
-        l_Lean_getStoredSuggestions(O, O, O, O) -> O; // Lean.getStoredSuggestions def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getStoredSuggestions___redArg(O, O, O) -> O; // Lean.getStoredSuggestions._redArg def (Object, Object, TObject) : TObject
-        l_Lean_getSuggestions(O, O, O, O) -> O; // Lean.getSuggestions def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getSuggestions___redArg(O, O, O) -> O; // Lean.getSuggestions._redArg def (Object, Object, TObject) : TObject
-        l_Lean_throwUnknownNameWithSuggestions(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions def (Erased, TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_throwUnknownNameWithSuggestions___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions (boxed)
-        l_Lean_throwUnknownNameWithSuggestions___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions._redArg def (TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_throwUnknownNameWithSuggestions___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions._redArg (boxed)
     ];
     aliases [];
     globals [l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl];
@@ -10284,6 +10272,35 @@ lean_obj::export! {
     port "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_2._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2" = crate::identifier_suggestion::add {
         fn l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__2_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: u8, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__2_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.throwUnknownNameWithSuggestions" = crate::identifier_suggestion::throw_unknown_name_with_suggestions_entry {
+        fn l_Lean_throwUnknownNameWithSuggestions(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_obj::LString, x3: lean_types::init::prelude::Name, x4: lean_types::Option<lean_types::init::prelude::Syntax>, x5: lean_types::lean::message::MessageData, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_throwUnknownNameWithSuggestions___boxed;
+    }
+    port "Lean.throwUnknownNameWithSuggestions._redArg" = crate::identifier_suggestion::throw_unknown_name_with_suggestions {
+        fn l_Lean_throwUnknownNameWithSuggestions___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
+        boxed l_Lean_throwUnknownNameWithSuggestions___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.throwUnknownNameWithSuggestions.spec_2._lam_0" = crate::identifier_suggestion::change_to {
+        fn l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_throwUnknownNameWithSuggestions_spec__2___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_throwUnknownNameWithSuggestions_spec__2___lam__0___boxed;
+    }
+    port "Lean.Elab.Term.hintAutoImplicitFailure" = crate::identifier_suggestion::hint_auto_implicit_failure {
+        fn l_Lean_Elab_Term_hintAutoImplicitFailure(x0: &lean_types::lean::expr::Expr, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::TermM<'_>;
+        boxed l_Lean_Elab_Term_hintAutoImplicitFailure___boxed;
+        red_arg l_Lean_Elab_Term_hintAutoImplicitFailure___redArg(x0 borrowed, x1, x2 borrowed, x4 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_Term_hintAutoImplicitFailure___redArg___boxed;
+    }
+    port "Lean.getSuggestions" = crate::identifier_suggestion::get_suggestions_m {
+        fn l_Lean_getSuggestions(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lean.getSuggestions._redArg" = crate::identifier_suggestion::get_suggestions_red_arg {
+        fn l_Lean_getSuggestions___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.getStoredSuggestions" = crate::identifier_suggestion::get_stored_suggestions_m {
+        fn l_Lean_getStoredSuggestions(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lean.getStoredSuggestions._redArg" = crate::identifier_suggestion::get_stored_suggestions_red_arg {
+        fn l_Lean_getStoredSuggestions___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 

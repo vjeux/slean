@@ -424,3 +424,380 @@ pub fn get_suggestions(env: &LeanEnvironment, incorrect: &Name) -> NameSet {
 pub fn get_stored_suggestions(env: &LeanEnvironment, true_name: &Name) -> NameSet {
     lookup(env, impl_pair().fst(), true_name)
 }
+
+// ----- the `TermElabM` functions -----
+
+lean_obj::import! {
+    /// A `suggest_for` suggestion's code-action title, `(s!"Change to {·}")` (the suggestion
+    /// map's `_lam_0`).
+    pap fn change_to_pap() -> Closure = "l___private_Init_Data_Array_Basic_0__Array_mapMUnsafe_map___at___00Lean_throwUnknownNameWithSuggestions_spec__2___lam__0___boxed" / 1;
+}
+
+/// `s!"Change to {·}"`: a suggestion's code-action title (the suggestion map's `_lam_0`).
+pub fn change_to(s: &Obj) -> Obj {
+    let s = LString::cast_ref(s);
+    LString::new(&format!("Change to {}", s.as_str())).into_obj()
+}
+
+fn md(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+fn compose(
+    a: lean_types::lean::message::MessageData,
+    b: lean_types::lean::message::MessageData,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    MessageData::compose(a, b)
+}
+
+/// `` m!"`{.ofConstName n}`" ``.
+fn ticked_const(n: Name) -> lean_types::lean::message::MessageData {
+    compose(
+        compose(md("`"), lean_calls::lean::message::of_const_name(n, false)),
+        md("`"),
+    )
+}
+
+/// `throwUnknownNameWithSuggestions constName idOrConst declHint ref? extraMsg`: the unknown
+/// identifier error, with a hint suggesting the identifiers whose `suggest_for` names `constName`
+/// (each given the path structure of the written identifier when that resolves unambiguously).
+#[allow(clippy::too_many_arguments)]
+pub fn throw_unknown_name_with_suggestions_typed(
+    m: &mut lean_types::monad::TermM<'_>,
+    const_name: Name,
+    id_or_const: LString,
+    decl_hint: Name,
+    ref_q: lean_types::Option<Syntax>,
+    extra_msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _, StateApi as _};
+    use lean_types::lean::meta::hint::{
+        DiffGranularity, Suggestion as HintSuggestion, SuggestionApi as _,
+    };
+    use lean_types::lean::meta::try_this::{
+        Suggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    let env = m.inner().inner().with_state(|s| s.env().clone());
+    let suggestions: Vec<Name> =
+        get_suggestions(&env, &const_name).foldl(Vec::new(), |mut v, n| {
+            v.push(n.clone());
+            v
+        });
+    let r#ref = match ref_q.get() {
+        Some(r) => r.clone(),
+        None => m.inner().inner().ctx().r#ref().clone(),
+    };
+    let hint = if suggestions.is_empty() {
+        lean_calls::lean::message::NIL.get().clone()
+    } else {
+        let raw_id = lean_calls::init::prelude::get_id(&r#ref);
+        let env = m.inner().inner().with_state(|s| s.env().clone());
+        let ns = m.inner().inner().ctx().to_cold().curr_namespace().clone();
+        let open_decls = m.inner().inner().ctx().to_cold().open_decls().clone();
+        let prefix = lean_calls::init::meta::defs::erase_suffix_q(const_name.clone(), &raw_id);
+        let alternative = if suggestions.len() == 1 {
+            ticked_const(suggestions[0].clone())
+        } else {
+            md("one of these")
+        };
+        let in_place_of_this = if matches!(
+            raw_id.view(),
+            lean_types::init::prelude::NameView::Anonymous
+        ) {
+            lean_calls::lean::message::NIL.get().clone()
+        } else {
+            compose(
+                compose(
+                    md(" in place of `"),
+                    lean_calls::lean::message::of_name(raw_id.clone()),
+                ),
+                md("`"),
+            )
+        };
+        let hint_msg = compose(
+            compose(
+                compose(md("Perhaps you meant "), alternative),
+                in_place_of_this,
+            ),
+            md(":"),
+        );
+        let opts = slean_data::data::options::consts::options_empty();
+        let suggs: Vec<HintSuggestion> = suggestions
+            .iter()
+            .map(|s| {
+                let modified = match prefix.get() {
+                    None => s.clone(),
+                    Some(p) => {
+                        let candidate = lean_calls::init::meta::defs::replace_prefix(
+                            s.clone(),
+                            p,
+                            &Name::anonymous(),
+                        );
+                        let resolved = slean_env::resolve_name::resolve_global_name(
+                            env.clone(),
+                            &opts,
+                            ns.clone(),
+                            open_decls.clone(),
+                            candidate.clone(),
+                        );
+                        if resolved.iter().count() != 1 {
+                            s.clone()
+                        } else {
+                            candidate
+                        }
+                    }
+                };
+                let text = SuggestionText::string(
+                    lean_calls::init::data::to_string::name::to_string(modified, true),
+                );
+                let t = Suggestion::mk(
+                    text,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    lean_types::Option::some(ticked_const(s.clone())),
+                    lean_types::Option::some(change_to_pap().into_obj()),
+                );
+                HintSuggestion::mk(
+                    t,
+                    lean_types::Option::none(),
+                    lean_types::Option::none(),
+                    DiffGranularity::Auto,
+                )
+            })
+            .collect();
+        slean_meta::hint::message_data_hint(
+            m.inner_mut().inner_mut(),
+            hint_msg,
+            &LArray::from_vec(suggs),
+            Some(r#ref.clone()),
+            lean_types::Option::none(),
+            false,
+        )?
+    };
+    let msg = compose(
+        compose(
+            compose(
+                compose(
+                    compose(compose(md("Unknown "), md_owned(id_or_const)), md(" `")),
+                    lean_calls::lean::message::of_const_name(const_name, false),
+                ),
+                md("`"),
+            ),
+            extra_msg,
+        ),
+        hint,
+    );
+    crate::term::term_elab_m::throw_unknown_identifier_at(m, &r#ref, msg, &decl_hint)
+}
+
+fn md_owned(s: LString) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(s)
+}
+
+/// `Elab.Term.hintAutoImplicitFailure exp expected`: when `exp` is an auto-bound implicit, the
+/// hint that its unknown identifier was taken as one (with the identifiers suggested for it), else
+/// `.nil`.
+pub fn hint_auto_implicit_failure(
+    m: &mut lean_types::monad::TermM<'_>,
+    exp: &lean_types::lean::expr::Expr,
+    expected: LString,
+) -> Result<lean_types::lean::message::MessageData, Exception> {
+    use lean_containers::persistent_array::PersistentArrayExt as _;
+    use lean_types::lean::elab::auto_bound::AutoBoundImplicitContextApi as _;
+    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
+    use lean_types::lean::expr::ExprView;
+    let nil = lean_calls::lean::message::NIL.get().clone();
+    let auto_bound = m.ctx().auto_bound_implicit_context().clone();
+    let Some(ab) = auto_bound.get() else {
+        return Ok(nil);
+    };
+    let ExprView::Fvar { fvar_id } = exp.view() else {
+        return Ok(nil);
+    };
+    let vars = lean_types::lean::data::persistent_array::PersistentArray::<
+        lean_types::lean::expr::Expr,
+    >::cast_ref(ab.bound_variables());
+    if !(0..vars.size()).any(|i| lean_calls::lean::expr::eqv(vars.get(i).expect("in bounds"), exp))
+    {
+        return Ok(nil);
+    }
+    let name =
+        slean_meta::meta_basic::exports::fvar_id_get_user_name(m.inner_mut(), fvar_id.clone())?;
+    let of_name = lean_calls::lean::message::of_name(name.clone());
+    let expected_md = md_owned(expected);
+    let base = compose(
+        compose(
+            compose(
+                compose(
+                    compose(
+                        compose(md("The identifier `"), of_name.clone()),
+                        md(
+                            "` is unknown, and Lean's `autoImplicit` option causes an unknown identifier to be treated as an implicitly bound variable with an unknown type. However, the unknown type cannot be ",
+                        ),
+                    ),
+                    expected_md.clone(),
+                ),
+                md(", and "),
+            ),
+            expected_md,
+        ),
+        md(
+            " is what Lean expects here. This is often the result of a typo or a missing `import` or `open` statement.",
+        ),
+    );
+    let env = m.inner().inner().with_state(|s| {
+        use lean_types::lean::core_m::StateApi as _;
+        s.env().clone()
+    });
+    let opts: Vec<Name> = get_suggestions(&env, &name).foldl(Vec::new(), |mut v, n| {
+        v.push(n.clone());
+        v
+    });
+    let line2 = || {
+        let line = lean_calls::lean::message::of_format(
+            <lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line(),
+        );
+        compose(line.clone(), line)
+    };
+    let extra = match opts.as_slice() {
+        [] => nil,
+        [opt] => compose(
+            line2(),
+            compose(
+                compose(
+                    compose(
+                        compose(
+                            md("Perhaps you meant `"),
+                            lean_calls::lean::message::of_const_name(opt.clone(), false),
+                        ),
+                        md("` in place of `"),
+                    ),
+                    of_name,
+                ),
+                md("`?"),
+            ),
+        ),
+        _ => {
+            let head = compose(
+                line2(),
+                compose(
+                    compose(md("Perhaps you meant one of these in place of `"), of_name),
+                    md("`:"),
+                ),
+            );
+            let items: Vec<lean_types::lean::message::MessageData> = opts
+                .iter()
+                .map(|o| {
+                    lean_calls::lean::message::indent_d(compose(
+                        compose(
+                            md("• `"),
+                            lean_calls::lean::message::of_const_name(o.clone(), false),
+                        ),
+                        md("`"),
+                    ))
+                })
+                .collect();
+            compose(
+                head,
+                lean_calls::lean::message::join_sep(lean_types::List::from_vec(items), nil.clone()),
+            )
+        }
+    };
+    Ok(slean_data::vocab::message::message_hint_prime(compose(
+        base, extra,
+    )))
+}
+
+/// `throwUnknownNameWithSuggestions` (the declaration itself; its `_redArg` is
+/// [`throw_unknown_name_with_suggestions`]).
+#[allow(clippy::too_many_arguments)]
+pub fn throw_unknown_name_with_suggestions_entry(
+    m: &mut lean_types::monad::TermM<'_>,
+    const_name: Name,
+    id_or_const: LString,
+    decl_hint: Name,
+    ref_q: lean_types::Option<Syntax>,
+    extra_msg: lean_types::lean::message::MessageData,
+) -> Result<Obj, Exception> {
+    throw_unknown_name_with_suggestions_typed(
+        m,
+        const_name,
+        id_or_const,
+        decl_hint,
+        ref_q,
+        extra_msg,
+    )
+}
+
+/// `throwUnknownNameWithSuggestions._redArg` (its arguments raw): [`throw_unknown_name_with_suggestions_typed`].
+pub fn throw_unknown_name_with_suggestions(
+    m: &mut lean_types::monad::TermM<'_>,
+    const_name: Obj,
+    id_or_const: Obj,
+    decl_hint: Obj,
+    ref_q: Obj,
+    extra_msg: Obj,
+) -> Result<Obj, Exception> {
+    throw_unknown_name_with_suggestions_typed(
+        m,
+        Name::from_obj(const_name),
+        LString::from_obj(id_or_const),
+        Name::from_obj(decl_hint),
+        lean_types::Option::from_obj(ref_q),
+        lean_types::lean::message::MessageData::from_obj(extra_msg),
+    )
+}
+
+/// `getSuggestions`/`getStoredSuggestions` over the caller's `Monad` and `MonadEnv`: `return
+/// lookup (← getEnv) n`.
+fn lookup_m(monad: Obj, menv: Obj, n: Obj, stored: bool) -> Obj {
+    use lean_types::init::prelude::Monad;
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
+    use slean_data::monad::Dict;
+    let d = Dict::new(&Monad::<Obj>::from_obj(monad.clone()));
+    let get_env = MonadEnv::<Obj>::cast_ref(&menv).get_env().clone();
+    d.bind_with(
+        get_env,
+        vec![monad, n, Obj::boxed(usize::from(stored))],
+        |c, env| {
+            let env = LeanEnvironment::cast_ref(&env);
+            let n = Name::cast_ref(&c[1]);
+            let set = if c[2].unbox() == Some(1) {
+                get_stored_suggestions(env, n)
+            } else {
+                get_suggestions(env, n)
+            };
+            Dict::of(&c[0]).pure(set.into_obj())
+        },
+    )
+}
+
+/// `getSuggestions._redArg`: [`get_suggestions`] in the caller's monad.
+pub fn get_suggestions_red_arg(monad: Obj, menv: Obj, n: Obj) -> Obj {
+    lookup_m(monad.into_obj(), menv.into_obj(), n.into_obj(), false)
+}
+
+/// `getSuggestions` (the declaration itself).
+pub fn get_suggestions_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    n: Name,
+) -> Obj {
+    lookup_m(monad.into_obj(), menv.into_obj(), n.into_obj(), false)
+}
+
+/// `getStoredSuggestions._redArg`: [`get_stored_suggestions`] in the caller's monad.
+pub fn get_stored_suggestions_red_arg(monad: Obj, menv: Obj, n: Obj) -> Obj {
+    lookup_m(monad.into_obj(), menv.into_obj(), n.into_obj(), true)
+}
+
+/// `getStoredSuggestions` (the declaration itself).
+pub fn get_stored_suggestions_m(
+    monad: lean_types::init::prelude::Monad<Obj>,
+    menv: lean_types::lean::environment::MonadEnv<Obj>,
+    n: Name,
+) -> Obj {
+    lookup_m(monad.into_obj(), menv.into_obj(), n.into_obj(), true)
+}
