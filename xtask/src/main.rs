@@ -3,6 +3,7 @@
 mod abi_gen;
 mod batch_check;
 mod bench_summary;
+mod builtin_attrs;
 mod c_closed;
 mod c_scan;
 mod callgrind;
@@ -90,6 +91,7 @@ fn usage() -> String {
         merge_queue::USAGE,
         port_context::USAGE,
         remaining::USAGE,
+        builtin_attrs::USAGE,
         stall::USAGE,
         startup::USAGE,
         closure_audit::USAGE,
@@ -174,6 +176,7 @@ fn main() {
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),
         Some("refscan") => refscan::run(args),
+        Some("builtin-attrs") => builtin_attrs::run(args),
         Some("link-check") => link_check::run(args),
         Some("originals") => originals::run(args),
         Some("perf-ports") => perf_ports::run(args),
