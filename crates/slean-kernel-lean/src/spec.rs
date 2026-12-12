@@ -537,10 +537,54 @@ impl SpecEnv {
     }
 }
 
+/// Whether speculating on `slot` can pay for its CPU now: the machine has an idle core (fewer
+/// runnable threads than CPUs), so that a build that keeps every core busy pays nothing for
+/// speculation.
+fn worth_speculating(_slot: &Slot) -> bool {
+    idle_core()
+}
+
+/// Whether fewer threads are runnable than there are CPUs (`/proc/loadavg`'s fourth field),
+/// read at most every 50 ms. True when unknown.
+fn idle_core() -> bool {
+    use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+    static LAST_MS: AtomicU64 = AtomicU64::new(0);
+    static IDLE: AtomicBool = AtomicBool::new(true);
+    static START: OnceLock<std::time::Instant> = OnceLock::new();
+    let now = START
+        .get_or_init(std::time::Instant::now)
+        .elapsed()
+        .as_millis() as u64
+        + 1;
+    let last = LAST_MS.load(Ordering::Relaxed);
+    if last != 0 && now.saturating_sub(last) < 50 {
+        return IDLE.load(Ordering::Relaxed);
+    }
+    LAST_MS.store(now, Ordering::Relaxed);
+    let cpus = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let idle = std::fs::read_to_string("/proc/loadavg")
+        .ok()
+        .and_then(|s| runnable_threads(&s))
+        .is_none_or(|r| r < cpus);
+    IDLE.store(idle, Ordering::Relaxed);
+    idle
+}
+
+/// The runnable threads in a `/proc/loadavg` line (`0.50 0.40 0.30 3/1200 4567`: 3).
+fn runnable_threads(loadavg: &str) -> Option<usize> {
+    loadavg
+        .split_whitespace()
+        .nth(3)?
+        .split('/')
+        .next()?
+        .parse()
+        .ok()
+}
+
 /// Hands `slot` to the workers with `env`, unless the real check took it or its elaboration was
-/// cancelled.
+/// cancelled, or speculating cannot pay now (`worth_speculating`: the real check takes it).
 fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
-    if slot.cancelled() {
+    if slot.cancelled() || !worth_speculating(&slot) {
         return;
     }
     let submitted = {
@@ -1091,6 +1135,18 @@ mod tests {
         })));
         assert!(take_spec(&s).is_ok_and(|sp| sp.allocs == 3 && sp.ticks == 5));
         assert!(take_spec(&s).is_err());
+    }
+
+    /// spec 013 FR9: speculation pays only with an idle core: the runnable thread count comes from
+    /// `/proc/loadavg`'s fourth field.
+    #[test]
+    fn loadavg_runnable_threads() {
+        assert_eq!(runnable_threads("0.50 0.40 0.30 3/1200 4567\n"), Some(3));
+        assert_eq!(
+            runnable_threads("33.61 94.47 127.70 166/21067 2089318"),
+            Some(166)
+        );
+        assert_eq!(runnable_threads("garbage"), None);
     }
 
     /// spec 013 FR9: `SLEAN_PAR_KERNEL` switches speculation on (`1`: the default number of
