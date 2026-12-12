@@ -24,7 +24,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 - **FR6 — Same iteration orders.** Where the C++ kernel's result depends on the iteration order of a libstdc++ `std::unordered_map` or `unordered_set`, the port MUST iterate in libstdc++'s order, rehash points included (spec 001 FR7).
 - **FR7 — Interrupts at the same points.** The port MUST check the cancellation token where the C++ kernel calls `check_interrupted`, and MUST raise `interrupted` there.
 - **FR8 — Crosschecked before landing.** *(review)* A change to `slean-kernel-lean` MUST land only after Lean's tests pass with the crosscheck on, besides the plain gate of spec 004 FR2.
-- **FR9 — Speculative checks stand in only for identical checks.** With `SLEAN_PAR_KERNEL` set (off by default, spec 001 FR8), a check that `addDecl` runs in a task MAY be computed ahead of it, on a worker thread, against a speculative environment. The real check MUST use the speculation's result only when the speculation accepted the declaration, every constant lookup and quotient test it made gets the same answer from the real environment (the same `ConstantInfo` object, or none), its limits and cancellation token are the real call's, the token is not set, the real call's tick count is zero, kernel diagnostics are off and the real call's stack has at least the room the speculation allowed itself. It then MUST add exactly what the successful check adds, charge the speculation's allocations to its thread's heartbeats and set the tick count the check would have left. In every other case, rejections included, the check MUST run as without speculation.
+- **FR9 — Speculative checks stand in only for identical checks.** Unless `SLEAN_PAR_KERNEL=0` (on by default since Dec 12, 2026: Lean's tests, slean's tests and all of Mathlib give the same outcomes with it on as off, spec 001 FR8), a check that `addDecl` runs in a task MAY be computed ahead of it, on a worker thread, against a speculative environment. The real check MUST use the speculation's result only when the speculation accepted the declaration, every constant lookup and quotient test it made gets the same answer from the real environment (the same `ConstantInfo` object, or none), its limits and cancellation token are the real call's, the token is not set, the real call's tick count is zero, kernel diagnostics are off and the real call's stack has at least the room the speculation allowed itself. It then MUST add exactly what the successful check adds, charge the speculation's allocations to its thread's heartbeats and set the tick count the check would have left. In every other case, rejections included, the check MUST run as without speculation.
 
 ## Verification plan
 
@@ -38,7 +38,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 | FR6 | `matches_libstdcxx`; `rehash_points`; `chain_order` | unit |
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `review: the landing commit message cites a lean-tests run with --slean-env SLEAN_CROSSCHECK=1` | review |
-| FR9 | `reads_must_all_match`; `take_spec_states`; `workers_from_the_switch`; `oracle lean-tests` and `oracle mathlib-modules`, run with SLEAN_PAR_KERNEL=1 | unit, integration |
+| FR9 | `reads_must_all_match`; `take_spec_states`; `workers_from_the_switch`; `oracle lean-tests` and `oracle mathlib-modules` (speculation on by default; SLEAN_PAR_KERNEL=0 for the comparison) | unit, integration |
 
 ## Decision log
 

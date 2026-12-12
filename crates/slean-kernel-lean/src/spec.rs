@@ -1,4 +1,4 @@
-//! Speculative parallel kernel checks (spec 013 FR9, DEC-5), on with `SLEAN_PAR_KERNEL=1`.
+//! Speculative parallel kernel checks (spec 013 FR9, DEC-5), on unless `SLEAN_PAR_KERNEL=0`.
 //!
 //! Lean's `addDecl` checks an asynchronously added declaration in a task mapped over
 //! `Environment.checked`, the kernel environment that the previous check produces, so the checks
@@ -43,8 +43,8 @@ use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
 
-/// The number of speculation workers: 0 (off) unless `SLEAN_PAR_KERNEL` is a positive number
-/// (`1`: [`default_workers`]; `N > 1`: `N`).
+/// The cap on speculation workers: [`default_workers`] unless `SLEAN_PAR_KERNEL` says otherwise
+/// (`0`: speculation off; `1`: the default; `N > 1`: `N`; anything else: the default).
 pub fn workers() -> usize {
     static N: OnceLock<usize> = OnceLock::new();
     *N.get_or_init(|| {
@@ -57,9 +57,9 @@ pub fn workers() -> usize {
 
 fn parse_workers(v: Option<&str>, default: usize) -> usize {
     match v.map(|s| s.trim().parse::<usize>()) {
-        Some(Ok(1)) => default,
+        Some(Ok(0)) => 0,
+        Some(Ok(1)) | Some(Err(_)) | None => default,
         Some(Ok(n)) => n,
-        Some(Err(_)) | None => 0,
     }
 }
 
@@ -1149,13 +1149,14 @@ mod tests {
         assert_eq!(runnable_threads("garbage"), None);
     }
 
-    /// spec 013 FR9: `SLEAN_PAR_KERNEL` switches speculation on (`1`: the default number of
-    /// workers, `N`: N workers) and leaves it off unset, at 0 or unparsable.
+    /// spec 013 FR9: speculation is on unless `SLEAN_PAR_KERNEL=0` (`N > 1`: at most N workers;
+    /// unset, `1` or unparsable: the default number).
     #[test]
     fn workers_from_the_switch() {
-        assert_eq!(parse_workers(None, 6), 0);
+        assert_eq!(parse_workers(None, 6), 6);
         assert_eq!(parse_workers(Some("0"), 6), 0);
-        assert_eq!(parse_workers(Some("yes"), 6), 0);
+        assert_eq!(parse_workers(Some(" 0 "), 6), 0);
+        assert_eq!(parse_workers(Some("yes"), 6), 6);
         assert_eq!(parse_workers(Some("1"), 6), 6);
         assert_eq!(parse_workers(Some(" 12 "), 6), 12);
     }
