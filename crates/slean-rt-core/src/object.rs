@@ -275,6 +275,9 @@ unsafe fn dec_todo(o: *mut lean_object, todo: &mut *mut lean_object) {
     }
 }
 
+/// How many elements ahead `lean_del_core_other` prefetches while freeing an array.
+const ARRAY_PREFETCH: usize = 8;
+
 #[inline(never)]
 unsafe fn lean_del_core_other(
     o: *mut lean_object,
@@ -292,7 +295,20 @@ unsafe fn lean_del_core_other(
             }
             LeanArray => {
                 let it = lean_array_cptr(o);
-                for i in 0..lean_array_size(o) {
+                let n = lean_array_size(o);
+                for i in 0..n {
+                    // the header of the element `ARRAY_PREFETCH` slots ahead, which this loop reads
+                    // (and writes, when its count drops) a few elements from now: a cache miss per
+                    // element otherwise
+                    #[cfg(target_arch = "x86_64")]
+                    if i + ARRAY_PREFETCH < n {
+                        let next = *it.add(i + ARRAY_PREFETCH);
+                        if !lean_is_scalar(next) {
+                            core::arch::x86_64::_mm_prefetch::<{ core::arch::x86_64::_MM_HINT_T0 }>(
+                                next as *const i8,
+                            );
+                        }
+                    }
                     dec_todo(*it.add(i), &mut todo);
                 }
                 crate::alloc::dealloc(o, lean_array_byte_size(o));
