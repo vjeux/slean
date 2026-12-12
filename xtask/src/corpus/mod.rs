@@ -11,6 +11,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod bisect;
 pub mod compare;
 pub mod manifest;
 pub mod prepare;
@@ -46,11 +47,20 @@ const RESULT_VERSION: u64 = 1;
     about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 041)"
 )]
 struct CorpusArgs {
-    /// `run` (the default), `list`, `report FILE` or `import`.
+    /// `run` (the default), `list`, `report FILE`, `bisect FILE --package NAME` or `import`.
     #[arg(default_value = "run")]
     command: String,
-    /// The report `report` prints.
+    /// The report `report` prints, or `bisect` reads.
     files: Vec<PathBuf>,
+    /// `bisect`: the package (its name, or the part after its owner).
+    #[arg(long)]
+    package: Option<String>,
+    /// `bisect`: only these differing modules (default: every module whose outputs differ).
+    #[arg(long)]
+    module: Vec<String>,
+    /// `bisect`: groups each group of ports is split into.
+    #[arg(long, default_value_t = 8)]
+    fanout: usize,
     /// The tier: smoke, reservoir or mega.
     #[arg(long, default_value = "smoke")]
     tier: String,
@@ -105,6 +115,10 @@ struct CorpusArgs {
     /// Remove each package's prepared tree and build trees after its builds (large tiers).
     #[arg(long)]
     prune: bool,
+    /// Reuse the results of an earlier report's packages (same slean toolchain), building only
+    /// the others: resumes an interrupted run.
+    #[arg(long)]
+    resume: Option<PathBuf>,
     /// Build with the reference even when a cached reference result exists.
     #[arg(long)]
     fresh_reference: bool,
@@ -161,6 +175,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }
         "run" => run_corpus(&a),
+        "bisect" => run_bisect(&a),
         other => Err(format!(
             "unknown corpus command `{other}` (run, list, report, import)"
         )),
@@ -334,9 +349,36 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         rep.manifest,
         out.display()
     );
+    // Results reused from an earlier report of the same slean toolchain (`--resume`).
+    let resumed: Vec<PackageResult> = match &a.resume {
+        Some(f) => {
+            let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+            let old: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+            if old.slean == rep.slean {
+                old.packages
+                    .into_iter()
+                    .filter(|p| !p.key.is_empty() && p.verdict != Verdict::NotPrepared)
+                    .collect()
+            } else {
+                eprintln!(
+                    "corpus: --resume: {} was made with another slean ({}): nothing reused",
+                    f.display(),
+                    old.slean.as_deref().unwrap_or("none")
+                );
+                vec![]
+            }
+        }
+        None => vec![],
+    };
+    let todo: Vec<Package> = m
+        .packages
+        .iter()
+        .filter(|p| !resumed.iter().any(|r| r.key == p.key()))
+        .cloned()
+        .collect();
     // Fetch and prepare ahead of the builds, `fetch_jobs` at once.
     let (tx, rx) = std::sync::mpsc::channel::<(usize, Result<Prepared, String>)>();
-    let pkgs = m.packages.clone();
+    let pkgs = todo.clone();
     let prep_cache = cache.clone();
     let prep_ref = reference.clone();
     let prep_out = out.clone();
@@ -362,8 +404,17 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
             }
         });
     });
-    let mut ready: Vec<Option<Result<Prepared, String>>> = vec![None; m.packages.len()];
-    for (i, pkg) in m.packages.iter().enumerate() {
+    let mut ready: Vec<Option<Result<Prepared, String>>> = vec![None; todo.len()];
+    let mut next_todo = 0;
+    for pkg in &m.packages {
+        if let Some(old) = resumed.iter().find(|r| r.key == pkg.key()) {
+            eprintln!("corpus: {} {} (resumed)", pkg.name, old.verdict.as_str());
+            rep.packages.push(old.clone());
+            write_report(&rep, &out)?;
+            continue;
+        }
+        let i = next_todo;
+        next_todo += 1;
         while ready[i].is_none() {
             match rx.recv() {
                 Ok((j, r)) => ready[j] = Some(r),
@@ -427,6 +478,7 @@ fn run_package(
 ) -> PackageResult {
     let mut res = PackageResult {
         name: pkg.name.clone(),
+        key: pkg.key(),
         rev: pkg.rev.clone(),
         category: pkg.category.clone(),
         targets: pkg.targets.clone(),
@@ -655,4 +707,53 @@ fn olean_diffs(
         }
     }
     out
+}
+
+/// `corpus bisect <report.json> --package NAME [--module M]...` (spec 041 FR8).
+fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
+    process::install_signal_handlers();
+    let f = a
+        .files
+        .first()
+        .ok_or("usage: cargo xtask corpus bisect <report.json> --package NAME [--module M]...")?;
+    let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+    let r: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let pkg = a
+        .package
+        .as_ref()
+        .ok_or("corpus bisect needs --package NAME")?;
+    let (tree, work, mut modules) = bisect::from_report(&r, pkg)?;
+    if !a.module.is_empty() {
+        modules.retain(|(_, m)| a.module.contains(m));
+    }
+    if modules.is_empty() {
+        return Err(format!(
+            "{pkg}: no module's outputs differ (or none of --module)"
+        ));
+    }
+    let scratch = work.with_extension("bisect");
+    let reference = Reference::locate(a.reference.as_deref(), false, &scratch.join("logs"))?;
+    let slean = slean_toolchain(a.slean.as_deref())?;
+    eprintln!(
+        "corpus bisect: {} module(s) of {pkg}: {}",
+        modules.len(),
+        modules
+            .iter()
+            .map(|(_, m)| m.as_str())
+            .collect::<Vec<_>>()
+            .join(", ")
+    );
+    let b = bisect::Bisect {
+        reference_lean: reference.bin("lean"),
+        slean_lean: slean.join("bin").join("lean"),
+        cwd: &work,
+        scratch: &scratch,
+        jobs: (a.jobs / 4).max(1),
+    };
+    let lines = bisect::bisect(&tree, &work, &modules, &b, a.fanout.max(2));
+    let _ = prepare::remove(&scratch);
+    for l in lines? {
+        println!("{l}");
+    }
+    Ok(())
 }
