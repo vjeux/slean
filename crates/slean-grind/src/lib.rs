@@ -120,6 +120,7 @@ pub mod types_solvers;
 pub mod types_startup;
 pub mod util;
 pub mod var_rename;
+pub mod var_rename_insts;
 
 #[path = "gen/exports.rs"]
 pub mod exports;

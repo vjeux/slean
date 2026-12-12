@@ -1,0 +1,375 @@
+//! The `deprecated` attribute's lambdas (src/Lean/Linter/Deprecated.lean, `builtin_initialize
+//! deprecatedAttr : ParametricAttribute DeprecationEntry ← …`'s `initFn._lam_N`), which
+//! deprecated_startup.rs's registration takes as closures. Ported by compiler-ir (kernel-perf's
+//! link-check slice).
+
+use lean_obj::{LString, Obj};
+
+/// `initFn._lam_0`: the `+typeChanged` hint's `toCodeActionTitle?`, `fun _ => "Try this:
+/// +typeChanged"`.
+pub fn init_fn_lam_0(_x: &Obj) -> LString {
+    LString::new("Try this: +typeChanged")
+}
+
+/// `initFn._lam_1`: the attribute's `afterSet`, `ParametricAttributeImpl`'s default `fun _ _ =>
+/// pure ()`.
+pub fn init_fn_lam_1(
+    _m: &mut lean_types::monad::CoreM<'_>,
+    _decl: &Obj,
+    _entry: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    Ok(Obj::boxed(0))
+}
+
+/// `initFn._lam_2 b env declName _`: the extension's `filterExport`, `env.contains declName`
+/// (`skipRealize := b`).
+pub fn init_fn_lam_2(b: u8, env: Obj, decl_name: Obj, _entry: &Obj) -> u8 {
+    u8::from(lean_calls::lean::environment::contains(
+        lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        lean_types::init::prelude::Name::from_obj(decl_name),
+        b != 0,
+    ))
+}
+
+type R<T> = Result<T, lean_types::lean::exception::Exception>;
+
+/// `stringToMessageData s` (an `m!` literal's piece).
+fn m(s: &str) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::string_to_message_data(LString::new(s))
+}
+
+/// A plain string as a message (`MessageData.ofFormat (.text s)`, a string literal's coercion).
+fn t(s: &str) -> lean_types::lean::message::MessageData {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_calls::lean::message::of_format(Format::text(LString::new(s)))
+}
+
+/// The messages composed left to right (`m!` interpolation, `++`).
+fn cat(
+    parts: Vec<lean_types::lean::message::MessageData>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let mut it = parts.into_iter();
+    let first = it.next().unwrap_or_else(|| m(""));
+    it.fold(first, MessageData::compose)
+}
+
+/// `.ofConstName n true`.
+fn cn(n: &lean_types::init::prelude::Name) -> lean_types::lean::message::MessageData {
+    lean_calls::lean::message::of_const_name(n.clone(), true)
+}
+
+/// An optional argument of the attribute's syntax: `none` for an empty node, its single argument
+/// for a null node of one argument (`n` for the `(since := …)` group, whose string is its fourth
+/// argument), else the syntax is invalid.
+fn opt_arg(
+    stx: &lean_types::init::prelude::Syntax,
+    i: usize,
+    n: usize,
+    j: usize,
+) -> Option<Option<lean_types::init::prelude::Syntax>> {
+    let a = slean_elab::quot::arg(stx, i);
+    if slean_elab::quot::is_none(&a) {
+        Some(None)
+    } else if slean_elab::quot::matches_null(&a, n) {
+        Some(Some(slean_elab::quot::arg(&a, j)))
+    } else {
+        None
+    }
+}
+
+/// `initFn._lam_3`: the attribute's `getParam declName stx`, parsing `@[deprecated newName?
+/// "text"? +typeChanged? (since := "…")?]` into a `DeprecationEntry`, with the warnings Lean's
+/// gives: a replacement that is itself deprecated (`linter.deprecated.deprecatedTarget`), a type
+/// change without `+typeChanged` (or the marker without one), no new name and no text, no
+/// `since`. Its captures are `"Lean"`, `"deprecated"` (the attribute syntax's kind), `_lam_0`
+/// (the `+typeChanged` hint's title), `false`, `{}`, the default entry and the extension.
+#[allow(clippy::too_many_arguments)]
+pub fn init_fn_lam_3(
+    c: &mut slean_core::rt::core_m::CoreM<'_>,
+    lean: Obj,
+    deprecated: Obj,
+    lam_0: Obj,
+    b: u8,
+    _empty: Obj,
+    default_entry: Obj,
+    ext: &Obj,
+    decl_name: Obj,
+    stx: Obj,
+) -> R<Obj> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::{InhabitedApi as _, Name, NameApi as _, Syntax, TSyntax};
+    use lean_types::lean::linter::deprecated::{DeprecationEntry, DeprecationEntryApi as _};
+    use lean_types::lean::syntax::{Range, RangeApi as _};
+    use lean_types::{Option as LOption, OptionApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let b = b != 0;
+    let decl_name = Name::from_obj(decl_name);
+    let stx = Syntax::from_obj(stx);
+    let kind = Name::str(
+        Name::str(Name::anonymous(), LString::from_obj(lean)),
+        LString::from_obj(deprecated),
+    );
+    let invalid = || m("Invalid `[deprecated]` attribute syntax");
+    if !slean_elab::quot::is_of_kind(&stx, &kind) {
+        return slean_core::rt::monad_env::throw_error(c, invalid());
+    }
+    let Some(id_q) = opt_arg(&stx, 1, 1, 0) else {
+        return slean_core::rt::monad_env::throw_error(c, invalid());
+    };
+    let Some(text_q) = opt_arg(&stx, 2, 1, 0) else {
+        return slean_core::rt::monad_env::throw_error(c, invalid());
+    };
+    let Some(type_changed_q) = opt_arg(&stx, 3, 1, 0) else {
+        return slean_core::rt::monad_env::throw_error(c, invalid());
+    };
+    let Some(since_q) = opt_arg(&stx, 4, 5, 3) else {
+        return slean_core::rt::monad_env::throw_error(c, invalid());
+    };
+    let new_name_q = match &id_q {
+        Some(id) => Some(
+            lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+                c,
+                id.clone(),
+                LOption::none(),
+            )?,
+        ),
+        None => None,
+    };
+    if new_name_q.as_ref() == Some(&decl_name) {
+        return slean_core::rt::monad_env::throw_error(
+            c,
+            cat(vec![
+                m("Invalid `[deprecated]` attribute: `"),
+                cn(&decl_name),
+                m("` cannot be deprecated in favor of itself"),
+            ]),
+        );
+    }
+    if let Some(new_name) = &new_name_q {
+        slean_env::extra_mod_uses::record_extra_mod_use_from_decl(c, new_name, b)?;
+        let lo = slean_core::rt::log::get_linter_options(c);
+        if crate::init::get_linter_value(&names(&["linter", "deprecated"]), true, &lo) {
+            let env = c.env();
+            let target = names(&["linter", "deprecated", "deprecatedTarget"]);
+            let opts = lean_calls::lean::core_m::checked_options(c.ctx());
+            if slean_core::rt::options::get_bool(&opts, &target, true) {
+                let disable_note = lean_calls::lean::message::note(cat(vec![
+                    m("This warning can be disabled with `set_option "),
+                    lean_calls::lean::message::of_name(target.clone()),
+                    m(" false`"),
+                ]));
+                let ext = lean_types::lean::environment::PersistentEnvExtension::cast_ref(ext);
+                let entry = slean_env::attributes::get_param_from_ext_q(
+                    lean_types::init::prelude::Inhabited::mk(default_entry.clone()),
+                    ext,
+                    b,
+                    env.clone(),
+                    new_name.clone(),
+                );
+                if let Some(entry) = entry.get() {
+                    let entry = DeprecationEntry::cast_ref(entry);
+                    match entry.new_name_q().get() {
+                        None => {
+                            slean_core::rt::log::log_warning(
+                                c,
+                                cat(vec![
+                                    m("`"),
+                                    cn(new_name),
+                                    m(
+                                        "` is itself deprecated, but without an explicit replacement; `",
+                                    ),
+                                    cn(&decl_name),
+                                    m("` is being deprecated in favor of a deprecated declaration"),
+                                    disable_note,
+                                ]),
+                            )?;
+                        }
+                        Some(next) if next != new_name => {
+                            let next_msg = cn(next);
+                            let mut msg = cat(vec![
+                                m("`"),
+                                cn(new_name),
+                                m("` is itself deprecated in favor of `"),
+                                next_msg.clone(),
+                                m("`; consider deprecating `"),
+                                cn(&decl_name),
+                                m("` in favor of `"),
+                                next_msg.clone(),
+                                m("` instead"),
+                                disable_note,
+                            ]);
+                            if let Some(id) = &id_q
+                                && slean_data::vocab::syntax::get_range_q(id, true)
+                                    .get()
+                                    .is_some()
+                            {
+                                let next = next.clone();
+                                let replacement = run_meta_defaults(c, |mm| {
+                                    slean_meta::dicts::unresolve_name_global_avoiding_locals_q_meta(
+                                        mm, next, b,
+                                    )
+                                })?;
+                                if let Some(replacement) = replacement.get() {
+                                    let sugg = crate::deprecated::hint_suggestion(
+                                        lean_calls::init::data::to_string::name::to_string(
+                                            replacement.clone(),
+                                            true,
+                                        ),
+                                        None,
+                                        None,
+                                        None,
+                                        lean_types::lean::meta::hint::DiffGranularity::Auto,
+                                    );
+                                    let hint = slean_meta::hint::message_data_hint(
+                                        c,
+                                        cat(vec![
+                                            m("Deprecate in favor of `"),
+                                            next_msg,
+                                            m("` instead:"),
+                                        ]),
+                                        &lean_obj::LArray::from_vec(vec![sugg]),
+                                        Some(id.clone()),
+                                        LOption::none(),
+                                        b,
+                                    )?;
+                                    msg = cat(vec![msg, hint]);
+                                }
+                            }
+                            slean_core::rt::log::log_warning(c, msg)?;
+                        }
+                        Some(_) => {}
+                    }
+                }
+            }
+            let old = lean_calls::lean::environment::environment_find_q_(
+                env.clone(),
+                decl_name.clone(),
+                b,
+            );
+            let new = lean_calls::lean::environment::environment_find_q_(env, new_name.clone(), b);
+            if let (Some(old_decl), Some(new_decl)) = (old.get().cloned(), new.get().cloned()) {
+                let same = run_meta_defaults(c, |mm| {
+                    crate::deprecated::are_types_reducibly_def_eq(mm, &old_decl, &new_decl)
+                })?;
+                if same {
+                    if type_changed_q.is_some() {
+                        slean_core::rt::log::log_warning(
+                            c,
+                            t(
+                                "The `+typeChanged` marker is not needed because the updated constant has the same type.",
+                            ),
+                        )?;
+                    }
+                } else if type_changed_q.is_none() {
+                    let tail = |s: &Option<Syntax>| {
+                        s.as_ref().and_then(|s| {
+                            lean_calls::init::prelude::syntax_get_tail_pos_q(s, true)
+                                .get()
+                                .cloned()
+                        })
+                    };
+                    let hint = match tail(&text_q).or_else(|| tail(&id_q)) {
+                        Some(pos) => {
+                            let span = slean_data::vocab::syntax::of_range(
+                                Range::mk(pos.clone(), pos),
+                                true,
+                            );
+                            let sugg = crate::deprecated::hint_suggestion(
+                                LString::new(" +typeChanged"),
+                                Some(t("+typeChanged")),
+                                Some(lam_0.clone()),
+                                Some(span),
+                                lean_types::lean::meta::hint::DiffGranularity::None,
+                            );
+                            slean_meta::hint::message_data_hint(
+                                c,
+                                t("Add `+typeChanged`:"),
+                                &lean_obj::LArray::from_vec(vec![sugg]),
+                                None,
+                                LOption::none(),
+                                b,
+                            )?
+                        }
+                        None => lean_calls::lean::message::hint_prime(t(
+                            "Add `+typeChanged` to silence this warning.",
+                        )),
+                    };
+                    slean_core::rt::log::log_warning(
+                        c,
+                        cat(vec![
+                            m("The updated constant has a different type:"),
+                            lean_calls::lean::message::indent_expr(
+                                lean_calls::lean::declaration::r_type(&new_decl),
+                            ),
+                            m("\ninstead of"),
+                            lean_calls::lean::message::indent_expr(
+                                lean_calls::lean::declaration::r_type(&old_decl),
+                            ),
+                            m(
+                                "\n\nThis suggests that addressing the deprecation might be more involved than simply replacing the old name with the new name. This is often expected, but sometimes it indicates that the deprecation is in favor of the wrong declaration, or that there is a mistake in one of the statements.\n\nIf the type difference is intentional, use `+typeChanged` to silence this warning.",
+                            ),
+                            hint,
+                        ]),
+                    )?;
+                }
+            }
+        }
+    }
+    let get_string = |s: &Option<Syntax>| {
+        s.as_ref()
+            .map(|s| lean_calls::init::meta::defs::get_string(TSyntax::cast_ref(s.as_obj())))
+    };
+    let text_s = get_string(&text_q);
+    let since_s = get_string(&since_q);
+    if id_q.is_none() && text_s.is_none() {
+        slean_core::rt::log::log_warning(
+            c,
+            t("`[deprecated]` attribute should specify either a new name or a deprecation message"),
+        )?;
+    }
+    if since_s.is_none() {
+        let hint = crate::deprecated::mk_since_hint(c, stx.clone())?;
+        slean_core::rt::log::log_warning(
+            c,
+            cat(vec![
+                m(
+                    "`[deprecated]` attribute should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
+                ),
+                hint,
+            ]),
+        )?;
+    }
+    let opt = |o: Option<LString>| match o {
+        Some(s) => LOption::some(s),
+        None => LOption::none(),
+    };
+    let new_name_q = match new_name_q {
+        Some(n) => LOption::some(n),
+        None => LOption::none(),
+    };
+    Ok(DeprecationEntry::mk(new_name_q, opt(text_s), opt(since_s)).into_obj())
+}
+
+pub(crate) fn names(parts: &[&str]) -> lean_types::init::prelude::Name {
+    use lean_types::init::prelude::{Name, NameApi as _};
+    parts
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
+}
+
+/// `MetaM.run' x` with `{}`'s context and state (the structure defaults, as the compiled code
+/// builds them; not `Inhabited`'s).
+fn run_meta_defaults<T>(
+    c: &mut slean_core::rt::core_m::CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> R<T>,
+) -> R<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = slean_core::rt::defaults::meta_context();
+    let st = slean_core::rt::defaults::meta_state();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
