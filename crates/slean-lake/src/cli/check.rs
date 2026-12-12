@@ -475,8 +475,6 @@ const MK_CHALLENGE: u8 = 2;
 const READ: u8 = 0;
 
 lean_obj::import! {
-    /// `LeanExport.parseStream`
-    fn parse_stream(stream: Obj) -> Result<Obj, IoError> = "l_LeanExport_parseStream";
     /// `Lake.Check.compareAt` (`Except String Unit`)
     fn compare_at(challenge: Obj, solution: Obj, targets: &LArray<Name>, defs: &LArray<Name>, prims: LArray<Name>) -> Obj = "l_Lake_Check_compareAt";
     /// `Lake.Check.checkAxioms` (`Except String Unit`)
@@ -618,10 +616,13 @@ fn call_m(f: &Obj, path: FilePath, ctx: &Obj) -> Result<Obj, IoError> {
     lean_obj::closure::decode_est_out(r).map_err(IoError::from_obj)
 }
 
-/// The export of `path` parsed (`LeanExport.parseStream` of the file).
+/// The export of `path` parsed (`LeanExport.parseStream` of the file: slean-leanexport's port,
+/// called by its Rust path so the crate is linked; by name, its symbol came from the compiled
+/// LeanExport object, which the all-Rust binary has no more).
 fn parse_export(path: &FilePath) -> Result<Obj, IoError> {
     let h = lean_calls::init::system::io::mk(path, READ)?;
-    parse_stream(stream_of_handle(h))
+    let stream = lean_types::init::system::io::Stream::from_obj(stream_of_handle(h));
+    slean_leanexport::parse::parse_stream(stream).map(Value::into_obj)
 }
 
 /// `Lake.Check.getExternalKernels`.
