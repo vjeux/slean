@@ -32,10 +32,24 @@ pub mod safe {
     }
 
     /// One pattern `name a₁ … aₙ` against `e` ([`spine`], then [`app_of`]): `let_expr … := e`,
-    /// `match_expr (meta := false)` and a term-level `match_expr`.
+    /// `match_expr (meta := false)` and a term-level `match_expr`. The walk stops at the
+    /// `n + 1`-th argument: the pattern cannot match a longer spine, and the cleanups it skips are
+    /// pure (the literal-value tests of the simprocs call this on most subterms).
     pub fn app_args(e: &Expr, name: &Name, n: usize) -> Option<Vec<Expr>> {
-        let (head, args) = spine(e);
-        app_of(&head, &args, name, n).map(|a| a.to_vec())
+        let mut f = cleanup_annotations(e.clone());
+        let mut args = Vec::new();
+        while let ExprView::App { arg, .. } = f.view() {
+            if args.len() == n {
+                return None;
+            }
+            args.push(arg.clone());
+            f = app_fn_cleanup(f);
+        }
+        if args.len() != n || !is_const_of(&f, name) {
+            return None;
+        }
+        args.reverse();
+        Some(args)
     }
 
     /// [`app_args`] on `instantiateMVarsIfMVarApp e`: `let_expr … ← e` and a `match_expr e with`

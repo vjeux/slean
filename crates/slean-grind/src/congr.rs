@@ -11,14 +11,13 @@ use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::types::ENode;
 use lean_types::prelude::*;
-use slean_sym::expr_match::safe::{app_of, spine};
+use slean_sym::expr_match::safe::app_args;
 use slean_sym::name;
 
 /// `match_expr e with | c a₁ … aₙ`: the arguments when `e` matches (slean-sym's `match_expr` spine:
 /// `cleanupAnnotations` on the discriminant and on each function prefix).
 fn match_app(e: &Expr, c: &lean_types::init::prelude::Name, n: usize) -> Option<Vec<Expr>> {
-    let (head, args) = spine(e);
-    app_of(&head, &args, c, n).map(|a| a.to_vec())
+    app_args(e, c, n)
 }
 
 name! {
