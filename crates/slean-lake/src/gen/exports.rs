@@ -15536,6 +15536,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_version_major "Lake.version.major", constant l_Lake_version_minor "Lake.version.minor", constant l_Lake_version_patch "Lake.version.patch", constant l_Lake_version_isRelease "Lake.version.isRelease" u8, constant l_Lake_version_specialDesc "Lake.version.specialDesc", constant l_Lake_versionString "Lake.versionString", constant l_Lake_uiVersionString "Lake.uiVersionString"] meta [];
     global l_Lake_version_major = crate::version::major;
     global l_Lake_version_minor = crate::version::minor;
     global l_Lake_version_patch = crate::version::patch;
