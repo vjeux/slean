@@ -229,16 +229,18 @@ fn is_initializer(s: &str) -> bool {
 
 /// A no_std Rust staticlib defining every symbol of `syms` (name, nm type): a function stub
 /// writes `slean stub: <name>` and aborts; an initializer returns a static `IO` success (a
-/// persistent `EStateM.Result.ok () ()` object); a datum is a zeroed word.
+/// persistent `EST.Out.ok ()` object: one field, as `lean_obj::closure::decode_est_out` reads
+/// it); a datum is a zeroed word.
 pub fn stubs_source(syms: &[(String, char)]) -> String {
     let mut s = String::from(
         "#![no_std]\n#![allow(non_upper_case_globals, non_snake_case, static_mut_refs)]\n\
          unsafe extern \"C\" {\n    fn write(fd: i32, buf: *const u8, n: usize) -> isize;\n    fn abort() -> !;\n}\n\
          #[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! {\n    unsafe { abort() }\n}\n\
          fn hit(msg: &[u8]) -> ! {\n    unsafe {\n        write(2, msg.as_ptr(), msg.len());\n        abort()\n    }\n}\n\
-         /// A persistent (m_rc 0) constructor object, tag 0, two fields `lean_box(0)`: `IO` success.\n\
+         /// A persistent (m_rc 0) constructor object, tag 0, one field `lean_box(0)`: `IO` success\n\
+         /// (`EST.Out.ok ()`).\n\
          #[repr(C, align(8))]\npub struct IoOk([u64; 3]);\n\
-         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0002_0018_0000_0000, 1, 1]);\n",
+         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0001_0010_0000_0000, 1, 1]);\n",
     );
     for (name, t) in syms {
         if is_initializer(name) {
@@ -352,7 +354,7 @@ pub fn stubs_log_source(syms: &[(String, char)]) -> String {
          #[panic_handler]\nfn panic(_: &core::panic::PanicInfo) -> ! {\n    unsafe { abort() }\n}\n\
          fn log(seen: &AtomicBool, line: &[u8]) {\n    if seen.swap(true, Ordering::Relaxed) {\n        return;\n    }\n    unsafe {\n        let p = getenv(b\"SLEAN_STUB_LOG\\0\".as_ptr());\n        if p.is_null() {\n            write(2, line.as_ptr(), line.len());\n            return;\n        }\n        // O_WRONLY | O_CREAT | O_APPEND\n        let fd = open(p, 0o2101, 0o644);\n        if fd >= 0 {\n            write(fd, line.as_ptr(), line.len());\n            close(fd);\n        }\n    }\n}\n\
          #[repr(C, align(8))]\npub struct IoOk([u64; 3]);\n\
-         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0002_0018_0000_0000, 1, 1]);\n",
+         pub static SLEAN_STUB_IO_OK: IoOk = IoOk([0x0001_0010_0000_0000, 1, 1]);\n",
     );
     for (i, (name, t)) in syms.iter().enumerate() {
         if matches!(t, 'T' | 't' | 'W' | 'w') || is_initializer(name) {
@@ -1232,6 +1234,31 @@ mod tests {
         assert!(src.contains("fn l_Lean_f() -> ! {\n    hit(b\"slean stub: l_Lean_f\\n\")"));
         assert!(src.contains("fn initialize_Lean_M() -> *const IoOk"));
         assert!(src.contains("pub static mut l_Lean_c: usize = 0;"));
+    }
+
+    /// spec 040 FR27: a stub's `IO` success is `EST.Out.ok ()` as v4.36 lays it out, one object
+    /// field (m_other 1, 16 bytes, tag 0), in both stub libraries; the earlier two-field object
+    /// made `decode_est_out` panic on every stubbed `IO` function the log-mode probe reached.
+    #[test]
+    fn stub_io_success_is_a_one_field_est_out() {
+        let syms = [("l_Lean_f".to_string(), 'T')];
+        for src in [stubs_source(&syms), stubs_log_source(&syms)] {
+            let pat = "IoOk = IoOk([";
+            let start = src.find(pat).expect("the IO success object") + pat.len();
+            let word = src[start..]
+                .split(',')
+                .next()
+                .unwrap()
+                .trim()
+                .replace('_', "");
+            let header = u64::from_str_radix(word.trim_start_matches("0x"), 16).unwrap();
+            // m_rc (bits 0-31), m_cs_sz (32-47), m_other = number of object fields (48-55),
+            // m_tag (56-63)
+            assert_eq!(header & 0xffff_ffff, 0, "persistent: {src}");
+            assert_eq!((header >> 32) & 0xffff, 16, "header and one field: {src}");
+            assert_eq!((header >> 48) & 0xff, 1, "one object field: {src}");
+            assert_eq!(header >> 56, 0, "tag 0 (ok): {src}");
+        }
     }
 }
 
