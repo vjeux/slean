@@ -2489,7 +2489,6 @@ lean::environment::eval_const_check
 lean::environment::eval_const_core
 lean::environment::export_ir_entries
 lean::environment::finalize_import
-lean::environment::find_async_core_q
 lean::environment::find_async_q
 lean::environment::find_const_val_q
 lean::environment::free_regions

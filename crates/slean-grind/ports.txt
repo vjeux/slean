@@ -2296,10 +2296,10 @@ _private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModule
 Lean.Meta.Grind.mkExtension._auto_1 = gen_constants::c_l_lean_meta_grind_mkextension_auto_1
 Lean.Parser.Command.registerGrindAttr = gen_constants::c_l_lean_parser_command_registergrindattr
 Lean.Meta.Grind.SolverExtensionStateSpec = gen_constants::c_l_lean_meta_grind_solverextensionstatespec
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedMethods = gen_constants::c_l_lean_meta_grind_instinhabitedmethods
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedMethods.default = gen_constants::c_l_lean_meta_grind_instinhabitedmethods_default
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.instInhabitedSolverExtensionState = gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate
-# pending (generated constants, off until their landing gate): Lean.Meta.Grind.anchorPrefixToString._boxed_const_1 = gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1
+Lean.Meta.Grind.instInhabitedMethods = gen_constants::c_l_lean_meta_grind_instinhabitedmethods
+Lean.Meta.Grind.instInhabitedMethods.default = gen_constants::c_l_lean_meta_grind_instinhabitedmethods_default
+Lean.Meta.Grind.instInhabitedSolverExtensionState = gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate
+Lean.Meta.Grind.anchorPrefixToString._boxed_const_1 = gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1
 Lean.Meta.Grind.instAndThenVarCollector = gen_constants::c_l_lean_meta_grind_instandthenvarcollector
 Lean.Meta.Grind.instCoeFunVarRenameForallVar = gen_constants::c_l_lean_meta_grind_instcoefunvarrenameforallvar
 # ---- end of generated constants ----
