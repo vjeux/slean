@@ -174,6 +174,7 @@ Lean.Elab.Tactic.evalGrindTraceCore = main_::eval_grind_trace_core
 Lean.Elab.Tactic.evalGrindTrace = main_::eval_grind_trace
 Lean.Elab.Tactic.elabResetGrindAttrs = main_::elab_reset_grind_attrs
 Lean.Elab.Tactic.elabGrindPattern = main_::elab_grind_pattern
+_private.Lean.Elab.Tactic.Grind.Main.0.Lean.Elab.Tactic.elabGrindPattern.go = main_::entry_elab_grind_pattern_go
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.checkEMatchTheorem = lint::check_e_match_theorem
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintSkip = lint::elab_grind_lint_skip
 _private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.elabGrindLintMute = lint::elab_grind_lint_mute

@@ -2076,3 +2076,26 @@ pub fn grind_params_pos() -> lean_obj::Nat {
 pub fn grind_only_pos() -> lean_obj::Nat {
     lean_obj::Nat::small(2)
 }
+
+/// The export of `elabGrindPattern.go attrName? thmName terms cnstrs? kind` (private; `terms` the
+/// separated array, its elements at even positions).
+pub fn entry_elab_grind_pattern_go(
+    c: &mut lean_types::monad::CommandM<'_>,
+    attr_name: &lean_types::Option<lean_types::init::prelude::TSyntax>,
+    thm_name: lean_types::init::prelude::TSyntax,
+    terms: lean_types::init::prelude::TSepArray,
+    cnstrs: lean_types::Option<lean_types::init::prelude::TSyntax>,
+    kind: lean_types::lean::attributes::AttributeKind,
+) -> Res<()> {
+    use lean_types::init::prelude::TSepArrayApi as _;
+    let syn = |t: &lean_types::init::prelude::TSyntax| Syntax::from_obj(t.clone().into_obj());
+    let terms: Vec<Syntax> = terms.elems_and_seps().iter().step_by(2).cloned().collect();
+    elab_grind_pattern_go(
+        c,
+        attr_name.get().map(syn),
+        syn(&thm_name),
+        terms,
+        cnstrs.get().map(syn),
+        kind as u8,
+    )
+}
