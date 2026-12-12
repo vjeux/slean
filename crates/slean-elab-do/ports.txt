@@ -376,3 +376,7 @@ Lean.Elab.Term.Do.instInhabitedCode.default = derived::lean_elab_term_do_inst_in
 Lean.Elab.Do.warnIntrinsicExperimental = do_::basic::warn_intrinsic_experimental
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Elab.Do = module
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Elab.Term.Do.ToTerm.instInhabitedKind = gen_constants::c_l_lean_elab_term_do_toterm_instinhabitedkind
+# ---- end of generated constants ----

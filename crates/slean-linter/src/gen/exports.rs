@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 73d66f882d2087fc
+//! ports.txt fingerprint: 5fb5894b5bbd8922
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -1182,8 +1182,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Linter_registerSet___auto__1];
+    globals [];
     scalar_globals [];
+    init_steps runtime [] meta [constant l_Lean_Linter_registerSet___auto__1 "Lean.Linter.registerSet._auto_1"];
     port "Lean.Linter.registerSet" = crate::sets::entries::register_set {
         fn l_Lean_Linter_registerSet(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l_Lean_Linter_registerSet___boxed;
@@ -1192,6 +1193,7 @@ lean_obj::export! {
         fn l_Lean_Linter_insertLinterSet(x0: _ O, x1: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_obj::Obj;
         red_arg l_Lean_Linter_insertLinterSet___redArg(x1, x2, x3);
     }
+    global l_Lean_Linter_registerSet___auto__1 = crate::gen_constants::c_l_lean_linter_registerset_auto_1;
 }
 
 lean_obj::export! {
@@ -1365,6 +1367,12 @@ lean_obj::export! {
     port "Lean.Linter.getNewDecls" = crate::util::entries::get_new_decls {
         fn l_Lean_Linter_getNewDecls(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::init::prelude::Name>;
     }
+}
+
+lean_obj::export! {
+    pending lean_linter_init_pending;
+    global l_Lean_Linter_instEmptyCollectionLinterSets = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets;
+    global l_Lean_Linter_instEmptyCollectionLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1;
 }
 
 lean_obj::export! {

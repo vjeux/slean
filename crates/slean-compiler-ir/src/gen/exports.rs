@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 508f745b754f4656
+//! ports.txt fingerprint: bb19b2643e53a315
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -1301,7 +1301,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex: u64, l_Lean_LLVM_AttributeIndex_AttributeReturnIndex: u64, l_Lean_LLVM_CodegenFileType_AssemblyFile: u64, l_Lean_LLVM_CodegenFileType_ObjectFile: u64, l_Lean_LLVM_IntPredicate_EQ: u64, l_Lean_LLVM_IntPredicate_NE: u64, l_Lean_LLVM_IntPredicate_UGT: u64];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_LLVM_CodegenFileType_AssemblyFile "Lean.LLVM.CodegenFileType.AssemblyFile" u64, constant l_Lean_LLVM_CodegenFileType_ObjectFile "Lean.LLVM.CodegenFileType.ObjectFile" u64, constant l_Lean_LLVM_IntPredicate_EQ "Lean.LLVM.IntPredicate.EQ" u64, constant l_Lean_LLVM_IntPredicate_NE "Lean.LLVM.IntPredicate.NE" u64, constant l_Lean_LLVM_IntPredicate_UGT "Lean.LLVM.IntPredicate.UGT" u64, constant l_Lean_LLVM_AttributeIndex_AttributeReturnIndex "Lean.LLVM.AttributeIndex.AttributeReturnIndex" u64, constant l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex "Lean.LLVM.AttributeIndex.AttributeFunctionIndex" u64, constant l_Lean_LLVM_Visibility_default "Lean.LLVM.Visibility.default" u64, constant l_Lean_LLVM_Visibility_hidden "Lean.LLVM.Visibility.hidden" u64, constant l_Lean_LLVM_Visibility_protected "Lean.LLVM.Visibility.protected" u64, constant l_Lean_LLVM_DLLStorageClass_default "Lean.LLVM.DLLStorageClass.default" u64, constant l_Lean_LLVM_DLLStorageClass_import "Lean.LLVM.DLLStorageClass.import" u64, constant l_Lean_LLVM_DLLStorageClass_export "Lean.LLVM.DLLStorageClass.export" u64, constant l_Lean_LLVM_Linkage_external "Lean.LLVM.Linkage.external" u64, constant l_Lean_LLVM_Linkage_availableExternally "Lean.LLVM.Linkage.availableExternally" u64, constant l_Lean_LLVM_Linkage_linkOnceAny "Lean.LLVM.Linkage.linkOnceAny" u64, constant l_Lean_LLVM_Linkage_linkOnceODR "Lean.LLVM.Linkage.linkOnceODR" u64, constant l_Lean_LLVM_Linkage_linkOnceODRAutoHide "Lean.LLVM.Linkage.linkOnceODRAutoHide" u64, constant l_Lean_LLVM_Linkage_weakAny "Lean.LLVM.Linkage.weakAny" u64, constant l_Lean_LLVM_Linkage_weakODR "Lean.LLVM.Linkage.weakODR" u64, constant l_Lean_LLVM_Linkage_appending "Lean.LLVM.Linkage.appending" u64, constant l_Lean_LLVM_Linkage_internal "Lean.LLVM.Linkage.internal" u64, constant l_Lean_LLVM_Linkage_private "Lean.LLVM.Linkage.private" u64, constant l_Lean_LLVM_Linkage_dllImport "Lean.LLVM.Linkage.dllImport" u64, constant l_Lean_LLVM_Linkage_dllExport "Lean.LLVM.Linkage.dllExport" u64, constant l_Lean_LLVM_Linkage_externalWeak "Lean.LLVM.Linkage.externalWeak" u64, constant l_Lean_LLVM_Linkage_ghost "Lean.LLVM.Linkage.ghost" u64, constant l_Lean_LLVM_Linkage_common "Lean.LLVM.Linkage.common" u64, constant l_Lean_LLVM_Linkage_linkerPrivate "Lean.LLVM.Linkage.linkerPrivate" u64, constant l_Lean_LLVM_Linkage_linkerPrivateWeak "Lean.LLVM.Linkage.linkerPrivateWeak" u64] meta [];
     port "Lean.LLVM.Value.isNull" = crate::compiler::ir::llvm_bindings::value_is_null {
         fn l_Lean_LLVM_Value_isNull(x0: usize, x1: usize) -> bool;
         boxed l_Lean_LLVM_Value_isNull___boxed;
@@ -1394,6 +1395,13 @@ lean_obj::export! {
     global l_Lean_LLVM_Linkage_common: u64 = crate::compiler::ir::llvm_bindings::linkage_common;
     global l_Lean_LLVM_Linkage_linkerPrivate: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private;
     global l_Lean_LLVM_Linkage_linkerPrivateWeak: u64 = crate::compiler::ir::llvm_bindings::linkage_linker_private_weak;
+    global l_Lean_LLVM_AttributeIndex_AttributeFunctionIndex: u64 = crate::gen_constants::c_l_lean_llvm_attributeindex_attributefunctionindex;
+    global l_Lean_LLVM_AttributeIndex_AttributeReturnIndex: u64 = crate::gen_constants::c_l_lean_llvm_attributeindex_attributereturnindex;
+    global l_Lean_LLVM_CodegenFileType_AssemblyFile: u64 = crate::gen_constants::c_l_lean_llvm_codegenfiletype_assemblyfile;
+    global l_Lean_LLVM_CodegenFileType_ObjectFile: u64 = crate::gen_constants::c_l_lean_llvm_codegenfiletype_objectfile;
+    global l_Lean_LLVM_IntPredicate_EQ: u64 = crate::gen_constants::c_l_lean_llvm_intpredicate_eq;
+    global l_Lean_LLVM_IntPredicate_NE: u64 = crate::gen_constants::c_l_lean_llvm_intpredicate_ne;
+    global l_Lean_LLVM_IntPredicate_UGT: u64 = crate::gen_constants::c_l_lean_llvm_intpredicate_ugt;
 }
 
 lean_obj::export! {
@@ -2686,7 +2694,7 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1, l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1];
+    globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1" box u32 85, constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1" box u32 117, constant l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1 "_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1" box u32 120] meta [];
     port "String.Internal.mangle" = crate::compiler::name_mangling::string_internal_mangle {
@@ -2723,6 +2731,9 @@ lean_obj::export! {
         fn l_Lean_Name_demangle_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_types::init::prelude::Name>;
         boxed l_Lean_Name_demangle_x3f___boxed;
     }
+    global l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__1_splitter___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1;
+    global l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__4_splitter___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1;
+    global l___private_Lean_Compiler_NameMangling_0__Lean_Name_demangleAux_match__6_splitter___redArg___boxed__const__1 = crate::gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1;
 }
 
 lean_obj::export! {
