@@ -19,6 +19,11 @@ lean_obj::import! {
 static INFO_TREES_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "infoTreesCmd"]));
 
 /// `elabInfoTrees`: `#info_trees in cmd` elaborates `cmd` and logs the info trees it left.
+#[lean_obj::builtin_command_elab(
+    "Lean.infoTreesCmd",
+    decl = "Lean.Elab.Tactic.InfoTrees.elabInfoTrees",
+    lean_src = "Lean/Elab/InfoTrees.lean:18"
+)]
 pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     // `(command| #info_trees%$tk in $cmd)`
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), INFO_TREES_CMD.get()) {

@@ -153,6 +153,13 @@ pub fn register_failed_to_infer_binder_type_info(
 }
 
 /// `elabArrow`: `α → β`, both sides elaborated independently.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.arrow",
+    decl = "Lean.Elab.Term.elabArrow",
+    lean_src = "Lean/Elab/Binders.lean:285",
+    range = "285:27-292:50",
+    selection = "285:31-285:40"
+)]
 pub fn elab_arrow(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -198,6 +205,13 @@ fn forall_over(term: Syntax) -> Closure {
 }
 
 /// `elabForall`: `∀ binders, term`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.forall",
+    decl = "Lean.Elab.Term.elabForall",
+    lean_src = "Lean/Elab/Binders.lean:270",
+    range = "270:30-276:31",
+    selection = "270:34-270:44"
+)]
 pub fn elab_forall(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -213,7 +227,17 @@ pub fn elab_forall(
     lean_calls::lean::elab::binders::elab_binders::<Expr>(m, binders, forall_over(term).into_obj())
 }
 
-/// `elabDepArrow`: `(x : α) → β`.
+/// The dependent arrow. `(x : α) → β` is equivalent to `∀ x : α, β`, but we usually
+/// reserve the latter for propositions. Also written as `Π x : α, β` (the "Pi-type")
+/// in the literature.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.depArrow",
+    decl = "Lean.Elab.Term.elabDepArrow",
+    lean_src = "Lean/Elab/Binders.lean:298",
+    doc,
+    range = "298:30-303:38",
+    selection = "298:34-298:46"
+)]
 pub fn elab_dep_arrow(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -1134,6 +1158,13 @@ fn let_decl_body(
 }
 
 /// `elabLetDecl`: `let` (the default configuration).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.let",
+    decl = "Lean.Elab.Term.elabLetDecl",
+    lean_src = "Lean/Elab/Binders.lean:773",
+    range = "773:27-774:129",
+    selection = "773:31-773:42"
+)]
 pub fn elab_let_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1145,6 +1176,11 @@ pub fn elab_let_decl(
 }
 
 /// `elabHaveDecl`: `have`, a nondependent `let`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.have",
+    decl = "Lean.Elab.Term.elabHaveDecl",
+    lean_src = "Lean/Elab/Binders.lean:942"
+)]
 pub fn elab_have_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1156,6 +1192,13 @@ pub fn elab_have_decl(
 }
 
 /// `elabLetFunDecl`: the deprecated `let_fun`, a `have` (with a deprecation lint).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.let_fun",
+    decl = "Lean.Elab.Term.elabLetFunDecl",
+    lean_src = "Lean/Elab/Binders.lean:776",
+    range = "776:31-777:130",
+    selection = "776:35-776:49"
+)]
 pub fn elab_let_fun_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1199,6 +1242,13 @@ fn elab_let_decl_core_with(
 }
 
 /// `elabLetDelayedDecl`: `let_delayed`, whose value is elaborated after the body.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.let_delayed",
+    decl = "Lean.Elab.Term.elabLetDelayedDecl",
+    lean_src = "Lean/Elab/Binders.lean:779",
+    range = "779:35-780:128",
+    selection = "779:39-779:57"
+)]
 pub fn elab_let_delayed_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1208,6 +1258,13 @@ pub fn elab_let_delayed_decl(
 }
 
 /// `elabLetTmpDecl`: `let_tmp`, kept only when used.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.let_tmp",
+    decl = "Lean.Elab.Term.elabLetTmpDecl",
+    lean_src = "Lean/Elab/Binders.lean:782",
+    range = "782:31-783:128",
+    selection = "782:35-782:49"
+)]
 pub fn elab_let_tmp_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1217,6 +1274,11 @@ pub fn elab_let_tmp_decl(
 }
 
 /// `elabLetIDecl`: `letI`, inlined into the body.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.letI",
+    decl = "Lean.Elab.Term.elabLetIDecl",
+    lean_src = "Lean/Elab/Binders.lean:957"
+)]
 pub fn elab_let_i_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1226,6 +1288,11 @@ pub fn elab_let_i_decl(
 }
 
 /// `elabHaveIDecl`: `haveI`, a nondependent `letI`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.haveI",
+    decl = "Lean.Elab.Term.elabHaveIDecl",
+    lean_src = "Lean/Elab/Binders.lean:960"
+)]
 pub fn elab_have_i_decl(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1791,6 +1858,13 @@ fn simple_binder_with_type(
 }
 
 /// `expandForall`: `forall xs : ty, b` is `forall (x₁ : ty) … , b`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.forall",
+    decl = "Lean.Elab.Term.expandForall",
+    lean_src = "Lean/Elab/Binders.lean:264",
+    range = "264:41-268:31",
+    selection = "264:45-264:57"
+)]
 pub fn expand_forall(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1835,6 +1909,13 @@ pub fn expand_forall(
 }
 
 /// `expandExplicitFun`: `@fun | alts` is `expandMatchAltsIntoMatch` with explicit binders.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.explicit",
+    decl = "Lean.Elab.Term.expandExplicitFun",
+    lean_src = "Lean/Elab/Binders.lean:609",
+    range = "609:46-612:31",
+    selection = "609:50-609:67"
+)]
 pub fn expand_explicit_fun(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1897,6 +1978,13 @@ pub fn expand_let_eqns_decl(
 
 /// `expandFun`: `fun xs : ty => b` gets typed simple binders; `fun` with pattern binders is
 /// `expandFunBinders`'s `match`; `fun | alts` is `expandMatchAltsIntoMatch`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.fun",
+    decl = "Lean.Elab.Term.expandFun",
+    lean_src = "Lean/Elab/Binders.lean:596",
+    range = "596:41-607:31",
+    selection = "596:45-596:54"
+)]
 pub fn expand_fun(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2210,6 +2298,13 @@ pub fn expand_binder_modifier(
 
 /// `elabFun`: `fun binders => body` elaborated with `elabFunBinders` (its binders normalized by
 /// `expandFunBinders`), the body against the remaining expected type.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.fun",
+    decl = "Lean.Elab.Term.elabFun",
+    lean_src = "Lean/Elab/Binders.lean:626",
+    range = "626:35-639:31",
+    selection = "626:39-626:46"
+)]
 pub fn elab_fun(
     m: &mut TermM<'_>,
     stx: Syntax,

@@ -57,6 +57,13 @@ fn opt_node(stx: &Syntax, k: &Name) -> Option<Option<Syntax>> {
 /// `elabBinderPred stx` (the `binder_predicate` command): a `syntax … : binderPred` declaration
 /// for the predicate's arguments (its kind from `elabSyntax`), then the `macro_rules` rewriting
 /// `satisfies_binder_pred% $x <pattern>` to the right-hand side.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.binderPredicate",
+    decl = "Lean.Elab.Command.elabBinderPred",
+    lean_src = "Lean/Elab/BinderPredicates.lean:14",
+    range = "14:40-33:31",
+    selection = "14:44-14:58"
+)]
 pub fn elab_binder_pred(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     use lean_types::prelude::*;
     let stx = &stx;

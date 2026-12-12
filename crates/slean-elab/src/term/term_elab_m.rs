@@ -5000,6 +5000,11 @@ pub fn register_derivable_class(
 
 /// `elabFixedTermElab`: the `elabToSyntax% i` term elaborated by the `i`-th fixed term elaborator
 /// of the context.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.elabToSyntax",
+    decl = "Lean.Elab.Term.elabFixedTermElab",
+    lean_src = "Lean/Elab/Term/TermElabM.lean:855"
+)]
 pub fn elab_fixed_term_elab(
     m: &mut TermM<'_>,
     stx: &Syntax,

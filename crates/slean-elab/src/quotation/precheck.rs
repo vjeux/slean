@@ -520,6 +520,13 @@ pub mod entries {
     pub fn precheck_choice(m: &mut PrecheckM<'_>, stx: &Syntax) -> R<()> {
         super::precheck_choice(m, stx)
     }
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.precheckedQuot",
+        decl = "Lean.Elab.Term.Quotation.elabPrecheckedQuot",
+        lean_src = "Lean/Elab/Quotation/Precheck.lean:139",
+        range = "139:36-142:60",
+        selection = "139:40-139:58"
+    )]
     pub fn elab_prechecked_quot(
         m: &mut TermM<'_>,
         stx: Syntax,

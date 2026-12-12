@@ -176,6 +176,13 @@ pub mod entries {
     use super::*;
 
     /// `elabAuxDef stx` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Elab.Command.aux_def",
+        decl = "Lean.Elab.Command.elabAuxDef",
+        lean_src = "Lean/Elab/AuxDef.lean:21",
+        range = "21:0-33:31",
+        selection = "21:4-21:14"
+    )]
     pub fn elab_aux_def(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
         super::elab_aux_def(m, stx)
     }

@@ -25,6 +25,11 @@ static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::quot::name(&["ident"]))
 
 /// `elabRecommendedSpelling stx`: the recommended spelling of the notation, recorded for the
 /// declarations it names (each resolved with its info tree entry and recorded as a module use).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.recommended_spelling",
+    decl = "Lean.Elab.Term.Doc.elabRecommendedSpelling",
+    lean_src = "Lean/Elab/RecommendedSpelling.lean:18"
+)]
 pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     use crate::quot::{arg, is_none, is_of_kind, matches_null};
     use lean_types::OptionApi as _;

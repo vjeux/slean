@@ -736,8 +736,16 @@ static NAMESPACE_KIND: LeanLazy<Name> =
 static END_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "end"]));
 static NULL_KIND: LeanLazy<Name> = LeanLazy::new(|| name_of(&["null"]));
 
-/// `expandNamespacedDeclaration stx`: `def Foo.Bla.f …` is `namespace Foo.Bla end_local_scope 2
-/// def f … end Foo.Bla`, at the declaration's keyword.
+/// Macro that expands a declaration with a complex name into an explicit `namespace` block.
+/// Implementing this step as a macro means that reuse checking is handled by `elabCommand`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Command.declaration",
+    decl = "Lean.Elab.Command.expandNamespacedDeclaration",
+    lean_src = "Lean/Elab/Declaration.lean:196",
+    doc,
+    range = "196:0-203:34",
+    selection = "196:4-196:31"
+)]
 pub fn expand_namespaced_declaration(
     stx: Syntax,
     ctx: &MacroContext,
@@ -790,6 +798,13 @@ static SECTION_HEADER_KIND: LeanLazy<Name> =
 
 /// `expandMutualPreamble stx`: a `mutual` block starting with preamble commands (`variable`,
 /// `open`, …) is `section preamble mutual rest end end`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Command.mutual",
+    decl = "Lean.Elab.Command.expandMutualPreamble",
+    lean_src = "Lean/Elab/Declaration.lean:330",
+    range = "330:0-337:74",
+    selection = "330:4-330:24"
+)]
 pub fn expand_mutual_preamble(
     stx: Syntax,
     ctx: &MacroContext,
@@ -839,6 +854,13 @@ static DECLARATION_KIND: LeanLazy<Name> =
 
 /// `expandMutualElement stx`: the macro-expanded elements of a `mutual` block (declarations are
 /// left to the mutual elaborator), unsupported when none expands.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Command.mutual",
+    decl = "Lean.Elab.Command.expandMutualElement",
+    lean_src = "Lean/Elab/Declaration.lean:313",
+    range = "313:0-327:26",
+    selection = "313:4-313:23"
+)]
 pub fn expand_mutual_element(
     stx: Syntax,
     ctx: &MacroContext,
@@ -892,6 +914,13 @@ pub fn expand_mutual_element(
 
 /// `expandMutualNamespace stx`: a `mutual` block whose declarations share a namespace is
 /// `namespace ns mutual … end end ns` with the names made relative.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Command.mutual",
+    decl = "Lean.Elab.Command.expandMutualNamespace",
+    lean_src = "Lean/Elab/Declaration.lean:295",
+    range = "295:0-310:38",
+    selection = "295:4-295:25"
+)]
 pub fn expand_mutual_namespace(
     stx: Syntax,
     ctx: &MacroContext,
@@ -1098,6 +1127,13 @@ fn elab_declaration_body(
 
 /// `elabAttr stx`: `attribute [$attrs,*] $ids*` — the attributes applied to (and `-attr`s erased
 /// from) each named declaration.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.attribute",
+    decl = "Lean.Elab.Command.elabAttr",
+    lean_src = "Lean/Elab/Declaration.lean:351",
+    range = "351:36-383:39",
+    selection = "351:40-351:48"
+)]
 pub fn elab_attr(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: &Syntax,
@@ -1439,6 +1475,11 @@ fn init_modifiers(stx: &Syntax) -> Option<InitModifiers> {
 /// `elabInitialize stx`: `initialize`/`builtin_initialize` — with `id : type ←`, an opaque `id`
 /// initialized by a private `initFn` running the block; without, the block as a private
 /// `initFn` tagged `init` (or `builtin_init`).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.initialize",
+    decl = "Lean.Elab.Command.elabInitialize",
+    lean_src = "Lean/Elab/Declaration.lean:342"
+)]
 pub fn elab_initialize(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,

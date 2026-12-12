@@ -52,6 +52,13 @@ static ST_WORLD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["STWorld"]));
 static STATE_REF_T: LeanLazy<Name> = LeanLazy::new(|| name_of(&["StateRefT'"]));
 
 /// `elabCoe`: `↑e`, elaborated and coerced to the (known) expected type.
+#[lean_obj::builtin_term_elab(
+    "coeNotation",
+    decl = "Lean.Elab.Term.elabCoe",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:19",
+    range = "19:33-25:31",
+    selection = "19:37-19:44"
+)]
 pub fn elab_coe(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -70,6 +77,13 @@ pub fn elab_coe(
 }
 
 /// `elabCoeFunNotation`: `⇑e`.
+#[lean_obj::builtin_term_elab(
+    "coeFunNotation",
+    decl = "Lean.Elab.Term.elabCoeFunNotation",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:27",
+    range = "27:36-32:56",
+    selection = "27:40-27:58"
+)]
 pub fn elab_coe_fun_notation(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -86,6 +100,13 @@ pub fn elab_coe_fun_notation(
 }
 
 /// `elabCoeSortNotation`: `↥e`.
+#[lean_obj::builtin_term_elab(
+    "coeSortNotation",
+    decl = "Lean.Elab.Term.elabCoeSortNotation",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:34",
+    range = "34:37-39:52",
+    selection = "34:41-34:60"
+)]
 pub fn elab_coe_sort_notation(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -102,6 +123,13 @@ pub fn elab_coe_sort_notation(
 }
 
 /// `elabBorrowed`: `@& e`, `e` marked as borrowed.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.borrowed",
+    decl = "Lean.Elab.Term.elabBorrowed",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:79",
+    range = "79:30-82:31",
+    selection = "79:34-79:46"
+)]
 pub fn elab_borrowed(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -115,6 +143,13 @@ pub fn elab_borrowed(
 }
 
 /// `elabSorry`: a (non-synthetic, unique) `sorry` of the expected type.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.sorry",
+    decl = "Lean.Elab.Term.elabSorry",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:207",
+    range = "207:29-209:64",
+    selection = "207:33-207:42"
+)]
 pub fn elab_sorry(
     m: &mut TermM<'_>,
     _stx: &Syntax,
@@ -179,6 +214,13 @@ pub fn has_cdot_entry(s: Syntax, info_q: &LOption<Name>) -> bool {
 }
 
 /// `elabStateRefT`: `StateRefT σ m`, as `StateRefT' ω σ m` for a world `ω` with `STWorld ω m`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.stateRefT",
+    decl = "Lean.Elab.Term.elabStateRefT",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:424",
+    range = "424:31-433:32",
+    selection = "424:35-424:48"
+)]
 pub fn elab_state_ref_t(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -216,6 +258,13 @@ pub fn elab_state_ref_t(
 }
 
 /// `elabNoindex`: `no_index e`, `e` annotated for the discrimination trees.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.noindex",
+    decl = "Lean.Elab.Term.elabNoindex",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:435",
+    range = "435:29-437:40",
+    selection = "435:33-435:44"
+)]
 pub fn elab_noindex(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -230,6 +279,13 @@ static TERM_HYGIENIC_LPAREN: LeanLazy<Name> =
 
 /// `elabTypeAscription`: `(e : type)` (`e` elaborated against `type`) and `(e :)` (`e`
 /// elaborated without postponing, then checked against the expected type).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.typeAscription",
+    decl = "Lean.Elab.Term.elabTypeAscription",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:315",
+    range = "315:36-323:34",
+    selection = "315:40-315:58"
+)]
 pub fn elab_type_ascription(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -377,6 +433,13 @@ pub fn is_subst_candidate(
 /// `elabAnonymousCtor`: `⟨args,*⟩` elaborated as the single constructor of the expected
 /// inductive type applied to `args` (missing fields become sorries, extra ones nest to the last
 /// field).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.anonymousCtor",
+    decl = "Lean.Elab.Term.elabAnonymousCtor",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:41",
+    range = "41:35-77:31",
+    selection = "41:39-41:56"
+)]
 pub fn elab_anonymous_ctor(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -650,6 +713,13 @@ pub fn with_local_ident_for(
 
 /// `elabPanic`: `panic! msg` as `panicWithPos` (or `panicWithPosWithDecl` inside a declaration)
 /// with the module, position and declaration.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.panic",
+    decl = "Lean.Elab.Term.elabPanic",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:180",
+    range = "180:44-189:31",
+    selection = "180:48-180:57"
+)]
 pub fn elab_panic(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -742,6 +812,13 @@ pub fn elab_panic(
 
 /// `elabShow`: `show type from val` as `have this : type := val; this` (after elaborating `type`
 /// against the expected type), so the result has `type` structurally.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.show",
+    decl = "Lean.Elab.Term.elabShow",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:89",
+    range = "89:43-122:31",
+    selection = "89:47-89:55"
+)]
 pub fn elab_show(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -819,6 +896,11 @@ pub fn elab_show(
 
 /// `elabDebugAssert`: `debug_assert! cond; body` as `assert! cond; body` when the
 /// `debugAssertions` option is set, `body` otherwise.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.debugAssert",
+    decl = "Lean.Elab.Term.elabDebugAssert",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:228"
+)]
 pub fn elab_debug_assert(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -862,6 +944,13 @@ pub fn elab_debug_assert(
 
 /// `elabUnsafe`: `unsafe e`: `e` moved into an auxiliary unsafe definition, called through an
 /// opaque safe constant implemented by it.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.unsafe",
+    decl = "Lean.Elab.Term.elabUnsafe",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:440",
+    range = "440:0-460:31",
+    selection = "440:4-440:14"
+)]
 pub fn elab_unsafe(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1073,6 +1162,13 @@ fn elab_subst_by_subst(m: &TermM<'_>, heq_stx: Syntax, h_stx: Syntax) -> Syntax 
 
 /// `elabSubst`: `heq ▸ h`: `h` rewritten with the equality `heq` (`Eq.rec` with a computed
 /// motive, falling back to `by subst heq; exact h`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.subst",
+    decl = "Lean.Elab.Term.elabSubst",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:344",
+    range = "344:27-422:31",
+    selection = "344:31-344:40"
+)]
 pub fn elab_subst(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1389,6 +1485,13 @@ pub fn elab_t_parser_macro_aux(
 
 /// `elabTrailingParserMacro`: `trailing_parser:prec:lhsPrec e`, expanded with
 /// `elabTParserMacroAux` (precedences default to `maxPrec` and `0`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.trailing_parser",
+    decl = "Lean.Elab.Term.elabTrailingParserMacro",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:174",
+    range = "174:39-178:31",
+    selection = "174:43-174:66"
+)]
 pub fn elab_trailing_parser_macro(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1468,6 +1571,13 @@ fn hygienic_lparen_info(stx: &Syntax) -> Option<Name> {
 }
 
 /// `expandParen`: `($e)` is `e` with its `·` expanded (`expandCDot?`).
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.paren",
+    decl = "Lean.Elab.Term.expandParen",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:297",
+    range = "297:40-299:37",
+    selection = "297:44-297:55"
+)]
 pub fn expand_paren(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1501,6 +1611,13 @@ pub fn expand_paren(
 }
 
 /// `expandTypeAscription`: `($e : $type)` with `·` in `e` is `(fun x => e[x/·] : type)`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.typeAscription",
+    decl = "Lean.Elab.Term.expandTypeAscription",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:308",
+    range = "308:49-313:31",
+    selection = "308:53-308:73"
+)]
 pub fn expand_type_ascription(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1558,6 +1675,13 @@ pub fn expand_type_ascription(
 }
 
 /// `expandShow`: `show t by tac` is `show t from by tac`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.show",
+    decl = "Lean.Elab.Term.expandShow",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:84",
+    range = "84:39-87:54",
+    selection = "84:43-84:53"
+)]
 pub fn expand_show(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1871,6 +1995,13 @@ pub fn mk_m_pairs_loop_entry(
 }
 
 /// `expandTuple`: `()` is `Unit.unit`; `(e, es,*)` is `Prod.mk e (…)` with its `·` expanded.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.tuple",
+    decl = "Lean.Elab.Term.expandTuple",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:301",
+    range = "301:40-306:31",
+    selection = "301:44-301:55"
+)]
 pub fn expand_tuple(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1950,6 +2081,13 @@ fn expand_unreachable_red_arg(
 }
 
 /// `expandUnreachable`: `unreachable!` is `panic! "unreachable code has been reached"`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.unreachable",
+    decl = "Lean.Elab.Term.expandUnreachable",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:191",
+    range = "191:47-192:47",
+    selection = "191:51-191:68"
+)]
 pub fn expand_unreachable(
     _stx: &Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -1964,6 +2102,13 @@ pub fn expand_unreachable(
 
 /// `expandDbgTrace`: `dbg_trace e; body` is `dbgTrace (toString e) fun _ => body` (`s! e` for an
 /// interpolated string).
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.dbgTrace",
+    decl = "Lean.Elab.Term.expandDbgTrace",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:202",
+    range = "202:44-205:70",
+    selection = "202:48-202:62"
+)]
 pub fn expand_dbg_trace(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2012,6 +2157,13 @@ pub fn expand_dbg_trace(
 
 /// `expandAssert`: `assert! c; body` is `if c then body else panic! ("assertion violation: " ++
 /// "<c reprinted>")` (without the code when `c` cannot be reprinted).
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.assert",
+    decl = "Lean.Elab.Term.expandAssert",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:194",
+    range = "194:42-200:31",
+    selection = "194:46-194:58"
+)]
 pub fn expand_assert(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2067,6 +2219,13 @@ pub fn expand_assert(
 
 /// `expandSuffices`: `suffices h : t from e; b` (or `by tac`) is `have h : t := b; e` (the
 /// `by` block keeping its position as a `byTactic`).
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.suffices",
+    decl = "Lean.Elab.Term.expandSuffices",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:137",
+    range = "137:43-144:95",
+    selection = "137:47-137:61"
+)]
 pub fn expand_suffices(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2272,9 +2431,15 @@ fn single_do_expr(s: &Syntax) -> Option<Syntax> {
         .map(|(d, _)| arg(&d, 0))
 }
 
-/// `elabRunElab` (`@[builtin_term_elab byElab]`): `by_elab cmds` runs the `TermElabM Expr`
-/// program `do cmds`; a `doSeq` that is a single `fun args* => _` instead evaluates to an
-/// `Option Expr → TermElabM Expr` applied to the expected type.
+/// Elaborator for `by_elab`.
+#[lean_obj::builtin_term_elab(
+    "Lean.byElab",
+    decl = "Lean.Elab.Term.elabRunElab",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:463",
+    doc,
+    range = "463:28-476:31",
+    selection = "463:32-463:43"
+)]
 pub fn elab_run_elab(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -2658,6 +2823,13 @@ pub fn elab_leading_parser_macro_lam_0_entry(
 }
 
 /// `elabLeadingParserMacro` (`@[builtin_term_elab leading_parser]`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.leading_parser",
+    decl = "Lean.Elab.Term.elabLeadingParserMacro",
+    lean_src = "Lean/Elab/BuiltinNotation.lean:162",
+    range = "162:38-166:33",
+    selection = "162:42-162:64"
+)]
 pub fn elab_leading_parser_macro(
     m: &mut TermM<'_>,
     stx: Syntax,
