@@ -1989,6 +1989,7 @@ dependencies = [
  "object 0.37.3",
  "rayon",
  "rustc-hash",
+ "serde",
  "serde_json",
  "slean-db",
  "slean-ir",

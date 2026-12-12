@@ -1,0 +1,1056 @@
+{
+  "description": "Reservoir tier: the packages Reservoir's CI verified on Lean v4.36.0, each pinned at the commit it verified.",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "0art0/lean-slides",
+      "url": "https://github.com/0art0/lean-slides",
+      "rev": "eb5f98fd9619aec9e9262382223c3d68fe208356",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "abdoo8080/cvc5",
+      "url": "https://github.com/abdoo8080/lean-cvc5",
+      "rev": "8744fd2b77e226858177cd41de600b7ff6041fa9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "acmepjz/MD4Lean",
+      "url": "https://github.com/acmepjz/md4lean",
+      "rev": "1651a1ae9f51979811c934203503a2c383c79d3e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "aimer-qz/math_conjecture",
+      "url": "https://github.com/aimer-qz/erdos-406-lean4-certified",
+      "rev": "d3231dbb58809b20b56045071205d24eb23cdcd0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "alerad/LeanCert",
+      "url": "https://github.com/alerad/leancert",
+      "rev": "fe6aa4903b16e9b27209deac8a64302abd62e030",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "AlexeyMilovanov/kolmogorov_complexity",
+      "url": "https://github.com/AlexeyMilovanov/kolmogorov-complexity-lean",
+      "rev": "fceb9439545a6af74f6a178cae26bb8e0a9a36b9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "AlexKontorovich/PrimeNumberTheoremAnd",
+      "url": "https://github.com/AlexKontorovich/PrimeNumberTheoremAnd",
+      "rev": "471f10c8164d59ed782680c5cd5d884e632e43c9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "algebraic-dev/Parse",
+      "url": "https://github.com/algebraic-dev/parse",
+      "rev": "0af4ac3bd84affdf04fac16d7452ad89fb8c8902",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "alok/LeanInf",
+      "url": "https://github.com/alok/lean-inf",
+      "rev": "03c56957c3515c25f6e28266951394441c7ee4ec",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "alok/LeanPlot",
+      "url": "https://github.com/alok/LeanPlot",
+      "rev": "bdacc90fe0479ed75216d5b18cecdaa2c81d52d8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "amarmaduke/lean-subst",
+      "url": "https://github.com/amarmaduke/lean-subst",
+      "rev": "3b4cecc4f23690c3535a2612c833733869a2126a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Anderssorby/SDL",
+      "url": "https://github.com/Anderssorby/SDL.lean",
+      "rev": "8d15cba565d8a8208b620e2ef954be25a9feedcb",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "apnelson1/Matroid",
+      "url": "https://github.com/apnelson1/Matroid",
+      "rev": "d0ad2211eccced8204e04ad03037a6a07a604695",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "argumentcomputer/Blake3",
+      "url": "https://github.com/argumentcomputer/Blake3.lean",
+      "rev": "b690e36083c6f71e88981380ecdaaac0e09fe2d5",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "argumentcomputer/LSpec",
+      "url": "https://github.com/argumentcomputer/LSpec",
+      "rev": "b12338b60c87cc2d2dfeeeaa16d859100ec038c8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "arthur-adjedj/Leanduction",
+      "url": "https://github.com/arthur-adjedj/Leanduction",
+      "rev": "78c591064b5e0e55277a5f67cab20acc45d9c1bb",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "arthurpaulino/FxyLang",
+      "url": "https://github.com/arthurpaulino/FxyLang",
+      "rev": "fe1c1df2af522bb3f5c7f4e5b895715e27671df0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "arthurpaulino/LeanMusic",
+      "url": "https://github.com/arthurpaulino/LeanMusic",
+      "rev": "aac6cdc34fd7cc950898a150816ef2a505dc7fda",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "arthurpaulino/LeanREPL",
+      "url": "https://github.com/arthurpaulino/LeanREPL",
+      "rev": "fd6d7282843b55b18e967a947459fd2a660e5683",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "arthurpaulino/viper",
+      "url": "https://github.com/arthurpaulino/viper",
+      "rev": "22852a278e62eda2a9231a009a407cb8fea065de",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "artie2000/real-closed-field",
+      "url": "https://github.com/artie2000/real_closed_field",
+      "rev": "afd3807c58a711073435f1c413d6ddbf832d07d8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "b-mehta/PrimeCert",
+      "url": "https://github.com/b-mehta/PrimeCert",
+      "rev": "74cf66ec1922da02862458d6ef9ea75c2238450e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "bergmannjg/Curl",
+      "url": "https://github.com/bergmannjg/leanCurl",
+      "rev": "92fe5dbf245d0235ffa1c71c0be7fdc68fdd49a3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "bergmannjg/Regex",
+      "url": "https://github.com/bergmannjg/regex",
+      "rev": "9600e47fd8ecdf26a16cc73396dbf626267393e3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "brettkoonce/lean4-mlir",
+      "url": "https://github.com/brettkoonce/lean4-mlir",
+      "rev": "4cf76ae47856cef02b7d227e93be90a0203b122a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "carlok/LeanFrontier",
+      "url": "https://github.com/carlok/LeanFrontier",
+      "rev": "27c683977de6e4243783f8d52923d62315d4a7ed",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ccc-lean/leanai",
+      "url": "https://github.com/ccc-lean/leanai",
+      "rev": "ae8ac48659e5cb4916a1a7e02de3787d109fd03c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "CharlesHoskinson/proof_zk_recovery_ci",
+      "url": "https://github.com/CharlesHoskinson/proof-zk-recovery",
+      "rev": "7f54c35fce466039bc0c2adfe9c86693ef7bc4ac",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "chasenorman/Canonical",
+      "url": "https://github.com/chasenorman/CanonicalLean",
+      "rev": "21a889e2d39b5f163880755f3007fd8f6d4c989b",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "cmu-l3/llmlean",
+      "url": "https://github.com/cmu-l3/llmlean",
+      "rev": "0d876f5e16b114a62c91eb1317853406149bd2d4",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "CodeBBakGoSu/KrLaw",
+      "url": "https://github.com/CodeBBakGoSu/krlaw",
+      "rev": "e1b51c5620a96af00f2bfd6c8c33902b31e91e1b",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "deancureton/turing_jump",
+      "url": "https://github.com/deancureton/TuringJump",
+      "rev": "a36f5b3e04f88cc7febc1432ed698d73374dd4c8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "digama0/lean4lean",
+      "url": "https://github.com/digama0/lean4lean",
+      "rev": "23fd0341e823a332ce5df21a1897c8afcbf34471",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dupuisf/BibtexQuery",
+      "url": "https://github.com/dupuisf/BibtexQuery",
+      "rev": "72b116a13f22320bc7d1845da9bd6eaaaf52119c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dwrensha/compfiles",
+      "url": "https://github.com/dwrensha/compfiles",
+      "rev": "a2b17da334d7dd125cc63d5fe557ab4c9dcc786a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dwrensha/maze",
+      "url": "https://github.com/dwrensha/lean4-maze",
+      "rev": "fb7e61cb1a224ead7eac95de1511620861cd44fe",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dwrensha/tryAtEachStep",
+      "url": "https://github.com/dwrensha/tryAtEachStep",
+      "rev": "8f80e6101b208f66806c7e5bfbfd9996eb23ae63",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "dxogrp/morew",
+      "url": "https://github.com/dxogrp/morew",
+      "rev": "c88f317fff934c6189351a58c1e058ac611a7008",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ejgallego/implab",
+      "url": "https://github.com/ejgallego/imp-lab",
+      "rev": "a56ea1cd6429dba7e093f1483cf59867c5a94ab9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "emberian/graphplay",
+      "url": "https://github.com/emberian/graphplay",
+      "rev": "e9f894d4b3d7d096c19e3be1a0214cfd99d7701f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "emilyriehl/Game",
+      "url": "https://github.com/emilyriehl/ReintroductionToProofs",
+      "rev": "cca2b5de08d5ac0f265e04013572605edec6cee4",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "englib-community/englib",
+      "url": "https://github.com/englib-community/Englib",
+      "rev": "1e0c6ccf9f2d69d9d0acbfa7ee836be1ecf3882a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "etheorem/Etheorem",
+      "url": "https://github.com/etheorem/etheorem",
+      "rev": "e8448cd9b95bd5e2f0cbfcf52627d04bff409885",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "fgdorais/Parser",
+      "url": "https://github.com/fgdorais/lean4-parser",
+      "rev": "dcec0d8398ed64508c2fd3c561a540d0b5ef157c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "fgdorais/UnicodeBasic",
+      "url": "https://github.com/fgdorais/lean4-unicode-basic",
+      "rev": "34e7ad4b6f13c4dd19e66c7d650d5883f68fbbd5",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "formal-applied-math/MathFin",
+      "url": "https://github.com/formal-applied-math/formal-mathfin",
+      "rev": "0c39b1efd44258902ad0245187dab870523ce00f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "FormalizedFormalLogic/Foundation",
+      "url": "https://github.com/FormalizedFormalLogic/Foundation",
+      "rev": "1a233b4f9b1ca44146563c55fa36c5567dd9fab9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "fpvandoorn/carleson",
+      "url": "https://github.com/fpvandoorn/carleson",
+      "rev": "3778cdb71233370b1f651dbb138ce27e058be476",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "hanwenzhu/LeanArchitect",
+      "url": "https://github.com/hanwenzhu/LeanArchitect",
+      "rev": "6ab4e3f45b51913bf3ce60dd5f7eaea5a8e809a8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hanwenzhu/premise-selection",
+      "url": "https://github.com/hanwenzhu/premise-selection",
+      "rev": "8396b399e295b73231589f8fa126f898d7878b3a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hargoniX/cpdt-lean",
+      "url": "https://github.com/hargoniX/cpdt-lean",
+      "rev": "65896137166a8ef74e816efc187346bc8f8bbd22",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hargoniX/leanwuzla",
+      "url": "https://github.com/hargoniX/Leanwuzla",
+      "rev": "b752f8b2f8f420aa95a106cc57dd5ea8e9794ab9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "haruhisa-enomoto/mathlib4-all-tactics",
+      "url": "https://github.com/haruhisa-enomoto/mathlib4-all-tactics",
+      "rev": "1343083658c1488b9afc7a1dbe1b3d69681b85f7",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "haskell-spec/haskell-spec",
+      "url": "https://github.com/haskell-spec/haskell-spec",
+      "rev": "d941b26f830712cdc027e04400ad94d3095dab6b",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hhu-adam/Game",
+      "url": "https://github.com/hhu-adam/Robo",
+      "rev": "41a43398e9a764ed433a9b0b1b61788afef9280f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hhu-adam/GameServer",
+      "url": "https://github.com/hhu-adam/GameServer",
+      "rev": "8d7bd73afb67c560c277570e3f513a4a354a00e4",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "hhu-adam/i18n",
+      "url": "https://github.com/hhu-adam/lean-i18n",
+      "rev": "b932dae1f0872da19f53594ddb922fead0d7b793",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ImperialCollegeLondon/FLT",
+      "url": "https://github.com/ImperialCollegeLondon/FLT",
+      "rev": "af239faa138b6486dffc930f6db42eac044fc955",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "ionathanch/MutualInduction",
+      "url": "https://github.com/ionathanch/MutualInduction",
+      "rev": "a4a2f5e938f8e22f4dde83f3bc93e7c3be2d51d0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ISTA-PLV/Coinductive",
+      "url": "https://github.com/ISTA-PLV/coinductive",
+      "rev": "80c6b7058c399ada4b27d97a97a04e30af1f76cd",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "jcreedcmu/Noperthedron",
+      "url": "https://github.com/jcreedcmu/Noperthedron",
+      "rev": "5c4867547a043fb9485a9fa718d13e3d350508d9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "JOSHCLUNE/Hammer",
+      "url": "https://github.com/JOSHCLUNE/LeanHammer",
+      "rev": "93ab54b694b29352ac4a5862cd218a314c4501bd",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "JoshuaPurtell/lithe",
+      "url": "https://github.com/JoshuaPurtell/lithe",
+      "rev": "67fc8d0ada1fa17430005cb0eb60e86bae853594",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "jsm28/AM",
+      "url": "https://github.com/jsm28/AperiodicMonotilesLean",
+      "rev": "042497d37cf18c969cbb7eb84fdc069f044cbe01",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "jsm28/IMO",
+      "url": "https://github.com/jsm28/IMOLean",
+      "rev": "e65931e473848e54c077b17fcd6e0a526aa5cd45",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "katydid/sadol",
+      "url": "https://github.com/katydid/regex-deriv-reproving-agda-in-lean",
+      "rev": "6be93de8fbbd7ca04572a78e987ff533dd6b92dc",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "kbuzzard/ClassFieldTheory",
+      "url": "https://github.com/kbuzzard/ClassFieldTheory",
+      "rev": "f11a56b6c915addc6bab9f831cfca67c286e017e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "kebekus/VD",
+      "url": "https://github.com/kebekus/ProjectVD",
+      "rev": "3e3e8fce3272f61a155cac68cbd7fc3a314cb944",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "klavins/LeanW26",
+      "url": "https://github.com/klavins/LeanW26",
+      "rev": "13507e9263f6f2980cebd2f17b1afaac862680af",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "knowsys/certifyingDatalog",
+      "url": "https://github.com/knowsys/CertifyingDatalog",
+      "rev": "04182ba2be1732d808befb006206bd79a81c04d8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "knowsys/FormaleSystemeInLean",
+      "url": "https://github.com/knowsys/Formale-Systeme-in-LEAN",
+      "rev": "3ab8a04c7e0c0495f69d0901e960bd7768030f3f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "kummahiih/category_equations",
+      "url": "https://github.com/kummahiih/python-category-equations",
+      "rev": "8e5d64cd6f68738aed76812e82e0a05af973a558",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "lanxinge/YesMetaZFC",
+      "url": "https://github.com/lanxinge/YesMetaZFC",
+      "rev": "7b7a99ed15fc877936e71d97396066f94c7c4fea",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lean-dojo/LeanCopilot",
+      "url": "https://github.com/lean-dojo/LeanCopilot",
+      "rev": "ee9eb62cf3357d0991ce942f718ce0dafc75dc73",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lean-dojo/TorchLean",
+      "url": "https://github.com/lean-dojo/TorchLean",
+      "rev": "41562cf021e8419ecc57f18065d2d4485a5444a6",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lean-machines-central/lean-machines",
+      "url": "https://github.com/lean-machines-central/lean-machines",
+      "rev": "9f1f001f0a79e1722d2279ce35ffb5400c7c3461",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "Lean-zh/protobuf",
+      "url": "https://github.com/Lean-zh/protobuf",
+      "rev": "406da521c0ebb47207be28e3d9ef738de95a4dd3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "LeanMachineLearning/LeanMachineLearning",
+      "url": "https://github.com/LeanMachineLearning/LML",
+      "rev": "13013f7b8dfe3f57af032974800dfda26ae49395",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/AddCombi",
+      "url": "https://github.com/leanprover-community/add-combi",
+      "rev": "d66459ce4e109313a49af3d99ae77405467e84a6",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/aesop",
+      "url": "https://github.com/leanprover-community/aesop",
+      "rev": "637fdbb8689a3387a82568b07355231f892144d7",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/auto",
+      "url": "https://github.com/leanprover-community/lean-auto",
+      "rev": "1b07c5c089785e5811165f2c67d11ec3ffb3e58c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/batteries",
+      "url": "https://github.com/leanprover-community/batteries",
+      "rev": "4af7237d146261353907b06a01b6f3fc06cfa067",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "leanprover-community/ConNF",
+      "url": "https://github.com/leanprover-community/con-nf",
+      "rev": "73f4033c7db83bce99c327606ad1ed9e947cd7f9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/Duper",
+      "url": "https://github.com/leanprover-community/duper",
+      "rev": "0958200fe25740c5a171bb2bf67559d631165d59",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/flt-regular",
+      "url": "https://github.com/leanprover-community/flt-regular",
+      "rev": "e66a0cf8a2a9712c414788a98d1020fd8fa52d32",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/Game",
+      "url": "https://github.com/leanprover-community/NNG4",
+      "rev": "e32d568da864ea82931023609f6f9fff833e7db5",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/importGraph",
+      "url": "https://github.com/leanprover-community/import-graph",
+      "rev": "0ac5c0124a4703336bef7dcdf8efd8c575f68132",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/lean4-metaprogramming-book",
+      "url": "https://github.com/leanprover-community/lean4-metaprogramming-book",
+      "rev": "efd4d4eb572b1892b4e924a581a38daf60151a27",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/LeanSearchClient",
+      "url": "https://github.com/leanprover-community/LeanSearchClient",
+      "rev": "146200e1ecbf7397e361475b5c0905adc5fe0670",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/mathlib",
+      "url": "https://github.com/leanprover-community/mathlib4",
+      "rev": "58187470c1169402745f3a49bb9235a33abd0005",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/Physlib",
+      "url": "https://github.com/leanprover-community/physlib",
+      "rev": "e29d508e15fbec3b889718b445e94dee75fcffa3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/plausible",
+      "url": "https://github.com/leanprover-community/plausible",
+      "rev": "0d8633efc105d6b15b59a8103614ae0291ee8827",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/proofwidgets",
+      "url": "https://github.com/leanprover-community/ProofWidgets4",
+      "rev": "16259c0d07d61ee37d999d05b5cf96338b8daa11",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "leanprover-community/Qq",
+      "url": "https://github.com/leanprover-community/quote4",
+      "rev": "42eff826d8f60951251c39f6603f47575f0089d9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/REPL",
+      "url": "https://github.com/leanprover-community/repl",
+      "rev": "ca348e9dcc2eeb58e88af4b4324214e248b2d7f9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/beam",
+      "url": "https://github.com/leanprover/lean-beam",
+      "rev": "af3ebb9e7a45ce788762ce1739c5bd0ec165c647",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/Cli",
+      "url": "https://github.com/leanprover/lean4-cli",
+      "rev": "c830de39b67d5d447d854a4e390fff9bb0a9c897",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/Comparator",
+      "url": "https://github.com/leanprover/comparator",
+      "rev": "865edc14486c3388e9225daa971da8e157488c3e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/cslib",
+      "url": "https://github.com/leanprover/cslib",
+      "rev": "7cda76f8044bdee692ebfae1347c5e990bb854f5",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/doc-gen4",
+      "url": "https://github.com/leanprover/doc-gen4",
+      "rev": "2dfc6cfccf0a9726fa1c9d25fa0ad4ce5c8315f7",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/lean-eval",
+      "url": "https://github.com/leanprover/lean-eval",
+      "rev": "8b20b1784fca780d6a25b609f467f974c539d6ea",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/lean4export",
+      "url": "https://github.com/leanprover/lean4export",
+      "rev": "26cd00e9c7aee06dffe313226ada0edafb58a717",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "leanprover/leansqlite",
+      "url": "https://github.com/leanprover/leansqlite",
+      "rev": "f70f98332fcc304da5f19ad6097a0f25d0ea18fb",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/lnsym",
+      "url": "https://github.com/leanprover/LNSym",
+      "rev": "9dbef107d4ffc5d1e9b0816c5b3f70d97c4de57e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/SHerLOC",
+      "url": "https://github.com/leanprover/SHerLOC",
+      "rev": "1d5ed5e91a4357f5e3718ff1edf02a9ee5fd4ce8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/subverso",
+      "url": "https://github.com/leanprover/subverso",
+      "rev": "c0ab2360a335e07b4946d70f641e9c23fbbf3ab0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "leanprover/verso",
+      "url": "https://github.com/leanprover/verso",
+      "rev": "2c662d7d508032fb9e435f28e1ee8f68bd734e05",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/verso-manual",
+      "url": "https://github.com/leanprover/reference-manual",
+      "rev": "40193928d4201c5ae1091a1e267087223570f417",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "leanprover/verso-slides",
+      "url": "https://github.com/leanprover/verso-slides",
+      "rev": "3d0029d6ffbbf236ee9bc805a643df774fc6647e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "linglib-community/linglib",
+      "url": "https://github.com/linglib-community/linglib",
+      "rev": "251874a763df812d2bf34cf8c3ef441623c7763f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "LionSR/TNLean",
+      "url": "https://github.com/LionSR/TNLean",
+      "rev": "ca8abbac2b201427f4534929d07c322b39fdfa4e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "m4lvin/pdl",
+      "url": "https://github.com/m4lvin/lean4-pdl",
+      "rev": "77fa7c0f9f888decf0b9177645c167d9b87e9701",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "marcusrossel/egg",
+      "url": "https://github.com/marcusrossel/lean-egg",
+      "rev": "2605a63b6a78407114c692f5dc626531ff62df55",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "marcusrossel/VerifiedCompiler",
+      "url": "https://github.com/marcusrossel/verified-compiler",
+      "rev": "6940e67e5ec2d846310a927c2211d2b94f69162c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "matheconlib/matheconlib",
+      "url": "https://github.com/matheconlib/matheconlib",
+      "rev": "c38cf7b41f22dac9a71272b2671ffc1fe923d284",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Mathias-Stout/many-sorted-model-theory",
+      "url": "https://github.com/Mathias-Stout/Many-sorted-model-theory",
+      "rev": "72fe6a5f08d4e6a58b207132f82cc3de93e57131",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "medovina/natural",
+      "url": "https://github.com/medovina/natural_lean",
+      "rev": "243983023f4c5128c44cee3c1fb7fe62a0ddb6e3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mhuisi/Uniq",
+      "url": "https://github.com/mhuisi/Uniq",
+      "rev": "e622cfd23bed7a0b29bdbe358529ae76e4968919",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mirefek/tactic-programming-beginner-guide",
+      "url": "https://github.com/mirefek/lean-tactic-programming-guide",
+      "rev": "a6c1b880df9fb938619832f5a043966bcb8c636c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "mortarsanjaya/IMOSLLean4",
+      "url": "https://github.com/mortarsanjaya/IMOSLLean4",
+      "rev": "883b0326e585ac9a2148e5d67a4c335bb4f798be",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "nomeata/calcify",
+      "url": "https://github.com/nomeata/lean-calcify",
+      "rev": "b89b823f26eb35a1d9ed57af2663128d6b3a35c2",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "nomeata/loogle",
+      "url": "https://github.com/nomeata/loogle",
+      "rev": "9f11169aaebf1ed1e7dcc4077f2aafe0fcf66fd0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "oliver-butterley/SpectralThm",
+      "url": "https://github.com/oliver-butterley/SpectralThm",
+      "rev": "031dc934a4ec618f8d02e175c948d69c30c1ad4f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "palladin/lean-linq",
+      "url": "https://github.com/palladin/lean-linq",
+      "rev": "96093f6054838b2654a2391e4ab67e89caccd0b8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "palladin/lean_cloud",
+      "url": "https://github.com/palladin/lean-cloud",
+      "rev": "0ab87f003faa756e5dd75c7832d7a4f788f0b931",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "palladin/lean_eff",
+      "url": "https://github.com/palladin/lean-eff",
+      "rev": "7adc93de965c30d02b8a8035c2c7efd0dcc75337",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "palladin/lean_reducers",
+      "url": "https://github.com/palladin/lean-reducers",
+      "rev": "8683e1d22fe80fc57de1586fc2fae4dc409e39c6",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "pangenome/povu_lean",
+      "url": "https://github.com/pangenome/povu",
+      "rev": "000351f860684728a5a81a131fc9535e5e4b422e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Paul-Lez/PersistentDecomp",
+      "url": "https://github.com/Paul-Lez/PersistentDecomp",
+      "rev": "31b1727c64bfc7b1f6677f0c6d179efdd1b2f7ee",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "PeterKementzey/Graph",
+      "url": "https://github.com/PeterKementzey/graph-library-for-lean4",
+      "rev": "913d75d381c9e0f27fb8f98117b52e15573fd1d6",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "PierreSenellart/descriptive-complexity",
+      "url": "https://github.com/PierreSenellart/descriptive-complexity",
+      "rev": "115a72f3cfa58f1f658a9dd5e1cd64868b848235",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "PierreSenellart/provenance",
+      "url": "https://github.com/PierreSenellart/provenance-lean",
+      "rev": "e129074e768f217dda611fda43fb47741d868af1",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "PnVDiscord/software-foundations-lean",
+      "url": "https://github.com/PnVDiscord/software-foundations-lean",
+      "rev": "bc5e4983350b7d15340f357a92764f00936a7dcf",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "pnwamk/lean4-assert-command",
+      "url": "https://github.com/pnwamk/lean4-assert-command",
+      "rev": "6ad74ff0eb6933249135c81a83f59b507ba49eb0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "predictable-machines/flow",
+      "url": "https://github.com/predictable-machines/lean4-flow",
+      "rev": "2f4357427dfdf934b02779cf1f0bd8ded1595ef7",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "predictable-machines/json-schema",
+      "url": "https://github.com/predictable-machines/lean4-json-schema",
+      "rev": "731341725391922d94ffa3717415c8dd755697c7",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "proximity-prize/proximity-prize",
+      "url": "https://github.com/proximity-prize/proximity-prize",
+      "rev": "8fa01a06561795a827c81ce41329728a48fd4e5a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "QECLean/QEC",
+      "url": "https://github.com/QECLean/QECLean",
+      "rev": "564bf7e82822d45e53a7b612715851c761840bc9",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "RemyDegenne/BrownianMotion",
+      "url": "https://github.com/RemyDegenne/brownian-motion",
+      "rev": "8fd8dc52830cdd07cf9cc8eadd533e284425fa6f",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "RemyDegenne/kolmogorov_extension4",
+      "url": "https://github.com/RemyDegenne/kolmogorov_extension4",
+      "rev": "c20f168ed693537c78111ffeabc2ab5f384e35d6",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "riccardobrasca/Numbers",
+      "url": "https://github.com/riccardobrasca/Numbers",
+      "rev": "b325224c280d9479a1d695427e7af664234f2104",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "robertylewis/autograder",
+      "url": "https://github.com/robertylewis/lean4-autograder-main",
+      "rev": "21a53ca7ce04c7df3656516ae7b5fc8d7214f1a2",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "schergen-org/leansi",
+      "url": "https://github.com/schergen-org/Leansi",
+      "rev": "a4524cea6cf5a56d6433cdbfaa04bca98fa8b1d0",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Seasawher/Lean-Book",
+      "url": "https://github.com/Seasawher/lean-book",
+      "rev": "8133b8fa57344375423f7d05e8702c55be07810d",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "Seasawher/mathlib4-help",
+      "url": "https://github.com/Seasawher/mathlib4-help",
+      "rev": "cada0bd580f83ad7c9f3621ddecf11ef41a747af",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Seasawher/mdgen",
+      "url": "https://github.com/Seasawher/mdgen",
+      "rev": "9b7930ebdf8c61e2020ab83d60fc306979974dfc",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Shreyas4991/Algolean",
+      "url": "https://github.com/Shreyas4991/Algolean",
+      "rev": "fcd3a776830235894c3eacc6536a9ebb89eef842",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "sorrachai/FAA2025",
+      "url": "https://github.com/sorrachai/FAA2025",
+      "rev": "4b51be32d9122003635045c599a4c49e56d44099",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "stat-lib/Statlib",
+      "url": "https://github.com/stat-lib/statlib",
+      "rev": "8c95743db43600d829d675bf3f8675be65e1ef10",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "stepchowfun/proofs_lean",
+      "url": "https://github.com/stepchowfun/proofs",
+      "rev": "d61d3506af0485a8cc48eeb357b216e426eae3b8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "tani/LiterateLean",
+      "url": "https://github.com/tani/literate-lean",
+      "rev": "20d3f1a42a9ccb1720899780820afa1316c3b0af",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "TauCetiProject/TauCeti",
+      "url": "https://github.com/TauCetiProject/TauCeti",
+      "rev": "f8d14463441316af7d3ef8f796eb621076596458",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "TauCetiProject/TauCetiRoadmap",
+      "url": "https://github.com/TauCetiProject/TauCetiRoadmap",
+      "rev": "e01db514ec6fb8e7178b72c5ebcd1df1a584584c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "teorth/Analysis",
+      "url": "https://github.com/teorth/analysis",
+      "rev": "554b68e71ada4b4af7d48e860179a67400fc4ec7",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "teorth/PFR",
+      "url": "https://github.com/teorth/pfr",
+      "rev": "e41b48166c47ec1bbd9af95cb500a8f69b7bd7a8",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "teorth/sendov",
+      "url": "https://github.com/teorth/sendov",
+      "rev": "1ddea92d89f951a0a7cbbffa6c267cf7e6640b1d",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    },
+    {
+      "name": "thefundamentaltheor3m/SpherePacking",
+      "url": "https://github.com/thefundamentaltheor3m/Sphere-Packing-Lean",
+      "rev": "456ac8dd1ae170335085cc0549ec7b79a2ac2d0c",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ufmg-smite/smt",
+      "url": "https://github.com/ufmg-smite/lean-smt",
+      "rev": "253c9233ae636fb2665b44f05f72909019eb8f7d",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ValorZard/SDL3",
+      "url": "https://github.com/ValorZard/lean-sdl3",
+      "rev": "0134d7bf5538b1f55aba39822e484d9747f0f550",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verified-zkEVM/Arklib",
+      "url": "https://github.com/Verified-zkEVM/ArkLib",
+      "rev": "9d8fd8f4b91c2d9846a397b53af9addfb07138bd",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verified-zkEVM/CompPoly",
+      "url": "https://github.com/Verified-zkEVM/CompPoly",
+      "rev": "86af59e4b5ee3ab45308dda2cd0b0ca54613e595",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verified-zkEVM/PolyFun",
+      "url": "https://github.com/Verified-zkEVM/PolyFun",
+      "rev": "f9ceb2983a944d201558cd4fe59a49d705a7f6f1",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verified-zkEVM/VCVio",
+      "url": "https://github.com/Verified-zkEVM/VCVio",
+      "rev": "38a4f70a0d2f0f92a83ef0856d75130474ca5f18",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verilean/sparkle",
+      "url": "https://github.com/Verilean/sparkle",
+      "rev": "c1b4246c85a35ed3c3f7b04ec89da00f49261873",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "verse-lab/lentil",
+      "url": "https://github.com/verse-lab/Lentil",
+      "rev": "9659a16e2b4e1c234644e2ac930733b3841d1aec",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "verse-lab/veil",
+      "url": "https://github.com/verse-lab/veil",
+      "rev": "d618dab314bf67d96f78e1ef226e9b2eb45f9080",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "vihdzp/CombinatorialGames",
+      "url": "https://github.com/vihdzp/combinatorial-games",
+      "rev": "2e1ece35cbdbbfc1ccda372d164c9ab634754876",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "wellecks/ntptutorial",
+      "url": "https://github.com/wellecks/ntptutorial",
+      "rev": "80f56388c1e22004c8e63f6faa5c8d3b23b2e650",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "YaelDillies/APAP",
+      "url": "https://github.com/YaelDillies/apap",
+      "rev": "b401f6e22417e6dbe6f87d6620571ea6c513aed3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "YaelDillies/CamCombi",
+      "url": "https://github.com/YaelDillies/cam-combi",
+      "rev": "844be46b115ffc0b8a72bec5e0423cf5397ee67a",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "YaelDillies/GibbsMeasure",
+      "url": "https://github.com/YaelDillies/gibbs-measure",
+      "rev": "8543dfaa222304a9e7f33601a587ccb46da225bc",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "YaelDillies/Toric",
+      "url": "https://github.com/YaelDillies/toric",
+      "rev": "328ab4965e0af3caebc2eac2f89ae81149b157a3",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "yangky11/lean4-example",
+      "url": "https://github.com/yangky11/lean4-example",
+      "rev": "7761283d0aed994cd1c7e893786212d2a01d159e",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "zilberstein/domain-theory",
+      "url": "https://github.com/zilberstein/domain-theory",
+      "rev": "aa19c4458402ece39ff9b2d100ce392498a34baf",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "zkcrypto/cryptolib",
+      "url": "https://github.com/zkcrypto/cryptolib",
+      "rev": "64de71c9f7027333ab7aa2d09add60f53f73a8de",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc1"
+    }
+  ]
+}
