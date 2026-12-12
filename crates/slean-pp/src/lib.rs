@@ -27,6 +27,7 @@ pub mod options_startup;
 pub mod paren_entries;
 pub mod parenthesizer;
 pub mod parser_compiler;
+pub mod pp_fns_startup;
 pub mod pp_hand;
 pub mod pp_startup;
 pub mod pretty_printer;
