@@ -2036,7 +2036,7 @@ pub fn suggest_lean(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let ok = lean_obj::except::try_catch(
         m,
         |m| {
-            let stx = parse_verso_code(m, parser_fn(c::lean_term_contents), code)?;
+            let stx = parse_verso_code(m, lean_term_contents(), code)?;
             if only_ident_r(&stx) {
                 let ty_q = lean_term_type(m, &stx)?;
                 let tm = at(&stx, 0);
@@ -2070,7 +2070,7 @@ pub fn suggest_lean_term_block(
     let ok = lean_obj::except::try_catch(
         m,
         |m| {
-            let stx = parsing::parse_verso_code_block(m, &parser_fn(c::lean_term_contents), &code)?;
+            let stx = parsing::parse_verso_code_block(m, &lean_term_contents(), &code)?;
             if only_ident_r(&stx) {
                 let ty_q = lean_term_type(m, &stx)?;
                 let tm = at(&stx, 0);
@@ -2235,7 +2235,7 @@ fn lean_term_data(m: &mut DocM<'_>, trees: Trees, stx: Syntax) -> R<Obj> {
 pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> {
     let s = keywords::only_code(m, xs)?;
     let code = slean_parser::safe::doc_syntax::entries::get_verso_code(&s);
-    let stx = parse_verso_code(m, parser_fn(c::lean_term_contents), &s)?;
+    let stx = parse_verso_code(m, lean_term_contents(), &s)?;
     let (_, trees) = with_highlighting_info_trees(m, |m| {
         let ty_stx = at(&at(&stx, 1), 1);
         let ty_q = if lean_calls::init::prelude::is_missing(&ty_stx) {
@@ -2292,7 +2292,7 @@ pub fn lean_role(m: &mut DocM<'_>, r#type: LOption<TSyntax>, xs: Obj) -> R<Inl> 
 /// `leanTerm code`: the code block elaborated as a term, highlighted when it produced info.
 pub fn lean_term(m: &mut DocM<'_>, code: &TSyntax) -> R<Blk> {
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code_block(code);
-    let stx = parsing::parse_verso_code_block(m, &parser_fn(c::lean_term_contents), &code)?;
+    let stx = parsing::parse_verso_code_block(m, &lean_term_contents(), &code)?;
     let (_, trees) = with_highlighting_info_trees(m, |m| {
         let ty_q = lean_term_type(m, &stx)?;
         let tm = at(&stx, 0);
@@ -3551,4 +3551,18 @@ fn activate_scoped(m: &mut DocM<'_>, ns: &Name) {
             )
         });
     }
+}
+
+/// `leanTermContents := whitespace >> (node nullKind (termParser >> optional (symbol ":" >>
+/// termParser))).fn` (private in Lean.Elab.DocString.Builtin), as a `ParserFn` value.
+fn lean_term_contents() -> Obj {
+    use slean_parser::safe::basic as pb;
+    let term = || pb::term_parser(Nat::small(0));
+    let colon_term = pb::andthen(&pb::symbol(&LString::new(":")), &term());
+    let opt = lean_calls::lean::parser::extra::optional(colon_term);
+    let p = pb::node(&pb::null_kind(), &pb::andthen(&term(), &opt));
+    andthen(
+        parser_fn(lean_calls::lean::parser::basic::whitespace),
+        p.r#fn().clone().into_obj(),
+    )
 }
