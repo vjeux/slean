@@ -1126,11 +1126,15 @@ pub fn const_added(name: Fp) {
     }
 }
 
-/// The fingerprint of a command's inputs: its syntax and every read with what it saw.
+/// The fingerprint of a command's inputs: its syntax and every read with what it saw, in key order:
+/// the tasks a command spawns record into its frame concurrently (spec 030 FR2), so the order of
+/// its reads varies between runs while the set does not.
 pub fn input_fp(syntax: Fp, rec: &Recording) -> Fp {
-    let mut b = Vec::with_capacity(16 + rec.reads.len() * 56);
+    let mut reads: Vec<&(Read, Fp)> = rec.reads.iter().collect();
+    reads.sort_unstable();
+    let mut b = Vec::with_capacity(16 + reads.len() * 56);
     b.extend_from_slice(&syntax.to_le_bytes());
-    for (r, fp) in &rec.reads {
+    for (r, fp) in reads {
         r.key_bytes(&mut b);
         b.extend_from_slice(&fp.to_le_bytes());
     }
@@ -1949,6 +1953,24 @@ mod tests {
         finish(7, &command(4));
         assert_ne!(local(9), Some(fp));
         clear_locals();
+    }
+
+    /// spec 030 FR5: a command's input fingerprint covers the set of its reads, not their order
+    /// (the tasks it spawns record into its frame concurrently, FR2).
+    #[test]
+    fn input_fingerprints_ignore_the_order_of_reads() {
+        let rec = |reads: Vec<(Read, Fp)>| Recording {
+            reads,
+            ..Recording::default()
+        };
+        let a = (Read::Option { name: 1 }, 10);
+        let b = (Read::Ext { ext: 2 }, 20);
+        assert_eq!(input_fp(7, &rec(vec![a, b])), input_fp(7, &rec(vec![b, a])));
+        assert_ne!(
+            input_fp(7, &rec(vec![a, b])),
+            input_fp(7, &rec(vec![a, (Read::Ext { ext: 2 }, 21)]))
+        );
+        assert_ne!(input_fp(7, &rec(vec![a, b])), input_fp(8, &rec(vec![a, b])));
     }
 
     /// spec 030 FR5: reads of local constants record their fingerprints.
