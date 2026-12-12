@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3be4bbf4ea517108
+//! ports.txt fingerprint: cafec90ce4758783
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -439,6 +439,10 @@ lean_obj::export! {
         boxed l_Lean_Elab_Tactic_Grind_GrindTacticM_run___boxed;
         red_arg l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg(x1, x2, x3, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Elab_Tactic_Grind_GrindTacticM_run___redArg___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Basic.3052342337._hygCtx._hyg.2" = crate::ext_startup::init_fn_grind_tac_elab_attribute {
+        fn l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_Basic_3052342337____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -841,6 +845,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Grind.elabSymDSimproc" = crate::simproc_dsl::elab_sym_d_simproc {
         fn l_Lean_Elab_Tactic_Grind_elabSymDSimproc(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
         boxed l_Lean_Elab_Tactic_Grind_elabSymDSimproc___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.DSimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.DSimprocDSL.94594544._hygCtx._hyg.2" = crate::ext_startup::init_fn_sym_dsimproc_elab_attribute {
+        fn l___private_Lean_Elab_Tactic_Grind_DSimprocDSL_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_DSimprocDSL_94594544____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Tactic_Grind_DSimprocDSL_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_DSimprocDSL_94594544____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1543,6 +1551,14 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Grind.elabSymDischarger" = crate::simproc_dsl::elab_sym_discharger {
         fn l_Lean_Elab_Tactic_Grind_elabSymDischarger(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
         boxed l_Lean_Elab_Tactic_Grind_elabSymDischarger___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.3970955078._hygCtx._hyg.2" = crate::ext_startup::init_fn_sym_simproc_elab_attribute {
+        fn l___private_Lean_Elab_Tactic_Grind_SimprocDSL_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_SimprocDSL_3970955078____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Tactic_Grind_SimprocDSL_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_SimprocDSL_3970955078____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.2342394239._hygCtx._hyg.2" = crate::ext_startup::init_fn_sym_discharger_elab_attribute {
+        fn l___private_Lean_Elab_Tactic_Grind_SimprocDSL_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_SimprocDSL_2342394239____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Tactic_Grind_SimprocDSL_0__Lean_Elab_Tactic_Grind_initFn_00___x40_Lean_Elab_Tactic_Grind_SimprocDSL_2342394239____hygCtx___hyg_2____boxed;
     }
 }
 

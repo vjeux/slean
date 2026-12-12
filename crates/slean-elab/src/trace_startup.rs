@@ -451,3 +451,32 @@ lean_obj::import! {
     pap fn deprecated_arg_imported(add: Obj, init: Obj) -> lean_obj::closure::Closure = "l_Lean_mkStateFromImportedEntries___redArg" / 3;
     pap fn deprecated_arg_to_array_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_" / 1;
 }
+
+/// `src/Lean/Elab/Term/TermElabM.lean`'s `builtin_initialize termElabAttribute : KeyedDeclsAttribute
+/// TermElab ← mkTermElabAttribute decl_name%`: its `initFn` (`mkTermElabAttributeUnsafe`).
+pub fn init_fn_term_elab_attribute() -> Result<Obj, IoError> {
+    crate::term::term_elab_m::mk_term_elab_attribute_unsafe(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "Term",
+            "termElabAttribute",
+        ]))
+        .into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `src/Lean/Elab/Util.lean`'s `builtin_initialize macroAttribute : KeyedDeclsAttribute Macro ←
+/// mkMacroAttribute decl_name%`: its `initFn` (`mkMacroAttributeUnsafe`).
+pub fn init_fn_macro_attribute() -> Result<Obj, IoError> {
+    crate::util::mk_macro_attribute_unsafe(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "macroAttribute",
+        ]))
+        .into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}

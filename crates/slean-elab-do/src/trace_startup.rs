@@ -45,3 +45,34 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
         ),
     )
 }
+
+/// `src/Lean/Elab/Do/Basic.lean`'s `builtin_initialize doElemElabAttribute : KeyedDeclsAttribute
+/// DoElab ← mkDoElemElabAttribute decl_name%`: its `initFn` (`mkDoElemElabAttributeUnsafe`).
+pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
+    crate::do_::basic::mk_do_elem_elab_attribute_unsafe(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "Do",
+            "doElemElabAttribute",
+        ]))
+        .into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `src/Lean/Elab/Do/InferControlInfo.lean`'s `builtin_initialize controlInfoElemAttribute :
+/// KeyedDeclsAttribute ControlInfoHandler ← mkControlInfoElemAttribute decl_name%`: its `initFn`
+/// (`mkControlInfoElemAttributeUnsafe`).
+pub fn init_fn_control_info_elem_attribute() -> Result<Obj, IoError> {
+    crate::do_::infer_control_info::mk_control_info_elem_attribute_unsafe(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "Do",
+            "controlInfoElemAttribute",
+        ]))
+        .into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}

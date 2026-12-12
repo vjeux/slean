@@ -122,3 +122,88 @@ lean_obj::import! {
     pap fn annotated_imported_pap(start: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_initFn___lam__1_00___x40_Lean_Elab_Tactic_Grind_Annotated_476932661____hygCtx___hyg_2____boxed" / 2;
     pap fn annotated_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_initFn___lam__0_00___x40_Lean_Elab_Tactic_Grind_Annotated_476932661____hygCtx___hyg_2_" / 1;
 }
+
+/// `mkElabAttribute γ attrBuiltinName attrName parserNamespace typeName kind` with
+/// `attrDeclName := decl_name%`, every value multi-threaded (spec 002 FR25).
+fn elab_attribute(
+    builtin: &str,
+    attr: &str,
+    parser_namespace: &[&str],
+    type_name: &[&str],
+    kind: &str,
+    decl: &[&str],
+) -> Result<Obj, IoError> {
+    let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
+    slean_elab::util::mk_elab_attribute(
+        s(&[builtin]),
+        s(&[attr]),
+        s(parser_namespace),
+        s(type_name),
+        lean_obj::Shared::new(lean_obj::LString::new(kind)).into_inner(),
+        s(decl),
+    )
+    .map(Value::into_obj)
+}
+
+/// `src/Lean/Elab/Tactic/Grind/Basic.lean`'s `unsafe builtin_initialize grindTacElabAttribute :
+/// KeyedDeclsAttribute GrindTactic ← mkElabAttribute GrindTactic `builtin_grind_tactic
+/// `grind_tactic `Lean.Parser.Tactic.Grind `Lean.Elab.Tactic.Grind.GrindTactic "grind"`: its
+/// `initFn`.
+pub fn init_fn_grind_tac_elab_attribute() -> Result<Obj, IoError> {
+    elab_attribute(
+        "builtin_grind_tactic",
+        "grind_tactic",
+        &["Lean", "Parser", "Tactic", "Grind"],
+        &["Lean", "Elab", "Tactic", "Grind", "GrindTactic"],
+        "grind",
+        &["Lean", "Elab", "Tactic", "Grind", "grindTacElabAttribute"],
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Grind/DSimprocDSL.lean`'s `symDSimprocElabAttribute`: its `initFn`.
+pub fn init_fn_sym_dsimproc_elab_attribute() -> Result<Obj, IoError> {
+    elab_attribute(
+        "builtin_sym_dsimproc",
+        "sym_dsimproc",
+        &["Lean", "Parser", "Sym", "DSimp"],
+        &["Lean", "Elab", "Tactic", "Grind", "SymDSimprocElab"],
+        "sym_dsimproc",
+        &[
+            "Lean",
+            "Elab",
+            "Tactic",
+            "Grind",
+            "symDSimprocElabAttribute",
+        ],
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Grind/SimprocDSL.lean`'s `symSimprocElabAttribute`: its `initFn`.
+pub fn init_fn_sym_simproc_elab_attribute() -> Result<Obj, IoError> {
+    elab_attribute(
+        "builtin_sym_simproc",
+        "sym_simproc",
+        &["Lean", "Parser", "Sym", "Simp"],
+        &["Lean", "Elab", "Tactic", "Grind", "SymSimprocElab"],
+        "sym_simproc",
+        &["Lean", "Elab", "Tactic", "Grind", "symSimprocElabAttribute"],
+    )
+}
+
+/// `src/Lean/Elab/Tactic/Grind/SimprocDSL.lean`'s `symDischargerElabAttribute`: its `initFn`.
+pub fn init_fn_sym_discharger_elab_attribute() -> Result<Obj, IoError> {
+    elab_attribute(
+        "builtin_sym_discharger",
+        "sym_discharger",
+        &["Lean", "Parser", "Sym", "Simp"],
+        &["Lean", "Elab", "Tactic", "Grind", "SymDischargerElab"],
+        "sym_discharger",
+        &[
+            "Lean",
+            "Elab",
+            "Tactic",
+            "Grind",
+            "symDischargerElabAttribute",
+        ],
+    )
+}
