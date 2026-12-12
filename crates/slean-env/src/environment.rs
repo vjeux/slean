@@ -3269,8 +3269,8 @@ pub fn realize_value(
             .map(|v| PersistentHashMap::<Obj, Obj>::from_obj(v.clone()))
     };
     // First the key, non-atomically: (de)allocating the promise is expensive.
-    let m = lean_calls::init::system::st::r_ref_get_(r);
-    if let Some(m2) = typed(&m) {
+    let snapshot = lean_calls::init::system::st::r_ref_get_(r);
+    if let Some(m2) = typed(&snapshot) {
         if let Some(t) =
             phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone()).get()
         {
@@ -3279,28 +3279,85 @@ pub fn realize_value(
             return Ok(res);
         }
     }
-    drop(m);
-    // Then atomically.
+    // Then atomically. The map with the key's promise is built from the snapshot before the
+    // reference is taken, and put if the reference still holds the snapshot: the exclusive
+    // section is a pointer test, where every thread realizing a new key (one per imported
+    // function's information in `exact?`'s parallel tree building) queued on the whole insertion.
+    // A change by another thread in between is handled as before, under the reference.
     let prom: lean_types::init::system::promise::Promise<Obj> =
         lean_calls::init::system::promise::new();
-    let m = lean_calls::init::system::st::r_ref_take(r);
-    let m2 = typed(&m).unwrap_or_else(|| {
-        // an empty map has one representation whatever its key type
+    // an empty map has one representation whatever its key type
+    let empty = || {
         PersistentHashMap::<Obj, Obj>::from_obj(PersistentHashMap::<Name, Obj>::empty().into_obj())
-    });
-    let existing = phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone());
-    let res = match existing.get() {
-        Some(t) => {
-            lean_calls::init::system::st::r_ref_put_(r, m);
-            lean_obj::LTask::<Obj>::cast_ref(t).get().clone()
+    };
+    let with_key = |m: Obj, m2: PersistentHashMap<Obj, Obj>| -> Obj {
+        let t = lean_calls::init::system::promise::result_bang(&prom);
+        let m2 = phm::insert(
+            inst_beq.clone(),
+            inst_hashable.clone(),
+            m2,
+            key.clone(),
+            t.into_obj(),
+        );
+        NameMapOf::<Obj>::from_obj(m)
+            .insert(quick_cmp, type_name.clone(), m2.into_obj())
+            .into_obj()
+    };
+    let built = with_key(snapshot.clone(), typed(&snapshot).unwrap_or_else(empty));
+    /// The realization map taken from its reference, put back when dropped unless replaced: the
+    /// take is the lock, released on every path (an unwinding panic included).
+    struct Taken<'a> {
+        r: &'a lean_types::init::system::st::Ref<Obj, Obj>,
+        m: Option<Obj>,
+    }
+    impl Taken<'_> {
+        fn map(&self) -> &Obj {
+            self.m.as_ref().expect("the taken map until it is put")
         }
+        /// `m` put in place of the taken map.
+        fn put(mut self, m: Obj) {
+            drop(self.m.take());
+            lean_calls::init::system::st::r_ref_put_(self.r, m);
+        }
+    }
+    impl Drop for Taken<'_> {
+        fn drop(&mut self) {
+            if let Some(m) = self.m.take() {
+                lean_calls::init::system::st::r_ref_put_(self.r, m);
+            }
+        }
+    }
+    let taken = Taken {
+        r,
+        m: Some(lean_calls::init::system::st::r_ref_take(r)),
+    };
+    let existing: Option<Obj> = if taken.map().ptr_eq(&snapshot) {
+        taken.put(built);
+        None
+    } else {
+        drop(built);
+        // re-checked under the reference: another thread's promise for the key wins, ours is
+        // dropped unresolved (one realization per key)
+        let m2 = typed(taken.map()).unwrap_or_else(empty);
+        let found = phm::find_q(inst_beq.clone(), inst_hashable.clone(), &m2, key.clone())
+            .get()
+            .cloned();
+        match found {
+            Some(t) => {
+                drop(taken);
+                Some(t)
+            }
+            None => {
+                let m = with_key(taken.map().clone(), m2);
+                taken.put(m);
+                None
+            }
+        }
+    };
+    drop(snapshot);
+    let res = match existing {
+        Some(t) => lean_obj::LTask::<Obj>::cast_ref(&t).get().clone(),
         None => {
-            let t = lean_calls::init::system::promise::result_bang(&prom);
-            let m2 = phm::insert(inst_beq, inst_hashable, m2, key, t.into_obj());
-            let m = NameMapOf::<Obj>::from_obj(m)
-                .insert(quick_cmp, type_name, m2.into_obj())
-                .into_obj();
-            lean_calls::init::system::st::r_ref_put_(r, m);
             // `RealizationContext` is private: its saved environment is one
             let renv = LeanEnvironment::from_obj(ctx.env().clone().into_obj());
             // realizations may recursively realize other constants for `forConst`
