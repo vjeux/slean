@@ -250,9 +250,14 @@ fn evals_at_atoms(m: &mut ReifyM<'_>, original: &Expr, proof: &Obj) -> Res<Optio
     }
     let p = run_proof(m, proof)?;
     let entry = opt(p.clone());
+    // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
     m.state().update(|s| {
-        let cache = s.evals_at_cache().clone().insert(key, entry);
-        s.with_evals_at_cache(cache)
+        slean_core::rt::fields::modify_field_as(
+            s,
+            3,
+            |s| s.evals_at_cache(),
+            |c| c.insert(key, entry),
+        )
     });
     Ok(p)
 }

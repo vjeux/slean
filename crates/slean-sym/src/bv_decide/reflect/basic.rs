@@ -320,8 +320,8 @@ pub fn lookup(m: &mut ReifyM<'_>, e: &Expr, width: &Nat, synthetic: bool) -> Res
     let n = ident.clone();
     m.state().update(|s| {
         let atom = Atom::mk(width.clone(), n, synthetic);
-        let atoms = s.atoms().clone().insert(key, atom);
-        s.with_atoms(atoms)
+        // `atoms` (a `Std.HashMap`, field 0) updated in place, not cloned.
+        slean_core::rt::fields::modify_field_as(s, 0, |s| s.atoms(), |a| a.insert(key, atom))
             .with_atoms_assignment_expr_cache(lean_types::Option::none())
             .with_atoms_assignment_map_cache(lean_types::Option::none())
             .with_evals_at_cache(HashMap::empty())
@@ -853,9 +853,14 @@ pub(crate) fn with_bv_expr_cache(
         Some(r) => lean_types::Option::some(r.clone()),
         None => lean_types::Option::none(),
     };
+    // In place: the cache (a `Std.HashMap`, field 1) taken out of the exclusive state.
     m.state().update(|s| {
-        let cache = s.bv_expr_cache().clone().insert(key, entry);
-        s.with_bv_expr_cache(cache)
+        slean_core::rt::fields::modify_field_as(
+            s,
+            1,
+            |s| s.bv_expr_cache(),
+            |c| c.insert(key, entry),
+        )
     });
     Ok(res)
 }
@@ -875,9 +880,14 @@ pub(crate) fn with_bv_pred_cache(
         Some(r) => lean_types::Option::some(r.clone()),
         None => lean_types::Option::none(),
     };
+    // In place: the cache (a `Std.HashMap`, field 2) taken out of the exclusive state.
     m.state().update(|s| {
-        let cache = s.bv_pred_cache().clone().insert(key, entry);
-        s.with_bv_pred_cache(cache)
+        slean_core::rt::fields::modify_field_as(
+            s,
+            2,
+            |s| s.bv_pred_cache(),
+            |c| c.insert(key, entry),
+        )
     });
     Ok(res)
 }
@@ -897,9 +907,14 @@ pub(crate) fn with_bv_logical_cache(
         Some(r) => lean_types::Option::some(r.clone()),
         None => lean_types::Option::none(),
     };
+    // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
     m.state().update(|s| {
-        let cache = s.bv_logical_cache().clone().insert(key, entry);
-        s.with_bv_logical_cache(cache)
+        slean_core::rt::fields::modify_field_as(
+            s,
+            3,
+            |s| s.bv_logical_cache(),
+            |c| c.insert(key, entry),
+        )
     });
     Ok(res)
 }

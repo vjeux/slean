@@ -71,8 +71,13 @@ pub fn mk_backward_rule_from_spec_cached(
     let rule = backward_rule_share_common(sym_v(v), &rule)?;
     let r2 = rule.clone();
     v.state().update(|st| {
-        let cache = st.spec_backward_rule_cache().clone().insert(key, r2);
-        st.with_spec_backward_rule_cache(cache)
+        // In place: the cache (a `Std.HashMap`, field 0) taken out of the exclusive state.
+        slean_core::rt::fields::modify_field_as(
+            st,
+            0,
+            |st| st.spec_backward_rule_cache(),
+            |c| c.insert(key, r2),
+        )
     });
     Ok(Some(rule))
 }
@@ -99,8 +104,13 @@ pub fn mk_backward_rule_for_split_cached(
     let rule = backward_rule_share_common(sym_v(v), &rule)?;
     let r2 = rule.clone();
     v.state().update(|st| {
-        let cache = st.split_backward_rule_cache().clone().insert(key, r2);
-        st.with_split_backward_rule_cache(cache)
+        // In place: the cache (a `Std.HashMap`, field 1) taken out of the exclusive state.
+        slean_core::rt::fields::modify_field_as(
+            st,
+            1,
+            |st| st.split_backward_rule_cache(),
+            |c| c.insert(key, r2),
+        )
     });
     Ok(rule)
 }
@@ -125,8 +135,13 @@ pub fn mk_lattice_op_rule_cached(
     let rule = backward_rule_share_common(sym_v(v), &rule)?;
     let r2 = rule.clone();
     v.state().update(|st| {
-        let cache = st.lattice_backward_rule_cache().clone().insert(key, r2);
-        st.with_lattice_backward_rule_cache(cache)
+        // In place: the cache (a `Std.HashMap`, field 2) taken out of the exclusive state.
+        slean_core::rt::fields::modify_field_as(
+            st,
+            2,
+            |st| st.lattice_backward_rule_cache(),
+            |c| c.insert(key, r2),
+        )
     });
     Ok(rule)
 }
@@ -147,8 +162,13 @@ pub fn mk_frame_backward_rule_cached(
     let frule = frule.with_rule(shared);
     let r2 = frule.clone();
     v.state().update(|st| {
-        let cache = st.frame_backward_rule_cache().clone().insert(key, r2);
-        st.with_frame_backward_rule_cache(cache)
+        // In place: the cache (a `Std.HashMap`, field 3) taken out of the exclusive state.
+        slean_core::rt::fields::modify_field_as(
+            st,
+            3,
+            |st| st.frame_backward_rule_cache(),
+            |c| c.insert(key, r2),
+        )
     });
     Ok(frule)
 }
