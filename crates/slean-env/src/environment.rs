@@ -307,7 +307,7 @@ pub fn modify_state_core(
         && in_range(idx, private.extensions().len())
         && gen_idx.is_none_or(|g| in_range(g, private.ext_gens().len()));
     if !fast {
-        return orig::modify_state_core(ext, env, f, async_mode, async_decl, bump_gen);
+        return modify_state_core_slow(ext, env, f, async_mode, async_decl, bump_gen);
     }
     let (idx, gen_idx) = (idx.unwrap_or_default(), gen_idx.flatten());
     let f = Closure::from_obj(f);
@@ -340,6 +340,141 @@ pub fn modify_state_core(
             })
         })
     })
+}
+
+/// `modifyStateCore`'s other paths (Lean/Environment.lean:1652): the generation bump (out of range,
+/// a panic), then by mode: `mainOnly` panics in an asynchronous context and otherwise updates the
+/// extensions in place like `local`; `async` checks its declaration against the asynchronous
+/// context; `sync` and `async` panic in a realization context for an extension without `replay?`,
+/// and otherwise go through `modifyCheckedAsync`. Each panic returns the environment as given.
+fn modify_state_core_slow(
+    ext: EnvExtension<Obj>,
+    original: LeanEnvironment,
+    f: Obj,
+    async_mode: &AsyncMode,
+    async_decl: Name,
+    bump_gen: bool,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{
+        AsyncContextApi as _, KernelEnvironmentApi as _, VisibilityMapApi as _,
+    };
+    let panic = |line: u32, col: u32, msg: &str| -> LeanEnvironment {
+        let msg = format!(
+            "PANIC at _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore \
+             Lean.Environment:{line}:{col}: {msg}"
+        );
+        let inh = Inhabited::<LeanEnvironment>::from_obj(original.clone().into_obj());
+        lean_calls::init::prelude::panic_core(&inh, lean_obj::LString::new(&msg))
+    };
+    let mut env = original.clone();
+    if bump_gen {
+        if let Some(g) = ext.gen_idx_q().get() {
+            let size = env.base().private().ext_gens().len();
+            match g.to_u64().map(|g| g as usize).filter(|&g| g < size) {
+                Some(g) => {
+                    env = env.update_base(|base| {
+                        base.update_private(|k| {
+                            k.update_ext_gens(|mut gens| {
+                                {
+                                    let mut gm = gens.make_mut();
+                                    let v = gm.take(g);
+                                    gm.set(g, v.add(&Nat::small(1)));
+                                }
+                                gens
+                            })
+                            .update_tracked_gen(|t| t.add(&Nat::small(1)))
+                        })
+                    })
+                }
+                None => env = panic(1664, 8, INVALID_EXT_MSG),
+            }
+        }
+    }
+    let in_place = |env: LeanEnvironment| {
+        env.update_base(|base| {
+            base.update_private(|k| {
+                k.update_extensions(|exts| {
+                    modify_state_impl_port(&ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+                })
+            })
+        })
+    };
+    match async_mode.view() {
+        AsyncModeView::MainOnly => match env.async_ctx_q().get() {
+            Some(ctx) => panic(
+                1670,
+                13,
+                &format!(
+                    "environment extension is marked as `mainOnly` but used in {}",
+                    async_context_descr(ctx.clone()).as_str()
+                ),
+            ),
+            None => in_place(env),
+        },
+        AsyncModeView::Local => in_place(env),
+        view => {
+            if matches!(view, AsyncModeView::Async { .. }) {
+                if matches!(
+                    async_decl.view(),
+                    lean_types::init::prelude::NameView::Anonymous
+                ) {
+                    return panic(
+                        1677,
+                        15,
+                        "called on `async` extension, must set `asyncDecl` in that case",
+                    );
+                }
+                if let Some(ctx) = env.async_ctx_q().get() {
+                    if !env_ext_async_may_modify(&ext, env.clone(), async_decl.clone(), async_mode)
+                    {
+                        return panic(
+                            1681,
+                            17,
+                            &format!(
+                                "`asyncDecl` `{}` is outside current context {}",
+                                name_to_string(&async_decl),
+                                name_to_string(ctx.decl_prefix())
+                            ),
+                        );
+                    }
+                }
+            }
+            if ext.replay_q().get().is_none() {
+                if let Some(ctx) = env.async_ctx_q().get() {
+                    if let Some(n) = ctx.realizing_stack().iter().next() {
+                        return panic(
+                            1685,
+                            15,
+                            &format!(
+                                "environment extension must set `replay?` field to be used in \
+                                 realization context '{}'",
+                                name_to_string(n)
+                            ),
+                        );
+                    }
+                }
+            }
+            modify_checked_async(env, msc_lam_0_pap(ext.into_obj(), f).into_obj())
+        }
+    }
+}
+
+/// `modifyStateCore`'s update of a kernel environment (`_lam_0`, given the extension and `f`):
+/// `{ env with extensions := ext.modifyStateImpl env.extensions f }`, through
+/// `modifyCheckedAsync`'s task map and over the private base.
+pub fn msc_lam_0(ext: &Obj, f: Obj, kenv: Obj) -> Obj {
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    let ext = EnvExtension::<Obj>::cast_ref(ext);
+    KernelEnvironment::from_obj(kenv)
+        .update_extensions(|exts| {
+            modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+        })
+        .into_obj()
+}
+
+lean_obj::import! {
+    pap fn msc_lam_0_pap(ext: Obj, f: Obj) -> Closure =
+        "l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0___boxed" / 3;
 }
 
 /// `PersistentEnvExtension.addEntry`: records the entry, by content, as the extension's write.

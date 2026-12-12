@@ -28,6 +28,7 @@ Lean.MapDeclarationExtension.find? = env_extension::map_find
 Lean.MapDeclarationExtension.contains = env_extension::map_contains
 _private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe = environment::get_state_unsafe
 _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore = environment::modify_state_core
+_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore._redArg._lam_0 = environment::msc_lam_0
 Lean.PersistentEnvExtension.addEntry = environment::add_entry
 Lean.Environment.registerConstAdded = environment::register_const_added
 # pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.find? = environment::find_q

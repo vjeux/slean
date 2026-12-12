@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f5dc71d7df2db97e
+//! ports.txt fingerprint: 20b94e5378849cae
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1882,6 +1882,10 @@ lean_obj::export! {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore(x0: _ O, x1: lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: lean_obj::Obj, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_types::lean::environment::LeanEnvironment;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___boxed;
         red_arg l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg(x1, x2, x3, x4 borrowed, x5, x6) boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore._redArg._lam_0" = crate::environment::msc_lam_0 {
+        fn l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Environment_0__Lean_EnvExtension_modifyStateCore___redArg___lam__0___boxed;
     }
     port "Lean.PersistentEnvExtension.addEntry" = crate::environment::add_entry {
         fn l_Lean_PersistentEnvExtension_addEntry(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x4: lean_types::lean::environment::LeanEnvironment, x5: lean_obj::Obj, x6: &lean_types::lean::environment::AsyncMode, x7: lean_types::init::prelude::Name, x8: lean_types::lean::environment::WriteLog) -> lean_types::lean::environment::LeanEnvironment;
