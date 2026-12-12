@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 74039fa37d9abc44
+//! ports.txt fingerprint: db223abf0b8d2ce8
 
 lean_obj::export! {
     module lean = "Lean";
@@ -11600,8 +11600,10 @@ lean_obj::export! {
         l_Lean_PostprocessTraces_TraceTree_withChildren(O, O) -> O; // Lean.PostprocessTraces.TraceTree.withChildren def (Object, Object) : Object
     ];
     aliases [l_Lean_PostprocessTraces_instInhabitedTracePostprocessor];
-    globals [l_Lean_PostprocessTraces_instInhabitedTraceTree];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_PostprocessTraces_instInhabitedTraceTree "Lean.PostprocessTraces.instInhabitedTraceTree"] meta [];
+    global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
 }
 
 lean_obj::export! {
@@ -15010,7 +15012,6 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_postprocesstraces_basic_pending;
     global l_Lean_PostprocessTraces_instInhabitedTracePostprocessor = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracepostprocessor;
-    global l_Lean_PostprocessTraces_instInhabitedTraceTree = crate::gen_constants::c_l_lean_postprocesstraces_instinhabitedtracetree;
 }
 
 lean_obj::export! {
