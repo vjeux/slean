@@ -391,16 +391,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // The fewest cycles of any run: less noisy than the fastest run's wall time.
         let mut least_cycles: Vec<Option<u64>> = checkers.iter().map(|_| None).collect();
         for r in 0..a.runs {
-            // Every other run goes through the checkers in reverse: on a busy machine the
-            // later of two back-to-back runs tends to be the faster (an A/A run of one
-            // binary under two names gave the second 1.3% fewer cycles in 4 of 5 pairs),
-            // so a fixed order would favour the last checker.
-            let order: Vec<usize> = if r % 2 == 0 {
-                (0..checkers.len()).collect()
-            } else {
-                (0..checkers.len()).rev().collect()
-            };
-            for i in order {
+            for i in round_order(r, checkers.len()) {
                 let c = &checkers[i];
                 let m = measure(c, file, &logs, r, a.timeout)?;
                 if let Some(path) = &a.json {
@@ -457,9 +448,30 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     Ok(())
 }
 
+/// The order of the checkers in run `r` (spec 005 FR9): every other run in reverse. On a busy
+/// machine the later of two back-to-back runs tends to be the faster (an A/A run of one
+/// binary under two names gave the second 1.3% fewer cycles in 4 of 5 pairs, Dec 12), so a
+/// fixed order would favour the last checker.
+fn round_order(r: u32, n: usize) -> Vec<usize> {
+    if r % 2 == 0 {
+        (0..n).collect()
+    } else {
+        (0..n).rev().collect()
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::arena_run;
+    use super::{arena_run, round_order};
+
+    /// spec 005 FR9: every checker runs first in some round and last in another.
+    #[test]
+    fn kbench_alternates_the_order_of_the_checkers() {
+        assert_eq!(round_order(0, 2), vec![0, 1]);
+        assert_eq!(round_order(1, 2), vec![1, 0]);
+        assert_eq!(round_order(2, 3), vec![0, 1, 2]);
+        assert_eq!(round_order(3, 3), vec![2, 1, 0]);
+    }
 
     #[test]
     fn run_commands() {

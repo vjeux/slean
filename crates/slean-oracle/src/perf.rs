@@ -160,14 +160,17 @@ impl Best {
 }
 
 /// The order of the measured runs: round after round, every item, its sides alternating
-/// (spec 005 FR1), as (round, item, side 0 = reference / 1 = slean); `measured[k][s]` says
-/// whether side `s` of item `k` is measured at all.
+/// (spec 005 FR1), the reference first in even rounds and slean first in odd ones (spec 005
+/// FR9: the later of two back-to-back runs tends to be the faster), as (round, item, side
+/// 0 = reference / 1 = slean); `measured[k][s]` says whether side `s` of item `k` is measured
+/// at all.
 pub fn schedule(measured: &[[bool; 2]], runs: u32) -> Vec<(u32, usize, usize)> {
     let mut out = vec![];
     for round in 0..runs {
+        let sides: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
         for (k, m) in measured.iter().enumerate() {
-            for (s, on) in m.iter().enumerate() {
-                if *on {
+            for s in sides {
+                if m[s] {
                     out.push((round, k, s));
                 }
             }
@@ -784,8 +787,8 @@ mod tests {
         }
     }
 
-    /// spec 005 FR1: rounds run every item with its two sides alternating, and the best of the
-    /// rounds is reported.
+    /// spec 005 FR1, FR9: rounds run every item with its two sides alternating, slean first in
+    /// every other round, and the best of the rounds is reported.
     #[test]
     fn rounds_interleave_the_sides_and_keep_the_best() {
         let order = schedule(&[[true, true], [true, false], [false, true]], 2);
@@ -796,8 +799,8 @@ mod tests {
                 (0, 0, 1),
                 (0, 1, 0),
                 (0, 2, 1),
-                (1, 0, 0),
                 (1, 0, 1),
+                (1, 0, 0),
                 (1, 1, 0),
                 (1, 2, 1)
             ]

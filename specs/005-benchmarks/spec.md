@@ -18,6 +18,7 @@ Published numbers comparing slean with Lean must be reproducible and must not fl
 - **FR6 — Exclusions named.** *(review)* A program left out MUST be named, with the reason, wherever the results appear.
 - **FR7 — Results committed.** Results MUST be committed under `perf/` with the raw data (runner output, counts, logs), the binary's commit and the machine's description, without hostnames or home paths.
 - **FR8 — Experimental modes labelled.** *(review)* A configuration whose fast modes haven't passed spec 001 FR8 MUST be labelled experimental.
+- **FR9 — Alternating order.** A comparison of cycles or wall time between configurations MUST alternate their order from one round to the next (A, B, then B, A), and report the pairs of both orders: on a busy machine the later of two back-to-back runs tends to be the faster (an A/A comparison of one binary under two names, Dec 12, gave the second of each pair 1.3% fewer cycles in 4 of 5 pairs). Instruction counts are not affected.
 
 ## Verification plan
 
@@ -31,6 +32,7 @@ Published numbers comparing slean with Lean must be reproducible and must not fl
 | FR6 | `review: published tables and images name excluded programs` | review |
 | FR7 | `perf_results_carry_raw_data_and_no_hostnames` | unit |
 | FR8 | `review: published results label experimental configurations` | review |
+| FR9 | `rounds_interleave_the_sides_and_keep_the_best`; `kbench_alternates_the_order_of_the_checkers` | unit |
 
 ## Decision log
 
