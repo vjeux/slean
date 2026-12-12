@@ -1551,7 +1551,6 @@ Lean.Meta.Sym.Arith.instMonadCommSemiringNormM = gen_constants::c_l_lean_meta_sy
 Lean.Meta.Sym.Arith.instMonadGetVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm
 Lean.Meta.Sym.Arith.instMonadRingNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadringnormm
 Lean.Meta.Sym.Arith.instMonadSemiringNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadsemiringnormm
-# pending (generated constants, off until their landing gate): Lean.Meta.Sym.Arith.instMonadGetVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm
 Lean.Parser.Command.registerSymSimpAttr = gen_constants::c_l_lean_parser_command_registersymsimpattr
 _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig
 _private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode = gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode
