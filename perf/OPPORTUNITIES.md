@@ -123,6 +123,14 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Move the `lake`, `leanexport` and `leanchecker` binaries into bin-only packages, so their libraries' build scripts no longer read the binaries' link-argument files (`SLEAN_LAKE_LINK_ARGS`, …) | measured (Dec 11, spec 004 DEC-5): on a fresh tree the gate link's trap retries rewrite those files, and slean-lake, slean-leanexport and slean-leanchecker recompile, about 13 s per retry | none (build only) |
 | No-image `import Mathlib`'s interpreted `[init]` declarations (`runInitAttrForMod` → slean-ir's `run_init` per imported module): each declaration's native symbol mangled and `dlsym`ed (boxed, then unboxed), every callee name decoded and interned (`Decoder::name`, then `code::intern` hashing its components; persistent name objects could map to their `FnId` by address) | measured (Dec 11, `SLEAN_IMAGES=0`, instructions:u, after decoded names shared their strings; one interpreter per environment and thread since, spec 015 FR9): `Decoder::name` + `intern` 3.1%, `mangle_str` + `_dl_lookup_symbol_x` 1.3% of slean's 9.89 G; the reference interprets the same declarations in 0.87 G of its 7.25 G | none (IR) |
 
+## SAT solver (`bv_decide`)
+
+| Opportunity | Evidence | Constraint | Owner, when |
+|---|---|---|---|
+| In-process CaDiCaL FFI with in-memory CNF and LRAT buffers instead of spawning a `cadical` subprocess, writing temporary DIMACS/LRAT files to disk, and parsing text on every `bv_decide` call | design (Dec 11 analysis): removes per-goal `fork`/`exec`, temp-file I/O, and text serialization/parsing | identical LRAT proof certificates checked by the kernel (spec 001) | tactics / runtime, any time |
+| Native Rust bit-blasting, AIG simplification, and LRAT trimming over flat `Vec`s instead of boxed, reference-counted Lean objects | design (Dec 11 analysis): avoids RC/alloc churn during CNF generation and proof trimming | identical LRAT certificates; after Lean's C object layout is dropped | tactics / kernel-perf, after the port |
+| Optional Kissat SAT backend and multi-seed parallel solver portfolio (race CaDiCaL + Kissat configs across cores, verify the first valid LRAT certificate and cancel the rest) | design (Dec 11 analysis): Kissat is often 1.3–2× faster than CaDiCaL on hard UNSAT problems, and parallel seeds cut long-tail variance with zero soundness risk | opt-in (`SLEAN_*` flag) until verified across tests; LRAT proof always kernel-checked (spec 001 FR8) | tactics / runtime, after the port |
+
 ## Idiomatic Rust (after the port)
 
 Ported code mirrors Lean's code and data so compiled Lean can keep calling it (spec 002 FR1, FR2). Once Lean's compiled implementation leaves the binary, these make it ordinary Rust. Counts are from a scan of the ported crates on Dec 9.
