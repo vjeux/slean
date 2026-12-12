@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9eb93b6c178583a8
+//! ports.txt fingerprint: bce044267d526866
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10534,7 +10534,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_KeyedDeclsAttribute, runtime_initialize_Lean_BuiltinDocAttr, runtime_initialize_Lean_ExtraModUses, runtime_initialize_Init_Prelude] meta [runtime_initialize_Lean_Parser_Command];
     forward [
-        l_Lean_Elab_liftMacroM___redArg(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.liftMacroM._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, TObject, Object) : TObject
     ];
     aliases [];
     globals [l_Lean_Elab_macroAttribute, l_Lean_Elab_pp_macroStack];
@@ -10722,6 +10721,94 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1238572749____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Elab_mkElabAttribute___auto__1 = crate::gen_constants::c_l_lean_elab_mkelabattribute_auto_1;
+    port "Lean.Elab.liftMacroM._redArg" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg {
+        fn l_Lean_Elab_liftMacroM___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_3" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_3 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_2" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_2 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__2___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_1" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_1 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_0" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_0 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__0___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_22" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_22 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__22(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj, x20: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__22___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_5" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_5 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__5___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_4" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_4 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__4___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_21" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_21 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__21(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj, x20: lean_obj::Obj, x21: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__21___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_20" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_20 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__20(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj, x20: lean_obj::Obj, x21: lean_obj::Obj, x22: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__20___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_19" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_19 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__19(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj, x20: lean_obj::Obj, x21: lean_obj::Obj, x22: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__19___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_7" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_7 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__7(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__7___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_6" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_6 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__6(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__6___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_18" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_18 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__18(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__18___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_17" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_17 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__17(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__17___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_16" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_16 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__16(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__16___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_15" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_15 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__15(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__15___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_14" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_14 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__14(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__14___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_13" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_13 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__13(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: lean_obj::Obj, x13: lean_obj::Obj, x14: lean_obj::Obj, x15: lean_obj::Obj, x16: lean_obj::Obj, x17: lean_obj::Obj, x18: lean_obj::Obj, x19: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_liftMacroM___redArg___lam__13___boxed;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_9" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_9 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__9(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_8" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_8 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_12" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_12 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__12(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: _ O, x10: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_11" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_11 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__11(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.liftMacroM._redArg._lam_10" = crate::gen_constants::d_l_lean_elab_liftmacrom_redarg_lam_10 {
+        fn l_Lean_Elab_liftMacroM___redArg___lam__10(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {

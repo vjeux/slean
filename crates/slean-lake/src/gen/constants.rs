@@ -4,8 +4,8 @@
 
 lean_obj::import! {
     fn f_l_array_append_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Array_append___redArg";
-    fn f_l_lake_instinhabitedpackageconfig_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedPackageConfig_default___redArg";
-    fn f_l_lake_instinhabitedpattern_default_1_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
+    fn f_l_lake_instinhabitedpackageconfig_default_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPackageConfig_default___redArg";
+    fn f_l_lake_instinhabitedpattern_default_1_redarg() -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
     fn f_l_lake_leancexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leancExe";
     fn f_l_lake_leanexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanExe";
     fn f_l_lake_leanirexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanirExe";
@@ -14,7 +14,7 @@ lean_obj::import! {
     fn f_l_lake_leantarexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leantarExe";
     fn f_l_lake_nametosharedlib(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lake_nameToSharedLib";
     fn f_l_lean_compiler_ffi_getlinkerflags_x27(a0: u8) -> lean_obj::Obj = "l_Lean_Compiler_FFI_getLinkerFlags_x27";
-    fn f_l_lean_instinhabitedenvextension_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+    fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
@@ -2260,9 +2260,8 @@ pub fn c_l_lake_instinhabitedorderedtagattribute_default_closed_3() -> lean_obj:
 
 /// `Lake.instInhabitedOrderedTagAttribute.default._closed_4`
 pub fn c_l_lake_instinhabitedorderedtagattribute_default_closed_4() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        f_l_lean_instinhabitedenvextension_default_redarg(lean_obj::Obj::boxed(0))
-    });
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lean_instinhabitedenvextension_default_redarg());
     V.get().clone()
 }
 
@@ -2575,9 +2574,8 @@ pub fn c_l_lake_instinhabitedpackage_default_closed_13() -> lean_obj::Obj {
 
 /// `Lake.instInhabitedPackage.default._closed_2`
 pub fn c_l_lake_instinhabitedpackage_default_closed_2() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        f_l_lake_instinhabitedpackageconfig_default_redarg(lean_obj::Obj::boxed(0))
-    });
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lake_instinhabitedpackageconfig_default_redarg());
     V.get().clone()
 }
 
@@ -2681,9 +2679,8 @@ pub fn c_l_lake_instinhabitedpathpatdescr_default_closed_0() -> lean_obj::Obj {
 
 /// `Lake.instInhabitedPattern.default_1._closed_0`
 pub fn c_l_lake_instinhabitedpattern_default_1_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        f_l_lake_instinhabitedpattern_default_1_redarg(lean_obj::Obj::boxed(0))
-    });
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lake_instinhabitedpattern_default_1_redarg());
     V.get().clone()
 }
 

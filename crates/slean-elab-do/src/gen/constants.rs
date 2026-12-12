@@ -3,7 +3,7 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
-    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
+    fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
@@ -304,7 +304,7 @@ pub fn c_l_lean_elab_do_insttomessagedatamutvar() -> lean_obj::Obj {
 /// `Lean.Elab.Do.instToMessageDataMutVar._closed_0`
 pub fn c_l_lean_elab_do_insttomessagedatamutvar_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg());
     V.get().clone()
 }
 
