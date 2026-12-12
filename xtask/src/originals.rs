@@ -22,7 +22,8 @@ pub struct Counts {
     /// Forwards whose declaration is unported.
     pub forwards: usize,
     /// Forwards of aux symbols (`___boxed`, `_redArg`, `_lam_N`, `_closed_N`, `_spec_N`,
-    /// `match_N`) of declarations already ported.
+    /// `match_N`) of declarations already ported, and forwards of declarations recorded
+    /// unreferenced (spec 040 FR33).
     pub aux_forwards: usize,
     pub initializers: usize,
     pub globals: usize,
@@ -120,9 +121,11 @@ fn is_aux_of_ported(line: &str, ported: &std::collections::BTreeSet<String>) -> 
     let Some(decl) = words.next() else {
         return false;
     };
-    let boxed = words.next() == Some("(boxed)");
-    let base = base_decl(decl);
-    (boxed || base != decl) && ported.contains(base)
+    // The declaration itself counts too: one in `ported` with a forward of its own is recorded
+    // unreferenced (spec 040 FR33: done, its forward dead), not unported (kernel perf, Dec 11:
+    // ~190 marked bases stayed in column (a)).
+    let _boxed = words.next() == Some("(boxed)");
+    ported.contains(base_decl(decl))
 }
 
 /// The declaration an aux name belongs to: the components before the first aux one (one
@@ -686,5 +689,19 @@ mod tests {
         assert_eq!(base_decl("Lean.f"), "Lean.f");
         let src = "let f = unsafe { port::original::<F>(\"l_Lean_addDecl\") };\nlet a = original_addr(\"l_x\");\nfn my_original(x: u8) {}\n";
         assert_eq!(count_lookups(src), 2);
+    }
+}
+
+#[cfg(test)]
+mod marked_tests {
+    /// spec 040 FR33: a forward of a declaration recorded unreferenced (in the ported set) is a
+    /// dead forward, column (b), not an unported one (positive control: an unlisted declaration's
+    /// forward stays in (a)).
+    #[test]
+    fn forwards_of_unreferenced_declarations_are_not_unported() {
+        let text = "export! {\nmodule \"Lean.M\" {\n    forward [\n        fn l_Lean_M_f(x: u8) -> u8, // Lean.M.f\n        fn l_Lean_M_g(x: u8) -> u8, // Lean.M.g\n    ];\n    init_steps [];\n}\n}\n";
+        let ported: std::collections::BTreeSet<String> = ["Lean.M.f".to_string()].into();
+        let c = &super::count_exports(text, &ported)["Lean.M"];
+        assert_eq!((c.forwards, c.aux_forwards), (1, 1), "{c:?}");
     }
 }
