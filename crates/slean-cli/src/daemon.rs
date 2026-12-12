@@ -167,6 +167,9 @@ fn init(_builtin: u8) -> Obj {
 fn serve_main(_args: Obj) -> Result<Obj, Obj> {
     let cfg = CONFIG.get().expect("set before Lean starts");
     // spec 030 FR18: the fast path needs every command's reads, its tasks' included.
+    // Commands elaborate without incremental snapshots, as on the command line, so that their
+    // messages come out in its order (spec 030 FR12).
+    slean_elab::language::lean::main::set_elab_snapshots(false);
     let fast = std::env::var_os("SLEAN_DAEMON_FAST").is_some_and(|v| v == "1")
         && crate::carry_frames_to_tasks();
     if fast {

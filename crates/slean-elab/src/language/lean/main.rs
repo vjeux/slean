@@ -437,6 +437,18 @@ fn scope_head(
 }
 
 /// `opt.get opts` for a `Bool` option.
+/// Whether commands elaborate with incremental snapshots (`Command.Context.snap?`) when
+/// `internal.cmdlineSnapshots` is off. slean's resident daemon turns them off (spec 030 FR12,
+/// [`set_elab_snapshots`]) so that messages come out in the command line's order (a tactic block's
+/// snapshots report its messages after the command's own), while the command snapshots stay whole
+/// for reuse.
+static ELAB_SNAPSHOTS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
+
+/// Sets whether commands elaborate with incremental snapshots (see [`ELAB_SNAPSHOTS`]).
+pub fn set_elab_snapshots(on: bool) {
+    ELAB_SNAPSHOTS.store(on, std::sync::atomic::Ordering::Relaxed);
+}
+
 fn bool_option(
     opts: &Options,
     opt: &lean_types::lean::data::options::Option<lean_types::Boxed<bool>>,
@@ -502,7 +514,8 @@ pub fn process_do_elab(
     let snap_q = if bool_option(
         scope.opts(),
         lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get(),
-    ) {
+    ) || !ELAB_SNAPSHOTS.load(std::sync::atomic::Ordering::Relaxed)
+    {
         LOption::none()
     } else {
         LOption::some(snap.clone())
