@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6010bf0c86d3112c
+//! ports.txt fingerprint: 47afc0d1ea1eeb5e
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -478,7 +478,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_countUsesLCtx___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUsesLCtx (boxed)
         l_Lean_Elab_Tactic_Do_countUses___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.countUses (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_Do_instOrdUses];
+    aliases [];
     globals [];
     scalar_globals [l_Lean_Elab_Tactic_Do_instInhabitedUses: u8, l_Lean_Elab_Tactic_Do_instInhabitedUses_default: u8];
     port "Lean.Elab.Tactic.Do.instBEqUses.beq" = crate::derived::lean_elab_tactic_do_inst_beq_uses_beq {
@@ -490,6 +490,7 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_instOrdUses_ord(x0: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses, x1: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Elab_Tactic_Do_instOrdUses_ord___boxed;
     }
+    global l_Lean_Elab_Tactic_Do_instOrdUses = crate::derived::lean_elab_tactic_do_inst_ord_uses;
     port "Lean.Elab.Tactic.Do.Uses.add" = crate::do_::let_elim::exports::uses_add {
         fn l_Lean_Elab_Tactic_Do_Uses_add(x0: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses, x1: u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses) -> u8 as lean_types::lean::elab::tactic::r#do::let_elim::Uses;
         boxed l_Lean_Elab_Tactic_Do_Uses_add___boxed;
@@ -2692,11 +2693,6 @@ lean_obj::export! {
     global l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof = crate::do_::attr::do_inst_hashable_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof = crate::do_::attr::inst_hashable_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem = crate::do_::attr::inst_beq_spec_theorem;
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_do_letelim_pending;
-    global l_Lean_Elab_Tactic_Do_instOrdUses = crate::derived::lean_elab_tactic_do_inst_ord_uses;
 }
 
 lean_obj::export! {

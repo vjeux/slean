@@ -2293,10 +2293,12 @@ lean::elab::calc::throw_calc_failure
 lean::elab::coinductive::add_functor_postfix
 lean::elab::coinductive::elab_coinductive
 lean::elab::command::COMMAND_ELAB_ATTRIBUTE
+lean::elab::command::INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M
 lean::elab::command::INST_ADD_MESSAGE_CONTEXT_COMMAND_ELAB_M
 lean::elab::command::INST_INHABITED_LINTER_STATE
 lean::elab::command::INST_MONAD_COMMAND_ELAB_M
 lean::elab::command::INST_MONAD_ENV_COMMAND_ELAB_M
+lean::elab::command::INST_MONAD_EXCEPT_OF_EXCEPTION_COMMAND_ELAB_M
 lean::elab::command::INST_MONAD_INFO_TREE_COMMAND_ELAB_M
 lean::elab::command::INST_MONAD_LOG_COMMAND_ELAB_M
 lean::elab::command::INST_MONAD_OPTIONS_COMMAND_ELAB_M
@@ -4020,7 +4022,6 @@ lean::extra_mod_uses::IS_EXTRA_REV_MOD_USE_EXT
 lean::extra_mod_uses::copy_extra_mod_uses
 lean::extra_mod_uses::get_extra_mod_uses
 lean::extra_mod_uses::is_extra_rev_mod_use
-lean::extra_mod_uses::record_extra_mod_use_from_decl
 lean::head_index::DEFAULT
 lean::head_index::INST_REPR_HEAD_INDEX
 lean::head_index::beq
@@ -6525,6 +6526,7 @@ lean::parser::term::darrow_formatter
 lean::parser::term::darrow_parenthesizer
 lean::parser::term::doc::RECOMMENDED_SPELLING_BY_NAME_EXT
 lean::parser::term::doc::RECOMMENDED_SPELLING_EXT
+lean::parser::term::doc::add_recommended_spelling
 lean::parser::term::doc::get_recommended_spelling_string
 lean::parser::term::doc::get_recommended_spellings_for_name
 lean::parser::term::doc_comment_formatter
@@ -7724,8 +7726,3 @@ lean_std::tactic::bv_decide::lrat::parser::parse_lrat_proof
 lean_std::time::format::date_time_format
 lean_std::time::format::plain_date_parse
 lean_std::time::format::to_lean_date_string
-lean::linter::missing_docs::lint
-lean::linter::missing_docs::lint_named
-lean::parser::term::doc::add_recommended_spelling
-lean::elab::command::INST_ADD_ERROR_MESSAGE_CONTEXT_COMMAND_ELAB_M
-lean::elab::command::INST_MONAD_EXCEPT_OF_EXCEPTION_COMMAND_ELAB_M

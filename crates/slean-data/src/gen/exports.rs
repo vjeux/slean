@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f077eb9cdb9b21c1
+//! ports.txt fingerprint: b0c51d17785d32cb
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7415,10 +7415,6 @@ lean_obj::export! {
         l_Lean_SMap_instForMProdOfMonad(O, O, O, O, O, O) -> O; // Lean.SMap.instForMProdOfMonad def (Erased, Erased, @& Object, @& Object, Erased, Object) : TObject
         l_Lean_SMap_instForMProdOfMonad___boxed(O, O, O, O, O, O) -> O; // Lean.SMap.instForMProdOfMonad (boxed)
         l_Lean_SMap_instForMProdOfMonad___redArg(O) -> O; // Lean.SMap.instForMProdOfMonad._redArg def (Object) : TObject
-        l_Lean_SMap_instInhabited(O, O, O, O) -> O; // Lean.SMap.instInhabited def (Erased, Erased, @& Object, @& Object) : Object
-        l_Lean_SMap_instInhabited___boxed(O, O, O, O) -> O; // Lean.SMap.instInhabited (boxed)
-        l_Lean_SMap_instInhabited___redArg() -> O; // Lean.SMap.instInhabited._redArg def (Void) : Object
-        l_Lean_SMap_instInhabited___redArg___boxed(O) -> O; // Lean.SMap.instInhabited._redArg (boxed)
         l_Lean_SMap_iter(O, O, O, O, O) -> O; // Lean.SMap.iter def (Erased, Erased, @& Object, @& Object, Object) : Object
         l_Lean_SMap_iter___boxed(O, O, O, O, O) -> O; // Lean.SMap.iter (boxed)
         l_Lean_SMap_iter___redArg(O) -> O; // Lean.SMap.iter._redArg def (Object) : Object
@@ -7434,6 +7430,11 @@ lean_obj::export! {
         fn l_Lean_SMap_empty(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::lean::data::s_map::SMap<lean_obj::Obj, lean_obj::Obj>;
         boxed l_Lean_SMap_empty___boxed;
         red_arg l_Lean_SMap_empty___redArg(void) boxed l_Lean_SMap_empty___redArg___boxed;
+    }
+    port "Lean.SMap.instInhabited" = crate::data::s_map::inst_inhabited {
+        fn l_Lean_SMap_instInhabited(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::s_map::SMap<lean_obj::Obj, lean_obj::Obj>>;
+        boxed l_Lean_SMap_instInhabited___boxed;
+        red_arg l_Lean_SMap_instInhabited___redArg(void) boxed l_Lean_SMap_instInhabited___redArg___boxed;
     }
     port "Lean.SMap.fromHashMap" = crate::data::s_map::from_hash_map {
         fn l_Lean_SMap_fromHashMap(x0: _ O, x1: _ O, x2: &lean_types::init::prelude::BEq<lean_obj::Obj>, x3: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x4: lean_types::lean_std::data::hash_map::basic::HashMap<lean_obj::Obj, lean_obj::Obj>, x5: bool) -> lean_types::lean::data::s_map::SMap<lean_obj::Obj, lean_obj::Obj>;
@@ -8307,8 +8308,6 @@ lean_obj::export! {
         l_Lean_Elab_PartialContextInfo_ctorElim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.ctorElim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_PartialContextInfo_parentDeclCtx_elim(O, O, O, O) -> O; // Lean.Elab.PartialContextInfo.parentDeclCtx.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_PartialContextInfo_parentDeclCtx_elim___redArg(O, O) -> O; // Lean.Elab.PartialContextInfo.parentDeclCtx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_instMonadInfoTreeOfMonadLift(O, O, O, O) -> O; // Lean.Elab.instMonadInfoTreeOfMonadLift def (Erased, Erased, TObject, Object) : Object
-        l_Lean_Elab_instMonadInfoTreeOfMonadLift___redArg(O, O) -> O; // Lean.Elab.instMonadInfoTreeOfMonadLift._redArg def (TObject, Object) : Object
     ];
     aliases [];
     globals [];
@@ -8344,6 +8343,13 @@ lean_obj::export! {
     port "Lean.Elab.setInfoState" = crate::vocab::info_tree::set_info_state {
         fn l_Lean_Elab_setInfoState(x0: _ O, x1: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>, x2: lean_types::lean::elab::info_tree::types::InfoState) -> lean_obj::Obj;
         red_arg l_Lean_Elab_setInfoState___redArg(x1, x2);
+    }
+    port "Lean.Elab.instMonadInfoTreeOfMonadLift" = crate::vocab::info_tree::inst_monad_info_tree_of_monad_lift {
+        fn l_Lean_Elab_instMonadInfoTreeOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>) -> lean_types::lean::elab::info_tree::types::MonadInfoTree<lean_obj::Obj>;
+        red_arg l_Lean_Elab_instMonadInfoTreeOfMonadLift___redArg(x2, x3);
+    }
+    port "Lean.Elab.instMonadInfoTreeOfMonadLift._redArg._lam_0" = crate::vocab::info_tree::inst_monad_info_tree_of_monad_lift_lam_0 {
+        fn l_Lean_Elab_instMonadInfoTreeOfMonadLift___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -13267,8 +13273,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Init_Data_String_Compare, runtime_initialize_Init_Control_Do, runtime_initialize_Init_Data_ToString_Name, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_List_Monadic, runtime_initialize_Init_Data_Option_BasicAux, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
-        l_Lean_findSysroot(O) -> O; // Lean.findSysroot def (Object, Void) : Object
-        l_Lean_findSysroot___boxed(O, O) -> O; // Lean.findSysroot (boxed)
         l_Lean_forEachModuleInDir(O, O, O, O, O) -> O; // Lean.forEachModuleInDir def (Erased, Object, TObject, Object, TObject) : TObject
         l_Lean_forEachModuleInDir___redArg(O, O, O, O) -> O; // Lean.forEachModuleInDir._redArg def (Object, TObject, Object, TObject) : TObject
     ];
@@ -13343,6 +13347,10 @@ lean_obj::export! {
     port "Lean.SearchPath.findAllWithExt" = crate::util::path::find_all_with_ext {
         fn l_Lean_SearchPath_findAllWithExt(x0: &lean_types::List<lean_types::init::system::file_path::FilePath>, x1: lean_obj::LString, x2: void) -> eio lean_obj::LArray<lean_types::init::system::file_path::FilePath>;
         boxed l_Lean_SearchPath_findAllWithExt___boxed;
+    }
+    port "Lean.findSysroot" = crate::util::path::find_sysroot {
+        fn l_Lean_findSysroot(x0: lean_obj::LString, x1: void) -> eio lean_types::init::system::file_path::FilePath;
+        boxed l_Lean_findSysroot___boxed;
     }
 }
 
@@ -14601,6 +14609,12 @@ lean_obj::export! {
         fn l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
         boxed l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_postprocesstraces_storedtraces_pending;
+    global l_Lean_PostprocessTraces_postprocessStoredTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocessstoredtracescmd;
+    global l_Lean_PostprocessTraces_storeTracesAsCmd = crate::gen_constants::c_l_lean_postprocesstraces_storetracesascmd;
 }
 
 lean_obj::export! {

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 15a9ce7a20f6c7ae
+//! ports.txt fingerprint: 89feb3ca2f2fd41d
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -769,10 +769,12 @@ lean_obj::export! {
         l_Lean_Elab_elabDeclAttrs___redArg(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.elabDeclAttrs._redArg def (Object, Object, Object, Object, Object, Object, Object, Object, TObject, Object, TObject, TObject, @& TObject) : TObject
         l_Lean_Elab_elabDeclAttrs___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.elabDeclAttrs._redArg (boxed)
     ];
-    aliases [l_Lean_Elab_instInhabitedAttribute, l_Lean_Elab_instInhabitedAttribute_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_Elab_instInhabitedAttribute = crate::derived::lean_elab_inst_inhabited_attribute;
+    global l_Lean_Elab_instInhabitedAttribute_default = crate::derived::lean_elab_inst_inhabited_attribute_default;
     port "Lean.Elab.toAttributeKind" = crate::attributes::to_attribute_kind {
         fn l_Lean_Elab_toAttributeKind(x0: &lean_types::init::prelude::Syntax, x1: &lean_types::init::prelude::Context, x2: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::Boxed<lean_types::lean::attributes::AttributeKind>>;
         boxed l_Lean_Elab_toAttributeKind___boxed;
@@ -3742,10 +3744,12 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_EnvExtension, runtime_initialize_Lean_Message, runtime_initialize_Lean_Elab_Term, runtime_initialize_Lean_Linter_Deprecated] meta [];
     forward [
     ];
-    aliases [l_Lean_Elab_instInhabitedDeprecatedArgEntry, l_Lean_Elab_instInhabitedDeprecatedArgEntry_default];
+    aliases [];
     globals [l_Lean_Elab_deprecatedArgExt, l_Lean_Elab_linter_deprecated_arg];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_817751715____hygCtx___hyg_4_ -> l_Lean_Elab_linter_deprecated_arg, init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_ -> l_Lean_Elab_deprecatedArgExt, init l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_] meta [];
+    global l_Lean_Elab_instInhabitedDeprecatedArgEntry = crate::derived::lean_elab_inst_inhabited_deprecated_arg_entry;
+    global l_Lean_Elab_instInhabitedDeprecatedArgEntry_default = crate::derived::lean_elab_inst_inhabited_deprecated_arg_entry_default;
     port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.addDeprecatedArgEntry" = crate::deprecated_arg::add_deprecated_arg_entry {
         fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_addDeprecatedArgEntry(x0: lean_obj::Obj, x1: lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry) -> lean_obj::Obj;
     }
@@ -6456,9 +6460,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Module] meta [];
     forward [
-        l_Lean_instToJsonPrintImportsResult_toJson(O) -> O; // Lean.instToJsonPrintImportsResult.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_instToJsonPrintImportsResult];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -6468,6 +6471,10 @@ lean_obj::export! {
         fn l_Lean_instToJsonPrintImportResult_toJson(x0: lean_types::lean::elab::parse_imports_fast::PrintImportResult) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_instToJsonPrintImportResult = crate::derived::lean_inst_to_json_print_import_result;
+    port "Lean.instToJsonPrintImportsResult.toJson" = crate::derived::lean_inst_to_json_print_imports_result_to_json {
+        fn l_Lean_instToJsonPrintImportsResult_toJson(x0: lean_types::lean::elab::parse_imports_fast::PrintImportsResult) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_instToJsonPrintImportsResult = crate::derived::lean_inst_to_json_print_imports_result;
     port "Lean.ParseImports.skip" = crate::parse_imports_fast::skip {
         fn l_Lean_ParseImports_skip(x0: &lean_obj::LString, x1: &lean_types::lean::elab::parse_imports_fast::State) -> lean_types::lean::elab::parse_imports_fast::State;
         boxed l_Lean_ParseImports_skip___boxed;
@@ -8850,8 +8857,10 @@ lean_obj::export! {
         l_List_elem___at___00Lean_Elab_Term_levelMVarToParam_spec__0___boxed(O, O) -> O; // List.elem._at_.Lean.Elab.Term.levelMVarToParam.spec_0 (boxed)
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_instInhabitedState, l_Lean_Elab_Tactic_instInhabitedState_default, l_Lean_Elab_Tactic_instInhabitedTacticFinishedSnapshot, l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot, l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot_default, l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot, l_Lean_Elab_Term_debug_byAsSorry, l_Lean_Elab_Term_derivableRef, l_Lean_Elab_Term_instAddErrorMessageContextTermElabM, l_Lean_Elab_Term_instMonadMacroAdapterTermElabM, l_Lean_Elab_Term_instMonadTermElabM, l_Lean_Elab_Term_termElabAttribute, l_Lean_Elab_Term_useTraceSynthMsg, l_Lean_Parser_Term_elabToSyntax, l_Lean_Elab_Term_wrapAsyncAsSnapshot___auto__1, l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_FixedTermElabRefPointed];
+    globals [l_Lean_Elab_Tactic_instInhabitedTacticFinishedSnapshot, l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot, l_Lean_Elab_Tactic_instInhabitedTacticParsedSnapshot_default, l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot, l_Lean_Elab_Term_debug_byAsSorry, l_Lean_Elab_Term_derivableRef, l_Lean_Elab_Term_instAddErrorMessageContextTermElabM, l_Lean_Elab_Term_instMonadMacroAdapterTermElabM, l_Lean_Elab_Term_instMonadTermElabM, l_Lean_Elab_Term_termElabAttribute, l_Lean_Elab_Term_useTraceSynthMsg, l_Lean_Parser_Term_elabToSyntax, l_Lean_Elab_Term_wrapAsyncAsSnapshot___auto__1, l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_FixedTermElabRefPointed];
     scalar_globals [];
+    global l_Lean_Elab_Tactic_instInhabitedState = crate::derived::lean_elab_tactic_inst_inhabited_state;
+    global l_Lean_Elab_Tactic_instInhabitedState_default = crate::derived::lean_elab_tactic_inst_inhabited_state_default;
     global l_Lean_Elab_Term_instInhabitedLetRecToLift = crate::derived::lean_elab_term_inst_inhabited_let_rec_to_lift;
     global l_Lean_Elab_Term_instInhabitedLetRecToLift_default = crate::derived::lean_elab_term_inst_inhabited_let_rec_to_lift_default;
     global l_Lean_Elab_Term_instInhabitedLevelMVarErrorInfo = crate::derived::lean_elab_term_inst_inhabited_level_mvar_error_info;
@@ -10423,12 +10432,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_elab_attributes_pending;
-    global l_Lean_Elab_instInhabitedAttribute = crate::derived::lean_elab_inst_inhabited_attribute;
-    global l_Lean_Elab_instInhabitedAttribute_default = crate::derived::lean_elab_inst_inhabited_attribute_default;
-}
-
-lean_obj::export! {
     pending lean_elab_autobound_pending;
     port "_private.Lean.Elab.AutoBound.0.Lean.Elab.initFn._@.Lean.Elab.AutoBound.366037992._hygCtx._hyg.4" = crate::options_startup::init_fn_auto_implicit {
         fn l___private_Lean_Elab_AutoBound_0__Lean_Elab_initFn_00___x40_Lean_Elab_AutoBound_366037992____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -10470,12 +10473,6 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_3175567406____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_3175567406____hygCtx___hyg_4____boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_elab_deprecatedarg_pending;
-    global l_Lean_Elab_instInhabitedDeprecatedArgEntry = crate::derived::lean_elab_inst_inhabited_deprecated_arg_entry;
-    global l_Lean_Elab_instInhabitedDeprecatedArgEntry_default = crate::derived::lean_elab_inst_inhabited_deprecated_arg_entry_default;
 }
 
 lean_obj::export! {
