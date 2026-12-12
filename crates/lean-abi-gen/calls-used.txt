@@ -3229,6 +3229,7 @@ lean::elab::tactic::omega::frontend::eval_omega
 lean::elab::tactic::omega::frontend::format_error_message
 lean::elab::tactic::omega::frontend::handle_fin_val
 lean::elab::tactic::omega::frontend::handle_nat_cast
+lean::elab::tactic::omega::frontend::in_scope
 lean::elab::tactic::omega::frontend::mentioned
 lean::elab::tactic::omega::frontend::mk_atom_linear_combo
 lean::elab::tactic::omega::frontend::mk_coordinate_eval_atoms_eq

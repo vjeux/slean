@@ -1497,6 +1497,63 @@ pub fn var_name_of(i: usize) -> String {
     }
 }
 
+/// `formatErrorMessage.inScope s`: whether the simple name `s` resolves to a global
+/// (`resolveGlobalName`, with its private-in-public warning) or names a local hypothesis.
+fn in_scope(m: &mut MetaM<'_>, s: &str) -> MetaResult<bool> {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::environment::LeanEnvironmentApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    use slean_meta::basic::MetaOps as _;
+    let n = lean_types::init::prelude::Name::str(
+        lean_types::init::prelude::Name::anonymous(),
+        lean_obj::LString::new(s),
+    );
+    let env = m.inner().env();
+    let cold = m.inner().ctx().to_cold().clone();
+    let res = slean_env::resolve_name::resolve_global_name(
+        env.clone(),
+        cold.options(),
+        cold.curr_namespace().clone(),
+        cold.open_decls().clone(),
+        n.clone(),
+    );
+    // `isExporting` is already checked in `checkPrivateInPublic` but should be cheaper than `isPrivateName`
+    if env.is_exporting()
+        && let Some(prv) = res
+            .iter()
+            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
+    {
+        slean_core::rt::monad_env::check_private_in_public(m, &prv.fst().clone())?;
+    }
+    if res.iter().next().is_none()
+        && lean_calls::lean::local_context::find_from_user_name_q(m.lctx(), &n)
+            .get()
+            .is_none()
+    {
+        return Ok(false);
+    }
+    Ok(true)
+}
+
+/// `formatErrorMessage.varNames mask`: ascending names `a`, `b`, …, `z`, `a_1`, … for the atoms
+/// the mask keeps, skipping names in the local or global scope; `(masked)` for the others.
+fn var_names(m: &mut MetaM<'_>, mask: &[bool]) -> MetaResult<Vec<String>> {
+    let mut names = Vec::with_capacity(mask.len());
+    let mut next = 0usize;
+    for &keep in mask {
+        if keep {
+            while in_scope(m, &var_name_of(next))? {
+                next += 1;
+            }
+            names.push(var_name_of(next));
+            next += 1;
+        } else {
+            names.push("(masked)".to_string());
+        }
+    }
+    Ok(names)
+}
+
 /// `formatErrorMessage.prettyConstraint e c`.
 pub fn pretty_constraint(e: &str, c: &lean_types::init::omega::constraint::Constraint) -> String {
     use lean_types::init::omega::constraint::ConstraintApi;
@@ -1632,13 +1689,7 @@ pub fn format_error_message(
                 .cloned()
                 .collect();
             let mask = mentioned(atoms.len(), constraints);
-            let mask_arr = lean_obj::LArray::from_vec(
-                mask.iter()
-                    .map(|b| lean_types::Boxed::<bool>::new(*b))
-                    .collect(),
-            );
-            let names = orig::var_names(m, &mask_arr).map_err(|e| e.into_obj())?;
-            let names: Vec<String> = names.iter().map(|s| s.as_str().to_string()).collect();
+            let names = var_names(m, &mask).map_err(|e| e.into_obj())?;
             let msg = slean_core::m!(
                 calls::string_to_message_data(
                     "a possible counterexample may satisfy the constraints\n"
@@ -2206,6 +2257,23 @@ pub mod exports {
     ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
         crate::init_ports();
         Ok(lc_result(super::mk_atom_linear_combo(m, &e)?))
+    }
+
+    pub fn in_scope(m: &mut MetaM<'_>, s: lean_obj::LString) -> MetaResult<bool> {
+        crate::init_ports();
+        super::in_scope(m, s.as_str())
+    }
+
+    pub fn var_names(
+        m: &mut MetaM<'_>,
+        mask: &lean_obj::LArray<lean_types::Boxed<bool>>,
+    ) -> MetaResult<lean_obj::LArray<lean_obj::LString>> {
+        crate::init_ports();
+        let mask: Vec<bool> = mask.iter().map(|b| b.get()).collect();
+        let names = super::var_names(m, &mask)?;
+        Ok(lean_obj::LArray::from_vec(
+            names.iter().map(|n| lean_obj::LString::new(n)).collect(),
+        ))
     }
 
     pub fn var_name_of(i: &Nat) -> lean_obj::LString {
