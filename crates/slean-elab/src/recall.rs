@@ -162,6 +162,11 @@ pub fn mk_recall_suggestion(m: &mut MetaM<'_>, decl_name: Name) -> R<LString> {
 }
 
 /// `elabRecall?` (`recall? id`): a `recall` suggestion with the constant's signature.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.recallQuestionCmd",
+    decl = "Lean.Elab.Recall.elabRecall?",
+    lean_src = "Lean/Elab/Recall.lean:34"
+)]
 pub fn elab_recall_q(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     use crate::quot::{arg, get_id, is_of_kind};
     use lean_types::lean::meta::try_this::{
@@ -645,6 +650,11 @@ fn elab_recall_core(m: &mut CommandM<'_>, id: Syntax, sig: Syntax, val_q: Option
 /// `elabRecall` (`recall id sig (:= val)?`): checks that the constant has this signature (and
 /// value), suggesting its actual signature when the type does not match; nothing is added to the
 /// environment and the unused-variables linter is off.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.recallCmd",
+    decl = "Lean.Elab.Recall.elabRecall",
+    lean_src = "Lean/Elab/Recall.lean:45"
+)]
 pub fn elab_recall(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     use crate::quot::{arg, is_none, is_of_kind, matches_null};
     let unsupported = || Err(crate::exception::unsupported_syntax_exception());

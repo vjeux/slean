@@ -395,22 +395,79 @@ pub fn entry_get_sorted_assert_exists(env: LeanEnvironment) -> LArray<AssertExis
     LArray::from_vec(get_sorted_assert_exists(&env))
 }
 
-/// `elabImportPath`.
+/// `#import_path Foo` prints the transitive import chain that brings the declaration `Foo`
+/// into the current file's scope.
+///
+/// This is useful for understanding why a particular declaration is available,
+/// especially when debugging unexpected dependencies.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.importPath",
+    decl = "Lean.Elab.Command.elabImportPath",
+    lean_src = "Lean/Elab/AssertExists.lean:101",
+    doc
+)]
 pub fn entry_elab_import_path(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     elab_import_path(m, stx)
 }
 
-/// `elabAssertNotExists`.
+/// `assert_not_exists d₁ d₂ ... dₙ` is a command that asserts that the declarations named
+/// `d₁ d₂ ... dₙ` *do not exist* in the current import scope.
+///
+/// Be careful to use names (e.g. `Rat`) rather than notations (e.g. `ℚ`).
+///
+/// It may be used (sparingly!) to enforce plans that certain files are independent of each other.
+///
+/// If you encounter an error on an `assert_not_exists` command while developing a library,
+/// it is probably because you have introduced new import dependencies to a file.
+/// In this case, you should refactor your work
+/// (for example by creating new files rather than adding imports to existing files).
+/// You should *not* delete the `assert_not_exists` statement without careful discussion ahead of time.
+///
+/// `assert_not_exists` statements should generally live at the top of the file, after the module doc.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.assertNotExists",
+    decl = "Lean.Elab.Command.elabAssertNotExists",
+    lean_src = "Lean/Elab/AssertExists.lean:133",
+    doc
+)]
 pub fn entry_elab_assert_not_exists(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     elab_assert_not_exists(m, stx)
 }
 
-/// `elabAssertNotImported`.
+/// `assert_not_imported m₁ m₂ ... mₙ` checks that each one of the modules `m₁ m₂ ... mₙ` is not
+/// among the transitive imports of the current file.
+///
+/// The command does not currently check whether the modules `m₁ m₂ ... mₙ` actually exist.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.assertNotImported",
+    decl = "Lean.Elab.Command.elabAssertNotImported",
+    lean_src = "Lean/Elab/AssertExists.lean:158",
+    doc
+)]
 pub fn entry_elab_assert_not_imported(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     elab_assert_not_imported(m, stx)
 }
 
-/// `elabCheckAssertions`.
+/// `#check_assertions` retrieves all declarations and all imports that were declared
+/// not to exist so far (including in transitively imported files) and reports their current
+/// status:
+/// * ✓ means the declaration or import exists,
+/// * × means the declaration or import does not exist.
+///
+/// This means that the expectation is that all checks *succeed* by the time `#check_assertions`
+/// is used, typically once all of the library has been built.
+///
+/// If all declarations and imports are available when `#check_assertions` is used,
+/// then the command logs an info message. Otherwise, it emits a warning.
+///
+/// The variant `#check_assertions!` only prints declarations/imports that are not present in the
+/// environment. In particular, it is silent if everything is imported, making it useful for testing.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.checkAssertions",
+    decl = "Lean.Elab.Command.elabCheckAssertions",
+    lean_src = "Lean/Elab/AssertExists.lean:183",
+    doc
+)]
 pub fn entry_elab_check_assertions(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     elab_check_assertions(m, stx)
 }

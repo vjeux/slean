@@ -76,6 +76,13 @@ pub fn mk_fresh_discr_ident_from(m: &mut CoreM<'_>, stx: &Syntax) -> Result<Synt
 }
 
 /// `elabInaccessible`: `.(e)`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.inaccessible",
+    decl = "Lean.Elab.Term.elabInaccessible",
+    lean_src = "Lean/Elab/Match.lean:157",
+    range = "157:34-159:25",
+    selection = "157:38-157:54"
+)]
 pub fn elab_inaccessible(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -2469,6 +2476,13 @@ static TERM_MATCH_DISCR: LeanLazy<Name> =
 
 /// `elabMatch`: `match x with | y => rhs` with a pattern variable `y` is a `let`; the rest is
 /// `elabMatchDefault`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.match",
+    decl = "Lean.Elab.Term.elabMatch",
+    lean_src = "Lean/Elab/Match.lean:1219",
+    range = "1219:29-1236:37",
+    selection = "1219:33-1219:42"
+)]
 pub fn elab_match(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     // `(match $discr:term with | $y:ident => $rhs)`
     let simple = (|| {
@@ -3731,6 +3745,13 @@ fn null_node(info: lean_types::init::prelude::SourceInfo, args: Vec<Syntax>) -> 
 
 /// `elabNoMatch`: `nomatch discrs,*`, a `match` without alternatives (non-atomic discriminants
 /// first bound with `let_mvar%`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.nomatch",
+    decl = "Lean.Elab.Term.elabNoMatch",
+    lean_src = "Lean/Elab/Match.lean:1242",
+    range = "1242:31-1271:31",
+    selection = "1242:35-1242:46"
+)]
 pub fn elab_no_match(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -3839,6 +3860,13 @@ fn elab_no_match_loop(
 }
 
 /// `elabNoFun`: `nofun`, i.e. `fun a₁ … aₙ => nomatch a₁, …, aₙ` over the expected type's binders.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.nofun",
+    decl = "Lean.Elab.Term.elabNoFun",
+    lean_src = "Lean/Elab/Match.lean:1273",
+    range = "1273:29-1281:31",
+    selection = "1273:33-1273:42"
+)]
 pub fn elab_no_fun(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     use lean_calls::init::prelude::{node2, node4};
     use lean_types::init::prelude::SyntaxApi;

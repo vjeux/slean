@@ -36,6 +36,13 @@ fn q_simp(m: &MacroM) -> Syntax {
 }
 
 /// `expandCheckSimp`: `#check_simp t ~> exp` is `#check_tactic t ~> exp by simp`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.checkSimp",
+    decl = "Lean.Elab.CheckTactic.expandCheckSimp",
+    lean_src = "Lean/Elab/CheckTactic.lean:76",
+    range = "76:0-78:45",
+    selection = "76:4-76:19"
+)]
 pub fn expand_check_simp(
     stx: Syntax,
     ctx: &Context,
@@ -66,6 +73,13 @@ pub fn expand_check_simp(
 }
 
 /// `expandCheckSimpFailure`: `#check_simp t !~>` is `#check_tactic_failure t by simp`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.checkSimpFailure",
+    decl = "Lean.Elab.CheckTactic.expandCheckSimpFailure",
+    lean_src = "Lean/Elab/CheckTactic.lean:81",
+    range = "81:0-83:45",
+    selection = "81:4-81:26"
+)]
 pub fn expand_check_simp_failure(
     stx: Syntax,
     ctx: &Context,
@@ -219,6 +233,13 @@ fn run_check_tactic(
 /// `elabCheckTactic`: `#check_tactic t ~> result by tac` elaborates `t`, runs `tac` on the goal
 /// `CheckGoalType type t` and checks that the one remaining goal's value is reducibly `result`
 /// (the environment restored after).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.checkTactic",
+    decl = "Lean.Elab.CheckTactic.elabCheckTactic",
+    lean_src = "Lean/Elab/CheckTactic.lean:24",
+    range = "24:0-45:95",
+    selection = "24:4-24:19"
+)]
 pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> TermResult<()> {
     if !is_of_kind(&stx, CHECK_TACTIC.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
@@ -323,6 +344,13 @@ pub fn elab_check_tactic(m: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -
 
 /// `elabCheckTacticFailure`: `#check_tactic_failure t by tac` elaborates `t` and checks that
 /// `tac` fails on the goal `CheckGoalType type t` (the environment restored after).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.checkTacticFailure",
+    decl = "Lean.Elab.CheckTactic.elabCheckTacticFailure",
+    lean_src = "Lean/Elab/CheckTactic.lean:48",
+    range = "48:0-73:30",
+    selection = "48:4-48:26"
+)]
 pub fn elab_check_tactic_failure(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,

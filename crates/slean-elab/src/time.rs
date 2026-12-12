@@ -18,6 +18,11 @@ lean_obj::import! {
 static TIME_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "timeCmd"]));
 
 /// `elabTimeCmd`: `#time cmd` elaborates `cmd` and reports the milliseconds it took.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.timeCmd",
+    decl = "Lean.Elab.Time.elabTimeCmd",
+    lean_src = "Lean/Elab/Time.lean:23"
+)]
 pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
     // `(#time%$tk $stx:command)`
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), TIME_CMD.get()) {
