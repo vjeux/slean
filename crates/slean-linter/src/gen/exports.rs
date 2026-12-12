@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 010b1063d750be29
+//! ports.txt fingerprint: b91622195490a3d1
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -438,6 +438,10 @@ lean_obj::export! {
     port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.1975727962._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_deprecated {
         fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_startup::init_fn_deprecated_attr {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_types::lean::linter::deprecated::DeprecationEntry>;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1498,6 +1502,14 @@ lean_obj::export! {
         fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_452823168____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_452823168____hygCtx___hyg_4____boxed;
     }
+    port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.initFn._@.Lean.Linter.UnusedVariables.1044370963._hygCtx._hyg.2" = crate::linter_startup::init_fn_add_unused_variables {
+        fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_UnusedVariables_initFn_00___x40_Lean_Linter_UnusedVariables_1044370963____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_UnusedVariables_initFn_00___x40_Lean_Linter_UnusedVariables_1044370963____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3334728626._hygCtx._hyg.2" = crate::linter_startup::init_fn_builtin_unused_variables_ignore_fns_ref {
+        fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_3334728626____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_3334728626____hygCtx___hyg_2____boxed;
+    }
     port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2" = crate::unused_variables_startup::init_fn_ignore_variable {
         fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_3567963054____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_3567963054____hygCtx___hyg_2____boxed;
@@ -1614,14 +1626,6 @@ lean_obj::export! {
     port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2" = crate::unused_variables_startup::attr_erase {
         fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_1088826556____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.initFn._@.Lean.Linter.UnusedVariables.1044370963._hygCtx._hyg.2" = crate::linter_startup::init_fn_add_unused_variables {
-        fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_UnusedVariables_initFn_00___x40_Lean_Linter_UnusedVariables_1044370963____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_UnusedVariables_initFn_00___x40_Lean_Linter_UnusedVariables_1044370963____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3334728626._hygCtx._hyg.2" = crate::linter_startup::init_fn_builtin_unused_variables_ignore_fns_ref {
-        fn l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_3334728626____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn_00___x40_Lean_Linter_UnusedVariables_3334728626____hygCtx___hyg_2____boxed;
     }
 }
 
