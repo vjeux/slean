@@ -1,7 +1,14 @@
-//! `SLEAN_EXACT_INDEX=<dir>`: library search's import tree (`findImportMatches`'s
-//! `LazyDiscrTree`, behind `exact?` and `apply?`), saved after it is first built for an import and
-//! mapped, instead of built, by every later process that imports the same modules the same way
-//! (Mathlib: 27-38 s and 4 GB for the first `exact?` of a process; spec 027 FR6).
+//! `SLEAN_EXACT_INDEX`: library search's import tree (`findImportMatches`'s `LazyDiscrTree`,
+//! behind `exact?` and `apply?`), saved after it is first built for an import and mapped, instead
+//! of built, by every later process that imports the same modules the same way (Mathlib: 27-38 s
+//! and 4 GB for the first `exact?` of a process; spec 027 FR6).
+//!
+//! `SLEAN_EXACT_INDEX=1` keeps the indexes in the cache directory (`$XDG_CACHE_HOME/slean/
+//! exact-index`, else `~/.cache/slean/exact-index`), `SLEAN_EXACT_INDEX=<dir>` in `<dir>`; unset,
+//! empty or `0`, no index is read or written. The directory is kept under
+//! `SLEAN_EXACT_INDEX_MAX_BYTES` (default 20 GiB) by evicting the least recently used indexes,
+//! and saving an index removes the other indexes of its import set (the same modules, search and
+//! options, built from other files or by another binary: they can never be read again).
 //!
 //! Only a search whose caller names it (`with_role`, library search's `libSearchFindDecls`) is
 //! indexed. Its tree is what `createImportedDiscrTree` computes from the imported modules, the
@@ -17,12 +24,16 @@
 //!
 //! The tree is built with a name generator of its own (`_slean_exact_index`), so the free
 //! variables of its saved entries never collide with those of the processes that map it, and the
-//! failures its construction logged are saved with it and logged again when it is mapped. A tree
-//! that cannot be saved (it holds closures) is simply not saved. `SLEAN_EXACT_INDEX_LOG=<file>`
-//! appends one line per lookup and save.
+//! failures its construction logged are saved with it and logged again when it is mapped. The
+//! process that builds a tree searches it at once and saves it on a dedicated task, which the
+//! process waits for before it exits (`IO.Process.exit` runs [`wait_for_saves`]). One process at a
+//! time saves an index (a lock file), and a tree that cannot be saved (it holds closures) is simply
+//! not saved.
+//! `SLEAN_EXACT_INDEX_LOG=<file>` appends one line per lookup and save.
 
+use lean_obj::closure::Closure;
 use lean_obj::graph::Walk;
-use lean_obj::{LArray, Nat, Obj, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::meta_types::{NameGenerator, NameGeneratorApi};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::init::system::file_path::{FilePath, FilePathApi};
@@ -33,6 +44,7 @@ use std::hash::{Hash, Hasher};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use std::time::{Duration, SystemTime};
 
 lean_obj::import! {
     /// `CompactedRegion.save fname key data depRegions prev allowClosures`.
@@ -43,15 +55,40 @@ lean_obj::import! {
     fn region_free(region: CompactedRegion) -> core::result::Result<Obj, lean_types::init::system::io_error::Error> = "lean_compacted_region_free";
 }
 
-/// The index directory, read once.
+/// The index directory, read once (see the module documentation).
 fn dir() -> Option<&'static Path> {
     static D: OnceLock<Option<PathBuf>> = OnceLock::new();
     D.get_or_init(|| {
-        std::env::var_os("SLEAN_EXACT_INDEX")
-            .filter(|d| !d.is_empty())
-            .map(PathBuf::from)
+        let v = std::env::var_os("SLEAN_EXACT_INDEX").filter(|v| !v.is_empty() && v != "0")?;
+        if v == "1" {
+            cache_dir()
+        } else {
+            Some(PathBuf::from(v))
+        }
     })
     .as_deref()
+}
+
+/// `$XDG_CACHE_HOME/slean/exact-index`, else `~/.cache/slean/exact-index`.
+fn cache_dir() -> Option<PathBuf> {
+    if let Some(d) = std::env::var_os("XDG_CACHE_HOME").filter(|d| !d.is_empty()) {
+        return Some(PathBuf::from(d).join("slean").join("exact-index"));
+    }
+    let home = std::env::var_os("HOME").filter(|d| !d.is_empty())?;
+    Some(
+        PathBuf::from(home)
+            .join(".cache")
+            .join("slean")
+            .join("exact-index"),
+    )
+}
+
+/// The directory's budget: `SLEAN_EXACT_INDEX_MAX_BYTES`, else 20 GiB.
+fn max_bytes() -> u64 {
+    std::env::var("SLEAN_EXACT_INDEX_MAX_BYTES")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(20 << 30)
 }
 
 thread_local! {
@@ -75,8 +112,8 @@ fn role() -> Option<&'static str> {
 }
 
 /// `SLEAN_EXACT_INDEX_LOG=<file>`: one line per lookup (`hit`, `miss`, `refused (<why>)`) and save
-/// (`saved`, `save-failed`), with the index file, to check that runs used an index without
-/// touching their output.
+/// (`saved`, `save-failed`, `save-skipped`, `removed`), with the index file, to check that runs
+/// used an index without touching their output.
 fn log(what: &str, path: &Path) {
     use std::io::Write;
     if let Some(f) = std::env::var_os("SLEAN_EXACT_INDEX_LOG")
@@ -91,6 +128,10 @@ fn log(what: &str, path: &Path) {
 
 /// The saved index of one import.
 pub struct Index {
+    dir: PathBuf,
+    /// `<set>-`, the start of the file name of every index of this import set: the same modules,
+    /// imports, search and options, whatever the identities of the files and the binary.
+    set: String,
     path: PathBuf,
     key: Name,
 }
@@ -142,24 +183,16 @@ pub fn for_import(
     if !slean_env::reducibility_attrs::statuses_from_imports_only(env) {
         return None;
     }
+    // (computed without allocating a Lean object: the key costs no heartbeats)
     let header = lean_calls::lean::environment::header(env);
     let mut h = std::collections::hash_map::DefaultHasher::new();
-    "slean exact index 1".hash(&mut h);
-    if !hash_file(&mut h, "/proc/self/exe") {
-        return None;
-    }
+    "slean exact index 2".hash(&mut h);
     header.is_module().hash(&mut h);
-    // (computed without allocating a Lean object: the key costs no heartbeats)
     if !hash_obj(&mut h, header.module_names().as_obj()) {
         return None;
     }
     if !hash_obj(&mut h, header.modules().as_obj()) {
         return None;
-    }
-    for r in header.regions().iter() {
-        if !hash_file(&mut h, r.file_path().to_string().as_str()) {
-            return None;
-        }
     }
     // The entry function: the role its caller names it by (a Rust closure has no digest), and
     // its digest when it has one.
@@ -178,15 +211,24 @@ pub fn for_import(
         keeps_dropped,
     )
         .hash(&mut h);
+    let set = format!("{:016x}", h.finish());
+    // The files: the binary and every region of the import.
+    if !hash_file(&mut h, "/proc/self/exe") {
+        return None;
+    }
+    for r in header.regions().iter() {
+        if !hash_file(&mut h, r.file_path().to_string().as_str()) {
+            return None;
+        }
+    }
     let key = format!("{:016x}", h.finish());
     Some(Index {
-        path: dir.join(format!("{key}.exact")),
+        dir: dir.to_path_buf(),
+        path: dir.join(format!("{set}-{key}.exact")),
+        set: format!("{set}-"),
         key: Name::str(
-            Name::str(
-                Name::anonymous(),
-                lean_obj::LString::new("_slean_exact_index"),
-            ),
-            lean_obj::LString::new(&key),
+            Name::str(Name::anonymous(), LString::new("_slean_exact_index")),
+            LString::new(&key),
         ),
     })
 }
@@ -194,10 +236,7 @@ pub fn for_import(
 /// The name generator the tree of a saved index is built with (`_slean_exact_index.<n>`).
 pub fn name_generator() -> NameGenerator {
     NameGenerator::mk(
-        Name::str(
-            Name::anonymous(),
-            lean_obj::LString::new("_slean_exact_index"),
-        ),
+        Name::str(Name::anonymous(), LString::new("_slean_exact_index")),
         Nat::small(1),
     )
 }
@@ -211,7 +250,7 @@ impl Index {
             return None;
         }
         let header = lean_calls::lean::environment::header(env);
-        let fname = FilePath::mk(lean_obj::LString::new(self.path.to_str()?));
+        let fname = FilePath::mk(LString::new(self.path.to_str()?));
         let pair = match region_read(&fname, header.regions()) {
             Ok(p) => p,
             Err(e) => {
@@ -221,6 +260,11 @@ impl Index {
             }
         };
         log("hit", &self.path);
+        // Recently used: the last to be evicted.
+        let _ = std::fs::File::options()
+            .write(true)
+            .open(&self.path)
+            .and_then(|f| f.set_modified(SystemTime::now()));
         let root = Prod::<Obj, Prod<Obj, Prod<Obj, Obj>>>::cast_ref(pair.fst());
         let saved = Saved {
             tree: root.fst().clone(),
@@ -234,17 +278,11 @@ impl Index {
         Some(saved)
     }
 
-    /// Saves the tree for later processes (written to a temporary file, then renamed into
-    /// place); a tree that cannot be saved is left unsaved.
-    ///
-    /// A region's base address comes from its key's hash, and a region whose address range
-    /// overlaps one of its dependencies' cannot be read where it is not mapped at its base (its
-    /// pointers would be ambiguous: the reader refuses it). An import's module regions are spread
-    /// over the address space, so a large tree's range often overlaps one (about 40% of keys for
-    /// Mathlib's 1.36 GB tree among 55,625 regions): each candidate is read back here, where the
-    /// module regions are mapped at their base addresses, and another key (`key.<n>`) is tried
-    /// until one reads.
-    pub fn save(
+    /// Saves the tree for later processes on a dedicated task, which the process waits for when
+    /// it exits (the search goes on with the tree it built). The task reads only what it is
+    /// given, shared (marked multi-threaded when the task is spawned): the searching thread
+    /// copies any node of the tree before changing it.
+    pub fn save_in_background(
         &self,
         env: &LeanEnvironment,
         tree: &Obj,
@@ -252,14 +290,10 @@ impl Index {
         failures: &LArray<Obj>,
         heartbeats: u64,
     ) {
-        let header = lean_calls::lean::environment::header(env);
-        let tmp = self
-            .path
-            .with_extension(format!("exact.tmp{}", std::process::id()));
-        let Some(tmp_s) = tmp.to_str() else {
+        let (Some(path), Some(dir)) = (self.path.to_str(), self.dir.to_str()) else {
             return;
         };
-        let _ = std::fs::create_dir_all(self.path.parent().unwrap_or(Path::new(".")));
+        let header = lean_calls::lean::environment::header(env);
         let data = Prod::<Obj, Prod<Obj, Prod<Obj, Obj>>>::new(
             tree.clone(),
             Prod::new(
@@ -270,48 +304,209 @@ impl Index {
                 ),
             ),
         );
-        let fname = FilePath::mk(lean_obj::LString::new(tmp_s));
+        let body = Closure::from_fn_with(
+            vec![
+                data.into_obj(),
+                header.regions().clone().into_obj(),
+                self.key.clone().into_obj(),
+                LString::new(path).into_obj(),
+                LString::new(dir).into_obj(),
+                LString::new(&self.set).into_obj(),
+            ],
+            1,
+            |caps, _world| {
+                let path = Path::new(LString::cast_ref(&caps[3]).as_str());
+                // A save that panics must not take the process down: the index is just not saved.
+                let saved = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    save_now(
+                        &caps[0],
+                        LArray::<CompactedRegion>::cast_ref(&caps[1]),
+                        Name::cast_ref(&caps[2]),
+                        path,
+                        Path::new(LString::cast_ref(&caps[4]).as_str()),
+                        LString::cast_ref(&caps[5]).as_str(),
+                    )
+                }));
+                if saved.is_err() {
+                    log("save-failed (panic)", path);
+                }
+                // A `BaseIO` action returns its value itself (no `EST.Out`).
+                Obj::boxed(0)
+            },
+        );
+        // `Task.Priority.dedicated`: a thread of its own (the frontend waits for it before exiting:
+        // [`wait_for_saves`]).
+        let task: lean_types::Task<Obj> =
+            lean_calls::init::system::io::base_io_as_task(body.into_obj(), Nat::small(9));
+        static HOOKED: std::sync::Once = std::sync::Once::new();
+        HOOKED.call_once(|| slean_rt::io::at_exit(wait_for_saves));
+        pending()
+            .lock()
+            .unwrap()
+            .push(lean_obj::Shared::new(task.into_obj()));
+    }
+}
+
+/// The saves this process started, which [`wait_for_saves`] waits for.
+fn pending() -> &'static std::sync::Mutex<Vec<lean_obj::Shared<Obj>>> {
+    static P: OnceLock<std::sync::Mutex<Vec<lean_obj::Shared<Obj>>>> = OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Waits for the indexes this process is saving in the background (the frontend calls it before
+/// the process exits, which would end the saves' tasks).
+pub fn wait_for_saves() {
+    let tasks = std::mem::take(&mut *pending().lock().unwrap());
+    for t in tasks {
+        let t = lean_obj::LTask::<Obj>::from_obj(t.into_inner());
+        let _ = t.get();
+    }
+}
+
+/// The keys [`save_now`] tries.
+const SAVE_ATTEMPTS: u64 = 8;
+
+/// A lock or temporary file this old was left by a process that died while saving.
+const STALE: Duration = Duration::from_secs(30 * 60);
+
+/// Saves `data` as the index at `path` (under `<path>.lock`, which another process saving the
+/// same index holds: then this one saves nothing), then removes the other indexes of its import
+/// set (`set`) and evicts the least recently used indexes of `dir` past its budget.
+///
+/// A region's base address comes from its key's hash, and a region whose address range overlaps
+/// one of its dependencies' cannot be read where it is not mapped at its base (its pointers would
+/// be ambiguous: the reader refuses it). An import's module regions are spread over the address
+/// space, so a large tree's range may overlap one: each candidate is read back here, where the
+/// module regions are mapped at their base addresses, and another key (`key.<n>`) is tried until
+/// one reads.
+fn save_now(
+    data: &Obj,
+    deps: &LArray<CompactedRegion>,
+    key: &Name,
+    path: &Path,
+    dir: &Path,
+    set: &str,
+) {
+    let _ = std::fs::create_dir_all(dir);
+    let lock = path.with_extension("lock");
+    let locked = || {
+        use std::io::Write;
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&lock)
+            .and_then(|mut f| write!(f, "{}", std::process::id()))
+            .is_ok()
+    };
+    if !locked() {
+        // A lock whose process is gone (or too old to be a save's) is a dead save's.
+        let holder = std::fs::read_to_string(&lock).ok();
+        let dead = holder
+            .as_deref()
+            .and_then(|p| p.trim().parse::<u32>().ok())
+            .is_some_and(|pid| !Path::new(&format!("/proc/{pid}")).exists());
+        if !(dead || older_than(&lock, STALE)) || std::fs::remove_file(&lock).is_err() || !locked()
+        {
+            log("save-skipped", path);
+            return;
+        }
+    }
+    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    let mut kept = false;
+    if let Some(tmp_s) = tmp.to_str() {
+        let fname = FilePath::mk(LString::new(tmp_s));
         for attempt in 0..SAVE_ATTEMPTS {
             let key = if attempt == 0 {
-                self.key.clone()
+                key.clone()
             } else {
-                Name::num(self.key.clone(), Nat::from_u64(attempt))
+                Name::num(key.clone(), Nat::from_u64(attempt))
             };
-            let saved = region_save(
-                &fname,
-                &key,
-                data.as_obj(),
-                header.regions(),
-                lean_types::Option::none(),
-                0,
-            )
-            .is_ok();
-            if !saved {
+            if region_save(&fname, &key, data, deps, lean_types::Option::none(), 0).is_err() {
                 break;
             }
-            if let Ok(pair) = region_read(&fname, header.regions()) {
+            if let Ok(pair) = region_read(&fname, deps) {
                 let region = pair.snd().clone();
                 // The root lives in the region about to be released (it has no reference count).
                 std::mem::forget(pair);
                 let _ = region_free(region);
-                if std::fs::rename(&tmp, &self.path).is_ok() {
+                kept = std::fs::rename(&tmp, path).is_ok();
+                if kept {
                     if attempt == 0 {
-                        log("saved", &self.path);
+                        log("saved", path);
                     } else {
-                        log(&format!("saved (key {attempt})"), &self.path);
+                        log(&format!("saved (key {attempt})"), path);
                     }
-                    return;
                 }
                 break;
             }
         }
-        log("save-failed", &self.path);
+    }
+    if !kept {
+        log("save-failed", path);
         let _ = std::fs::remove_file(&tmp);
+    } else {
+        remove_set(dir, set, path);
+        evict(dir, max_bytes(), path);
+    }
+    let _ = std::fs::remove_file(&lock);
+}
+
+fn older_than(p: &Path, age: Duration) -> bool {
+    std::fs::metadata(p)
+        .and_then(|m| m.modified())
+        .ok()
+        .and_then(|t| SystemTime::now().duration_since(t).ok())
+        .is_some_and(|d| d > age)
+}
+
+/// Removes the indexes of the import set `set` but `keep` (they were saved for other files or
+/// another binary, and their keys can no longer be computed).
+fn remove_set(dir: &Path, set: &str, keep: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    for e in entries.flatten() {
+        let p = e.path();
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        if p != keep && name.starts_with(set) && name.ends_with(".exact") {
+            let _ = std::fs::remove_file(&p);
+            log("removed", &p);
+        }
     }
 }
 
-/// The keys [`Index::save`] tries.
-const SAVE_ATTEMPTS: u64 = 8;
+/// Keeps `dir`'s indexes under `max_bytes` by removing the least recently used ones (never
+/// `keep`), and removes the temporary and lock files of saves that died.
+pub fn evict(dir: &Path, max_bytes: u64, keep: &Path) {
+    let Ok(entries) = std::fs::read_dir(dir) else {
+        return;
+    };
+    let mut indexes: Vec<(SystemTime, u64, PathBuf)> = vec![];
+    for e in entries.flatten() {
+        let p = e.path();
+        let Ok(m) = e.metadata() else { continue };
+        let Ok(t) = m.modified() else { continue };
+        match p.extension().and_then(|x| x.to_str()) {
+            Some("exact") => indexes.push((t, m.len(), p)),
+            Some(x) if (x == "lock" || x.starts_with("tmp")) && older_than(&p, STALE) => {
+                let _ = std::fs::remove_file(&p);
+            }
+            _ => {}
+        }
+    }
+    indexes.sort();
+    let mut total: u64 = indexes.iter().map(|i| i.1).sum();
+    for (_, len, p) in indexes {
+        if total <= max_bytes {
+            break;
+        }
+        if p != keep && std::fs::remove_file(&p).is_ok() {
+            total -= len;
+            log("removed", &p);
+        }
+    }
+}
 
 /// This thread's heartbeat count (`IO.getNumHeartbeats`).
 pub fn heartbeats() -> u64 {
@@ -324,4 +519,57 @@ pub fn heartbeats() -> u64 {
 /// nothing of its own).
 pub fn set_heartbeats(count: u64) {
     slean_core::rt::imports::set_num_heartbeats(Nat::from_u64(count));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn file(dir: &Path, name: &str, len: usize, age_secs: u64) -> PathBuf {
+        let p = dir.join(name);
+        std::fs::write(&p, vec![0u8; len]).unwrap();
+        let t = SystemTime::now() - Duration::from_secs(age_secs);
+        std::fs::File::options()
+            .write(true)
+            .open(&p)
+            .unwrap()
+            .set_modified(t)
+            .unwrap();
+        p
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("slean-exact-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// spec 027 FR7: the least recently used indexes go first, never the one just saved, until
+    /// the directory is under its budget; leftovers of saves that died go too.
+    #[test]
+    fn index_directories_keep_under_their_budget() {
+        let d = scratch("evict");
+        let a = file(&d, "s-a.exact", 100, 300);
+        let b = file(&d, "s-b.exact", 50, 200);
+        let c = file(&d, "t-c.exact", 10, 400);
+        let old_lock = file(&d, "s-x.lock", 0, 3 * 3600);
+        let new_tmp = file(&d, "s-y.tmp42", 5, 10);
+        evict(&d, 70, &c);
+        assert!(!a.exists() && b.exists() && c.exists());
+        assert!(!old_lock.exists() && new_tmp.exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    /// spec 027 FR7: saving an index removes the other indexes of its import set, and only them.
+    #[test]
+    fn saving_an_index_removes_its_sets_older_ones() {
+        let d = scratch("set");
+        let old = file(&d, "s1-k1.exact", 1, 10);
+        let new = file(&d, "s1-k2.exact", 1, 0);
+        let other = file(&d, "s2-k3.exact", 1, 10);
+        remove_set(&d, "s1-", &new);
+        assert!(!old.exists() && new.exists() && other.exists());
+        std::fs::remove_dir_all(&d).unwrap();
+    }
 }

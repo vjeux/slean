@@ -53,7 +53,11 @@ fn run(argc: c_int, argv: *mut *mut c_char) -> Option<i32> {
     std::hint::black_box(elab_decl_entry_points());
     // SAFETY: `argv` holds `argc` valid NUL-terminated strings followed by a null pointer and
     // outlives the call, as `main`'s arguments would.
-    Some(unsafe { lean_main(argc, argv) })
+    let code = unsafe { lean_main(argc, argv) };
+    // spec 027 FR7: the library-search indexes the run saves in the background are written before
+    // the process exits (the caller exits without finalizing the task manager).
+    slean_meta::exact_index::wait_for_saves();
+    Some(code)
 }
 
 #[cfg(not(slean_linked))]

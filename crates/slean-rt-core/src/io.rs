@@ -765,8 +765,23 @@ pub unsafe extern "C-unwind" fn lean_io_getenv(var: b_lean_obj_arg) -> lean_obj_
     }
 }
 
+/// Functions run before the process exits through `IO.Process.exit` ([`at_exit`]), the newest
+/// first: background work that must finish before the process ends (slean-meta's library-search
+/// index saves, spec 027 FR7). Lean's shell ends with `IO.Process.exit`, so a dedicated task is
+/// otherwise cut off with the process.
+static EXIT_HOOKS: std::sync::Mutex<Vec<fn()>> = std::sync::Mutex::new(Vec::new());
+
+/// Runs `f` before the process exits through `IO.Process.exit` (not `IO.Process.forceExit`).
+pub fn at_exit(f: fn()) {
+    EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()).push(f);
+}
+
 #[abi]
 pub extern "C-unwind" fn lean_io_exit(code: u8) -> lean_obj_res {
+    let hooks = std::mem::take(&mut *EXIT_HOOKS.lock().unwrap_or_else(|e| e.into_inner()));
+    for f in hooks.into_iter().rev() {
+        f();
+    }
     unsafe { libc::exit(code as c_int) }
 }
 

@@ -1497,7 +1497,7 @@ fn import_tree(
         append_dropped(r, extracted.clone());
     }
     let end = crate::exact_index::heartbeats();
-    index.save(
+    index.save_in_background(
         &env,
         tree.as_obj(),
         &LArray::from_vec(extracted),
