@@ -10,7 +10,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 
 ## Requirements
 
-- **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, axioms, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
+- **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N] [--timeout-ms T] [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, axioms, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
 - **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. Each group MUST run in one process (a child `slean verify-batch --worker`, FR6), because an import's initializers register environment extensions that an earlier import set's environments do not know. That process imports the group's header once (`Lean.Elab.processHeaderCore`, as `lean` does).
 - **FR3 — Elaboration.** Each file's commands MUST be elaborated on its group's imported environment by `Lean.Elab.process`, the command loop `lean` runs after the header, with the options `lean` runs a file with (`internal.cmdlineSnapshots` and `Elab.async` on), on up to `--jobs` (default: the machine's parallelism) tasks of Lean's thread pool. Files are independent: a declaration of one file is not visible in another.
 - **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail every file of its group with the import's error.
@@ -20,6 +20,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 - **FR8 — Axioms.** Each result MUST list in `axioms` the axioms the file's declarations depend on beyond `propext`, `Classical.choice` and `Quot.sound` (`sorryAx` being the `sorry` verdict): an `axiom` the file declares, the axiom `native_decide` adds for its result (`<decl>._native.native_decide.ax_…`). `lean <file>` accepts such files, and so does `ok` by default (FR5); with `--forbid-axioms`, a file with any is not `ok`.
 - **FR9 — Kernel replay.** With `--kernel-replay`, the constants a file added MUST be replayed through the kernel from the imported environment (`Lean.Kernel.Environment.replay`, what `leanchecker` runs), whatever options or metaprograms added them, and a file whose replay fails is not `ok`: `set_option debug.skipKernelTC true` with a metaprogram's `addDecl` proves `False` with no error, no `sorry` and no axiom, which `lean <file>` accepts. `--strict` is `--forbid-axioms` and `--kernel-replay`.
 - **FR10 — Hidden `sorry`.** A file without errors whose declarations depend on `sorryAx` with no `declaration uses sorry` warning MUST be reported with `sorry` and an error, and so not `ok`: `#guard_msgs (drop all) in` around a failed proof drops its error (the elaborator adds the declaration with `sorry`), and a later theorem using it draws no warning, so `lean <file>` reports nothing. A dependency on a `sorry` in an imported module counts too.
+- **FR11 — Memory limit.** With `--memory-limit-mb M`, a worker whose private memory (`RssAnon`, which leaves out the imported modules' mapped files) goes over M MB MUST be stopped, and the file that took it there found and failed as for a crash (FR6), with "the checker went over the memory limit on this file"; the files it was running beside it run again. The limit is per worker, so files that went over it together pass when run one at a time. Without it, a file may use all of the machine's memory, as with `lean`.
 
 ## Verification plan
 
@@ -35,6 +36,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 | FR8 | `xtask verify-batch` | integration |
 | FR9 | `xtask verify-batch` | integration |
 | FR10 | `xtask verify-batch` | integration |
+| FR11 | `xtask verify-batch` | integration |
 
 ## Decision log
 
