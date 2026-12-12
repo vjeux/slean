@@ -322,10 +322,15 @@ pub fn mk_ematch_eq_bwd_theorem_core(
 
 /// `getProofFor declName` (private): the theorem's constant at its universe parameters.
 fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
-    let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    use lean_types::lean::declaration::ConstantValApi as _;
+    // `getConstVal declName`, as Lean's `getProofFor`: the signature, which an asynchronous
+    // theorem has before its proof. `getConstInfo` waited for the proof, and the attribute runs
+    // right after the theorem's header, so every `@[grind]` theorem serialized the elaboration
+    // of its own proof (Init/Data/List/Lemmas.lean: 5.3 s wall against 2.9 s with the ports off).
+    let info = slean_meta::imports::get_const_val(m, decl_name.clone())?;
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone()) {
-        let ty = lean_calls::lean::declaration::r_type(&info);
+        let ty = info.r#type().clone();
         if !lean_calls::lean::meta::infer_type::is_prop(m, ty)? {
             return slean_meta::synth_instance::throw_error(
                 m,
@@ -337,7 +342,8 @@ fn get_proof_for(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Expr> {
             );
         }
     }
-    let us: Vec<Level> = lean_calls::lean::declaration::level_params(&info)
+    let us: Vec<Level> = info
+        .level_params()
         .iter()
         .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
         .collect();

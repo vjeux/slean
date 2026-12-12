@@ -312,9 +312,11 @@ pub fn get_proof_with_fresh_mvar_levels(
     if us.is_empty() {
         if let ExprView::Const { decl_name, .. } = proof.view() {
             let decl_name = decl_name.clone();
-            let info = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+            // `getConstVal declName`, as Lean: the signature, which a theorem of this file has
+            // before its proof (`getConstInfo` waited for the proof).
+            let info = slean_meta::imports::get_const_val(m, decl_name.clone())?;
             if matches!(
-                lean_calls::lean::declaration::level_params(&info).view(),
+                lean_types::lean::declaration::ConstantValApi::level_params(&info).view(),
                 ListView::Nil
             ) {
                 return Ok(proof);
