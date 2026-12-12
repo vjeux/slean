@@ -160,6 +160,74 @@ fn waiting_for_one_task_among_many() {
     }
 }
 
+unsafe extern "C-unwind" fn fresh_object(_unit: *mut lean_object) -> *mut lean_object {
+    // SAFETY: a fresh constructor with one scalar field.
+    unsafe {
+        let o = lean_alloc_ctor(0, 0, 8);
+        lean_ctor_set_usize(o, 0, 7);
+        o
+    }
+}
+
+/// spec 010 FR1: tasks whose last reference goes while workers resolve them, from eight threads at
+/// once (a finished task is freed without the manager's lock, which its resolution's ordering
+/// allows: the value is stored last), and tasks read then dropped: every task and value is freed
+/// once, none read after it is freed.
+#[test]
+fn tasks_dropped_while_they_finish() {
+    task_manager();
+    let threads: Vec<_> = (0..8)
+        .map(|i| {
+            std::thread::spawn(move || {
+                for j in 0..2000 {
+                    let t = spawn(fresh_object);
+                    // SAFETY: `t` is owned here; read (when finished) before it is released.
+                    unsafe {
+                        if (i + j) % 3 == 0 {
+                            assert_eq!(lean_ctor_get_usize(lean_task_get(t), 0), 7);
+                        } else if (i + j) % 3 == 1 {
+                            std::hint::spin_loop();
+                        }
+                        lean_dec(t);
+                    }
+                }
+            })
+        })
+        .collect();
+    for t in threads {
+        t.join().unwrap();
+    }
+}
+
+unsafe extern "C-unwind" fn succ(n: *mut lean_object) -> *mut lean_object {
+    lean_box(lean_unbox(n) + 1)
+}
+
+/// spec 010 FR1: a `sync` map of a pending task runs inline when the task finishes, inside its
+/// resolution, and reads the task's value: the value is stored before the dependents run.
+#[test]
+fn sync_maps_read_the_finished_value() {
+    task_manager();
+    for _ in 0..20 {
+        let t = spawn(slow_eight);
+        // SAFETY: `t` and each map are owned here; the maps consume `t`'s references.
+        unsafe {
+            lean_inc(t);
+            let f = lean_alloc_closure(succ as *mut c_void, 1, 0);
+            let m = lean_task_map_core(f, t, 0, true, false);
+            let f2 = lean_alloc_closure(succ as *mut c_void, 1, 0);
+            lean_inc(m);
+            let m2 = lean_task_map_core(f2, m, 0, true, false);
+            assert_eq!(lean_unbox(lean_task_get(m2)), 10);
+            assert_eq!(lean_unbox(lean_task_get(m)), 9);
+            assert_eq!(lean_unbox(lean_task_get(t)), 8);
+            lean_dec(m2);
+            lean_dec(m);
+            lean_dec(t);
+        }
+    }
+}
+
 /// glibc's `struct mallinfo2`.
 #[repr(C)]
 struct Mallinfo2 {
