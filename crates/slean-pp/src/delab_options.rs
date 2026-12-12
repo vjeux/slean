@@ -305,3 +305,31 @@ pub fn init_fn_analyze_failure_id() -> Result<
         lean_obj::Shared::new(slean_core::rt::names::name(&["analyzeFailure"])).into_inner(),
     )
 }
+
+/// `builtin_initialize registerTraceClass `pp.analyze; registerTraceClass `pp.analyze.annotate
+/// (inherited := true); registerTraceClass `pp.analyze.tryUnify (inherited := true);
+/// registerTraceClass `pp.analyze.error (inherited := true)`
+/// (src/Lean/PrettyPrinter/Delaborator/TopDownAnalyze.lean): its `initFn`, each class registered
+/// under the initFn's own name (`decl_name%`).
+pub fn init_fn_pp_analyze_trace_classes() -> Result<(), lean_types::init::system::io_error::Error> {
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "PrettyPrinter", "Delaborator", "TopDownAnalyze"],
+        &["Lean", "PrettyPrinter", "Delaborator", "initFn"],
+        1007913277,
+        2,
+    );
+    let classes: [(&[&str], bool); 4] = [
+        (&["pp", "analyze"], false),
+        (&["pp", "analyze", "annotate"], true),
+        (&["pp", "analyze", "tryUnify"], true),
+        (&["pp", "analyze", "error"], true),
+    ];
+    for (n, inherited) in classes {
+        lean_calls::lean::util::trace::register_trace_class(
+            lean_obj::Shared::new(slean_core::rt::names::name(n)).into_inner(),
+            inherited,
+            r.clone(),
+        )?;
+    }
+    Ok(())
+}

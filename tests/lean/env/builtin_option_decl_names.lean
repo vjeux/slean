@@ -29,3 +29,13 @@ FR24: names and descriptions as the compiled closed terms spell them). -/
     | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
     | none => IO.println s!"{n}: not registered"
 
+/-! TopDownAnalyze's trace classes, registered by one `builtin_initialize` block under its
+initFn's name. -/
+#eval show IO Unit from do
+  let decls ← getOptionDecls
+  for n in [`trace.pp.analyze, `trace.pp.analyze.annotate, `trace.pp.analyze.tryUnify,
+      `trace.pp.analyze.error] do
+    match decls.find? n with
+    | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
+    | none => IO.println s!"{n}: not registered"
+

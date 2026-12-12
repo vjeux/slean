@@ -265,6 +265,7 @@ _private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.ini
 # pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.4125211731._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_knows_type
 # pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.3687531986._hygCtx._hyg.4 = delab_options::init_fn_pp_analyze_explicit_holes
 # pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.198108741._hygCtx._hyg.2 = delab_options::init_fn_analyze_failure_id
+_private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.1007913277._hygCtx._hyg.2 = delab_options::init_fn_pp_analyze_trace_classes
 # Delaborator: Metavariable, the first builtins, TopDownAnalyze options, FieldNotation projections, PrettyPrinter.noContext (batch switched on after its landing gate):
 _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.noContext = pretty_printer::entries::no_context
 Lean.PrettyPrinter.Delaborator.delabBVar = delab_builtins::entries::delab_bvar
