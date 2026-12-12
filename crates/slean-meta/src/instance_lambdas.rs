@@ -183,3 +183,11 @@ pub fn check_assignment_cache(
     });
     Ok(())
 }
+
+/// `instToFormatUnificationHints._lam_0 inst h` (UnificationHint.lean, `format h.discrTree`), the
+/// closure FR46's generated instance constant is: `DiscrTree.format` at the captured
+/// `ToFormat Name`. `UnificationHints` is a one-field structure, so `h` is its tree.
+pub fn inst_to_format_unification_hints(tofmt: Obj, h: Obj) -> Obj {
+    crate::discr_tree::basic::exports::format_e(Value::from_obj(tofmt), Value::from_obj(h))
+        .into_obj()
+}
