@@ -262,17 +262,13 @@ pub fn check_max_heartbeats_core(
     option_name: Name,
     max: &Nat,
 ) -> CoreResult<Obj> {
-    use lean_types::lean::core_m::ColdApi;
-    if max.is_zero() {
-        return Ok(unit());
-    }
-    let num = lean_calls::init::system::io::get_num_heartbeats();
-    let init = m.ctx().to_cold().init_heartbeats().clone();
-    if Nat::sub(&num, &init) > *max {
-        let mn = Name::str(Name::anonymous(), module_name);
-        return lean_calls::lean::core_m::throw_max_heartbeat(m, mn, option_name, max);
-    }
-    Ok(unit())
+    slean_core::rt::imports::core_check_max_heartbeats_core(
+        m,
+        module_name.as_str(),
+        &option_name,
+        max,
+    )
+    .map(|()| unit())
 }
 
 /// `getRecordedOption opt` (src/Lean/CoreM.lean) for a `Nat` option: its raw value in the
@@ -385,17 +381,7 @@ pub fn compile_decl(
 
 /// `Core.checkInterrupted`: the interrupt exception once the cancellation token is set.
 pub fn check_interrupted(m: &mut CoreM<'_>) -> CoreResult<Obj> {
-    if let Some(tk) = m.ctx().to_cold().cancel_tk_q().get() {
-        if lean_calls::init::system::cancel_token::is_set(tk) {
-            use lean_types::lean::data::kv_map::{KVMap, KVMapApi};
-            use lean_types::lean::exception::ExceptionApi;
-            let id = lean_calls::lean::exception::INTERRUPT_EXCEPTION_ID
-                .get()
-                .clone();
-            return Err(Exception::internal(id, KVMap::mk(List::nil())));
-        }
-    }
-    Ok(unit())
+    slean_core::rt::imports::core_check_interrupted(m).map(|()| unit())
 }
 
 /// `Core.checkMaxHeartbeats moduleName`: against the context's `maxHeartbeats`.

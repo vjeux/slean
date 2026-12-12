@@ -1159,8 +1159,6 @@ lean::core_m::R_ASYNC
 lean::core_m::STDERR_AS_MESSAGES
 lean::core_m::THRESHOLD
 lean::core_m::USE_DIAGNOSTIC_MSG
-lean::core_m::check_interrupted
-lean::core_m::check_max_heartbeats_core
 lean::core_m::check_system
 lean::core_m::checked_options
 lean::core_m::compile_decl
@@ -1172,7 +1170,6 @@ lean::core_m::get_max_heartbeats
 lean::core_m::get_message_log
 lean::core_m::instantiate_type_level_params
 lean::core_m::instantiate_value_level_params
-lean::core_m::is_diagnostics_enabled
 lean::core_m::is_max_heartbeat
 lean::core_m::is_runtime
 lean::core_m::lift_io_core
