@@ -191,3 +191,9 @@ pub fn inst_to_format_unification_hints(tofmt: Obj, h: Obj) -> Obj {
     crate::discr_tree::basic::exports::format_e(Value::from_obj(tofmt), Value::from_obj(h))
         .into_obj()
 }
+
+/// `instToJsonSuggestionStyle._lam_0 s` (TryThis.lean: `SuggestionStyle := Json deriving
+/// ToJson`), the closure FR46's generated instance constant is: the style is its JSON.
+pub fn inst_to_json_suggestion_style(s: &Obj) -> Obj {
+    s.clone()
+}
