@@ -345,6 +345,36 @@ pub(crate) fn prim_more(
                 cast("lean_obj::Nat", i)?
             ))
         })(),
+        // `String.decodeChar s i h` (`lean_string_utf8_get_fast`, the proof erased).
+        ("String.decodeChar", [s, i, _]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::string_utf8_get_fast({}, {})",
+                cast("lean_obj::LString", s)?,
+                cast("lean_obj::Nat", i)?
+            ))
+        })(),
+        // `ST.Prim.Ref.take r` (`lean_st_ref_take`; the types and the world erased).
+        ("ST.Prim.Ref.take", [_, _, x, _]) => {
+            r(x).map(|v| format!("lean_obj::lean_h::st_ref_take({v})"))
+        }
+        // `String.Pos.Raw.extract s b e` (`lean_string_utf8_extract`, every argument borrowed).
+        ("String.Pos.Raw.extract", [s, b, e]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::string_utf8_extract({}, {}, {})",
+                r(s)?,
+                r(b)?,
+                r(e)?
+            ))
+        })(),
+        // `panicCore msg` (`lean_panic_fn_borrowed`: the `Inhabited` instance borrowed, the
+        // message owned).
+        ("panicCore", [_, inst, msg]) => (|| {
+            Ok(format!(
+                "lean_obj::lean_h::panic_fn_borrowed({}, <lean_obj::LString as lean_obj::Value>::from_obj({}.clone()))",
+                r(inst)?,
+                r(msg)?
+            ))
+        })(),
         _ => return None,
     })
 }
@@ -1004,6 +1034,11 @@ impl<'a> Lams<'a> {
                         // to import): its Rust form.
                         Expr::Fap(c, args) if prim(&c.to_string(), args, &held).is_some() => {
                             prim(&c.to_string(), args, &held).expect("a primitive")?
+                        }
+                        // One of lean.h's primitives or runtime entries the generator's table
+                        // writes as `lean_obj::lean_h` calls.
+                        Expr::Fap(c, args) if prim_more(&c.to_string(), args, &held).is_some() => {
+                            prim_more(&c.to_string(), args, &held).expect("a primitive")?
                         }
                         // A call of another declaration's compiled function (not an extern):
                         // its C symbol, imported with its IR signature (a borrowed parameter
@@ -1962,5 +1997,87 @@ mod tests {
         );
         assert!(lams.lambda_fn(&d, "h", false).is_err());
         assert!(lams.globals.is_empty() && lams.statics.is_empty());
+    }
+
+    /// spec 016 FR53: the runtime entries and `lean.h` primitives with no IR a derived body
+    /// calls are the generator's `lean_obj::lean_h` calls: `String.decodeChar`
+    /// (`lean_string_utf8_get_fast`), `ST.Prim.Ref.take` (types and world erased),
+    /// `String.Pos.Raw.extract` (all borrowed) and `panicCore` (the instance borrowed, the
+    /// message owned).
+    #[test]
+    fn closure_calling_runtime_primitives() {
+        let lookup = |_: &Name| None;
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
+        let fap = |f: &str, args: Vec<Arg>| Expr::Fap(Name::from_dotted(f), args);
+        let mk = ctor("Prod.mk", 0, 2, 0);
+        let lam = fdecl(
+            "Lean.instInhabitedT.default._lam_0",
+            vec![
+                p(1, true, IrType::Object),
+                p(2, true, IrType::TObject),
+                p(3, true, IrType::TObject),
+                p(4, true, IrType::Object),
+                p(5, false, IrType::Object),
+            ],
+            vec![
+                Instr::Vdecl(
+                    6,
+                    IrType::UInt32,
+                    fap(
+                        "String.decodeChar",
+                        vec![Arg::Var(1), Arg::Var(2), Arg::Erased],
+                    ),
+                ),
+                Instr::Vdecl(
+                    7,
+                    IrType::TObject,
+                    fap(
+                        "ST.Prim.Ref.take",
+                        vec![Arg::Erased, Arg::Erased, Arg::Var(3), Arg::Erased],
+                    ),
+                ),
+                Instr::Vdecl(
+                    8,
+                    IrType::Object,
+                    fap(
+                        "String.Pos.Raw.extract",
+                        vec![Arg::Var(1), Arg::Var(2), Arg::Var(2)],
+                    ),
+                ),
+                Instr::Vdecl(
+                    9,
+                    IrType::TObject,
+                    fap("panicCore", vec![Arg::Erased, Arg::Var(4), Arg::Var(5)]),
+                ),
+                Instr::Vdecl(10, IrType::Object, Expr::Box(IrType::UInt32, 6)),
+                Instr::Vdecl(
+                    11,
+                    IrType::Object,
+                    Expr::Ctor(mk.clone(), vec![Arg::Var(10), Arg::Var(7)]),
+                ),
+                Instr::Vdecl(
+                    12,
+                    IrType::Object,
+                    Expr::Ctor(mk, vec![Arg::Var(8), Arg::Var(9)]),
+                ),
+                Instr::Vdecl(
+                    13,
+                    IrType::Object,
+                    Expr::Ctor(ctor("Prod.mk", 0, 2, 0), vec![Arg::Var(11), Arg::Var(12)]),
+                ),
+            ],
+            Terminal::Ret(Arg::Var(13)),
+        );
+        let src = lams.lambda_fn(&lam, "lam_0", false).expect("translated");
+        for call in [
+            "lean_obj::lean_h::string_utf8_get_fast(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)), <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)))",
+            "lean_obj::lean_h::st_ref_take(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3))",
+            "lean_obj::lean_h::string_utf8_extract(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1), std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2), std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2))",
+            "lean_obj::lean_h::panic_fn_borrowed(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4), <lean_obj::LString as lean_obj::Value>::from_obj(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5).clone()))",
+        ] {
+            assert!(src.contains(call), "{call}\nnot in\n{src}");
+        }
+        assert!(lams.paps.is_empty(), "nothing imported: {:?}", lams.paps);
     }
 }
