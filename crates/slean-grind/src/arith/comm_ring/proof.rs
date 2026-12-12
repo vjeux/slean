@@ -1084,7 +1084,7 @@ fn mk_prop_eq(a: Expr, b: Expr) -> Expr {
 }
 
 fn expected(h: Expr, ty: Expr) -> Expr {
-    lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, ty)
+    crate::meta_calls::mk_expected_prop_hint(h, ty)
 }
 
 /// `mkLeIffProof leInst ltInst isPreorderInst orderedRingInst lhs rhs lhs' rhs'`.

@@ -109,7 +109,7 @@ pub fn mvar_id_assign_false_proof(
     m.with_mvar_context(&id, |m| {
         let target = lean_calls::lean::meta::tactic::util::get_type(m, mvar_id.clone())?;
         if expr_is_false(&target) {
-            let hint = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(
+            let hint = crate::meta_calls::mk_expected_prop_hint(
                 false_proof,
                 Expr::r#const(FALSE.get().clone(), List::nil()),
             );

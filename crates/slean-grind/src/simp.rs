@@ -111,7 +111,7 @@ pub fn push_new_fact_prime(g: &mut GoalM<'_>, prop: Expr, proof: Expr, generatio
 
 /// `pushNewFact proof generation`.
 pub fn push_new_fact(g: &mut GoalM<'_>, proof: Expr, generation: Nat) -> Res<()> {
-    let prop = lean_calls::lean::meta::basic::infer_type(meta(g), proof.clone())?;
+    let prop = crate::meta_calls::infer_type(meta(g), proof.clone())?;
     {
         let p = prop.clone();
         trace(g, CLS_DEBUG_PUSH_NEW_FACT.get(), |_| Ok(m!(p.clone())))?;

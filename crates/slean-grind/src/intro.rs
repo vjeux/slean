@@ -69,7 +69,7 @@ fn is_nat(s: &str) -> bool {
 }
 
 fn is_prop(g: &mut GoalM<'_>, ty: &Expr) -> Res<bool> {
-    lean_calls::lean::meta::infer_type::is_prop(meta(g), ty.clone())
+    crate::meta_calls::is_prop(meta(g), ty.clone())
 }
 
 /// `mkBaseName name type` (private): `name` without an `_<n>` suffix, or `h`/`x`.
@@ -90,7 +90,7 @@ fn mk_base_name(m: &mut lean_types::monad::MetaM<'_>, name: &Name, ty: &Expr) ->
             }
         }
     }
-    let p = lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())?;
+    let p = crate::meta_calls::is_prop(m, ty.clone())?;
     Ok(if p { H.get().clone() } else { X.get().clone() })
 }
 
@@ -331,7 +331,7 @@ fn intro_next_step(
                 Some(he) => {
                     if is_arrow {
                         let q = q_base.clone();
-                        let u = lean_calls::lean::meta::infer_type::get_level(meta(g), q.clone())?;
+                        let u = crate::meta_calls::get_level(meta(g), q.clone())?;
                         let mvar_new = fresh(g, q.clone())?;
                         let (p2, re) = (p.clone(), r.expr().clone());
                         close_with_lambda(g, &mvar_id, &mvar_new, &fvar, move |h| {
@@ -348,7 +348,7 @@ fn intro_next_step(
                             [p.clone(), r.expr().clone(), he.clone(), fvar.clone()],
                         );
                         let q2 = lean_calls::lean::expr::instantiate1(&q_base, &mpr);
-                        let u = lean_calls::lean::meta::infer_type::get_level(meta(g), q2.clone())?;
+                        let u = crate::meta_calls::get_level(meta(g), q2.clone())?;
                         let mvar_new = fresh(g, q2)?;
                         let (p2, re) = (p.clone(), r.expr().clone());
                         close_with_lambda(g, &mvar_id, &mvar_new, &fvar, move |h| {
@@ -524,7 +524,7 @@ fn exfalso_if_not_prop(m: &mut GrindMH<'_>, goal: GoalT) -> Res<GoalT> {
     with_goal_context(m, &goal.clone(), |m| {
         let mm = grind_meta(m);
         let ty = lean_calls::lean::meta::tactic::util::get_type(mm, goal.mvar_id().clone())?;
-        if lean_calls::lean::meta::infer_type::is_prop(mm, ty)? {
+        if crate::meta_calls::is_prop(mm, ty)? {
             Ok(goal)
         } else {
             let id = lean_calls::lean::meta::tactic::apply::exfalso(mm, goal.mvar_id().clone())?;
@@ -585,7 +585,7 @@ fn apply_cases_q(
     };
     with_goal_context(m, &goal.clone(), |m| {
         let fty = lean_calls::lean::meta::basic::get_type(grind_meta(m), fvar_id.clone())?;
-        let ty = lean_calls::lean::meta::basic::whnf(grind_meta(m), fty)?;
+        let ty = crate::meta_calls::whnf(grind_meta(m), fty)?;
         if !is_eager_cases_candidate(m, &ty)? {
             return Ok(None);
         }
@@ -597,7 +597,7 @@ fn apply_cases_q(
         };
         crate::types_ematch::save_cases(m, decl_name.clone())?;
         let goal = if !crate::cases::is_builtin_eager_cases(&decl_name)
-            && lean_calls::lean::meta::infer_type::is_prop(grind_meta(m), ty.clone())?
+            && crate::meta_calls::is_prop(grind_meta(m), ty.clone())?
         {
             let ((), goal) = crate::action::goal_m_run(m, goal, |g| {
                 crate::core::add_hypothesis(g, fvar_id.clone(), generation.clone())?;

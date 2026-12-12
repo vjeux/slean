@@ -1126,7 +1126,7 @@ pub fn propagate_eq(
         Expr::r#const(C_EQ.get().clone(), List::from_vec(vec![s.u().clone()])),
         &[s.r#type().clone(), a.clone(), b.clone()],
     );
-    let p = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(h, eq);
+    let p = crate::meta_calls::mk_expected_prop_hint(h, eq);
     crate::goal_types::push_eq(m.inner_mut(), a, b, p)
 }
 

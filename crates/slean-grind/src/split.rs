@@ -9,9 +9,10 @@
 
 use crate::anchor::{anchor_ref_matches, split_info_get_anchor};
 use crate::handles::{Res, config, grind, meta, report_issue, trace_goal};
+use crate::meta_calls::infer_type;
 use crate::util::{is_dite, is_ite};
 use lean_calls::lean::meta::app_builder::mk_of_eq_true_core;
-use lean_calls::lean::meta::basic::{infer_type, is_inductive_predicate_q, whnf_d};
+use lean_calls::lean::meta::basic::{is_inductive_predicate_q, whnf_d};
 use lean_calls::lean::meta::r#match::matcher_info::{is_matcher_app_core_q, num_alts};
 use lean_calls::lean::meta::tactic::grind::cases::cases;
 use lean_calls::lean::meta::tactic::grind::internalize::is_morally_iff;

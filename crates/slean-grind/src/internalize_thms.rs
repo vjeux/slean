@@ -296,7 +296,7 @@ pub fn activate_injective_theorem(
     inj: InjectiveTheorem,
     generation: Nat,
 ) -> Res<()> {
-    let ty = lean_calls::lean::meta::basic::infer_type(meta(g), inj.proof().clone())?;
+    let ty = crate::meta_calls::infer_type(meta(g), inj.proof().clone())?;
     if matches!(ty.view(), ExprView::ForallE { .. }) {
         let prios = lean_calls::lean::meta::tactic::grind::types::get_symbol_priorities(grind(g))?;
         let mut thm = mk_ematch_theorem_with_kind_prime_q(

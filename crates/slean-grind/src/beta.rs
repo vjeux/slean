@@ -5,8 +5,9 @@
 //! export!.
 
 use crate::handles::{Res, get_enode, grind, meta, trace_goal};
+use crate::meta_calls::mk_eq;
 use lean_calls::lean::expr::beta;
-use lean_calls::lean::meta::app_builder::{mk_congr_fun, mk_eq};
+use lean_calls::lean::meta::app_builder::mk_congr_fun;
 use lean_calls::lean::meta::tactic::grind::types::{
     add_new_raw_fact, get_max_generation, get_root_e_node_q, grind_get_generation,
     grind_get_root_q, has_same_type, mk_eq_proof,

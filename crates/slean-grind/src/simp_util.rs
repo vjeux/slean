@@ -193,7 +193,7 @@ pub fn simp_eq(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
             let tr = c(BOOL_TRUE.get());
             let l = app_n(f.clone(), &[alpha.clone(), lhs.clone(), tr.clone()]);
             let r = app_n(f, &[alpha, rhs.clone(), tr]);
-            let e2 = lean_calls::lean::meta::app_builder::mk_eq(meta(m), l, r)?;
+            let e2 = crate::meta_calls::mk_eq(meta(m), l, r)?;
             return Ok(visit(
                 e2,
                 Some(app_n(c(BOOL_EQ_TO_PROP.get()), &[lhs, rhs])),
@@ -348,7 +348,7 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         let (alpha, q) = (a[0].clone(), a[1].clone());
         let body = mk_not(Expr::app(q.clone(), Expr::bvar(lean_obj::Nat::small(0))));
         let expr = Expr::forall_e(A.get().clone(), alpha.clone(), body, BinderInfo::Default);
-        let u = lean_calls::lean::meta::infer_type::get_level(meta(m), alpha.clone())?;
+        let u = crate::meta_calls::get_level(meta(m), alpha.clone())?;
         let h = app_n(
             Expr::r#const(NOT_EXISTS.get().clone(), List::from_vec(vec![u])),
             &[alpha, q],
@@ -389,15 +389,13 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
             body.clone(),
             binder_info.clone(),
         );
-        if !has_loose_bvars(&b)
-            && lean_calls::lean::meta::infer_type::is_prop(meta(m), alpha.clone())?
-        {
+        if !has_loose_bvars(&b) && crate::meta_calls::is_prop(meta(m), alpha.clone())? {
             let expr = app_n(c(AND.get()), &[alpha.clone(), mk_not(b.clone())]);
             return Ok(visit(expr, Some(app_n(c(NOT_IMPLIES.get()), &[alpha, b]))));
         }
         let q = Expr::lam(n.clone(), alpha.clone(), b.clone(), info);
         let not_p = Expr::lam(n, alpha.clone(), mk_not(b), info);
-        let u = lean_calls::lean::meta::infer_type::get_level(meta(m), alpha.clone())?;
+        let u = crate::meta_calls::get_level(meta(m), alpha.clone())?;
         let us = List::from_vec(vec![u]);
         let expr = app_n(
             Expr::r#const(EXISTS.get().clone(), us.clone()),

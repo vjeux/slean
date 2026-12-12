@@ -11,9 +11,8 @@
 
 use crate::goal_types::{already_internalized, get_generation, is_eqv};
 use crate::handles::{Res, grind, meta, panic_m, sym, trace_goal};
-use lean_calls::lean::meta::basic::{
-    checked_assign, infer_type, is_def_eq_d, is_def_eq_guarded, mk_fresh_level_m_var,
-};
+use crate::meta_calls::{infer_type, is_def_eq_d};
+use lean_calls::lean::meta::basic::{checked_assign, is_def_eq_guarded, mk_fresh_level_m_var};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::expr_data::ExprDataApi;
 use lean_types::init::prelude::Name;
@@ -307,7 +306,7 @@ fn process_unassigned(
     let mvar_type = lean_calls::lean::meta::tactic::util::get_type(meta_m(m), mvar_id.clone())?;
     let v_type = infer_type(meta_m(m), v.clone())?;
     let unassign_or_fail = |m: &mut EMatchM<'_>, c: &mut Choice| -> Res<bool> {
-        if lean_calls::lean::meta::infer_type::is_prop(meta_m(m), v_type.clone())? {
+        if crate::meta_calls::is_prop(meta_m(m), v_type.clone())? {
             *c = crate::e_match::unassign(c.clone(), &bidx);
             Ok(true)
         } else {
@@ -346,11 +345,7 @@ fn process_unassigned(
     let heq =
         without_reporting_mvar_issues(goal(m), |g| crate::prove_eq::prove_eq_q(g, vt, mt, true))?;
     if let Some(heq) = heq.get().cloned() {
-        let eq = lean_calls::lean::meta::app_builder::mk_eq(
-            meta_m(m),
-            v_type.clone(),
-            mvar_type.clone(),
-        )?;
+        let eq = crate::meta_calls::mk_eq(meta_m(m), v_type.clone(), mvar_type.clone())?;
         let heq = Expr::app(
             Expr::app(Expr::r#const(NESTED_PROOF.get().clone(), List::nil()), eq),
             heq,
@@ -785,7 +780,7 @@ fn instantiate_theorem_core(m: &mut EMatchM<'_>, c: Choice) -> Res<()> {
         .cloned()
         .collect();
     for x in pending.iter() {
-        if !lean_calls::lean::meta::infer_type::is_proof(meta_m(m), x.clone())? {
+        if !crate::meta_calls::is_proof(meta_m(m), x.clone())? {
             let t = infer_type(meta_m(m), x.clone())?;
             let o = origin_pp(thm.origin());
             report(

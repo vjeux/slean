@@ -5,7 +5,7 @@
 //! Safe code over lean-types handles, calling compiled Lean through lean-calls; entries from export!.
 
 use crate::handles::{Res, get_enode, meta, sym, trace_goal};
-use lean_calls::lean::meta::app_builder::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
+use crate::meta_calls::{mk_eq, mk_eq_refl, mk_expected_prop_hint};
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::types::{
     e_node_is_congr_root, get_root_e_node, grind_get_generation, grind_internalize, push_eq,

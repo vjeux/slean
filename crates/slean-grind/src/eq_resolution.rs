@@ -6,10 +6,11 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
-use lean_calls::lean::meta::app_builder::mk_eq_refl;
+use crate::meta_calls::mk_eq_refl;
+use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::lean::meta::basic::{
-    checked_assign, forall_meta_telescope_reducing, infer_type, is_def_eq, mk_forall_f_vars,
-    mk_fresh_expr_m_var, mk_lambda_f_vars,
+    checked_assign, forall_meta_telescope_reducing, mk_forall_f_vars, mk_fresh_expr_m_var,
+    mk_lambda_f_vars,
 };
 use lean_calls::lean::meta::match_util::match_not_q;
 use lean_containers::{HashSetExt, PersistentHashMapExt};

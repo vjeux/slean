@@ -59,7 +59,7 @@ fn go(g: &mut GoalM<'_>, goal: &Goal, num: &Option<Nat>) -> Res<()> {
         }
         if !lean_calls::lean::local_context::is_implementation_detail(&local_decl) {
             let ty = lean_calls::lean::local_context::r_type(&local_decl);
-            if lean_calls::lean::meta::infer_type::is_prop(crate::handles::meta(g), ty.clone())? {
+            if crate::meta_calls::is_prop(crate::handles::meta(g), ty.clone())? {
                 let r = crate::intro::preprocess_hypothesis(g, ty.clone())?;
                 let fvar = lean_calls::lean::local_context::to_expr(local_decl.clone());
                 let proof = match r.proof_q().get() {
@@ -120,8 +120,7 @@ pub fn assert_extra(
             .collect()
     }
     for proof in items::<Expr>(params.extra_facts()) {
-        let prop =
-            lean_calls::lean::meta::basic::infer_type(crate::handles::meta(g), proof.clone())?;
+        let prop = crate::meta_calls::infer_type(crate::handles::meta(g), proof.clone())?;
         crate::goal_limits::add_new_raw_fact(
             g,
             proof,
@@ -370,11 +369,11 @@ pub fn with_protected_mctx_finalize(
         let v = val.clone();
         slean_core::rt::trace::trace(m, CLS_DEBUG_PROOF.get(), || slean_core::m!(v))?;
     }
-    let ty = lean_calls::lean::meta::basic::infer_type(m, val.clone())?;
+    let ty = crate::meta_calls::infer_type(m, val.clone())?;
     if !config.abstract_proof() {
         return Ok(val);
     }
-    if lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())? {
+    if crate::meta_calls::is_prop(m, ty.clone())? {
         lean_calls::lean::meta::closure::mk_aux_theorem(
             m,
             ty,

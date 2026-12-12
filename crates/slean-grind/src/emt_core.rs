@@ -117,12 +117,12 @@ fn can_be_synthesized(
     m.forall_telescope_reducing(inst_type, false, false, |m, xs, ty| {
         let (class_fn, class_args) = app_fn_args(&ty);
         for x in xs.iter() {
-            let t = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+            let t = crate::meta_calls::infer_type(m, x.clone())?;
             if !check_type_fvars(thm_vars, fvars_found, &t) {
                 return Ok(false);
             }
         }
-        let fty = lean_calls::lean::meta::basic::infer_type(m, class_fn.clone())?;
+        let fty = crate::meta_calls::infer_type(m, class_fn.clone())?;
         m.forall_telescope_reducing_aux(
             fty,
             Some(class_args.len()),
@@ -130,7 +130,7 @@ fn can_be_synthesized(
             false,
             |m, params, _| {
                 for (param, class_arg) in params.iter().zip(class_args.iter()) {
-                    let pt = lean_calls::lean::meta::basic::infer_type(m, param.clone())?;
+                    let pt = crate::meta_calls::infer_type(m, param.clone())?;
                     if !is_app_of(&pt, SEMI_OUT_PARAM.get()) && !is_app_of(&pt, OUT_PARAM.get()) {
                         if !check_type_fvars(thm_vars, fvars_found, class_arg) {
                             return Ok(false);
@@ -168,7 +168,7 @@ pub(crate) fn check_coverage(
             v.push(Nat::cast_ref(k).clone());
             v
         });
-    let ty = lean_calls::lean::meta::basic::infer_type(m, thm_proof.clone())?;
+    let ty = crate::meta_calls::infer_type(m, thm_proof.clone())?;
     m.forall_telescope_reducing_aux(ty, Some(n), false, false, |m, xs, _| {
         if n != xs.len() {
             let none = lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0));
@@ -234,7 +234,7 @@ pub(crate) fn check_coverage(
                             processed.insert(fid);
                             modified = true;
                         }
-                    } else if lean_calls::lean::meta::infer_type::is_prop(m, x_type.clone())? {
+                    } else if crate::meta_calls::is_prop(m, x_type.clone())? {
                         if check_type_fvars(&thm_vars, &fvars_found, &x_type) {
                             fvars_found.insert(fid.clone());
                             processed.insert(fid);
@@ -356,7 +356,7 @@ pub fn pp_params_at(
 ) -> Res<lean_types::lean::message::MessageData> {
     use slean_core::rt::trace::TraceM;
     use slean_meta::basic::MetaOps;
-    let ty = lean_calls::lean::meta::basic::infer_type(m, proof.clone())?;
+    let ty = crate::meta_calls::infer_type(m, proof.clone())?;
     let max = num_params.to_small();
     let pos: Vec<Nat> = param_pos.iter().cloned().collect();
     m.forall_telescope_reducing_aux(ty, max, false, false, move |m, xs, _| {
@@ -369,7 +369,7 @@ pub fn pp_params_at(
                 } else {
                     msg = m!(msg, "\n");
                 }
-                let t = lean_calls::lean::meta::basic::infer_type(m, x.clone())?;
+                let t = crate::meta_calls::infer_type(m, x.clone())?;
                 msg = m!(msg, x.clone(), " : ", t);
             }
         }

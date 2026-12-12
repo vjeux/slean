@@ -7,7 +7,7 @@
 //! export!.
 
 use crate::handles::{Res, config, grind_ctx, meta, throw_error, trace};
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq};
+use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::lean::meta::tactic::util::get_tag;
 use lean_obj::Nat;
 use lean_types::List;

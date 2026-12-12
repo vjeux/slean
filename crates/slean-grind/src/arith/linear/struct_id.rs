@@ -9,8 +9,8 @@
 use super::linear_m::{get_prime, modify_struct_with, modify_with, run};
 use super::var::mk_var;
 use crate::handles::{Res, config, meta, report_issue, sym, throw_error};
+use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::app_builder::mk_numeral;
-use lean_calls::lean::meta::basic::is_def_eq_d;
 use lean_calls::lean::meta::dec_level::{get_dec_level, get_dec_level_q};
 use lean_calls::lean::meta::sym::arith::insts::{
     get_is_char_inst_q, mk_is_linear_order_inst_q, mk_is_partial_order_inst_q,

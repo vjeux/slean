@@ -6,8 +6,9 @@
 //! export!.
 
 use crate::handles::{Res, config, core, get_goal, grind_ctx, meta, sym, throw_error, trace};
-use lean_calls::lean::meta::app_builder::{mk_eq, mk_h_eq as mk_heq};
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq, is_def_eq_d};
+use crate::meta_calls::mk_eq;
+use crate::meta_calls::{infer_type, is_def_eq, is_def_eq_d};
+use lean_calls::lean::meta::app_builder::mk_h_eq as mk_heq;
 use lean_calls::lean::meta::sym::sym_m::{
     get_bool_false_expr, get_bool_true_expr, get_false_expr, get_true_expr,
 };

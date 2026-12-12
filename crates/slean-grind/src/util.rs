@@ -369,9 +369,9 @@ pub fn replace_pre_match_cond(
     let mut post =
         |_: &mut lean_types::monad::CoreM<'_>, x: &Expr| -> Res<Step> { Ok(Step::Done(x.clone())) };
     let e2 = core_transform(m.inner_mut(), &e, &mut pre, &mut post)?;
-    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, e2.clone())?;
-    let eq = lean_calls::lean::meta::app_builder::mk_eq(m, e, e2.clone())?;
-    let h = lean_calls::lean::meta::app_builder::mk_expected_prop_hint(refl, eq);
+    let refl = crate::meta_calls::mk_eq_refl(m, e2.clone())?;
+    let eq = crate::meta_calls::mk_eq(m, e, e2.clone())?;
+    let h = crate::meta_calls::mk_expected_prop_hint(refl, eq);
     Ok(SResult::mk(e2, lean_types::Option::some(h), true))
 }
 

@@ -277,7 +277,7 @@ pub fn check_proofs(g: &mut GoalM<'_>) -> Res<()> {
                 }
                 lean_calls::lean::meta::check::meta_check(meta(g), p.clone(), 0)?;
                 if crate::handles::is_tracing_enabled(g, CLS_DEBUG_PROOFS.get()) {
-                    let t = lean_calls::lean::meta::basic::infer_type(meta(g), p.clone())?;
+                    let t = crate::meta_calls::infer_type(meta(g), p.clone())?;
                     trace_goal(g, CLS_DEBUG_PROOFS.get(), |_| Ok(m!("checked: ", t)))?;
                 }
             }

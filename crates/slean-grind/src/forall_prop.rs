@@ -8,11 +8,12 @@
 
 use crate::anchor::{anchor_ref_matches, get_anchor};
 use crate::handles::{Res, grind, meta, report_issue, trace_goal};
+use crate::meta_calls::infer_type;
+use crate::meta_calls::mk_eq_refl;
+use crate::meta_calls::{get_level, is_prop};
 use lean_calls::init::meta::defs::append_index_after;
 use lean_calls::lean::expr::{head_beta, instantiate1};
-use lean_calls::lean::meta::app_builder::{mk_eq_refl, mk_of_eq_false_core, mk_of_eq_true_core};
-use lean_calls::lean::meta::basic::infer_type;
-use lean_calls::lean::meta::infer_type::{get_level, is_prop};
+use lean_calls::lean::meta::app_builder::{mk_of_eq_false_core, mk_of_eq_true_core};
 use lean_calls::lean::meta::tactic::grind::e_match_theorem::{
     mk_e_match_theorem_using_singleton_patterns, mk_e_match_theorem_with_kind_q,
 };
@@ -623,8 +624,7 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
                     Expr::app(c(SP_IMP_FALSE_EQ.get()), d),
                 ));
             }
-        } else if is_prop(mt, d.clone())?
-            && lean_calls::lean::meta::basic::is_def_eq(mt, d.clone(), b.clone())?
+        } else if is_prop(mt, d.clone())? && crate::meta_calls::is_def_eq(mt, d.clone(), b.clone())?
         {
             return Ok(sp_done(
                 c(SP_TRUE.get()),
@@ -646,7 +646,7 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
             Expr::sort(lean_types::lean::level::Level::zero()),
             info.clone(),
         );
-        if lean_calls::lean::meta::basic::is_def_eq(mt, pt, target)? {
+        if crate::meta_calls::is_def_eq(mt, pt, target)? {
             return Ok(sp_done(
                 c(SP_TRUE.get()),
                 Expr::app(c(SP_FORALL_FALSE.get()), p),

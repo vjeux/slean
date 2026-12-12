@@ -266,7 +266,7 @@ pub fn get_proof_for_decl(
     let info = slean_meta::imports::get_const_val(m, decl_name.clone())?;
     let env = slean_core::rt::core_m::CoreOps::env(m.inner_mut());
     if !lean_calls::lean::original_const_kind::was_originally_theorem(env, decl_name.clone())
-        && !lean_calls::lean::meta::infer_type::is_prop(m, info.r#type().clone())?
+        && !crate::meta_calls::is_prop(m, info.r#type().clone())?
     {
         let msg = slean_core::m!(
             "invalid `grind` theorem `",

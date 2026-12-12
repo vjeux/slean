@@ -6,10 +6,10 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::{Res, sym};
+use crate::meta_calls::get_level;
+use crate::meta_calls::{infer_type, is_def_eq, whnf};
 use lean_calls::lean::environment::contains as env_contains;
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq, whnf};
 use lean_calls::lean::meta::dec_level::dec_level_q;
-use lean_calls::lean::meta::infer_type::get_level;
 use lean_calls::lean::meta::sym::sym_m::get_ordering_eq_expr;
 use lean_calls::lean::meta::sym::synth_instance::synth_instance_meta_q;
 use lean_calls::lean::meta::tactic::grind::types::{is_eqv, mk_eq_proof, push_eq};

@@ -7,9 +7,10 @@
 //! lean-calls; entries from export!.
 
 use crate::handles::Res;
+use crate::meta_calls::get_level;
+use crate::meta_calls::{infer_type, is_def_eq};
 use lean_calls::lean::expr::{mvar_id_bang, update_forall_e_bang};
-use lean_calls::lean::meta::basic::{infer_type, is_def_eq, mk_forall_f_vars, mk_lambda_f_vars};
-use lean_calls::lean::meta::infer_type::get_level;
+use lean_calls::lean::meta::basic::{mk_forall_f_vars, mk_lambda_f_vars};
 use lean_calls::lean::meta::tactic::grind::util::mark_as_pre_match_cond;
 use lean_calls::lean::meta::tactic::util::{get_tag, get_type, set_tag};
 use lean_obj::{LArray, Nat};

@@ -141,7 +141,7 @@ pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(step_continue());
     };
     if kv == Nat::small(0) {
-        if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), alpha2)? {
+        if !crate::meta_calls::is_def_eq(meta(m), alpha.clone(), alpha2)? {
             return Ok(step_continue());
         }
         let Some(hp) = mk_semiring_thm(meta(m), POW_ZERO.get().clone(), alpha.clone())?
@@ -154,7 +154,7 @@ pub fn expand_pow01(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
         return Ok(step_done(r, Some(Expr::app(hp, x))));
     }
     if kv == Nat::small(1) {
-        if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), alpha2)? {
+        if !crate::meta_calls::is_def_eq(meta(m), alpha.clone(), alpha2)? {
             return Ok(step_continue());
         }
         let Some(hp) = mk_semiring_thm(meta(m), POW_ONE.get().clone(), alpha)?
@@ -223,10 +223,10 @@ pub fn expand_div(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     if is_not_field_quick(&alpha) {
         return Ok(step_continue());
     }
-    if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), beta)? {
+    if !crate::meta_calls::is_def_eq(meta(m), alpha.clone(), beta)? {
         return Ok(step_continue());
     }
-    if !lean_calls::lean::meta::basic::is_def_eq(meta(m), alpha.clone(), gamma)? {
+    if !crate::meta_calls::is_def_eq(meta(m), alpha.clone(), gamma)? {
         return Ok(step_continue());
     }
     let us = const_levels(&f);
@@ -295,7 +295,7 @@ pub fn norm_inst(
     }
     let ok = meta(m).with_transparency(
         lean_types::init::meta_types::TransparencyMode::Instances,
-        |mm| lean_calls::lean::meta::basic::is_def_eq(mm, inst.clone(), inst_curr.clone()),
+        |mm| crate::meta_calls::is_def_eq(mm, inst.clone(), inst_curr.clone()),
     )?;
     if !ok {
         return Ok(TransformStep::r#continue(LOption::none()));

@@ -8,8 +8,8 @@
 
 use super::linear_m::{get_prime, get_struct, modify_with, run};
 use crate::handles::{Res, meta, report_issue, sym, throw_error};
+use crate::meta_calls::is_def_eq_d;
 use lean_calls::lean::meta::app_builder::mk_eq_trans;
-use lean_calls::lean::meta::basic::is_def_eq_d;
 use lean_calls::lean::meta::sym::sym_m::share_common;
 use lean_calls::lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT;
 use lean_calls::lean::meta::tactic::grind::types::{
