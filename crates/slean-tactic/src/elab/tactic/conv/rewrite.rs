@@ -56,6 +56,13 @@ pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.rewrite",
+        decl = "Lean.Elab.Tactic.Conv.evalRewrite",
+        lean_src = "Lean/Elab/Tactic/Conv/Rewrite.lean:14",
+        range = "14:50-21:52",
+        selection = "14:54-14:65"
+    )]
     pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_rewrite(t, stx)

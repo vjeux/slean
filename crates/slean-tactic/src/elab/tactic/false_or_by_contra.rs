@@ -154,6 +154,13 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.falseOrByContra",
+        decl = "Lean.MVarId.elabFalseOrByContra",
+        lean_src = "Lean/Elab/Tactic/FalseOrByContra.lean:62",
+        range = "62:0-64:52",
+        selection = "62:4-62:23"
+    )]
     pub fn elab_false_or_by_contra(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::elab_false_or_by_contra(t, &stx)

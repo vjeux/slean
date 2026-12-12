@@ -16,6 +16,11 @@ pub fn eval_expose_names(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()>
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.exposeNames",
+        decl = "Lean.Elab.Tactic.evalExposeNames",
+        lean_src = "Lean/Elab/Tactic/ExposeNames.lean:16"
+    )]
     pub fn eval_expose_names(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_expose_names(t, stx)

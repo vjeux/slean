@@ -42,6 +42,13 @@ pub fn eval_congr(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.congr",
+        decl = "Lean.Elab.Tactic.Lean.Elab.Tactic.evalCongr",
+        lean_src = "Lean/Elab/Tactic/Congr.lean:13",
+        range = "13:38-19:31",
+        selection = "13:42-13:51"
+    )]
     pub fn eval_congr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_congr(t, &stx)

@@ -614,16 +614,39 @@ pub mod exports {
         super::doc_comment_markdown(c, doc)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.tactic_extension",
+        decl = "Lean.Elab.Tactic.Doc.elabTacticExtension",
+        lean_src = "Lean/Elab/Tactic/Doc.lean:17",
+        range = "17:43-30:56",
+        selection = "17:47-17:66"
+    )]
     pub fn elab_tactic_extension(c: &mut CommandM<'_>, stx: Syntax) -> MetaResult<()> {
         crate::init_ports();
         super::elab_tactic_extension(c, &stx)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.register_tactic_tag",
+        decl = "Lean.Elab.Tactic.Doc.elabRegisterTacticTag",
+        lean_src = "Lean/Elab/Tactic/Doc.lean:32",
+        range = "32:46-36:61",
+        selection = "32:50-32:71"
+    )]
     pub fn elab_register_tactic_tag(c: &mut CommandM<'_>, stx: Syntax) -> MetaResult<()> {
         crate::init_ports();
         super::elab_register_tactic_tag(c, &stx)
     }
 
+    /// Displays all available tactic tags, with documentation.
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.printTacTags",
+        decl = "Lean.Elab.Tactic.Doc.elabPrintTacTags",
+        lean_src = "Lean/Elab/Tactic/Doc.lean:98",
+        doc,
+        range = "98:37-130:17",
+        selection = "98:41-98:57"
+    )]
     pub fn elab_print_tac_tags(c: &mut CommandM<'_>, stx: &Syntax) -> MetaResult<()> {
         crate::init_ports();
         super::elab_print_tac_tags(c, stx)

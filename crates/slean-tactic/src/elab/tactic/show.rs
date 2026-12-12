@@ -114,6 +114,11 @@ pub fn eval_show(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.show",
+        decl = "Lean.Elab.Tactic.evalShow",
+        lean_src = "Lean/Elab/Tactic/Show.lean:68"
+    )]
     pub fn eval_show(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_show(t, &stx)

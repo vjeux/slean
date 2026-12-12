@@ -499,11 +499,25 @@ pub mod exports {
         super::elab_and_eval_match_kind(t, mk_of_lean(&mk), &a, &b)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.guardCmd",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardCmd",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:146",
+        range = "146:0-158:31",
+        selection = "146:4-146:16"
+    )]
     pub fn eval_guard_cmd(c: &mut lean_types::monad::CommandM<'_>, stx: Syntax) -> MetaResult<()> {
         crate::init_ports();
         super::eval_guard_cmd(c, &stx)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.guardExprCmd",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardExprCmd",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:136",
+        range = "136:0-143:31",
+        selection = "136:4-136:20"
+    )]
     pub fn eval_guard_expr_cmd(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,
@@ -512,31 +526,73 @@ pub mod exports {
         super::eval_guard_expr_cmd(c, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.guardExpr",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardExpr",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:75",
+        range = "75:0-82:31",
+        selection = "75:4-75:17"
+    )]
     pub fn eval_guard_expr(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_expr(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.guardTarget",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardTarget",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:89",
+        range = "89:0-99:31",
+        selection = "89:4-89:19"
+    )]
     pub fn eval_guard_target(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_target(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.guardHyp",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardHyp",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:106",
+        range = "106:0-130:31",
+        selection = "106:4-106:16"
+    )]
     pub fn eval_guard_hyp(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_hyp(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.guardExprConv",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardExprConv",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:86",
+        range = "86:0-86:47",
+        selection = "86:4-86:21"
+    )]
     pub fn eval_guard_expr_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_expr(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.guardTargetConv",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardTargetConv",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:103",
+        range = "103:0-103:51",
+        selection = "103:4-103:23"
+    )]
     pub fn eval_guard_target_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_target(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.guardHypConv",
+        decl = "Lean.Elab.Tactic.GuardExpr.evalGuardHypConv",
+        lean_src = "Lean/Elab/Tactic/Guard.lean:133",
+        range = "133:0-133:45",
+        selection = "133:4-133:20"
+    )]
     pub fn eval_guard_hyp_conv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_guard_hyp(t, &stx)
