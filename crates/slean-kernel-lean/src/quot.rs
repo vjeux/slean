@@ -9,45 +9,25 @@ use crate::level::mk_univ_param;
 use crate::local_ctx::LocalCtx;
 use crate::name::*;
 use crate::obj::{Obj, list_head, list_length, list_of};
-use std::sync::OnceLock;
 
-struct QuotConsts {
-    quot: Obj,
-    quot_lift: Obj,
-    quot_ind: Obj,
-    quot_mk: Obj,
-    tmp_prefix: Obj,
-}
-unsafe impl Send for QuotConsts {}
-unsafe impl Sync for QuotConsts {}
-static QUOT: OnceLock<QuotConsts> = OnceLock::new();
+// `initialize_quot`'s persistent names (C++ builds them at initialization, outside any heartbeat
+// budget; `LeanLazy` builds them on first use under a heartbeat save/restore).
+static QUOT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_name(&["Quot"]));
+static QUOT_LIFT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_name(&["Quot", "lift"]));
+static QUOT_IND: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_name(&["Quot", "ind"]));
+static QUOT_MK: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_name(&["Quot", "mk"]));
+static TMP_PREFIX: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_name(&["_uniq"]));
 
 /// `initialize_quot` (plus `name_generator`'s default prefix `_uniq`).
 pub fn initialize_quot() {
-    QUOT.get_or_init(|| {
-        let p = |parts: &[&str]| {
-            let n = mk_name(parts);
-            n.mark_persistent();
-            n
-        };
-        QuotConsts {
-            quot: p(&["Quot"]),
-            quot_lift: p(&["Quot", "lift"]),
-            quot_ind: p(&["Quot", "ind"]),
-            quot_mk: p(&["Quot", "mk"]),
-            tmp_prefix: p(&["_uniq"]),
-        }
-    });
-}
-
-fn q() -> &'static QuotConsts {
-    initialize_quot();
-    QUOT.get().expect("initialized")
+    for n in [&QUOT, &QUOT_LIFT, &QUOT_IND, &QUOT_MK, &TMP_PREFIX] {
+        n.get();
+    }
 }
 
 /// A default `name_generator` (prefix `_uniq`).
 fn default_ngen() -> NameGenerator {
-    NameGenerator::new(&q().tmp_prefix)
+    NameGenerator::new(TMP_PREFIX.get())
 }
 
 /// `quot_reduce_rec`.
@@ -56,9 +36,9 @@ pub fn quot_reduce_rec(e: &Obj, mut whnf: impl FnMut(&Obj) -> R<Obj>) -> R<Optio
     if !is_const(f) {
         return Ok(None);
     }
-    let (mk_pos, arg_pos) = if name_eq(const_name(f), &q().quot_lift) {
+    let (mk_pos, arg_pos) = if name_eq(const_name(f), QUOT_LIFT.get()) {
         (5, 3)
-    } else if name_eq(const_name(f), &q().quot_ind) {
+    } else if name_eq(const_name(f), QUOT_IND.get()) {
         (4, 3)
     } else {
         return Ok(None);
@@ -70,7 +50,8 @@ pub fn quot_reduce_rec(e: &Obj, mut whnf: impl FnMut(&Obj) -> R<Obj>) -> R<Optio
     }
     let mk = whnf(&args[mk_pos])?;
     let mk_fn = get_app_fn(&mk);
-    if !is_const(mk_fn) || !name_eq(const_name(mk_fn), &q().quot_mk) || get_app_num_args(&mk) != 3 {
+    if !is_const(mk_fn) || !name_eq(const_name(mk_fn), QUOT_MK.get()) || get_app_num_args(&mk) != 3
+    {
         return Ok(None);
     }
     let f = &args[arg_pos];
@@ -143,11 +124,10 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
         return Ok(env.clone());
     }
     check_eq_type(env)?;
-    let c = q();
-    env.check_name_pub(&c.quot)?;
-    env.check_name_pub(&c.quot_mk)?;
-    env.check_name_pub(&c.quot_lift)?;
-    env.check_name_pub(&c.quot_ind)?;
+    env.check_name_pub(QUOT.get())?;
+    env.check_name_pub(QUOT_MK.get())?;
+    env.check_name_pub(QUOT_LIFT.get())?;
+    env.check_name_pub(QUOT_IND.get())?;
     let mut new_env = env.clone();
     let u_name = mk_name(&["u"]);
     let mut lctx = LocalCtx::new();
@@ -161,7 +141,7 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
     {
         let t = lctx.mk_pi(&[alpha.clone(), r.clone()], &sort_u, false);
         let v = mk_quot_val(
-            &c.quot,
+            QUOT.get(),
             &list_of(std::slice::from_ref(&u_name)),
             &t,
             QuotKind::Type,
@@ -169,14 +149,14 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
         new_env.add_core(&ConstantInfo::of_quot_val(&v));
     }
     let mut quot_r = mk_app_n(
-        &mk_const(&c.quot, &list_of(std::slice::from_ref(&u))),
+        &mk_const(QUOT.get(), &list_of(std::slice::from_ref(&u))),
         &[alpha.clone(), r.clone()],
     );
     let mut a = lctx.mk_local_decl(&mut g, &mk_name(&["a"]), &alpha, BinderInfo::Default);
     {
         let t = lctx.mk_pi(&[alpha.clone(), r.clone(), a.clone()], &quot_r, false);
         let v = mk_quot_val(
-            &c.quot_mk,
+            QUOT_MK.get(),
             &list_of(std::slice::from_ref(&u_name)),
             &t,
             QuotKind::Mk,
@@ -189,7 +169,7 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
     r = lctx.mk_local_decl(&mut g, &mk_name(&["r"]), &rt, BinderInfo::Implicit);
     drop(rt);
     quot_r = mk_app_n(
-        &mk_const(&c.quot, &list_of(std::slice::from_ref(&u))),
+        &mk_const(QUOT.get(), &list_of(std::slice::from_ref(&u))),
         &[alpha.clone(), r.clone()],
     );
     a = lctx.mk_local_decl(&mut g, &mk_name(&["a"]), &alpha, BinderInfo::Default);
@@ -222,7 +202,7 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
             &body,
             false,
         );
-        let qv = mk_quot_val(&c.quot_lift, &names_uv, &t, QuotKind::Lift);
+        let qv = mk_quot_val(QUOT_LIFT.get(), &names_uv, &t, QuotKind::Lift);
         new_env.add_core(&ConstantInfo::of_quot_val(&qv));
     }
     beta = lctx.mk_local_decl(
@@ -232,7 +212,7 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
         BinderInfo::Implicit,
     );
     let quot_mk_a = mk_app_n(
-        &mk_const(&c.quot_mk, &list_of(std::slice::from_ref(&u))),
+        &mk_const(QUOT_MK.get(), &list_of(std::slice::from_ref(&u))),
         &[alpha.clone(), r.clone(), a.clone()],
     );
     let all_quot = lctx.mk_pi(std::slice::from_ref(&a), &mk_app(&beta, &quot_mk_a), false);
@@ -243,7 +223,7 @@ pub fn add_quot(env: &Environment) -> R<Environment> {
         let body = mk_pi(&mk_name(&["mk"]), &all_quot, &inner, BinderInfo::Default);
         let t = lctx.mk_pi(&[alpha.clone(), r.clone(), beta.clone()], &body, false);
         let v = mk_quot_val(
-            &c.quot_ind,
+            QUOT_IND.get(),
             &list_of(std::slice::from_ref(&u_name)),
             &t,
             QuotKind::Ind,

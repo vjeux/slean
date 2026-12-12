@@ -3,36 +3,33 @@
 //! `Name.anonymous` is `box(0)`; `Name.str p s` has tag 1 and `Name.num p n` tag 2, both with
 //! a cached hash.
 
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, mk_string, string_to_str};
-use slean_rt::lean::*;
 
-unsafe extern "C-unwind" {
-    fn lean_name_mk_string(p: *mut lean_object, s: *mut lean_object) -> *mut lean_object;
-    fn lean_name_mk_numeral(p: *mut lean_object, n: *mut lean_object) -> *mut lean_object;
+lean_obj::import! {
+    fn lean_name_mk_string(p: Obj, s: Obj) -> Obj = "lean_name_mk_string";
+    fn lean_name_mk_numeral(p: Obj, n: Obj) -> Obj = "lean_name_mk_numeral";
 }
 
 /// `name(prefix, s)` (C++ `name(name const &, char const *)`).
 pub fn name_mk_str(prefix: &Obj, s: &str) -> Obj {
     let s = mk_string(s);
-    unsafe { Obj::from_owned(lean_name_mk_string(prefix.to_obj_arg(), s.into_raw())) }
+    lean_name_mk_string(prefix.clone(), s)
 }
 
 /// `name(prefix, string_ref)`.
 pub fn name_mk_string_obj(prefix: &Obj, s: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_name_mk_string(prefix.to_obj_arg(), s.to_obj_arg())) }
+    lean_name_mk_string(prefix.clone(), s.clone())
 }
 
 /// `name(prefix, unsigned k)`.
 pub fn name_mk_num(prefix: &Obj, k: u32) -> Obj {
-    unsafe {
-        let n = lean_usize_to_nat(k as usize);
-        Obj::from_owned(lean_name_mk_numeral(prefix.to_obj_arg(), n))
-    }
+    lean_name_mk_numeral(prefix.clone(), crate::nat::Nat::from_u64(u64::from(k)))
 }
 
 /// `name(prefix, nat const & k)`.
 pub fn name_mk_num_obj(prefix: &Obj, k: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_name_mk_numeral(prefix.to_obj_arg(), k.to_obj_arg())) }
+    lean_name_mk_numeral(prefix.clone(), k.clone())
 }
 
 /// `name{"A", "B", ...}`.
@@ -47,7 +44,8 @@ pub fn mk_name(parts: &[&str]) -> Obj {
 /// `operator==` on names (`lean_name_eq`).
 #[inline]
 pub fn name_eq(a: &Obj, b: &Obj) -> bool {
-    unsafe { lean_name_eq(a.raw(), b.raw()) != 0 }
+    use lean_obj::Value as _;
+    lean_types::init::prelude::Name::cast_ref(a) == lean_types::init::prelude::Name::cast_ref(b)
 }
 
 /// `is_anonymous`.
@@ -59,13 +57,13 @@ pub fn name_is_anonymous(n: &Obj) -> bool {
 /// `is_string`.
 #[inline]
 pub fn name_is_string(n: &Obj) -> bool {
-    !n.is_scalar() && n.tag() == 1
+    !n.is_scalar() && n.obj_tag() == 1
 }
 
 /// `is_numeral`.
 #[inline]
 pub fn name_is_numeral(n: &Obj) -> bool {
-    !n.is_scalar() && n.tag() == 2
+    !n.is_scalar() && n.obj_tag() == 2
 }
 
 /// `get_prefix`.
@@ -89,7 +87,8 @@ pub fn name_numeral(n: &Obj) -> &Obj {
 /// `hash`.
 #[inline]
 pub fn name_hash(n: &Obj) -> u64 {
-    unsafe { lean_name_hash(n.raw()) }
+    // `lean_name_hash`: the stored hash of a `str`/`num`, 1723 for `anonymous`.
+    n.ctor().map_or(1723, |c| c.u64(0))
 }
 
 /// The C++ `operator<<` rendering of a name (`display_name`).
@@ -147,9 +146,9 @@ impl NameGenerator {
     }
 }
 
-unsafe extern "C-unwind" {
-    fn lean_name_append_after(n: *mut lean_object, s: *mut lean_object) -> *mut lean_object;
-    fn lean_name_append_index_after(n: *mut lean_object, i: *mut lean_object) -> *mut lean_object;
+lean_obj::import! {
+    fn lean_name_append_after(n: Obj, s: Obj) -> Obj = "lean_name_append_after";
+    fn lean_name_append_index_after(n: Obj, i: Obj) -> Obj = "lean_name_append_index_after";
 }
 
 /// `is_atomic`.
@@ -180,17 +179,12 @@ pub fn name_concat(n1: &Obj, n2: &Obj) -> Obj {
 /// `append_after(char const *)`.
 pub fn name_append_after_str(n: &Obj, s: &str) -> Obj {
     let s = mk_string(s);
-    unsafe { Obj::from_owned(lean_name_append_after(n.to_obj_arg(), s.into_raw())) }
+    lean_name_append_after(n.clone(), s)
 }
 
 /// `append_after(unsigned)`.
 pub fn name_append_after_idx(n: &Obj, i: u32) -> Obj {
-    unsafe {
-        Obj::from_owned(lean_name_append_index_after(
-            n.to_obj_arg(),
-            lean_usize_to_nat(i as usize),
-        ))
-    }
+    lean_name_append_index_after(n.clone(), crate::nat::Nat::from_u64(u64::from(i)))
 }
 
 /// `replace_prefix`.
@@ -234,7 +228,7 @@ pub fn name_is_prefix_of(n1: &Obj, n2: &Obj) -> bool {
         return false;
     }
     for (i1, i2) in l1.iter().zip(l2.iter()) {
-        if i1.tag() != i2.tag() {
+        if i1.obj_tag() != i2.obj_tag() {
             return false;
         }
         if name_is_string(i1) {

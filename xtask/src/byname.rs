@@ -154,24 +154,14 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "the builtin registry's fallback: the init function or global of a registered declaration (from its registry entry)",
     ),
     (
-        "crates/slean-kernel-lean/src/ffi.rs",
+        "crates/slean-kernel-lean/tests/libstdcxx_rehash_policy.rs",
         "dlsym",
-        "the kernel's FFI shims: the C symbol its caller passes",
-    ),
-    (
-        "crates/slean-kernel-lean/src/cpp_map.rs",
-        "dlsym",
-        "libstdc++'s map/hash symbols (C++ runtime, not Lean)",
+        "libstdc++'s rehash-policy symbols (C++ runtime, not Lean), compared with the kernel's port",
     ),
     (
         "crates/lean-obj/tests/dynsym.rs",
         "dlsym_addr",
         "lean-obj's dynsym test: symbols of its own test binary",
-    ),
-    (
-        "crates/slean-leanobj/src/crosscheck.rs",
-        "dlsym",
-        "the crosscheck harness: the symbol of the function compared",
     ),
 ];
 

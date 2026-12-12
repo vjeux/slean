@@ -17,42 +17,27 @@ use crate::instantiate::instantiate1;
 use crate::level::{lparams_to_levels, mk_level_zero};
 use crate::local_ctx::LocalCtx;
 use crate::name::{NameGenerator, mk_name, name_eq, name_mk_str, name_to_string};
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_iter, list_length, list_of};
 use slean_leanobj::obj::Expr;
-use std::sync::OnceLock;
 
-struct CasesOnGlobals {
-    /// `g_constructions_fresh`: the prefix of the constructions' name generator.
-    cnstr_fresh: Obj,
-    /// `get_punit_name()`, `get_punit_unit_name()`.
-    punit: Obj,
-    punit_unit: Obj,
-}
-
-// SAFETY: persistent objects, never written after initialization.
-unsafe impl Send for CasesOnGlobals {}
-unsafe impl Sync for CasesOnGlobals {}
-
-static G: OnceLock<CasesOnGlobals> = OnceLock::new();
+// The persistent names `initialize_constructions_util` and `initialize_constants` create (C++ builds
+// them at initialization, outside any heartbeat budget; `LeanLazy` builds them on first use under a
+// heartbeat save/restore).
+/// `g_constructions_fresh`: the prefix of the constructions' name generator.
+static CNSTR_FRESH: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| mk_name(&["_cnstr_fresh"]));
+/// `get_punit_name()`.
+static PUNIT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_name(&["PUnit"]));
+/// `get_punit_unit_name()`.
+static PUNIT_UNIT: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| mk_name(&["PUnit", "unit"]));
 
 /// The persistent names `initialize_constructions_util` and `initialize_constants` create.
 pub fn initialize_cases_on() {
-    G.get_or_init(|| {
-        let pn = |parts: &[&str]| {
-            let n = mk_name(parts);
-            n.mark_persistent();
-            n
-        };
-        CasesOnGlobals {
-            cnstr_fresh: pn(&["_cnstr_fresh"]),
-            punit: pn(&["PUnit"]),
-            punit_unit: pn(&["PUnit", "unit"]),
-        }
-    });
-}
-
-fn g() -> &'static CasesOnGlobals {
-    G.get().expect("slean-kernel-lean: initialize() not called")
+    CNSTR_FRESH.get();
+    PUNIT.get();
+    PUNIT_UNIT.get();
 }
 
 fn is_pi(e: &Obj) -> bool {
@@ -61,12 +46,12 @@ fn is_pi(e: &Obj) -> bool {
 
 /// `mk_unit(l)`: `PUnit.{l}`.
 fn mk_unit(l: &Obj) -> Obj {
-    mk_const(&g().punit, &list_of(&[l.clone()]))
+    mk_const(PUNIT.get(), &list_of(&[l.clone()]))
 }
 
 /// `mk_unit_mk(l)`: `PUnit.unit.{l}`.
 fn mk_unit_mk(l: &Obj) -> Obj {
-    mk_const(&g().punit_unit, &list_of(&[l.clone()]))
+    mk_const(PUNIT_UNIT.get(), &list_of(&[l.clone()]))
 }
 
 /// `mk_pi_unit(C, unit)`: given `C := As -> Type`, `As -> unit` (default binder infos).
@@ -108,15 +93,13 @@ fn is_type_former_arg(c_ids: &[Obj], arg: &Obj) -> bool {
 /// `use_unsafe(env, e)` (`kernel/declaration.cpp`): `e` mentions an unsafe constant.
 fn use_unsafe(env: &Environment, e: &Obj) -> bool {
     let mut found = false;
-    // SAFETY: `Obj` and `Expr` are both a single `lean_object` pointer.
-    let e: &Expr = unsafe { &*(e as *const Obj).cast::<Expr>() };
+    let e: &Expr = lean_obj::Value::cast_ref(e);
     // `for_each(e, f)` is `for_each_fn<true>`: partial applications are visited as nodes.
     slean_leanobj::for_each::ForEach::<_, true>::new(|e: &Expr| {
         if found {
             return false;
         }
-        // SAFETY: as above.
-        let e: &Obj = unsafe { &*(e as *const Expr).cast::<Obj>() };
+        let e: &Obj = e.obj();
         if expr_kind(e) == ExprKind::Const
             && let Some(info) = env.find(const_name(e))
             && info.is_unsafe()
@@ -171,7 +154,7 @@ pub fn mk_cases_on(env: &Environment, n: &Obj) -> R<Obj> {
     let mut lctx = LocalCtx::new();
     // C++ copies the value (`inductive_val ind_val = ...`) and keeps it to the end.
     let ind_val = ind_info.to_inductive_val().obj().clone();
-    let mut ngen = NameGenerator::new(&g().cnstr_fresh);
+    let mut ngen = NameGenerator::new(CNSTR_FRESH.get());
     // `mk_rec_name(n)`: `n + name("rec")`.
     let rec_name = crate::inductive::mk_rec_name(n);
     let rec_info = env.get(&rec_name)?;

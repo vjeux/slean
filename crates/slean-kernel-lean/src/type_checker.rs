@@ -19,6 +19,7 @@ use crate::level::*;
 use crate::local_ctx::LocalCtx;
 use crate::name::*;
 use crate::nat::Nat;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_length, list_tail};
 use crate::quot::quot_reduce_rec;
 use std::sync::OnceLock;
@@ -103,7 +104,7 @@ impl State {
     pub fn new(env: &Environment) -> State {
         State {
             env: env.clone(),
-            ngen: NameGenerator::new(&g().kernel_fresh),
+            ngen: NameGenerator::new(KERNEL_FRESH.get()),
             infer_type: [CppMap::default(), CppMap::default()],
             whnf_core: CppMap::default(),
             whnf: CppMap::default(),
@@ -117,7 +118,7 @@ impl State {
     /// `m_env.find(n)`, answered from this check's earlier lookup of the same name object when
     /// there is one: the same answer, the same heartbeats, the same record for a speculation.
     pub fn find_const(&self, n: &Obj) -> Option<ConstantInfo> {
-        let key = n.raw() as usize;
+        let key = n.addr();
         if let Some(l) = self.consts.borrow().get(&key) {
             slean_leanobj::abi::add_heartbeats(l.allocs);
             if crate::spec::recording() {
@@ -146,89 +147,84 @@ impl State {
     }
 }
 
-/// The persistent constants `initialize_type_checker` creates.
-pub struct Globals {
-    pub kernel_fresh: Obj,
-    pub bool_true: Obj,
-    pub eager_reduce: Obj,
-    pub dont_care: Obj,
-    pub nat_zero: Obj,
-    pub nat_succ: Obj,
-    pub nat_add: Obj,
-    pub nat_sub: Obj,
-    pub nat_mul: Obj,
-    pub nat_pow: Obj,
-    pub nat_gcd: Obj,
-    pub nat_div: Obj,
-    pub nat_mod: Obj,
-    pub nat_beq: Obj,
-    pub nat_ble: Obj,
-    pub nat_land: Obj,
-    pub nat_lor: Obj,
-    pub nat_xor: Obj,
-    pub nat_shift_left: Obj,
-    pub nat_shift_right: Obj,
-    pub string_mk: Obj,
-    pub bool_true_e: Obj,
-    pub bool_false_e: Obj,
-    pub nat_max_size: usize,
+// The persistent constants `initialize_type_checker` creates (C++ builds them at initialization,
+// outside any heartbeat budget; `LeanLazy` builds them on first use under a heartbeat
+// save/restore, and marks them persistent).
+macro_rules! persistent_consts {
+    ($($id:ident = [$($part:literal),*];)*) => {$(
+        pub static $id: lean_obj::LeanLazy<Obj> =
+            lean_obj::LeanLazy::new(|| mk_const(&mk_name(&[$($part),*]), &Obj::nil()));
+    )*};
 }
 
-// SAFETY: the globals are persistent objects (never freed, reference counts not updated).
-unsafe impl Send for Globals {}
-unsafe impl Sync for Globals {}
-
-static GLOBALS: OnceLock<Globals> = OnceLock::new();
+pub static KERNEL_FRESH: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| mk_name(&["_kernel_fresh"]));
+pub static BOOL_TRUE: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| mk_name(&["Bool", "true"]));
+pub static EAGER_REDUCE: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| mk_name(&["eagerReduce"]));
+persistent_consts! {
+    DONT_CARE = ["dontcare"];
+    NAT_ZERO = ["Nat", "zero"];
+    NAT_SUCC = ["Nat", "succ"];
+    NAT_ADD = ["Nat", "add"];
+    NAT_SUB = ["Nat", "sub"];
+    NAT_MUL = ["Nat", "mul"];
+    NAT_POW = ["Nat", "pow"];
+    NAT_GCD = ["Nat", "gcd"];
+    NAT_DIV = ["Nat", "div"];
+    NAT_MOD = ["Nat", "mod"];
+    NAT_BEQ = ["Nat", "beq"];
+    NAT_BLE = ["Nat", "ble"];
+    NAT_LAND = ["Nat", "land"];
+    NAT_LOR = ["Nat", "lor"];
+    NAT_XOR = ["Nat", "xor"];
+    NAT_SHIFT_LEFT = ["Nat", "shiftLeft"];
+    NAT_SHIFT_RIGHT = ["Nat", "shiftRight"];
+    STRING_MK = ["String", "ofList"];
+    BOOL_FALSE_E = ["Bool", "false"];
+    BOOL_TRUE_E = ["Bool", "true"];
+}
 
 const LEAN_NAT_MAX_SIZE_DEFAULT: usize = 128 * 1024 * 1024;
+
+/// `LEAN_NAT_MAX_SIZE`, read once.
+pub fn nat_max_size() -> usize {
+    static N: OnceLock<usize> = OnceLock::new();
+    *N.get_or_init(|| read_nat_size_env("LEAN_NAT_MAX_SIZE", LEAN_NAT_MAX_SIZE_DEFAULT))
+}
 
 /// `initialize_type_checker`: must run at initialization, before any heartbeat is measured,
 /// as the C++ one does (its allocations happen once, not per call).
 pub fn initialize_type_checker() {
-    GLOBALS.get_or_init(|| {
-        let persistent_const = |parts: &[&str]| {
-            let e = mk_const(&mk_name(parts), &Obj::nil());
-            e.mark_persistent();
-            e
-        };
-        let kernel_fresh = mk_name(&["_kernel_fresh"]);
-        kernel_fresh.mark_persistent();
-        let bool_true = mk_name(&["Bool", "true"]);
-        bool_true.mark_persistent();
-        let eager_reduce = mk_name(&["eagerReduce"]);
-        Globals {
-            nat_max_size: read_nat_size_env("LEAN_NAT_MAX_SIZE", LEAN_NAT_MAX_SIZE_DEFAULT),
-            kernel_fresh,
-            bool_true,
-            eager_reduce,
-            dont_care: persistent_const(&["dontcare"]),
-            nat_zero: persistent_const(&["Nat", "zero"]),
-            nat_succ: persistent_const(&["Nat", "succ"]),
-            nat_add: persistent_const(&["Nat", "add"]),
-            nat_sub: persistent_const(&["Nat", "sub"]),
-            nat_mul: persistent_const(&["Nat", "mul"]),
-            nat_pow: persistent_const(&["Nat", "pow"]),
-            nat_gcd: persistent_const(&["Nat", "gcd"]),
-            nat_div: persistent_const(&["Nat", "div"]),
-            nat_mod: persistent_const(&["Nat", "mod"]),
-            nat_beq: persistent_const(&["Nat", "beq"]),
-            nat_ble: persistent_const(&["Nat", "ble"]),
-            nat_land: persistent_const(&["Nat", "land"]),
-            nat_lor: persistent_const(&["Nat", "lor"]),
-            nat_xor: persistent_const(&["Nat", "xor"]),
-            nat_shift_left: persistent_const(&["Nat", "shiftLeft"]),
-            nat_shift_right: persistent_const(&["Nat", "shiftRight"]),
-            string_mk: persistent_const(&["String", "ofList"]),
-            bool_false_e: persistent_const(&["Bool", "false"]),
-            bool_true_e: persistent_const(&["Bool", "true"]),
-        }
-    });
-}
-
-/// The globals (initialized on first use if `initialize_type_checker` was not called).
-pub fn g() -> &'static Globals {
-    initialize_type_checker();
-    GLOBALS.get().expect("initialized")
+    for c in [
+        &KERNEL_FRESH,
+        &BOOL_TRUE,
+        &EAGER_REDUCE,
+        &DONT_CARE,
+        &NAT_ZERO,
+        &NAT_SUCC,
+        &NAT_ADD,
+        &NAT_SUB,
+        &NAT_MUL,
+        &NAT_POW,
+        &NAT_GCD,
+        &NAT_DIV,
+        &NAT_MOD,
+        &NAT_BEQ,
+        &NAT_BLE,
+        &NAT_LAND,
+        &NAT_LOR,
+        &NAT_XOR,
+        &NAT_SHIFT_LEFT,
+        &NAT_SHIFT_RIGHT,
+        &STRING_MK,
+        &BOOL_FALSE_E,
+        &BOOL_TRUE_E,
+    ] {
+        c.get();
+    }
+    nat_max_size();
 }
 
 fn read_nat_size_env(var: &str, default: usize) -> usize {
@@ -265,8 +261,9 @@ pub struct TypeChecker<'d> {
     pub lctx: LocalCtx,
     definition_safety: DefinitionSafety,
     eager_reduce: bool,
-    /// C++ `names const * m_lparams`: a pointer, not a reference count.
-    lparams: Option<*const Obj>,
+    /// C++ `names const * m_lparams` (a reference here: the names list is never tested for
+    /// sharing).
+    lparams: Option<Obj>,
 }
 
 /// `to_proj_idx`: the projection index, if it fits in 32 bits.
@@ -279,7 +276,7 @@ fn to_proj_idx(idx: &Obj) -> Option<u32> {
 }
 
 fn is_eager_reduce_app(e: &Obj) -> bool {
-    is_const_named(get_app_fn(e), &g().eager_reduce) && get_app_num_args(e) == 2
+    is_const_named(get_app_fn(e), EAGER_REDUCE.get()) && get_app_num_args(e) == 2
 }
 
 fn nat_size_in_bytes(n: &Obj) -> usize {
@@ -287,7 +284,7 @@ fn nat_size_in_bytes(n: &Obj) -> usize {
 }
 
 fn check_nat_size(env: &Environment, num_bytes: usize) -> R<()> {
-    if num_bytes > g().nat_max_size {
+    if num_bytes > nat_max_size() {
         return Err(other(
             env,
             "the kernel refused a `Nat` numeral because its size exceeds the maximum; increase the LEAN_NAT_MAX_SIZE environment variable to allow it",
@@ -317,19 +314,19 @@ fn is_let_fvar(lctx: &LocalCtx, e: &Obj) -> bool {
 }
 
 fn is_nat_lit_ext(e: &Obj) -> bool {
-    is_equal(e, &g().nat_zero) || is_nat_lit(e)
+    is_equal(e, NAT_ZERO.get()) || is_nat_lit(e)
 }
 
 /// `get_nat_val`: an owned Nat object.
 fn get_nat_val(e: &Obj) -> Obj {
-    if is_equal(e, &g().nat_zero) {
+    if is_equal(e, NAT_ZERO.get()) {
         return Nat::from_u64(0);
     }
     lit_value_nat(lit_value(e)).clone()
 }
 
 fn is_nat_zero(t: &Obj) -> bool {
-    is_equal(t, &g().nat_zero) || (is_nat_lit(t) && literal_is_zero(lit_value(t)))
+    is_equal(t, NAT_ZERO.get()) || (is_nat_lit(t) && literal_is_zero(lit_value(t)))
 }
 
 fn is_nat_succ(t: &Obj) -> Option<Obj> {
@@ -340,7 +337,7 @@ fn is_nat_succ(t: &Obj) -> Option<Obj> {
             return Some(mk_lit(&mk_literal_nat(Nat::sub(&val, &one))));
         }
     }
-    if is_equal(get_app_fn(t), &g().nat_succ) && get_app_num_args(t) == 1 {
+    if is_equal(get_app_fn(t), NAT_SUCC.get()) && get_app_num_args(t) == 1 {
         return Some(app_arg(t).clone());
     }
     None
@@ -422,9 +419,7 @@ impl<'d> TypeChecker<'d> {
     }
 
     fn check_level(&self, l: &Obj) -> R<()> {
-        if let Some(ps) = self.lparams {
-            // SAFETY: `m_lparams` points to a list that outlives the `check` call.
-            let ps = unsafe { &*ps };
+        if let Some(ps) = &self.lparams {
             if let Some(n2) = get_undef_param(l, ps) {
                 return Err(other(
                     self.env(),
@@ -743,7 +738,7 @@ impl<'d> TypeChecker<'d> {
 
     /// `check(e, lps)`.
     pub fn check(&mut self, e: &Obj, lps: &Obj) -> R<Obj> {
-        let saved = self.lparams.replace(lps as *const Obj);
+        let saved = self.lparams.replace(lps.clone());
         let r = self.infer_type_core(e, false);
         self.lparams = saved;
         r
@@ -1006,7 +1001,7 @@ impl<'d> TypeChecker<'d> {
         let exp = get_nat_val(&arg2);
         let k = get_count_arg(self.env(), &exp, "Nat.pow")?;
         let one = Nat::from_u64(1);
-        if Nat::gt(&base, &one) && k != 0 && nat_size_in_bytes(&base) > g().nat_max_size / k {
+        if Nat::gt(&base, &one) && k != 0 && nat_size_in_bytes(&base) > nat_max_size() / k {
             return Err(other(
                 self.env(),
                 "the kernel refused to evaluate `Nat.pow` because the result would exceed the maximum numeral size; increase the LEAN_NAT_MAX_SIZE environment variable to allow it",
@@ -1046,7 +1041,7 @@ impl<'d> TypeChecker<'d> {
         let nargs = get_app_num_args(e);
         if nargs == 1 {
             let f = app_fn(e);
-            if is_equal(f, &g().nat_succ) {
+            if is_equal(f, NAT_SUCC.get()) {
                 let arg = self.whnf(app_arg(e))?;
                 if !is_nat_lit_ext(&arg) {
                     return Ok(None);
@@ -1063,47 +1058,46 @@ impl<'d> TypeChecker<'d> {
             if !is_const(f) {
                 return Ok(None);
             }
-            let gl = g();
-            if is_equal(f, &gl.nat_add) {
+            if is_equal(f, &NAT_ADD.get()) {
                 return self.reduce_bin_nat_op(Nat::add, e, true);
             }
-            if is_equal(f, &gl.nat_sub) {
+            if is_equal(f, &NAT_SUB.get()) {
                 return self.reduce_bin_nat_op(Nat::sub, e, true);
             }
-            if is_equal(f, &gl.nat_mul) {
+            if is_equal(f, &NAT_MUL.get()) {
                 return self.reduce_bin_nat_op(Nat::mul, e, true);
             }
-            if is_equal(f, &gl.nat_pow) {
+            if is_equal(f, &NAT_POW.get()) {
                 return self.reduce_pow(e);
             }
-            if is_equal(f, &gl.nat_gcd) {
+            if is_equal(f, &NAT_GCD.get()) {
                 return self.reduce_bin_nat_op(Nat::gcd, e, false);
             }
-            if is_equal(f, &gl.nat_mod) {
+            if is_equal(f, &NAT_MOD.get()) {
                 return self.reduce_bin_nat_op(Nat::modulo, e, false);
             }
-            if is_equal(f, &gl.nat_div) {
+            if is_equal(f, &NAT_DIV.get()) {
                 return self.reduce_bin_nat_op(Nat::div, e, false);
             }
-            if is_equal(f, &gl.nat_beq) {
+            if is_equal(f, &NAT_BEQ.get()) {
                 return self.reduce_bin_nat_pred(Nat::eq, e);
             }
-            if is_equal(f, &gl.nat_ble) {
+            if is_equal(f, &NAT_BLE.get()) {
                 return self.reduce_bin_nat_pred(Nat::le, e);
             }
-            if is_equal(f, &gl.nat_land) {
+            if is_equal(f, &NAT_LAND.get()) {
                 return self.reduce_bin_nat_op(Nat::land, e, false);
             }
-            if is_equal(f, &gl.nat_lor) {
+            if is_equal(f, &NAT_LOR.get()) {
                 return self.reduce_bin_nat_op(Nat::lor, e, false);
             }
-            if is_equal(f, &gl.nat_xor) {
+            if is_equal(f, &NAT_XOR.get()) {
                 return self.reduce_bin_nat_op(Nat::lxor, e, false);
             }
-            if is_equal(f, &gl.nat_shift_left) {
+            if is_equal(f, &NAT_SHIFT_LEFT.get()) {
                 return self.reduce_shift_left(e);
             }
-            if is_equal(f, &gl.nat_shift_right) {
+            if is_equal(f, &NAT_SHIFT_RIGHT.get()) {
                 return self.reduce_bin_nat_op(Nat::shiftr, e, false);
             }
         }
@@ -1171,7 +1165,7 @@ impl<'d> TypeChecker<'d> {
                     );
                     subst.push(fv);
                 } else {
-                    subst.push(g().dont_care.clone());
+                    subst.push(DONT_CARE.get().clone());
                 }
                 drop(var_s_type);
                 t = binding_body(&t).clone();
@@ -1523,7 +1517,7 @@ impl<'d> TypeChecker<'d> {
     }
 
     fn try_string_lit_expansion_core(&mut self, t: &Obj, s: &Obj) -> R<LBool> {
-        if is_string_lit(t) && is_app(s) && is_equal(app_fn(s), &g().string_mk) {
+        if is_string_lit(t) && is_app(s) && is_equal(app_fn(s), STRING_MK.get()) {
             let k = string_lit_to_constructor(t);
             let w = self.whnf(&k)?;
             drop(k);
@@ -1572,9 +1566,9 @@ impl<'d> TypeChecker<'d> {
         if r != LBool::Undef {
             return Ok(r == LBool::True);
         }
-        if (!has_fvar(t) || self.eager_reduce) && is_const_named(s, &g().bool_true) {
+        if (!has_fvar(t) || self.eager_reduce) && is_const_named(s, BOOL_TRUE.get()) {
             let w = self.whnf(t)?;
-            if is_const_named(&w, &g().bool_true) {
+            if is_const_named(&w, BOOL_TRUE.get()) {
                 return Ok(true);
             }
         }
@@ -1657,10 +1651,10 @@ impl<'d> TypeChecker<'d> {
 
 /// `mk_bool_true` (`library/util.cpp`): a copy of the persistent `Bool.true` constant.
 fn mk_bool_true() -> Obj {
-    g().bool_true_e.clone()
+    BOOL_TRUE_E.get().clone()
 }
 
 /// `mk_bool_false`.
 fn mk_bool_false() -> Obj {
-    g().bool_false_e.clone()
+    BOOL_FALSE_E.get().clone()
 }

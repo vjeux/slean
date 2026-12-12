@@ -13,8 +13,8 @@
 //! a synchronous task ran between two checks that share a token.
 
 use crate::exception::{KernelError, R};
-use slean_rt::lean::*;
-use std::cell::Cell;
+use crate::obj::{Obj, ObjExt as _};
+use std::cell::{Cell, RefCell};
 use std::sync::OnceLock;
 
 thread_local! {
@@ -22,10 +22,10 @@ thread_local! {
     static MAX_HEARTBEAT: Cell<usize> = const { Cell::new(0) };
     static REC_DEPTH: Cell<usize> = const { Cell::new(0) };
     static MAX_REC_DEPTH: Cell<usize> = const { Cell::new(0) };
-    static CANCEL_TK: Cell<*mut lean_object> = const { Cell::new(std::ptr::null_mut()) };
+    static CANCEL_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
     /// The cancellation token of the last checking entry on this thread (one reference held),
     /// without lean-patches/0060.
-    static LAST_TK: Cell<*mut lean_object> = const { Cell::new(std::ptr::null_mut()) };
+    static LAST_TK: RefCell<Option<Obj>> = const { RefCell::new(None) };
     static STACK_THRESHOLD: Cell<usize> = const { Cell::new(0) };
 }
 
@@ -45,13 +45,7 @@ pub extern "C" fn slean_kernel_reset_heartbeat() {
 /// marker `slean_kernel_reset_heartbeat_hook`).
 fn runtime_resets() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
-    *ON.get_or_init(|| unsafe {
-        !libc::dlsym(
-            libc::RTLD_DEFAULT,
-            c"slean_kernel_reset_heartbeat_hook".as_ptr(),
-        )
-        .is_null()
-    })
+    *ON.get_or_init(|| lean_obj::dynsym::dlsym_addr(c"slean_kernel_reset_heartbeat_hook") != 0)
 }
 
 /// `reset_heartbeat`.
@@ -59,10 +53,17 @@ pub fn reset_heartbeat() {
     HEARTBEAT.with(|h| h.set(0));
 }
 
+/// A token's identity: its address (0 for none).
+fn token_addr(tk: Option<&Obj>) -> usize {
+    tk.map_or(0, Obj::addr)
+}
+
 /// The heartbeat count a checking entry point with `cancel_tk` starts from (see the module
 /// documentation), without entering it.
-pub fn entry_heartbeat(cancel_tk: *mut lean_object) -> usize {
-    if runtime_resets() || LAST_TK.with(|l| l.get()) == cancel_tk {
+pub fn entry_heartbeat(cancel_tk: Option<&Obj>) -> usize {
+    if runtime_resets()
+        || LAST_TK.with(|l| token_addr(l.borrow().as_ref())) == token_addr(cancel_tk)
+    {
         HEARTBEAT.with(|h| h.get())
     } else {
         0
@@ -83,23 +84,20 @@ fn check_heartbeat() -> R<()> {
     Ok(())
 }
 
-fn cancel_tk_is_set(tk: *mut lean_object) -> bool {
-    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`: read the flag directly.
-    unsafe {
-        let set_ref = lean_ctor_get(tk, 1);
-        lean_unbox((*lean_to_ref(set_ref)).m_value) != 0
-    }
+fn cancel_tk_is_set(tk: &Obj) -> bool {
+    // `IO.CancelToken` is `{ promise, setRef : IO.Ref Bool }`.
+    lean_obj::monad::LeanRef::<Obj>::new(tk.field(1).clone())
+        .is_some_and(|r| r.get().unbox() != Some(0))
 }
 
-/// Whether the cancellation token `tk` (an `IO.CancelToken` object, or null for none) is set.
-pub fn token_is_set(tk: *mut lean_object) -> bool {
-    !tk.is_null() && cancel_tk_is_set(tk)
+/// Whether the cancellation token `tk` (an `IO.CancelToken` object, or none) is set.
+pub fn token_is_set(tk: Option<&Obj>) -> bool {
+    tk.is_some_and(cancel_tk_is_set)
 }
 
 /// `check_interrupted`.
 fn check_interrupted() -> R<()> {
-    let tk = CANCEL_TK.with(|c| c.get());
-    if !tk.is_null() && cancel_tk_is_set(tk) {
+    if cancel_requested() {
         return Err(Box::new(KernelError::Interrupted));
     }
     Ok(())
@@ -179,8 +177,7 @@ pub fn set_ticks(n: usize) {
 
 /// Whether the cancellation token of the current entry point's scope is set.
 pub fn cancel_requested() -> bool {
-    let tk = CANCEL_TK.with(|c| c.get());
-    !tk.is_null() && cancel_tk_is_set(tk)
+    CANCEL_TK.with(|c| c.borrow().as_ref().is_some_and(cancel_tk_is_set))
 }
 
 /// `check_system(component, do_check_interrupted)`. The memory limit (`-M`) is not
@@ -229,24 +226,18 @@ pub struct Scopes {
     max_heartbeat: usize,
     max_rec_depth: usize,
     rec_depth: usize,
-    cancel_tk: *mut lean_object,
+    cancel_tk: Option<Obj>,
 }
 
 impl Scopes {
-    /// Sets the limits; `cancel_tk` is borrowed for the scope's duration (null for none).
-    pub fn new(max_heartbeat: usize, max_rec_depth: usize, cancel_tk: *mut lean_object) -> Scopes {
+    /// Sets the limits and the cancellation token for the scope's duration.
+    pub fn new(max_heartbeat: usize, max_rec_depth: usize, cancel_tk: Option<&Obj>) -> Scopes {
         if !runtime_resets() {
             LAST_TK.with(|last| {
-                if last.get() != cancel_tk {
+                if token_addr(last.borrow().as_ref()) != token_addr(cancel_tk) {
                     reset_heartbeat();
                     // Keep the token alive so that its address is not reused by a new one.
-                    if !cancel_tk.is_null() {
-                        unsafe { lean_inc(cancel_tk) };
-                    }
-                    let old = last.replace(cancel_tk);
-                    if !old.is_null() {
-                        unsafe { lean_dec(old) };
-                    }
+                    last.replace(cancel_tk.cloned());
                 }
             });
         }
@@ -254,14 +245,15 @@ impl Scopes {
             max_heartbeat: MAX_HEARTBEAT.with(|m| m.replace(max_heartbeat)),
             max_rec_depth: MAX_REC_DEPTH.with(|m| m.replace(max_rec_depth)),
             rec_depth: REC_DEPTH.with(|d| d.replace(0)),
-            cancel_tk: CANCEL_TK.with(|c| c.replace(cancel_tk)),
+            cancel_tk: CANCEL_TK.with(|c| c.replace(cancel_tk.cloned())),
         }
     }
 }
 
 impl Drop for Scopes {
     fn drop(&mut self) {
-        CANCEL_TK.with(|c| c.set(self.cancel_tk));
+        let tk = self.cancel_tk.take();
+        CANCEL_TK.with(|c| c.replace(tk));
         REC_DEPTH.with(|d| d.set(self.rec_depth));
         MAX_REC_DEPTH.with(|m| m.set(self.max_rec_depth));
         MAX_HEARTBEAT.with(|m| m.set(self.max_heartbeat));
@@ -271,6 +263,7 @@ impl Drop for Scopes {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use slean_rt::lean::lean_object;
 
     /// Defined by Lean's `Init`, which unit tests do not link; slean-rt's references to it are
     /// never reached here.

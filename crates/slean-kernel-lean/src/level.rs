@@ -5,20 +5,21 @@
 
 use crate::interrupt::check_system_level;
 use crate::name::*;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_of, list_tail};
-use slean_rt::lean::*;
+use lean_obj::Value as _;
 use std::sync::OnceLock;
 
-unsafe extern "C-unwind" {
-    fn lean_level_hash(l: *mut lean_object) -> u32;
-    fn lean_level_depth(l: *mut lean_object) -> u32;
-    fn lean_level_has_mvar(l: *mut lean_object) -> u8;
-    fn lean_level_has_param(l: *mut lean_object) -> u8;
-    fn lean_level_mk_zero(u: *mut lean_object) -> *mut lean_object;
-    fn lean_level_mk_succ(l: *mut lean_object) -> *mut lean_object;
-    fn lean_level_mk_param(n: *mut lean_object) -> *mut lean_object;
-    fn lean_level_mk_max(a: *mut lean_object, b: *mut lean_object) -> *mut lean_object;
-    fn lean_level_mk_imax(a: *mut lean_object, b: *mut lean_object) -> *mut lean_object;
+lean_obj::import! {
+    fn lean_level_hash(l: &Obj) -> u32 = "lean_level_hash";
+    fn lean_level_depth(l: &Obj) -> u32 = "lean_level_depth";
+    fn lean_level_has_mvar(l: &Obj) -> u8 = "lean_level_has_mvar";
+    fn lean_level_has_param(l: &Obj) -> u8 = "lean_level_has_param";
+    fn lean_level_mk_zero(u: Obj) -> Obj = "lean_level_mk_zero";
+    fn lean_level_mk_succ(l: Obj) -> Obj = "lean_level_mk_succ";
+    fn lean_level_mk_param(n: Obj) -> Obj = "lean_level_mk_param";
+    fn lean_level_mk_max(a: Obj, b: Obj) -> Obj = "lean_level_mk_max";
+    fn lean_level_mk_imax(a: Obj, b: Obj) -> Obj = "lean_level_mk_imax";
 }
 
 /// `level_kind`.
@@ -38,7 +39,7 @@ pub fn level_kind(l: &Obj) -> LevelKind {
     if l.is_scalar() {
         return LevelKind::Zero;
     }
-    match l.tag() {
+    match l.obj_tag() {
         0 => LevelKind::Zero,
         1 => LevelKind::Succ,
         2 => LevelKind::Max,
@@ -95,16 +96,14 @@ fn level_data(l: &Obj) -> u64 {
 fn zero_data() -> u64 {
     static Z: OnceLock<u64> = OnceLock::new();
     *Z.get_or_init(|| {
-        let z = lean_box(0);
-        // SAFETY: Lean's `Level` accessors on the scalar `Level.zero`; they allocate nothing.
-        let (h, d, m, p) = unsafe {
-            (
-                lean_level_hash(z),
-                lean_level_depth(z),
-                lean_level_has_mvar(z),
-                lean_level_has_param(z),
-            )
-        };
+        let z = Obj::boxed(0);
+        // Lean's `Level` accessors on the scalar `Level.zero`; they allocate nothing.
+        let (h, d, m, p) = (
+            lean_level_hash(&z),
+            lean_level_depth(&z),
+            lean_level_has_mvar(&z),
+            lean_level_has_param(&z),
+        );
         // `lean_level_mk_data`'s layout: hash, then the flags at bits 32 and 33, the depth from
         // bit 40.
         u64::from(h) | (u64::from(m != 0) << 32) | (u64::from(p != 0) << 33) | (u64::from(d) << 40)
@@ -142,48 +141,38 @@ pub fn level_has_mvar(l: &Obj) -> bool {
 }
 
 pub fn mk_succ(l: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_level_mk_succ(l.to_obj_arg())) }
+    lean_level_mk_succ(l.clone())
 }
 pub fn mk_max_core(a: &Obj, b: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_level_mk_max(a.to_obj_arg(), b.to_obj_arg())) }
+    lean_level_mk_max(a.clone(), b.clone())
 }
 pub fn mk_imax_core(a: &Obj, b: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_level_mk_imax(a.to_obj_arg(), b.to_obj_arg())) }
+    lean_level_mk_imax(a.clone(), b.clone())
 }
 pub fn mk_univ_param(n: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_level_mk_param(n.to_obj_arg())) }
+    lean_level_mk_param(n.clone())
 }
 
-struct LevelGlobals {
-    zero: Obj,
-    one: Obj,
-}
-// SAFETY: persistent objects.
-unsafe impl Send for LevelGlobals {}
-unsafe impl Sync for LevelGlobals {}
-static LEVELS: OnceLock<LevelGlobals> = OnceLock::new();
+// `initialize_level`'s persistent levels (C++ builds them at initialization, outside any
+// heartbeat budget; `LeanLazy` builds them on first use under a heartbeat save/restore).
+static LEVEL_ZERO: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| lean_level_mk_zero(Obj::boxed(0)));
+static LEVEL_ONE: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| mk_succ(LEVEL_ZERO.get()));
 
 /// `initialize_level`.
 pub fn initialize_level() {
-    LEVELS.get_or_init(|| {
-        let zero = unsafe { Obj::from_owned(lean_level_mk_zero(lean_box(0))) };
-        zero.mark_persistent();
-        let one = mk_succ(&zero);
-        one.mark_persistent();
-        LevelGlobals { zero, one }
-    });
+    LEVEL_ZERO.get();
+    LEVEL_ONE.get();
 }
 
 /// `mk_level_zero`.
 pub fn mk_level_zero() -> &'static Obj {
-    initialize_level();
-    &LEVELS.get().expect("initialized").zero
+    LEVEL_ZERO.get()
 }
 
 /// `mk_level_one`.
 pub fn mk_level_one() -> &'static Obj {
-    initialize_level();
-    &LEVELS.get().expect("initialized").one
+    LEVEL_ONE.get()
 }
 
 /// `is_explicit`.
@@ -331,10 +320,10 @@ pub fn name_cmp(a: &Obj, b: &Obj) -> std::cmp::Ordering {
             }
         } else {
             let (x, y) = (name_numeral(i1), name_numeral(i2));
-            if unsafe { lean_nat_lt(x.raw(), y.raw()) } {
+            if lean_obj::Nat::cast_ref(x) < lean_obj::Nat::cast_ref(y) {
                 return Less;
             }
-            if unsafe { lean_nat_lt(y.raw(), x.raw()) } {
+            if lean_obj::Nat::cast_ref(y) < lean_obj::Nat::cast_ref(x) {
                 return Greater;
             }
         }

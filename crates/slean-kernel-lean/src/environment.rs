@@ -5,20 +5,20 @@ use crate::declaration::*;
 use crate::exception::{KernelError, R, exception, other};
 use crate::expr::*;
 use crate::name::*;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_tail};
 use crate::sharecommon::ShareCommonPersistent;
 use crate::type_checker::TypeChecker;
-use slean_rt::lean::*;
 
-unsafe extern "C-unwind" {
-    fn lean_environment_add(env: *mut lean_object, info: *mut lean_object) -> *mut lean_object;
-    fn lean_environment_find(env: *mut lean_object, n: *mut lean_object) -> *mut lean_object;
-    fn lean_environment_mark_quot_init(env: *mut lean_object) -> *mut lean_object;
-    fn lean_environment_quot_init(env: *mut lean_object) -> u8;
-    fn lean_kernel_record_unfold(d: *mut lean_object, n: *mut lean_object) -> *mut lean_object;
-    fn lean_kernel_get_diag(env: *mut lean_object) -> *mut lean_object;
-    fn lean_kernel_set_diag(env: *mut lean_object, d: *mut lean_object) -> *mut lean_object;
-    fn lean_kernel_diag_is_enabled(d: *mut lean_object) -> u8;
+lean_obj::import! {
+    fn lean_environment_add(env: Obj, info: Obj) -> Obj = "lean_environment_add";
+    fn lean_environment_find(env: Obj, n: Obj) -> Obj = "lean_environment_find";
+    fn lean_environment_mark_quot_init(env: Obj) -> Obj = "lean_environment_mark_quot_init";
+    fn lean_environment_quot_init(env: Obj) -> u8 = "lean_environment_quot_init";
+    fn lean_kernel_record_unfold(d: Obj, n: Obj) -> Obj = "lean_kernel_record_unfold";
+    fn lean_kernel_get_diag(env: Obj) -> Obj = "lean_kernel_get_diag";
+    fn lean_kernel_set_diag(env: Obj, d: Obj) -> Obj = "lean_kernel_set_diag";
+    fn lean_kernel_diag_is_enabled(d: Obj) -> u8 = "lean_kernel_diag_is_enabled";
 }
 
 /// `diagnostics` (a `Kernel.Diagnostics` object).
@@ -28,16 +28,11 @@ impl Diagnostics {
     /// `record_unfold`.
     pub fn record_unfold(&mut self, decl_name: &Obj) {
         let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 = unsafe {
-            Obj::from_owned(lean_kernel_record_unfold(
-                old.into_raw(),
-                decl_name.to_obj_arg(),
-            ))
-        };
+        self.0 = lean_kernel_record_unfold(old, decl_name.clone());
     }
     /// `Kernel.Diagnostics.isEnabled`.
     pub fn is_enabled(&self) -> bool {
-        unsafe { lean_kernel_diag_is_enabled(self.0.to_obj_arg()) != 0 }
+        lean_kernel_diag_is_enabled(self.0.clone()) != 0
     }
 }
 
@@ -84,13 +79,11 @@ impl Environment {
 
     /// `get_diag`.
     pub fn get_diag(&self) -> Diagnostics {
-        Diagnostics(unsafe { Obj::from_owned(lean_kernel_get_diag(self.0.to_obj_arg())) })
+        Diagnostics(lean_kernel_get_diag(self.0.clone()))
     }
     /// `set_diag`.
     pub fn set_diag(&self, d: &Diagnostics) -> Environment {
-        Environment(unsafe {
-            Obj::from_owned(lean_kernel_set_diag(self.0.to_obj_arg(), d.0.to_obj_arg()))
-        })
+        Environment(lean_kernel_set_diag(self.0.clone(), d.0.clone()))
     }
 
     /// Whether kernel diagnostics are on in this environment (the checks then record unfoldings).
@@ -100,7 +93,7 @@ impl Environment {
 
     /// `is_quot_initialized`.
     pub fn is_quot_initialized(&self) -> bool {
-        let b = unsafe { lean_environment_quot_init(self.0.to_obj_arg()) != 0 };
+        let b = lean_environment_quot_init(self.0.clone()) != 0;
         if crate::spec::recording() {
             crate::spec::record_quot(b);
         }
@@ -108,13 +101,12 @@ impl Environment {
     }
     fn mark_quot_initialized(&mut self) {
         let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 = unsafe { Obj::from_owned(lean_environment_mark_quot_init(old.into_raw())) };
+        self.0 = lean_environment_mark_quot_init(old);
     }
 
     /// `find`.
     pub fn find(&self, n: &Obj) -> Option<ConstantInfo> {
-        let o =
-            unsafe { Obj::from_owned(lean_environment_find(self.0.to_obj_arg(), n.to_obj_arg())) };
+        let o = lean_environment_find(self.0.clone(), n.clone());
         let r = if o.is_scalar() {
             None
         } else {
@@ -128,14 +120,14 @@ impl Environment {
 
     /// `get`.
     pub fn get(&self, n: &Obj) -> R<ConstantInfo> {
-        let o = unsafe { lean_environment_find(self.0.to_obj_arg(), n.to_obj_arg()) };
-        if lean_is_scalar(o) {
+        let o = lean_environment_find(self.0.clone(), n.clone());
+        if o.is_scalar() {
             if crate::spec::recording() {
                 crate::spec::record_find(n, None);
             }
             return Err(KernelError::unknown_constant(self, n));
         }
-        let o = unsafe { Obj::from_owned(o) };
+        let o = o;
         let r = ConstantInfo(o.field(0).clone());
         drop(o);
         if crate::spec::recording() {
@@ -191,18 +183,12 @@ impl Environment {
     /// `add_core`.
     pub fn add_core(&mut self, info: &ConstantInfo) {
         let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 =
-            unsafe { Obj::from_owned(lean_environment_add(old.into_raw(), info.0.to_obj_arg())) };
+        self.0 = lean_environment_add(old, info.0.clone());
     }
 
     /// `add(constant_info)`.
     pub fn add_info(&self, info: &ConstantInfo) -> Environment {
-        Environment(unsafe {
-            Obj::from_owned(lean_environment_add(
-                self.0.to_obj_arg(),
-                info.0.to_obj_arg(),
-            ))
-        })
+        Environment(lean_environment_add(self.0.clone(), info.0.clone()))
     }
 
     /// The checks `add_axiom(d, true)` makes before adding `d`.
@@ -279,6 +265,7 @@ impl Environment {
         let mut share = ShareCommonPersistent::new();
         let val = share.share(v.get_value());
         let ty = share.share(v.get_type());
+        share.release_tables();
 
         self.check_constant_val(v.to_constant_val(), &mut checker)?;
         if !checker.is_prop(&ty)? {

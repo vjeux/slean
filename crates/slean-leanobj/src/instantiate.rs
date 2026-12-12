@@ -53,9 +53,26 @@ pub fn instantiate(a: &Expr, s: u32, subst: &[&Expr]) -> Expr {
     })
 }
 
+/// An entry of a substitution: an `Expr`, or an object that is one (the kernel's objects).
+pub trait SubstEntry {
+    fn expr(&self) -> &Expr;
+}
+
+impl SubstEntry for Expr {
+    fn expr(&self) -> &Expr {
+        self
+    }
+}
+
+impl SubstEntry for ObjRef {
+    fn expr(&self) -> &Expr {
+        Expr::cast_ref(self)
+    }
+}
+
 /// C++ `lean_expr_instantiate_core`: `subst[0..n]` replaces loose bound variables `0..n`
 /// (`bvar i` at depth `d` gets `subst[i - d]`); `rev` reverses the order (`instantiateRev`).
-pub fn instantiate_core(a: &Expr, subst: &[Expr], rev: bool) -> Expr {
+pub fn instantiate_core<S: SubstEntry>(a: &Expr, subst: &[S], rev: bool) -> Expr {
     let n = subst.len();
     // `instantiate` also returns early on an empty substitution; `instantiateRev` does not.
     if !a.has_loose_bvars() || (!rev && n == 0) {
@@ -78,7 +95,7 @@ pub fn instantiate_core(a: &Expr, subst: &[Expr], rev: bool) -> Expr {
                     } else {
                         v - offset as usize
                     };
-                    return Some(lift_loose_bvars(&subst[i], 0, offset));
+                    return Some(lift_loose_bvars(subst[i].expr(), 0, offset));
                 } else {
                     return Some(mk_bvar(&nat_sub(vidx, n)));
                 }

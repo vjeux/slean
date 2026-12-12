@@ -262,7 +262,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
     ("slean-rt-core", 938),
     ("slean-ir", 87),
-    ("slean-kernel-lean", 173),
+    ("slean-kernel-lean", 1),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
     ("slean-leanobj", 100),

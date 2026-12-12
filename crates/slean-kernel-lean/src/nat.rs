@@ -1,9 +1,13 @@
 //! `Nat` objects (C++ `nat`, `util/nat.h`): small values are boxed scalars, big ones are
 //! runtime `mpz` objects. All arithmetic goes through the runtime's `lean_nat_*` functions,
-//! like the C++ kernel's.
+//! like the C++ kernel's (lean-obj's [`lean_obj::Nat`] calls them).
 
 use crate::obj::Obj;
-use slean_rt::lean::*;
+use lean_obj::Value;
+
+lean_obj::import! {
+    fn lean_nat_size_in_bytes(a: &lean_obj::Nat) -> usize = "lean_nat_size_in_bytes";
+}
 
 /// A borrowed view of a `Nat` object.
 #[derive(Clone, Copy)]
@@ -15,6 +19,10 @@ impl<'a> Nat<'a> {
         Nat(o)
     }
 
+    fn nat(self) -> &'a lean_obj::Nat {
+        lean_obj::Nat::cast_ref(self.0)
+    }
+
     /// `is_small`.
     pub fn is_small(self) -> bool {
         self.0.is_scalar()
@@ -22,7 +30,7 @@ impl<'a> Nat<'a> {
 
     /// `get_small_value` (the low 64 bits are not meaningful for big values).
     pub fn get_small_value(self) -> usize {
-        lean_unbox(self.0.raw())
+        self.0.unbox().unwrap_or(0)
     }
 
     /// `is_zero`.
@@ -37,7 +45,7 @@ impl<'a> Nat<'a> {
 
     /// `lean_nat_size_in_bytes`.
     pub fn size_in_bytes(self) -> usize {
-        unsafe { lean_nat_size_in_bytes(self.0.raw()) }
+        lean_nat_size_in_bytes(self.nat())
     }
 }
 
@@ -53,10 +61,10 @@ impl std::fmt::Display for Nat<'_> {
         let mut n = self.0.clone();
         while !n.is_scalar() {
             let r = Nat::modulo(&n, &chunk);
-            parts.push(lean_unbox(r.raw()) as u64);
+            parts.push(r.unbox().unwrap_or(0) as u64);
             n = Nat::div(&n, &chunk);
         }
-        write!(f, "{}", lean_unbox(n.raw()))?;
+        write!(f, "{}", n.unbox().unwrap_or(0))?;
         for p in parts.iter().rev() {
             write!(f, "{p:018}")?;
         }
@@ -65,10 +73,12 @@ impl std::fmt::Display for Nat<'_> {
 }
 
 macro_rules! binop {
-    ($name:ident, $f:ident) => {
+    ($name:ident) => {
         /// The runtime operation of the same name (borrowed arguments, owned result).
         pub fn $name(a: &Obj, b: &Obj) -> Obj {
-            unsafe { Obj::from_owned($f(a.raw(), b.raw())) }
+            lean_obj::Nat::cast_ref(a)
+                .$name(lean_obj::Nat::cast_ref(b))
+                .into_obj()
         }
     };
 }
@@ -76,34 +86,34 @@ macro_rules! binop {
 impl Nat<'_> {
     /// `nat(v)` (`lean_uint64_to_nat`).
     pub fn from_u64(v: u64) -> Obj {
-        unsafe { Obj::from_owned(lean_uint64_to_nat(v)) }
+        lean_obj::Nat::from_u64(v).into_obj()
     }
 
-    binop!(add, lean_nat_add);
-    binop!(sub, lean_nat_sub);
-    binop!(mul, lean_nat_mul);
-    binop!(div, lean_nat_div);
-    binop!(modulo, lean_nat_mod);
-    binop!(gcd, lean_nat_gcd);
-    binop!(land, lean_nat_land);
-    binop!(lor, lean_nat_lor);
-    binop!(lxor, lean_nat_lxor);
-    binop!(shiftl, lean_nat_shiftl);
-    binop!(shiftr, lean_nat_shiftr);
-    binop!(pow, lean_nat_pow);
+    binop!(add);
+    binop!(sub);
+    binop!(mul);
+    binop!(div);
+    binop!(modulo);
+    binop!(gcd);
+    binop!(land);
+    binop!(lor);
+    binop!(lxor);
+    binop!(shiftl);
+    binop!(shiftr);
+    binop!(pow);
 
     /// `nat_eq`.
     pub fn eq(a: &Obj, b: &Obj) -> bool {
-        unsafe { lean_nat_eq(a.raw(), b.raw()) }
+        lean_obj::Nat::cast_ref(a) == lean_obj::Nat::cast_ref(b)
     }
 
     /// `nat_le`.
     pub fn le(a: &Obj, b: &Obj) -> bool {
-        unsafe { lean_nat_le(a.raw(), b.raw()) }
+        lean_obj::Nat::cast_ref(a) <= lean_obj::Nat::cast_ref(b)
     }
 
     /// `a > b`.
     pub fn gt(a: &Obj, b: &Obj) -> bool {
-        unsafe { lean_nat_lt(b.raw(), a.raw()) }
+        lean_obj::Nat::cast_ref(a) > lean_obj::Nat::cast_ref(b)
     }
 }

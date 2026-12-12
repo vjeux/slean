@@ -5,42 +5,42 @@ use crate::expr::*;
 use crate::instantiate::{abstract_range, has_loose_bvar, lower_loose_bvars};
 use crate::name::NameGenerator;
 use crate::obj::Obj;
-use slean_rt::lean::*;
+use crate::obj::ObjExt as _;
 
-unsafe extern "C-unwind" {
+lean_obj::import! {
     fn lean_mk_local_decl(
-        index: *mut lean_object,
-        fvarid: *mut lean_object,
-        user_name: *mut lean_object,
-        ty: *mut lean_object,
+        index: Obj,
+        fvarid: Obj,
+        user_name: Obj,
+        ty: Obj,
         bi: u8,
-    ) -> *mut lean_object;
+    ) -> Obj = "lean_mk_local_decl";
     fn lean_mk_let_decl(
-        index: *mut lean_object,
-        fvarid: *mut lean_object,
-        user_name: *mut lean_object,
-        ty: *mut lean_object,
-        val: *mut lean_object,
-    ) -> *mut lean_object;
-    fn lean_local_decl_binder_info(d: *mut lean_object) -> u8;
-    fn lean_mk_empty_local_ctx(u: *mut lean_object) -> *mut lean_object;
-    fn lean_local_ctx_num_indices(lctx: *mut lean_object) -> *mut lean_object;
+        index: Obj,
+        fvarid: Obj,
+        user_name: Obj,
+        ty: Obj,
+        val: Obj,
+    ) -> Obj = "lean_mk_let_decl";
+    fn lean_local_decl_binder_info(d: Obj) -> u8 = "lean_local_decl_binder_info";
+    fn lean_mk_empty_local_ctx(u: Obj) -> Obj = "lean_mk_empty_local_ctx";
+    fn lean_local_ctx_num_indices(lctx: Obj) -> Obj = "lean_local_ctx_num_indices";
     fn lean_local_ctx_mk_local_decl(
-        lctx: *mut lean_object,
-        name: *mut lean_object,
-        user_name: *mut lean_object,
-        e: *mut lean_object,
+        lctx: Obj,
+        name: Obj,
+        user_name: Obj,
+        e: Obj,
         bi: u8,
-    ) -> *mut lean_object;
+    ) -> Obj = "lean_local_ctx_mk_local_decl";
     fn lean_local_ctx_mk_let_decl(
-        lctx: *mut lean_object,
-        name: *mut lean_object,
-        user_name: *mut lean_object,
-        ty: *mut lean_object,
-        val: *mut lean_object,
+        lctx: Obj,
+        name: Obj,
+        user_name: Obj,
+        ty: Obj,
+        val: Obj,
         non_dep: u8,
-    ) -> *mut lean_object;
-    fn lean_local_ctx_find(lctx: *mut lean_object, name: *mut lean_object) -> *mut lean_object;
+    ) -> Obj = "lean_local_ctx_mk_let_decl";
+    fn lean_local_ctx_find(lctx: Obj, name: Obj) -> Obj = "lean_local_ctx_find";
 }
 
 /// `local_decl`: `LocalDecl.cdecl` (tag 0) or `LocalDecl.ldecl` (tag 1).
@@ -48,28 +48,24 @@ pub struct LocalDecl(pub Obj);
 
 impl LocalDecl {
     fn new_let(idx: u32, n: &Obj, un: &Obj, t: &Obj, v: &Obj) -> LocalDecl {
-        unsafe {
-            let i = lean_usize_to_nat(idx as usize);
-            LocalDecl(Obj::from_owned(lean_mk_let_decl(
-                i,
-                n.to_obj_arg(),
-                un.to_obj_arg(),
-                t.to_obj_arg(),
-                v.to_obj_arg(),
-            )))
-        }
+        let i = crate::nat::Nat::from_u64(u64::from(idx));
+        LocalDecl(lean_mk_let_decl(
+            i,
+            n.clone(),
+            un.clone(),
+            t.clone(),
+            v.clone(),
+        ))
     }
     fn new_local(idx: u32, n: &Obj, un: &Obj, t: &Obj, bi: BinderInfo) -> LocalDecl {
-        unsafe {
-            let i = lean_usize_to_nat(idx as usize);
-            LocalDecl(Obj::from_owned(lean_mk_local_decl(
-                i,
-                n.to_obj_arg(),
-                un.to_obj_arg(),
-                t.to_obj_arg(),
-                bi as u8,
-            )))
-        }
+        let i = crate::nat::Nat::from_u64(u64::from(idx));
+        LocalDecl(lean_mk_local_decl(
+            i,
+            n.clone(),
+            un.clone(),
+            t.clone(),
+            bi as u8,
+        ))
     }
     pub fn get_name(&self) -> &Obj {
         self.0.field(1)
@@ -82,14 +78,14 @@ impl LocalDecl {
     }
     /// `get_value`: a copy, like the C++ `optional<expr>` it returns.
     pub fn get_value(&self) -> Option<Obj> {
-        if self.0.tag() == 0 {
+        if self.0.obj_tag() == 0 {
             None
         } else {
             Some(self.0.field(4).clone())
         }
     }
     pub fn get_info(&self) -> BinderInfo {
-        BinderInfo::from_u8(unsafe { lean_local_decl_binder_info(self.0.to_obj_arg()) })
+        BinderInfo::from_u8(lean_local_decl_binder_info(self.0.clone()))
     }
     /// `mk_ref`.
     pub fn mk_ref(&self) -> Obj {
@@ -110,7 +106,7 @@ impl Default for LocalCtx {
 impl LocalCtx {
     /// `local_ctx()`.
     pub fn new() -> LocalCtx {
-        LocalCtx(unsafe { Obj::from_owned(lean_mk_empty_local_ctx(lean_box(0))) })
+        LocalCtx(lean_mk_empty_local_ctx(Obj::boxed(0)))
     }
 
     /// Wraps a `LocalContext` object.
@@ -123,23 +119,17 @@ impl LocalCtx {
     }
 
     fn num_indices(&self) -> u32 {
-        unsafe { lean_unbox(lean_local_ctx_num_indices(self.0.to_obj_arg())) as u32 }
+        lean_local_ctx_num_indices(self.0.clone())
+            .unbox()
+            .unwrap_or(0) as u32
     }
 
     /// The low-level `mk_local_decl(n, un, type, value)`.
     pub fn mk_let_decl_core(&mut self, n: &Obj, un: &Obj, ty: &Obj, value: &Obj) -> LocalDecl {
         let idx = self.num_indices();
         let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 = unsafe {
-            Obj::from_owned(lean_local_ctx_mk_let_decl(
-                old.into_raw(),
-                n.to_obj_arg(),
-                un.to_obj_arg(),
-                ty.to_obj_arg(),
-                value.to_obj_arg(),
-                0,
-            ))
-        };
+        self.0 =
+            lean_local_ctx_mk_let_decl(old, n.clone(), un.clone(), ty.clone(), value.clone(), 0);
         LocalDecl::new_let(idx, n, un, ty, value)
     }
 
@@ -147,15 +137,7 @@ impl LocalCtx {
     pub fn mk_local_decl_core(&mut self, n: &Obj, un: &Obj, ty: &Obj, bi: BinderInfo) -> LocalDecl {
         let idx = self.num_indices();
         let old = std::mem::replace(&mut self.0, Obj::nil());
-        self.0 = unsafe {
-            Obj::from_owned(lean_local_ctx_mk_local_decl(
-                old.into_raw(),
-                n.to_obj_arg(),
-                un.to_obj_arg(),
-                ty.to_obj_arg(),
-                bi as u8,
-            ))
-        };
+        self.0 = lean_local_ctx_mk_local_decl(old, n.clone(), un.clone(), ty.clone(), bi as u8);
         LocalDecl::new_local(idx, n, un, ty, bi)
     }
 
@@ -188,8 +170,7 @@ impl LocalCtx {
 
     /// `find_local_decl(n)`.
     pub fn find_local_decl(&self, n: &Obj) -> Option<LocalDecl> {
-        let o =
-            unsafe { Obj::from_owned(lean_local_ctx_find(self.0.to_obj_arg(), n.to_obj_arg())) };
+        let o = lean_local_ctx_find(self.0.clone(), n.clone());
         if o.is_scalar() {
             None
         } else {

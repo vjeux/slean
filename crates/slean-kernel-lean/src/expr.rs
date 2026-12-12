@@ -4,43 +4,43 @@
 //! hashes are Lean's), each consuming copies of its arguments like the C++ `to_obj_arg`.
 
 use crate::nat::Nat;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_is_nil, list_iter};
-use slean_rt::lean::*;
 
-unsafe extern "C-unwind" {
-    fn lean_expr_mk_lit(l: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_mdata(m: *mut lean_object, e: *mut lean_object) -> *mut lean_object;
+lean_obj::import! {
+    fn lean_expr_mk_lit(l: Obj) -> Obj = "lean_expr_mk_lit";
+    fn lean_expr_mk_mdata(m: Obj, e: Obj) -> Obj = "lean_expr_mk_mdata";
     fn lean_expr_mk_proj(
-        s: *mut lean_object,
-        idx: *mut lean_object,
-        e: *mut lean_object,
-    ) -> *mut lean_object;
-    fn lean_expr_mk_bvar(idx: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_fvar(n: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_const(n: *mut lean_object, ls: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_app(f: *mut lean_object, a: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_sort(l: *mut lean_object) -> *mut lean_object;
+        s: Obj,
+        idx: Obj,
+        e: Obj,
+    ) -> Obj = "lean_expr_mk_proj";
+    fn lean_expr_mk_bvar(idx: Obj) -> Obj = "lean_expr_mk_bvar";
+    fn lean_expr_mk_fvar(n: Obj) -> Obj = "lean_expr_mk_fvar";
+    fn lean_expr_mk_const(n: Obj, ls: Obj) -> Obj = "lean_expr_mk_const";
+    fn lean_expr_mk_app(f: Obj, a: Obj) -> Obj = "lean_expr_mk_app";
+    fn lean_expr_mk_sort(l: Obj) -> Obj = "lean_expr_mk_sort";
     fn lean_expr_mk_lambda(
-        n: *mut lean_object,
-        t: *mut lean_object,
-        e: *mut lean_object,
+        n: Obj,
+        t: Obj,
+        e: Obj,
         bi: u8,
-    ) -> *mut lean_object;
+    ) -> Obj = "lean_expr_mk_lambda";
     fn lean_expr_mk_forall(
-        n: *mut lean_object,
-        t: *mut lean_object,
-        e: *mut lean_object,
+        n: Obj,
+        t: Obj,
+        e: Obj,
         bi: u8,
-    ) -> *mut lean_object;
+    ) -> Obj = "lean_expr_mk_forall";
     fn lean_expr_mk_let(
-        n: *mut lean_object,
-        t: *mut lean_object,
-        v: *mut lean_object,
-        b: *mut lean_object,
+        n: Obj,
+        t: Obj,
+        v: Obj,
+        b: Obj,
         nondep: u8,
-    ) -> *mut lean_object;
-    fn lean_lit_type(l: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_consume_type_annotations(e: *mut lean_object) -> *mut lean_object;
+    ) -> Obj = "lean_expr_mk_let";
+    fn lean_lit_type(l: Obj) -> Obj = "lean_lit_type";
+    fn lean_expr_consume_type_annotations(e: Obj) -> Obj = "lean_expr_consume_type_annotations";
 }
 
 /// `expr_kind`, the constructor tags of `Expr`.
@@ -93,7 +93,7 @@ impl BinderInfo {
 /// The kind of `e`.
 #[inline]
 pub fn expr_kind(e: &Obj) -> ExprKind {
-    match e.tag() {
+    match e.obj_tag() {
         0 => ExprKind::BVar,
         1 => ExprKind::FVar,
         2 => ExprKind::MVar,
@@ -310,7 +310,7 @@ pub fn is_eqp(a: &Obj, b: &Obj) -> bool {
 
 /// `literal::kind() == Nat`.
 pub fn literal_is_nat(l: &Obj) -> bool {
-    l.tag() == 0
+    l.obj_tag() == 0
 }
 /// `literal::get_nat`.
 pub fn lit_value_nat(l: &Obj) -> &Obj {
@@ -326,13 +326,14 @@ pub fn literal_is_zero(l: &Obj) -> bool {
 }
 /// `operator==` on literals.
 pub fn literal_eq(a: &Obj, b: &Obj) -> bool {
-    if a.tag() != b.tag() {
+    if a.obj_tag() != b.obj_tag() {
         return false;
     }
     if literal_is_nat(a) {
         Nat::eq(lit_value_nat(a), lit_value_nat(b))
     } else {
-        unsafe { lean_string_eq(lit_value_string(a).raw(), lit_value_string(b).raw()) }
+        crate::obj::string_to_str(lit_value_string(a))
+            == crate::obj::string_to_str(lit_value_string(b))
     }
 }
 /// `literal(nat)`.
@@ -349,60 +350,40 @@ pub fn is_string_lit(e: &Obj) -> bool {
 }
 /// `lit_type`.
 pub fn lit_type(l: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_lit_type(l.to_obj_arg())) }
+    lean_lit_type(l.clone())
 }
 
 // Constructors.
 
 pub fn mk_lit(l: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_lit(l.to_obj_arg())) }
+    lean_expr_mk_lit(l.clone())
 }
 pub fn mk_mdata(m: &Obj, e: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_mdata(m.to_obj_arg(), e.to_obj_arg())) }
+    lean_expr_mk_mdata(m.clone(), e.clone())
 }
 pub fn mk_proj(s: &Obj, idx: &Obj, e: &Obj) -> Obj {
-    unsafe {
-        Obj::from_owned(lean_expr_mk_proj(
-            s.to_obj_arg(),
-            idx.to_obj_arg(),
-            e.to_obj_arg(),
-        ))
-    }
+    lean_expr_mk_proj(s.clone(), idx.clone(), e.clone())
 }
 pub fn mk_bvar(idx: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_bvar(idx.to_obj_arg())) }
+    lean_expr_mk_bvar(idx.clone())
 }
 pub fn mk_fvar(n: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_fvar(n.to_obj_arg())) }
+    lean_expr_mk_fvar(n.clone())
 }
 pub fn mk_const(n: &Obj, ls: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_const(n.to_obj_arg(), ls.to_obj_arg())) }
+    lean_expr_mk_const(n.clone(), ls.clone())
 }
 pub fn mk_app(f: &Obj, a: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_app(f.to_obj_arg(), a.to_obj_arg())) }
+    lean_expr_mk_app(f.clone(), a.clone())
 }
 pub fn mk_sort(l: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_mk_sort(l.to_obj_arg())) }
+    lean_expr_mk_sort(l.clone())
 }
 pub fn mk_lambda(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
-    unsafe {
-        Obj::from_owned(lean_expr_mk_lambda(
-            n.to_obj_arg(),
-            t.to_obj_arg(),
-            e.to_obj_arg(),
-            bi as u8,
-        ))
-    }
+    lean_expr_mk_lambda(n.clone(), t.clone(), e.clone(), bi as u8)
 }
 pub fn mk_pi(n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
-    unsafe {
-        Obj::from_owned(lean_expr_mk_forall(
-            n.to_obj_arg(),
-            t.to_obj_arg(),
-            e.to_obj_arg(),
-            bi as u8,
-        ))
-    }
+    lean_expr_mk_forall(n.clone(), t.clone(), e.clone(), bi as u8)
 }
 pub fn mk_binding(k: ExprKind, n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj {
     if k == ExprKind::Pi {
@@ -412,15 +393,7 @@ pub fn mk_binding(k: ExprKind, n: &Obj, t: &Obj, e: &Obj, bi: BinderInfo) -> Obj
     }
 }
 pub fn mk_let(n: &Obj, t: &Obj, v: &Obj, b: &Obj, nondep: bool) -> Obj {
-    unsafe {
-        Obj::from_owned(lean_expr_mk_let(
-            n.to_obj_arg(),
-            t.to_obj_arg(),
-            v.to_obj_arg(),
-            b.to_obj_arg(),
-            u8::from(nondep),
-        ))
-    }
+    lean_expr_mk_let(n.clone(), t.clone(), v.clone(), b.clone(), u8::from(nondep))
 }
 
 /// `mk_app(f, num_args, args)`.
@@ -588,7 +561,7 @@ pub fn update_let(e: &Obj, new_type: &Obj, new_value: &Obj, new_body: &Obj) -> O
 
 /// `consume_type_annotations`.
 pub fn consume_type_annotations(e: &Obj) -> Obj {
-    unsafe { Obj::from_owned(lean_expr_consume_type_annotations(e.to_obj_arg())) }
+    lean_expr_consume_type_annotations(e.clone())
 }
 
 /// The number of elements of a `levels` list (convenience).
@@ -601,37 +574,25 @@ pub fn levels_is_nil(ls: &Obj) -> bool {
     list_is_nil(ls)
 }
 
-struct ExprGlobals {
-    default_name: Obj,
-    prop: Obj,
-}
-// SAFETY: persistent objects.
-unsafe impl Send for ExprGlobals {}
-unsafe impl Sync for ExprGlobals {}
-static EXPR_GLOBALS: std::sync::OnceLock<ExprGlobals> = std::sync::OnceLock::new();
+// `initialize_expr`'s persistent objects (C++ builds them at initialization, outside any
+// heartbeat budget; `LeanLazy` builds them on first use under a heartbeat save/restore).
+static DEFAULT_NAME: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| crate::name::mk_name(&["a"]));
+static PROP: lean_obj::LeanLazy<Obj> =
+    lean_obj::LeanLazy::new(|| mk_sort(crate::level::mk_level_zero()));
 
 /// `initialize_expr`.
 pub fn initialize_expr() {
-    EXPR_GLOBALS.get_or_init(|| {
-        let default_name = crate::name::mk_name(&["a"]);
-        default_name.mark_persistent();
-        let prop = mk_sort(crate::level::mk_level_zero());
-        prop.mark_persistent();
-        ExprGlobals { default_name, prop }
-    });
-}
-
-fn expr_globals() -> &'static ExprGlobals {
-    initialize_expr();
-    EXPR_GLOBALS.get().expect("initialized")
+    DEFAULT_NAME.get();
+    PROP.get();
 }
 
 /// `mk_Prop` (a copy of the persistent `Sort 0`).
 pub fn mk_prop() -> Obj {
-    expr_globals().prop.clone()
+    PROP.get().clone()
 }
 
 /// `mk_arrow(t, e)`.
 pub fn mk_arrow(t: &Obj, e: &Obj) -> Obj {
-    mk_pi(&expr_globals().default_name, t, e, BinderInfo::Default)
+    mk_pi(DEFAULT_NAME.get(), t, e, BinderInfo::Default)
 }

@@ -13,71 +13,60 @@ use crate::level::*;
 use crate::local_ctx::LocalCtx;
 use crate::name::*;
 use crate::nat::Nat;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, list_head, list_is_nil, list_iter, list_length, list_of};
 use crate::type_checker::TypeChecker;
-use std::sync::OnceLock;
+use lean_obj::LeanLazy;
 
-struct IndGlobals {
-    nested: Obj,
-    ind_fresh: Obj,
-    nested_fresh: Obj,
-    nat_zero: Obj,
-    nat_succ: Obj,
-    string_mk: Obj,
-    list_cons_char: Obj,
-    list_nil_char: Obj,
-    char_of_nat: Obj,
-}
-unsafe impl Send for IndGlobals {}
-unsafe impl Sync for IndGlobals {}
-static IND: OnceLock<IndGlobals> = OnceLock::new();
+// `initialize_inductive`'s persistent objects (C++ builds them at initialization, outside any
+// heartbeat budget; `LeanLazy` builds them on first use under a heartbeat save/restore).
+static NESTED: LeanLazy<Obj> = LeanLazy::new(|| mk_name(&["_nested"]));
+static IND_FRESH: LeanLazy<Obj> = LeanLazy::new(|| mk_name(&["_ind_fresh"]));
+static NESTED_FRESH: LeanLazy<Obj> = LeanLazy::new(|| mk_name(&["_nested_fresh"]));
+static NAT_ZERO: LeanLazy<Obj> =
+    LeanLazy::new(|| mk_const(&mk_name(&["Nat", "zero"]), &Obj::nil()));
+static NAT_SUCC: LeanLazy<Obj> =
+    LeanLazy::new(|| mk_const(&mk_name(&["Nat", "succ"]), &Obj::nil()));
+static STRING_MK: LeanLazy<Obj> =
+    LeanLazy::new(|| mk_const(&mk_name(&["String", "ofList"]), &Obj::nil()));
+/// `Char`, shared by `List.cons Char` and `List.nil Char` as in the C++.
+static CHAR_TYPE: LeanLazy<Obj> = LeanLazy::new(|| mk_const(&mk_name(&["Char"]), &Obj::nil()));
+static LIST_CONS_CHAR: LeanLazy<Obj> = LeanLazy::new(|| {
+    mk_app(
+        &mk_const(
+            &mk_name(&["List", "cons"]),
+            &list_of(&[mk_level_zero().clone()]),
+        ),
+        CHAR_TYPE.get(),
+    )
+});
+static LIST_NIL_CHAR: LeanLazy<Obj> = LeanLazy::new(|| {
+    mk_app(
+        &mk_const(
+            &mk_name(&["List", "nil"]),
+            &list_of(&[mk_level_zero().clone()]),
+        ),
+        CHAR_TYPE.get(),
+    )
+});
+static CHAR_OF_NAT: LeanLazy<Obj> =
+    LeanLazy::new(|| mk_const(&mk_name(&["Char", "ofNat"]), &Obj::nil()));
 
 /// `initialize_inductive`.
 pub fn initialize_inductive() {
-    IND.get_or_init(|| {
-        let pn = |parts: &[&str]| {
-            let n = mk_name(parts);
-            n.mark_persistent();
-            n
-        };
-        let pc = |e: Obj| {
-            e.mark_persistent();
-            e
-        };
-        let nested = pn(&["_nested"]);
-        let ind_fresh = pn(&["_ind_fresh"]);
-        let nested_fresh = pn(&["_nested_fresh"]);
-        let nat_zero = pc(mk_const(&mk_name(&["Nat", "zero"]), &Obj::nil()));
-        let nat_succ = pc(mk_const(&mk_name(&["Nat", "succ"]), &Obj::nil()));
-        let string_mk = pc(mk_const(&mk_name(&["String", "ofList"]), &Obj::nil()));
-        let char_type = mk_const(&mk_name(&["Char"]), &Obj::nil());
-        let zero_list = |_: ()| list_of(&[mk_level_zero().clone()]);
-        let list_cons_char = pc(mk_app(
-            &mk_const(&mk_name(&["List", "cons"]), &zero_list(())),
-            &char_type,
-        ));
-        let list_nil_char = pc(mk_app(
-            &mk_const(&mk_name(&["List", "nil"]), &zero_list(())),
-            &char_type,
-        ));
-        let char_of_nat = pc(mk_const(&mk_name(&["Char", "ofNat"]), &Obj::nil()));
-        IndGlobals {
-            nested,
-            ind_fresh,
-            nested_fresh,
-            nat_zero,
-            nat_succ,
-            string_mk,
-            list_cons_char,
-            list_nil_char,
-            char_of_nat,
-        }
-    });
-}
-
-fn gi() -> &'static IndGlobals {
-    initialize_inductive();
-    IND.get().expect("initialized")
+    for c in [
+        &NESTED,
+        &IND_FRESH,
+        &NESTED_FRESH,
+        &NAT_ZERO,
+        &NAT_SUCC,
+        &STRING_MK,
+        &LIST_CONS_CHAR,
+        &LIST_NIL_CHAR,
+        &CHAR_OF_NAT,
+    ] {
+        c.get();
+    }
 }
 
 /// `mk_rec_name`.
@@ -178,26 +167,26 @@ fn get_rec_rule_for(rec_val: Val<'_>, major: &Obj) -> Option<Obj> {
 pub fn nat_lit_to_constructor(e: &Obj) -> Obj {
     let v = lit_value_nat(lit_value(e));
     if Nat::view(v).is_zero() {
-        return gi().nat_zero.clone();
+        return NAT_ZERO.get().clone();
     }
     let one = Nat::from_u64(1);
     let p = Nat::sub(v, &one);
-    mk_app(&gi().nat_succ, &mk_lit(&mk_literal_nat(p)))
+    mk_app(NAT_SUCC.get(), &mk_lit(&mk_literal_nat(p)))
 }
 
 /// `string_lit_to_constructor`.
 pub fn string_lit_to_constructor(e: &Obj) -> Obj {
     let s = crate::obj::string_to_str(lit_value_string(lit_value(e)));
     let cs: Vec<u32> = s.chars().map(|c| c as u32).collect();
-    let mut r = gi().list_nil_char.clone();
+    let mut r = LIST_NIL_CHAR.get().clone();
     let mut i = cs.len();
     while i > 0 {
         i -= 1;
         let n = Nat::from_u64(u64::from(cs[i]));
-        let c = mk_app(&gi().char_of_nat, &mk_lit(&mk_literal_nat(n)));
-        r = mk_app_n(&gi().list_cons_char, &[c, r]);
+        let c = mk_app(CHAR_OF_NAT.get(), &mk_lit(&mk_literal_nat(n)));
+        r = mk_app_n(LIST_CONS_CHAR.get(), &[c, r]);
     }
-    mk_app(&gi().string_mk, &r)
+    mk_app(STRING_MK.get(), &r)
 }
 
 fn to_cnstr_when_k(
@@ -452,7 +441,7 @@ impl<'d> AddInductiveFn<'d> {
         }
         Ok(AddInductiveFn {
             env: env.clone(),
-            ngen: NameGenerator::new(&gi().ind_fresh),
+            ngen: NameGenerator::new(IND_FRESH.get()),
             diag,
             lctx: LocalCtx::new(),
             lparams,
@@ -1444,7 +1433,7 @@ impl<'a> ElimNestedFn<'a> {
         ElimNestedFn {
             env,
             d,
-            ngen: NameGenerator::new(&gi().nested_fresh),
+            ngen: NameGenerator::new(NESTED_FRESH.get()),
             params_lctx: LocalCtx::new(),
             params: Vec::new(),
             nested_aux: Vec::new(),
@@ -1568,7 +1557,7 @@ impl<'a> ElimNestedFn<'a> {
             let j = mk_const(j_name, i_lvls);
             let jas = mk_app_n(&j, &args[..i_nparams]);
             let aux_j_name = {
-                let nn = name_concat(&gi().nested, j_name);
+                let nn = name_concat(NESTED.get(), j_name);
                 self.mk_unique_name(&nn)
             };
             let mut aux_j_type =
@@ -1714,25 +1703,19 @@ impl<'a> ElimNestedFn<'a> {
     }
 }
 
-unsafe extern "C-unwind" {
-    fn lean_mk_inductive_decl(
-        lparams: *mut slean_rt::lean::lean_object,
-        nparams: *mut slean_rt::lean::lean_object,
-        types: *mut slean_rt::lean::lean_object,
-        unsafe_: u8,
-    ) -> *mut slean_rt::lean::lean_object;
+lean_obj::import! {
+    fn lean_mk_inductive_decl(lparams: Obj, nparams: Obj, types: Obj, unsafe_: u8) -> Obj =
+        "lean_mk_inductive_decl";
 }
 
 /// `mk_inductive_decl`.
 fn mk_inductive_decl(lparams: &Obj, nparams: &Obj, types: &Obj, is_unsafe: bool) -> Obj {
-    unsafe {
-        Obj::from_owned(lean_mk_inductive_decl(
-            lparams.to_obj_arg(),
-            nparams.to_obj_arg(),
-            types.to_obj_arg(),
-            u8::from(is_unsafe),
-        ))
-    }
+    lean_mk_inductive_decl(
+        lparams.clone(),
+        nparams.clone(),
+        types.clone(),
+        u8::from(is_unsafe),
+    )
 }
 
 fn mk_aux_rec_name_map(aux_env: &Environment, d: &Obj) -> R<(Obj, NameMap<Obj>)> {
@@ -1757,7 +1740,7 @@ fn mk_aux_rec_name_map(aux_env: &Environment, d: &Obj) -> R<(Obj, NameMap<Obj>)>
 }
 
 fn check_no_nested_aux(env: &Environment, n: &Obj, e: &Obj) -> R<()> {
-    let nested = &gi().nested;
+    let nested = NESTED.get();
     let found = find_offset(e, &mut |e, _| {
         (is_const(e) && name_is_prefix_of(nested, const_name(e)))
             || (is_proj(e) && name_is_prefix_of(nested, proj_sname(e)))

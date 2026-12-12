@@ -13,41 +13,31 @@ use crate::level::instantiate_level;
 use crate::name::name_eq;
 use crate::nat::Nat;
 use crate::obj::{Obj, list_head, list_is_nil, list_tail};
+use lean_obj::Value as _;
 use slean_leanobj::obj::Expr;
 
-/// `o` viewed as slean-leanobj's [`Expr`]: both are a single `lean_object` pointer.
+/// `o` viewed as slean-leanobj's [`Expr`] (lean-types' typed view of the same object).
 #[inline]
 fn as_expr(o: &Obj) -> &Expr {
-    // SAFETY: `Obj` and `Expr` are `#[repr(transparent)]` over a `lean_object` pointer.
-    unsafe { &*(o as *const Obj).cast::<Expr>() }
+    Expr::cast_ref(o)
 }
 
 /// An [`Expr`] viewed as an [`Obj`].
 #[inline]
 fn as_obj(e: &Expr) -> &Obj {
-    // SAFETY: as in `as_expr`.
-    unsafe { &*(e as *const Expr).cast::<Obj>() }
+    e.obj()
 }
 
 /// An owned [`Expr`] as an owned [`Obj`].
 #[inline]
 fn into_obj(e: Expr) -> Obj {
-    // SAFETY: the reference `e` owned moves to the new handle.
-    unsafe { Obj::from_owned(lean_obj::ffi::into_raw(e)) }
+    e.into_obj()
 }
 
 /// An owned [`Obj`] as an owned [`Expr`].
 #[inline]
 fn into_expr(o: Obj) -> Expr {
-    // SAFETY: the reference `o` owned moves to the new handle, an expression.
-    unsafe { lean_obj::ffi::from_raw::<Expr>(o.into_raw()) }
-}
-
-/// The objects of `s` as slean-leanobj's [`Expr`]s.
-#[inline]
-fn as_exprs(s: &[Obj]) -> &[Expr] {
-    // SAFETY: `Obj` and `Expr` are `#[repr(transparent)]` over a `lean_object` pointer.
-    unsafe { std::slice::from_raw_parts(s.as_ptr().cast::<Expr>(), s.len()) }
+    Expr::from_obj(o)
 }
 
 /// `replace(e, f)` with an offset-aware `f` (`replace_rec_fn`, cache on).
@@ -63,7 +53,7 @@ pub fn instantiate(e: &Obj, subst: &[Obj]) -> Obj {
     // `lean_expr_instantiate_core` does.
     into_obj(slean_leanobj::instantiate::instantiate_core(
         as_expr(e),
-        as_exprs(subst),
+        subst,
         false,
     ))
 }
@@ -77,7 +67,7 @@ pub fn instantiate1(e: &Obj, s: &Obj) -> Obj {
 pub fn instantiate_rev(a: &Obj, subst: &[Obj]) -> Obj {
     into_obj(slean_leanobj::instantiate::instantiate_core(
         as_expr(a),
-        as_exprs(subst),
+        subst,
         true,
     ))
 }

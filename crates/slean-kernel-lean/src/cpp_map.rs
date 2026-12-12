@@ -339,6 +339,16 @@ fn floor_size(x: f64) -> u64 {
 }
 
 impl PrimeRehashPolicy {
+    /// A policy whose next resize is at `next_resize` elements.
+    pub fn with_next_resize(next_resize: u64) -> Self {
+        PrimeRehashPolicy { next_resize }
+    }
+
+    /// The element count of the next resize (`_M_next_resize`).
+    pub fn next_resize(&self) -> u64 {
+        self.next_resize
+    }
+
     /// `_M_next_bkt`: a bucket count no smaller than `n`.
     pub fn next_bkt(&mut self, n: u64) -> u64 {
         const FAST_BKT: [u8; 14] = [2, 2, 2, 3, 5, 5, 7, 7, 11, 11, 11, 11, 13, 13];
@@ -518,82 +528,6 @@ mod tests {
                 (541, 1109)
             ]
         );
-    }
-
-    /// spec 013 FR6: the policy against libstdc++'s own `_Prime_rehash_policy` (from
-    /// `libstdc++.so.6`, when the machine has it).
-    #[test]
-    fn matches_libstdcxx() {
-        #[repr(C)]
-        struct Policy {
-            max_load_factor: f32,
-            next_resize: usize,
-        }
-        #[repr(C)]
-        struct Pair {
-            first: bool,
-            second: usize,
-        }
-        type NextBkt = unsafe extern "C" fn(*const Policy, usize) -> usize;
-        type NeedRehash = unsafe extern "C" fn(*const Policy, usize, usize, usize) -> Pair;
-        let h = unsafe { libc::dlopen(c"libstdc++.so.6".as_ptr(), libc::RTLD_NOW) };
-        if h.is_null() {
-            eprintln!("note: no libstdc++.so.6 on this machine; the comparison did not run");
-            return;
-        }
-        let sym = |name: &std::ffi::CStr| {
-            let p = unsafe { libc::dlsym(h, name.as_ptr()) };
-            assert!(!p.is_null(), "{name:?}");
-            p
-        };
-        let next_bkt: NextBkt = unsafe {
-            std::mem::transmute(sym(c"_ZNKSt8__detail20_Prime_rehash_policy11_M_next_bktEm"))
-        };
-        let need_rehash: NeedRehash = unsafe {
-            std::mem::transmute(sym(
-                c"_ZNKSt8__detail20_Prime_rehash_policy14_M_need_rehashEmmm",
-            ))
-        };
-        for n in (0..5000u64).chain([1 << 20, 1 << 33, u64::MAX / 4]) {
-            let mut theirs = Policy {
-                max_load_factor: 1.0,
-                next_resize: 0,
-            };
-            let b = unsafe { next_bkt(std::ptr::addr_of_mut!(theirs), n as usize) } as u64;
-            let mut ours = PrimeRehashPolicy::default();
-            assert_eq!(ours.next_bkt(n), b, "next_bkt({n})");
-            assert_eq!(
-                ours.next_resize, theirs.next_resize as u64,
-                "next_bkt({n}) resize"
-            );
-        }
-        // A table growing one element at a time, from each starting state.
-        for start in [0u64, 13, 29] {
-            let mut theirs = Policy {
-                max_load_factor: 1.0,
-                next_resize: start as usize,
-            };
-            let mut ours = PrimeRehashPolicy { next_resize: start };
-            let mut bkt = if start == 0 { 1 } else { start };
-            for n in 0..3000u64 {
-                let r = unsafe {
-                    need_rehash(std::ptr::addr_of_mut!(theirs), bkt as usize, n as usize, 1)
-                };
-                let o = ours.need_rehash(bkt, n, 1);
-                assert_eq!(
-                    o,
-                    r.first.then_some(r.second as u64),
-                    "need_rehash({bkt}, {n}, 1)"
-                );
-                assert_eq!(
-                    ours.next_resize, theirs.next_resize as u64,
-                    "need_rehash({bkt}, {n}, 1) resize"
-                );
-                if let Some(b) = o {
-                    bkt = b;
-                }
-            }
-        }
     }
 
     struct K(u64, u32);

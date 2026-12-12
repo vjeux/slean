@@ -35,10 +35,10 @@ use crate::name::{
     name_prefix, name_string,
 };
 use crate::nat::Nat;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, string_to_str};
 use rustc_hash::FxHashMap;
 use slean_leanobj::abi::{add_heartbeats, heartbeats, set_heartbeats};
-use slean_rt::lean::lean_object;
 use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::sync::{Arc, Condvar, Mutex, OnceLock};
@@ -104,29 +104,21 @@ fn hook(
 
 /// A new reference to a lean-obj handle's object.
 fn from_handle(o: &lean_obj::Obj) -> Obj {
-    // SAFETY: `o` is a valid object (or scalar) that the caller keeps alive for the call; the
-    // result holds a reference of its own.
-    unsafe { Obj::from_borrowed(lean_obj::ffi::as_raw(o)) }
+    o.clone()
 }
 
 /// A Lean object that threads may share: a scalar, a multi-threaded object (atomic counts) or a
-/// persistent one (count never touched).
-struct SharedObj(Obj);
+/// persistent one (count never touched): lean-obj's `Shared` (spec 003 DEC-4).
+type SharedObj = lean_obj::Shared<Obj>;
 
-// SAFETY: `SharedObj::of` admits only scalars and multi-threaded or persistent objects, whose
-// reference counts are updated atomically or not at all, and which are never updated in place
-// (an update needs an exclusive object, and neither kind is ever exclusive).
-unsafe impl Send for SharedObj {}
-// SAFETY: as for `Send`: a shared reference only reads and retains.
-unsafe impl Sync for SharedObj {}
+/// `o` as a [`SharedObj`] when it is already shareable (nothing is marked).
+fn shared_of(o: &Obj) -> Option<SharedObj> {
+    o.is_shareable().then(|| lean_obj::Shared::new(o.clone()))
+}
 
-impl SharedObj {
-    fn of(o: &Obj) -> Option<SharedObj> {
-        o.is_shareable().then(|| SharedObj(o.clone()))
-    }
-    fn share(&self) -> SharedObj {
-        SharedObj(self.0.clone())
-    }
+/// `o`, its object graph marked multi-threaded (`mark_mt`), as a [`SharedObj`].
+fn share_mt(o: &Obj) -> SharedObj {
+    lean_obj::Shared::new(o.clone())
 }
 
 /// One component of a name, as Rust data: recording a name takes no reference to it, so the
@@ -238,7 +230,7 @@ pub(crate) fn record_find(n: &Obj, found: Option<&Obj>) {
             r.poisoned = true;
             return;
         };
-        let found = match found.map(SharedObj::of) {
+        let found = match found.map(shared_of) {
             None => None,
             Some(Some(s)) => Some(s),
             Some(None) => {
@@ -348,10 +340,10 @@ pub fn submit(
     // The kernel's persistent objects exist before a worker allocates (`initialize` takes its
     // own allocations out of this thread's heartbeats).
     crate::initialize();
-    let Some(d) = SharedObj::of(decl) else {
+    let Some(d) = shared_of(decl) else {
         return;
     };
-    let cancel_tk = match cancel_tk.map(SharedObj::of) {
+    let cancel_tk = match cancel_tk.map(shared_of) {
         None => None,
         Some(Some(t)) => Some(t),
         Some(None) => return,
@@ -367,7 +359,7 @@ pub fn submit(
     });
     {
         let mut s = slots().lock().expect("speculation slots");
-        let key = slot.decl.0.raw() as usize;
+        let key = slot.decl.get().addr();
         s.by_addr.insert(key, slot.clone());
         s.order.push_back(key);
         while s.order.len() > MAX_SLOTS {
@@ -376,7 +368,7 @@ pub fn submit(
             }
         }
     }
-    let checked = checked.and_then(SharedObj::of);
+    let checked = checked.and_then(shared_of);
     engine().push(Msg::Submit(Submission { slot, checked }));
 }
 
@@ -452,11 +444,14 @@ impl Slot {
     fn cancelled(&self) -> bool {
         self.cancel_tk
             .as_ref()
-            .is_some_and(|t| crate::interrupt::token_is_set(t.0.raw()))
+            .is_some_and(|t| crate::interrupt::token_is_set(Some(t.get())))
     }
 
     fn name(&self) -> Obj {
-        decl_val(&self.decl.0).to_constant_val().get_name().clone()
+        decl_val(&self.decl.get())
+            .to_constant_val()
+            .get_name()
+            .clone()
     }
 }
 
@@ -467,32 +462,38 @@ impl SpecEnv {
         pending: Vec<Arc<Slot>>,
         mut keep: impl FnMut(&Environment, &Slot) -> bool,
     ) -> (Environment, Vec<Arc<Slot>>) {
-        let mut env = Environment::from_obj(base.0.clone());
+        let mut env = Environment::from_obj(base.get().clone());
         let mut kept = Vec::new();
         for s in pending {
             if !keep(&env, &s) {
                 continue;
             }
-            if let Ok(e) = env.add(&s.decl.0, false) {
+            if let Ok(e) = env.add(&s.decl.get(), false) {
                 env = e;
                 kept.push(s);
             }
         }
-        env.obj().mark_mt();
         (env, kept)
     }
 
     /// Builds on `checked`, a checked environment newer than `base`: the pending declarations it
     /// lacks are added again (but those of cancelled elaborations). Whether it moved.
     fn rebase(&mut self, checked: &SharedObj) -> bool {
-        if self.base.as_ref().is_some_and(|b| b.0.ptr_eq(&checked.0)) {
+        if self
+            .base
+            .as_ref()
+            .is_some_and(|b| b.get().ptr_eq(&checked.get()))
+        {
             return false;
         }
         let (env, kept) = SpecEnv::build(checked, std::mem::take(&mut self.pending), |env, s| {
-            !s.cancelled() && !env.find(&s.name()).is_some_and(|i| i.0.ptr_eq(&s.decl.0))
+            !s.cancelled()
+                && !env
+                    .find(&s.name())
+                    .is_some_and(|i| i.0.ptr_eq(&s.decl.get()))
         });
-        self.base = Some(checked.share());
-        self.env = SharedObj::of(env.obj());
+        self.base = Some(checked.clone());
+        self.env = Some(share_mt(env.obj()));
         self.pending = kept;
         true
     }
@@ -503,22 +504,21 @@ impl SpecEnv {
         if !self.pending.iter().any(|s| s.cancelled()) {
             return;
         }
-        let Some(base) = self.base.as_ref().map(SharedObj::share) else {
+        let Some(base) = self.base.as_ref().map(SharedObj::clone) else {
             return;
         };
         let (env, kept) = SpecEnv::build(&base, std::mem::take(&mut self.pending), |_, s| {
             !s.cancelled()
         });
-        self.env = SharedObj::of(env.obj());
+        self.env = Some(share_mt(env.obj()));
         self.pending = kept;
     }
 
     /// Adds the declaration of `slot`, unchecked.
     fn push(&mut self, slot: Arc<Slot>) {
         let Some(env) = &self.env else { return };
-        if let Ok(e) = Environment::from_obj(env.0.clone()).add(&slot.decl.0, false) {
-            e.obj().mark_mt();
-            self.env = SharedObj::of(e.obj());
+        if let Ok(e) = Environment::from_obj(env.get().clone()).add(&slot.decl.get(), false) {
+            self.env = Some(share_mt(e.obj()));
             self.pending.push(slot);
         }
     }
@@ -527,13 +527,16 @@ impl SpecEnv {
     /// lacks it.
     fn without(&self, name: &Obj) -> Option<SharedObj> {
         let base = self.base.as_ref()?;
-        if Environment::from_obj(base.0.clone()).find(name).is_some() {
+        if Environment::from_obj(base.get().clone())
+            .find(name)
+            .is_some()
+        {
             return None;
         }
         let (env, _) = SpecEnv::build(base, self.pending.clone(), |_, s| {
             !crate::name::name_eq(&s.name(), name)
         });
-        SharedObj::of(env.obj())
+        Some(share_mt(env.obj()))
     }
 }
 
@@ -598,14 +601,14 @@ fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
     if submitted {
         pool().push(Job {
             slot,
-            env: env.share(),
+            env: env.clone(),
         });
     }
 }
 
 /// Whether the speculative environment `env` has the constant named `parts`.
 fn env_has(env: &SharedObj, parts: &[Part]) -> bool {
-    Environment::from_obj(env.0.clone())
+    Environment::from_obj(env.get().clone())
         .find(&mk_name_of_parts(parts))
         .is_some()
 }
@@ -658,7 +661,7 @@ fn engine_main() {
         }
         if let Some(c) = &sub.checked
             && spec_env.rebase(c)
-            && let Some(env) = spec_env.env.as_ref().map(SharedObj::share)
+            && let Some(env) = spec_env.env.as_ref().map(SharedObj::clone)
         {
             // A newer checked environment may hold constants a waiting speculation missed.
             let (ready, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut waiting)
@@ -670,21 +673,21 @@ fn engine_main() {
                 redispatch(&spec_env, s);
             }
         }
-        let Some(mut env) = spec_env.env.as_ref().map(SharedObj::share) else {
+        let Some(mut env) = spec_env.env.as_ref().map(SharedObj::clone) else {
             continue;
         };
         let name = sub.slot.name();
         // Another declaration of the same name (one per branch: the auxiliary lemmas each proof
         // realizes on its own branch): check against the environment without it.
-        if Environment::from_obj(env.0.clone())
+        if Environment::from_obj(env.get().clone())
             .find(&name)
-            .is_some_and(|info| !info.0.ptr_eq(&sub.slot.decl.0))
+            .is_some_and(|info| !info.0.ptr_eq(&sub.slot.decl.get()))
             && let Some(alt) = spec_env.without(&name)
         {
             env = alt;
         }
         spec_env.push(sub.slot.clone());
-        if Environment::from_obj(env.0.clone()).diagnostics_enabled() {
+        if Environment::from_obj(env.get().clone()).diagnostics_enabled() {
             continue;
         }
         dispatch(sub.slot, &env);
@@ -843,18 +846,15 @@ impl std::fmt::Display for Why {
 /// The recorded speculative check of `job`'s declaration.
 fn speculate(job: &Job) -> Result<Spec, Why> {
     let slot = &job.slot;
-    let env = Environment::from_obj(job.env.0.clone());
-    let tk = slot
-        .cancel_tk
-        .as_ref()
-        .map_or(std::ptr::null_mut(), |t| t.0.raw());
+    let env = Environment::from_obj(job.env.get().clone());
+    let tk = slot.cancel_tk.as_ref().map(|t| t.get());
     crate::interrupt::reset_heartbeat();
     let scopes = crate::interrupt::Scopes::new(slot.max_heartbeat, slot.max_rec_depth, tk);
     let stack = crate::interrupt::stack_available();
     RECORDER.with(|r| *r.borrow_mut() = Recorder::default());
     RECORDING.with(|r| r.set(true));
     let hb0 = heartbeats();
-    let r = env.check_before_add(&slot.decl.0);
+    let r = env.check_before_add(&slot.decl.get());
     let allocs = heartbeats() - hb0;
     let ticks = crate::interrupt::ticks();
     RECORDING.with(|r| r.set(false));
@@ -911,26 +911,21 @@ pub(crate) fn consume(
     d: &Obj,
     max_heartbeat: usize,
     max_rec_depth: usize,
-    cancel_tk: *mut lean_object,
+    cancel_tk: Option<&Obj>,
 ) -> Option<Environment> {
-    // A heartbeat cross-check compares the C++ kernel's allocations with this call's.
-    if !enabled()
-        || !speculable(d)
-        || (slean_leanobj::crosscheck::enabled()
-            && slean_leanobj::crosscheck::compares_heartbeats())
-    {
+    if !enabled() || !speculable(d) {
         return None;
     }
     let slot = slots()
         .lock()
         .expect("speculation slots")
         .by_addr
-        .remove(&(d.raw() as usize));
+        .remove(&(d.addr()));
     let Some(slot) = slot else {
         log(d, "miss: not submitted");
         return None;
     };
-    if !slot.decl.0.ptr_eq(d) {
+    if !slot.decl.get().ptr_eq(d) {
         return None;
     }
     let start = logging().then(std::time::Instant::now);
@@ -951,9 +946,10 @@ pub(crate) fn consume(
     // For the log: whether the speculation had finished when the real check came, or how long
     // the real check waited for it.
     let waited = start.map(|s| s.elapsed().as_micros()).unwrap_or(0);
-    let same_tk = match &slot.cancel_tk {
-        Some(t) => t.0.raw() == cancel_tk,
-        None => cancel_tk.is_null(),
+    let same_tk = match (&slot.cancel_tk, cancel_tk) {
+        (Some(t), Some(c)) => t.get().ptr_eq(c),
+        (None, None) => true,
+        _ => false,
     };
     if !same_tk
         || slot.max_heartbeat != max_heartbeat
@@ -1053,7 +1049,7 @@ fn validate(kenv: &Environment, spec: &Spec) -> bool {
     reads_match(&spec.reads, |r| {
         let n = mk_name_of_parts(&r.parts);
         debug_assert_eq!(name_hash(&n), r.hash);
-        kenv.find(&n).map(|info| info.0.raw() as usize)
+        kenv.find(&n).map(|info| info.0.addr())
     })
 }
 
@@ -1064,7 +1060,7 @@ fn reads_match(reads: &[Read], mut lookup: impl FnMut(&Read) -> Option<usize>) -
         let found = lookup(r);
         match (found, &r.found) {
             (None, None) => true,
-            (Some(a), Some(f)) => a == f.0.raw() as usize,
+            (Some(a), Some(f)) => a == f.get().addr(),
             _ => false,
         }
     })
@@ -1078,13 +1074,13 @@ mod tests {
         Read {
             hash: 0,
             parts: name.iter().map(|s| Part::Str((*s).into())).collect(),
-            found: found.map(|a| SharedObj(Obj::boxed(a))),
+            found: found.map(|a| lean_obj::Shared::new(Obj::boxed(a))),
         }
     }
 
     fn slot(state: State) -> Slot {
         Slot {
-            decl: SharedObj(Obj::boxed(1)),
+            decl: lean_obj::Shared::new(Obj::boxed(1)),
             cancel_tk: None,
             max_heartbeat: 0,
             max_rec_depth: 0,
@@ -1098,7 +1094,7 @@ mod tests {
     /// answers every recorded lookup the same way: the same constant info, or none for none.
     #[test]
     fn reads_must_all_match() {
-        let addr = |a: usize| Obj::boxed(a).raw() as usize;
+        let addr = |a: usize| Obj::boxed(a).addr();
         let reads = [read(&["Nat", "succ"], Some(7)), read(&["foo"], None)];
         let env = |r: &Read| match &r.parts[..] {
             [Part::Str(a), Part::Str(b)] if &**a == "Nat" && &**b == "succ" => Some(addr(7)),

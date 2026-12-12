@@ -3,6 +3,7 @@
 
 use crate::environment::Environment;
 use crate::local_ctx::LocalCtx;
+use crate::obj::ObjExt as _;
 use crate::obj::{Obj, mk_string};
 
 /// A C++ kernel exception. The variants hold the same objects the C++ classes copy.

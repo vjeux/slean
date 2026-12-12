@@ -1353,6 +1353,7 @@ name = "slean-kernel-lean"
 version = "0.0.0"
 dependencies = [
  "lean-obj",
+ "lean-types",
  "libc",
  "rustc-hash",
  "slean-env",
