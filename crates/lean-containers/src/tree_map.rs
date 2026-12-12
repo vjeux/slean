@@ -430,6 +430,11 @@ pub mod raw {
     pub fn erase(cmp: &impl Fn(&Obj, &Obj) -> Ordering, t: Obj, k: &Obj) -> Obj {
         erase_obj(cmp, t, k)
     }
+    /// `min?`'s key: the leftmost node's, in O(log n) (a fold for the first key visits every
+    /// node).
+    pub fn min_key(t: &Obj) -> Option<&Obj> {
+        min_key_obj(t)
+    }
 }
 
 /// `Impl.min?`'s key (Std/Data/DTreeMap/Internal/Queries.lean): the leftmost node's key.

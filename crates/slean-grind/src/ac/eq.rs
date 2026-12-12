@@ -882,11 +882,13 @@ fn need_check(m: &mut ACM<'_>) -> Res<bool> {
 
 /// `getNext?` (private): the queue's least constraint, removed.
 fn get_next_q(m: &mut ACM<'_>) -> Res<Option<EqCnstr>> {
-    let q = queue_obj(&get_struct(m)?);
-    let min = lean_containers::tree_map::raw::foldl(&q, None, |acc: Option<Obj>, k, _| {
-        acc.or_else(|| Some(k.clone()))
-    });
-    let Some(c) = min else {
+    // `(← getStruct).queue.min?`: the leftmost node (a fold for the first key was O(n) per step),
+    // read in a block so that the erase below finds the queue exclusive
+    let c = {
+        let q = queue_obj(&get_struct(m)?);
+        lean_containers::tree_map::raw::min_key(&q).cloned()
+    };
+    let Some(c) = c else {
         return Ok(None);
     };
     let c = EqCnstr::from_obj(c);
