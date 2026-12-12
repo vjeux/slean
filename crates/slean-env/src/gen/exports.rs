@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1983037eb67eb651
+//! ports.txt fingerprint: bc67b89b182d21ef
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2574,8 +2574,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_IR_CompilerM, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_KeyedDeclsAttribute_evalIdentKey(O, O, O) -> O; // Lean.KeyedDeclsAttribute.evalIdentKey def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_KeyedDeclsAttribute_evalIdentKey___boxed(O, O, O, O) -> O; // Lean.KeyedDeclsAttribute.evalIdentKey (boxed)
         l_Lean_KeyedDeclsAttribute_instInhabitedDef(O) -> O; // Lean.KeyedDeclsAttribute.instInhabitedDef def (Erased) : Object
         l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg() -> O; // Lean.KeyedDeclsAttribute.instInhabitedDef._redArg def (Void) : Object
         l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg___boxed(O) -> O; // Lean.KeyedDeclsAttribute.instInhabitedDef._redArg (boxed)
@@ -2608,6 +2606,10 @@ lean_obj::export! {
     port "Lean.KeyedDeclsAttribute.ExtensionState.insert" = crate::keyed_decls_attribute::extension_state_insert {
         fn l_Lean_KeyedDeclsAttribute_ExtensionState_insert(x0: _ O, x1: lean_types::lean::keyed_decls_attribute::ExtensionState<lean_obj::Obj>, x2: lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>) -> lean_types::lean::keyed_decls_attribute::ExtensionState<lean_obj::Obj>;
         red_arg l_Lean_KeyedDeclsAttribute_ExtensionState_insert___redArg(x1, x2);
+    }
+    port "Lean.KeyedDeclsAttribute.evalIdentKey" = crate::keyed_decls_attribute::eval_ident_key {
+        fn l_Lean_KeyedDeclsAttribute_evalIdentKey(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_KeyedDeclsAttribute_evalIdentKey___boxed;
     }
     port "Lean.KeyedDeclsAttribute.addBuiltin" = crate::keyed_decls_attribute::add_builtin {
         fn l_Lean_KeyedDeclsAttribute_addBuiltin(x0: _ O, x1: &lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>, x2: lean_types::init::prelude::Name, x3: lean_types::init::prelude::Name, x4: lean_obj::Obj, x5: void) -> eio ();
@@ -4353,14 +4355,6 @@ lean_obj::export! {
     port "_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_sanitize_names {
         fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_keyeddeclsattribute_pending;
-    port "Lean.KeyedDeclsAttribute.evalIdentKey" = crate::keyed_decls_attribute::eval_ident_key {
-        fn l_Lean_KeyedDeclsAttribute_evalIdentKey(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_KeyedDeclsAttribute_evalIdentKey___boxed;
     }
 }
 
