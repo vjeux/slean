@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 79361d961a81e858
+//! ports.txt fingerprint: 14447b39bdec95a1
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -65,8 +65,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Util_Recognizers, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Compiler_CSimp_add(O, u8, O, O) -> O; // Lean.Compiler.CSimp.add def (TObject, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_CSimp_add___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.add (boxed)
         l_Lean_Compiler_CSimp_replaceConstant(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant def (Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_CSimp_replaceConstant___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant (boxed)
         l_Lean_Compiler_CSimp_replaceConstant_x3f(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant? def (Object, @& Object, @& Object, @& TObject, Void) : Object
@@ -86,6 +84,26 @@ lean_obj::export! {
     port "Lean.Compiler.hasCSimpAttribute" = crate::compiler::c_simp_attr::has_c_simp_attribute {
         fn l_Lean_Compiler_hasCSimpAttribute(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Compiler_hasCSimpAttribute___boxed;
+    }
+    port "Lean.Compiler.CSimp.add" = crate::compiler::c_simp_attr::add {
+        fn l_Lean_Compiler_CSimp_add(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_CSimp_add___boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.isConstantReplacement?" = crate::compiler::c_simp_attr::is_constant_replacement {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_isConstantReplacement_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::c_simp_attr::Entry> via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_isConstantReplacement_x3f___boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn" = crate::compiler::c_simp_attr::init_fn {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn(x0: void) -> eio ();
+        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0" = crate::compiler::c_simp_attr::init_fn_lam_0 {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0___boxed;
+    }
+    port "_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1" = crate::compiler::c_simp_attr::init_fn_lam_1 {
+        fn l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1___boxed;
     }
 }
 
@@ -1698,13 +1716,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Init_Data_Range_Polymorphic_Stream, runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_ModPkgExt] meta [];
     forward [
-        l_Lean_declareBuiltin(O, O, O, O) -> O; // Lean.declareBuiltin def (TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_declareBuiltin___boxed(O, O, O, O, O) -> O; // Lean.declareBuiltin (boxed)
         l_Lean_registerInitAttr(O, u8, O) -> O; // Lean.registerInitAttr def (TObject, UInt8, TObject, Void) : Object
         l_Lean_registerInitAttr___boxed(O, O, O, O) -> O; // Lean.registerInitAttr (boxed)
-        l_Lean_runInitAttrsForModules(O, O, O) -> O; // Lean.runInitAttrsForModules def (Object, @& Object, @& Object, Void) : Object
-        l_Lean_runInitAttrsForModules___boxed(O, O, O, O) -> O; // Lean.runInitAttrsForModules (boxed)
-        lean_run_init_attrs(O, O) -> O; // _private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs def (Object, Object, Void) : Object
     ];
     extern_boxed [
         l_Lean_runInit___boxed = lean_run_init(O borrowed, O borrowed, O borrowed, O borrowed, void) -> O; // Lean.runInit (boxed, over its extern symbol)
@@ -1764,6 +1777,22 @@ lean_obj::export! {
     }
     port "Lean.setBuiltinInitAttr" = crate::compiler::init_attr::set_builtin_init_attr {
         fn l_Lean_setBuiltinInitAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
+    }
+    port "Lean.declareBuiltin" = crate::compiler::init_attr::declare_builtin {
+        fn l_Lean_declareBuiltin(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_declareBuiltin___boxed;
+    }
+    port "_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod" = crate::compiler::init_attr::run_init_attr_for_mod {
+        fn l___private_Lean_Compiler_InitAttr_0__Lean_runInitAttrForMod(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::lean::data::options::Options, x2: lean_types::lean::environment::EffectiveImport, x3: &lean_obj::Nat, x4: void) -> eio ();
+        boxed l___private_Lean_Compiler_InitAttr_0__Lean_runInitAttrForMod___boxed;
+    }
+    port "Lean.runInitAttrsForModules" = crate::compiler::init_attr::run_init_attrs_for_modules {
+        fn l_Lean_runInitAttrsForModules(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::LArray<lean_obj::Nat>, x2: &lean_types::lean::data::options::Options, x3: void) -> eio ();
+        boxed l_Lean_runInitAttrsForModules___boxed;
+    }
+    port "_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs" = crate::compiler::init_attr::run_init_attrs {
+        fn lean_run_init_attrs(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::data::options::Options, x2: void) -> eio ();
+        boxed l___private_Lean_Compiler_InitAttr_0__Lean_runInitAttrs___boxed;
     }
     port "Lean.getRegularInitAttrModIdxs" = crate::compiler::init_attr::get_regular_init_attr_mod_idxs {
         fn l_Lean_getRegularInitAttrModIdxs(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_obj::Nat>;
@@ -2378,8 +2407,6 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.void.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Compiler_LCNF_compileInductives(O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives def (@& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_compileInductives___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives (boxed)
-        l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.hasTrivialImpureStructure? def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.hasTrivialImpureStructure? (boxed)
         l_Lean_Compiler_LCNF_setCtorLayout(O, O, O) -> O; // Lean.Compiler.LCNF.setCtorLayout def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Compiler_LCNF_setCtorLayout___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.setCtorLayout (boxed)
         l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialImpureStructure? def (TObject, @& Object, @& TObject, Void) : Object
@@ -2405,6 +2432,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.setImpureType" = crate::compiler::lcnf::to_impure_type::set_impure_type {
         fn l_Lean_Compiler_LCNF_setImpureType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Compiler_LCNF_setImpureType___boxed;
+    }
+    port "Lean.Compiler.LCNF.hasTrivialImpureStructure?" = crate::compiler::lcnf::to_impure_type::has_trivial_impure_structure_q {
+        fn l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::Option<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_hasTrivialImpureStructure_x3f___boxed;
     }
     port "Lean.Compiler.LCNF.nameToImpureType" = crate::compiler::lcnf::to_impure_type::name_to_impure_type_entry {
         fn l_Lean_Compiler_LCNF_nameToImpureType(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
@@ -2460,6 +2491,28 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2" = crate::compiler::lcnf::to_impure_type::ctor_layout_ext_export {
         fn l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_compiler_main = "Lean.Compiler.Main";
+    initializers runtime_initialize_Lean_Compiler_Main, meta_initialize_Lean_Compiler_Main, initialize_Lean_Compiler_Main;
+    imports [
+        Lean_Compiler_LCNF: runtime_initialize_Lean_Compiler_LCNF, initialize_Lean_Compiler_LCNF;
+        Lean_Compiler_Options: runtime_initialize_Lean_Compiler_Options, initialize_Lean_Compiler_Options;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF, runtime_initialize_Lean_Compiler_Options] meta [];
+    forward [
+        l_Lean_Compiler_compile(O, O, O) -> O; // Lean.Compiler.compile def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_compile___boxed(O, O, O, O) -> O; // Lean.Compiler.compile (boxed)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Compiler_Main_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Main_509999922____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Compiler.Main.0.Lean.Compiler.initFn._@.Lean.Compiler.Main.509999922._hygCtx._hyg.2" = crate::compiler::main_startup::init_fn {
+        fn l___private_Lean_Compiler_Main_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Main_509999922____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Compiler_Main_0__Lean_Compiler_initFn_00___x40_Lean_Compiler_Main_509999922____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2537,8 +2590,6 @@ lean_obj::export! {
         l_Lean_ModuleEnvExtension_instInhabited___boxed(O, O) -> O; // Lean.ModuleEnvExtension.instInhabited (boxed)
         l_Lean_ModuleEnvExtension_instInhabited___redArg() -> O; // Lean.ModuleEnvExtension.instInhabited._redArg def (Void) : Object
         l_Lean_ModuleEnvExtension_instInhabited___redArg___boxed(O) -> O; // Lean.ModuleEnvExtension.instInhabited._redArg (boxed)
-        l_Lean_registerModuleEnvExtension(O, O, O, O) -> O; // Lean.registerModuleEnvExtension def (Erased, @& TObject, Object, TObject, Void) : Object
-        l_Lean_registerModuleEnvExtension___boxed(O, O, O, O, O) -> O; // Lean.registerModuleEnvExtension (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt];
@@ -2553,6 +2604,10 @@ lean_obj::export! {
     }
     port "Lean.getSymbolStem" = crate::compiler::mod_pkg_ext::get_symbol_stem {
         fn lean_get_symbol_stem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
+    }
+    port "Lean.registerModuleEnvExtension" = crate::compiler::mod_pkg_ext::register_module_env_extension {
+        fn l_Lean_registerModuleEnvExtension(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_types::init::prelude::Name, x4: void) -> eio lean_obj::Obj;
+        boxed l_Lean_registerModuleEnvExtension___boxed;
     }
     port "Lean.registerModuleEnvExtension._redArg" = crate::compiler::mod_pkg_ext::register_module_env_extension_red_arg_entry {
         fn l_Lean_registerModuleEnvExtension___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
@@ -2850,5 +2905,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler, lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_coalescerc, lean_compiler_lcnf_emitc, lean_compiler_lcnf_emitutil, lean_compiler_lcnf_expandresetreuse, lean_compiler_lcnf_explicitboxing, lean_compiler_lcnf_explicitrc, lean_compiler_lcnf_inferborrow, lean_compiler_lcnf_propagateborrow, lean_compiler_lcnf_resetreuse, lean_compiler_lcnf_simplegroundexpr, lean_compiler_lcnf_toimpure, lean_compiler_lcnf_toimpuretype, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_options, lean_compiler_specialize];
+    entry_points [lean_compiler, lean_compiler_borrowedannotation, lean_compiler_csimpattr, lean_compiler_closedtermcache, lean_compiler_exportattr, lean_compiler_externattr, lean_compiler_ffi, lean_compiler_ir, lean_compiler_ir_basic, lean_compiler_ir_checker, lean_compiler_ir_compilerm, lean_compiler_ir_emitutil, lean_compiler_ir_format, lean_compiler_ir_llvmbindings, lean_compiler_ir_meta, lean_compiler_ir_normids, lean_compiler_ir_sorry, lean_compiler_ir_toir, lean_compiler_ir_toirtype, lean_compiler_ir_unboxresult, lean_compiler_implementedbyattr, lean_compiler_initattr, lean_compiler_inlineattrs, lean_compiler_lcnf_coalescerc, lean_compiler_lcnf_emitc, lean_compiler_lcnf_emitutil, lean_compiler_lcnf_expandresetreuse, lean_compiler_lcnf_explicitboxing, lean_compiler_lcnf_explicitrc, lean_compiler_lcnf_inferborrow, lean_compiler_lcnf_propagateborrow, lean_compiler_lcnf_resetreuse, lean_compiler_lcnf_simplegroundexpr, lean_compiler_lcnf_toimpure, lean_compiler_lcnf_toimpuretype, lean_compiler_main, lean_compiler_metaattr, lean_compiler_modpkgext, lean_compiler_namedemangling, lean_compiler_namemangling, lean_compiler_neverextractattr, lean_compiler_noncomputableattr, lean_compiler_old, lean_compiler_options, lean_compiler_specialize];
 }
