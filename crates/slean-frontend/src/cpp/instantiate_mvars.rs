@@ -7,7 +7,6 @@
 //! counts, which decide what is cached and what Lean's allocator counts as heartbeats.
 
 use lean_obj::{LArray, Nat, Obj, Value};
-use slean_leanobj::crosscheck;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_leanobj::instantiate::apply_beta;
 use slean_leanobj::level::{update_max, update_succ};
@@ -931,19 +930,8 @@ fn mk_pair(a: ObjRef, b: ObjRef) -> ObjRef {
 }
 
 lean_obj::export! {
-    native fn lean_instantiate_expr_mvars(m: ObjRef, e: Expr) -> ObjRef = crate::cpp::instantiate_mvars::instantiate_expr_mvars;
-    native fn lean_instantiate_level_mvars(m: ObjRef, l: Level) -> ObjRef = crate::cpp::instantiate_mvars::instantiate_level_mvars;
-}
-
-/// `lean_instantiate_expr_mvars`, cross-checked against the C++ original under `SLEAN_CROSSCHECK`
-/// (the result `(mctx', e')` compared by its differences from `(m, e)`).
-pub fn instantiate_expr_mvars(m: ObjRef, e: Expr) -> ObjRef {
-    crosscheck::owned_pair_call("lean_instantiate_expr_mvars", m, e, run_instantiate_all)
-}
-
-/// `lean_instantiate_level_mvars`, cross-checked like [`instantiate_expr_mvars`].
-pub fn instantiate_level_mvars(m: ObjRef, l: Level) -> ObjRef {
-    crosscheck::owned_pair_call("lean_instantiate_level_mvars", m, l, run_instantiate_level)
+    native fn lean_instantiate_expr_mvars(m: ObjRef, e: Expr) -> ObjRef = crate::cpp::instantiate_mvars::run_instantiate_all;
+    native fn lean_instantiate_level_mvars(m: ObjRef, l: Level) -> ObjRef = crate::cpp::instantiate_mvars::run_instantiate_level;
 }
 
 /// `instantiateExprMVars`'s kernel (`lean_instantiate_expr_mvars`, C++ `run_instantiate_all`):

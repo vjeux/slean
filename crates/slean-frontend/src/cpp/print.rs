@@ -5,7 +5,6 @@
 //! renamed metavariable names) while printing binders, which Lean counts as heartbeats.
 
 use lean_obj::{LString, LeanLazy, Nat, Value};
-use slean_leanobj::crosscheck::{self, ExportShape};
 use slean_leanobj::for_each::for_each_offset;
 use slean_leanobj::instantiate::instantiate;
 use slean_leanobj::level::is_explicit;
@@ -480,18 +479,11 @@ lean_obj::export! {
 
 /// `Expr.dbgToString` (`lean_expr_dbg_to_string`).
 pub fn dbg_to_string(e: &Expr) -> LString {
-    crosscheck::borrowed_object_call(
-        "lean_expr_dbg_to_string",
-        ExportShape::Full,
-        &[e.obj()],
-        || {
-            let mut out = Vec::new();
-            {
-                // The C++ prints `expr(e, true)`: a new reference for the duration.
-                let e = e.clone();
-                Printer { out: &mut out }.print(&e);
-            }
-            LString::new(&String::from_utf8_lossy(&out))
-        },
-    )
+    let mut out = Vec::new();
+    {
+        // The C++ prints `expr(e, true)`: a new reference for the duration.
+        let e = e.clone();
+        Printer { out: &mut out }.print(&e);
+    }
+    LString::new(&String::from_utf8_lossy(&out))
 }
