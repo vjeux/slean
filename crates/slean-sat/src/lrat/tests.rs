@@ -542,3 +542,120 @@ fn lrat_random_bytes_parse_or_reject() {
     eprintln!("random bytes: accepted {accepted}, rejected {rejected}");
     assert!(accepted > 2_000 && rejected > 2_000);
 }
+
+use super::cert_of_lrat;
+
+/// spec 028 FR4: `LratCert.ofFile`'s text on solver-like proofs, as Lean v4.36.0 prints it
+/// (`lratProofToString`, of `trim proof` when trimming): unused steps dropped, steps renumbered
+/// from the first id, each clause deleted after its last use (duplicate hints deleted twice, RAT
+/// group ids included), the input's deletions dropped by trimming and printed as `1 d` without.
+#[test]
+fn lrat_trim_cases() {
+    let cases: [(&[u8], &str, &str); 2] = [
+        (
+            b"5 1 0 1 2 0\n6 2 0 3 0\n7 0 5 3 4 0\n",
+            "5 1 0 1 2 0\n6 2 0 3 0\n7 0 5 3 4 0\n",
+            "5 1 0 1 2 0\n1 d 1 2 0\n6 0 5 3 4 0\n",
+        ),
+        (
+            b"5 -1 2 0 1 1 -3 4 0\n5 d 2 0\n6 0 5 4 0\n",
+            "5 -1 2 0 1 1 -3 4 0\n1 d 2 0\n6 0 5 4 0\n",
+            "5 -1 2 0 1 1 -3 4 0\n1 d 1 1 3 0\n6 0 5 4 0\n",
+        ),
+    ];
+    for (input, plain, trimmed) in cases {
+        let p = cert_of_lrat(input, false).expect("printable");
+        assert_eq!(p.text, plain);
+        assert_eq!((p.before, p.after), (3, 3));
+        let t = cert_of_lrat(input, true).expect("trimmable");
+        assert_eq!(t.text, trimmed);
+        assert_eq!(t.before, 3);
+        assert_eq!(t.after, trimmed.lines().count());
+        // The binary format gives the same certificate.
+        let binary = to_binary(&dense_actions(input));
+        assert_eq!(
+            cert_of_lrat(&binary, true).expect("trimmable").text,
+            trimmed
+        );
+    }
+}
+
+/// The actions of a text proof, for re-encoding it in the binary format.
+fn dense_actions(input: &[u8]) -> Vec<Action> {
+    let mut out = Vec::new();
+    for line in std::str::from_utf8(input).unwrap().lines() {
+        let nums: Vec<i128> = line
+            .split_whitespace()
+            .filter(|w| *w != "d")
+            .map(|w| w.parse().unwrap())
+            .collect();
+        let id = nums[0] as u128;
+        if line.contains(" d ") {
+            let ids = nums[1..nums.len() - 1].iter().map(|&x| x as u128).collect();
+            out.push(Action::Del { ids });
+            continue;
+        }
+        let zero = nums[1..].iter().position(|&x| x == 0).unwrap() + 1;
+        let clause: Vec<i128> = nums[1..zero].to_vec();
+        let rest = &nums[zero + 1..nums.len() - 1];
+        let first_group = rest.iter().position(|&x| x < 0).unwrap_or(rest.len());
+        let rup_hints = rest[..first_group].iter().map(|&x| x as u128).collect();
+        let mut groups: Vec<(u128, Vec<u128>)> = Vec::new();
+        for &x in &rest[first_group..] {
+            if x < 0 {
+                groups.push(((-x) as u128, Vec::new()));
+            } else {
+                groups.last_mut().unwrap().1.push(x as u128);
+            }
+        }
+        out.push(if clause.is_empty() {
+            Action::AddEmpty {
+                id,
+                hints: rup_hints,
+            }
+        } else if groups.is_empty() {
+            Action::AddRup {
+                id,
+                clause,
+                hints: rup_hints,
+            }
+        } else {
+            Action::AddRat {
+                id,
+                pivot: (clause[0].unsigned_abs(), clause[0] > 0),
+                clause,
+                hints: rup_hints,
+                rat_hints: groups,
+            }
+        });
+    }
+    out
+}
+
+/// spec 028 FR4: what `cert_of_lrat` leaves to Lean's code when trimming: ids that are not
+/// consecutive (Lean's `trim` panics on its tables and drops steps), a hint naming a later step,
+/// no empty clause or no step (Lean's errors), numbers beyond 32 bits, and unparsable input.
+#[test]
+fn lrat_trim_refuses() {
+    let refused: [&[u8]; 6] = [
+        b"5 1 0 1 2 0\n7 0 5 3 4 0\n",
+        b"5 1 0 6 0\n6 0 5 0\n",
+        b"5 1 0 1 2 0\n",
+        b"5 d 1 0\n",
+        b"5 1 0 4294967296 0\n6 0 5 0\n",
+        b"5 1 0 1 2\n",
+    ];
+    for input in refused {
+        assert_eq!(
+            cert_of_lrat(input, true),
+            None,
+            "{:?}",
+            String::from_utf8_lossy(input)
+        );
+    }
+    // Without trimming, only the parse and the 32-bit numbers matter.
+    assert!(cert_of_lrat(refused[0], false).is_some());
+    assert!(cert_of_lrat(refused[1], false).is_some());
+    assert_eq!(cert_of_lrat(refused[4], false), None);
+    assert_eq!(cert_of_lrat(refused[5], false), None);
+}

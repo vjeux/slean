@@ -521,3 +521,25 @@ pub fn random_proof_bytes(rng: &mut Rng) -> Vec<u8> {
     }
     bytes
 }
+
+/// The proof of `case`, printable (see [`printable`]) and with the step ids a solver writes: the
+/// add steps numbered consecutively after the input clauses, so that every hint names the clause
+/// at its position, as the checker reads it.
+pub fn dense(case: &Case) -> Vec<Action> {
+    let mut next = case.cnf.len() as u128 + 1;
+    printable(case)
+        .into_iter()
+        .map(|mut a| {
+            match &mut a {
+                Action::AddEmpty { id, .. }
+                | Action::AddRup { id, .. }
+                | Action::AddRat { id, .. } => {
+                    *id = next;
+                    next += 1;
+                }
+                Action::Del { .. } => {}
+            }
+            a
+        })
+        .collect()
+}

@@ -38,7 +38,9 @@ mod problem;
 pub mod random;
 #[cfg(test)]
 mod tests;
+pub mod trim;
 
 pub use check::{Verdict, check};
 pub use parse::{Reject, Sink, parse};
 pub use problem::{Int, MAX_ATOM, Nat, Problem, Unsupported};
+pub use trim::{Cert, IdProof, cert_of_lrat};
