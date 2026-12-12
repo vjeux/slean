@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6bb6ce1464ddafa
+//! ports.txt fingerprint: 6b60955be17ea2c5
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2191,6 +2191,22 @@ lean_obj::export! {
     port "_private.Lean.Parser.Basic.0.Lean.Parser.isHexDigit" = crate::safe::entries::is_hex_digit {
         fn l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit(x0: char) -> bool;
         boxed l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit___boxed;
+    }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Basic.367397207._hygCtx._hyg.2" = crate::options_startup::init_fn_category_parser_fn_ref {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_initFn_00___x40_Lean_Parser_Basic_367397207____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_initFn_00___x40_Lean_Parser_Basic_367397207____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Basic.367397207._hygCtx._hyg.2" = crate::options_startup::category_parser_fn_default {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Basic_367397207____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Basic_367397207____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Basic.281847278._hygCtx._hyg.2" = crate::options_startup::init_fn_category_parser_fn_extension {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_initFn_00___x40_Lean_Parser_Basic_281847278____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
+        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_initFn_00___x40_Lean_Parser_Basic_281847278____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.Basic.281847278._hygCtx._hyg.2" = crate::options_startup::category_parser_fn_ext_initial {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Basic_281847278____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Basic_281847278____hygCtx___hyg_2____boxed;
     }
     port "Lean.Parser.invalidLongestMatchParser" = crate::safe::entries::invalid_longest_match_parser {
         fn l_Lean_Parser_invalidLongestMatchParser(x0: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
