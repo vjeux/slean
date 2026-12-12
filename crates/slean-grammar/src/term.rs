@@ -17,7 +17,12 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-/// `Lean.Parser.Term.attrKind`
+/// `attrKind` matches `("scoped" <|> "local")?`, used before an attribute like `@[local simp]`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.attrKind",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_attr_kind() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "attrKind"]),
@@ -40,7 +45,15 @@ pub fn term_attr_kind() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.type`
+/// A type universe. `Type ≡ Type 0`, `Type u ≡ Sort (u + 1)`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.type",
+    lean_src = "Lean/Parser/Term.lean:134",
+    doc,
+    range = "134:23-135:98",
+    selection = "134:27-134:31"
+)]
 pub fn term_type() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "type"]),
@@ -109,6 +122,14 @@ pub fn term_let_neg_opt() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.quot`
+#[lean_obj::builtin_parser(
+    "term",
+    prio = "1001",
+    decl = "Lean.Parser.Tactic.quot",
+    lean_src = "Lean/Parser/Term.lean:899",
+    range = "899:33-900:68",
+    selection = "899:37-899:48"
+)]
 pub fn tactic_quot() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "quot"]),
@@ -139,6 +160,13 @@ pub fn tactic_quot() -> Parser {
 }
 
 /// `Lean.Parser.Term.noindex`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.noindex",
+    lean_src = "Lean/Parser/Term.lean:659",
+    range = "659:23-660:35",
+    selection = "659:27-659:34"
+)]
 pub fn term_noindex() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "noindex"]),
@@ -186,7 +214,31 @@ pub fn term_from_term() -> Parser {
     )
 }
 
-/// `Lean.Parser.Termination.terminationBy?`
+/// Specify a termination measure for recursive functions.
+/// ```
+/// termination_by a - b
+/// ```
+/// indicates that termination of the currently defined recursive function follows
+/// because the difference between the arguments `a` and `b` decreases.
+///
+/// If the function takes further argument after the colon, you can name them as follows:
+/// ```
+/// def example (a : Nat) : Nat → Nat → Nat :=
+/// termination_by b c => a - b
+/// ```
+///
+/// By default, a `termination_by` clause will cause the function to be constructed using well-founded
+/// recursion. The syntax `termination_by structural a` (or `termination_by structural _ c => c`)
+/// indicates the function is expected to be structural recursive on the argument. In this case
+/// the body of the `termination_by` clause must be one of the function's parameters.
+///
+/// If omitted, a termination measure will be inferred. If written as `termination_by?`,
+/// the inferred termination measure will be suggested.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Termination.terminationBy?",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn termination_termination_by_() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Termination", "terminationBy?"]),
@@ -207,6 +259,13 @@ pub fn termination_termination_by_() -> Parser {
 }
 
 /// `Lean.Parser.Term.waitIfContainsMVar`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.waitIfContainsMVar",
+    lean_src = "Lean/Parser/Term.lean:737",
+    range = "737:23-738:65",
+    selection = "737:27-737:45"
+)]
 pub fn term_wait_if_contains_m_var() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "waitIfContainsMVar"]),
@@ -240,7 +299,15 @@ pub fn term_wait_if_contains_m_var() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.showTermElabImpl`
+/// Implementation of the `show_term` term elaborator.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.showTermElabImpl",
+    lean_src = "Lean/Parser/Term.lean:877",
+    doc,
+    range = "877:23-878:57",
+    selection = "877:27-877:43"
+)]
 pub fn term_show_term_elab_impl() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "showTermElabImpl"]),
@@ -263,7 +330,13 @@ pub fn term_show_term_elab_impl() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.privateDecl`
+/// `private_decl% e` elaborates `e` in a private context and wraps the result in a helper `def`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.privateDecl",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_private_decl() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "privateDecl"]),
@@ -307,7 +380,15 @@ pub fn term_argument() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.assert`
+/// `assert! cond` panics if `cond` evaluates to `false`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.assert",
+    lean_src = "Lean/Parser/Term.lean:857",
+    doc,
+    range = "857:23-858:68",
+    selection = "857:27-857:33"
+)]
 pub fn term_assert() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "assert"]),
@@ -336,6 +417,13 @@ pub fn term_assert() -> Parser {
 }
 
 /// `Lean.Parser.Term.waitIfTypeMVar`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.waitIfTypeMVar",
+    lean_src = "Lean/Parser/Term.lean:733",
+    range = "733:23-734:61",
+    selection = "733:27-733:41"
+)]
 pub fn term_wait_if_type_m_var() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "waitIfTypeMVar"]),
@@ -367,7 +455,16 @@ pub fn term_wait_if_type_m_var() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.noErrorIfUnused`
+/// Helper parser for marking `match`-alternatives that should not trigger errors if unused.
+/// We use them to implement `macro_rules` and `elab_rules`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.noErrorIfUnused",
+    lean_src = "Lean/Parser/Term.lean:747",
+    doc,
+    range = "747:23-748:38",
+    selection = "747:27-747:42"
+)]
 pub fn term_no_error_if_unused() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "noErrorIfUnused"]),
@@ -414,7 +511,15 @@ pub fn term_match_alts(rhs_parser: Parser) -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.let_delayed`
+/// `let_delayed x := v; b` is similar to `let x := v; b`, but `b` is elaborated before `v`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.let_delayed",
+    lean_src = "Lean/Parser/Term.lean:536",
+    doc,
+    range = "536:23-537:69",
+    selection = "536:27-536:40"
+)]
 pub fn term_let_delayed() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "let_delayed"]),
@@ -442,7 +547,13 @@ pub fn term_let_delayed() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.sufficesDecl`
+/// A `sufficesDecl` represents everything that comes after the `suffices` keyword:
+/// an optional `x :`, then a term `ty`, then `from val` or `by tac`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.sufficesDecl",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_suffices_decl() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "sufficesDecl"]),
@@ -605,7 +716,16 @@ pub fn command_plain_doc_comment() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.doubleQuotedName`
+/// A resolved name literal. Evaluates to the full name of the given constant if
+/// existent in the current context, or else fails.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.doubleQuotedName",
+    lean_src = "Lean/Parser/Term.lean:461",
+    doc,
+    range = "461:23-462:68",
+    selection = "461:27-461:43"
+)]
 pub fn term_double_quoted_name() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "doubleQuotedName"]),
@@ -698,7 +818,15 @@ pub fn term_macro_dollar_arg() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.logNamedWarningMacro`
+/// Logs a warning, tagging the message as a named diagnostic with the specified name and validating
+/// that an associated error explanation exists. The message may be passed as an interpolated string or
+/// a `MessageData` term. The result of `getRef` is used as position information.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.logNamedWarningMacro",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_log_named_warning_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "logNamedWarningMacro"]),
@@ -737,6 +865,11 @@ pub fn term_log_named_warning_macro() -> Parser {
 }
 
 /// `Lean.Parser.Term.structInstFieldEqns`
+#[lean_obj::builtin_parser(
+    "structInstFieldDecl",
+    decl = "Lean.Parser.Term.structInstFieldEqns",
+    lean_src = "Lean/Parser/Term.lean:0"
+)]
 pub fn term_struct_inst_field_eqns() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "structInstFieldEqns"]),
@@ -802,7 +935,12 @@ pub fn term_let_id() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.whereFinally`
+/// The `finally` section trailing a `where` opens a tactic block to fill in `?hole`s in the definition body.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.whereFinally",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_where_finally() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "whereFinally"]),
@@ -861,7 +999,15 @@ pub fn term_true_val() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.binop_lazy`
+/// `binop_lazy%` is similar to `binop% f a b`, but it wraps `b` as a function from `Unit`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.binop_lazy",
+    lean_src = "Lean/Parser/Term.lean:685",
+    doc,
+    range = "685:23-686:91",
+    selection = "685:27-685:37"
+)]
 pub fn term_binop_lazy() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "binop_lazy"]),
@@ -901,6 +1047,13 @@ pub fn term_binop_lazy() -> Parser {
 }
 
 /// `Lean.Parser.Term.forall`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.forall",
+    lean_src = "Lean/Parser/Term.lean:343",
+    range = "343:0-346:31",
+    selection = "343:4-343:12"
+)]
 pub fn term_forall() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "forall"]),
@@ -948,7 +1101,12 @@ pub fn term_forall() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letOptGeneralize`
+/// `+generalize` directs `let`/`have` to generalize the value from the expected type before elaborating the body.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letOptGeneralize",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_opt_generalize() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letOptGeneralize"]),
@@ -971,7 +1129,13 @@ pub fn term_let_opt_generalize() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.matchDiscr`
+/// `matchDiscr` matches a "match discriminant", either `h : tm` or `tm`, used in `match` as
+/// `match h1 : e1, e2, h3 : e3 with ...`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.matchDiscr",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_match_discr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "matchDiscr"]),
@@ -1016,7 +1180,15 @@ pub fn term_opt_semicolon(p: Parser) -> Parser {
     ))
 }
 
-/// `Lean.Parser.Term.unop`
+/// `unop% f a` elaborates `f a` as a unary operation using the type propagation protocol in `Lean.Elab.Extra`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.unop",
+    lean_src = "Lean/Parser/Term.lean:696",
+    doc,
+    range = "696:23-697:52",
+    selection = "696:27-696:31"
+)]
 pub fn term_unop() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "unop"]),
@@ -1080,6 +1252,13 @@ pub fn term_config_item() -> Parser {
 }
 
 /// `Lean.Parser.Term.ident`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.ident",
+    lean_src = "Lean/Parser/Term.lean:123",
+    range = "123:23-124:35",
+    selection = "123:27-123:32"
+)]
 pub fn term_ident() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -1090,6 +1269,13 @@ pub fn term_ident() -> Parser {
 }
 
 /// `Lean.Parser.Term.letrec`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.letrec",
+    lean_src = "Lean/Parser/Term.lean:647",
+    range = "647:0-649:25",
+    selection = "647:4-647:12"
+)]
 pub fn term_letrec() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letrec"]),
@@ -1191,6 +1377,13 @@ pub fn term_let_config() -> Parser {
 }
 
 /// `Lean.Parser.Term.ensureExpectedType`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.ensureExpectedType",
+    lean_src = "Lean/Parser/Term.lean:719",
+    range = "719:23-720:69",
+    selection = "719:27-719:45"
+)]
 pub fn term_ensure_expected_type() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "ensureExpectedType"]),
@@ -1222,6 +1415,14 @@ pub fn term_ensure_expected_type() -> Parser {
 }
 
 /// `Lean.Parser.Term.app`
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.app",
+    lean_src = "Lean/Parser/Term.lean:761",
+    range = "761:23-761:81",
+    selection = "761:27-761:30"
+)]
 pub fn term_app() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "app"]),
@@ -1233,7 +1434,23 @@ pub fn term_app() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.unsafe`
+/// `unsafe t : α` is an expression constructor which allows using unsafe declarations inside the
+/// body of `t : α`, by creating an auxiliary definition containing `t` and using `implementedBy` to
+/// wrap it in a safe interface. It is required that `α` is nonempty for this to be sound,
+/// but even beyond that, an `unsafe` block should be carefully inspected for memory safety because
+/// the compiler is unable to guarantee the safety of the operation.
+///
+/// For example, the `evalExpr` function is unsafe, because the compiler cannot guarantee that when
+/// you call ```evalExpr Foo ``Foo e``` that the type `Foo` corresponds to the name `Foo`, but in a
+/// particular use case, we can ensure this, so `unsafe (evalExpr Foo ``Foo e)` is a correct usage.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.unsafe",
+    lean_src = "Lean/Parser/Term.lean:673",
+    doc,
+    range = "673:23-673:86",
+    selection = "673:27-673:35"
+)]
 pub fn term_unsafe() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "unsafe"]),
@@ -1257,6 +1474,13 @@ pub fn term_unsafe() -> Parser {
 }
 
 /// `Lean.Parser.Term.ensureTypeOf`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.ensureTypeOf",
+    lean_src = "Lean/Parser/Term.lean:717",
+    range = "717:23-718:77",
+    selection = "717:27-717:39"
+)]
 pub fn term_ensure_type_of() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "ensureTypeOf"]),
@@ -1291,6 +1515,13 @@ pub fn term_ensure_type_of() -> Parser {
 }
 
 /// `Lean.Parser.Term.forInMacro'`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.forInMacro'",
+    lean_src = "Lean/Parser/Term.lean:701",
+    range = "701:23-702:90",
+    selection = "701:27-701:38"
+)]
 pub fn term_for_in_macro_() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "forInMacro'"]),
@@ -1349,6 +1580,13 @@ pub fn term_scoped() -> Parser {
 }
 
 /// `Lean.Parser.Term.waitIfTypeContainsMVar`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.waitIfTypeContainsMVar",
+    lean_src = "Lean/Parser/Term.lean:735",
+    range = "735:23-736:70",
+    selection = "735:27-735:49"
+)]
 pub fn term_wait_if_type_contains_m_var() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "waitIfTypeContainsMVar"]),
@@ -1382,7 +1620,26 @@ pub fn term_wait_if_type_contains_m_var() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.proj`
+/// The *extended field notation* `e.f` is roughly short for `T.f e` where `T` is the type of `e`.
+/// More precisely,
+/// * if `e` is of a function type, `e.f` is translated to `Function.f (p := e)`
+///   where `p` is the first explicit parameter of function type
+/// * if `e` is of a named type `T ...` and there is a declaration `T.f` (possibly from `export`),
+///   `e.f` is translated to `T.f (p := e)` where `p` is the first explicit parameter of type `T ...`
+/// * otherwise, if `e` is of a structure type,
+///   the above is repeated for every base type of the structure.
+///
+/// The field index notation `e.i`, where `i` is a positive number,
+/// is short for accessing the `i`-th field (1-indexed) of `e` if it is of a structure type.
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.proj",
+    lean_src = "Lean/Parser/Term.lean:775",
+    doc,
+    range = "775:23-776:70",
+    selection = "775:27-775:31"
+)]
 pub fn term_proj() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "proj"]),
@@ -1431,7 +1688,16 @@ pub fn term_let_rec_decls() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.clear`
+/// `clear% x; e` elaborates `x` after clearing the free variable `x` from the local context.
+/// If `x` cannot be cleared (due to dependencies), it will keep `x` without failing.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.clear",
+    lean_src = "Lean/Parser/Term.lean:728",
+    doc,
+    range = "728:23-729:77",
+    selection = "728:27-728:32"
+)]
 pub fn term_clear() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "clear"]),
@@ -1468,6 +1734,14 @@ pub fn term_clear() -> Parser {
 }
 
 /// `Lean.Parser.Term.completion`
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.completion",
+    lean_src = "Lean/Parser/Term.lean:777",
+    range = "777:23-778:24",
+    selection = "777:27-777:37"
+)]
 pub fn term_completion() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "completion"]),
@@ -1501,6 +1775,13 @@ pub fn term_local() -> Parser {
 }
 
 /// `Lean.Parser.Term.nofun`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.nofun",
+    lean_src = "Lean/Parser/Term.lean:423",
+    range = "423:23-423:60",
+    selection = "423:27-423:34"
+)]
 pub fn term_nofun() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "nofun"]),
@@ -1521,6 +1802,13 @@ pub fn term_nofun() -> Parser {
 }
 
 /// `Lean.Parser.Term.matchExpr`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.matchExpr",
+    lean_src = "Lean/Parser/Term.lean:891",
+    range = "891:23-892:79",
+    selection = "891:27-891:36"
+)]
 pub fn term_match_expr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "matchExpr"]),
@@ -1556,7 +1844,17 @@ pub fn darrow() -> Parser {
     lean_calls::lean::parser::basic::symbol(LString::new(" => "))
 }
 
-/// `Lean.Parser.Term.prop`
+/// The universe of propositions. `Prop ≡ Sort 0`.
+///
+/// Every proposition is propositionally equal to either `True` or `False`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.prop",
+    lean_src = "Lean/Parser/Term.lean:140",
+    doc,
+    range = "140:23-141:8",
+    selection = "140:27-140:31"
+)]
 pub fn term_prop() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "prop"]),
@@ -1599,7 +1897,17 @@ pub fn term_opt_config() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.pipeProj`
+/// `e |>.x` is a shorthand for `(e).x`.
+/// It is especially useful for avoiding parentheses with repeated applications.
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.pipeProj",
+    lean_src = "Lean/Parser/Term.lean:813",
+    doc,
+    range = "813:23-814:71",
+    selection = "813:27-813:35"
+)]
 pub fn term_pipe_proj() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "pipeProj"]),
@@ -1632,7 +1940,41 @@ pub fn term_pipe_proj() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.inferInstanceAs`
+/// `inferInstanceAs α` synthesizes an instance of type `α` and then adjusts it to conform to the
+/// expected type `β`, which must be inferable from context.
+///
+/// Example:
+/// ```
+/// def D := Nat
+/// instance : Inhabited D := inferInstanceAs (Inhabited Nat)
+/// ```
+///
+/// The adjustment will make sure that when the resulting instance will not "leak" the RHS `Nat` when
+/// reduced at transparency levels below `semireducible`, i.e. where `D` would not be unfolded either,
+/// preventing "defeq abuse".
+///
+/// More specifically, given the "source type" (the argument) and "target type" (the expected type),
+/// `inferInstanceAs` synthesizes an instance for the source type and then unfolds and rewraps its
+/// components (fields, nested instances) as necessary to make them compatible with the target type. The
+/// individual steps are represented by the following options, which all default to enabled and can be
+/// disabled to help with porting:
+///
+/// * `backward.inferInstanceAs.wrap`: master switch for instance adjustment in both `inferInstanceAs`
+///   and the default deriving handler
+/// * `backward.inferInstanceAs.wrap.reuseSubInstances`: reuse existing instances for the target type
+///   for sub-instance fields to avoid non-defeq instance diamonds
+/// * `backward.inferInstanceAs.wrap.instances`: wrap non-reducible instances in auxiliary definitions
+/// * `backward.inferInstanceAs.wrap.data`: wrap data fields in auxiliary definitions (proof fields are
+///   always wrapped)
+///
+/// If you just need to synthesize an instance without transporting between types, use `inferInstance`
+/// instead, potentially with a type annotation for the expected type.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.inferInstanceAs",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_infer_instance_as() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "inferInstanceAs"]),
@@ -1671,7 +2013,20 @@ pub fn term_infer_instance_as() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.panic`
+/// `panic! msg` formally evaluates to `@Inhabited.default α` if the expected type
+/// `α` implements `Inhabited`.
+/// At runtime, `msg` and the file position are printed to stderr unless the C
+/// function `lean_set_panic_messages(false)` has been executed before. If the C
+/// function `lean_set_exit_on_panic(true)` has been executed before, the process is
+/// then aborted.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.panic",
+    lean_src = "Lean/Parser/Term.lean:844",
+    doc,
+    range = "844:23-845:25",
+    selection = "844:27-844:32"
+)]
 pub fn term_panic() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "panic"]),
@@ -1694,7 +2049,45 @@ pub fn term_panic() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.match`
+/// Pattern matching. `match e, ... with | p, ... => f | ...` matches each given
+/// term `e` against each pattern `p` of a match alternative. When all patterns
+/// of an alternative match, the `match` term evaluates to the value of the
+/// corresponding right-hand side `f` with the pattern variables bound to the
+/// respective matched values.
+/// If used as `match h : e, ... with | p, ... => f | ...`, `h : e = p` is available
+/// within `f`.
+///
+/// When not constructing a proof, `match` does not automatically substitute variables
+/// matched on in dependent variables' types. Use `match (generalizing := true) ...` to
+/// enforce this.
+///
+/// Syntax quotations can also be used in a pattern match.
+/// This matches a `Syntax` value against quotations, pattern variables, or `_`.
+///
+/// Quoted identifiers only match identical identifiers - custom matching such as by the preresolved
+/// names only should be done explicitly.
+///
+/// `Syntax.atom`s are ignored during matching by default except when part of a built-in literal.
+/// For users introducing new atoms, we recommend wrapping them in dedicated syntax kinds if they
+/// should participate in matching.
+/// For example, in
+/// ```lean
+/// syntax "c" ("foo" <|> "bar") ...
+/// ```
+/// `foo` and `bar` are indistinguishable during matching, but in
+/// ```lean
+/// syntax foo := "foo"
+/// syntax "c" (foo <|> "bar") ...
+/// ```
+/// they are not.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.match",
+    lean_src = "Lean/Parser/Term.lean:413",
+    doc,
+    range = "413:23-415:31",
+    selection = "413:27-413:34"
+)]
 pub fn term_match() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "match"]),
@@ -1765,7 +2158,15 @@ pub fn term_hygienic_l_paren() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.logNamedErrorMacro`
+/// Logs an error, tagging the message as a named error with the specified name and validating that an
+/// associated error explanation exists. The message may be passed as an interpolated string or a
+/// `MessageData` term. The result of `getRef` is used as position information.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.logNamedErrorMacro",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_log_named_error_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "logNamedErrorMacro"]),
@@ -1874,7 +2275,25 @@ pub fn term_let_pat_decl(require_parens: bool) -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.subst`
+/// `h ▸ e` is a macro built on top of `Eq.rec` and `Eq.symm` definitions.
+/// Given `h : a = b` and `e : p a`, the term `h ▸ e` has type `p b`.
+/// You can also view `h ▸ e` as a "type casting" operation
+/// where you change the type of `e` by using `h`.
+///
+/// The macro tries both orientations of `h`. If the context provides an
+/// expected type, it rewrites the expected type, else it rewrites the type of e`.
+///
+/// See the Chapter "Quantifiers and Equality" in the manual
+/// "Theorem Proving in Lean" for additional information.
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.subst",
+    lean_src = "Lean/Parser/Term.lean:830",
+    doc,
+    range = "830:23-831:39",
+    selection = "830:27-830:32"
+)]
 pub fn term_subst() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "subst"]),
@@ -1887,7 +2306,12 @@ pub fn term_subst() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letOptNondep`
+/// `+nondep` elaborates as a nondependent `let`, a `have` expression.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letOptNondep",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_opt_nondep() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letOptNondep"]),
@@ -1941,7 +2365,13 @@ pub fn term_where_finally_subsection() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letRecDecl`
+/// `letRecDecl` matches the body of a let-rec declaration: a doc comment, attributes, and then
+/// a let declaration without the `let` keyword, such as `/-- foo -/ @[simp] bar := 1`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letRecDecl",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_rec_decl() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letRecDecl"]),
@@ -1974,7 +2404,29 @@ pub fn term_let_rec_decl() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.sorry`
+/// The `sorry` term is a temporary placeholder for a missing proof or value.
+///
+/// The syntax is intended for stubbing-out incomplete parts of a value or proof while still having a syntactically correct skeleton.
+/// Lean will give a warning whenever a declaration uses `sorry`, so you aren't likely to miss it,
+/// but you can double check if a declaration depends on `sorry` by looking for `sorryAx` in the output
+/// of the `#print axioms my_thm` command, the axiom used by the implementation of `sorry`.
+///
+/// "Go to definition" on `sorry` in the Infoview will go to the source position where it was introduced, if such information is available.
+///
+/// Each `sorry` is guaranteed to be unique, so for example the following fails:
+/// ```lean
+/// example : (sorry : Nat) = sorry := rfl -- fails
+/// ```
+///
+/// See also the `sorry` tactic, which is short for `exact sorry`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.sorry",
+    lean_src = "Lean/Parser/Term.lean:161",
+    doc,
+    range = "161:23-162:9",
+    selection = "161:27-161:34"
+)]
 pub fn term_sorry() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "sorry"]),
@@ -1995,6 +2447,13 @@ pub fn term_sorry() -> Parser {
 }
 
 /// `Lean.Parser.Term.letExpr`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.letExpr",
+    lean_src = "Lean/Parser/Term.lean:894",
+    range = "894:23-895:132",
+    selection = "894:27-894:34"
+)]
 pub fn term_let_expr() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letExpr"]),
@@ -2044,6 +2503,13 @@ pub fn term_let_expr() -> Parser {
 }
 
 /// `Lean.Parser.Term.noImplicitLambda`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.noImplicitLambda",
+    lean_src = "Lean/Parser/Term.lean:721",
+    range = "721:23-722:46",
+    selection = "721:27-721:43"
+)]
 pub fn term_no_implicit_lambda() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "noImplicitLambda"]),
@@ -2069,6 +2535,13 @@ pub fn term_no_implicit_lambda() -> Parser {
 }
 
 /// `Lean.Parser.Term.scientific`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.scientific",
+    lean_src = "Lean/Parser/Term.lean:127",
+    range = "127:23-128:36",
+    selection = "127:27-127:37"
+)]
 pub fn term_scientific() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -2080,7 +2553,15 @@ pub fn term_scientific() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.sort`
+/// A specific universe in Lean's infinite hierarchy of universes.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.sort",
+    lean_src = "Lean/Parser/Term.lean:137",
+    doc,
+    range = "137:23-138:98",
+    selection = "137:27-137:31"
+)]
 pub fn term_sort() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "sort"]),
@@ -2121,6 +2602,13 @@ pub fn term_sort() -> Parser {
 }
 
 /// `Lean.Parser.Term.letMVar`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.letMVar",
+    lean_src = "Lean/Parser/Term.lean:731",
+    range = "731:23-732:76",
+    selection = "731:27-731:34"
+)]
 pub fn term_let_m_var() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letMVar"]),
@@ -2158,7 +2646,16 @@ pub fn term_let_m_var() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.leftact`
+/// `leftact% f a b` elaborates `f a b` as a left action using the type propagation protocol in `Lean.Elab.Extra`.
+/// In particular, it is like a unary operation with a fixed parameter `a`, where only the right argument `b` participates in the operator coercion elaborator.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.leftact",
+    lean_src = "Lean/Parser/Term.lean:689",
+    doc,
+    range = "689:23-690:88",
+    selection = "689:27-689:34"
+)]
 pub fn term_leftact() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "leftact"]),
@@ -2198,6 +2695,13 @@ pub fn term_leftact() -> Parser {
 }
 
 /// `Lean.Parser.Term.forInMacro`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.forInMacro",
+    lean_src = "Lean/Parser/Term.lean:699",
+    range = "699:23-700:89",
+    selection = "699:27-699:37"
+)]
 pub fn term_for_in_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "forInMacro"]),
@@ -2235,7 +2739,18 @@ pub fn term_for_in_macro() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.withDeclName`
+/// * `with_decl_name% id e` elaborates `e` in a context while changing the effective
+///   declaration name to `id`.
+/// * `with_decl_name% ?id e` does the same, but resolves `id` as a new definition name
+///   (appending the current namespaces).
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.withDeclName",
+    lean_src = "Lean/Parser/Term.lean:713",
+    doc,
+    range = "713:23-714:70",
+    selection = "713:27-713:39"
+)]
 pub fn term_with_decl_name() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "withDeclName"]),
@@ -2270,6 +2785,13 @@ pub fn term_with_decl_name() -> Parser {
 }
 
 /// `Lean.Parser.Tactic.quotSeq`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Tactic.quotSeq",
+    lean_src = "Lean/Parser/Term.lean:901",
+    range = "901:23-902:67",
+    selection = "901:27-901:41"
+)]
 pub fn tactic_quot_seq() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "quotSeq"]),
@@ -2332,7 +2854,18 @@ pub fn command_doc_comment() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.stateRefT`
+/// A state monad that uses an actual mutable reference cell (i.e. an `ST.Ref`).
+///
+/// This is syntax, rather than a function, to make it easier to use. Its elaborator synthesizes an
+/// appropriate parameter for the underlying monad's `ST` effects, then passes it to `StateRefT'`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.stateRefT",
+    lean_src = "Lean/Parser/Term.lean:865",
+    doc,
+    range = "865:23-866:53",
+    selection = "865:27-865:36"
+)]
 pub fn term_state_ref_t() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "stateRefT"]),
@@ -2361,7 +2894,15 @@ pub fn term_state_ref_t() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letI`
+/// `letI` behaves like `let`, but inlines the value instead of producing a `let` term.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.letI",
+    lean_src = "Lean/Parser/Term.lean:565",
+    doc,
+    range = "565:23-566:63",
+    selection = "565:27-565:33"
+)]
 pub fn term_let_i() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letI"]),
@@ -2392,7 +2933,12 @@ pub fn term_let_i() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letOptUsedOnly`
+/// `+usedOnly` causes unused `let`s bindings to be eliminated.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letOptUsedOnly",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_opt_used_only() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letOptUsedOnly"]),
@@ -2459,6 +3005,13 @@ pub fn termination_inductive_fixpoint() -> Parser {
 }
 
 /// `Lean.Parser.Term.defaultOrOfNonempty`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.defaultOrOfNonempty",
+    lean_src = "Lean/Parser/Term.lean:740",
+    range = "740:23-741:48",
+    selection = "740:27-740:46"
+)]
 pub fn term_default_or_of_nonempty() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "defaultOrOfNonempty"]),
@@ -2513,7 +3066,12 @@ pub fn term_let_pos_opt() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letOptEq`
+/// `let (eq := h) x := v; ...` adds the equality `h : x = v` to the context while elaborating the body.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letOptEq",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_opt_eq() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letOptEq"]),
@@ -2553,6 +3111,13 @@ pub fn term_let_opt_eq() -> Parser {
 }
 
 /// `Lean.Parser.Term.trailing_parser`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.trailing_parser",
+    lean_src = "Lean/Parser/Term.lean:448",
+    range = "448:23-449:86",
+    selection = "448:27-448:44"
+)]
 pub fn term_trailing_parser() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "trailing_parser"]),
@@ -2588,7 +3153,16 @@ pub fn term_trailing_parser() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.explicit`
+/// `@x` disables automatic insertion of implicit parameters of the constant `x`.
+/// `@e` for any term `e` also disables the insertion of implicit lambdas at this position.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.explicit",
+    lean_src = "Lean/Parser/Term.lean:244",
+    doc,
+    range = "244:23-245:27",
+    selection = "244:27-244:35"
+)]
 pub fn term_explicit() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "explicit"]),
@@ -2641,7 +3215,14 @@ pub fn term_neg_config_item() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.structInstDefault`
+/// Synthesizes a default value for a structure, making use of `Inhabited` instances for
+/// missing fields, as well as `Inhabited` instances for parent structures.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.structInstDefault",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_struct_inst_default() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "structInstDefault"]),
@@ -2661,7 +3242,13 @@ pub fn term_struct_inst_default() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.valueOf`
+/// `value_of% x` elaborates to the value of `x`, which can be a local or global definition.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.valueOf",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_value_of() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "valueOf"]),
@@ -2684,7 +3271,12 @@ pub fn term_value_of() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letOptPostponeValue`
+/// `+postponeValue` causes the body of the `let` to be elaborated before the value.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letOptPostponeValue",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_opt_postpone_value() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letOptPostponeValue"]),
@@ -2708,6 +3300,13 @@ pub fn term_let_opt_postpone_value() -> Parser {
 }
 
 /// `Lean.Parser.Term.dotIdent`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.dotIdent",
+    lean_src = "Lean/Parser/Term.lean:871",
+    range = "871:23-872:36",
+    selection = "871:27-871:35"
+)]
 pub fn term_dot_ident() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "dotIdent"]),
@@ -2736,6 +3335,13 @@ pub fn term_dot_ident() -> Parser {
 }
 
 /// `Lean.Parser.Term.show`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.show",
+    lean_src = "Lean/Parser/Term.lean:211",
+    range = "211:23-211:108",
+    selection = "211:27-211:33"
+)]
 pub fn term_show() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "show"]),
@@ -2764,17 +3370,43 @@ pub fn term_show() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.logNamedErrorAtMacro`
+/// Logs an error, tagging the message as a named error with the specified name and validating that an
+/// associated error explanation exists. The error name must be followed by a `Syntax` at which the
+/// error is to be logged. The message is the final argument and may be passed as an interpolated string
+/// or a `MessageData` term.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.logNamedErrorAtMacro",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_log_named_error_at_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "logNamedErrorAtMacro"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("logNamedErrorAtMacro"), name(&["Lean", "Parser", "Term", "logNamedErrorAtMacro"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "logNamedErrorAtMacro"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("logNamedErrorAt ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::term_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::str_interpolation::interpolated_str(lean_calls::lean::parser::basic::term_parser(Nat::small(0))), lean_calls::lean::parser::basic::term_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()))))))))))
 }
 
-/// `Lean.Parser.Term.logNamedWarningAtMacro`
+/// Logs a warning, tagging the message as a named diagnostic with the specified name and validating
+/// that an associated error explanation exists. The error name must be followed by a `Syntax` at which
+/// the warning is to be logged. The message is the final argument and may be passed as an interpolated
+/// string or a `MessageData` term.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.logNamedWarningAtMacro",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_log_named_warning_at_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "logNamedWarningAtMacro"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("logNamedWarningAtMacro"), name(&["Lean", "Parser", "Term", "logNamedWarningAtMacro"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "logNamedWarningAtMacro"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("logNamedWarningAt ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::term_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::str_interpolation::interpolated_str(lean_calls::lean::parser::basic::term_parser(Nat::small(0))), lean_calls::lean::parser::basic::term_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()))))))))))
 }
 
-/// `Lean.Parser.Term.binop`
+/// `binop% f a b` elaborates `f a b` as a binary operation using the type propagation protocol in `Lean.Elab.Extra`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.binop",
+    lean_src = "Lean/Parser/Term.lean:682",
+    doc,
+    range = "682:23-683:86",
+    selection = "682:27-682:32"
+)]
 pub fn term_binop() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "binop"]),
@@ -2814,6 +3446,13 @@ pub fn term_binop() -> Parser {
 }
 
 /// `Lean.Parser.Term.str`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.str",
+    lean_src = "Lean/Parser/Term.lean:129",
+    range = "129:23-130:29",
+    selection = "129:27-129:30"
+)]
 pub fn term_str() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -2830,7 +3469,15 @@ pub fn term_macro_arg() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.contractEPosts`
+/// `contract_eposts% e` unfolds the `EPostSlot.set` applications and `⊥` in `e`, e.g. to an
+/// `estack⟨...⟩` expression. Used in the expansion of `throws` clauses of a `def` contract to yield
+/// simpler specs.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.contractEPosts",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_contract_e_posts() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "contractEPosts"]),
@@ -2877,7 +3524,14 @@ pub fn term_mdata_diagnostic() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "mdataDiagnostic"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("mdataDiagnostic"), name(&["Lean", "Parser", "Term", "mdataDiagnostic"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "mdataDiagnostic"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::group(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("[")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("mdata")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many(lean_calls::lean::parser::extra::group(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::IDENT.get().clone(), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(":")), lean_calls::lean::parser::basic::term_parser(Nat::small(0)))))))), lean_calls::lean::parser::basic::symbol(LString::new("]")))))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::term_parser(Nat::small(0)))))))
 }
 
-/// `Lean.Parser.Term.debugAssert`
+/// `debug_assert! cond` panics if `cond` evaluates to `false` and the executing code has been built
+/// with debug assertions enabled (see the `debugAssertions` option).
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.debugAssert",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_debug_assert() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "debugAssert"]),
@@ -2955,7 +3609,21 @@ pub fn term_fun_binder() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.borrowed`
+/// Indicates that an argument to a function marked `@[extern]` is borrowed.
+///
+/// Being borrowed only affects the ABI and runtime behavior of the function when compiled or interpreted. From the perspective of Lean's type system, this annotation has no effect. It similarly has no effect on functions not marked `@[extern]`.
+///
+/// When a function argument is borrowed, the function does not consume the value. This means that the function will not decrement the value's reference count or deallocate it, and the caller is responsible for doing so.
+///
+/// Please see https://lean-lang.org/doc/reference/latest/find/?domain=Verso.Genre.Manual.section&name=ffi-borrowing for a complete description.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.borrowed",
+    lean_src = "Lean/Parser/Term.lean:451",
+    doc,
+    range = "451:23-452:30",
+    selection = "451:27-451:35"
+)]
 pub fn term_borrowed() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "borrowed"]),
@@ -3023,6 +3691,11 @@ pub fn term_motive() -> Parser {
 }
 
 /// `Lean.Parser.Term.structInstFieldDef`
+#[lean_obj::builtin_parser(
+    "structInstFieldDecl",
+    decl = "Lean.Parser.Term.structInstFieldDef",
+    lean_src = "Lean/Parser/Term.lean:0"
+)]
 pub fn term_struct_inst_field_def() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "structInstFieldDef"]),
@@ -3050,7 +3723,15 @@ pub fn term_struct_inst_field_def() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.binrel`
+/// `binrel% r a b` elaborates `r a b` as a binary relation using the type propagation protocol in `Lean.Elab.Extra`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.binrel",
+    lean_src = "Lean/Parser/Term.lean:676",
+    doc,
+    range = "676:23-677:87",
+    selection = "676:27-676:33"
+)]
 pub fn term_binrel() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "binrel"]),
@@ -3134,7 +3815,15 @@ pub fn term_basic_fun() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.declName`
+/// A macro which evaluates to the name of the currently elaborating declaration.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.declName",
+    lean_src = "Lean/Parser/Term.lean:705",
+    doc,
+    range = "705:23-705:66",
+    selection = "705:27-705:35"
+)]
 pub fn term_decl_name() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "declName"]),
@@ -3276,12 +3965,33 @@ pub fn term_let_eqns_decl() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.structInst`
+/// Structure instance. `{ x := e, ... }` assigns `e` to field `x`, which may be
+/// inherited. If `e` is itself a variable called `x`, it can be elided:
+/// `fun y => { x := 1, y }`.
+/// A *structure update* of an existing value can be given via `with`:
+/// `{ point with x := 1 }`.
+/// The structure type can be specified if not inferable:
+/// `{ x := 1, y := 2 : Point }`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.structInst",
+    lean_src = "Lean/Parser/Term.lean:233",
+    doc,
+    range = "233:23-237:46",
+    selection = "233:27-233:37"
+)]
 pub fn term_struct_inst() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "structInst"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("structInst"), name(&["Lean", "Parser", "Term", "structInst"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "structInst"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("{ ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::without_position(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::atomic(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::sep_by1(lean_calls::lean::parser::basic::term_parser(Nat::small(0)), LString::new(", "), lean_calls::lean::parser::basic::symbol(LString::new(", ")), false), lean_calls::lean::parser::basic::symbol(LString::new(" with "))))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::basic::struct_inst_fields(lean_calls::lean::parser::extra::sep_by_indent(lean_calls::lean::parser::term::basic::STRUCT_INST_FIELD.get().clone(), LString::new(", "), lean_calls::lean::parser::basic::symbol(LString::new(", ")), true)), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::basic::OPT_ELLIPSIS.get().clone(), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new(" : ")), lean_calls::lean::parser::basic::term_parser(Nat::small(0)))))))), lean_calls::lean::parser::basic::symbol(LString::new(" }")))))))
 }
 
 /// `Lean.Parser.Term.leading_parser`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.leading_parser",
+    lean_src = "Lean/Parser/Term.lean:446",
+    range = "446:23-447:98",
+    selection = "446:27-446:43"
+)]
 pub fn term_leading_parser() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "leading_parser"]),
@@ -3390,7 +4100,16 @@ pub fn term_where_decls() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.let_tmp`
+/// `let`-declaration that is only included in the elaborated term if variable is still there.
+/// It is often used when building macros.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.let_tmp",
+    lean_src = "Lean/Parser/Term.lean:542",
+    doc,
+    range = "542:23-543:65",
+    selection = "542:27-542:36"
+)]
 pub fn term_let_tmp() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "let_tmp"]),
@@ -3419,6 +4138,13 @@ pub fn term_let_tmp() -> Parser {
 }
 
 /// `Lean.Parser.Term.num`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.num",
+    lean_src = "Lean/Parser/Term.lean:125",
+    range = "125:23-126:29",
+    selection = "125:27-125:30"
+)]
 pub fn term_num() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -3429,6 +4155,13 @@ pub fn term_num() -> Parser {
 }
 
 /// `Lean.Parser.Term.depArrow`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.depArrow",
+    lean_src = "Lean/Parser/Term.lean:339",
+    range = "339:23-340:66",
+    selection = "339:27-339:35"
+)]
 pub fn term_dep_arrow() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "depArrow"]),
@@ -3501,7 +4234,16 @@ pub fn term_generalizing_param() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.rightact`
+/// `rightact% f a b` elaborates `f a b` as a right action using the type propagation protocol in `Lean.Elab.Extra`.
+/// In particular, it is like a unary operation with a fixed parameter `b`, where only the left argument `a` participates in the operator coercion elaborator.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.rightact",
+    lean_src = "Lean/Parser/Term.lean:693",
+    doc,
+    range = "693:23-694:89",
+    selection = "693:27-693:35"
+)]
 pub fn term_rightact() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "rightact"]),
@@ -3540,7 +4282,16 @@ pub fn term_rightact() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.inaccessible`
+/// `.(e)` marks an "inaccessible pattern", which does not influence evaluation of the pattern match, but may be necessary for type-checking.
+/// In contrast to regular patterns, `e` may be an arbitrary term of the appropriate type.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.inaccessible",
+    lean_src = "Lean/Parser/Term.lean:250",
+    doc,
+    range = "250:23-251:43",
+    selection = "250:27-250:39"
+)]
 pub fn term_inaccessible() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "inaccessible"]),
@@ -3568,7 +4319,15 @@ pub fn term_inaccessible() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.throwNamedErrorMacro`
+/// Throws an error exception, tagging the associated message as a named error with the specified name
+/// and validating that an associated error explanation exists. The message may be passed as an
+/// interpolated string or a `MessageData` term. The result of `getRef` is used as position information.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.throwNamedErrorMacro",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_throw_named_error_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "throwNamedErrorMacro"]),
@@ -3634,7 +4393,31 @@ pub fn term_match_alts_where_decls() -> Parser {
     )
 }
 
-/// `Lean.Parser.Termination.terminationBy`
+/// Specify a termination measure for recursive functions.
+/// ```
+/// termination_by a - b
+/// ```
+/// indicates that termination of the currently defined recursive function follows
+/// because the difference between the arguments `a` and `b` decreases.
+///
+/// If the function takes further argument after the colon, you can name them as follows:
+/// ```
+/// def example (a : Nat) : Nat → Nat → Nat :=
+/// termination_by b c => a - b
+/// ```
+///
+/// By default, a `termination_by` clause will cause the function to be constructed using well-founded
+/// recursion. The syntax `termination_by structural a` (or `termination_by structural _ c => c`)
+/// indicates the function is expected to be structural recursive on the argument. In this case
+/// the body of the `termination_by` clause must be one of the function's parameters.
+///
+/// If omitted, a termination measure will be inferred. If written as `termination_by?`,
+/// the inferred termination measure will be suggested.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Termination.terminationBy",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn termination_termination_by() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Termination", "terminationBy"]),
@@ -3686,7 +4469,12 @@ pub fn termination_termination_by() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.letOptZeta`
+/// `+zeta` immediately inlines the `let` value after elaboration (it zeta reduces the `let`).
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letOptZeta",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_opt_zeta() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letOptZeta"]),
@@ -3707,6 +4495,13 @@ pub fn term_let_opt_zeta() -> Parser {
 }
 
 /// `Lean.Parser.Term.dynamicQuot`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.dynamicQuot",
+    lean_src = "Lean/Parser/Term.lean:868",
+    range = "868:23-869:64",
+    selection = "868:27-868:38"
+)]
 pub fn term_dynamic_quot() -> Parser {
     lean_calls::lean::parser::basic::without_position(lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "dynamicQuot"]),
@@ -3743,7 +4538,18 @@ pub fn term_dynamic_quot() -> Parser {
     ))
 }
 
-/// `Lean.Parser.Termination.decreasingBy`
+/// Manually prove that the termination measure (as specified with `termination_by` or inferred)
+/// decreases at each recursive call.
+///
+/// By default, the tactic `decreasing_tactic` is used.
+///
+/// Forces the use of well-founded recursion and is hence incompatible with
+/// `termination_by structural`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Termination.decreasingBy",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn termination_decreasing_by() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Termination", "decreasingBy"]),
@@ -3789,7 +4595,15 @@ pub fn term_let_id_lhs() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.haveI`
+/// `haveI` behaves like `have`, but inlines the value instead of producing a `have` term.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.haveI",
+    lean_src = "Lean/Parser/Term.lean:562",
+    doc,
+    range = "562:23-563:64",
+    selection = "562:27-562:34"
+)]
 pub fn term_have_i() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "haveI"]),
@@ -3820,7 +4634,15 @@ pub fn term_have_i() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.let_fun`
+/// `let_fun x := v; b` is deprecated syntax sugar for `have x := v; b`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.let_fun",
+    lean_src = "Lean/Parser/Term.lean:531",
+    doc,
+    range = "531:23-532:87",
+    selection = "531:27-531:36"
+)]
 pub fn term_let_fun() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "let_fun"]),
@@ -3869,7 +4691,12 @@ pub fn term_let_id_binder() -> Parser {
     )
 }
 
-/// `Lean.Parser.Termination.suffix`
+/// Termination hints are `termination_by` and `decreasing_by`, in that order.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Termination.suffix",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn termination_suffix() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Termination", "suffix"]),
@@ -3921,7 +4748,28 @@ pub fn termination_suffix() -> Parser {
     )
 }
 
-/// `Lean.Parser.Termination.partialFixpoint`
+/// Defines a possibly non-terminating function as a fixed-point in a suitable partial order.
+///
+/// Such a function is compiled as if it was marked `partial`, but its equations are provided as
+/// theorems, so that it can be verified.
+///
+/// In general it accepts functions whose return type has a `Lean.Order.CCPO` instance and whose
+/// definition is `Lean.Order.monotone` with regard to its recursive calls.
+///
+/// Common special cases are
+///
+/// * Functions whose type is inhabited a-priori (as with `partial`), and where all recursive
+///   calls are in tail-call position.
+/// * Monadic in certain “monotone chain-complete monads” (in particular, `Option`) composed using
+///   the bind operator and other supported monadic combinators.
+///
+/// By default, the monotonicity proof is performed by the compositional `monotonicity` tactic. Using
+/// the syntax `partial_fixpoint monotonicity by $tac` the proof can be done manually.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Termination.partialFixpoint",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn termination_partial_fixpoint() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Termination", "partialFixpoint"]),
@@ -3964,7 +4812,14 @@ pub fn termination_partial_fixpoint() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.waitForExpectedType`
+/// `wait_for_expected_type% e` elaborates `e` against its expected type, postponing while that type
+/// is an unassigned metavariable so an `outParam` determined by instance synthesis is resolved first.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.waitForExpectedType",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_wait_for_expected_type() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "waitForExpectedType"]),
@@ -3990,6 +4845,14 @@ pub fn term_wait_for_expected_type() -> Parser {
 }
 
 /// `Lean.Parser.Term.arrow`
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.arrow",
+    lean_src = "Lean/Parser/Term.lean:779",
+    range = "779:23-780:61",
+    selection = "779:27-779:32"
+)]
 pub fn term_arrow() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "arrow"]),
@@ -4020,7 +4883,18 @@ pub fn term_let_config_item() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.typeAscription`
+/// Type ascription notation: `(0 : Int)` instructs Lean to process `0` as a value of type `Int`.
+/// An empty type ascription `(e :)` elaborates `e` without the expected type.
+/// This is occasionally useful when Lean's heuristics for filling arguments from the expected type
+/// do not yield the right result.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.typeAscription",
+    lean_src = "Lean/Parser/Term.lean:175",
+    doc,
+    range = "175:23-176:109",
+    selection = "175:27-175:41"
+)]
 pub fn term_type_ascription() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "typeAscription"]),
@@ -4067,7 +4941,17 @@ pub fn term_type_ascription() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.cdot`
+/// A placeholder for an implicit lambda abstraction's variable. The lambda abstraction is scoped to the surrounding parentheses.
+/// For example, `(· + ·)` is equivalent to `fun x y => x + y`. Tuple notation and type ascription notation also serve as scopes.
+/// Note that `(· : ty)` expands to `((fun x => x) : ty)`, so `ty` should be a function type.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.cdot",
+    lean_src = "Lean/Parser/Term.lean:167",
+    doc,
+    range = "167:23-168:20",
+    selection = "167:27-167:31"
+)]
 pub fn term_cdot() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "cdot"]),
@@ -4094,7 +4978,18 @@ pub fn term_cdot() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.have`
+/// `have` is used to declare local hypotheses and opaque local definitions.
+///
+/// It has the same syntax as `let`, and it is equivalent to `let +nondep`,
+/// creating a *nondependent* let expression.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.have",
+    lean_src = "Lean/Parser/Term.lean:559",
+    doc,
+    range = "559:23-560:62",
+    selection = "559:27-559:33"
+)]
 pub fn term_have() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "have"]),
@@ -4152,7 +5047,19 @@ pub fn term_fun_strict_implicit_binder() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.anonymousCtor`
+/// The *anonymous constructor* `⟨e, ...⟩` is equivalent to `c e ...` if the
+/// expected type is an inductive type with a single constructor `c`.
+/// If more terms are given than `c` has parameters, the remaining arguments
+/// are turned into a new anonymous constructor application. For example,
+/// `⟨a, b, c⟩ : α × (β × γ)` is equivalent to `⟨a, ⟨b, c⟩⟩`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.anonymousCtor",
+    lean_src = "Lean/Parser/Term.lean:198",
+    doc,
+    range = "198:23-199:101",
+    selection = "198:27-198:40"
+)]
 pub fn term_anonymous_ctor() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "anonymousCtor"]),
@@ -4252,6 +5159,13 @@ pub fn term_match_expr_alts(rhs_parser: Parser) -> Parser {
 }
 
 /// `Lean.Parser.Term.suffices`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.suffices",
+    lean_src = "Lean/Parser/Term.lean:209",
+    range = "209:23-210:71",
+    selection = "209:27-209:37"
+)]
 pub fn term_suffices() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "suffices"]),
@@ -4279,7 +5193,15 @@ pub fn term_suffices() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.quotedName`
+/// A literal of type `Name`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.quotedName",
+    lean_src = "Lean/Parser/Term.lean:454",
+    doc,
+    range = "454:23-454:63",
+    selection = "454:27-454:37"
+)]
 pub fn term_quoted_name() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "quotedName"]),
@@ -4368,6 +5290,13 @@ pub fn term_with_anonymous_antiquot() -> Parser {
 }
 
 /// `Lean.Parser.Term.fun`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.fun",
+    lean_src = "Lean/Parser/Term.lean:439",
+    range = "439:23-440:73",
+    selection = "439:27-439:32"
+)]
 pub fn term_fun() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "fun"]),
@@ -4458,6 +5387,13 @@ pub fn term_let_opts() -> Parser {
 }
 
 /// `Lean.Parser.Term.typeOf`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.typeOf",
+    lean_src = "Lean/Parser/Term.lean:715",
+    range = "715:23-716:35",
+    selection = "715:27-715:33"
+)]
 pub fn term_type_of() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "typeOf"]),
@@ -4482,7 +5418,15 @@ pub fn term_type_of() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.binrel_no_prop`
+/// `binrel_no_prop% r a b` is similar to `binrel% r a b`, but it coerces `Prop` arguments into `Bool`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.binrel_no_prop",
+    lean_src = "Lean/Parser/Term.lean:679",
+    doc,
+    range = "679:23-680:95",
+    selection = "679:27-679:41"
+)]
 pub fn term_binrel_no_prop() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "binrel_no_prop"]),
@@ -4521,7 +5465,15 @@ pub fn term_binrel_no_prop() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.unreachable`
+/// A shorthand for `panic! "unreachable code has been reached"`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.unreachable",
+    lean_src = "Lean/Parser/Term.lean:847",
+    doc,
+    range = "847:23-848:16",
+    selection = "847:27-847:38"
+)]
 pub fn term_unreachable() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "unreachable"]),
@@ -4558,12 +5510,28 @@ pub fn term_match_expr_alt_expr() -> Parser {
     term_match_expr_alt(lean_calls::lean::parser::basic::term_parser(Nat::small(0)))
 }
 
-/// `Lean.Parser.Term.throwNamedErrorAtMacro`
+/// Throws an error exception, tagging the associated message as a named error with the specified name
+/// and validating that an associated error explanation exists. The error name must be followed by a
+/// `Syntax` at which the error is to be thrown. The message is the final argument and may be passed as
+/// an interpolated string or a `MessageData` term.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.throwNamedErrorAtMacro",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_throw_named_error_at_macro() -> Parser {
     lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "throwNamedErrorAtMacro"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("throwNamedErrorAtMacro"), name(&["Lean", "Parser", "Term", "throwNamedErrorAtMacro"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "throwNamedErrorAtMacro"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::symbol(LString::new("throwNamedErrorAt ")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::term_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::IDENT_WITH_PARTIAL_TRAILING_DOT.get().clone(), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::basic::orelse(lean_calls::lean::parser::str_interpolation::interpolated_str(lean_calls::lean::parser::basic::term_parser(Nat::small(0))), lean_calls::lean::parser::basic::term_parser(lean_calls::lean::parser::types::MAX_PREC.get().clone()))))))))))
 }
 
 /// `Lean.Parser.Term.char`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.char",
+    lean_src = "Lean/Parser/Term.lean:131",
+    range = "131:23-132:30",
+    selection = "131:27-131:31"
+)]
 pub fn term_char() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -4573,7 +5541,16 @@ pub fn term_char() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.dbgTrace`
+/// `dbg_trace e; body` evaluates to `body` and prints `e` (which can be an
+/// interpolated string literal) to stderr. It should only be used for debugging.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.dbgTrace",
+    lean_src = "Lean/Parser/Term.lean:853",
+    doc,
+    range = "853:23-855:25",
+    selection = "853:27-853:35"
+)]
 pub fn term_dbg_trace() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "dbgTrace"]),
@@ -4631,7 +5608,35 @@ pub fn term_by_tactic_() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.let`
+/// `let` is used to declare a local definition. Example:
+/// ```
+/// let x := 1
+/// let y := x + 1
+/// x + y
+/// ```
+/// Since functions are first class citizens in Lean, you can use `let` to declare
+/// local functions too.
+/// ```
+/// let double := fun x => 2*x
+/// double (double 3)
+/// ```
+/// For recursive definitions, you should use `let rec`.
+/// You can also perform pattern matching using `let`. For example,
+/// assume `p` has type `Nat × Nat`, then you can write
+/// ```
+/// let (x, y) := p
+/// x + y
+/// ```
+///
+/// The *anaphoric let* `let := v` defines a variable called `this`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.let",
+    lean_src = "Lean/Parser/Term.lean:524",
+    doc,
+    range = "524:23-525:61",
+    selection = "524:27-524:32"
+)]
 pub fn term_let() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "let"]),
@@ -4662,7 +5667,15 @@ pub fn term_let() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.byTactic`
+/// `by tac` constructs a term of the expected type by running the tactic(s) `tac`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.byTactic",
+    lean_src = "Lean/Parser/Term.lean:106",
+    doc,
+    range = "106:23-107:55",
+    selection = "106:27-106:35"
+)]
 pub fn term_by_tactic() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "byTactic"]),
@@ -4692,7 +5705,17 @@ pub fn term_by_tactic() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.nomatch`
+/// Empty match/ex falso. `nomatch e` is of arbitrary type `α : Sort u` if
+/// Lean can show that an empty set of patterns is exhaustive given `e`'s type,
+/// e.g. because it has no constructors.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.nomatch",
+    lean_src = "Lean/Parser/Term.lean:421",
+    doc,
+    range = "421:23-421:100",
+    selection = "421:27-421:36"
+)]
 pub fn term_nomatch() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "nomatch"]),
@@ -4720,7 +5743,21 @@ pub fn term_nomatch() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.paren`
+/// Parentheses, used for grouping expressions (e.g., `a * (b + c)`).
+/// Can also be used for creating simple functions when combined with `·`. Here are some examples:
+///   - `(· + 1)` is shorthand for `fun x => x + 1`
+///   - `(· + ·)` is shorthand for `fun x y => x + y`
+///   - `(f · a b)` is shorthand for `fun x => f x a b`
+///   - `(h (· + 1) ·)` is shorthand for `fun x => h (fun y => y + 1) x`
+///   - also applies to other parentheses-like notations such as `(·, 1)` and `(· : Nat → Nat)`
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.paren",
+    lean_src = "Lean/Parser/Term.lean:189",
+    doc,
+    range = "189:23-190:81",
+    selection = "189:27-189:32"
+)]
 pub fn term_paren() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "paren"]),
@@ -4783,6 +5820,14 @@ pub fn term_match_expr_alt(rhs_parser: Parser) -> Parser {
 }
 
 /// `Lean.Parser.Term.pipeCompletion`
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.pipeCompletion",
+    lean_src = "Lean/Parser/Term.lean:815",
+    range = "815:23-816:8",
+    selection = "815:27-815:41"
+)]
 pub fn term_pipe_completion() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Term", "pipeCompletion"]),
@@ -4797,7 +5842,15 @@ pub fn term_match_alt_expr() -> Parser {
     term_match_alt(lean_calls::lean::parser::basic::term_parser(Nat::small(0)))
 }
 
-/// `Lean.Parser.Term.letDecl`
+/// `letDecl` matches the body of a let declaration `let f x1 x2 := e`,
+/// `let pat := e` (where `pat` is an arbitrary term) or `let f | pat1 => e1 | pat2 => e2 ...`
+/// (a pattern matching declaration), except for the `let` keyword itself.
+/// `let rec` declarations are not handled here.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.letDecl",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_let_decl() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "letDecl"]),
@@ -4835,7 +5888,13 @@ pub fn term_let_decl() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.idbg`
+/// Term-level form of the interactive debugger. See the `doIdbg` do element for full documentation.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.idbg",
+    lean_src = "Lean/Parser/Term.lean:0",
+    doc
+)]
 pub fn term_idbg() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "idbg"]),
@@ -4904,7 +5963,15 @@ pub fn term_val_config_item() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.tuple`
+/// Tuple notation; `()` is short for `Unit.unit`, `(a, b, c)` for `Prod.mk a (Prod.mk b c)`, etc.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.tuple",
+    lean_src = "Lean/Parser/Term.lean:178",
+    doc,
+    range = "178:23-179:135",
+    selection = "178:27-178:32"
+)]
 pub fn term_tuple() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "tuple"]),

@@ -100,7 +100,16 @@ pub fn term_opt_type() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.instBinder`
+/// Instance-implicit binder, like `[C]` or `[inst : C]`.
+/// In regular applications without `@` explicit mode, it is automatically inserted
+/// and solved for by typeclass inference for the specified class `C`.
+/// In `@` explicit mode, if `_` is used for an instance-implicit parameter, then it is still solved for by typeclass inference;
+/// use `(_)` to inhibit this and have it be solved for by unification instead, like an implicit argument.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.instBinder",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn term_inst_binder() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "instBinder"]),
@@ -167,7 +176,28 @@ pub fn term_implicit_binder(require_type: bool) -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.hole`
+/// A *hole* (or *placeholder term*), which stands for an unknown term that is expected to be inferred based on context.
+/// For example, in `@id _ Nat.zero`, the `_` must be the type of `Nat.zero`, which is `Nat`.
+///
+/// The way this works is that holes create fresh metavariables.
+/// The elaborator is allowed to assign terms to metavariables while it is checking definitional equalities.
+/// This is often known as *unification*.
+///
+/// Normally, all holes must be solved for. However, there are a few contexts where this is not necessary:
+/// * In `match` patterns, holes are catch-all patterns.
+/// * In some tactics, such as `refine'` and `apply`, unsolved-for placeholders become new goals.
+///
+/// Related concept: implicit parameters are automatically filled in with holes during the elaboration process.
+///
+/// See also `?m` syntax (synthetic holes).
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.hole",
+    lean_src = "Lean/Parser/Term/Basic.lean:143",
+    doc,
+    range = "143:23-144:5",
+    selection = "143:27-143:31"
+)]
 pub fn term_hole() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "hole"]),
@@ -320,7 +350,13 @@ pub fn term_bracketed_binder(require_type: bool) -> Parser {
     )
 }
 
-/// `Lean.Parser.Tactic.tacticSeqBracketed`
+/// The syntax `{ tacs }` is an alternative syntax for `· tacs`.
+/// It runs the tactics in sequence, and fails if the goal is not solved.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Tactic.tacticSeqBracketed",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn tactic_tactic_seq_bracketed() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "tacticSeqBracketed"]),
@@ -461,7 +497,13 @@ pub fn term_struct_inst_field() -> Parser {
     lean_calls::lean::parser::extra::pp_group(&lean_calls::lean::parser::types::with_cache(name(&["Lean", "Parser", "Term", "structInstField"]), lean_calls::lean::parser::basic::with_antiquot(lean_calls::lean::parser::basic::mk_antiquot(LString::new("structInstField"), name(&["Lean", "Parser", "Term", "structInstField"]), true, false), lean_calls::lean::parser::basic::leading_node(name(&["Lean", "Parser", "Term", "structInstField"]), Nat::small(1024), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::basic::STRUCT_INST_L_VAL.get().clone(), lean_calls::lean::parser::extra::optional(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::many(lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::basic::check_col_gt(LString::new("checkColGt")), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::extra::PP_SPACE.get().clone(), lean_calls::lean::parser::term::basic::STRUCT_INST_FIELD_BINDER.get().clone()))), lean_calls::lean::parser::basic::andthen(lean_calls::lean::parser::term::basic::OPT_TYPE_FOR_STRUCT_INST.get().clone(), lean_calls::lean::parser::extra::pp_dedent(&term_struct_inst_field_decl_parser(Nat::small(0)))))))))))
 }
 
-/// `Lean.Parser.Tactic.tacticSeq`
+/// A sequence of tactics in brackets, or a delimiter-free indented sequence of tactics.
+/// Delimiter-free indentation is determined by the *first* tactic of the sequence.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Tactic.tacticSeq",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn tactic_tactic_seq() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Tactic", "tacticSeq"]),
@@ -488,7 +530,14 @@ pub fn tactic_tactic_seq() -> Parser {
     )
 }
 
-/// `Lean.Parser.Tactic.tacticSeqIndentGt`
+/// Same as [`tacticSeq`] but requires delimiter-free tactic sequence to have strict indentation.
+/// Falls back to an empty tactic sequence when no appropriately indented content follows, producing
+/// an elaboration error (unsolved goals) rather than a parse error.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Tactic.tacticSeqIndentGt",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn tactic_tactic_seq_indent_gt() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -532,7 +581,20 @@ pub fn term_opt_ident() -> Parser {
     ))
 }
 
-/// `Lean.Parser.Term.omission`
+/// The `⋯` term denotes a term that was omitted by the pretty printer.
+/// The presence of `⋯` in pretty printer output is controlled by the `pp.deepTerms` and `pp.proofs` options,
+/// and these options can be further adjusted using `pp.deepTerms.threshold` and `pp.proofs.threshold`.
+///
+/// It is only meant to be used for pretty printing.
+/// However, in case it is copied and pasted from the Infoview, `⋯` logs a warning and elaborates like `_`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.omission",
+    lean_src = "Lean/Parser/Term/Basic.lean:157",
+    doc,
+    range = "157:23-158:5",
+    selection = "157:27-157:35"
+)]
 pub fn term_omission() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "omission"]),
@@ -609,7 +671,56 @@ pub fn term_struct_inst_l_val() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.syntheticHole`
+/// A *synthetic hole* (or *synthetic placeholder*), which stands for an unknown term that should be synthesized using tactics.
+/// - `?_` creates a fresh metavariable with an auto-generated name.
+/// - `?m` either refers to a pre-existing metavariable named `m` or creates a fresh metavariable with that name.
+///
+/// In particular, the synthetic hole syntax creates "synthetic opaque metavariables",
+/// the same kind of metavariable used to represent goals in the tactic state.
+///
+/// Synthetic holes are similar to holes in that `_` also creates metavariables,
+/// but synthetic opaque metavariables have some different properties:
+/// - In tactics such as `refine`, only synthetic holes yield new goals.
+/// - During elaboration, unification will not solve for synthetic opaque metavariables, they are "opaque".
+///   This is to prevent counterintuitive behavior such as disappearing goals.
+/// - When synthetic holes appear under binders, they capture local variables using a more complicated mechanism known as delayed assignment.
+///
+/// ## Delayed assigned metavariables
+///
+/// This section gives an overview of some technical details of synthetic holes, which you should feel free to skip.
+/// Understanding delayed assignments is mainly useful for those who are working on tactics and other metaprogramming.
+/// It is included here until there is a suitable place for it in the reference manual.
+///
+/// When a synthetic hole appears under a binding construct, such as for example `fun (x : α) (y : β) => ?s`,
+/// the system creates a *delayed assignment*. This consists of
+/// 1. A metavariable `?m` of type `(x : α) → (y : β) → γ x y` whose local context is the local context outside the `fun`,
+///   where `γ x y` is the type of `?s`. Recall that `x` and `y` appear in the local context of `?s`.
+/// 2. A delayed assignment record associating `?m` to `?s` and the variables `#[x, y]` in the local context of `?s`
+///
+/// Then, this function elaborates as `fun (x : α) (y : β) => ?m x y`, where one should understand `x` and `y` here
+/// as being De Bruijn indexes, since Lean uses the locally nameless encoding of lambda calculus.
+///
+/// Once `?s` is fully solved for, in the sense that after metavariable instantiation it is a metavariable-free term `e`,
+/// then we can make the assignment `?m := fun (x' : α) (y' : β) => e[x := x', y := y']`.
+/// (Implementation note: Lean only instantiates full applications `?m x' y'` of delayed assigned metavariables, to skip forming this function.)
+/// This delayed assignment mechanism is essential to the operation of basic tactics like `intro`,
+/// and a good mental model is that it is a way to "apply" the metavariable `?s` by substituting values in for some of its local variables.
+/// While it would be easier to immediately assign `?s := ?m x y`,
+/// delayed assignment preserves `?s` as an unsolved-for metavariable with a local context that still contains `x` and `y`,
+/// which is exactly what tactics like `intro` need.
+///
+/// By default, delayed assigned metavariables pretty print with what they are delayed assigned to.
+/// The delayed assigned metavariables themselves can be pretty printed using `set_option pp.mvars.delayed true`.
+///
+/// For more information, see the "Gruesome details" module docstrings in `Lean.MetavarContext`.
+#[lean_obj::builtin_parser(
+    "term",
+    decl = "Lean.Parser.Term.syntheticHole",
+    lean_src = "Lean/Parser/Term/Basic.lean:147",
+    doc,
+    range = "147:23-148:25",
+    selection = "147:27-147:40"
+)]
 pub fn term_synthetic_hole() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Term", "syntheticHole"]),

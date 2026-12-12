@@ -18,6 +18,13 @@ fn name(parts: &[&str]) -> Name {
 }
 
 /// `Lean.Parser.Level.paren`
+#[lean_obj::builtin_parser(
+    "level",
+    decl = "Lean.Parser.Level.paren",
+    lean_src = "Lean/Parser/Level.lean:20",
+    range = "20:24-21:43",
+    selection = "20:28-20:33"
+)]
 pub fn level_paren() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Level", "paren"]),
@@ -46,6 +53,13 @@ pub fn level_paren() -> Parser {
 }
 
 /// `Lean.Parser.Level.max`
+#[lean_obj::builtin_parser(
+    "level",
+    decl = "Lean.Parser.Level.max",
+    lean_src = "Lean/Parser/Level.lean:22",
+    range = "22:24-23:73",
+    selection = "22:28-22:31"
+)]
 pub fn level_max() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Level", "max"]),
@@ -74,6 +88,13 @@ pub fn level_max() -> Parser {
 }
 
 /// `Lean.Parser.Level.num`
+#[lean_obj::builtin_parser(
+    "level",
+    decl = "Lean.Parser.Level.num",
+    lean_src = "Lean/Parser/Level.lean:28",
+    range = "28:24-29:29",
+    selection = "28:28-28:31"
+)]
 pub fn level_num() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -89,6 +110,13 @@ pub fn level_parser(rbp: Nat) -> Parser {
 }
 
 /// `Lean.Parser.Level.hole`
+#[lean_obj::builtin_parser(
+    "level",
+    decl = "Lean.Parser.Level.hole",
+    lean_src = "Lean/Parser/Level.lean:26",
+    range = "26:24-27:5",
+    selection = "26:28-26:32"
+)]
 pub fn level_hole() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Level", "hole"]),
@@ -109,6 +137,14 @@ pub fn level_hole() -> Parser {
 }
 
 /// `Lean.Parser.Level.addLit`
+#[lean_obj::builtin_parser(
+    "level",
+    trailing,
+    decl = "Lean.Parser.Level.addLit",
+    lean_src = "Lean/Parser/Level.lean:32",
+    range = "32:24-33:17",
+    selection = "32:28-32:34"
+)]
 pub fn level_add_lit() -> Parser {
     lean_calls::lean::parser::basic::trailing_node(
         name(&["Lean", "Parser", "Level", "addLit"]),
@@ -122,6 +158,13 @@ pub fn level_add_lit() -> Parser {
 }
 
 /// `Lean.Parser.Level.ident`
+#[lean_obj::builtin_parser(
+    "level",
+    decl = "Lean.Parser.Level.ident",
+    lean_src = "Lean/Parser/Level.lean:30",
+    range = "30:24-31:35",
+    selection = "30:28-30:33"
+)]
 pub fn level_ident() -> Parser {
     lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_prec(
@@ -132,6 +175,13 @@ pub fn level_ident() -> Parser {
 }
 
 /// `Lean.Parser.Level.imax`
+#[lean_obj::builtin_parser(
+    "level",
+    decl = "Lean.Parser.Level.imax",
+    lean_src = "Lean/Parser/Level.lean:24",
+    range = "24:24-25:73",
+    selection = "24:28-24:32"
+)]
 pub fn level_imax() -> Parser {
     lean_calls::lean::parser::types::with_cache(
         name(&["Lean", "Parser", "Level", "imax"]),

@@ -27,7 +27,12 @@ pub fn pp_real_fill_entry(p0: &Parser) -> Parser {
     pp_real_fill(p0.clone())
 }
 
-/// `Lean.Parser.ppLine`
+/// No-op parser that advises the pretty printer to emit a hard line break.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppLine",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_line() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
@@ -42,7 +47,19 @@ pub fn pp_group_entry(p: &Parser) -> Parser {
     pp_group(p.clone())
 }
 
-/// `Lean.Parser.ppAllowUngrouped`
+/// No-op parser combinator that allows the pretty printer to omit the group and
+/// indent operation in the enclosing category parser.
+/// ```
+/// syntax ppAllowUngrouped "by " tacticSeq : term
+/// -- allows a `by` after `:=` without linebreak in between:
+/// theorem foo : True := by
+///   trivial
+/// ```
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppAllowUngrouped",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_allow_ungrouped() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
@@ -81,7 +98,14 @@ pub fn pattern_ignore(p0: Parser) -> Parser {
     lean_calls::lean::parser::basic::node(name(&["patternIgnore"]), p0.clone())
 }
 
-/// `Lean.Parser.ppHardLineUnlessUngrouped`
+/// No-op parser combinator that prints a line break.
+/// The line break is soft if the combinator is followed
+/// by an ungrouped parser (see ppAllowUngrouped), otherwise hard.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppHardLineUnlessUngrouped",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_hard_line_unless_ungrouped() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
@@ -114,7 +138,19 @@ pub fn sep_by1_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep:
     ))
 }
 
-/// `Lean.Parser.charLit`
+/// The parser `char` parses a character literal, such as `'a'` or `'\n'`. Character literals can
+/// contain C-style escapes like `\n`, `\"`, `\x00` or `\u2665`, as well as literal unicode characters
+/// like `∈`, but must evaluate to a single unicode codepoint, so `'♥'` is allowed but `'❤️'` is not
+/// (since it is two codepoints but one grapheme cluster).
+///
+/// This parser has arity 1: it produces a `charLitKind` node containing an atom with the raw
+/// literal (including the quote marks and without interpreting the escapes).
+/// You can use `TSyntax.getChar` to decode the string from the resulting syntax object.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.charLit",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn char_lit() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -139,7 +175,16 @@ pub fn pp_real_group_entry(p0: &Parser) -> Parser {
     pp_real_group(p0.clone())
 }
 
-/// `Lean.Parser.scientificLit`
+/// The parser `scientific` parses a scientific-notation literal, such as `1.3e-24`.
+///
+/// This parser has arity 1: it produces a `scientificLitKind` node containing an atom with the text
+/// of the literal.
+/// You can use `TSyntax.getScientific` to extract the parts from the resulting syntax object.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.scientificLit",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn scientific_lit() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -194,7 +239,26 @@ pub fn not_symbol(s: LString) -> Parser {
     )
 }
 
-/// `Lean.Parser.hygieneInfo`
+/// The parser `hygieneInfo` parses no text, but creates a `hygieneInfoKind` node
+/// containing an anonymous identifier as if it were parsed at the current position.
+/// This identifier is modified by syntax quotations to add macro scopes like a regular identifier.
+///
+/// This is used to implement `have := ...` syntax: the `hygieneInfo` between the `have` and `:=`
+/// collects macro scopes, which we can apply to `this` when expanding to `have this := ...`.
+/// See [the language reference](lean-manual://section/macro-hygiene) for more information about
+/// macro hygiene.
+///
+/// This is also used to implement cdot functions such as `(1 + ·)`. The opening parenthesis contains
+/// a `hygieneInfo` node as does the cdot, which lets cdot expansion hygienically associate parentheses to cdots.
+///
+/// This parser has arity 1: it produces a `hygieneInfoKind` node containing an anonymous `Syntax.ident`.
+/// You can use `HygieneInfo.mkIdent` to create an `Ident` from the syntax object,
+/// but you can also use `TSyntax.getHygieneInfo` to get the raw name from the identifier.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.hygieneInfo",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn hygiene_info() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot_accept_lhs(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -236,7 +300,17 @@ pub fn many_indent(p: Parser) -> Parser {
     )))
 }
 
-/// `Lean.Parser.nameLit`
+/// The parser `name` parses a name literal like `` `foo``. The syntax is the same as for identifiers
+/// (see `ident`) but with a leading backquote.
+///
+/// This parser has arity 1: it produces a `nameLitKind` node containing the raw literal
+/// (including the backquote).
+/// You can use `TSyntax.getName` to extract the name from the resulting syntax object.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.nameLit",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn name_lit() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -251,7 +325,18 @@ pub fn name_lit() -> Parser {
     )
 }
 
-/// `Lean.Parser.hexnum`
+/// The parser `hexnum` parses a hexadecimal numeric literal not containing the `0x` prefix.
+///
+/// It produces a `hexnumKind` node containing an atom with the text of the
+/// literal. This parser is mainly used for creating atoms such `#<hexnum>`. Recall that `hexnum`
+/// is not a token and this parser must be prefixed by another parser.
+///
+/// For numerals such as `0xadef100a`, you should use `numLit`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.hexnum",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn hexnum() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -274,7 +359,21 @@ pub fn many1_indent(p: Parser) -> Parser {
     )))
 }
 
-/// `Lean.Parser.numLit`
+/// The parser `num` parses a numeric literal in several bases:
+///
+/// * Decimal: `129`
+/// * Hexadecimal: `0xdeadbeef`
+/// * Octal: `0o755`
+/// * Binary: `0b1101`
+///
+/// This parser has arity 1: it produces a `numLitKind` node containing an atom with the text of the
+/// literal.
+/// You can use `TSyntax.getNat` to extract the number from the resulting syntax object.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.numLit",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn num_lit() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -289,7 +388,18 @@ pub fn num_lit() -> Parser {
     )
 }
 
-/// `Lean.Parser.ident`
+/// The parser `ident` parses a single identifier, possibly with namespaces, such as `foo` or
+/// `bar.baz`. The identifier must not be a declared token, so for example it will not match `"def"`
+/// because `def` is a keyword token. Tokens are implicitly declared by using them in string literals
+/// in parser declarations, so `syntax foo := "bla"` will make `bla` no longer legal as an identifier.
+///
+/// Identifiers can contain special characters or keywords if they are escaped using the `«»` characters:
+/// `«def»` is an identifier named `def`, and `«x»` is treated the same as `x`. This is useful for
+/// using disallowed characters in identifiers such as `«foo.bar».baz` or `«hello world»`.
+///
+/// This parser has arity 1: it produces a `Syntax.ident` node containing the parsed identifier.
+/// You can use `TSyntax.getId` to extract the name from the resulting syntax object.
+#[lean_obj::builtin_doc(decl = "Lean.Parser.ident", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn ident() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -304,12 +414,22 @@ pub fn ident() -> Parser {
     )
 }
 
-/// `Lean.Parser.ppHardSpace`
+/// No-op parser that advises the pretty printer to emit a non-breaking space.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppHardSpace",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_hard_space() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
 
-/// `Lean.Parser.ppSpace`
+/// No-op parser that advises the pretty printer to emit a space/soft line break.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppSpace",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_space() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
@@ -367,7 +487,18 @@ pub fn sep_by_indent(p: Parser, sep: LString, psep: Parser, allow_trailing_sep: 
     ))
 }
 
-/// `Lean.Parser.strLit`
+/// The parser `str` parses a string literal, such as `"foo"` or `"\r\n"`. Strings can contain
+/// C-style escapes like `\n`, `\"`, `\x00` or `\u2665`, as well as literal unicode characters like `∈`.
+/// Newlines in a string are interpreted literally.
+///
+/// This parser has arity 1: it produces a `strLitKind` node containing an atom with the raw
+/// literal (including the quote marks and without interpreting the escapes).
+/// You can use `TSyntax.getString` to decode the string from the resulting syntax object.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.strLit",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn str_lit() -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
