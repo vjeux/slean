@@ -33,6 +33,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR10 — Pure extensions finalized on workers.** Unless `SLEAN_PARALLEL_IMPORT=0`, `finalizePersistentExtensions` MAY compute the imported state of an extension made by `registerSimplePersistentEnvExtension` or `registerSimpleScopedEnvExtension` (pure by construction, recorded by their registration ports, never chosen by name) on a worker thread that reads only the extension's imported entries, and only on a core no runnable thread uses when the import starts (a fully busy machine imports sequentially). The environment MUST be the one the sequential loop builds: each state set at its extension's index, the first failure in index order reported and the states after it not set, and what a worker printed printed at its index. `SLEAN_PARALLEL_IMPORT=check` MUST also compute each such state in the loop and report any structural difference; with `SLEAN_PARALLEL_IMPORT=0`, the loop MUST be unchanged.
 - **FR11 — Extension writes without the original.** `EnvExtension.modifyStateCore` MUST run every mode (`local`, `mainOnly`, `sync`, `async`) and every panic of Lean/Environment.lean's in Rust, `sync` and `async` through `modifyCheckedAsync` with its own update closure: the all-Rust binary has no compiled original to fall back to, and `finalizePersistentExtensions` sets every imported extension state with `sync`.
 - **FR12 — Lambdas of derived defaults.** The compiled lambdas a derived `Inhabited` default holds (`instInhabitedMapDeclarationExtension.default`'s `addImportedFn`, `addEntryFn`, `exportEntriesFn` and `statsFn`) MUST be Rust entries: lean-derive's default builds paps of their symbols, which the all-Rust binary otherwise leaves unresolved.
+- **FR13 — Unknown attributes without the original.** `Attribute.add` and `Attribute.erase` on an attribute the environment does not know MUST throw `getAttributeImpl`'s error (`ofExcept` at `AttrM`: `throwError` at the current reference) in Rust.
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -52,6 +53,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR10 | `oracle lean-tests` and `oracle mathlib-modules`, both with SLEAN_PARALLEL_IMPORT=check (no state differs, every result the reference's) | integration, corpus |
 | FR11 | `oracle slean-tests` (tests/lean/env/ext_modify_state_modes.lean: sync and async .mainEnv writes, compared with the reference) | integration |
 | FR12 | `oracle slean-tests` (tests/lean/env/map_decl_ext_default.lean: each function of the default extension, compared with the reference) | integration |
+| FR13 | `oracle slean-tests` (tests/lean/env/unknown_attribute_add_erase.lean: both errors and the attribute command's, compared with the reference) | integration |
 
 `oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean and extra_mod_uses_generic.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
