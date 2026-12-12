@@ -10,6 +10,7 @@ pub mod calls;
 pub mod derive_attrs;
 pub mod derive_default;
 pub mod derive_lams;
+pub mod derive_rpc;
 pub mod encoders;
 pub mod safe_views;
 pub mod types;

@@ -346,5 +346,11 @@ impl SubexprInfoApi for SubexprInfo {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct _1;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.SubexprInfo", rust = crate::lean::widget::interactive_code::SubexprInfo, structure)]
+    #[lean(field = "info", get = info, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::util::InfoWithCtx>)]
+    #[lean(field = "subexprPos", get = subexpr_pos, ty = lean_obj::Nat, cast = crate::derive_rpc::SubExprPos)]
+    #[lean(field = "diffStatus?", get = diff_status_q, ty = crate::Option<crate::Boxed<crate::lean::widget::interactive_code::DiffTag>>, cast = crate::Option<crate::derive_rpc::DiffTagBoxed>)]
+    #[lean(mk = <crate::lean::widget::interactive_code::SubexprInfo as crate::lean::widget::interactive_code::SubexprInfoApi>::mk(info, subexpr_pos, diff_status_q))]
     pub struct SubexprInfo;
 }

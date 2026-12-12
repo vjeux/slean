@@ -760,7 +760,19 @@ pub mod kinds {
     #[lean(field = "pos", get = pos, ty = crate::lean::data::lsp::basic_aux::Position)]
     #[lean(mk = <crate::lean::widget::user_widget::GetWidgetSourceParams as crate::lean::widget::user_widget::GetWidgetSourceParamsApi>::mk(hash, pos))]
     pub struct GetWidgetSourceParams;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.GetWidgetsResponse", rust = crate::lean::widget::user_widget::GetWidgetsResponse, structure)]
+    #[lean(field = "widgets", get = widgets, ty = lean_obj::LArray<crate::lean::widget::user_widget::PanelWidgetInstance>)]
+    #[lean(mk = <crate::lean::widget::user_widget::GetWidgetsResponse as crate::lean::widget::user_widget::GetWidgetsResponseApi>::mk(widgets))]
     pub struct GetWidgetsResponse;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.PanelWidgetInstance", rust = crate::lean::widget::user_widget::PanelWidgetInstance, structure)]
+    #[lean(field = "id", get = to_widget_instance.id, ty = crate::init::prelude::Name)]
+    #[lean(field = "javascriptHash", get = to_widget_instance.javascript_hash, ty = u64)]
+    #[lean(field = "props", get = to_widget_instance.props, ty = lean_obj::Obj, cast = crate::derive_rpc::StateMJson)]
+    #[lean(field = "range?", get = range_q, ty = crate::Option<crate::lean::data::lsp::basic_aux::Range>)]
+    #[lean(field = "name?", get = name_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::widget::user_widget::PanelWidgetInstance as crate::lean::widget::user_widget::PanelWidgetInstanceApi>::mk(<crate::lean::widget::types::WidgetInstance as crate::lean::widget::types::WidgetInstanceApi>::mk(id, javascript_hash, props), range_q, name_q))]
     pub struct PanelWidgetInstance;
     pub struct PanelWidgetsExtEntry;
     pub struct _3433604829_hygCtx_hyg1;

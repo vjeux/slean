@@ -267,6 +267,8 @@ impl TypeDb {
             .map(|(c, _)| (*c, self.derivable(&chosen, c)))
             .collect();
         let mut derive_emitted: Vec<(String, String, &'static str, Vec<bool>)> = Vec::new();
+        // `deriving RpcEncodable` (crate::derive_rpc).
+        let rpc_ok = self.rpc_derivable(&chosen);
         // The configuration types `#[derive(LeanConfig)]` describes (spec 002 FR20): a pseudo-class
         // with no instance export.
         let config = self.config_types();
@@ -285,6 +287,9 @@ impl TypeDb {
                 .filter(|(_, ok)| ok.contains(&path))
                 .map(|(c, _)| *c)
                 .collect();
+            if rpc_ok.contains(&path) {
+                classes.push("RpcEncodable");
+            }
             if config.contains(&ind.name) && self.derive_attrs(ind, &["LeanConfig"]).is_some() {
                 classes.push("LeanConfig");
                 // A one-field configuration structure's attributes are its own (`trivial_config_attrs`).
@@ -297,9 +302,10 @@ impl TypeDb {
                 // exports wait for those dictionaries (the impls serve its applications).
                 let generic = !self.type_params(ind).is_empty();
                 for c in classes.iter().filter(|c| **c != "LeanConfig" && !generic) {
-                    let borrow = self.derived[&ind.name]
-                        .iter()
-                        .find(|(k, _)| k == c)
+                    let borrow = self
+                        .derived
+                        .get(&ind.name)
+                        .and_then(|cs| cs.iter().find(|(k, _)| k == c))
                         .map_or(Vec::new(), |(_, b)| b.clone());
                     derive_emitted.push((ind.name.clone(), path.clone(), *c, borrow));
                 }

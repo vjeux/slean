@@ -1870,10 +1870,25 @@ impl _562241082_hygCtx_hyg1Api for _562241082_hygCtx_hyg1 {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.InteractiveGoal", rust = crate::lean::widget::interactive_goal::InteractiveGoal, structure)]
+    #[lean(field = "hyps", get = to_interactive_goal_core.hyps, ty = lean_obj::LArray<crate::lean::widget::interactive_goal::InteractiveHypothesisBundle>)]
+    #[lean(field = "type", get = to_interactive_goal_core.r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>)]
+    #[lean(field = "ctx", get = to_interactive_goal_core.ctx, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::types::ContextInfo>)]
+    #[lean(field = "userName?", get = user_name_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "goalPrefix", get = goal_prefix, ty = lean_obj::LString)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "isInserted?", get = is_inserted_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isRemoved?", get = is_removed_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::widget::interactive_goal::InteractiveGoal as crate::lean::widget::interactive_goal::InteractiveGoalApi>::mk(<crate::lean::widget::interactive_goal::InteractiveGoalCore as crate::lean::widget::interactive_goal::InteractiveGoalCoreApi>::mk(hyps, r#type, ctx), user_name_q, goal_prefix, mvar_id, is_inserted_q, is_removed_q))]
     pub struct InteractiveGoal;
     pub struct InteractiveGoalCore;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.InteractiveGoals", rust = crate::lean::widget::interactive_goal::InteractiveGoals, structure)]
+    #[lean(field = "goals", get = goals, ty = lean_obj::LArray<crate::lean::widget::interactive_goal::InteractiveGoal>)]
+    #[lean(mk = <crate::lean::widget::interactive_goal::InteractiveGoals as crate::lean::widget::interactive_goal::InteractiveGoalsApi>::mk(goals))]
     pub struct InteractiveGoals;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::RpcEncodable)]
     #[lean(default = <crate::lean::widget::interactive_goal::InteractiveHypothesisBundle as crate::lean::widget::interactive_goal::InteractiveHypothesisBundleApi>::mk(<lean_obj::LArray<lean_obj::LString>>::new(), <lean_obj::LArray<crate::lean::expr::FVarId>>::new(), <crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::widget::interactive_code::SubexprInfo>>::text(lean_obj::LString::new("")), <crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none(), <crate::Option<crate::Boxed<bool>> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.Widget.InteractiveHypothesisBundle", rust = crate::lean::widget::interactive_goal::InteractiveHypothesisBundle, structure)]
     #[lean(field = "names", get = names, ty = lean_obj::LArray<lean_obj::LString>)]
@@ -1884,7 +1899,16 @@ pub mod kinds {
     #[lean(field = "isType?", get = is_type_q, ty = crate::Option<crate::Boxed<bool>>)]
     #[lean(field = "isInserted?", get = is_inserted_q, ty = crate::Option<crate::Boxed<bool>>)]
     #[lean(field = "isRemoved?", get = is_removed_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::widget::interactive_goal::InteractiveHypothesisBundle as crate::lean::widget::interactive_goal::InteractiveHypothesisBundleApi>::mk(names, fvar_ids, r#type, val_q, is_instance_q, is_type_q, is_inserted_q, is_removed_q))]
     pub struct InteractiveHypothesisBundle;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.InteractiveTermGoal", rust = crate::lean::widget::interactive_goal::InteractiveTermGoal, structure)]
+    #[lean(field = "hyps", get = to_interactive_goal_core.hyps, ty = lean_obj::LArray<crate::lean::widget::interactive_goal::InteractiveHypothesisBundle>)]
+    #[lean(field = "type", get = to_interactive_goal_core.r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>)]
+    #[lean(field = "ctx", get = to_interactive_goal_core.ctx, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::types::ContextInfo>)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "term", get = term, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::types::TermInfo>)]
+    #[lean(mk = <crate::lean::widget::interactive_goal::InteractiveTermGoal as crate::lean::widget::interactive_goal::InteractiveTermGoalApi>::mk(<crate::lean::widget::interactive_goal::InteractiveGoalCore as crate::lean::widget::interactive_goal::InteractiveGoalCoreApi>::mk(hyps, r#type, ctx), range, term))]
     pub struct InteractiveTermGoal;
     pub struct _1490754142_hygCtx_hyg1;
     pub struct _2553565095_hygCtx_hyg1;

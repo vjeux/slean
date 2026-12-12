@@ -2637,6 +2637,10 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     rows.sort();
     let mut plan: Vec<(usize, String, Result<String, String>)> = Vec::new();
     for (i, (name, _, class, _)) in rows.iter().enumerate() {
+        // `RpcEncodable`'s two functions are the block below's.
+        if *class == "RpcEncodable" {
+            continue;
+        }
         let (ns, last) = match name.rsplit_once('.') {
             Some((ns, last)) => (format!("{ns}."), last.to_string()),
             None => (String::new(), name.clone()),
@@ -3538,6 +3542,96 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 }
             }
         }
+    }
+    // `deriving RpcEncodable` (spec 002 FR17, lean_abi_gen::derive_rpc): the instance's `enc`
+    // (`α → StateM RpcObjectStore Json`) and `dec` (`Json → ExceptT String (ReaderT RpcObjectStore
+    // Id) α`) over lean-derive's impl and slean-server's RPC runtime; the instance object is FR46's.
+    for (name, path, class, _) in &rows {
+        if *class != "RpcEncodable" {
+            continue;
+        }
+        let Some(fns) = tdb.rpc_fns.get(name) else {
+            continue;
+        };
+        let module = tdb.module_of(&fns.enc).unwrap_or_default();
+        if hand_ported.contains(&fns.enc) || hand_ported.contains(&fns.dec) {
+            skipped.push(format!("{} (hand-ported)", fns.enc));
+            continue;
+        }
+        let Some(c) = owners
+            .get(&module)
+            .and_then(|o| derived_crates.iter().map(|s| s.as_str()).find(|c| c == o))
+        else {
+            skipped.push(format!("{} (no crate defines {module} yet)", fns.enc));
+            continue;
+        };
+        let rt = if c == "slean-server" {
+            "crate::derive_rpc_rt::Rt"
+        } else {
+            "slean_server::derive_rpc_rt::Rt"
+        };
+        let ty = format!("lean_types::{path}");
+        let store = "lean_types::lean::server::rpc::basic::RpcObjectStore";
+        // The glue passes each parameter typed, borrowed per its IR flag.
+        let param = |b: &[bool], i: usize, t: &str| {
+            if b.get(i).copied().unwrap_or(false) {
+                format!("&{t}")
+            } else {
+                t.to_string()
+            }
+        };
+        let json = "lean_types::lean::data::json::basic::Json";
+        let borrowed = |b: &[bool], i: usize| b.get(i).copied().unwrap_or(false);
+        // A macro-scoped name's empty words dropped (snake case).
+        let clean = |s: String| {
+            s.split('_')
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || !w.is_empty())
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+                .join("_")
+        };
+        let fe = clean(snake_decl(&fns.enc));
+        let (pa, ps) = (
+            param(&fns.enc_borrow, 0, &ty),
+            param(&fns.enc_borrow, 1, store),
+        );
+        let a_ref = if borrowed(&fns.enc_borrow, 0) {
+            "a"
+        } else {
+            "&a"
+        };
+        let st_own = if borrowed(&fns.enc_borrow, 1) {
+            "st.clone()"
+        } else {
+            "st"
+        };
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{enc}`: the derived `RpcEncodable {name}`'s `enc`.\npub fn {fe}(a: {pa}, st: {ps}) -> lean_obj::Obj {{\n    let mut st: {store} = {st_own};\n    let j = <{ty} as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<{rt}>({a_ref}, &mut st);\n    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()\n}}\n",
+            enc = fns.enc
+        ));
+        let fd = clean(snake_decl(&fns.dec));
+        let (pj, ps) = (
+            param(&fns.dec_borrow, 0, json),
+            param(&fns.dec_borrow, 1, store),
+        );
+        let j_ref = if borrowed(&fns.dec_borrow, 0) {
+            "j"
+        } else {
+            "&j"
+        };
+        let st_ref = if borrowed(&fns.dec_borrow, 1) {
+            "st"
+        } else {
+            "&st"
+        };
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{dec}`: the derived `RpcEncodable {name}`'s `dec`.\npub fn {fd}(j: {pj}, st: {ps}) -> lean_obj::Obj {{\n    let r = <{ty} as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<{rt}>({j_ref}, {st_ref});\n    lean_obj::Value::into_obj(except(r))\n}}\n",
+            dec = fns.dec
+        ));
+        let es = entries.get_mut(c).expect("a derived crate");
+        es.push(format!("{} = derived::{fe}", fns.enc));
+        es.push(format!("{} = derived::{fd}", fns.dec));
     }
     for (c, l) in &lams {
         if let Some(text) = code.get_mut(c.as_str()) {

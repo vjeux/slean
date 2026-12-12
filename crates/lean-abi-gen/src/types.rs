@@ -349,6 +349,8 @@ pub struct TypeDb {
     /// Instance function declaration -> what the instance object over it needs (set by
     /// [`TypeDb::find_derived`]).
     pub derived_fns: FxHashMap<String, DerivedFn>,
+    /// Type -> its derived `RpcEncodable` instance's `enc` and `dec` (crate::derive_rpc).
+    pub rpc_fns: FxHashMap<String, crate::derive_rpc::RpcFns>,
     /// (Type name, class) -> its derived instance's name, when not `<ns>.inst<Class><Last>` (a
     /// `deriving instance` command names it after its own namespace: `Lean.Syntax.instRepr`).
     pub derived_inst: FxHashMap<(String, &'static str), String>,
@@ -650,6 +652,7 @@ impl TypeDb {
             emitted: None,
             derived: FxHashMap::default(),
             derived_fns: FxHashMap::default(),
+            rpc_fns: FxHashMap::default(),
             derived_inst: FxHashMap::default(),
             ambiguous_inst: Default::default(),
             derived_decl: FxHashMap::default(),
