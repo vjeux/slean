@@ -998,19 +998,51 @@ unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
 
+/// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
+/// another thread has it out. The waiting threads only read the slot until it is filled again
+/// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between
+/// them and delayed the holder's own swap back), with a pause per read and, after a while,
+/// yielding their core (a holder that computes before putting the value back, `ST.Ref.modify`,
+/// may be waiting for one).
+#[inline(always)]
+fn mt_take(slot: &AtomicPtr<lean_object>) -> *mut lean_object {
+    loop {
+        let v = slot.swap(core::ptr::null_mut(), Ordering::SeqCst);
+        if !v.is_null() {
+            return v;
+        }
+        mt_wait(slot);
+    }
+}
+
+/// Waits until a multi-threaded reference's slot holds a value again (see [`mt_take`]).
+#[cold]
+fn mt_wait(slot: &AtomicPtr<lean_object>) {
+    let mut spins = 0u32;
+    while slot.load(Ordering::Relaxed).is_null() {
+        if spins < MT_SPINS {
+            core::hint::spin_loop();
+            spins += 1;
+        } else {
+            std::thread::yield_now();
+        }
+    }
+}
+
+/// Pauses before a thread waiting for a reference's value yields its core.
+const MT_SPINS: u32 = 128;
+
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if ref_maybe_mt(r) {
+            // owning the slot's reference while counting a new one: another thread could otherwise
+            // replace the value and free it in between
             let a = mt_ref_val(r);
-            loop {
-                let v = a.swap(core::ptr::null_mut(), Ordering::SeqCst);
-                if !v.is_null() {
-                    lean_inc(v);
-                    a.swap(v, Ordering::SeqCst);
-                    return v;
-                }
-            }
+            let v = mt_take(a);
+            lean_inc(v);
+            a.swap(v, Ordering::SeqCst);
+            v
         } else {
             let v = (*lean_to_ref(r)).m_value;
             lean_inc(v);
@@ -1023,13 +1055,7 @@ pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_r
 pub unsafe extern "C-unwind" fn lean_st_ref_take(r: b_lean_obj_arg) -> lean_obj_res {
     unsafe {
         if ref_maybe_mt(r) {
-            let a = mt_ref_val(r);
-            loop {
-                let v = a.swap(core::ptr::null_mut(), Ordering::SeqCst);
-                if !v.is_null() {
-                    return v;
-                }
-            }
+            mt_take(mt_ref_val(r))
         } else {
             let v = (*lean_to_ref(r)).m_value;
             (*lean_to_ref(r)).m_value = core::ptr::null_mut();
@@ -1069,9 +1095,11 @@ pub unsafe extern "C-unwind" fn lean_st_ref_swap(
             let v = mt_ref_val(r);
             loop {
                 let old = v.load(Ordering::SeqCst);
-                if !old.is_null()
-                    && v.compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
-                        .is_ok()
+                if old.is_null() {
+                    mt_wait(v);
+                } else if v
+                    .compare_exchange(old, a, Ordering::SeqCst, Ordering::SeqCst)
+                    .is_ok()
                 {
                     return old;
                 }
