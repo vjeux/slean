@@ -553,7 +553,7 @@ fn discover_tests(
 
 /// One `lean_obj::export!` block of a crate's generated exports: its module and the original's
 /// symbols its initializer needs at run time (`dlsym`, so no link error names them).
-#[derive(Default)]
+#[derive(Default, Debug)]
 struct GlueModule {
     krate: String,
     module: String,
@@ -565,6 +565,9 @@ struct GlueModule {
     /// The initializer steps' functions (`init_steps ... [init <initFn> -> <global>]`), which the
     /// module initializer resolves by name at run time (`resolve`).
     init_fns: Vec<String>,
+    /// Whether the block has `init_steps`: without them the module's initializer runs the
+    /// compiled original's (spec 040 FR36; an init-gap keeps one of its constants compiled).
+    init_steps: bool,
 }
 
 /// The `aliases [...]`, `globals [...]` and `scalar_globals [...]` of every generated module block.
@@ -621,6 +624,7 @@ fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
             } else if let Some(v) = list(t, "globals") {
                 g.shared += v.len();
             } else if t.starts_with("init_steps ") {
+                g.init_steps = true;
                 for part in t.split("init ").skip(1) {
                     let sym: String = part
                         .chars()
@@ -700,6 +704,20 @@ fn startup_gap_report(
             ));
         }
     }
+    // Modules whose glue runs the compiled initializer (no `init_steps`): a start-up blocker by
+    // name, not an abstract init-gaps count (elaborator core, Dec 11: PersistentHashMap's
+    // shift/branching/maxDepth weren't global ports, so its initializer called the original's).
+    for g in &glue {
+        if !g.init_steps {
+            rows.push((
+                "compiled-initializer".into(),
+                owner(&g.module),
+                g.module.clone(),
+                "(the original's initializer: see `abi-gen --exports --init-gaps`)".into(),
+                g.krate.clone(),
+            ));
+        }
+    }
     for s in undefined {
         let module = index.get(s).map(|(m, _)| m.clone());
         if is_initializer(s) {
@@ -729,6 +747,7 @@ fn startup_gap_report(
          - initializer steps whose function no port defines (`init_steps`, resolved by name at run time; builtin_initialize refs, options, attributes and registrations): {} in {} modules;\n\
          - alias statics the glue takes from the original (`__alias_statics`, `original_global`): {} symbols in {} modules (each needs a Rust value: a `global` entry);\n\
          - modules no crate ports, their initializers stubbed (no globals, no builtin registrations): {};\n\
+         - swapped modules whose glue runs the compiled initializer (no `init_steps`: an init-gap keeps a computed constant compiled; `abi-gen --exports --init-gaps` names it): {};\n\
          - unresolved data symbols (zeroed-word stubs): {}\n",
         shared_modules.len(),
         shared_modules.iter().map(|g| g.shared).sum::<usize>(),
@@ -741,6 +760,7 @@ fn startup_gap_report(
         count("alias"),
         glue.iter().filter(|g| !g.aliases.is_empty()).count(),
         count("unported-module"),
+        count("compiled-initializer"),
         count("data"),
     );
     // owner -> kind -> (count, modules)
@@ -755,7 +775,7 @@ fn startup_gap_report(
             .or_default() += 1;
     }
     println!(
-        "| owner | init steps | alias statics | unported modules | data symbols | most (module: items) |\n|---|--:|--:|--:|--:|---|"
+        "| owner | init steps | alias statics | unported modules | compiled initializers | data symbols | most (module: items) |\n|---|--:|--:|--:|--:|--:|---|"
     );
     let mut owners: Vec<(&String, &BTreeMap<String, BTreeMap<String, usize>>)> =
         by_owner.iter().collect();
@@ -774,10 +794,11 @@ fn startup_gap_report(
         let mut top: Vec<(&&String, &usize)> = mods.iter().collect();
         top.sort_by_key(|(_, c)| std::cmp::Reverse(**c));
         println!(
-            "| {o} | {} | {} | {} | {} | {} |",
+            "| {o} | {} | {} | {} | {} | {} | {} |",
             n("init-step"),
             n("alias"),
             n("unported-module"),
+            n("compiled-initializer"),
             n("data"),
             top.iter()
                 .take(4)
@@ -1094,5 +1115,19 @@ mod tests {
         assert!(src.contains("fn l_Lean_f() -> ! {\n    hit(b\"slean stub: l_Lean_f\\n\")"));
         assert!(src.contains("fn initialize_Lean_M() -> *const IoOk"));
         assert!(src.contains("pub static mut l_Lean_c: usize = 0;"));
+    }
+}
+
+#[cfg(test)]
+mod compiled_initializer_tests {
+    /// spec 040 FR36: a swapped module without `init_steps` is recorded (its glue runs the
+    /// compiled initializer), one with them is not (positive control).
+    #[test]
+    fn modules_without_init_steps_are_found() {
+        let text = "export! {\n    module M = \"Lean.A\";\n    init_steps [init l_Lean_A_initFn -> l_Lean_A_x];\n    module N = \"Lean.B\";\n    aliases [l_Lean_B_y];\n}\n";
+        let g = super::glue_modules_of("slean-x", text);
+        let a = g.iter().find(|m| m.module == "Lean.A").unwrap();
+        let b = g.iter().find(|m| m.module == "Lean.B").unwrap();
+        assert!(a.init_steps && !b.init_steps, "{g:?}");
     }
 }
