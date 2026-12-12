@@ -191,6 +191,11 @@ pub fn code_block_lines(s: &str) -> Vec<String> {
 
 /// Port entries of `Lean.DocString.Markdown`, with abi-gen's signatures.
 pub mod entries {
+    /// `mdRendererHeartbeats`: each element renderer's fresh heartbeat budget, 200000.
+    pub fn md_renderer_heartbeats() -> lean_obj::Nat {
+        lean_obj::Nat::small(200000)
+    }
+
     use lean_obj::{LArray, LString, Nat};
 
     fn strings(a: &LArray<LString>) -> Vec<String> {

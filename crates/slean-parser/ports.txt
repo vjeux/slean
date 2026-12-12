@@ -434,6 +434,7 @@ Lean.Doc.prefixLines = safe::markdown::entries::prefix_lines
 Lean.Doc.prefixListLines = safe::markdown::entries::prefix_list_lines
 Lean.Doc.joinBlocks = safe::markdown::entries::join_blocks
 Lean.Doc.joinInlines = safe::markdown::entries::join_inlines
+Lean.Doc.mdRendererHeartbeats = safe::markdown::entries::md_renderer_heartbeats
 Lean.Doc.mkInlineMdRenderer = safe::markdown::renderer_entries::mk_inline_md_renderer
 Lean.Doc.mkBlockMdRenderer = safe::markdown::renderer_entries::mk_block_md_renderer
 _private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces = safe::markdown::entries::trim_end_spaces
