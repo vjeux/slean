@@ -502,6 +502,9 @@ impl LeanEngine {
         if effects.names_moved && daemon_fast::shows_fresh_names(&report.out[report.splice_at..]) {
             return Err("fresh names moved and a later message shows one".into());
         }
+        if shift != 0 && daemon_fast::shows_positions(&report.out[report.splice_at..]) {
+            return Err("lines moved and a later message shows a name with a position".into());
+        }
         {
             use std::io::Write;
             let mut out = std::io::stdout().lock();
