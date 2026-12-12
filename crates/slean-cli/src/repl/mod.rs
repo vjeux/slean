@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+mod cheat;
 mod command;
 mod ext;
 mod infotree;
@@ -16,6 +17,7 @@ mod infotree_json;
 mod pickle;
 mod share;
 mod snapshots;
+mod supervise;
 mod tactic;
 
 use lean_obj::{LString, Nat, Obj, Value};
@@ -80,13 +82,16 @@ pub enum Input {
     CommandBatch {
         items: Vec<Json>,
         limit_ms: Option<u64>,
+        cheat: bool,
     },
-    /// spec 034 FR9: a command with a time limit (`slean.timeoutMs`).
-    LimitedCommand {
+    /// spec 034 FR9, FR10: a command with a time limit (`slean.timeoutMs`) or the cheat check
+    /// (`slean.cheatCheck`).
+    ExtCommand {
         opts: CommandOptions,
         env: Option<Nat>,
         cmd: String,
-        limit_ms: u64,
+        limit_ms: Option<u64>,
+        cheat: bool,
     },
     /// A request whose `slean` object is not one `slean repl` understands.
     ExtError(String),
@@ -184,10 +189,12 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
     // The extensions first (spec 034 FR4): a request with a `slean` object is not a reference
     // request.
     let mut limit: Option<u64> = None;
+    let mut cheat = false;
     match ext::parse_ext(&j) {
         Err(e) => return Ok(Input::ExtError(e)),
         Ok(Some(e)) => {
             limit = e.timeout_ms;
+            cheat = e.cheat_check;
             if e.tactics.is_some() && e.commands.is_some() {
                 return Ok(Input::ExtError(
                     "slean: a request is one batch, of `tactics` or of `commands`".into(),
@@ -197,9 +204,15 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
                 return Ok(Input::CommandBatch {
                     items,
                     limit_ms: e.timeout_ms,
+                    cheat: e.cheat_check,
                 });
             }
             if let Some(tactics) = e.tactics {
+                if e.cheat_check {
+                    return Ok(Input::ExtError(
+                        "slean: `cheatCheck` applies to commands and command batches".into(),
+                    ));
+                }
                 let s = Fields {
                     j: &j,
                     structure: "slean tactic batch",
@@ -284,10 +297,18 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
     for d in decoders {
         match d() {
             Ok(i) => {
-                return Ok(match (limit, i) {
-                    (None, i) => i,
+                return Ok(match (limit, cheat, i) {
+                    (None, false, i) => i,
+                    (limit_ms, cheat, Input::Command { opts, env, cmd }) => Input::ExtCommand {
+                        opts,
+                        env,
+                        cmd,
+                        limit_ms,
+                        cheat,
+                    },
                     (
                         Some(limit_ms),
+                        false,
                         Input::ProofStep {
                             proof_state,
                             tactic,
@@ -297,14 +318,10 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
                         tactic,
                         limit_ms,
                     },
-                    (Some(limit_ms), Input::Command { opts, env, cmd }) => Input::LimitedCommand {
-                        opts,
-                        env,
-                        cmd,
-                        limit_ms,
-                    },
-                    (Some(_), _) => Input::ExtError(
-                        "slean: `timeoutMs` applies to commands, tactics and their batches".into(),
+                    _ => Input::ExtError(
+                        "slean: `timeoutMs` applies to commands, tactics and their batches, \
+                         `cheatCheck` to commands and command batches"
+                            .into(),
                     ),
                 });
             }
@@ -353,13 +370,19 @@ pub fn pretty(j: &Json) -> String {
 /// one with its trailing whitespace trimmed; a blank first line is returned as it is, and the
 /// end of the input gives `""`.
 pub fn get_lines(r: &mut impl BufRead) -> std::io::Result<String> {
+    let (lines, end) = get_lines_parts(r)?;
+    Ok(lines + &end)
+}
+
+/// `getLines` in two parts: the trimmed lines joined, and the line that ended them (blank, or
+/// `""` at the end of the input).
+pub fn get_lines_parts(r: &mut impl BufRead) -> std::io::Result<(String, String)> {
     let mut out = String::new();
     loop {
         let mut line = String::new();
         r.read_line(&mut line)?;
         if line.trim_matches(is_ascii_ws).is_empty() {
-            out.push_str(&line);
-            return Ok(out);
+            return Ok((out, line));
         }
         out.push_str(line.trim_end_matches(is_ascii_ws));
     }
@@ -415,23 +438,33 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             ),
         },
         Input::ExtError(e) => Ok(error_value(&e)),
-        Input::CommandBatch { items, limit_ms } => {
-            Ok(ext::run_command_batch(state, &items, limit_ms))
-        }
-        Input::LimitedCommand {
+        Input::CommandBatch {
+            items,
+            limit_ms,
+            cheat,
+        } => Ok(ext::run_command_batch(state, &items, limit_ms, cheat)),
+        Input::ExtCommand {
             opts,
             env,
             cmd,
             limit_ms,
+            cheat,
         } => {
             if unknown_env(state, &env) {
                 return Ok(error_value("Unknown environment."));
             }
-            Ok(
-                ext::command_batch_results(state, vec![Ok((opts, env, cmd))], Some(limit_ms))
-                    .pop()
-                    .expect("one result"),
-            )
+            match limit_ms {
+                // Without a time limit, on this thread as a reference command.
+                None => command::run_command_with(state, &opts, env, &cmd, cheat),
+                Some(ms) => Ok(ext::command_batch_results(
+                    state,
+                    vec![Ok((opts, env, cmd))],
+                    Some(ms),
+                    cheat,
+                )
+                .pop()
+                .expect("one result")),
+            }
         }
         Input::Command { opts, env, cmd } => {
             if unknown_env(state, &env) {
@@ -538,7 +571,12 @@ pub fn repl_loop(r: &mut impl BufRead, state: &mut State) -> Result<(), Uncaught
 }
 
 /// `slean repl`: Lean's runtime initialized as `lean`'s is, then the reference REPL's `main`.
-pub fn main(_args: &[String]) -> i32 {
+pub fn main(args: &[String]) -> i32 {
+    // spec 034 FR11: the requests are checked in a worker process (`--worker`) behind a process
+    // that runs no Lean code, so that an isolated request can crash its checker.
+    if !args.iter().any(|a| a == "--worker") {
+        return supervise::main(args);
+    }
     crate::verify_batch::link_ports();
     // Native code of the packages, as the frontend loads it (spec 015 FR4).
     slean_build::aot::load_from_env();

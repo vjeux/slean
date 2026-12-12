@@ -199,6 +199,8 @@ pub struct CommandData {
     pub tactics: Vec<PendingTactic>,
     pub snapshot: CommandSnapshot,
     pub infotree: Result<Option<Vec<Json>>, Uncaught>,
+    /// spec 034 FR10: the cheat check, when asked.
+    pub cheat: Option<Json>,
 }
 
 /// A command's outcome: the answer when processing the input failed (the reference catches
@@ -219,6 +221,7 @@ pub fn compute_command(
     opts: &CommandOptions,
     cmd: &str,
     publish: Option<&Publish<'_>>,
+    cheat: bool,
 ) -> CommandOutcome {
     let processed = match process_input(cmd, snapshot.map(|s| &s.cmd_state), publish) {
         Ok(p) => p,
@@ -228,7 +231,7 @@ pub fn compute_command(
         }
     };
     let mut rec = vec![];
-    let data = command_data(&mut rec, snapshot, opts, processed);
+    let data = command_data(&mut rec, snapshot, opts, processed, cheat);
     CommandOutcome::Data { rec, data }
 }
 
@@ -237,8 +240,28 @@ fn command_data(
     snapshot: Option<&CommandSnapshot>,
     opts: &CommandOptions,
     processed: Processed,
+    cheat: bool,
 ) -> Result<CommandData, Uncaught> {
     let messages: Vec<Json> = processed.messages.iter().map(message_json).collect();
+    // spec 034 FR10: the cheat check of the declarations the command added.
+    let cheat = cheat.then(|| {
+        let errors = processed
+            .messages
+            .iter()
+            .filter(|m| m.severity() == MessageSeverity::Error)
+            .count();
+        let warned = processed.messages.iter().any(|m| {
+            let t = lean_calls::lean::message::message_data_to_string(m.data().clone());
+            t.as_str().contains("declaration uses `sorry`")
+                || t.as_str().contains("declaration uses 'sorry'")
+        });
+        super::cheat::report(
+            processed.initial.env(),
+            processed.after.env(),
+            errors,
+            warned,
+        )
+    });
     let env = processed.initial.env().clone();
     let mut sorries = compute_sorries(rec, &processed.trees, Some(env.clone()), None)?;
     if opts.root_goals == Some(true) {
@@ -274,6 +297,7 @@ fn command_data(
                 .unwrap_or_else(super::pickle::default_command_context),
         },
         infotree,
+        cheat,
     })
 }
 
@@ -318,6 +342,9 @@ pub fn emit_command(state: &mut State, outcome: CommandOutcome) -> Result<Json, 
     if let Some(js) = d.infotree? {
         fields.push(("infotree", Json::arr(LArray::from_vec(js))));
     }
+    if let Some(c) = d.cheat {
+        fields.push(("slean", c));
+    }
     Ok(mk_obj(fields))
 }
 
@@ -328,11 +355,22 @@ pub fn run_command(
     env: Option<Nat>,
     cmd: &str,
 ) -> Result<Json, Uncaught> {
+    run_command_with(state, opts, env, cmd, false)
+}
+
+/// `runCommand`, with the cheat check (spec 034 FR10) when `cheat`.
+pub fn run_command_with(
+    state: &mut State,
+    opts: &CommandOptions,
+    env: Option<Nat>,
+    cmd: &str,
+    cheat: bool,
+) -> Result<Json, Uncaught> {
     let snapshot = env
         .as_ref()
         .and_then(|e| super::index(e, state.cmd_states.len()))
         .map(|i| state.cmd_states[i].clone());
-    let outcome = compute_command(snapshot.as_ref(), opts, cmd, None);
+    let outcome = compute_command(snapshot.as_ref(), opts, cmd, None, cheat);
     emit_command(state, outcome)
 }
 

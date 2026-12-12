@@ -27,10 +27,19 @@ pub struct Ext {
     pub commands: Option<Vec<Json>>,
     /// FR9: the time limit of the request (or of each item of a batch), in milliseconds.
     pub timeout_ms: Option<u64>,
+    /// FR10: whether a command's response (or each command's of a batch) carries the cheat check.
+    pub cheat_check: bool,
 }
 
 /// The fields `slean` may hold.
-const KNOWN: &[&str] = &["tactics", "commands", "timeoutMs"];
+const KNOWN: &[&str] = &[
+    "tactics",
+    "commands",
+    "timeoutMs",
+    "cheatCheck",
+    "isolate",
+    "memoryLimitMb",
+];
 
 /// The request's `slean` object: `None` when it has none (or `null`); an error for anything
 /// but an object of known fields.
@@ -74,6 +83,21 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
                     None => return Err("slean: `timeoutMs` must be a natural number".into()),
                 }
             }
+            // FR11: read by the process in front of this one (repl/supervise.rs).
+            "isolate" => match v.view() {
+                JsonView::Bool { .. } => {}
+                _ => return Err("slean: `isolate` must be a boolean".into()),
+            },
+            "memoryLimitMb" => {
+                let n = lean_calls::lean::data::json::basic::get_nat_q(v.clone());
+                if !matches!(n.view(), ExceptView::Ok { .. }) {
+                    return Err("slean: `memoryLimitMb` must be a natural number".into());
+                }
+            }
+            "cheatCheck" => match v.view() {
+                JsonView::Bool { b } => ext.cheat_check = b,
+                _ => return Err("slean: `cheatCheck` must be a boolean".into()),
+            },
             other => {
                 return Err(format!(
                     "slean: unknown field `{other}` (known: {})",
@@ -446,6 +470,8 @@ struct CommandWork {
     started: Mutex<Vec<Option<Instant>>>,
     processors: Mutex<Vec<Option<ProcessorTask>>>,
     results: Mutex<Vec<Option<super::share::SharedCommand>>>,
+    /// FR10: whether each response carries the cheat check.
+    cheat: bool,
 }
 
 impl CommandWork {
@@ -466,8 +492,13 @@ impl CommandWork {
                 self.processors.lock().unwrap_or_else(|e| e.into_inner())[k] =
                     Some(Shared::new(t.clone()));
             };
-            let outcome =
-                super::command::compute_command(snapshot.as_ref(), opts, cmd, Some(&publish));
+            let outcome = super::command::compute_command(
+                snapshot.as_ref(),
+                opts,
+                cmd,
+                Some(&publish),
+                self.cheat,
+            );
             let shared = super::share::SharedCommand::new(outcome);
             self.results.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(shared);
         }
@@ -511,6 +542,7 @@ pub fn command_batch_results(
     state: &mut State,
     decoded: Vec<Result<(super::CommandOptions, Option<Nat>, String), String>>,
     limit_ms: Option<u64>,
+    cheat: bool,
 ) -> Vec<Json> {
     let n = decoded.len();
     let known = state.cmd_states.len();
@@ -536,6 +568,7 @@ pub fn command_batch_results(
         started: Mutex::new(vec![None; n]),
         processors: Mutex::new((0..n).map(|_| None).collect()),
         results: Mutex::new((0..n).map(|_| None).collect()),
+        cheat,
     });
     let workers = std::thread::available_parallelism()
         .map(|p| p.get())
@@ -626,7 +659,7 @@ pub fn command_batch_results(
                     .as_ref()
                     .and_then(|e| super::index(e, state.cmd_states.len()))
                 {
-                    Some(_) => super::command::run_command(state, &opts, env, &cmd),
+                    Some(_) => super::command::run_command_with(state, &opts, env, &cmd, cheat),
                     None => Ok(error_value("Unknown environment.")),
                 },
             },
@@ -640,9 +673,14 @@ pub fn command_batch_results(
 }
 
 /// FR8: a command batch's response, `{"slean": {"results": […]}}`.
-pub fn run_command_batch(state: &mut State, items: &[Json], limit_ms: Option<u64>) -> Json {
+pub fn run_command_batch(
+    state: &mut State,
+    items: &[Json],
+    limit_ms: Option<u64>,
+    cheat: bool,
+) -> Json {
     let decoded = items.iter().map(super::decode_command).collect();
-    let results = command_batch_results(state, decoded, limit_ms);
+    let results = command_batch_results(state, decoded, limit_ms, cheat);
     mk_obj(vec![(
         "slean",
         mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),

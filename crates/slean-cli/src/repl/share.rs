@@ -102,6 +102,7 @@ struct DataMeta {
     tactics: Vec<(usize, usize, String, String, Vec<String>, usize)>,
     snapshot: CmdSnapIdx,
     infotree: Result<Option<Vec<usize>>, String>,
+    cheat: Option<usize>,
 }
 
 /// A command's outcome, ready to cross threads.
@@ -145,6 +146,7 @@ impl SharedCommand {
                             Ok(Some(js)) => Ok(Some(js.into_iter().map(|j| pk.put(j)).collect())),
                             Err(Uncaught(e)) => Err(e),
                         },
+                        cheat: d.cheat.map(|c| pk.put(c)),
                     }),
                     Err(Uncaught(e)) => Err(e),
                 },
@@ -193,6 +195,7 @@ impl SharedCommand {
                             Ok(Some(is)) => Ok(Some(is.iter().map(|&i| u.get(i)).collect())),
                             Err(e) => Err(Uncaught(e)),
                         },
+                        cheat: d.cheat.map(|i| u.get(i)),
                     }),
                     Err(e) => Err(Uncaught(e)),
                 },

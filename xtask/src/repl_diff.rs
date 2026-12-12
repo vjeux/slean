@@ -55,6 +55,15 @@ pub fn generated_inputs() -> Vec<(String, String)> {
             "no-trailing-newline".into(),
             r##"{"cmd": "def x := 1"}"##.into(),
         ),
+        // A request that ends the process: the session ends there, with its exit code.
+        (
+            "process-exit".into(),
+            q(&[
+                r##"{"cmd": "def x := 1"}"##,
+                r##"{"cmd": "#eval (IO.Process.exit 7 : IO Unit)", "env": 0}"##,
+                r##"{"cmd": "#eval x", "env": 0}"##,
+            ]),
+        ),
         (
             "multiline-json".into(),
             "{\n  \"cmd\":\n    \"def y := 2\"\n}\n\n{\"cmd\": \"#eval y\", \"env\": 0}\n\n".into(),
@@ -704,7 +713,14 @@ fn responses(out: &[u8]) -> Vec<serde_json::Value> {
     String::from_utf8_lossy(out)
         .split("\n\n")
         .filter(|b| !b.trim().is_empty())
-        .map(|b| serde_json::from_str(b).unwrap_or(serde_json::Value::String(b.to_string())))
+        .map(|b| {
+            // A process's stderr (a crash report) can come right before a response.
+            let json = match b.find("\n{") {
+                Some(i) if !b.starts_with('{') => &b[i + 1..],
+                _ => b,
+            };
+            serde_json::from_str(json).unwrap_or(serde_json::Value::String(b.to_string()))
+        })
         .collect()
 }
 
@@ -777,6 +793,8 @@ fn extension_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>
     rows.extend(command_batch_rows(sides, &dir, timeout_s)?);
     rows.extend(time_limit_rows(sides, &dir, timeout_s)?);
     rows.extend(command_time_limit_rows(sides, &dir, timeout_s)?);
+    rows.extend(cheat_check_rows(sides, &dir, timeout_s)?);
+    rows.extend(crash_rows(sides, &dir, timeout_s)?);
     Ok(rows)
 }
 
@@ -1003,6 +1021,151 @@ fn command_time_limit_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<
     row(
         "cmd-limit-session-time",
         elapsed < std::time::Duration::from_secs(4),
+    );
+    Ok(rows)
+}
+
+/// The `extensions` suite's cheat checks (spec 034 FR10): commands with what the check must
+/// report for the declarations each adds (`declarations`, `axioms`, `kernel` (null when the
+/// replay passes), `hiddenSorry`).
+const CHEAT_CASES: &[(&str, &str)] = &[
+    (
+        "theorem c1 : 1 + 1 = 2 := rfl",
+        r#"{"declarations": ["c1"], "axioms": [], "kernel": null, "hiddenSorry": false}"#,
+    ),
+    (
+        "axiom c2ax : False\ntheorem c2 : 1 = 2 := c2ax.elim",
+        r#"{"declarations": ["c2", "c2ax"], "axioms": ["c2ax"], "kernel": null, "hiddenSorry": false}"#,
+    ),
+    (
+        "theorem c3 : 1 = 1 := by sorry",
+        r#"{"declarations": ["c3"], "axioms": [], "kernel": null, "hiddenSorry": false}"#,
+    ),
+    (
+        "theorem c4 : 1 = 1 := c3",
+        r#"{"declarations": ["c4"], "axioms": [], "kernel": null, "hiddenSorry": true}"#,
+    ),
+    (
+        "import Lean\nopen Lean in\nset_option debug.skipKernelTC true in\nrun_meta addDecl (.thmDecl { name := `c5, levelParams := [], type := mkConst ``False, value := mkConst ``True.intro })",
+        r#"{"declarations": ["c5"], "axioms": [], "kernel": "while replaying declaration 'c5':\n(kernel) declaration type mismatch, 'c5' has type\n  True\nbut it is expected to have type\n  False", "hiddenSorry": false}"#,
+    ),
+];
+
+/// spec 034 FR10: each command with `cheatCheck` against the same command on the reference (the
+/// response without its `slean` key must be identical) and the check's expected report. The
+/// commands run in one session, each on the environment of the one before.
+fn cheat_check_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let command = |k: usize, c: &str, cheat: bool| {
+        let env = if k == 0 || c.starts_with("import") {
+            String::new()
+        } else {
+            format!(", \"env\": {}", k - 1)
+        };
+        let ext = if cheat {
+            ", \"slean\": {\"cheatCheck\": true}"
+        } else {
+            ""
+        };
+        format!("{{\"cmd\": {}{env}{ext}}}\n\n", serde_json::Value::from(c))
+    };
+    let (mut reference, mut candidate) = (String::new(), String::new());
+    for (k, (c, _)) in CHEAT_CASES.iter().enumerate() {
+        reference.push_str(&command(k, c, false));
+        candidate.push_str(&command(k, c, true));
+    }
+    let (rs, rc) = &sides.reference;
+    let (cs, cc) = &sides.candidate;
+    let fr = dir.join("cheat-reference.in");
+    let fc = dir.join("cheat-candidate.in");
+    std::fs::write(&fr, &reference).map_err(|e| e.to_string())?;
+    std::fs::write(&fc, &candidate).map_err(|e| e.to_string())?;
+    let (ro, co) = (
+        dir.join("cheat-reference.out"),
+        dir.join("cheat-candidate.out"),
+    );
+    let rexit = run_one(rs, dir, rc, &fr, &ro, timeout_s, RUN_ENV)?;
+    let cexit = run_one(cs, dir, cc, &fc, &co, timeout_s, RUN_ENV)?;
+    let r = responses(&std::fs::read(&ro).map_err(|e| e.to_string())?);
+    let c = responses(&std::fs::read(&co).map_err(|e| e.to_string())?);
+    let mut rows = vec![];
+    for (k, (_, expected)) in CHEAT_CASES.iter().enumerate() {
+        let expected: serde_json::Value =
+            serde_json::from_str(expected).map_err(|e| format!("cheat case {k}: {e}"))?;
+        let mut got = c.get(k).cloned().unwrap_or_default();
+        let report = got.as_object_mut().and_then(|o| o.remove("slean"));
+        rows.push(Row {
+            suite: "extensions".into(),
+            test: format!("cheat-{k}"),
+            identical: r.get(k).is_some() && r.get(k) == Some(&got) && report == Some(expected),
+            reference_as_expected: None,
+            exits: [rexit.clone(), cexit.clone()],
+        });
+    }
+    Ok(rows)
+}
+
+/// spec 034 FR11: two requests with `"slean": {"isolate": true}` that kill their checker (the
+/// process exiting from `#eval`, and a stack overflow) between quick commands: each answered with
+/// a crash, and the commands after each see the ids the reference gives the session without them.
+fn crash_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let setup = "{\"cmd\": \"def base := 10\"}\n\n";
+    let light = "{\"cmd\": \"def after := base + 1\", \"env\": 0}\n\n";
+    let exit = "{\"cmd\": \"#eval (IO.Process.exit 7 : IO Unit)\", \"env\": 0, \"slean\": {\"isolate\": true}}\n\n";
+    let overflow = "{\"cmd\": \"def deep : Nat → Nat\\n  | 0 => 0\\n  | n+1 => deep n + 1\\n#eval deep 100000000\", \"env\": 0, \"slean\": {\"isolate\": true}}\n\n";
+    let memory = "{\"cmd\": \"#eval (List.replicate 200000000 7).length\", \"env\": 0, \"slean\": {\"memoryLimitMb\": 1500}}\n\n";
+    let candidate = format!("{setup}{exit}{light}{overflow}{light}{memory}{light}");
+    let reference = format!("{setup}{light}{light}{light}");
+    let (rs, rc) = &sides.reference;
+    let (cs, cc) = &sides.candidate;
+    let fr = dir.join("crash-reference.in");
+    let fc = dir.join("crash-candidate.in");
+    std::fs::write(&fr, &reference).map_err(|e| e.to_string())?;
+    std::fs::write(&fc, &candidate).map_err(|e| e.to_string())?;
+    let (ro, co) = (
+        dir.join("crash-reference.out"),
+        dir.join("crash-candidate.out"),
+    );
+    let rexit = run_one(rs, dir, rc, &fr, &ro, timeout_s, RUN_ENV)?;
+    let cexit = run_one(cs, dir, cc, &fc, &co, timeout_s, RUN_ENV)?;
+    let r = responses(&std::fs::read(&ro).map_err(|e| e.to_string())?);
+    let c = responses(&std::fs::read(&co).map_err(|e| e.to_string())?);
+    let crash = |v: Option<&serde_json::Value>| {
+        v.and_then(|v| v.get("slean"))
+            .and_then(|s| s.get("crash"))
+            .and_then(|t| t.as_bool())
+            == Some(true)
+    };
+    let mut rows = vec![];
+    let mut row = |test: &str, identical: bool| {
+        rows.push(Row {
+            suite: "extensions".into(),
+            test: test.into(),
+            identical,
+            reference_as_expected: None,
+            exits: [rexit.clone(), cexit.clone()],
+        })
+    };
+    row("crash-setup", r.first() == c.first());
+    row("crash-exit", crash(c.get(1)));
+    row(
+        "crash-after-exit",
+        r.get(1).is_some() && r.get(1) == c.get(2),
+    );
+    row("crash-overflow", crash(c.get(3)));
+    row(
+        "crash-after-overflow",
+        r.get(2).is_some() && r.get(2) == c.get(4),
+    );
+    let over = c
+        .get(5)
+        .and_then(|v| v.get("slean"))
+        .and_then(|s| s.get("memoryLimit"))
+        .and_then(|t| t.as_bool())
+        == Some(true);
+    row("memory-limit", over);
+    row(
+        "memory-limit-after",
+        r.get(3).is_some() && r.get(3) == c.get(6),
     );
     Ok(rows)
 }

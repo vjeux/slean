@@ -76,7 +76,7 @@ const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis
 
 /// A process's private resident memory (`RssAnon` in /proc/PID/status), in KiB: imported
 /// modules' mapped files are shared and not counted.
-fn rss_anon_kb(pid: u32) -> Option<u64> {
+pub(crate) fn rss_anon_kb(pid: u32) -> Option<u64> {
     let s = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
     s.lines()
         .find_map(|l| l.strip_prefix("RssAnon:"))
