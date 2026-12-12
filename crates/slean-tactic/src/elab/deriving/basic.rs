@@ -448,6 +448,13 @@ fn kind_deriving_cmd() -> Name {
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.deriving",
+        decl = "Lean.Elab.elabDeriving",
+        lean_src = "Lean/Elab/Deriving/Basic.lean:101",
+        range = "101:35-114:31",
+        selection = "101:39-101:51"
+    )]
     pub fn elab_deriving(
         m: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,

@@ -3374,6 +3374,11 @@ pub mod exports {
         super::eval_suggest_first_par(t, &ctx, &seqs(&tacs))
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.tactic_<;>_",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestChainTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:791"
+    )]
     pub fn eval_suggest_chain_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3384,6 +3389,11 @@ pub mod exports {
         super::eval_suggest_chain_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.first",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestFirstTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:796"
+    )]
     pub fn eval_suggest_first_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3394,6 +3404,11 @@ pub mod exports {
         super::eval_suggest_first_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.paren",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestParenTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:801"
+    )]
     pub fn eval_suggest_paren_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3404,6 +3419,11 @@ pub mod exports {
         super::eval_suggest_paren_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.tacticTry_",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestTryTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:806"
+    )]
     pub fn eval_suggest_try_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3414,6 +3434,11 @@ pub mod exports {
         super::eval_suggest_try_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.attemptAll",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestAttemptAllTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:811"
+    )]
     pub fn eval_suggest_attempt_all_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3424,6 +3449,11 @@ pub mod exports {
         super::eval_suggest_attempt_all_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.attemptAllPar",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestAttemptAllParTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:816"
+    )]
     pub fn eval_suggest_attempt_all_par_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3434,6 +3464,11 @@ pub mod exports {
         super::eval_suggest_attempt_all_par_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.firstPar",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestFirstParTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:821"
+    )]
     pub fn eval_suggest_first_par_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3444,6 +3479,11 @@ pub mod exports {
         super::eval_suggest_first_par_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.seq1",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestSeq1Tac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:826"
+    )]
     pub fn eval_suggest_seq1_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: &TSyntax,
@@ -3454,6 +3494,11 @@ pub mod exports {
         super::eval_suggest_seq1_tac(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.exact?",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestExactTac",
+        lean_src = "Lean/Elab/Tactic/Try.lean:830"
+    )]
     pub fn eval_suggest_exact_tac(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: &TSyntax,
@@ -3518,6 +3563,11 @@ pub mod exports {
         super::eval_suggest_impl_eval(t, &ctx, &tac, &s, &eval_fns, failures(&fs))
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.grindTrace",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestGrindTrace",
+        lean_src = "Lean/Elab/Tactic/Try.lean:562"
+    )]
     pub fn eval_suggest_grind_trace(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3528,6 +3578,11 @@ pub mod exports {
         super::eval_suggest_grind_trace(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.simpTrace",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestSimpTrace",
+        lean_src = "Lean/Elab/Tactic/Try.lean:581"
+    )]
     pub fn eval_suggest_simp_trace(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,
@@ -3538,6 +3593,11 @@ pub mod exports {
         super::eval_suggest_simp_trace(t, &ctx, &tac)
     }
 
+    #[lean_obj::builtin_try_tactic(
+        "Lean.Parser.Tactic.simpAllTrace",
+        decl = "_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.Try.evalSuggestSimpAllTrace",
+        lean_src = "Lean/Elab/Tactic/Try.lean:602"
+    )]
     pub fn eval_suggest_simp_all_trace(
         m: &mut lean_types::monad::TryTacticM<'_>,
         tac: TSyntax,

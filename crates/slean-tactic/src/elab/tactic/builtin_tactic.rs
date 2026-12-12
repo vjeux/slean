@@ -2075,6 +2075,20 @@ impl slean_elab::open::OpenDeclM for TacticH<'_, '_> {
 }
 
 /// `elabSetOption`: `set_option opt val in tac`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.set_option",
+    decl = "Lean.Elab.Tactic.elabSetOption",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:235",
+    range = "235:43-242:18",
+    selection = "235:47-235:60"
+)]
+#[lean_obj::builtin_registrar(
+    "Lean.Elab.addBuiltinIncrementalElab",
+    names = "Lean.Elab.Tactic.elabSetOption",
+    decl = "Lean.Elab.Tactic.elabSetOption",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:235",
+    ordinal = "1"
+)]
 pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let id = syntax::arg(stx, 1);
     let (options, decl) =
@@ -2469,21 +2483,77 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.tacticSeqBracketed",
+        decl = "Lean.Elab.Tactic.evalTacticSeqBracketed",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:188",
+        range = "188:0-193:68",
+        selection = "188:4-188:26"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalTacticSeqBracketed",
+        decl = "Lean.Elab.Tactic.evalTacticSeqBracketed",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:188",
+        ordinal = "1"
+    )]
     pub fn eval_tactic_seq_bracketed(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_tactic_seq_bracketed(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.cdot",
+        decl = "Lean.Elab.Tactic.evalTacticCDot",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:196",
+        range = "196:0-205:64",
+        selection = "196:4-196:18"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalTacticCDot",
+        decl = "Lean.Elab.Tactic.evalTacticCDot",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:196",
+        ordinal = "1"
+    )]
     pub fn eval_tactic_c_dot(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_tactic_c_dot(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.focus",
+        decl = "Lean.Elab.Tactic.evalFocus",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:207",
+        range = "207:59-212:64",
+        selection = "207:63-207:72"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalFocus",
+        decl = "Lean.Elab.Tactic.evalFocus",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:207",
+        ordinal = "1"
+    )]
     pub fn eval_focus(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_focus(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.case",
+        decl = "Lean.Elab.Tactic.evalCase",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:501",
+        range = "501:0-511:31",
+        selection = "501:4-501:12"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalCase",
+        decl = "Lean.Elab.Tactic.evalCase",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:501",
+        ordinal = "1"
+    )]
     pub fn eval_case(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_case(t, &stx)
@@ -2542,6 +2612,20 @@ pub mod exports {
         Ok(lean_obj::Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.withAnnotateState",
+        decl = "Lean.Elab.Tactic.evalWithAnnotateState",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:24",
+        range = "24:57-27:64",
+        selection = "24:61-24:82"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalWithAnnotateState",
+        decl = "Lean.Elab.Tactic.evalWithAnnotateState",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:24",
+        ordinal = "1"
+    )]
     pub fn eval_with_annotate_state(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_with_annotate_state(t, &stx)
@@ -2559,16 +2643,58 @@ pub mod exports {
         super::eval_seq1(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.paren",
+        decl = "Lean.Elab.Tactic.evalParen",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:116",
+        range = "116:45-117:46",
+        selection = "116:49-116:58"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalParen",
+        decl = "Lean.Elab.Tactic.evalParen",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:116",
+        ordinal = "1"
+    )]
     pub fn eval_paren(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_paren(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.tacticSeq1Indented",
+        decl = "Lean.Elab.Tactic.evalTacticSeq1Indented",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:184",
+        range = "184:0-185:62",
+        selection = "184:4-184:26"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalTacticSeq1Indented",
+        decl = "Lean.Elab.Tactic.evalTacticSeq1Indented",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:184",
+        ordinal = "1"
+    )]
     pub fn eval_tactic_seq1_indented(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_tactic_seq1_indented(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.tacticSeq",
+        decl = "Lean.Elab.Tactic.evalTacticSeq",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:279",
+        range = "279:0-280:58",
+        selection = "279:4-279:17"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalTacticSeq",
+        decl = "Lean.Elab.Tactic.evalTacticSeq",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:279",
+        ordinal = "1"
+    )]
     pub fn eval_tactic_seq(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_tactic_seq(t, &stx)

@@ -832,6 +832,13 @@ pub fn elab_add_elim(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_term_elab(
+        "Lean.modCast",
+        decl = "Lean.Elab.Tactic.NormCast.elabModCast",
+        lean_src = "Lean/Elab/Tactic/NormCast.lean:209",
+        range = "209:29-224:31",
+        selection = "209:33-209:44"
+    )]
     pub fn elab_mod_cast(
         t: &mut lean_types::monad::TermM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -840,6 +847,13 @@ pub mod exports {
         crate::init_ports();
         super::elab_mod_cast(t, &stx, expected)
     }
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Tactic.normCastAddElim",
+        decl = "Lean.Elab.Tactic.NormCast.elabAddElim",
+        lean_src = "Lean/Elab/Tactic/NormCast.lean:269",
+        range = "269:54-274:31",
+        selection = "269:58-269:69"
+    )]
     pub fn elab_add_elim(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -886,6 +900,13 @@ pub mod exports {
         crate::init_ports();
         super::norm_cast_hyp(t, &cfg, &fvar_id)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.normCast0",
+        decl = "Lean.Elab.Tactic.NormCast.evalNormCast0",
+        lean_src = "Lean/Elab/Tactic/NormCast.lean:241",
+        range = "241:0-253:31",
+        selection = "241:4-241:17"
+    )]
     pub fn eval_norm_cast0(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -893,6 +914,13 @@ pub mod exports {
         crate::init_ports();
         super::eval_norm_cast0(t, &stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.normCast",
+        decl = "Lean.Elab.Tactic.NormCast.evalConvNormCast",
+        lean_src = "Lean/Elab/Tactic/NormCast.lean:256",
+        range = "256:0-258:41",
+        selection = "256:4-256:20"
+    )]
     pub fn eval_conv_norm_cast(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,
@@ -900,6 +928,13 @@ pub mod exports {
         crate::init_ports();
         super::eval_conv_norm_cast(t, stx)
     }
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.pushCast",
+        decl = "Lean.Elab.Tactic.NormCast.evalPushCast",
+        lean_src = "Lean/Elab/Tactic/NormCast.lean:261",
+        range = "261:0-266:78",
+        selection = "261:4-261:16"
+    )]
     pub fn eval_push_cast(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,

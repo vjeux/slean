@@ -375,6 +375,13 @@ pub fn elab_exact_q_term(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Syntax.exact?",
+        decl = "Lean.Elab.LibrarySearch.elabExact?Term",
+        lean_src = "Lean/Elab/Tactic/LibrarySearch.lean:64",
+        range = "64:0-76:29",
+        selection = "64:4-64:18"
+    )]
     pub fn elab_exact_q_term(
         t: &mut lean_types::monad::TermM<'_>,
         stx: Syntax,
