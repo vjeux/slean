@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5f6834fa9d349df1
+//! ports.txt fingerprint: 06a7d48bb95a7930
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1348,13 +1348,16 @@ lean_obj::export! {
         l_Lean_updateEnvAttributes___boxed = lean_update_env_attributes(O, void) -> O; // Lean.updateEnvAttributes (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_persistentEnvExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
+    globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_persistentEnvExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_811641457____hygCtx___hyg_4_ -> l_Lean_debug_skipKernelTC, constant l_Lean_instInhabitedEnvExtensionState "Lean.instInhabitedEnvExtensionState", constant l_Lean_instInhabitedModuleIdx "Lean.instInhabitedModuleIdx", constant l_Lean_EnvExtensionEntrySpec "Lean.EnvExtensionEntrySpec", constant l_Lean_instInhabitedEffectiveImport_default "Lean.instInhabitedEffectiveImport.default", constant l_Lean_instInhabitedEffectiveImport "Lean.instInhabitedEffectiveImport", constant l_Lean_Kernel_instInhabitedDiagnostics_default "Lean.Kernel.instInhabitedDiagnostics.default", constant l_Lean_Kernel_instInhabitedDiagnostics "Lean.Kernel.instInhabitedDiagnostics", constant l_Lean_Kernel_Environment___private__1 "Lean.Kernel.Environment._private_1", constant l_Lean_instInhabitedConstantKind_default "Lean.instInhabitedConstantKind.default" u8, constant l_Lean_instInhabitedConstantKind "Lean.instInhabitedConstantKind" u8, constant l_Lean_instInhabitedAsyncConstantInfo_default "Lean.instInhabitedAsyncConstantInfo.default", constant l_Lean_instInhabitedAsyncConstantInfo "Lean.instInhabitedAsyncConstantInfo", constant l_Lean_instInhabitedAsyncConsts_default "Lean.instInhabitedAsyncConsts.default", constant l___private_Lean_Environment_0__Lean_instInhabitedAsyncConsts "_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts", constant l_Lean_Environment_instInhabitedVisibility_default "Lean.Environment.instInhabitedVisibility.default" u8, constant l_Lean_Environment_instInhabitedVisibility "Lean.Environment.instInhabitedVisibility" u8, constant l_Lean_EnvExtension_instInhabitedAsyncMode_default "Lean.EnvExtension.instInhabitedAsyncMode.default", constant l_Lean_EnvExtension_instInhabitedAsyncMode "Lean.EnvExtension.instInhabitedAsyncMode", init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, init l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2640339748____hygCtx___hyg_2_ -> l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef, constant l_Lean_instLEOLeanLevel "Lean.instLEOLeanLevel", constant l_Lean_instLTOLeanLevel "Lean.instLTOLeanLevel", init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_948872833____hygCtx___hyg_2_ -> l_Lean_persistentEnvExtensionsRef, constant l_Lean_instInhabitedImportState_default "Lean.instInhabitedImportState.default", constant l_Lean_instInhabitedImportState "Lean.instInhabitedImportState", init l___private_Lean_Environment_0__Lean_initFn_00___x40_Lean_Environment_2925065011____hygCtx___hyg_2_ -> l_Lean_defHeightOverrideExt] meta [constant l_Lean_registerEnvExtension___auto__1 "Lean.registerEnvExtension._auto_1", constant l_Lean_PersistentEnvExtensionDescrCore_name___autoParam "Lean.PersistentEnvExtensionDescrCore.name._autoParam"];
     port "Lean.instBEqAsyncBranch.beq" = crate::derived::lean_inst_beq_async_branch_beq {
         fn l_Lean_instBEqAsyncBranch_beq(x0: u8 as lean_types::lean::environment::AsyncBranch, x1: u8 as lean_types::lean::environment::AsyncBranch) -> bool;
         boxed l_Lean_instBEqAsyncBranch_beq___boxed;
     }
     global l_Lean_instBEqAsyncBranch = crate::derived::lean_inst_beq_async_branch;
+    global l_Lean_instInhabitedAsyncConstantInfo = crate::derived::lean_inst_inhabited_async_constant_info;
+    global l_Lean_instInhabitedAsyncConstantInfo_default = crate::derived::lean_inst_inhabited_async_constant_info_default;
     port "Lean.instBEqConstantKind.beq" = crate::derived::lean_inst_beq_constant_kind_beq {
         fn l_Lean_instBEqConstantKind_beq(x0: u8 as lean_types::lean::environment::ConstantKind, x1: u8 as lean_types::lean::environment::ConstantKind) -> bool;
         boxed l_Lean_instBEqConstantKind_beq___boxed;
