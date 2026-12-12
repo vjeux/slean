@@ -632,15 +632,19 @@ lean_obj::import! {
 
 /// `registerScopedEnvExtensionUnsafe descr`: a persistent extension of the scoped state stack,
 /// registered in `scopedEnvExtensionsRef` (a `logWrites` extension without `entryDecl?` is
-/// refused through the original).
+/// an IO error).
 pub fn register_scoped_env_extension_unsafe(descr: Descr) -> Result<Ext, ScopedIoError> {
     use lean_types::lean::environment::{
         PersistentEnvExtensionDescr, PersistentEnvExtensionDescrApi,
         PersistentEnvExtensionDescrCore, PersistentEnvExtensionDescrCoreApi,
     };
     if descr.log_writes() && descr.entry_decl_q().get().is_none() {
-        return crate::exports::lean_scopedenvextension::originals::register_scoped_env_extension_unsafe(descr)
-            .map_err(|e| ScopedIoError::from_obj(e.into_obj()));
+        use lean_types::init::system::io_error::ErrorApi as _;
+        let n = lean_calls::init::data::to_string::name::to_string(descr.name().clone(), true);
+        return Err(ScopedIoError::user_error(lean_obj::LString::new(&format!(
+            "scoped environment extension `{}` with `logWrites` must set `entryDecl?`",
+            n.as_str()
+        ))));
     }
     let d = || descr.clone().into_obj();
     let b = || Obj::boxed(0);
