@@ -123,6 +123,17 @@ Lean.Compiler.getSpecializationArgs? = compiler::specialize::get_specialization_
 Lean.Compiler.hasSpecializeAttribute = compiler::specialize::has_specialize_attribute
 Lean.Compiler.hasNospecializeAttribute = compiler::specialize::has_nospecialize_attribute
 Lean.Compiler.hasWeakSpecializeAttribute = compiler::specialize::has_weak_specialize_attribute
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2 = compiler::attrs_startup::init_fn_nospecialize_attr
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.Specialize.250634751._hygCtx._hyg.2 = compiler::attrs_startup::tag_attr_validate (via Lean.Core.CoreM)
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.1607742496._hygCtx._hyg.2 = compiler::attrs_startup::init_fn_weak_specialize_attr
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2 = compiler::attrs_startup::init_fn_specialize_attr
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2 = compiler::attrs_startup::specialize_after_set (via Lean.Core.CoreM)
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2 = compiler::attrs_startup::specialize_get_param (via Lean.Core.CoreM)
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.Specialize.149776412._hygCtx._hyg.2 = compiler::attrs_startup::specialize_filter_export
+_private.Lean.Compiler.Specialize.0.Lean.Compiler.elabSpecArgs = compiler::attrs_startup::elab_spec_args
+_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2 = compiler::attrs_startup::init_fn_inline_attrs
+_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._lam_0._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2 = compiler::attrs_startup::inline_attrs_get_env (via Lean.Core.CoreM)
+_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.InlineAttrs.1525986753._hygCtx._hyg.2 = compiler::attrs_startup::inline_attrs_validate (via Lean.Core.CoreM)
 # Lean.Compiler.MetaAttr:
 _private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2 = compiler::meta_attr::init_fn_meta_ext
 _private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_decl_meta_ext
