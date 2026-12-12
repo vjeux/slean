@@ -893,6 +893,30 @@ _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Me
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2 = meta_startup::init_fn_seval_proc_builtin_attr
 _private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.inErasedSet = rewrite::exports::in_erased_set
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+# pending (generated constants, off until their landing gate): Lean.Meta.mkSimpAttr._auto_1 = gen_constants::c_l_lean_meta_mksimpattr_auto_1
+# pending (generated constants, off until their landing gate): Lean.Meta.registerSimpAttr._auto_1 = gen_constants::c_l_lean_meta_registersimpattr_auto_1
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_17
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_16
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_15
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_14 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_14
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_13 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_13
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_12 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_12
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_11 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_11
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_10 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_10
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_9 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_9
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_8 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_8
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_7 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_7
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_6 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_6
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_5 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_5
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_4 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_4
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_3 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_3
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_2 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_2
+Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_1 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_1
 Lean.Meta.Simp.instMonadSimpSimpM = gen_constants::c_l_lean_meta_simp_instmonadsimpsimpm
 Lean.Meta.instBEqSimpTheorem = gen_constants::c_l_lean_meta_instbeqsimptheorem
+# pending (generated constants, off until their landing gate): Lean.Meta.simpGlobalConfig = gen_constants::c_l_lean_meta_simpglobalconfig
+# pending (generated constants, off until their landing gate): Lean.Meta.mkSimpExt._auto_1 = gen_constants::c_l_lean_meta_mksimpext_auto_1
+# pending (generated constants, off until their landing gate): Lean.Meta.Simp.mkSimprocExt._auto_1 = gen_constants::c_l_lean_meta_simp_mksimprocext_auto_1
+# pending (generated constants, off until their landing gate): Lean.Meta.Simp.registerSimprocAttr._auto_1 = gen_constants::c_l_lean_meta_simp_registersimprocattr_auto_1
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.Simp.Types.0.Lean.Meta.Simp.MethodsRefPointed = gen_constants::c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointed
 # ---- end of generated constants ----
