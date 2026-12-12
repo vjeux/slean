@@ -341,6 +341,21 @@ pub fn bisect(
                 lines.push(format!("{m}: the reference itself produces slean's outputs {how} (nondeterministic in Lean; within its range, spec 001 FR9): skipped"));
                 continue;
             }
+            // spec 001 DEC-4: heartbeat counts are not reproduced, so a search that runs out of
+            // heartbeats in Lean may succeed in slean. Only when the reference with raised limits
+            // produces slean's exact outputs is the module heartbeat-dependent.
+            slots.use_side(&c.toolchain, &b.reference_lean)?;
+            let mut raised = c.clone();
+            raised.args.insert(0, "-DmaxHeartbeats=2000000".to_string());
+            raised
+                .args
+                .insert(0, "-DsynthInstance.maxHeartbeats=400000".to_string());
+            let with_raised = b.run(&raised, &b.reference_lean, None, "reference-raised")?;
+            slots.use_side(&c.toolchain, &b.slean_lean)?;
+            if with_raised == all {
+                lines.push(format!("{m}: heartbeat-dependent (spec 001 DEC-4): the reference with raised heartbeat limits (maxHeartbeats 2000000, synthInstance.maxHeartbeats 400000) produces slean's outputs: skipped"));
+                continue;
+            }
             let none = b.run(&c, &b.slean_lean, Some("none"), "none")?;
             if none != want {
                 lines.push(format!(
