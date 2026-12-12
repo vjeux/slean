@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6c5ccb014d9b523d
+//! ports.txt fingerprint: f70cb4913d29fed0
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7245,14 +7245,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Init_Data_UInt_Basic, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_instInhabitedPersistentArray_default(O) -> O; // Lean.instInhabitedPersistentArray.default def (Erased) : Object
-        l_Lean_instInhabitedPersistentArray_default___redArg() -> O; // Lean.instInhabitedPersistentArray.default._redArg def (Void) : Object
-        l_Lean_instInhabitedPersistentArray_default___redArg___boxed(O) -> O; // Lean.instInhabitedPersistentArray.default._redArg (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_PersistentArray_initShift "Lean.PersistentArray.initShift" usize, constant l_Lean_PersistentArray_branching "Lean.PersistentArray.branching" usize, constant l_Lean_PersistentArray_tooBig "Lean.PersistentArray.tooBig"] meta [];
+    port "Lean.instInhabitedPersistentArray" = crate::derived::lean_inst_inhabited_persistent_array {
+        fn l_Lean_instInhabitedPersistentArray(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedPersistentArray___redArg(void) boxed l_Lean_instInhabitedPersistentArray___redArg___boxed;
+    }
+    port "Lean.instInhabitedPersistentArray.default" = crate::derived::lean_inst_inhabited_persistent_array_default {
+        fn l_Lean_instInhabitedPersistentArray_default(x0: _ O) -> lean_types::lean::data::persistent_array::PersistentArray<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedPersistentArray_default___redArg(void) boxed l_Lean_instInhabitedPersistentArray_default___redArg___boxed;
+    }
     port "Lean.instInhabitedPersistentArrayNode" = crate::derived::lean_inst_inhabited_persistent_array_node {
         fn l_Lean_instInhabitedPersistentArrayNode(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::data::persistent_array::PersistentArrayNode<lean_obj::Obj>>;
         red_arg l_Lean_instInhabitedPersistentArrayNode___redArg(void) boxed l_Lean_instInhabitedPersistentArrayNode___redArg___boxed;

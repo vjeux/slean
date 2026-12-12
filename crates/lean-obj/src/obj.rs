@@ -2,8 +2,8 @@
 
 use slean_rt::lean::{
     LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_get,
-    lean_ctor_num_objs, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_dec, lean_inc,
-    lean_is_exclusive, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
+    lean_ctor_num_objs, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_ctor_set_tag, lean_dec,
+    lean_inc, lean_is_exclusive, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
 };
 use std::marker::PhantomData;
 
@@ -385,6 +385,24 @@ impl CtorMut<'_> {
             drop(Obj::from_raw(*slot));
             *slot = v.into_raw();
         }
+    }
+
+    /// Replaces the constructor's tag (`lean_ctor_set_tag`): compiled code's reuse of an exclusive
+    /// cell for the constructor `tag` of `num_objs` object fields and `scalar_size` scalar bytes,
+    /// which must be the cell's own layout (Lean's reset/reuse reuses a cell only for a
+    /// constructor of the same shape).
+    pub fn set_tag(&mut self, tag: u8, num_objs: usize, scalar_size: usize) {
+        assert!(tag <= LeanMaxCtorTag);
+        assert!(
+            num_objs == self.num_objs && scalar_size == self.scalar_size,
+            "reuse of a cell of {} fields and {} scalar bytes for a constructor of {num_objs} and {scalar_size}",
+            self.num_objs,
+            self.scalar_size
+        );
+        // SAFETY: the object is an exclusive constructor (make_mut), so no one else reads its
+        // header; the new constructor has the cell's layout (checked above), so its fields and
+        // scalars stay where they are.
+        unsafe { lean_ctor_set_tag(self.obj.ptr, tag) }
     }
 
     /// Takes object field `i` out, leaving `box(0)` (for updating it in place in turn).

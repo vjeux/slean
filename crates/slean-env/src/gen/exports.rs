@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e0708f563f3a8c1a
+//! ports.txt fingerprint: cc73a08aa33ffa05
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -113,6 +113,10 @@ lean_obj::export! {
     global l_Lean_instBEqAttributeKind = crate::derived::lean_inst_beq_attribute_kind;
     global l_Lean_instInhabitedAttributeKind: u8 = crate::derived::lean_inst_inhabited_attribute_kind;
     global l_Lean_instInhabitedAttributeKind_default: u8 = crate::derived::lean_inst_inhabited_attribute_kind_default;
+    port "Lean.instInhabitedAttributeImpl.default._lam_1" = crate::derived::lean_inst_inhabited_attribute_impl_default_lam_1 {
+        fn l_Lean_instInhabitedAttributeImpl_default___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedAttributeImpl_default___lam__1___boxed;
+    }
     port "Lean.instInhabitedAttributeImpl.default._lam_0" = crate::derived::lean_inst_inhabited_attribute_impl_default_lam_0 {
         fn l_Lean_instInhabitedAttributeImpl_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
         boxed l_Lean_instInhabitedAttributeImpl_default___lam__0___boxed;
@@ -2684,12 +2688,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_CoreM, runtime_initialize_Lean_Compiler_MetaAttr, runtime_initialize_Init_Data_Range_Polymorphic_Stream] meta [];
     forward [
         l_Lean_copyExtraModUses(O, O) -> O; // Lean.copyExtraModUses def (Object, Object) : Object
-        l_Lean_recordExtraModUseFromDecl(O, O, O, O, O, O, O, O, u8) -> O; // Lean.recordExtraModUseFromDecl def (Erased, Object, Object, Object, Object, Object, TObject, TObject, UInt8) : TObject
-        l_Lean_recordExtraModUseFromDecl___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.recordExtraModUseFromDecl (boxed)
-        l_Lean_recordExtraModUseFromDecl___redArg(O, O, O, O, O, O, O, u8) -> O; // Lean.recordExtraModUseFromDecl._redArg def (Object, Object, Object, Object, Object, TObject, TObject, UInt8) : TObject
-        l_Lean_recordExtraModUseFromDecl___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.recordExtraModUseFromDecl._redArg (boxed)
-        l_Lean_recordIndirectModUse(O, O, O, O, O, O, O, O, O) -> O; // Lean.recordIndirectModUse def (Erased, Object, Object, Object, Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_recordIndirectModUse___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.recordIndirectModUse._redArg def (Object, Object, Object, Object, Object, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_indirectModUseExt, l___private_Lean_ExtraModUses_0__Lean_extraModUses, l___private_Lean_ExtraModUses_0__Lean_isExtraRevModUseExt];
@@ -2727,6 +2725,15 @@ lean_obj::export! {
     port "Lean.isExtraRevModUse" = crate::extra_mod_uses::is_extra_rev_mod_use {
         fn l_Lean_isExtraRevModUse(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> bool;
         boxed l_Lean_isExtraRevModUse___boxed;
+    }
+    port "Lean.recordIndirectModUse" = crate::extra_mod_uses::record_indirect_mod_use {
+        fn l_Lean_recordIndirectModUse(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::util::trace::MonadTrace<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x6: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x7: lean_obj::LString, x8: lean_types::init::prelude::Name) -> lean_obj::Obj;
+        red_arg l_Lean_recordIndirectModUse___redArg(x1, x2, x3, x4, x5, x6, x7, x8);
+    }
+    port "Lean.recordExtraModUseFromDecl" = crate::extra_mod_uses::record_extra_mod_use_from_decl_m {
+        fn l_Lean_recordExtraModUseFromDecl(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::lean::util::trace::MonadTrace<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::init::prelude::MonadRef<lean_obj::Obj>, x6: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x7: lean_types::init::prelude::Name, x8: bool) -> lean_obj::Obj;
+        boxed l_Lean_recordExtraModUseFromDecl___boxed;
+        red_arg l_Lean_recordExtraModUseFromDecl___redArg(x1, x2, x3, x4, x5, x6, x7, x8) boxed l_Lean_recordExtraModUseFromDecl___redArg___boxed;
     }
     port "_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_indirect_mod_use_ext {
         fn l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
