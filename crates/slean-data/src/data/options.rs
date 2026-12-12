@@ -852,3 +852,32 @@ pub fn register_builtin_bool_option_deprecated(
     register_option(name.clone(), lean_obj::Shared::new(decl).into_inner())?;
     Ok(LeanOption::mk(name, Obj::boxed(def_value as usize)))
 }
+
+/// `instBEq._lam_0 o₁ o₂` (Options.lean:41): `o₁.map.beq o₂.map`, Std's `Const.beq` at
+/// `quickCmp` and `BEq DataValue`: equal sizes, and every entry of one found in the other with an
+/// equal value. Both maps are ordered by `quickCmp`, so that is their in-order entries equal pairwise.
+/// The instance object is FR46's generated constant (a pap of this lambda; spec 016 FR46).
+pub fn options_beq(o1: Obj, o2: Obj) -> bool {
+    use lean_containers::tree_map::raw;
+    let m1 = o1.ctor().expect("an Options").field(0).clone();
+    let m2 = o2.ctor().expect("an Options").field(0).clone();
+    if raw::size(&m1) != raw::size(&m2) {
+        return false;
+    }
+    let entries = |m: &Obj| {
+        raw::foldl(m, Vec::new(), |mut acc: Vec<(Obj, Obj)>, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        })
+    };
+    entries(&m1)
+        .iter()
+        .zip(entries(&m2).iter())
+        .all(|((k1, v1), (k2, v2))| {
+            Name::cast_ref(k1) == Name::cast_ref(k2)
+                && crate::derived::lean_inst_beq_data_value_beq(
+                    DataValue::cast_ref(v1),
+                    DataValue::cast_ref(v2),
+                )
+        })
+}
