@@ -3296,17 +3296,16 @@ fn with_struct_field_k(
         view.to_inductive_view().decl_name().clone(),
         field_name.clone(),
     );
-    let mut s = s;
     if in_subobject_q.get().is_none() {
         let mods = to_modifiers(m.inner_mut().inner_mut(), field_info.clone())?;
         decl_name = slean_elab::decl_checks::apply_visibility(m.inner_mut(), &mods, decl_name)?;
-        let r = lean_calls::lean::elab::structure::add_inherited_doc_string_at_with_struct_field(
+        // `addInheritedDocString declName info.projFn` (Lean.DocString.Extension) at
+        // `TermElabM`: the structure state passes through
+        slean_doc::doc_string::add::add_inherited_doc_string_term(
             m,
             decl_name.clone(),
             field_info.proj_fn().clone(),
-            s,
         )?;
-        s = r.snd().clone();
         let rf = m.inner().inner().ctx().r#ref().clone();
         slean_meta::dicts::add_declaration_ranges_from_syntax_meta(
             m.inner_mut(),

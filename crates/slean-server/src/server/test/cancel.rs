@@ -244,7 +244,7 @@ pub fn elab_block_until_cancelled(t: &mut TacticM<'_>, stx: Syntax) -> TResult<O
             resolve_sync_promise(lbl);
             // `try while true do (Core.checkInterrupted; IO.sleep 10) finally prom.resolve ()`
             let r: TResult<Obj> = (|| loop {
-                lean_calls::lean::core_m::check_interrupted(core(t))?;
+                slean_env::core_m_ops::check_interrupted(core(t))?;
                 lift_io(t, || {
                     lean_calls::init::system::io::sleep(10);
                     Ok(())
@@ -468,7 +468,7 @@ pub fn elab_wait_for_cancel_once(t: &mut TacticM<'_>, stx: Syntax) -> TResult<Ob
     eprintln_t(t, "cancelled!".into())?;
     log_meta(meta(t), "cancelled (should never be visible)")?;
     let _ = pr::resolve(Obj::boxed(0), &prom);
-    lean_calls::lean::core_m::check_interrupted(core(t))?;
+    slean_env::core_m_ops::check_interrupted(core(t))?;
     Ok(Obj::boxed(0))
 }
 
@@ -579,7 +579,7 @@ fn cancel_once_body(prom: Promise<Obj>, cancel_tk: Option<CancelToken>) -> Closu
             eprintln_term(m, "cancelled!")?;
             log_meta(m.inner_mut(), "cancelled (should never be visible)")?;
             let _ = pr::resolve(Obj::boxed(0), prom);
-            lean_calls::lean::core_m::check_interrupted(m.inner_mut().inner_mut())?;
+            slean_env::core_m_ops::check_interrupted(m.inner_mut().inner_mut())?;
             Ok(())
         })();
         r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)
@@ -684,7 +684,7 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
                         lean_calls::lean::core_m::lift_io_core::<Obj>(core, clo.into_obj())?;
                         log_info_core(core, "cancelled (should never be visible)")?;
                         let _ = pr::resolve(Obj::boxed(0), prom);
-                        lean_calls::lean::core_m::check_interrupted(core)?;
+                        slean_env::core_m_ops::check_interrupted(core)?;
                         Ok(())
                     })();
                     r.map(|()| Obj::boxed(0)).map_err(Value::into_obj)

@@ -93,7 +93,7 @@ fn modify_traces(
 
 /// `isTracingEnabledFor cls`: `checkTraceOption` with `inheritedTraceOptions` (the `MonadTrace
 /// CommandElabM` default) and the scope's options.
-fn is_tracing_enabled_for(opts: &Options, cls: &Name) -> bool {
+pub(crate) fn is_tracing_enabled_for(opts: &Options, cls: &Name) -> bool {
     if !opts.has_trace() {
         return false;
     }

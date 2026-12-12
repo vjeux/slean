@@ -83,6 +83,34 @@ fn env_of<'a>(m: &mut impl slean_core::rt::trace::TraceM<'a>) -> LeanEnvironment
     m.trace_core_mut().with_state(|s| s.env().clone())
 }
 
+/// What `recordExtraModUseCore` and `recordExtraModUseFromDecl` use of their monad: `getEnv`,
+/// `modifyEnv` and `trace[cls] msg` (the message made only when the class is traced). A monad
+/// over `CoreM` ([`TraceHost`]) or `CommandElabM` (slean-elab's) provides them.
+pub trait ExtraModUseHost {
+    /// `getEnv`.
+    fn host_env(&mut self) -> LeanEnvironment;
+    /// `modifyEnv f`.
+    fn host_modify_env(&mut self, f: &mut dyn FnMut(LeanEnvironment) -> LeanEnvironment);
+    /// `trace[cls] msg`.
+    fn host_trace(&mut self, cls: &Name, msg: &dyn Fn() -> MessageData) -> CoreResult<()>;
+}
+
+/// A monad at or above `CoreM` (slean-core's `TraceM`) as an [`ExtraModUseHost`].
+pub struct TraceHost<'m, M>(pub &'m mut M);
+
+impl<'a, M: slean_core::rt::trace::TraceM<'a>> ExtraModUseHost for TraceHost<'_, M> {
+    fn host_env(&mut self) -> LeanEnvironment {
+        env_of(self.0)
+    }
+    fn host_modify_env(&mut self, f: &mut dyn FnMut(LeanEnvironment) -> LeanEnvironment) {
+        // the monad's `modifyEnv`: at and above `MetaM` it also clears `Meta.Cache`
+        self.0.modify_env_m(f)
+    }
+    fn host_trace(&mut self, cls: &Name, msg: &dyn Fn() -> MessageData) -> CoreResult<()> {
+        slean_core::rt::trace::trace(self.0, cls, msg)
+    }
+}
+
 /// `ext.getState (asyncMode := .local) env` of a `SimplePersistentEnvExtension`.
 fn simple_state_local(ext: &Obj, env: &LeanEnvironment, default: Obj) -> Obj {
     crate::env_extension::simple_get_state(
@@ -119,12 +147,22 @@ pub fn record_extra_mod_use_core<'a>(
     is_meta: bool,
     hint: &Name,
 ) -> CoreResult<()> {
-    let env = env_of(m);
+    record_extra_mod_use_core_in(&mut TraceHost(m), module, is_meta, hint)
+}
+
+/// [`record_extra_mod_use_core`] in any [`ExtraModUseHost`].
+pub fn record_extra_mod_use_core_in(
+    m: &mut impl ExtraModUseHost,
+    module: Name,
+    is_meta: bool,
+    hint: &Name,
+) -> CoreResult<()> {
+    let env = m.host_env();
     let entry = ExtraModUse::mk(module.clone(), env.is_exporting(), is_meta);
     let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
         .get()
         .clone();
-    let state = simple_state_local(&ext, &env_of(m), EMPTY_SET.get().clone());
+    let state = simple_state_local(&ext, &m.host_env(), EMPTY_SET.get().clone());
     let contains = lean_calls::lean::data::persistent_hash_set::contains(
         INST_BEQ_EXTRA_MOD_USE.get().clone(),
         lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
@@ -137,7 +175,7 @@ pub fn record_extra_mod_use_core<'a>(
         return Ok(());
     }
     let is_exported = entry.is_exported();
-    slean_core::rt::trace::trace(m, EXTRA_MOD_USES_CLS.get(), || {
+    m.host_trace(EXTRA_MOD_USES_CLS.get(), &|| {
         // m!"recording {public|private} {meta|regular} extra mod use {mod}{ of hint}"
         // `Name.anonymous` is the scalar `0`
         let of_hint = if hint.as_obj().is_scalar() {
@@ -167,12 +205,12 @@ pub fn record_extra_mod_use_core<'a>(
         use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
         pext.to_env_extension().async_mode().clone()
     };
-    // the caller's `modifyEnv`: at and above `MetaM` it also clears `Meta.Cache`
-    m.modify_env_m(|env| {
+    // the caller's `modifyEnv`
+    m.host_modify_env(&mut |env| {
         crate::environment::add_entry(
-            pext,
+            pext.clone(),
             env,
-            entry.into_obj(),
+            entry.clone().into_obj(),
             &mode,
             Name::anonymous(),
             WriteLog::missing(),
@@ -189,7 +227,16 @@ pub fn record_extra_mod_use_from_decl<'a>(
     decl_name: &Name,
     is_meta: bool,
 ) -> CoreResult<()> {
-    let env = env_of(m);
+    record_extra_mod_use_from_decl_in(&mut TraceHost(m), decl_name, is_meta)
+}
+
+/// [`record_extra_mod_use_from_decl`] in any [`ExtraModUseHost`].
+pub fn record_extra_mod_use_from_decl_in(
+    m: &mut impl ExtraModUseHost,
+    decl_name: &Name,
+    is_meta: bool,
+) -> CoreResult<()> {
+    let env = m.host_env();
     let header = crate::environment::header(&env);
     let modules = header.modules().clone();
     let Some(idx) = crate::environment::get_module_idx_for_q(&env, decl_name)
@@ -203,8 +250,8 @@ pub fn record_extra_mod_use_from_decl<'a>(
     };
     // `meta` declarations need no `meta` import
     let is_meta = is_meta
-        && !lean_calls::lean::compiler::meta_attr::is_marked_meta(env_of(m), decl_name.clone());
-    record_extra_mod_use_core(m, module.to_import().module().clone(), is_meta, decl_name)?;
+        && !lean_calls::lean::compiler::meta_attr::is_marked_meta(m.host_env(), decl_name.clone());
+    record_extra_mod_use_core_in(m, module.to_import().module().clone(), is_meta, decl_name)?;
     use lean_containers::HashMapExt;
     type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
     let indirect = Indirect::from_obj(simple_state_local(
@@ -236,7 +283,7 @@ pub fn record_extra_mod_use_from_decl<'a>(
                 .clone()
             }
         };
-        record_extra_mod_use_core(m, module, false, decl_name)?;
+        record_extra_mod_use_core_in(m, module, false, decl_name)?;
     }
     Ok(())
 }

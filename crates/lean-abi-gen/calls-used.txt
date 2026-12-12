@@ -1168,7 +1168,6 @@ lean::core_m::get_and_empty_message_log
 lean::core_m::get_and_empty_snapshot_tasks
 lean::core_m::get_max_heartbeats
 lean::core_m::get_message_log
-lean::core_m::get_recorded_option
 lean::core_m::instantiate_type_level_params
 lean::core_m::instantiate_value_level_params
 lean::core_m::is_diagnostics_enabled
@@ -1189,7 +1188,6 @@ lean::core_m::record_ext_gen_access
 lean::core_m::record_option_access
 lean::core_m::report_violation
 lean::core_m::reset_message_log
-lean::core_m::restore
 lean::core_m::save_state
 lean::core_m::set_message_log
 lean::core_m::set_options
@@ -2082,14 +2080,10 @@ lean::elab::pre_definition::mutual::add_pre_defs_from_unary
 lean::elab::pre_definition::mutual::clean_pre_def
 lean::elab::pre_definition::partial_fixpoint::eqns::EQN_INFO_EXT
 lean::elab::pre_definition::partial_fixpoint::eqns::INST_INHABITED_EQN_INFO
-lean::elab::pre_definition::partial_fixpoint::eqns::mk_fix_eq
-lean::elab::pre_definition::partial_fixpoint::eqns::mk_unfold_eq
 lean::elab::pre_definition::partial_fixpoint::main::partial_fixpoint
 lean::elab::pre_definition::structural::basic::rec_arg_has_loose_b_vars_at
 lean::elab::pre_definition::structural::eqns::EQN_INFO_EXT
 lean::elab::pre_definition::structural::eqns::INST_INHABITED_EQN_INFO
-lean::elab::pre_definition::structural::eqns::mk_proof_go
-lean::elab::pre_definition::structural::eqns::mk_unfold_eq
 lean::elab::pre_definition::structural::find_rec_arg::all_combinations
 lean::elab::pre_definition::structural::find_rec_arg::args_in_group
 lean::elab::pre_definition::structural::find_rec_arg::get_rec_arg_info

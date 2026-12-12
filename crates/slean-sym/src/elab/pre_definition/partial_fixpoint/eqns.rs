@@ -1,7 +1,8 @@
-//! Port of `deltaLHSUntilFix`, `rwFixUnder`, `rwFixEq` and `rwFixEqWith` from Lean v4.36.0's
-//! `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean` (Copyright (c) 2024 Lean FRO, LLC,
-//! Apache 2.0): the unfolding steps of the equation lemmas of a `partial_fixpoint` definition.
-//! `mkFixEq`, `registerEqnsInfo` and `mkUnfoldEq` stay compiled.
+//! Port of Lean v4.36.0's `src/Lean/Elab/PreDefinition/PartialFixpoint/Eqns.lean` (Copyright (c)
+//! 2024 Lean FRO, LLC, Apache 2.0): the unfolding steps of the equation lemmas of a
+//! `partial_fixpoint` definition (`deltaLHSUntilFix`, `rwFixUnder`, `rwFixEq`, `rwFixEqWith`),
+//! the packed definition's fixpoint equation (`mkFixEq`), the equation information's
+//! registration and the unfold theorems (`mkUnfoldEq`, `getUnfoldFor?`).
 
 use crate::elab::pre_definition::structural::b_rec_on::{get_app, mk_app_n};
 use crate::elab::pre_definition::structural::eqns::with_context;
@@ -22,6 +23,8 @@ crate::name! {
     CONGR_FUN = "congrFun",
     CONGR_ARG = "congrArg",
     DELTA_LHS_UNTIL_FIX = "deltaLHSUntilFix",
+    ELAB_DEFINITION_PARTIAL_FIXPOINT = "Elab.definition.partialFixpoint",
+    SMART_UNFOLDING = "smartUnfolding",
     RW_FIX_EQ_WITH = "rwFixEqWith",
     P = "p",
 }
@@ -320,12 +323,7 @@ pub fn register_eqns_info(
         }
     };
     let fix_eq = if !decl_name_non_rec.key_eq(&first) {
-        lean_types::Option::some(
-            lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::mk_fix_eq(
-                m,
-                decl_name_non_rec.clone(),
-            )?,
-        )
+        lean_types::Option::some(mk_fix_eq(m, decl_name_non_rec)?)
     } else {
         lean_types::Option::none()
     };
@@ -392,13 +390,299 @@ pub fn get_unfold_for_q(m: &mut MetaM<'_>, decl_name: &Name) -> Res<Option<Name>
     else {
         return Ok(None);
     };
-    Ok(Some(
-        lean_calls::lean::elab::pre_definition::partial_fixpoint::eqns::mk_unfold_eq(
+    Ok(Some(mk_unfold_eq(m, decl_name, info)?))
+}
+
+/// `mkFixEq declNameNonRec`: `declNameNonRec._functional := fun fixed => F` and its fixpoint
+/// equation `declNameNonRec._fix_eq : ∀ fixed, declNameNonRec fixed = _functional fixed
+/// (declNameNonRec fixed)` added (exported with the definition's body when it is exposed); the
+/// equation's name.
+pub fn mk_fix_eq(m: &mut MetaM<'_>, decl_name_non_rec: &Name) -> Res<Name> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+        TheoremVal, TheoremValApi as _,
+    };
+    let exposed =
+        lean_calls::lean::environment::has_exposed_body(m.env(), decl_name_non_rec.clone());
+    slean_meta::imports::with_exporting(m, exposed, |m| {
+        let env = m.env();
+        let name = slean_meta::eqns::mk_eq_like_name_for(&env, decl_name_non_rec, "_fix_eq");
+        let functional_name =
+            slean_meta::eqns::mk_eq_like_name_for(&env, decl_name_non_rec, "_functional");
+        let info = crate::elab::pre_definition::util::get_const_info_defn(m, decl_name_non_rec)?;
+        let lps = info.to_constant_val().level_params().clone();
+        let us = lean_types::List::from_vec(
+            lps.iter()
+                .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                .collect(),
+        );
+        let value = info.value().clone();
+        let (functional_type, functional_value) =
+            crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+                m,
+                value.clone(),
+                |m, xs, body| {
+                    if !(lean_calls::lean::expr::is_app_of_arity(
+                        &body,
+                        ORDER_FIX.get(),
+                        Nat::small(4),
+                    ) || lean_calls::lean::expr::is_app_of_arity(
+                        &body,
+                        LFP_MONO.get(),
+                        Nat::small(4),
+                    )) {
+                        return throw(
+                            m,
+                            c(
+                                c(
+                                    c(
+                                        of_str("mkFixEq: unexpected body of `"),
+                                        lean_calls::lean::message::of_const_name(
+                                            decl_name_non_rec.clone(),
+                                            false,
+                                        ),
+                                    ),
+                                    of_str("`:"),
+                                ),
+                                slean_core::rt::message::indent_expr(&body),
+                            ),
+                        );
+                    }
+                    let f = lean_calls::lean::expr::app_arg_bang(
+                        &lean_calls::lean::expr::app_fn_bang(&body),
+                    );
+                    let fty = m.infer_type(f.clone())?;
+                    let ty = crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(
+                        m, xs, fty,
+                    )?;
+                    let val = crate::elab::pre_definition::structural::b_rec_on::mk_lambda_fvars(
+                        m, xs, f,
+                    )?;
+                    Ok((ty, val))
+                },
+            )?;
+        let functional = Declaration::defn_decl(DefinitionVal::mk(
+            ConstantVal::mk(functional_name.clone(), lps.clone(), functional_type),
+            functional_value,
+            ReducibilityHints::abbrev(),
+            DefinitionSafety::Safe,
+            lean_types::List::cons(functional_name.clone(), lean_types::List::nil()),
+        ));
+        slean_env::add_decl::add_decl(m.inner_mut(), functional, false)?;
+        slean_meta::imports::meta_modify_env(m, |env| {
+            lean_calls::lean::compiler::noncomputable_attr::add_noncomputable(
+                env,
+                functional_name.clone(),
+            )
+        });
+        let (ty, val) = crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
             m,
-            decl_name.clone(),
-            info,
-        )?,
-    ))
+            value,
+            |m, xs, body| {
+                let lhs = mk_app_n(Expr::r#const(decl_name_non_rec.clone(), us.clone()), xs);
+                let rhs = Expr::app(
+                    mk_app_n(Expr::r#const(functional_name.clone(), us.clone()), xs),
+                    lhs.clone(),
+                );
+                let thm = if lean_calls::lean::expr::is_app_of(&body, ORDER_FIX.get()) {
+                    ORDER_FIX_EQ.get().clone()
+                } else {
+                    LFP_MONO_FIX.get().clone()
+                };
+                let value = mk_app_n(Expr::r#const(thm, levels_of_head(&body)), &get_app(&body).1);
+                let eq = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, rhs)?;
+                let ty =
+                    crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, eq)?;
+                let val = crate::elab::pre_definition::structural::b_rec_on::mk_lambda_fvars(
+                    m, xs, value,
+                )?;
+                Ok((ty, val))
+            },
+        )?;
+        let thm = TheoremVal::mk(
+            ConstantVal::mk(name.clone(), lps, ty),
+            val,
+            lean_types::List::cons(name.clone(), lean_types::List::nil()),
+        );
+        let decl = slean_meta::eqns::mk_thm_or_unsafe_def(&m.env(), thm);
+        slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
+        Ok(name)
+    })
+}
+
+/// `trace[Elab.definition.partialFixpoint] msg`.
+fn trace_pf(
+    m: &mut MetaM<'_>,
+    msg: impl FnOnce() -> lean_types::lean::message::MessageData,
+) -> Res<()> {
+    slean_core::rt::trace::trace(m, ELAB_DEFINITION_PARTIAL_FIXPOINT.get(), msg)
+}
+
+/// `mkUnfoldEq declName info`: the unfold theorem `declName.eq_def`, realized (`realizeConst`)
+/// by `mkUnfoldEq.doRealize`; its name.
+pub fn mk_unfold_eq(m: &mut MetaM<'_>, decl_name: &Name, info: PfEqnInfo) -> Res<Name> {
+    let name = slean_meta::eqns::mk_eq_like_name_for(&m.env(), decl_name, "eq_def");
+    // run by realizeConst, maybe elsewhere: its Lean values are captures (spec 003 FR13)
+    let caps = vec![
+        decl_name.clone().into_obj(),
+        info.into_obj(),
+        name.clone().into_obj(),
+    ];
+    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        caps,
+        0,
+        |m, caps, _| {
+            let decl_name = Name::cast_ref(&caps[0]).clone();
+            let info = PfEqnInfo::cast_ref(&caps[1]).clone();
+            let name = Name::cast_ref(&caps[2]).clone();
+            mk_unfold_eq_do_realize(m, &decl_name, &info, &name)
+                .map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        },
+    );
+    slean_meta::realize::realize_const(m, decl_name.clone(), name.clone(), act.into_obj())?;
+    Ok(name)
+}
+
+/// `mkUnfoldEq.doRealize name` (unhygienic): `declName xs = body` over the definition's
+/// parameters, proved by unfolding the left side to the fixpoint, rewriting with its fixpoint
+/// equation (the packed `_fix_eq` when there is one) and `rfl` at `all` transparency without smart
+/// unfolding; a failure reported as the unfold theorem's.
+fn mk_unfold_eq_do_realize(
+    m: &mut MetaM<'_>,
+    decl_name: &Name,
+    info: &PfEqnInfo,
+    name: &Name,
+) -> Res<()> {
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, TheoremVal, TheoremValApi as _,
+    };
+    use lean_types::lean::elab::pre_definition::fixed_params::FixedParamPermsApi as _;
+    use lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfoApi as _;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    crate::elab::pre_definition::wf::unfold::without_hygiene(m, &|m| {
+        crate::elab::pre_definition::structural::b_rec_on::lambda_telescope(
+            m,
+            info.value().clone(),
+            |m, xs, body| {
+                let us = lean_types::List::from_vec(
+                    info.level_params()
+                        .iter()
+                        .map(|n| lean_calls::lean::level::mk_level_param(n.clone()))
+                        .collect(),
+                );
+                let lhs = mk_app_n(Expr::r#const(decl_name.clone(), us), xs);
+                let ty = lean_calls::lean::meta::app_builder::mk_eq(m, lhs, body)?;
+                let goal = m.with_new_mctx_depth(false, |m| {
+                    let r = (|| -> Res<Expr> {
+                        let goal =
+                            lean_calls::lean::meta::tactic::util::mk_fresh_expr_synthetic_opaque_m_var(
+                                m,
+                                ty.clone(),
+                                Name::anonymous(),
+                            )?;
+                        let mvar_id = lean_calls::lean::expr::mvar_id_bang(&goal);
+                        let g = mvar_id.clone();
+                        trace_pf(m, || c(of_str("mkUnfoldEq start:"), MessageData::of_goal(g)))?;
+                        let mvar_id = match info.fix_eq_q().get().cloned() {
+                            Some(fix_eq) => {
+                                let mvar_id =
+                                    delta_lhs_until_fix(m, decl_name, &Name::anonymous(), &mvar_id)?;
+                                let g = mvar_id.clone();
+                                trace_pf(m, || {
+                                    c(of_str("mkUnfoldEq after deltaLHS:"), MessageData::of_goal(g))
+                                })?;
+                                rw_fix_eq_with(
+                                    m,
+                                    info.decl_name_non_rec(),
+                                    &fix_eq,
+                                    info.fixed_param_perms().num_fixed(),
+                                    &mvar_id,
+                                )?
+                            }
+                            None => {
+                                let mvar_id = delta_lhs_until_fix(
+                                    m,
+                                    decl_name,
+                                    info.decl_name_non_rec(),
+                                    &mvar_id,
+                                )?;
+                                let g = mvar_id.clone();
+                                trace_pf(m, || {
+                                    c(of_str("mkUnfoldEq after deltaLHS:"), MessageData::of_goal(g))
+                                })?;
+                                rw_fix_eq(m, &mvar_id)?
+                            }
+                        };
+                        let g = mvar_id.clone();
+                        trace_pf(m, || {
+                            c(of_str("mkUnfoldEq after rwFixEq:"), MessageData::of_goal(g))
+                        })?;
+                        slean_meta::imports::with_at_least_transparency(
+                            m,
+                            lean_types::init::meta_types::TransparencyMode::All,
+                            |m| {
+                                slean_meta::synth_instance::with_options_unrestricted_meta(
+                                    m,
+                                    |o| {
+                                        lean_calls::lean::data::options::set_bool(
+                                            o,
+                                            SMART_UNFOLDING.get().clone(),
+                                            false,
+                                        )
+                                    },
+                                    &|m| {
+                                        lean_calls::lean::meta::tactic::refl::refl(
+                                            m,
+                                            mvar_id.clone(),
+                                            true,
+                                        )
+                                    },
+                                )
+                            },
+                        )?;
+                        trace_pf(m, || of_str("mkUnfoldEq rfl succeeded"))?;
+                        Ok(m.instantiate_mvars(goal))
+                    })();
+                    match r {
+                        Ok(g) => Ok(g),
+                        Err(e) if crate::elab::pre_definition::util::caught(&e) => {
+                            let msg = c(
+                                c(
+                                    c(
+                                        of_str("failed to generate unfold theorem for `"),
+                                        lean_calls::lean::message::of_const_name(
+                                            decl_name.clone(),
+                                            false,
+                                        ),
+                                    ),
+                                    of_str("`:\n"),
+                                ),
+                                slean_core::rt::imports::exception_to_message_data(e),
+                            );
+                            throw(m, msg)
+                        }
+                        Err(e) => Err(e),
+                    }
+                })?;
+                let ty =
+                    crate::elab::pre_definition::structural::b_rec_on::mk_forall_fvars(m, xs, ty)?;
+                let ty = lean_calls::lean::meta::let_to_have::let_to_have(m, ty)?;
+                let value = crate::elab::pre_definition::structural::b_rec_on::mk_lambda_fvars(
+                    m, xs, goal,
+                )?;
+                let thm = TheoremVal::mk(
+                    ConstantVal::mk(name.clone(), info.level_params().clone(), ty),
+                    value,
+                    lean_types::List::cons(name.clone(), lean_types::List::nil()),
+                );
+                let decl = slean_meta::eqns::mk_thm_or_unsafe_def(&m.env(), thm);
+                slean_env::add_decl::add_decl(m.inner_mut(), decl, false)?;
+                Ok(())
+            },
+        )
+    })
 }
 
 /// `registerEqnsInfo preDefs declNameNonRec fixedParamPerms fixpointType`.

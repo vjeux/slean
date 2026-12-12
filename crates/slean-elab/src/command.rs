@@ -1049,6 +1049,42 @@ pub fn with_logging_exceptions(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Ob
     Ok(Obj::boxed(0))
 }
 
+/// `CommandElabM` as what `recordExtraModUse*` use of their monad: the command state's
+/// environment (`modifyEnv` replaces it), and `trace[cls]` through `addTrace` when the scope's
+/// options trace the class.
+pub struct CmdExtraModUseHost<'m, 'a>(pub &'m mut CommandM<'a>);
+
+impl slean_env::extra_mod_uses::ExtraModUseHost for CmdExtraModUseHost<'_, '_> {
+    fn host_env(&mut self) -> lean_types::lean::environment::LeanEnvironment {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.0.with_state(|s| s.env().clone())
+    }
+    fn host_modify_env(
+        &mut self,
+        f: &mut dyn FnMut(
+            lean_types::lean::environment::LeanEnvironment,
+        ) -> lean_types::lean::environment::LeanEnvironment,
+    ) {
+        use lean_types::lean::elab::command::StateApi as _;
+        self.0.state().update(|s| {
+            let env = f(s.env().clone());
+            s.with_env(env)
+        });
+    }
+    fn host_trace(
+        &mut self,
+        cls: &Name,
+        msg: &dyn Fn() -> lean_types::lean::message::MessageData,
+    ) -> CommandResult<()> {
+        use lean_types::lean::elab::command::scope::ScopeApi as _;
+        let opts = get_scope(self.0)?.opts().clone();
+        if crate::command_linters::is_tracing_enabled_for(&opts, cls) {
+            crate::syntax::add_trace_cmd(self.0, cls, msg())?;
+        }
+        Ok(())
+    }
+}
+
 /// `recordUsedSyntaxKinds stx` (private in Lean): every non-builtin syntax kind in `stx` recorded
 /// as a meta use of its declaring module.
 pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<Obj> {
@@ -1067,9 +1103,9 @@ pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandRes
             ),
             kind,
         ) {
-            lean_calls::lean::elab::command::record_extra_mod_use_from_decl_at_elab_command_go(
-                m,
-                kind.clone(),
+            slean_env::extra_mod_uses::record_extra_mod_use_from_decl_in(
+                &mut CmdExtraModUseHost(m),
+                kind,
                 true,
             )?;
         }

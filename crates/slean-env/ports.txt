@@ -1443,6 +1443,11 @@ _private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.2925065011._hygCtx._
 _private.Lean.Environment.0.Lean.initFn._lam_0._@.Lean.Environment.2925065011._hygCtx._hyg.2 = environment_startup::dho_mk_initial_l
 _private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.811641457._hygCtx._hyg.4 = environment_startup::init_fn_skip_kernel_tc
 Lean.Kernel.Environment._private_1 = environment_startup::kernel_environment_header_default
+# elab-do: the link-check's elab-do symbols (Lean.EnvExtension): TagDeclarationExtension's Inhabited lambdas, which its generated constant paps
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_0 = env_extension::tde_inhabited_lam_0
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_1 = env_extension::tde_inhabited_lam_1
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_2 = env_extension::tde_inhabited_lam_2
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_3 = env_extension::tde_inhabited_lam_3
 # elab-do (Lean.ReducibilityAttrs' and Lean.Structure's startup, elaborator core's Dec 11 handoff)
 # unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.ctorElim
 # unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.implicitReducible.elim
