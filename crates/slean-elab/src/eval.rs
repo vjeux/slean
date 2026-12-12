@@ -63,3 +63,9 @@ pub fn entry_eval_term(
 ) -> R<Obj> {
     eval_term(m, &ty, value, safety as u8)
 }
+
+/// `evalTerm`'s `_redArg` form (its erased `α` dropped, the arguments as objects), which
+/// downstream compiled code calls.
+pub fn entry_eval_term_red_arg(m: &mut TermM<'_>, ty: Obj, value: Obj, safety: u8) -> R<Obj> {
+    eval_term(m, &Expr::from_obj(ty), Syntax::from_obj(value), safety)
+}
