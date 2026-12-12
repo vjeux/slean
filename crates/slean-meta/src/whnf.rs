@@ -146,8 +146,14 @@ fn is_axiom(c: &ConstantInfo) -> bool {
     matches!(c.view(), ConstantInfoView::AxiomInfo { .. })
 }
 
-fn record_unfold(m: &mut MetaM<'_>, n: Name) -> MetaResult<()> {
-    lc::meta::basic::record_unfold(m, n).map(drop)
+/// `recordUnfold n`: a `modifyDiag`, so nothing unless diagnostics are enabled (checked here
+/// first: the name gets a new reference only for the compiled call).
+fn record_unfold(m: &mut MetaM<'_>, n: &Name) -> MetaResult<()> {
+    use slean_core::rt::core_m::CoreOps;
+    if !m.inner().is_diagnostics_enabled() {
+        return Ok(());
+    }
+    lc::meta::basic::record_unfold(m, n.clone()).map(drop)
 }
 
 /// `recordUnfoldAxiom n`: a `modifyDiag`, so nothing unless diagnostics are enabled (checked here
@@ -175,7 +181,8 @@ fn instantiate_value_level_params(
     c: &ConstantInfo,
     us: List<Level>,
 ) -> MetaResult<Expr> {
-    lc::core_m::instantiate_value_level_params(m.inner_mut(), c, us, false)
+    // slean-env's port, called directly (its C entry stays pending while compiled callers remain).
+    slean_env::core_m_ops::instantiate_value_level_params(m.inner_mut(), c, us, false)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -821,7 +828,7 @@ fn whnf_matcher(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 
 /// `reduceMatcher? e`.
 pub fn reduce_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<ReduceMatcherResult> {
-    let e = crate::infer_type::consume_mdata(e).clone();
+    let e = crate::infer_type::consume_mdata(e);
     let Some(decl_name) = e.get_app_fn().const_name() else {
         return Ok(ReduceMatcherResult::NotMatcher);
     };
@@ -969,6 +976,11 @@ pub fn expand_let(e: &Expr, vs: Vec<Expr>, zeta_have: bool) -> Expr {
 
 /// `consumeUnusedLet e consumeNondep`.
 pub fn consume_unused_let(e: &Expr, consume_nondep: bool) -> Expr {
+    consume_unused_let_ref(e, consume_nondep).clone()
+}
+
+/// [`consume_unused_let`] borrowed: the body reached, a reference into `e`.
+pub fn consume_unused_let_ref(e: &Expr, consume_nondep: bool) -> &Expr {
     let mut e = e;
     while let ExprView::LetE { body, nondep, .. } = e.view() {
         if body.loose_bvar_range() > 0 || (nondep && !consume_nondep) {
@@ -976,7 +988,7 @@ pub fn consume_unused_let(e: &Expr, consume_nondep: bool) -> Expr {
         }
         e = body;
     }
-    e.clone()
+    e
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1014,16 +1026,17 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         }
         ExprView::App { .. } => {
             let cfg = m.config_ref();
-            let f = e.get_app_fn().clone();
+            // The head borrowed from `e`: only `go`'s argument gets a new reference.
+            let f = e.get_app_fn();
             let f2 = whnf_core_go(m, f.clone())?;
-            if is_lambda(&f2) && (cfg.beta() || !is_lambda(&f)) {
+            if is_lambda(&f2) && (cfg.beta() || !is_lambda(f)) {
                 let rev = get_app_rev_args(&e);
                 return whnf_core_go(m, lc::expr::beta_rev(f2, &rev, false, false));
             }
             if let Some(e_new) = whnf_delayed_assigned_q(m, &f2, &e)? {
                 return whnf_core_go(m, e_new);
             }
-            let e = if f == f2 {
+            let e = if *f == f2 {
                 e
             } else {
                 lc::expr::update_fn(e, &f2)
@@ -1049,7 +1062,7 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                         ConstantInfoView::RecInfo { val } => {
                             match reduce_rec(m, val, lvls, &e.get_app_args())? {
                                 Some(r) => {
-                                    record_unfold(m, const_info_name(&cinfo))?;
+                                    record_unfold(m, cval(&cinfo).name())?;
                                     whnf_core_go(m, r)
                                 }
                                 None => Ok(e),
@@ -1058,15 +1071,15 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                         ConstantInfoView::QuotInfo { val } => {
                             match reduce_quot_rec(m, val, &e.get_app_args())? {
                                 Some(r) => {
-                                    record_unfold(m, const_info_name(&cinfo))?;
+                                    record_unfold(m, cval(&cinfo).name())?;
                                     whnf_core_go(m, r)
                                 }
                                 None => Ok(e),
                             }
                         }
                         ConstantInfoView::DefnInfo { .. } => {
-                            let name = const_info_name(&cinfo);
-                            if is_aux_def(m, &name) {
+                            let name = cval(&cinfo).name();
+                            if is_aux_def(m, name) {
                                 record_unfold(m, name)?;
                                 match delta_beta_definition(
                                     m,
@@ -1270,7 +1283,7 @@ pub fn unfold_proj_inst_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr
     else {
         return Ok(None);
     };
-    record_unfold(m, n)?;
+    record_unfold(m, &n)?;
     Ok(Some(lc::expr::head_beta(mk_app_n(r, &e2.get_app_args()))))
 }
 
@@ -1295,7 +1308,7 @@ fn unfold_default(
 ) -> MetaResult<Option<Expr>> {
     if has_value(f_info) {
         let name = const_info_name(f_info);
-        record_unfold(m, name.clone())?;
+        record_unfold(m, &name)?;
         let Some(e) = delta_beta_definition(m, f_info, us, &get_app_rev_args(e), false)? else {
             return Ok(None);
         };
@@ -1370,7 +1383,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     )?
                     .get()
                     .cloned() else {
-                        record_unfold(m, f_name)?;
+                        record_unfold(m, &f_name)?;
                         return Ok(Some(r));
                     };
                     let num_args = e.get_app_num_args();
@@ -1383,7 +1396,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                     if !crate::dec_level::exports::is_constructor_app(m, rec_arg)? {
                         return Ok(None);
                     }
-                    record_unfold(m, f_name)?;
+                    record_unfold(m, &f_name)?;
                     Ok(Some(r))
                 }
                 _ => {
@@ -1425,7 +1438,7 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                 return Ok(None);
             }
             let v = instantiate_value_level_params(m, &cinfo, lvls.clone())?;
-            record_unfold(m, decl_name.clone())?;
+            record_unfold(m, decl_name)?;
             Ok(Some(v))
         }
         _ => Ok(None),
@@ -1476,7 +1489,7 @@ pub fn whnf_core_unfolding_annotations(m: &mut MetaM<'_>, e: Expr) -> MetaResult
 
 /// `reduceRecMatcher? e`.
 pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
-    let e = crate::infer_type::consume_mdata(e).clone();
+    let e = crate::infer_type::consume_mdata(e);
     if expr_tag(&e) != expr_tag::APP {
         return Ok(None);
     }
@@ -1496,21 +1509,21 @@ pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Ex
     match cinfo.view() {
         ConstantInfoView::RecInfo { val } => match reduce_rec(m, val, lvls, &e.get_app_args())? {
             Some(r) => {
-                record_unfold(m, const_info_name(&cinfo))?;
+                record_unfold(m, cval(&cinfo).name())?;
                 Ok(Some(r))
             }
             None => Ok(None),
         },
         ConstantInfoView::QuotInfo { val } => match reduce_quot_rec(m, val, &e.get_app_args())? {
             Some(r) => {
-                record_unfold(m, const_info_name(&cinfo))?;
+                record_unfold(m, cval(&cinfo).name())?;
                 Ok(Some(r))
             }
             None => Ok(None),
         },
         ConstantInfoView::DefnInfo { .. } => {
-            let name = const_info_name(&cinfo);
-            if is_aux_def(m, &name) {
+            let name = cval(&cinfo).name();
+            if is_aux_def(m, name) {
                 match delta_beta_definition(m, &cinfo, lvls, &get_app_rev_args(&e), false)? {
                     Some(r) => {
                         record_unfold(m, name)?;

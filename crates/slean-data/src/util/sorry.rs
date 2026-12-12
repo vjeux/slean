@@ -8,9 +8,14 @@ use lean_types::lean::expr::{Expr, ExprView};
 
 use slean_leanobj::fx::FxHashSet as HashSet;
 
-/// `e.isAppOf ``sorryAx`.
+/// `e.isAppOf ``sorryAx` (`e.getAppFn.isConstOf`), read in place: the searches below test it on
+/// every subterm.
 fn is_sorry_app(e: &Expr) -> bool {
-    lexpr::is_app_of(e, closed::SORRY_AX.get())
+    let mut f = e;
+    while let ExprView::App { r#fn, .. } = f.view() {
+        f = r#fn;
+    }
+    is_const_of(f, closed::SORRY_AX.get())
 }
 
 /// `sorryAx _ b ..` with `b` the constant `c`.
@@ -36,10 +41,17 @@ pub fn is_non_synthetic_sorry(e: &Expr) -> bool {
     is_sorry_with(e, &closed::BOOL_FALSE)
 }
 
-/// Whether some subterm satisfies `p` (`e.find? p |>.isSome`; each shared subterm visited once).
+/// Whether some subterm satisfies `p` (`e.find? p |>.isSome`), in `lean_find_expr`'s preorder
+/// (src/kernel/for_each_fn.cpp): constants, bound variables and sorts are tested without the
+/// visited set, and only subterms that may be shared go into it (`is_likely_unshared`: a node
+/// with one reference has one parent in the tree, so it is never reached twice).
 fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
     fn go(e: &Expr, p: &impl Fn(&Expr) -> bool, seen: &mut HashSet<usize>) -> bool {
-        if !seen.insert(e.as_obj().addr()) {
+        match e.view() {
+            ExprView::Const { .. } | ExprView::Bvar { .. } | ExprView::Sort { .. } => return p(e),
+            _ => {}
+        }
+        if !e.as_obj().is_likely_unshared() && !seen.insert(e.as_obj().addr()) {
             return false;
         }
         if p(e) {
@@ -66,10 +78,14 @@ fn any_subterm(e: &Expr, p: &impl Fn(&Expr) -> bool) -> bool {
     }
     go(e, p, &mut HashSet::default())
 }
+/// `Expr.isConstOf e c`, read in place.
+fn is_const_of(e: &Expr, c: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if decl_name == c)
+}
 /// `Expr.hasSorry e`.
 pub fn has_sorry(e: &Expr) -> bool {
     let c = closed::SORRY_AX.get();
-    any_subterm(e, &|x| lexpr::is_const_of(x, c))
+    any_subterm(e, &|x| is_const_of(x, c))
 }
 /// `Expr.hasSyntheticSorry e`.
 pub fn has_synthetic_sorry(e: &Expr) -> bool {

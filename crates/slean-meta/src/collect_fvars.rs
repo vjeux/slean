@@ -47,10 +47,7 @@ pub fn add_dependencies(m: &mut MetaM<'_>, s: State) -> R<State> {
             return Ok(s);
         };
         i += 1;
-        let Some(decl) = lc::local_context::find_q(m.lctx().clone(), fvar_id)
-            .get()
-            .cloned()
-        else {
+        let Some(decl) = crate::meta_basic::lctx_find(m.lctx(), &fvar_id).cloned() else {
             return Ok(s);
         };
         s = local_decl_collect_fvars(m, &decl, s);

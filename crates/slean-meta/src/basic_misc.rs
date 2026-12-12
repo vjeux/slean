@@ -162,9 +162,7 @@ pub fn is_inductive_predicate_q(
 pub fn sort_fvar_ids(m: &MetaM<'_>, fvar_ids: &LArray<FVarId>) -> Vec<FVarId> {
     let lctx = m.ctx().lctx().clone();
     let idx = |f: &FVarId| -> Option<Nat> {
-        lean_calls::lean::local_context::find_q(lctx.clone(), f.clone())
-            .get()
-            .map(lean_calls::lean::local_context::index)
+        crate::meta_basic::lctx_find(&lctx, f).map(lean_calls::lean::local_context::index)
     };
     let lt = |a: &FVarId, b: &FVarId| -> bool {
         match (idx(a), idx(b)) {

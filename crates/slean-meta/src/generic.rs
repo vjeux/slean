@@ -2573,7 +2573,7 @@ pub fn instantiate_struct_default_value_fn_q(
                         ),
                     );
                 }
-                let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
+                let mut val = slean_env::core_m_ops::instantiate_value_level_params(
                     m.core_mut(),
                     cinfo,
                     us,

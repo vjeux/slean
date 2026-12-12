@@ -248,11 +248,21 @@ pub fn lmvar_id_is_read_only(m: &mut MetaM<'_>, id: &LevelMVarId) -> MetaResult<
     Ok(m.with_mctx_ref(|mctx| d < *mctx.level_assign_depth()))
 }
 
-/// `FVarId.findDecl? fvarId`.
+/// `lctx.find? fvarId`, read in place: the declaration borrowed from the context (the compiled
+/// accessor takes both owned and builds an `Option`).
+pub fn lctx_find<'l>(
+    lctx: &'l lean_types::lean::local_context::LocalContext,
+    id: &FVarId,
+) -> Option<&'l LocalDecl> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::local_context::LocalContextApi as _;
+    lctx.fvar_id_to_decl().find(id)
+}
+
+/// `FVarId.findDecl? fvarId`: `(← getLCtx).find? fvarId`, read in place (the compiled accessor
+/// takes the context and the id owned and builds an `Option`).
 pub fn fvar_id_find_decl_q(m: &MetaM<'_>, id: &FVarId) -> Option<LocalDecl> {
-    lc::local_context::find_q(m.lctx().clone(), id.clone())
-        .get()
-        .cloned()
+    lctx_find(m.lctx(), id).cloned()
 }
 
 /// `FVarId.getDecl fvarId`.

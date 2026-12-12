@@ -76,12 +76,14 @@ pub fn mk_fresh_level_mvar(m: &mut MetaM<'_>) -> MetaResult<Level> {
 
 /// `Lean.Meta.saveState`.
 pub fn save_state(m: &mut MetaM<'_>) -> MetaResult<MetaSavedState> {
-    lc::meta::basic::save_state(m)
+    // slean-meta's port, called directly
+    crate::basic_state::save_state(m)
 }
 
 /// `Lean.Meta.SavedState.restore s`.
 pub fn saved_state_restore(m: &mut MetaM<'_>, s: MetaSavedState) -> MetaResult<()> {
-    lc::meta::basic::restore(m, s).map(drop)
+    // slean-meta's port, called directly
+    crate::basic_state::saved_state_restore(m, &s)
 }
 
 /// `Lean.FVarId.getDecl id`.
@@ -169,7 +171,11 @@ pub fn is_class(env: &Environment, n: &Name) -> bool {
 
 /// `Lean.Meta.ConfigWithKey.setTransparency mode cfg`.
 pub fn config_with_key_set_transparency(mode: u8, cfg: ConfigWithKey) -> ConfigWithKey {
-    lc::meta::basic::config_with_key_set_transparency(mode, cfg)
+    // slean-meta's port, called directly
+    crate::basic_state::config_with_key_set_transparency(
+        lean_types::init::meta_types::TransparencyMode::from_repr(mode),
+        &cfg,
+    )
 }
 
 /// `Lean.Meta.Context.config ctx`.
@@ -179,7 +185,8 @@ pub fn context_config(ctx: &MetaContext) -> MetaConfig {
 
 /// `Lean.Meta.Config.toConfigWithKey cfg`.
 pub fn config_to_config_with_key(cfg: MetaConfig) -> ConfigWithKey {
-    lc::meta::basic::to_config_with_key(cfg)
+    // slean-meta's port, called directly
+    crate::basic_state::exports::config_to_config_with_key(cfg)
 }
 
 /// `Lean.Expr.instantiateRevRange e beginIdx endIdx subst`.
@@ -576,19 +583,27 @@ pub fn mk_app_range(f: Expr, i: usize, j: usize, args: &[Expr]) -> Expr {
 /// `getConstVal c` in `MetaM` (MonadEnv.lean): `(← getEnv).findConstVal? c`, else
 /// `throwUnknownConstant c` (slean-core's, with MetaM's message context). It replaces the
 /// compiled specialization `getConstVal._at_.inferConstType.spec_0`, which the all-Rust binary
-/// lacks.
+/// lacks. The name is taken owned; [`get_const_val_ref`] borrows it.
 pub fn get_const_val(
     m: &mut MetaM<'_>,
     c: Name,
+) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
+    get_const_val_ref(m, &c)
+}
+
+/// [`get_const_val`] with the name borrowed (a new reference only for the error).
+pub fn get_const_val_ref(
+    m: &mut MetaM<'_>,
+    c: &Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
     use slean_core::rt::core_m::CoreOps as _;
     // `findConstVal?` through slean-env's native lookup (borrowed, no `Option` object)
     match m
         .inner()
-        .with_env_ref(|env| slean_env::environment::find_const_val_info(env, &c, false))
+        .with_env_ref(|env| slean_env::environment::find_const_val_info(env, c, false))
     {
         Some(v) => Ok(v),
-        None => slean_core::rt::monad_env::throw_unknown_constant(m, c),
+        None => slean_core::rt::monad_env::throw_unknown_constant(m, c.clone()),
     }
 }
 
@@ -614,7 +629,8 @@ pub fn instantiate_type_level_params(
     c: lean_types::lean::declaration::ConstantVal,
     us: List<Level>,
 ) -> MetaResult<Expr> {
-    lc::core_m::instantiate_type_level_params(m.inner_mut(), c, us)
+    // slean-env's port, called directly: its C entry stays pending while compiled callers remain.
+    slean_env::core_m_ops::instantiate_type_level_params(m.inner_mut(), c, us)
 }
 
 /// `matchConstStructure e`: the structure, its universe levels and its one constructor, when `e`
@@ -851,9 +867,9 @@ pub fn lambda_let_telescope<R>(
 
 /// `fvarId.getDecl`.
 pub fn get_local_decl(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<LocalDecl> {
-    use crate::basic::MetaOps;
-    match lc::local_context::find_q(m.lctx().clone(), id.clone()).get() {
-        Some(d) => Ok(d.clone()),
+    // `lctx.find? fvarId` read in place (see `meta_basic::fvar_id_find_decl_q`)
+    match crate::meta_basic::fvar_id_find_decl_q(m, id) {
+        Some(d) => Ok(d),
         None => fvar_id_throw_unknown(m, id.clone()),
     }
 }

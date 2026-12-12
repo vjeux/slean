@@ -232,10 +232,14 @@ impl L {
         let ExprView::Const { decl_name, us } = e.view() else {
             unreachable!("visitConst: a constant")
         };
-        let cinfo = crate::imports::get_const_val(m, decl_name.clone())?;
+        let cinfo = crate::imports::get_const_val_ref(m, &decl_name)?;
         use lean_types::lean::declaration::ConstantValApi as _;
         if cinfo.level_params().len() == us.len() {
-            let ty = lc::core_m::instantiate_type_level_params(m.inner_mut(), cinfo, us.clone())?;
+            let ty = slean_env::core_m_ops::instantiate_type_level_params(
+                m.inner_mut(),
+                cinfo,
+                us.clone(),
+            )?;
             Ok(res(e.clone(), Some(ty)))
         } else {
             thrown(lc::meta::infer_type::throw_incorrect_number_of_levels(

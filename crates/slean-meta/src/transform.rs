@@ -584,7 +584,8 @@ fn unfold_decls_from_core(
             return Ok(Step::Done(e.clone()));
         };
         if lc::declaration::has_value(&info, true) {
-            let v = lc::core_m::instantiate_value_level_params(m, &info, us.clone(), true)?;
+            let v =
+                slean_env::core_m_ops::instantiate_value_level_params(m, &info, us.clone(), true)?;
             Ok(Step::Visit(v))
         } else {
             Ok(Step::Done(e.clone()))
@@ -624,7 +625,7 @@ pub fn unfold_if_arg_is_app_of(
                             info.view(),
                             lean_types::lean::declaration::ConstantInfoView::ThmInfo { .. }
                         ) {
-                            let v = lc::core_m::instantiate_value_level_params(
+                            let v = slean_env::core_m_ops::instantiate_value_level_params(
                                 m,
                                 &info,
                                 us.clone(),

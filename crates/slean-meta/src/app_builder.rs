@@ -745,7 +745,7 @@ fn msg_opt_exprs(es: &[Option<Expr>]) -> MessageData {
 /// `mkFun constName`: the constant at fresh universe metavariables, and its type.
 fn mk_fun(m: &mut MetaM<'_>, const_name: &Name) -> MetaResult<(Expr, Expr)> {
     use lean_types::lean::declaration::ConstantValApi as _;
-    let cinfo = lean::get_const_val(m, const_name.clone())?;
+    let cinfo = lean::get_const_val_ref(m, &const_name)?;
     let n = cinfo.level_params().len();
     let mut us = Vec::with_capacity(n);
     for _ in 0..n {
@@ -1101,7 +1101,7 @@ pub fn mk_no_confusion(m: &mut MetaM<'_>, target: Expr, h: Expr) -> MetaResult<E
                     m!("mkNoConfusion: Missing ", of_name(&no_confusion_name)),
                 );
             }
-            let no_confusion_info = crate::imports::get_const_val(m, no_confusion_name.clone())?;
+            let no_confusion_info = crate::imports::get_const_val_ref(m, &no_confusion_name)?;
             let num_params = ctor_a
                 .num_params()
                 .to_u64()
@@ -1373,7 +1373,7 @@ pub fn mk_of_eq_false_core(p: Expr, h: Expr) -> Expr {
 /// `mkOfEqFalse h`.
 pub fn mk_of_eq_false(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
     // `match_expr h with` as a `do` element: matched after `instantiateMVarsIfMVarApp h`.
-    let hi = crate::offset::instantiate_mvars_if_mvar_app(m, &h);
+    let hi = crate::offset::instantiate_mvars_if_mvar_app_ref(m, &h);
     match match_app2(&hi, N_EQ_FALSE.get()) {
         Some(h) => Ok(h),
         None => mk_app_m(m, N_OF_EQ_FALSE.get(), &[h]),
@@ -1391,7 +1391,7 @@ pub fn mk_of_eq_true_core(p: Expr, h: Expr) -> Expr {
 /// `mkOfEqTrue h`.
 pub fn mk_of_eq_true(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
     // `match_expr h with` as a `do` element: matched after `instantiateMVarsIfMVarApp h`.
-    let hi = crate::offset::instantiate_mvars_if_mvar_app(m, &h);
+    let hi = crate::offset::instantiate_mvars_if_mvar_app_ref(m, &h);
     match match_app2(&hi, N_EQ_TRUE.get()) {
         Some(h) => Ok(h),
         None => mk_app_m(m, N_OF_EQ_TRUE.get(), &[h]),
@@ -1409,7 +1409,7 @@ pub fn mk_eq_true_core(p: Expr, h: Expr) -> Expr {
 /// `mkEqTrue h`.
 pub fn mk_eq_true(m: &mut MetaM<'_>, h: Expr) -> MetaResult<Expr> {
     // `match_expr h with` as a `do` element: matched after `instantiateMVarsIfMVarApp h`.
-    let hi = crate::offset::instantiate_mvars_if_mvar_app(m, &h);
+    let hi = crate::offset::instantiate_mvars_if_mvar_app_ref(m, &h);
     match match_app2(&hi, N_OF_EQ_TRUE.get()) {
         Some(h) => Ok(h),
         None => {

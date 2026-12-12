@@ -2149,16 +2149,12 @@ pub mod cache {
         let memo = lc::meta::basic::synth_norm_memo_q(&m.mctx());
         if let Some(memo) = memo.get() {
             let lctx = m.lctx().clone();
-            let same_decl =
-                |d: &LocalDecl| match lc::local_context::find_q(lctx.clone(), d.fvar_id().clone())
-                    .get()
-                {
-                    Some(d2) => {
-                        d2.type_() == d.type_()
-                            && decl_value(d2).is_some() == decl_value(d).is_some()
-                    }
-                    None => false,
-                };
+            let same_decl = |d: &LocalDecl| match crate::meta_basic::lctx_find(&lctx, d.fvar_id()) {
+                Some(d2) => {
+                    d2.type_() == d.type_() && decl_value(d2).is_some() == decl_value(d).is_some()
+                }
+                None => false,
+            };
             if memo.local_insts().len() == local_insts.len()
                 && memo
                     .local_insts()

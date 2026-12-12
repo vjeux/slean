@@ -35,7 +35,7 @@ fn ensure_type(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<()> {
 
 /// `checkConstant constName us`.
 fn check_constant(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<()> {
-    let cinfo = crate::imports::get_const_val(m, c.clone())?;
+    let cinfo = crate::imports::get_const_val_ref(m, &c)?;
     use lean_types::lean::declaration::ConstantValApi as _;
     if us.len() != cinfo.level_params().len() {
         return thrown(lc::meta::infer_type::throw_incorrect_number_of_levels(
@@ -862,9 +862,7 @@ pub mod exports {
         fvar_id: lean_types::lean::expr::FVarId,
     ) -> MetaResult<lean_obj::Obj> {
         use lean_types::lean::local_context::LocalDeclView;
-        let decl = lean_calls::lean::local_context::find_q(m.lctx().clone(), fvar_id)
-            .get()
-            .cloned();
+        let decl = crate::meta_basic::lctx_find(m.lctx(), &fvar_id).cloned();
         if let Some(decl) = decl
             && let LocalDeclView::Ldecl {
                 r#type,

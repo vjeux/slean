@@ -118,7 +118,7 @@ fn try_candidate(m: &mut MetaM<'_>, t: &Expr, s: &Expr, candidate: &Name) -> Met
                 for _ in 0..n {
                     us.push(crate::meta_basic::mk_fresh_level_mvar(m));
                 }
-                let val = lc::core_m::instantiate_value_level_params(
+                let val = slean_env::core_m_ops::instantiate_value_level_params(
                     m.inner_mut(),
                     &cinfo,
                     List::from_vec(us),

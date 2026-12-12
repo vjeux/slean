@@ -269,7 +269,7 @@ fn throw_incorrect_number_of_levels<T>(
 
 /// `inferConstType c us`.
 pub fn infer_const_type(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<Expr> {
-    let cinfo = lean::get_const_val(m, c.clone())?;
+    let cinfo = lean::get_const_val_ref(m, c)?;
     if cinfo.level_params().len() == us.len() {
         lean::instantiate_type_level_params(m, cinfo, us.clone())
     } else {
@@ -407,7 +407,7 @@ fn infer_mvar_type(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<Expr> {
 
 /// `inferFVarType fvarId`.
 fn infer_fvar_type(m: &mut MetaM<'_>, id: &FVarId) -> MetaResult<Expr> {
-    match lc::local_context::find_q(m.lctx().clone(), id.clone()).get() {
+    match crate::meta_basic::lctx_find(m.lctx(), id) {
         Some(d) => Ok(d.type_().clone()),
         None => lean::fvar_id_throw_unknown(m, id.clone()),
     }

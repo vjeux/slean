@@ -332,7 +332,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
             return f(&mut self.reborrow());
         }
         let keyed =
-            lean::config_with_key_set_transparency(mode as u8, self.ctx().keyed_config().clone());
+            crate::basic_state::config_with_key_set_transparency(mode, self.ctx().keyed_config());
         let ctx = slean_core::rt::core_m::copy_of(self.ctx()).with_keyed_config(keyed);
         self.with_ctx(&ctx, f)
     }
@@ -388,10 +388,10 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         r
     }
     fn save_state(&mut self) -> MetaResult<MetaSavedState> {
-        lean::save_state(self)
+        crate::basic_state::save_state(self)
     }
     fn restore(&mut self, s: &MetaSavedState) -> MetaResult<()> {
-        lean::saved_state_restore(self, s.clone())
+        crate::basic_state::saved_state_restore(self, s)
     }
     fn mk_fresh_id(&mut self) -> Name {
         // `modifyGet fun s => (s.ngen.curr, { s with ngen := s.ngen.next })`: the generator moved

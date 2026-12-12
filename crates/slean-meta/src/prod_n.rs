@@ -109,7 +109,7 @@ pub fn get_prod_fields(
     tuple: &Expr,
     tuple_ty: &Expr,
 ) -> R<(Expr, Expr, Expr, Expr)> {
-    let tuple_ty = crate::offset::instantiate_mvars_if_mvar_app(m, tuple_ty);
+    let tuple_ty = crate::offset::instantiate_mvars_if_mvar_app_ref(m, tuple_ty);
     // `let_expr c@Prod fstTy sndTy := tupleTy`.
     let (head, args) = crate::expr_match::safe::spine(&tuple_ty);
     let Some(a) = crate::expr_match::safe::app_of(&head, &args, N_PROD.get(), 2) else {
@@ -117,7 +117,7 @@ pub fn get_prod_fields(
             "Internal error: Expected Prod, got ",
             tuple.clone(),
             " of type ",
-            tuple_ty.clone()
+            tuple_ty.clone().into_owned()
         );
         return crate::imports::throw_error_meta(m, msg);
     };

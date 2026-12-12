@@ -224,6 +224,10 @@ pub fn reduce(m: &mut MetaM<'_>, mut e: Expr) -> MetaResult<Expr> {
             e = e2;
             continue;
         }
+        // `etaExpandedStrict?` is `none` unless `e` is a lambda: only a lambda takes the call.
+        if !matches!(e.view(), ExprView::Lam { .. }) {
+            return Ok(e);
+        }
         match lc::expr::eta_expanded_strict_q(e.clone()).get() {
             Some(e2) => e = e2.clone(),
             None => return Ok(e),
@@ -253,6 +257,10 @@ fn reduce_until_bad_key(m: &mut MetaM<'_>, mut e: Expr) -> MetaResult<Expr> {
                 Some(e2) if !is_bad_key(e2.get_app_fn()) => e = e2,
                 _ => break,
             }
+        }
+        // `etaExpandedStrict?` is `none` unless `e` is a lambda: only a lambda takes the call.
+        if !matches!(e.view(), ExprView::Lam { .. }) {
+            return Ok(e);
         }
         match lc::expr::eta_expanded_strict_q(e.clone()).get() {
             Some(e2) => e = e2.clone(),

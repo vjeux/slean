@@ -13,15 +13,22 @@ pub mod safe {
 
     /// The head of `e`'s application spine and its arguments, in order.
     pub fn spine(e: &Expr) -> (Expr, Vec<Expr>) {
+        let (f, args) = spine_ref(e);
+        (f.clone(), args.into_iter().cloned().collect())
+    }
+
+    /// [`spine`] borrowed: the head and the arguments as references into `e` (no reference count
+    /// touched; `match_expr`'s compiled code reads the fields in place).
+    pub fn spine_ref(e: &Expr) -> (&Expr, Vec<&Expr>) {
         let mut f = cleanup(e);
         let mut args = Vec::new();
         while let ExprView::App { r#fn, arg } = f.view() {
-            args.push(arg.clone());
+            args.push(arg);
             // `appFnCleanup`: the function, without annotations
             f = cleanup(r#fn);
         }
         args.reverse();
-        (f.clone(), args)
+        (f, args)
     }
 
     /// Whether `head` is the constant `name` (`Expr.isConstOf`).
@@ -63,7 +70,7 @@ pub mod safe {
         name: &Name,
         n: usize,
     ) -> Option<Vec<Expr>> {
-        let e = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+        let e = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
         app_args(&e, name, n)
     }
 }

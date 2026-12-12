@@ -395,7 +395,7 @@ pub fn rewrite_thm(
     dest_thm_name: &Name,
 ) -> R<()> {
     use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
-    let thm_info = crate::imports::get_const_val(m, eq_thm_name.clone())?;
+    let thm_info = crate::imports::get_const_val_ref(m, &eq_thm_name)?;
     let stats = lc::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
         .get()
         .clone();

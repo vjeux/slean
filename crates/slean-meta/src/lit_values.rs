@@ -207,7 +207,7 @@ pub fn bit_vec_of_nat(n: &Nat, v: &Nat) -> Nat {
 /// `OfNat.ofNat` literal of type `BitVec n` (the value reduced modulo `2^n`).
 pub fn get_bit_vec_value_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Nat, Nat)>> {
     // `match_expr e with` as a `do` element: matched after `instantiateMVarsIfMVarApp e`.
-    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     let lits = if let Some(args) = let_expr(&ei, N_BIT_VEC_OF_NAT.get(), 2) {
         Some((args[0].clone(), args[1].clone()))
     } else {
@@ -241,7 +241,7 @@ fn pow2(bits: &Nat) -> Nat {
 /// `getLitValueModulus? α`: the number of values of a fixed-width literal type (`Fin n`,
 /// `BitVec w`, the `UInt`s and `Int`s), as a `match_expr` in a `do` block.
 pub fn get_lit_value_modulus_q(m: &mut MetaM<'_>, alpha: &Expr) -> MetaResult<Option<Nat>> {
-    let a = crate::offset::instantiate_mvars_if_mvar_app(m, alpha);
+    let a = crate::offset::instantiate_mvars_if_mvar_app_ref(m, alpha);
     if let Some(args) = let_expr(&a, N_FIN.get(), 1) {
         return get_nat_value_q(m, &args[0]);
     }
@@ -416,7 +416,7 @@ fn get_float_lit_q<F>(
     of_scientific: impl FnOnce(Nat, bool, Nat) -> F,
     of_nat: impl FnOnce(Nat) -> F,
 ) -> MetaResult<Option<F>> {
-    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     if let Some(args) = let_expr(&ei, N_OF_SCIENTIFIC.get(), 5) {
         let t = m.whnf_d(args[0].clone())?;
         if !lc::expr::is_const_of(&t, ty) {
@@ -474,7 +474,7 @@ pub fn get_rat_value_q(
     m: &mut MetaM<'_>,
     e: &Expr,
 ) -> MetaResult<Option<lean_types::init::data::rat::basic::Rat>> {
-    let ei = crate::offset::instantiate_mvars_if_mvar_app(m, e);
+    let ei = crate::offset::instantiate_mvars_if_mvar_app_ref(m, e);
     if let Some(args) = let_expr(&ei, N_HDIV_HDIV.get(), 6) {
         let Some(n) = get_rat_value_num_q(m, &args[4])? else {
             return Ok(None);

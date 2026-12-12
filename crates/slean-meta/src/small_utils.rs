@@ -146,7 +146,7 @@ pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: &Expr, ty: &Expr, es: &[Expr]) 
 pub fn occurs_or_in_type(lctx: &LocalContext, e: &Expr, t: &Expr) -> bool {
     let test = |s: &Expr| -> bool {
         if let ExprView::Fvar { fvar_id } = s.view() {
-            if let Some(decl) = lc::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
+            if let Some(decl) = crate::meta_basic::lctx_find(lctx, fvar_id) {
                 return s == e
                     || lc::util::find_expr::occurs(e.clone(), &lc::local_context::r_type(decl));
             }

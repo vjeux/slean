@@ -175,7 +175,7 @@ pub fn get_cases_info_q(core: &mut CoreM<'_>, decl_name: &Name) -> CoreResult<Op
     let (r, _) = Layer::run(&ctx, st, core.reborrow(), |m2| {
         let mut m3 = m2.reborrow();
         let m: &mut MetaM<'_> = &mut m3;
-        let info = crate::imports::get_const_val(m, decl_name.clone())?;
+        let info = crate::imports::get_const_val_ref(m, &decl_name)?;
         let ty = lean_types::lean::declaration::ConstantValApi::r#type(&info).clone();
         m.forall_telescope(ty, false, |m, xs, r| cases_info_body(m, decl_name, xs, &r))
     });

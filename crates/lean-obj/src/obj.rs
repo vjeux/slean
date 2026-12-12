@@ -3,7 +3,7 @@
 use slean_rt::lean::{
     LeanArray, LeanMaxCtorTag, LeanString, lean_alloc_ctor, lean_box, lean_ctor_get,
     lean_ctor_num_objs, lean_ctor_obj_cptr, lean_ctor_scalar_cptr, lean_ctor_set_tag, lean_dec,
-    lean_inc, lean_is_exclusive, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
+    lean_inc, lean_internal_get_rc, lean_is_scalar, lean_object, lean_ptr_tag, lean_unbox,
 };
 use std::marker::PhantomData;
 
@@ -100,10 +100,24 @@ impl Obj {
         self.ptr as usize
     }
 
+    /// The reference count: negative once multi-threaded, 0 for a persistent object. Callers
+    /// check the object is not a scalar.
+    fn rc(&self) -> i32 {
+        // SAFETY: `ptr` is a valid object (the callers check it is not scalar).
+        unsafe { lean_internal_get_rc(self.ptr) }
+    }
+
     /// Whether this is the only reference (an update may then happen in place).
     pub fn is_exclusive(&self) -> bool {
-        // SAFETY: `ptr` is a valid object (checked not scalar).
-        !self.is_scalar() && unsafe { lean_is_exclusive(self.ptr) }
+        // `lean_is_exclusive`: a single-threaded count of one
+        !self.is_scalar() && self.rc() == 1
+    }
+
+    /// Lean's `is_likely_unshared` (src/kernel/expr.h): the only reference, single- or
+    /// multi-threaded. Identity-keyed caches of term walks skip such a node: it has one parent in
+    /// the term at hand, so the walk never reaches it twice.
+    pub fn is_likely_unshared(&self) -> bool {
+        !self.is_scalar() && matches!(self.rc(), 1 | -1)
     }
 
     /// A new constructor object with owned fields and `scalar_size` bytes of scalars (zeroed),

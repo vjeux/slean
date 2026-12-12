@@ -51,17 +51,26 @@ slean_core::static_name! {
 /// `instantiateMVarsIfMVarApp e`: what `let_expr … ← e` and a `match_expr e with` `do`
 /// element (`meta := true`, the default) match on.
 pub fn instantiate_mvars_if_mvar_app(m: &mut MetaM<'_>, e: &Expr) -> Expr {
+    instantiate_mvars_if_mvar_app_ref(m, e).into_owned()
+}
+
+/// [`instantiate_mvars_if_mvar_app`] borrowed when `e` is not a metavariable application (no new
+/// reference on the common path).
+pub fn instantiate_mvars_if_mvar_app_ref<'a>(
+    m: &mut MetaM<'_>,
+    e: &'a Expr,
+) -> std::borrow::Cow<'a, Expr> {
     if e.get_app_fn().is_mvar() {
-        m.instantiate_mvars(e.clone())
+        std::borrow::Cow::Owned(m.instantiate_mvars(e.clone()))
     } else {
-        e.clone()
+        std::borrow::Cow::Borrowed(e)
     }
 }
 
 /// `let_expr c a₁ … aₙ ← e`: `instantiateMVarsIfMVarApp e`, then the arguments when
 /// `e.cleanupAnnotations` is `c a₁ … aₙ`.
 fn let_expr_m(m: &mut MetaM<'_>, e: &Expr, c: &Name, n: usize) -> Option<Vec<Expr>> {
-    let e = instantiate_mvars_if_mvar_app(m, e);
+    let e = instantiate_mvars_if_mvar_app_ref(m, e);
     let_expr(&e, c, n)
 }
 
@@ -202,15 +211,15 @@ fn bin(
 fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
     // `match_expr e with` as a `do` element (`meta := true`): `instantiateMVarsIfMVarApp e` first.
     // The alternatives' heads as `match_expr` compares them (spec 027 FR5).
-    let e = instantiate_mvars_if_mvar_app(m, e);
-    let (head, args) = crate::expr_match::safe::spine(&e);
-    let Some(c) = head.const_name().cloned() else {
+    let e = instantiate_mvars_if_mvar_app_ref(m, e);
+    let (head, args) = crate::expr_match::safe::spine_ref(&e);
+    let Some(c) = head.const_name() else {
         return Ok(None);
     };
     let n = args.len();
     // The arity first: a pure test, so the order changes nothing but skips most name comparisons
     // (`name_beq` under `eval_nat` was half of its samples on lean-bench core/simp).
-    let is = |name: &'static LeanLazyName, k: usize| n == k && *name.get() == c;
+    let is = |name: &'static LeanLazyName, k: usize| n == k && *name.get() == *c;
     let add = |a: &Nat, b: &Nat| a.add(b);
     let sub = |a: &Nat, b: &Nat| a.sub(b);
     let mul = |a: &Nat, b: &Nat| a.mul(b);
@@ -363,27 +372,27 @@ pub fn is_offset_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Expr, Nat)
         Ok(Some((s, k.add(&v))))
     };
     // `match_expr e with` as a `do` element (`meta := true`): `instantiateMVarsIfMVarApp e` first.
-    let e = instantiate_mvars_if_mvar_app(m, e);
-    let (head, args) = crate::expr_match::safe::spine(&e);
-    let Some(c) = head.const_name().cloned() else {
+    let e = instantiate_mvars_if_mvar_app_ref(m, e);
+    let (head, args) = crate::expr_match::safe::spine_ref(&e);
+    let Some(c) = head.const_name() else {
         return Ok(None);
     };
     let n = args.len();
     // Arity tests first (pure; they skip most name comparisons, as in `eval_nat_visit`).
-    if n == 1 && c == *N_NAT_SUCC.get() {
+    if n == 1 && *c == *N_NAT_SUCC.get() {
         let (s, k) = get_offset(m, &args[0])?;
         return Ok(Some((s, k.add(&Nat::small(1)))));
     }
-    if n == 2 && c == *N_NAT_ADD.get() {
+    if n == 2 && *c == *N_NAT_ADD.get() {
         return add(m, &args[0], &args[1]);
     }
-    if n == 4 && c == *N_ADD.get() {
+    if n == 4 && *c == *N_ADD.get() {
         if !matches_instance(m, &args[1], lc::expr::NAT_MK_INST_ADD.get())? {
             return Ok(None);
         }
         return add(m, &args[2], &args[3]);
     }
-    if n == 6 && c == *N_HADD.get() {
+    if n == 6 && *c == *N_HADD.get() {
         if !matches_instance(m, &args[3], lc::expr::NAT_MK_INST_H_ADD.get())? {
             return Ok(None);
         }

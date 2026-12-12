@@ -426,6 +426,6 @@ pub mod exports {
         super::with_new_fvar(m, fvar, fvar_type, |m, x| call(m, &c, vec![x.into_obj()]))
     }
     pub fn instantiate_mvars_if_mvar_app(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        Ok(crate::offset::instantiate_mvars_if_mvar_app(m, &e))
+        Ok(crate::offset::instantiate_mvars_if_mvar_app_ref(m, &e).into_owned())
     }
 }

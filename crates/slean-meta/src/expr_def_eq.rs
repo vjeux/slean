@@ -494,13 +494,12 @@ fn is_def_eq_args_first_pass(
     let mut postponed_implicit = Vec::new();
     let mut postponed_ho = Vec::new();
     for (i, info) in param_info.iter().enumerate() {
+        // Borrowed: only the arguments compared now get a new reference.
         let a1 = args1
             .get(i)
-            .cloned()
             .unwrap_or_else(|| panic!("index out of bounds"));
         let a2 = args2
             .get(i)
-            .cloned()
             .unwrap_or_else(|| panic!("index out of bounds"));
         if info.depends_on_higher_order_out_param() || info.higher_order_out_param() {
             trace(m, C_IS_DEF_EQ.get(), |_| {
@@ -509,15 +508,15 @@ fn is_def_eq_args_first_pass(
             postponed_ho.push(i);
         } else if is_explicit(info) {
             if info.is_prop()
-                && !(is_abstracted_unassigned_mvar(m, &a1)?
-                    || is_abstracted_unassigned_mvar(m, &a2)?)
+                && !(is_abstracted_unassigned_mvar(m, a1)? || is_abstracted_unassigned_mvar(m, a2)?)
             {
                 continue;
             }
-            if !def_eq(m, a1, a2)? {
+            if !def_eq(m, a1.clone(), a2.clone())? {
                 return Ok(FirstPass::Failed);
             }
-        } else if is_eta_unassigned_mvar(m, &a1)? || is_eta_unassigned_mvar(m, &a2)? {
+        } else if is_eta_unassigned_mvar(m, a1)? || is_eta_unassigned_mvar(m, a2)? {
+            let (a1, a2) = (a1.clone(), a2.clone());
             let ok = if respect && (is_inst_implicit(info) || bump) {
                 with_implicit_config(m, |m| def_eq(m, a1, a2))?
             } else {
@@ -528,8 +527,7 @@ fn is_def_eq_args_first_pass(
             }
         } else {
             if info.is_prop()
-                && !(is_abstracted_unassigned_mvar(m, &a1)?
-                    || is_abstracted_unassigned_mvar(m, &a2)?)
+                && !(is_abstracted_unassigned_mvar(m, a1)? || is_abstracted_unassigned_mvar(m, a2)?)
             {
                 continue;
             }
@@ -546,9 +544,9 @@ fn is_def_eq_args(m: &mut MetaM<'_>, f: &Expr, args1: &[Expr], args2: &[Expr]) -
     }
     let finfo =
         crate::fun_info::exports::get_fun_info_n_args(m, f.clone(), Nat::small(args1.len()))?;
-    let pinfo = finfo.param_info().clone();
+    let pinfo = finfo.param_info();
     let FirstPass::Ok(postponed_implicit, postponed_ho) =
-        is_def_eq_args_first_pass(m, &pinfo, args1, args2)?
+        is_def_eq_args_first_pass(m, pinfo, args1, args2)?
     else {
         return Ok(false);
     };
@@ -562,12 +560,12 @@ fn is_def_eq_args(m: &mut MetaM<'_>, f: &Expr, args1: &[Expr], args2: &[Expr]) -
     let bump = fl & FLAG_IMPLICIT_BUMP != 0;
     for i in postponed_implicit {
         let (a1, a2) = (args1[i].clone(), args2[i].clone());
-        let info = pinfo.get(i).expect("index in range").clone();
-        if is_inst_implicit(&info) {
+        let info = pinfo.get(i).expect("index in range");
+        if is_inst_implicit(info) {
             try_synth_pending(m, &a1)?;
             try_synth_pending(m, &a2)?;
         }
-        let ok = if respect && (is_inst_implicit(&info) || bump) {
+        let ok = if respect && (is_inst_implicit(info) || bump) {
             with_implicit_config(m, |m| def_eq(m, a1, a2))?
         } else if respect {
             def_eq(m, a1, a2)?
@@ -1629,7 +1627,7 @@ fn quick_visit(
             if lc::local_context::contains(mvar_decl.lctx(), fvar_id) {
                 return true;
             }
-            if let Some(d) = lc::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
+            if let Some(d) = crate::meta_basic::lctx_find(&lctx, fvar_id) {
                 if matches!(
                     d.view(),
                     lean_types::lean::local_context::LocalDeclView::Ldecl { nondep: false, .. }
@@ -2553,10 +2551,37 @@ fn is_assignable(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<bool> {
 
 /// `etaEq t s`.
 fn eta_eq(t: &Expr, s: &Expr) -> bool {
-    match lc::expr::eta_expanded_q(t.clone()).get() {
+    match eta_expanded_ref(t) {
         Some(t) => t == s,
         None => false,
     }
+}
+
+/// `e.etaExpanded?` (Expr.lean's `etaExpandedAux e 0`), read in place: `fun x₁ … xₙ => f x₁ … xₙ`
+/// with `f` closed gives `f` (a closed term that is not a lambda is itself).
+fn eta_expanded_ref(e: &Expr) -> Option<&Expr> {
+    // `etaExpandedAux`: the lambdas counted
+    let mut f = e;
+    let mut n = 0usize;
+    while let ExprView::Lam { body, .. } = f.view() {
+        f = body;
+        n += 1;
+    }
+    // `etaExpandedBody f n 0`
+    let mut i = 0usize;
+    while n > 0 {
+        let ExprView::App { r#fn, arg } = f.view() else {
+            return None;
+        };
+        match arg.view() {
+            ExprView::Bvar { de_bruijn_index } if nat_usize(de_bruijn_index) == i => {}
+            _ => return None,
+        }
+        f = r#fn;
+        n -= 1;
+        i += 1;
+    }
+    (f.loose_bvar_range() == 0).then_some(f)
 }
 
 /// `withProofIrrelTransparency k`.
@@ -2630,12 +2655,12 @@ fn is_def_eq_mvar_self(
 }
 
 /// `consumeLetIfZeta e`.
-fn consume_let_if_zeta(m: &MetaM<'_>, e: &Expr) -> Expr {
+fn consume_let_if_zeta<'e>(m: &MetaM<'_>, e: &'e Expr) -> &'e Expr {
     let cfg = m.config_ref();
     if cfg.zeta() || cfg.zeta_unused() {
-        crate::whnf::consume_unused_let(e, cfg.zeta_unused() || cfg.zeta_have())
+        crate::whnf::consume_unused_let_ref(e, cfg.zeta_unused() || cfg.zeta_have())
     } else {
-        e.clone()
+        e
     }
 }
 
@@ -2676,10 +2701,17 @@ fn is_def_eq_quick(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBool> {
 
 /// `isDefEqQuickOther t s`.
 fn is_def_eq_quick_other(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LBool> {
-    if let Some(t) = lc::expr::pattern_annotation_q(t).get() {
+    // `patternAnnotation?` is `none` unless the term is metadata (`inaccessible?`,
+    // `patternWithRef?`): only metadata takes the compiled call.
+    let is_mdata = |e: &Expr| matches!(e.view(), ExprView::Mdata { .. });
+    if is_mdata(t)
+        && let Some(t) = lc::expr::pattern_annotation_q(t).get()
+    {
         return is_def_eq_quick(m, t, s);
     }
-    if let Some(s) = lc::expr::pattern_annotation_q(s).get() {
+    if is_mdata(s)
+        && let Some(s) = lc::expr::pattern_annotation_q(s).get()
+    {
         return is_def_eq_quick(m, t, s);
     }
     if t == s {
@@ -2688,16 +2720,16 @@ fn is_def_eq_quick_other(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LB
     if eta_eq(t, s) || eta_eq(s, t) {
         return Ok(LBool::True);
     }
-    let t_fn = t.get_app_fn().clone();
-    let s_fn = s.get_app_fn().clone();
+    let t_fn = t.get_app_fn();
+    let s_fn = s.get_app_fn();
     if !t_fn.is_mvar() && !s_fn.is_mvar() {
         return Ok(LBool::Undef);
     }
-    if is_assigned(m, &t_fn) {
+    if is_assigned(m, t_fn) {
         let t = m.instantiate_mvars(t.clone());
         return is_def_eq_quick(m, &t, s);
     }
-    if is_assigned(m, &s_fn) {
+    if is_assigned(m, s_fn) {
         let s = m.instantiate_mvars(s.clone());
         return is_def_eq_quick(m, t, &s);
     }
@@ -2710,13 +2742,13 @@ fn is_def_eq_quick_other(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<LB
     if t_fn.is_mvar() && s_fn.is_mvar() && t_fn == s_fn {
         return Ok(lb(is_def_eq_mvar_self(
             m,
-            &t_fn,
+            t_fn,
             &t.get_app_args(),
             &s.get_app_args(),
         )?));
     }
-    let t_assign = is_assignable(m, &t_fn)?;
-    let s_assign = is_assignable(m, &s_fn)?;
+    let t_assign = is_assignable(m, t_fn)?;
+    let s_assign = is_assignable(m, s_fn)?;
     let msg = |b: bool| if b { "[assignable]" } else { "[nonassignable]" };
     trace(m, C_IS_DEF_EQ.get(), |_| {
         Ok(m!(
@@ -3074,10 +3106,10 @@ fn is_def_eq_unit_like(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool
     let tt = m.infer_type(t.clone())?;
     let t_type = m.whnf(tt)?;
     // `matchConstNonRecStructure tType.getAppFn (fun _ => return false) fun _ _ ctorVal => ...`.
-    let Some(n) = const_name(t_type.get_app_fn()).cloned() else {
+    let Some(n) = const_name(t_type.get_app_fn()) else {
         return Ok(false);
     };
-    let Some(info) = find(m, &n) else {
+    let Some(info) = find(m, n) else {
         return Ok(false);
     };
     let ConstantInfoView::InductInfo { val: ival } = info.view() else {
@@ -3086,8 +3118,9 @@ fn is_def_eq_unit_like(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool
     if ival.is_rec() || nat_usize(ival.num_indices()) != 0 {
         return Ok(false);
     }
-    let ctors: Vec<Name> = ival.ctors().iter().cloned().collect();
-    let [ctor] = ctors.as_slice() else {
+    // Exactly one constructor, read in place.
+    let mut ctors = ival.ctors().iter();
+    let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
         return Ok(false);
     };
     let Some(cinfo) = find(m, ctor) else {
@@ -3659,7 +3692,7 @@ pub mod exports {
         super::is_def_eq_mvar_self(m, &mvar, &arr(args1), &arr(args2))
     }
     pub fn consume_let_if_zeta_e(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
-        Ok(super::consume_let_if_zeta(m, &e))
+        Ok(super::consume_let_if_zeta(m, &e).clone())
     }
     pub fn is_def_eq_proj_delta_e(
         m: &mut MetaM<'_>,

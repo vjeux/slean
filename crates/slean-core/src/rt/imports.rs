@@ -7,26 +7,16 @@ use super::core_m::{CoreM, CoreResult};
 use super::views::*;
 use lean_calls::lean as lc;
 
-/// `Lean.Core.checkSystem moduleName`. The hot module names are persistent strings, as the
-/// literals compiled Lean passes (a fresh string per call was a measurable allocation).
+/// `Lean.Core.checkSystem moduleName` (src/Lean/CoreM.lean): `checkInterrupted`, then
+/// `checkMaxHeartbeats moduleName` against the context's `maxHeartbeats`, in Rust (the module name
+/// becomes a `Name` only for the heartbeat error).
 pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
-    static SIMP: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("simp"));
-    static IS_DEF_EQ: lean_obj::LeanLazy<LString> =
-        lean_obj::LeanLazy::new(|| LString::new("isDefEq"));
-    static WHNF: lean_obj::LeanLazy<LString> = lean_obj::LeanLazy::new(|| LString::new("whnf"));
-    static AC_LT: lean_obj::LeanLazy<LString> =
-        lean_obj::LeanLazy::new(|| LString::new("Lean.Meta.acLt"));
-    static TRANSFORM: lean_obj::LeanLazy<LString> =
-        lean_obj::LeanLazy::new(|| LString::new("transform"));
-    let s = match module {
-        "simp" => SIMP.get().clone(),
-        "isDefEq" => IS_DEF_EQ.get().clone(),
-        "whnf" => WHNF.get().clone(),
-        "Lean.Meta.acLt" => AC_LT.get().clone(),
-        "transform" => TRANSFORM.get().clone(),
-        _ => LString::new(module),
-    };
-    lc::core_m::check_system(m, s).map(drop)
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    static MAX_HEARTBEATS: lean_obj::LeanLazy<Name> =
+        lean_obj::LeanLazy::new(|| Name::str(Name::anonymous(), LString::new("maxHeartbeats")));
+    core_check_interrupted(m)?;
+    let max = m.ctx().to_cold().max_heartbeats().clone();
+    core_check_max_heartbeats_core(m, module, MAX_HEARTBEATS.get(), &max)
 }
 
 /// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
