@@ -1182,3 +1182,295 @@ pub fn command_declare_sint_simprocs() -> lean_types::init::prelude::ParserDescr
         });
     S.get().clone()
 }
+
+// --- the simprocs `declare_sint_simprocs` declares under hygienic names -----------------------
+
+slean_core::static_name! {
+    N_OF_NAT_OF_NAT = "OfNat.ofNat";
+}
+
+/// `reduceBoolPred declName arity op e` (the macro's private helper).
+fn reduce_bool_pred(
+    m: &mut SimpM<'_>,
+    ty: Ty,
+    e: &Expr,
+    decl: &Name,
+    arity: usize,
+    op: impl Fn(i64, i64) -> bool,
+) -> R<TransformStep> {
+    Ok(match bin_args(m, ty, e, decl, arity)? {
+        Some((a, b)) => TransformStep::done(to_expr_bool(op(a, b))),
+        None => dcontinue(),
+    })
+}
+
+/// `reduceEq` (`(_ : T) = _`): `reduceBinPred ``Eq 3 (. = .)`.
+fn reduce_eq(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<Step> {
+    reduce_bin_pred(m, ty, e, N_EQ.get(), 3, |a, b| a == b)
+}
+
+/// `reduceNe` (`(_ : T) ≠ _`): `reduceBinPred ``Ne 3 (. ≠ .)`.
+fn reduce_ne(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<Step> {
+    reduce_bin_pred(m, ty, e, N_NE.get(), 3, |a, b| a != b)
+}
+
+/// `reduceBEq` (`(_ : T) == _`): `reduceBoolPred ``BEq.beq 4 (. == .)`.
+fn reduce_beq(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
+    reduce_bool_pred(m, ty, e, N_BEQ.get(), 4, |a, b| a == b)
+}
+
+/// `reduceBNe` (`(_ : T) != _`): `reduceBoolPred ``bne 4 (. != .)`.
+fn reduce_bne(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
+    reduce_bool_pred(m, ty, e, N_BNE.get(), 4, |a, b| a != b)
+}
+
+/// `reduceNeg` (`(- _ : T)`): a negated literal stays (`.done`, so `ground := true` does not unfold
+/// `Neg.neg`); otherwise the negation (two's complement) of a value `fromExpr` reads.
+fn reduce_neg(m: &mut SimpM<'_>, ty: Ty, e: &Expr) -> R<TransformStep> {
+    let Some(args) = let_expr_m(m, e, N_NEG.get(), 3) else {
+        return Ok(dcontinue());
+    };
+    let arg = &args[2];
+    if is_app_of_arity(arg, N_OF_NAT_OF_NAT.get(), 3) {
+        return Ok(TransformStep::done(e.clone()));
+    }
+    let Some(v) = from_expr(m, ty, arg)? else {
+        return Ok(dcontinue());
+    };
+    Ok(TransformStep::done(ty.to_expr(ty.trunc(v.wrapping_neg()))))
+}
+
+/// `isValue` (`[seval]`): `.done` for a literal `OfNat.ofNat _ _ _`, so the symbolic evaluator does
+/// not unfold it.
+fn is_value(e: Expr) -> TransformStep {
+    if is_app_of_arity(&e, N_OF_NAT_OF_NAT.get(), 3) {
+        TransformStep::done(e)
+    } else {
+        dcontinue()
+    }
+}
+
+/// Entries of the hygienic simprocs (`Int8.reduceEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.…`).
+pub mod hyg_exports {
+    use super::*;
+
+    #[lean_obj::builtin_simproc(
+        decl = "Int8.reduceEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.2990342300._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:82",
+        keys = "c:Eq:3 c:Int8:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int8_reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_eq(m, INT8, &e)
+    }
+    #[lean_obj::builtin_simproc(
+        decl = "Int8.reduceNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.2990342300._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:83",
+        keys = "c:Not:1 c:Eq:3 c:Int8:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int8_reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_ne(m, INT8, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int8.reduceBEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.2990342300._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:84",
+        keys = "c:BEq.beq:4 c:Int8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int8_reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_beq(m, INT8, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int8.reduceBNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.2990342300._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:85",
+        keys = "c:bne:4 c:Int8:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int8_reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_bne(m, INT8, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int8.reduceNeg._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.2990342300._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:53",
+        keys = "c:Neg.neg:3 c:Int8:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int8_reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_neg(m, INT8, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int8.isValue._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.2990342300._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:118",
+        keys = "c:OfNat.ofNat:3 c:Int8:0 * *",
+        sets = "seval"
+    )]
+    pub fn int8_is_value(_m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        Ok(super::is_value(e))
+    }
+
+    #[lean_obj::builtin_simproc(
+        decl = "Int16.reduceEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.1259268813._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:82",
+        keys = "c:Eq:3 c:Int16:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int16_reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_eq(m, INT16, &e)
+    }
+    #[lean_obj::builtin_simproc(
+        decl = "Int16.reduceNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.1259268813._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:83",
+        keys = "c:Not:1 c:Eq:3 c:Int16:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int16_reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_ne(m, INT16, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int16.reduceBEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.1259268813._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:84",
+        keys = "c:BEq.beq:4 c:Int16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int16_reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_beq(m, INT16, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int16.reduceBNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.1259268813._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:85",
+        keys = "c:bne:4 c:Int16:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int16_reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_bne(m, INT16, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int16.reduceNeg._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.1259268813._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:53",
+        keys = "c:Neg.neg:3 c:Int16:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int16_reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_neg(m, INT16, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int16.isValue._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.1259268813._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:118",
+        keys = "c:OfNat.ofNat:3 c:Int16:0 * *",
+        sets = "seval"
+    )]
+    pub fn int16_is_value(_m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        Ok(super::is_value(e))
+    }
+
+    #[lean_obj::builtin_simproc(
+        decl = "Int32.reduceEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.3685453738._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:82",
+        keys = "c:Eq:3 c:Int32:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int32_reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_eq(m, INT32, &e)
+    }
+    #[lean_obj::builtin_simproc(
+        decl = "Int32.reduceNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.3685453738._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:83",
+        keys = "c:Not:1 c:Eq:3 c:Int32:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int32_reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_ne(m, INT32, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int32.reduceBEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.3685453738._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:84",
+        keys = "c:BEq.beq:4 c:Int32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int32_reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_beq(m, INT32, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int32.reduceBNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.3685453738._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:85",
+        keys = "c:bne:4 c:Int32:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int32_reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_bne(m, INT32, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int32.reduceNeg._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.3685453738._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:53",
+        keys = "c:Neg.neg:3 c:Int32:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int32_reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_neg(m, INT32, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int32.isValue._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.3685453738._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:118",
+        keys = "c:OfNat.ofNat:3 c:Int32:0 * *",
+        sets = "seval"
+    )]
+    pub fn int32_is_value(_m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        Ok(super::is_value(e))
+    }
+
+    #[lean_obj::builtin_simproc(
+        decl = "Int64.reduceEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.922157756._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:82",
+        keys = "c:Eq:3 c:Int64:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int64_reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_eq(m, INT64, &e)
+    }
+    #[lean_obj::builtin_simproc(
+        decl = "Int64.reduceNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.922157756._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:83",
+        keys = "c:Not:1 c:Eq:3 c:Int64:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int64_reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
+        super::reduce_ne(m, INT64, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int64.reduceBEq._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.922157756._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:84",
+        keys = "c:BEq.beq:4 c:Int64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int64_reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_beq(m, INT64, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int64.reduceBNe._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.922157756._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:85",
+        keys = "c:bne:4 c:Int64:0 * * *",
+        sets = "simp seval"
+    )]
+    pub fn int64_reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
+        super::reduce_bne(m, INT64, e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int64.reduceNeg._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.922157756._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:53",
+        keys = "c:Neg.neg:3 c:Int64:0 * *",
+        sets = "simp seval"
+    )]
+    pub fn int64_reduce_neg(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        super::reduce_neg(m, INT64, &e)
+    }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Int64.isValue._@.Lean.Meta.Tactic.Simp.BuiltinSimprocs.SInt.922157756._hygCtx._hyg.9",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/SInt.lean:118",
+        keys = "c:OfNat.ofNat:3 c:Int64:0 * *",
+        sets = "seval"
+    )]
+    pub fn int64_is_value(_m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
+        Ok(super::is_value(e))
+    }
+}
