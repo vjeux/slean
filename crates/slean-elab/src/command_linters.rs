@@ -302,15 +302,16 @@ impl Produced {
             }
         }
         // The same environment as before the linter: no new code-quality entries.
-        let new_state = (cur.env().as_obj().addr() != saved.env().as_obj().addr())
-            .then(|| code_quality_entries(cur.env()));
+        let new_entries = (cur.env().as_obj().addr() != saved.env().as_obj().addr()).then(|| {
+            let old_size = code_quality_entries(saved.env()).len();
+            (code_quality_entries(cur.env()), old_size)
+        });
+        // `saved` itself, not a copy: when the linter replaced the state, nothing else holds it
         let restored = saved
-            .clone()
             .with_messages(cur.messages().clone())
             .with_trace_state(cur.trace_state().clone());
         m.state().set(restored);
-        if let Some(new_state) = new_state {
-            let old_size = code_quality_entries(saved.env()).len();
+        if let Some((new_state, old_size)) = new_entries {
             self.code_quality
                 .extend(new_state.iter().skip(old_size).cloned());
         }
