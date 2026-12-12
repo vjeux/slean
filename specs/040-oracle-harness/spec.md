@@ -90,7 +90,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR24 | `the_perf_bisect_names_the_costly_ports`; `xtask perf --rust-bisect` | unit |
 | FR25 | `compiled_names_are_classified`; `task_combinators_are_flagged`; `source_declarations_are_cut_with_their_namespaces`; `xtask port-context --module Lake.Load.Toml` | unit |
 | FR26 | `escaped_source_names_match_plain_entries`; `declarations_without_a_compiled_symbol_are_no_code`; `remaining_work_counts_modules_and_declarations`; `driver_ports_name_their_module`; `extern_opaques_have_no_code`; `anonymous_instances_resolve_to_their_generated_names`; `implemented_by_takes_its_implementations_status`; `private_entries_and_prop_instances_count`; `anonymous_instances_resolve_from_their_attributes`; `forwarded_declarations_are_not_internal`; `xtask remaining` | unit |
-| FR27 | `the_all_rust_link_keeps_the_init_and_std_originals`; `boxed_and_red_arg_forms_are_defined_by_the_glue`; `downstream_symbols_without_a_rust_provider_are_found`; `link_commands_and_undefined_symbols_are_read`; `xtask link-check` | unit |
+| FR27 | `stubs_skip_the_kept_std_originals`; `the_all_rust_link_keeps_the_init_and_std_originals`; `boxed_and_red_arg_forms_are_defined_by_the_glue`; `downstream_symbols_without_a_rust_provider_are_found`; `link_commands_and_undefined_symbols_are_read`; `xtask link-check` | unit |
 | FR28 | `forwards_name_their_base_declarations`; `originals_reached_at_run_time_are_counted`; `globals_written_by_ported_init_steps_are_not_copied`; `forwards_of_unreferenced_declarations_are_not_unported`; `xtask originals` | unit |
 | FR29 | `a_second_corpus_run_waits_for_the_first`; `the_niceness_is_read_from_proc_stat` | unit |
 | FR31 | `xtask oracle lean-tests --repeat` | manual |

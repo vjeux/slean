@@ -487,17 +487,28 @@ fn build_stubbed_all(
     undefined: &BTreeSet<String>,
     index: &BTreeMap<String, (String, char)>,
 ) -> Result<PathBuf, String> {
+    let syms = stub_symbols(undefined, index);
+    build_stubbed(root, tmp, link, &syms, true)
+}
+
+/// The symbols the all-Rust binary gets log-mode stubs for: the unresolved ones and every
+/// original (`slean_lean_*`) but those of Init and Std modules, which the link keeps (spec 040
+/// FR27: a stub beside a kept original is a duplicate symbol).
+fn stub_symbols(
+    undefined: &BTreeSet<String>,
+    index: &BTreeMap<String, (String, char)>,
+) -> Vec<(String, char)> {
     let mut syms: BTreeMap<String, char> = undefined
         .iter()
         .map(|s| (s.clone(), index.get(s).map_or('T', |(_, t)| *t)))
         .collect();
-    for (s, (_, t)) in index {
-        if s.starts_with("slean_lean_") {
+    for (s, (module, t)) in index {
+        let kept = module.starts_with("Std.") || module.starts_with("Init.");
+        if s.starts_with("slean_lean_") && !kept {
             syms.entry(s.clone()).or_insert(*t);
         }
     }
-    let syms: Vec<(String, char)> = syms.into_iter().collect();
-    build_stubbed(root, tmp, link, &syms, true)
+    syms.into_iter().collect()
 }
 
 /// Runs `sample` of Lean's elaboration tests one by one with `bin`, each logging the symbols it
@@ -1280,6 +1291,31 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR27: no stub stands beside a kept Init or Std original (a duplicate symbol in the
+    /// stubbed relink); the unresolved symbols and the other originals get stubs (positive
+    /// controls).
+    #[test]
+    fn stubs_skip_the_kept_std_originals() {
+        let mut index = BTreeMap::new();
+        index.insert(
+            "slean_lean_l_Std_Tactic_BVDecide_Reflect_verifyBVExpr".to_string(),
+            ("Std.Tactic.BVDecide.Reflect".to_string(), 'T'),
+        );
+        index.insert(
+            "slean_lean_l_Lean_f".to_string(),
+            ("Lean.AddDecl".to_string(), 'T'),
+        );
+        let undefined: BTreeSet<String> = ["l_Lean_g".to_string()].into_iter().collect();
+        let names: Vec<String> = stub_symbols(&undefined, &index)
+            .into_iter()
+            .map(|(s, _)| s)
+            .collect();
+        assert_eq!(
+            names,
+            vec!["l_Lean_g".to_string(), "slean_lean_l_Lean_f".to_string()]
+        );
+    }
 
     /// spec 040 FR27: the all-Rust link keeps libLeanOriginals.a's Init and Std members (the
     /// originals a Rust swap of a Std module still delegates to, e.g. verifyBVExpr) and drops its
