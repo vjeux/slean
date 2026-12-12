@@ -257,7 +257,7 @@ impl lean_obj::HashEq for kinds::ExtTheorem {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::ext::ExtTheorem as crate::lean::meta::tactic::ext::ExtTheoremApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::Nat::from_u64(0), <lean_obj::LArray<crate::lean::meta::discr_tree::types::Key>>::new()))]
     #[lean(name = "Lean.Meta.Ext.ExtTheorem", rust = crate::lean::meta::tactic::ext::ExtTheorem, structure)]
     #[lean(field = "declName", get = decl_name, ty = crate::init::prelude::Name)]
@@ -266,6 +266,9 @@ pub mod kinds {
     #[lean(raw = decl_name)]
     #[lean(raw = priority)]
     #[lean(raw = keys)]
+    #[lean(reprfield = "declName", get = decl_name)]
+    #[lean(reprfield = "priority", get = priority)]
+    #[lean(reprfield = "keys", get = keys)]
     pub struct ExtTheorem;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::ext::ExtTheorems as crate::lean::meta::tactic::ext::ExtTheoremsApi>::mk(<crate::lean::meta::discr_tree::types::DiscrTree<crate::lean::meta::tactic::ext::ExtTheorem> as crate::lean::meta::discr_tree::types::DiscrTreeApi<crate::lean::meta::tactic::ext::ExtTheorem>>::mk(<crate::lean::data::persistent_hash_map::PersistentHashMap<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>> as crate::lean::data::persistent_hash_map::PersistentHashMapApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>>>::mk(<crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>> as crate::lean::data::persistent_hash_map::NodeApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>>> as crate::lean::data::persistent_hash_map::EntryApi<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>, crate::lean::data::persistent_hash_map::Node<crate::lean::meta::discr_tree::types::Key, crate::lean::meta::discr_tree::types::Trie<crate::lean::meta::tactic::ext::ExtTheorem>>>>::null(); 32])))), lean_obj::Value::into_obj(<crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::persistent_hash_map::NodeApi<lean_obj::Obj, lean_obj::Obj>>::entries(lean_obj::LArray::from_vec(vec![<crate::lean::data::persistent_hash_map::Entry<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>> as crate::lean::data::persistent_hash_map::EntryApi<lean_obj::Obj, lean_obj::Obj, crate::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>>>::null(); 32])))))]

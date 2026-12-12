@@ -659,6 +659,11 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.CacheKey", rust = crate::lean::compiler::lcnf::to_lcnf::CacheKey, structure)]
+    #[lean(raw = expr)]
+    #[lean(raw = expected_type_q)]
+    #[lean(raw = ignore_noncomputable)]
     pub struct CacheKey;
     pub struct Context;
     pub struct Element;

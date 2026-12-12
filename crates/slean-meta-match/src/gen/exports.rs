@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 37441d7cd50f1470
+//! ports.txt fingerprint: 8cb1dd47fff8bf62
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -945,6 +945,16 @@ lean_obj::export! {
     globals [l_Lean_Meta_Match_backward_match_rowMajor, l_Lean_Meta_Match_backward_match_sparseCases, l_Lean_Meta_Match_bootstrap_genMatcherCode, l_Lean_Meta_Match_match_maxCounterExamples, l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3141877250____hygCtx___hyg_4_ -> l_Lean_Meta_Match_backward_match_sparseCases, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_275925455____hygCtx___hyg_4_ -> l_Lean_Meta_Match_backward_match_rowMajor, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3332127226____hygCtx___hyg_4_ -> l_Lean_Meta_Match_match_maxCounterExamples, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_276520709____hygCtx___hyg_4_ -> l_Lean_Meta_Match_bootstrap_genMatcherCode, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_1983382909____hygCtx___hyg_2_ -> l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_matcherExt, init l___private_Lean_Meta_Match_Match_0__Lean_Meta_initFn_00___x40_Lean_Meta_Match_Match_1562246840____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey.beq" = crate::derived::_private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key_beq {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instBEqMatcherKey_beq(x0: &lean_types::lean::meta::r#match::r#match::MatcherKey, x1: &lean_types::lean::meta::r#match::r#match::MatcherKey) -> bool;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instBEqMatcherKey_beq___boxed;
+    }
+    global l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instBEqMatcherKey = crate::derived::_private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key;
+    port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey.hash" = crate::derived::_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key_hash {
+        fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instHashableMatcherKey_hash(x0: &lean_types::lean::meta::r#match::r#match::MatcherKey) -> u64;
+        boxed l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instHashableMatcherKey_hash___boxed;
+    }
+    global l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_instHashableMatcherKey = crate::derived::_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key;
     port "Lean.Meta.Match.isCurrVarInductive" = crate::match_::match_::exports::is_curr_var_inductive {
         fn l_Lean_Meta_Match_isCurrVarInductive(x0: lean_types::lean::meta::r#match::basic::Problem, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_isCurrVarInductive___boxed;

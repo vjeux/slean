@@ -2279,7 +2279,17 @@ pub mod kinds {
     #[lean(field = "dependencyBuildMode?", get = dependency_build_mode_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::extra::DependencyBuildMode>>)]
     #[lean(mk = <crate::lean::data::lsp::extra::LeanDidOpenTextDocumentParams as crate::lean::data::lsp::extra::LeanDidOpenTextDocumentParamsApi>::mk(<crate::lean::data::lsp::text_sync::DidOpenTextDocumentParams as crate::lean::data::lsp::text_sync::DidOpenTextDocumentParamsApi>::mk(text_document), dependency_build_mode_q))]
     pub struct LeanDidOpenTextDocumentParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanFileProgressParams", rust = crate::lean::data::lsp::extra::LeanFileProgressParams, structure)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::VersionedTextDocumentIdentifier)]
+    #[lean(field = "processing", get = processing, ty = lean_obj::LArray<crate::lean::data::lsp::extra::LeanFileProgressProcessingInfo>)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanFileProgressParams as crate::lean::data::lsp::extra::LeanFileProgressParamsApi>::mk(text_document, processing))]
     pub struct LeanFileProgressParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanFileProgressProcessingInfo", rust = crate::lean::data::lsp::extra::LeanFileProgressProcessingInfo, structure)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::data::lsp::extra::LeanFileProgressKind)]
+    #[lean(mk = <crate::lean::data::lsp::extra::LeanFileProgressProcessingInfo as crate::lean::data::lsp::extra::LeanFileProgressProcessingInfoApi>::mk(range, kind))]
     pub struct LeanFileProgressProcessingInfo;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.LeanImport", rust = crate::lean::data::lsp::extra::LeanImport, structure)]

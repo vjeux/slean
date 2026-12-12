@@ -269,20 +269,31 @@ impl PolyApi for Poly {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::num(lean_obj::Int::from_i64(0)))]
     #[lean(name = "Int.Internal.Linear.Expr", rust = crate::init::data::int::linear::Expr, inductive)]
     #[lean(ctor = "num", variant = Num, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::num(v), fields(v: lean_obj::Int = "v"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.num", variant = Num, args(v))]
     #[lean(ctor = "var", variant = Var, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::var(i), fields(i: lean_obj::Nat = "i"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.var", variant = Var, args(i))]
     #[lean(ctor = "add", variant = Add, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::add(a, b), fields(a: crate::init::data::int::linear::Expr = "a", b: crate::init::data::int::linear::Expr = "b"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.add", variant = Add, args(a, b))]
     #[lean(ctor = "sub", variant = Sub, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::sub(a, b), fields(a: crate::init::data::int::linear::Expr = "a", b: crate::init::data::int::linear::Expr = "b"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.sub", variant = Sub, args(a, b))]
     #[lean(ctor = "neg", variant = Neg, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::neg(a), fields(a: crate::init::data::int::linear::Expr = "a"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.neg", variant = Neg, args(a))]
     #[lean(ctor = "mulL", variant = MulL, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::mul_l(k, a), fields(k: lean_obj::Int = "k", a: crate::init::data::int::linear::Expr = "a"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.mulL", variant = MulL, args(k, a))]
     #[lean(ctor = "mulR", variant = MulR, mk = <crate::init::data::int::linear::Expr as crate::init::data::int::linear::ExprApi>::mul_r(a, k), fields(a: crate::init::data::int::linear::Expr = "a", k: lean_obj::Int = "k"))]
+    #[lean(reprctor = "Int.Internal.Linear.Expr.mulR", variant = MulR, args(a, k))]
     pub struct Expr;
-    #[derive(lean_derive::BEq)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
     #[lean(name = "Int.Internal.Linear.Poly", rust = crate::init::data::int::linear::Poly, inductive)]
     #[lean(ctor = "num", variant = Num, mk = <crate::init::data::int::linear::Poly as crate::init::data::int::linear::PolyApi>::num(k), fields(k: lean_obj::Int = "k"))]
+    #[lean(reprctor = "Int.Internal.Linear.Poly.num", variant = Num, args(k))]
     #[lean(ctor = "add", variant = Add, mk = <crate::init::data::int::linear::Poly as crate::init::data::int::linear::PolyApi>::add(k, v, p), fields(k: lean_obj::Int = "k", v: lean_obj::Nat = "v", p: crate::init::data::int::linear::Poly = "p"))]
+    #[lean(reprctor = "Int.Internal.Linear.Poly.add", variant = Add, args(k, v, p))]
     pub struct Poly;
 }

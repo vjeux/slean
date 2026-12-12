@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 89feb3ca2f2fd41d
+//! ports.txt fingerprint: a04b80a421669ea4
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -4609,13 +4609,16 @@ lean_obj::export! {
         l_Lean_Elab_InlayHintLabel_name_elim___redArg(O, O) -> O; // Lean.Elab.InlayHintLabel.name.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_InlayHintLabel_parts_elim(O, O, O, O) -> O; // Lean.Elab.InlayHintLabel.parts.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_InlayHintLabel_parts_elim___redArg(O, O) -> O; // Lean.Elab.InlayHintLabel.parts.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_instBEqInlayHintTextEdit_beq(O, O) -> u8; // Lean.Elab.instBEqInlayHintTextEdit.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Elab_instBEqInlayHintTextEdit_beq___boxed(O, O) -> O; // Lean.Elab.instBEqInlayHintTextEdit.beq (boxed)
     ];
-    aliases [l_Lean_Elab_instBEqInlayHintTextEdit];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Elab.instBEqInlayHintTextEdit.beq" = crate::derived::lean_elab_inst_beq_inlay_hint_text_edit_beq {
+        fn l_Lean_Elab_instBEqInlayHintTextEdit_beq(x0: &lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit, x1: &lean_types::lean::elab::info_tree::inlay_hints::InlayHintTextEdit) -> bool;
+        boxed l_Lean_Elab_instBEqInlayHintTextEdit_beq___boxed;
+    }
+    global l_Lean_Elab_instBEqInlayHintTextEdit = crate::derived::lean_elab_inst_beq_inlay_hint_text_edit;
     port "Lean.Elab.InlayHint.toCustomInfo" = crate::info_tree::inlay_hints::to_custom_info {
         fn l_Lean_Elab_InlayHint_toCustomInfo(x0: lean_types::lean::elab::info_tree::inlay_hints::InlayHint) -> lean_types::lean::elab::info_tree::types::CustomInfo;
     }

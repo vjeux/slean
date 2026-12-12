@@ -57,6 +57,22 @@ pub fn lean_inst_inhabited_head_index()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::head_index::HeadIndex> as lean_types::init::prelude::InhabitedApi<lean_types::lean::head_index::HeadIndex>>::mk(<lean_types::lean::head_index::HeadIndex as Inhabited>::default_value())
 }
+/// `Lean.instReprHeadIndex.repr`.
+pub fn lean_inst_repr_head_index_repr(
+    x: lean_types::lean::head_index::HeadIndex,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprHeadIndex.repr`.
+    pap fn lean_inst_repr_head_index_closure() -> lean_obj::closure::Closure = "l_Lean_instReprHeadIndex_repr___boxed" / 2;
+}
+/// `Lean.instReprHeadIndex`: the closure over its one method.
+pub fn lean_inst_repr_head_index()
+-> lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::head_index::HeadIndex> as lean_types::init::data::repr::ReprApi<lean_types::lean::head_index::HeadIndex>>::mk(lean_obj::Value::into_obj(lean_inst_repr_head_index_closure()))
+}
 /// `Lean.instInhabitedNoConfusionInfo.default`.
 pub fn lean_inst_inhabited_no_confusion_info_default()
 -> lean_types::lean::aux_recursor::NoConfusionInfo {

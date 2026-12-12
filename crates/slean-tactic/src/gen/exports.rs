@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1220395855698cae
+//! ports.txt fingerprint: a07f3c9988cf8a07
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -3561,13 +3561,16 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_RCases_RCasesPatt_tuple_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.RCases.RCasesPatt.tuple.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Tactic_RCases_RCasesPatt_typed_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.RCases.RCasesPatt.typed.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_RCases_RCasesPatt_typed_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.RCases.RCasesPatt.typed.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr(O, O) -> O; // Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr def (Object, @& TObject) : TObject
-        l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr___boxed(O, O) -> O; // Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr (boxed)
     ];
-    aliases [l_Lean_Elab_Tactic_RCases_instReprRCasesPatt];
+    aliases [];
     globals [l_Lean_Elab_Tactic_RCases_linter_unusedRCasesPattern];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_initFn_00___x40_Lean_Elab_Tactic_RCases_1136698826____hygCtx___hyg_4_ -> l_Lean_Elab_Tactic_RCases_linter_unusedRCasesPattern, builtin l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases___regBuiltin___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases__1 "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases" Declare, builtin l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalObtain___regBuiltin___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalObtain__1 "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain" Declare, builtin l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRIntro___regBuiltin___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRIntro__1 "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro" Declare] meta [];
+    port "Lean.Elab.Tactic.RCases.instReprRCasesPatt.repr" = crate::derived::lean_elab_tactic_rcases_inst_repr_rcases_patt_repr {
+        fn l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr(x0: lean_types::lean::elab::tactic::r_cases::RCasesPatt, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Elab_Tactic_RCases_instReprRCasesPatt_repr___boxed;
+    }
+    global l_Lean_Elab_Tactic_RCases_instReprRCasesPatt = crate::derived::lean_elab_tactic_rcases_inst_repr_rcases_patt;
     port "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases" = crate::elab::tactic::rcases::exports::eval_rcases {
         fn l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_RCases_0__Lean_Elab_Tactic_RCases_evalRCases___boxed;
@@ -5157,14 +5160,20 @@ lean_obj::export! {
         l_Lean_Meta_FunInd_SeenCalls_push___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.SeenCalls.push (boxed)
         l_Lean_Meta_FunInd_SeenCalls_uniques(O) -> O; // Lean.Meta.FunInd.SeenCalls.uniques def (@& Object) : TObject
         l_Lean_Meta_FunInd_SeenCalls_uniques___boxed(O) -> O; // Lean.Meta.FunInd.SeenCalls.uniques (boxed)
-        l_Lean_Meta_FunInd_instBEqCall_beq(O, O) -> u8; // Lean.Meta.FunInd.instBEqCall.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_FunInd_instBEqCall_beq___boxed(O, O) -> O; // Lean.Meta.FunInd.instBEqCall.beq (boxed)
-        l_Lean_Meta_FunInd_instHashableCall_hash(O) -> u64; // Lean.Meta.FunInd.instHashableCall.hash def (@& Object) : UInt64
-        l_Lean_Meta_FunInd_instHashableCall_hash___boxed(O) -> O; // Lean.Meta.FunInd.instHashableCall.hash (boxed)
     ];
-    aliases [l_Lean_Meta_FunInd_instBEqCall, l_Lean_Meta_FunInd_instHashableCall];
+    aliases [];
     globals [l_Lean_Meta_FunInd_instEmptyCollectionSeenCalls];
     scalar_globals [];
+    port "Lean.Meta.FunInd.instBEqCall.beq" = crate::derived::lean_meta_fun_ind_inst_beq_call_beq {
+        fn l_Lean_Meta_FunInd_instBEqCall_beq(x0: &lean_types::lean::meta::tactic::fun_ind_collect::Call, x1: &lean_types::lean::meta::tactic::fun_ind_collect::Call) -> bool;
+        boxed l_Lean_Meta_FunInd_instBEqCall_beq___boxed;
+    }
+    global l_Lean_Meta_FunInd_instBEqCall = crate::derived::lean_meta_fun_ind_inst_beq_call;
+    port "Lean.Meta.FunInd.instHashableCall.hash" = crate::derived::lean_meta_fun_ind_inst_hashable_call_hash {
+        fn l_Lean_Meta_FunInd_instHashableCall_hash(x0: &lean_types::lean::meta::tactic::fun_ind_collect::Call) -> u64;
+        boxed l_Lean_Meta_FunInd_instHashableCall_hash___boxed;
+    }
+    global l_Lean_Meta_FunInd_instHashableCall = crate::derived::lean_meta_fun_ind_inst_hashable_call;
     port "Lean.Meta.FunInd.collect" = crate::meta::tactic::fun_ind_collect::exports::collect {
         fn l_Lean_Meta_FunInd_collect(x0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, x1: lean_types::lean::expr::MVarId, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_FunInd_collect___boxed;

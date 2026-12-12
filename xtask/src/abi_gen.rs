@@ -2407,7 +2407,13 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .iter()
             .find(|(c, _)| c == class)
             .map_or("", |(_, m)| *m);
-        let decl = format!("{ns}inst{class}{last}.{method}");
+        // The instance's own name when a `deriving instance` command named it after its namespace.
+        let inst = tdb
+            .derived_inst
+            .get(&(name.clone(), *class))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}inst{class}{last}"));
+        let decl = format!("{inst}.{method}");
         let module = tdb.module_of(&decl).unwrap_or_default();
         let owner = if hand_ported.contains(&decl) {
             Err(format!("{decl} (hand-ported)"))
@@ -2457,6 +2463,7 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
         entries.insert(c, Vec::new());
     }
     let mut skipped = Vec::new();
+    let mut extra_params: Vec<(String, usize)> = Vec::new();
     for (i, decl, owner) in &plan {
         let (name, path, class, borrow) = &rows[*i];
         let decl = decl.clone();
@@ -2497,7 +2504,24 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .copied()
             .and_then(|i| i.scalar())
             .is_some();
-        let b0 = borrow.first().copied().unwrap_or(false);
+        // Leading parameters before the instance's own (the type's value parameters: LCNF's
+        // `Param (pu : Purity)`): taken and unused, as the derived code ignores them.
+        let base = match *class {
+            "Hashable" | "ToJson" | "FromJson" => 1,
+            "Inhabited" => 0,
+            _ => 2,
+        };
+        let extra = if *class == "Inhabited" {
+            0
+        } else {
+            tdb.derived_fns
+                .get(&decl)
+                .map_or(0, |d| d.arity.saturating_sub(base))
+        };
+        if extra > 0 {
+            extra_params.push((f.clone(), extra));
+        }
+        let b0 = borrow.get(extra).copied().unwrap_or(false);
         // Lake's types reach the glue untyped (slean-lake's ports are written over `Obj`, IR's word):
         // the function takes what the glue passes (`u8` for an enumeration, `Obj` otherwise) and
         // reads it as the view (spec 002 FR17).
@@ -2591,7 +2615,7 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             }
         } else if *class == "Repr" {
             // `reprPrec x prec`: the precedence is a `Nat`.
-            let (pparam, parg) = if borrow.get(1).copied().unwrap_or(false) {
+            let (pparam, parg) = if borrow.get(extra + 1).copied().unwrap_or(false) {
                 ("&lean_obj::Nat", "prec")
             } else {
                 ("lean_obj::Nat", "&prec")
@@ -2669,6 +2693,17 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
                     .push(format!("{inst} = derived::{fi}"));
                 globals.insert(format!("{inst} = derived::{fi}"));
             }
+        }
+    }
+    for text in code.values_mut() {
+        for (f, extra) in &extra_params {
+            let gens: Vec<String> = (0..*extra).map(|i| format!("P{i}")).collect();
+            let params: String = (0..*extra).map(|i| format!("_p{i}: P{i}, ")).collect();
+            *text = text.replacen(
+                &format!("pub fn {f}("),
+                &format!("pub fn {f}<{}>({params}", gens.join(", ")),
+                1,
+            );
         }
     }
     for c in derived_crates.iter().map(|s| s.as_str()) {

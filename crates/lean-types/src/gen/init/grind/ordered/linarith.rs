@@ -283,7 +283,9 @@ impl PolyApi for Poly {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
+    )]
     #[lean(default = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::zero())]
     #[lean(name = "Lean.Grind.Linarith.Expr", rust = crate::init::grind::ordered::linarith::Expr, inductive)]
     #[lean(ctor = "zero", variant = Zero, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::zero(), fields())]
@@ -301,7 +303,7 @@ pub mod kinds {
     #[lean(ctor = "intMul", variant = IntMul, mk = <crate::init::grind::ordered::linarith::Expr as crate::init::grind::ordered::linarith::ExprApi>::int_mul(k, a), fields(k: lean_obj::Int = "k", a: crate::init::grind::ordered::linarith::Expr = "a"))]
     #[lean(reprctor = "Lean.Grind.Linarith.Expr.intMul", variant = IntMul, args(k, a))]
     pub struct Expr;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr)]
     #[lean(name = "Lean.Grind.Linarith.Poly", rust = crate::init::grind::ordered::linarith::Poly, inductive)]
     #[lean(ctor = "nil", variant = Nil, mk = <crate::init::grind::ordered::linarith::Poly as crate::init::grind::ordered::linarith::PolyApi>::nil(), fields())]
     #[lean(reprctor = "Lean.Grind.Linarith.Poly.nil", variant = Nil, args())]

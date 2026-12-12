@@ -224,5 +224,21 @@ impl RCasesPattApi for RCasesPatt {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Elab.Tactic.RCases.RCasesPatt", rust = crate::lean::elab::tactic::r_cases::RCasesPatt, inductive)]
+    #[lean(ctor = "paren", variant = Paren, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::paren(r#ref, a1), fields(r#ref: crate::init::prelude::Syntax = "ref", a1: crate::lean::elab::tactic::r_cases::RCasesPatt = _))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.paren", variant = Paren, args(r#ref, a1))]
+    #[lean(ctor = "one", variant = One, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::one(r#ref, a1), fields(r#ref: crate::init::prelude::Syntax = "ref", a1: crate::init::prelude::Name = _))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.one", variant = One, args(r#ref, a1))]
+    #[lean(ctor = "clear", variant = Clear, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::clear(r#ref), fields(r#ref: crate::init::prelude::Syntax = "ref"))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.clear", variant = Clear, args(r#ref))]
+    #[lean(ctor = "explicit", variant = Explicit, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::explicit(r#ref, a1), fields(r#ref: crate::init::prelude::Syntax = "ref", a1: crate::lean::elab::tactic::r_cases::RCasesPatt = _))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.explicit", variant = Explicit, args(r#ref, a1))]
+    #[lean(ctor = "typed", variant = Typed, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::typed(r#ref, a1, a2), fields(r#ref: crate::init::prelude::Syntax = "ref", a1: crate::lean::elab::tactic::r_cases::RCasesPatt = _, a2: crate::init::prelude::TSyntax = _))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.typed", variant = Typed, args(r#ref, a1, a2))]
+    #[lean(ctor = "tuple", variant = Tuple, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::tuple(r#ref, a1), fields(r#ref: crate::init::prelude::Syntax = "ref", a1: crate::List<crate::lean::elab::tactic::r_cases::RCasesPatt> = _))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.tuple", variant = Tuple, args(r#ref, a1))]
+    #[lean(ctor = "alts", variant = Alts, mk = <crate::lean::elab::tactic::r_cases::RCasesPatt as crate::lean::elab::tactic::r_cases::RCasesPattApi>::alts(r#ref, a1), fields(r#ref: crate::init::prelude::Syntax = "ref", a1: crate::List<crate::lean::elab::tactic::r_cases::RCasesPatt> = _))]
+    #[lean(reprctor = "Lean.Elab.Tactic.RCases.RCasesPatt.alts", variant = Alts, args(r#ref, a1))]
     pub struct RCasesPatt;
 }

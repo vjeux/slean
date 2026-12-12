@@ -16,6 +16,22 @@ pub fn lean_inst_inhabited_cases_alt_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::cases_info::CasesAltInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::cases_info::CasesAltInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::cases_info::CasesAltInfo>>::mk(<lean_types::lean::meta::cases_info::CasesAltInfo as Inhabited>::default_value())
 }
+/// `Lean.Meta.instBEqAbstractMVarsResult.beq`.
+pub fn lean_meta_inst_beq_abstract_mvars_result_beq(
+    a: &lean_types::lean::meta::basic::AbstractMVarsResult,
+    b: &lean_types::lean::meta::basic::AbstractMVarsResult,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instBEqAbstractMVarsResult.beq`.
+    pap fn lean_meta_inst_beq_abstract_mvars_result_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed" / 2;
+}
+/// `Lean.Meta.instBEqAbstractMVarsResult`: the closure over its one method.
+pub fn lean_meta_inst_beq_abstract_mvars_result()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::AbstractMVarsResult> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::AbstractMVarsResult>>::mk(lean_obj::Value::into_obj(lean_meta_inst_beq_abstract_mvars_result_closure()))
+}
 /// `Lean.Meta.instInhabitedAbstractMVarsResult.default`.
 pub fn lean_meta_inst_inhabited_abstract_mvars_result_default()
 -> lean_types::lean::meta::basic::AbstractMVarsResult {
@@ -159,6 +175,22 @@ pub fn lean_meta_inst_repr_congr_arg_kind() -> lean_types::init::data::repr::Rep
         lean_meta_inst_repr_congr_arg_kind_closure(),
     ))
 }
+/// `Lean.Meta.instBEqDefEqCacheKey.beq`.
+pub fn lean_meta_inst_beq_def_eq_cache_key_beq(
+    a: &lean_types::lean::meta::basic::DefEqCacheKey,
+    b: &lean_types::lean::meta::basic::DefEqCacheKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instBEqDefEqCacheKey.beq`.
+    pap fn lean_meta_inst_beq_def_eq_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqDefEqCacheKey_beq___boxed" / 2;
+}
+/// `Lean.Meta.instBEqDefEqCacheKey`: the closure over its one method.
+pub fn lean_meta_inst_beq_def_eq_cache_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::DefEqCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::DefEqCacheKey>>::mk(lean_obj::Value::into_obj(lean_meta_inst_beq_def_eq_cache_key_closure()))
+}
 /// `Lean.Meta.instInhabitedDefEqCacheKey.default`.
 pub fn lean_meta_inst_inhabited_def_eq_cache_key_default()
 -> lean_types::lean::meta::basic::DefEqCacheKey {
@@ -225,6 +257,22 @@ pub fn lean_meta_discr_tree_inst_inhabited_key()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(<lean_types::lean::meta::discr_tree::types::Key as Inhabited>::default_value())
 }
+/// `Lean.Meta.DiscrTree.instReprKey.repr`.
+pub fn lean_meta_discr_tree_inst_repr_key_repr(
+    x: lean_types::lean::meta::discr_tree::types::Key,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.DiscrTree.instReprKey.repr`.
+    pap fn lean_meta_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_DiscrTree_instReprKey_repr___boxed" / 2;
+}
+/// `Lean.Meta.DiscrTree.instReprKey`: the closure over its one method.
+pub fn lean_meta_discr_tree_inst_repr_key()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::discr_tree::types::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::discr_tree::types::Key>>::mk(lean_obj::Value::into_obj(lean_meta_discr_tree_inst_repr_key_closure()))
+}
 /// `Lean.Meta.instInhabitedEqnsExtState.default`.
 pub fn lean_meta_inst_inhabited_eqns_ext_state_default()
 -> lean_types::lean::meta::eqns::EqnsExtState {
@@ -274,6 +322,22 @@ pub fn lean_meta_inst_inhabited_have_telescope_info_default()
 pub fn lean_meta_inst_inhabited_have_telescope_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::have_telescope::HaveTelescopeInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::have_telescope::HaveTelescopeInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::have_telescope::HaveTelescopeInfo>>::mk(<lean_types::lean::meta::have_telescope::HaveTelescopeInfo as Inhabited>::default_value())
+}
+/// `Lean.Meta.instBEqInfoCacheKey.beq`.
+pub fn lean_meta_inst_beq_info_cache_key_beq(
+    a: &lean_types::lean::meta::basic::InfoCacheKey,
+    b: &lean_types::lean::meta::basic::InfoCacheKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instBEqInfoCacheKey.beq`.
+    pap fn lean_meta_inst_beq_info_cache_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqInfoCacheKey_beq___boxed" / 2;
+}
+/// `Lean.Meta.instBEqInfoCacheKey`: the closure over its one method.
+pub fn lean_meta_inst_beq_info_cache_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::basic::InfoCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::basic::InfoCacheKey>>::mk(lean_obj::Value::into_obj(lean_meta_inst_beq_info_cache_key_closure()))
 }
 /// `Lean.Meta.instInhabitedInfoCacheKey.default`.
 pub fn lean_meta_inst_inhabited_info_cache_key_default()
@@ -330,6 +394,22 @@ pub fn lean_meta_lazy_discr_tree_inst_inhabited_key_default()
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_key()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::Key> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(<lean_types::lean::meta::lazy_discr_tree::Key as Inhabited>::default_value())
+}
+/// `Lean.Meta.LazyDiscrTree.instReprKey.repr`.
+pub fn lean_meta_lazy_discr_tree_inst_repr_key_repr(
+    x: lean_types::lean::meta::lazy_discr_tree::Key,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.LazyDiscrTree.instReprKey.repr`.
+    pap fn lean_meta_lazy_discr_tree_inst_repr_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_LazyDiscrTree_instReprKey_repr___boxed" / 2;
+}
+/// `Lean.Meta.LazyDiscrTree.instReprKey`: the closure over its one method.
+pub fn lean_meta_lazy_discr_tree_inst_repr_key()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::lazy_discr_tree::Key> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::lazy_discr_tree::Key>>::mk(lean_obj::Value::into_obj(lean_meta_lazy_discr_tree_inst_repr_key_closure()))
 }
 /// `Lean.Meta.LazyDiscrTree.instInhabitedPartialMatch.default`.
 pub fn lean_meta_lazy_discr_tree_inst_inhabited_partial_match_default()
@@ -493,4 +573,35 @@ pub fn lean_inst_inhabited_transform_step_default()
 pub fn lean_inst_inhabited_transform_step()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::transform::TransformStep>>::mk(<lean_types::lean::meta::transform::TransformStep as Inhabited>::default_value())
+}
+/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey.beq`.
+pub fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_beq(
+    a: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey,
+    b: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey.beq`.
+    pap fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instBEqFunInfoEnvCacheKey_beq___boxed" / 2;
+}
+/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instBEqFunInfoEnvCacheKey`: the closure over its one method.
+pub fn _private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_meta_fun_info_0_lean_meta_inst_beq_fun_info_env_cache_key_closure()))
+}
+/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey.hash`.
+pub fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_hash(
+    x: &lean_types::lean::meta::fun_info::FunInfoEnvCacheKey,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey.hash`.
+    pap fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey_hash___boxed" / 1;
+}
+/// `_private.Lean.Meta.FunInfo.0.Lean.Meta.instHashableFunInfoEnvCacheKey`: the closure over its one method.
+pub fn _private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::fun_info::FunInfoEnvCacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_meta_fun_info_0_lean_meta_inst_hashable_fun_info_env_cache_key_closure()))
 }

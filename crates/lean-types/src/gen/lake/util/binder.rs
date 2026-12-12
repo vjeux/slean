@@ -192,7 +192,7 @@ impl BinderSyntaxViewApi for BinderSyntaxView {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lake::util::binder::BinderSyntaxView as crate::lake::util::binder::BinderSyntaxViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::lean::expr::BinderInfo as crate::derive::Inhabited>::default_value(), <crate::Option<crate::init::prelude::TSyntax> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lake.BinderSyntaxView", rust = crate::lake::util::binder::BinderSyntaxView, structure)]
     #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
@@ -200,5 +200,10 @@ pub mod kinds {
     #[lean(field = "type", get = r#type, ty = crate::init::prelude::TSyntax)]
     #[lean(field = "info", get = info, ty = crate::lean::expr::BinderInfo)]
     #[lean(field = "modifier?", get = modifier_q, ty = crate::Option<crate::init::prelude::TSyntax>)]
+    #[lean(reprfield = "ref", get = r#ref)]
+    #[lean(reprfield = "id", get = id)]
+    #[lean(reprfield = "type", get = r#type)]
+    #[lean(reprfield = "info", get = info)]
+    #[lean(reprfield = "modifier?", get = modifier_q)]
     pub struct BinderSyntaxView;
 }

@@ -5540,11 +5540,38 @@ pub mod kinds {
     pub struct MonadRef<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Name;
     pub struct ParserDescr;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.SourceInfo", rust = crate::init::prelude::SourceInfo, inductive)]
+    #[lean(ctor = "original", variant = Original, mk = <crate::init::prelude::SourceInfo as crate::init::prelude::SourceInfoApi>::original(leading, pos, trailing, end_pos), fields(leading: crate::init::prelude::SubstringRaw = "leading", pos: crate::init::prelude::PosRaw = "pos", trailing: crate::init::prelude::SubstringRaw = "trailing", end_pos: crate::init::prelude::PosRaw = "endPos"))]
+    #[lean(reprctor = "Lean.SourceInfo.original", variant = Original, args(leading, pos, trailing, end_pos))]
+    #[lean(ctor = "synthetic", variant = Synthetic, mk = <crate::init::prelude::SourceInfo as crate::init::prelude::SourceInfoApi>::synthetic(pos, end_pos, canonical), fields(pos: crate::init::prelude::PosRaw = "pos", end_pos: crate::init::prelude::PosRaw = "endPos", canonical: bool = "canonical"))]
+    #[lean(reprctor = "Lean.SourceInfo.synthetic", variant = Synthetic, args(pos, end_pos, canonical))]
+    #[lean(ctor = "none", variant = None, mk = <crate::init::prelude::SourceInfo as crate::init::prelude::SourceInfoApi>::none(), fields())]
+    #[lean(reprctor = "Lean.SourceInfo.none", variant = None, args())]
     pub struct SourceInfo;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Syntax", rust = crate::init::prelude::Syntax, inductive)]
+    #[lean(ctor = "missing", variant = Missing, mk = <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), fields())]
+    #[lean(reprctor = "Lean.Syntax.missing", variant = Missing, args())]
+    #[lean(ctor = "node", variant = Node, mk = <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::node(info, kind, args), fields(info: crate::init::prelude::SourceInfo = "info", kind: crate::init::prelude::Name = "kind", args: lean_obj::LArray<crate::init::prelude::Syntax> = "args"))]
+    #[lean(reprctor = "Lean.Syntax.node", variant = Node, args(info, kind, args))]
+    #[lean(ctor = "atom", variant = Atom, mk = <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::atom(info, val), fields(info: crate::init::prelude::SourceInfo = "info", val: lean_obj::LString = "val"))]
+    #[lean(reprctor = "Lean.Syntax.atom", variant = Atom, args(info, val))]
+    #[lean(ctor = "ident", variant = Ident, mk = <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::ident(info, raw_val, val, preresolved), fields(info: crate::init::prelude::SourceInfo = "info", raw_val: crate::init::prelude::SubstringRaw = "rawVal", val: crate::init::prelude::Name = "val", preresolved: crate::List<crate::init::prelude::Preresolved> = "preresolved"))]
+    #[lean(reprctor = "Lean.Syntax.ident", variant = Ident, args(info, raw_val, val, preresolved))]
     pub struct Syntax;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Syntax.Preresolved", rust = crate::init::prelude::Preresolved, inductive)]
+    #[lean(ctor = "namespace", variant = Namespace, mk = <crate::init::prelude::Preresolved as crate::init::prelude::PreresolvedApi>::namespace(ns), fields(ns: crate::init::prelude::Name = "ns"))]
+    #[lean(reprctor = "Lean.Syntax.Preresolved.namespace", variant = Namespace, args(ns))]
+    #[lean(ctor = "decl", variant = Decl, mk = <crate::init::prelude::Preresolved as crate::init::prelude::PreresolvedApi>::decl(n, fields), fields(n: crate::init::prelude::Name = "n", fields: crate::List<lean_obj::LString> = "fields"))]
+    #[lean(reprctor = "Lean.Syntax.Preresolved.decl", variant = Decl, args(n, fields))]
     pub struct Preresolved;
     pub struct SepArray;
     pub struct TSepArray;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.TSyntax", rust = crate::init::prelude::TSyntax, structure)]
+    #[lean(reprfield = "raw", get = raw)]
     pub struct TSyntax;
     pub struct MProd<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct Max<T0>(core::marker::PhantomData<fn() -> (T0,)>);
@@ -5585,6 +5612,9 @@ pub mod kinds {
     pub struct SeqRight<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ShiftLeft<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ShiftRight<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Hashable)]
+    #[lean(name = "String.Pos.Raw", rust = crate::init::prelude::PosRaw, structure)]
+    #[lean(raw = byte_idx)]
     pub struct PosRaw;
     pub struct Sub<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct SubstringRaw;

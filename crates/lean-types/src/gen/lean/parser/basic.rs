@@ -591,5 +591,11 @@ pub mod kinds {
     #[lean(field = "behavior", get = behavior, ty = crate::lean::parser::basic::LeadingIdentBehavior)]
     pub struct ParserCategory;
     pub struct PrattParsingTables;
+    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Parser.RecoveryContext", rust = crate::lean::parser::basic::RecoveryContext, structure)]
+    #[lean(raw = initial_pos)]
+    #[lean(raw = initial_size)]
+    #[lean(reprfield = "initialPos", get = initial_pos)]
+    #[lean(reprfield = "initialSize", get = initial_size)]
     pub struct RecoveryContext;
 }

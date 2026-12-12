@@ -329,6 +329,17 @@ pub mod kinds {
     #[lean(field = "title", get = title, ty = lean_obj::LString)]
     #[lean(mk = <crate::lean::data::lsp::window::MessageActionItem as crate::lean::data::lsp::window::MessageActionItemApi>::mk(title))]
     pub struct MessageActionItem;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ShowMessageParams", rust = crate::lean::data::lsp::window::ShowMessageParams, structure)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::data::lsp::window::MessageType)]
+    #[lean(field = "message", get = message, ty = lean_obj::LString)]
+    #[lean(mk = <crate::lean::data::lsp::window::ShowMessageParams as crate::lean::data::lsp::window::ShowMessageParamsApi>::mk(r#type, message))]
     pub struct ShowMessageParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ShowMessageRequestParams", rust = crate::lean::data::lsp::window::ShowMessageRequestParams, structure)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::data::lsp::window::MessageType)]
+    #[lean(field = "message", get = message, ty = lean_obj::LString)]
+    #[lean(field = "actions?", get = actions_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::window::MessageActionItem>>)]
+    #[lean(mk = <crate::lean::data::lsp::window::ShowMessageRequestParams as crate::lean::data::lsp::window::ShowMessageRequestParamsApi>::mk(r#type, message, actions_q))]
     pub struct ShowMessageRequestParams;
 }

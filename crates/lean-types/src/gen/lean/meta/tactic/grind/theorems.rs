@@ -451,13 +451,17 @@ impl lean_obj::HashEq for kinds::Origin {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::meta::tactic::grind::theorems::Origin as crate::lean::meta::tactic::grind::theorems::OriginApi>::decl(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
     #[lean(name = "Lean.Meta.Grind.Origin", rust = crate::lean::meta::tactic::grind::theorems::Origin, inductive)]
     #[lean(ctor = "decl", variant = Decl, mk = <crate::lean::meta::tactic::grind::theorems::Origin as crate::lean::meta::tactic::grind::theorems::OriginApi>::decl(decl_name), fields(decl_name: crate::init::prelude::Name = "declName"))]
+    #[lean(reprctor = "Lean.Meta.Grind.Origin.decl", variant = Decl, args(decl_name))]
     #[lean(ctor = "fvar", variant = Fvar, mk = <crate::lean::meta::tactic::grind::theorems::Origin as crate::lean::meta::tactic::grind::theorems::OriginApi>::fvar(fvar_id), fields(fvar_id: crate::lean::expr::FVarId = "fvarId"))]
+    #[lean(reprctor = "Lean.Meta.Grind.Origin.fvar", variant = Fvar, args(fvar_id))]
     #[lean(ctor = "stx", variant = Stx, mk = <crate::lean::meta::tactic::grind::theorems::Origin as crate::lean::meta::tactic::grind::theorems::OriginApi>::stx(id, r#ref), fields(id: crate::init::prelude::Name = "id", r#ref: crate::init::prelude::Syntax = "ref"))]
+    #[lean(reprctor = "Lean.Meta.Grind.Origin.stx", variant = Stx, args(id, r#ref))]
     #[lean(ctor = "local", variant = Local, mk = <crate::lean::meta::tactic::grind::theorems::Origin as crate::lean::meta::tactic::grind::theorems::OriginApi>::local(id), fields(id: crate::init::prelude::Name = "id"))]
+    #[lean(reprctor = "Lean.Meta.Grind.Origin.local", variant = Local, args(id))]
     pub struct Origin;
     pub struct TheoremLike<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Theorems<T0>(core::marker::PhantomData<fn() -> (T0,)>);

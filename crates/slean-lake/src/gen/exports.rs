@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 82f8cd27b25f3301
+//! ports.txt fingerprint: fc7dbfbf07b60925
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -11661,15 +11661,18 @@ lean_obj::export! {
         l_Lake_binder_formatter___boxed(O, O, O, O, O) -> O; // Lake.binder.formatter (boxed)
         l_Lake_binder_parenthesizer(O, O, O, O) -> O; // Lake.binder.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lake_binder_parenthesizer___boxed(O, O, O, O, O) -> O; // Lake.binder.parenthesizer (boxed)
-        l_Lake_instReprBinderSyntaxView_repr(O, O) -> O; // Lake.instReprBinderSyntaxView.repr def (Object, @& TObject) : TObject
-        l_Lake_instReprBinderSyntaxView_repr___boxed(O, O) -> O; // Lake.instReprBinderSyntaxView.repr (boxed)
-        l_Lake_instReprBinderSyntaxView_repr___redArg(O) -> O; // Lake.instReprBinderSyntaxView.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lake_instReprBinderSyntaxView];
+    aliases [];
     globals [l_Lake_binder];
     scalar_globals [];
     global l_Lake_instInhabitedBinderSyntaxView = crate::derived::lake_inst_inhabited_binder_syntax_view;
     global l_Lake_instInhabitedBinderSyntaxView_default = crate::derived::lake_inst_inhabited_binder_syntax_view_default;
+    port "Lake.instReprBinderSyntaxView.repr" = crate::derived::lake_inst_repr_binder_syntax_view_repr {
+        fn l_Lake_instReprBinderSyntaxView_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprBinderSyntaxView_repr___boxed;
+        red_arg l_Lake_instReprBinderSyntaxView_repr___redArg(x0);
+    }
+    global l_Lake_instReprBinderSyntaxView = crate::derived::lake_inst_repr_binder_syntax_view;
     port "Lake.mkHoleFrom" = crate::util::binder::mk_hole_from {
         fn l_Lake_mkHoleFrom(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::TSyntax;
         boxed l_Lake_mkHoleFrom___boxed;

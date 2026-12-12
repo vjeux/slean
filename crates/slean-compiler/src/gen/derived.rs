@@ -280,6 +280,14 @@ pub fn lean_compiler_lcnf_inst_inhabited_norm_fvar_result() -> lean_types::init:
         ),
     )
 }
+/// `Lean.Compiler.LCNF.instBEqParam.beq`.
+pub fn lean_compiler_lcnf_inst_beq_param_beq<P0>(
+    _p0: P0,
+    a: &lean_types::lean::compiler::lcnf::basic::Param,
+    b: &lean_types::lean::compiler::lcnf::basic::Param,
+) -> bool {
+    BEq::beq(a, b)
+}
 /// `Lean.Compiler.LCNF.instInhabitedPassManager.default`.
 pub fn lean_compiler_lcnf_inst_inhabited_pass_manager_default()
 -> lean_types::lean::compiler::lcnf::pass_manager::PassManager {
@@ -328,6 +336,14 @@ pub fn lean_compiler_lcnf_inst_hashable_purity() -> lean_types::init::prelude::H
     >>::mk(lean_obj::Value::into_obj(
         lean_compiler_lcnf_inst_hashable_purity_closure(),
     ))
+}
+/// `Lean.Compiler.LCNF.instBEqSignature.beq`.
+pub fn lean_compiler_lcnf_inst_beq_signature_beq<P0>(
+    _p0: P0,
+    a: &lean_types::lean::compiler::lcnf::basic::Signature,
+    b: &lean_types::lean::compiler::lcnf::basic::Signature,
+) -> bool {
+    BEq::beq(a, b)
 }
 /// `Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default`.
 pub fn lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default()
@@ -457,4 +473,35 @@ pub fn lean_compiler_lcnf_unreachable_branches_inst_inhabited_value()
     >>::mk(
         <lean_types::lean::compiler::lcnf::elim_dead_branches::Value as Inhabited>::default_value(),
     )
+}
+/// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey.beq`.
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_beq(
+    a: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
+    b: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey.beq`.
+    pap fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instBEqCacheKey_beq___boxed" / 2;
+}
+/// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instBEqCacheKey`: the closure over its one method.
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::BEqApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_beq_cache_key_closure()))
+}
+/// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey.hash`.
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_hash(
+    x: &lean_types::lean::compiler::lcnf::to_lcnf::CacheKey,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey.hash`.
+    pap fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToLCNF_0__Lean_Compiler_LCNF_ToLCNF_instHashableCacheKey_hash___boxed" / 1;
+}
+/// `_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey`: the closure over its one method.
+pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::to_lcnf::CacheKey>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key_closure()))
 }

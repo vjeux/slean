@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bb7a9b612aac9b55
+//! ports.txt fingerprint: a4b638e9651fe712
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -928,15 +928,21 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_DefEqAttrib] meta [];
     forward [
-        l_Lean_Meta_instBEqAuxLemmaKey_beq(O, O) -> u8; // Lean.Meta.instBEqAuxLemmaKey.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed(O, O) -> O; // Lean.Meta.instBEqAuxLemmaKey.beq (boxed)
-        l_Lean_Meta_instHashableAuxLemmaKey_hash(O) -> u64; // Lean.Meta.instHashableAuxLemmaKey.hash def (@& Object) : UInt64
-        l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed(O) -> O; // Lean.Meta.instHashableAuxLemmaKey.hash (boxed)
     ];
-    aliases [l_Lean_Meta_instBEqAuxLemmaKey, l_Lean_Meta_instHashableAuxLemmaKey];
+    aliases [];
     globals [l_Lean_Meta_auxLemmasExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_instInhabitedAuxLemmas_default "Lean.Meta.instInhabitedAuxLemmas.default", constant l_Lean_Meta_instInhabitedAuxLemmas "Lean.Meta.instInhabitedAuxLemmas", init l___private_Lean_Meta_Tactic_AuxLemma_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_AuxLemma_830486828____hygCtx___hyg_2_ -> l_Lean_Meta_auxLemmasExt] meta [];
+    port "Lean.Meta.instBEqAuxLemmaKey.beq" = crate::derived::lean_meta_inst_beq_aux_lemma_key_beq {
+        fn l_Lean_Meta_instBEqAuxLemmaKey_beq(x0: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey, x1: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> bool;
+        boxed l_Lean_Meta_instBEqAuxLemmaKey_beq___boxed;
+    }
+    global l_Lean_Meta_instBEqAuxLemmaKey = crate::derived::lean_meta_inst_beq_aux_lemma_key;
+    port "Lean.Meta.instHashableAuxLemmaKey.hash" = crate::derived::lean_meta_inst_hashable_aux_lemma_key_hash {
+        fn l_Lean_Meta_instHashableAuxLemmaKey_hash(x0: &lean_types::lean::meta::tactic::aux_lemma::AuxLemmaKey) -> u64;
+        boxed l_Lean_Meta_instHashableAuxLemmaKey_hash___boxed;
+    }
+    global l_Lean_Meta_instHashableAuxLemmaKey = crate::derived::lean_meta_inst_hashable_aux_lemma_key;
     global l_Lean_Meta_instInhabitedAuxLemmas = crate::derived::lean_meta_inst_inhabited_aux_lemmas;
     global l_Lean_Meta_instInhabitedAuxLemmas_default = crate::derived::lean_meta_inst_inhabited_aux_lemmas_default;
     port "Lean.Meta.mkAuxLemma" = crate::meta::tactic::aux_lemma::exports::mk_aux_lemma {
@@ -1729,11 +1735,8 @@ lean_obj::export! {
     forward [
         l_Lean_Meta_Ext_instHashableExtTheorem_hash(O) -> u64; // Lean.Meta.Ext.instHashableExtTheorem.hash def (@& Object) : UInt64
         l_Lean_Meta_Ext_instHashableExtTheorem_hash___boxed(O) -> O; // Lean.Meta.Ext.instHashableExtTheorem.hash (boxed)
-        l_Lean_Meta_Ext_instReprExtTheorem_repr(O, O) -> O; // Lean.Meta.Ext.instReprExtTheorem.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed(O, O) -> O; // Lean.Meta.Ext.instReprExtTheorem.repr (boxed)
-        l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(O) -> O; // Lean.Meta.Ext.instReprExtTheorem.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Meta_Ext_instHashableExtTheorem, l_Lean_Meta_Ext_instReprExtTheorem];
+    aliases [l_Lean_Meta_Ext_instHashableExtTheorem];
     globals [l_Lean_Meta_Ext_extExtension];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Ext_instInhabitedExtTheorems_default "Lean.Meta.Ext.instInhabitedExtTheorems.default", constant l_Lean_Meta_Ext_instInhabitedExtTheorems "Lean.Meta.Ext.instInhabitedExtTheorems", init l___private_Lean_Meta_Tactic_Ext_0__Lean_Meta_Ext_initFn_00___x40_Lean_Meta_Tactic_Ext_3056382534____hygCtx___hyg_2_ -> l_Lean_Meta_Ext_extExtension] meta [];
@@ -1744,6 +1747,12 @@ lean_obj::export! {
     global l_Lean_Meta_Ext_instBEqExtTheorem = crate::derived::lean_meta_ext_inst_beq_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorem = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorem_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorem_default;
+    port "Lean.Meta.Ext.instReprExtTheorem.repr" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr {
+        fn l_Lean_Meta_Ext_instReprExtTheorem_repr(x0: lean_types::lean::meta::tactic::ext::ExtTheorem, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Ext_instReprExtTheorem_repr___boxed;
+        red_arg l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(x0);
+    }
+    global l_Lean_Meta_Ext_instReprExtTheorem = crate::derived::lean_meta_ext_inst_repr_ext_theorem;
     global l_Lean_Meta_Ext_instInhabitedExtTheorems = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems;
     global l_Lean_Meta_Ext_instInhabitedExtTheorems_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems_default;
     port "Lean.Meta.Ext.getExtTheorems" = crate::meta::tactic::ext::exports::get_ext_theorems {

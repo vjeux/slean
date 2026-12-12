@@ -143,5 +143,10 @@ impl FunInfoEnvCacheKeyApi for FunInfoEnvCacheKey {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::BEq, lean_derive::Hashable)]
+    #[lean(name = "_private.Lean.Meta.FunInfo.0.Lean.Meta.FunInfoEnvCacheKey", rust = crate::lean::meta::fun_info::FunInfoEnvCacheKey, structure)]
+    #[lean(raw = c)]
+    #[lean(raw = ls)]
+    #[lean(raw = max_args_q)]
     pub struct FunInfoEnvCacheKey;
 }

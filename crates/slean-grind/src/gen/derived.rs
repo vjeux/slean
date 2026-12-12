@@ -6,6 +6,94 @@
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash`.
+pub fn lean_meta_grind_arith_cutsat_inst_hashable_expr_lean_hash(
+    x: &lean_types::init::data::int::linear::Expr,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash`.
+    pap fn lean_meta_grind_arith_cutsat_inst_hashable_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean`: the closure over its one method.
+pub fn lean_meta_grind_arith_cutsat_inst_hashable_expr_lean()
+-> lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Expr> {
+    <lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::data::int::linear::Expr>>::mk(lean_obj::Value::into_obj(lean_meta_grind_arith_cutsat_inst_hashable_expr_lean_closure()))
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean.hash`.
+pub fn lean_meta_grind_arith_cutsat_inst_hashable_poly_lean_hash(
+    x: &lean_types::init::data::int::linear::Poly,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean.hash`.
+    pap fn lean_meta_grind_arith_cutsat_inst_hashable_poly_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean`: the closure over its one method.
+pub fn lean_meta_grind_arith_cutsat_inst_hashable_poly_lean()
+-> lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Poly> {
+    <lean_types::init::prelude::Hashable<lean_types::init::data::int::linear::Poly> as lean_types::init::prelude::HashableApi<lean_types::init::data::int::linear::Poly>>::mk(lean_obj::Value::into_obj(lean_meta_grind_arith_cutsat_inst_hashable_poly_lean_closure()))
+}
+/// `Lean.Meta.Grind.AC.instHashableExpr_lean.hash`.
+pub fn lean_meta_grind_ac_inst_hashable_expr_lean_hash(
+    x: &lean_types::init::grind::ac::Expr,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.AC.instHashableExpr_lean.hash`.
+    pap fn lean_meta_grind_ac_inst_hashable_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.AC.instHashableExpr_lean`: the closure over its one method.
+pub fn lean_meta_grind_ac_inst_hashable_expr_lean()
+-> lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Expr> {
+    <lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ac::Expr>>::mk(lean_obj::Value::into_obj(lean_meta_grind_ac_inst_hashable_expr_lean_closure()))
+}
+/// `Lean.Meta.Grind.AC.instHashableSeq_lean.hash`.
+pub fn lean_meta_grind_ac_inst_hashable_seq_lean_hash(x: &lean_types::init::grind::ac::Seq) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.AC.instHashableSeq_lean.hash`.
+    pap fn lean_meta_grind_ac_inst_hashable_seq_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.AC.instHashableSeq_lean`: the closure over its one method.
+pub fn lean_meta_grind_ac_inst_hashable_seq_lean()
+-> lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Seq> {
+    <lean_types::init::prelude::Hashable<lean_types::init::grind::ac::Seq> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ac::Seq>>::mk(lean_obj::Value::into_obj(lean_meta_grind_ac_inst_hashable_seq_lean_closure()))
+}
+/// `Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash`.
+pub fn lean_meta_grind_arith_linear_inst_hashable_expr_lean_hash(
+    x: &lean_types::init::grind::ordered::linarith::Expr,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash`.
+    pap fn lean_meta_grind_arith_linear_inst_hashable_expr_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean`: the closure over its one method.
+pub fn lean_meta_grind_arith_linear_inst_hashable_expr_lean()
+-> lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Expr> {
+    <lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Expr> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ordered::linarith::Expr>>::mk(lean_obj::Value::into_obj(lean_meta_grind_arith_linear_inst_hashable_expr_lean_closure()))
+}
+/// `Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash`.
+pub fn lean_meta_grind_arith_linear_inst_hashable_poly_lean_hash(
+    x: &lean_types::init::grind::ordered::linarith::Poly,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash`.
+    pap fn lean_meta_grind_arith_linear_inst_hashable_poly_lean_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean`: the closure over its one method.
+pub fn lean_meta_grind_arith_linear_inst_hashable_poly_lean()
+-> lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Poly> {
+    <lean_types::init::prelude::Hashable<lean_types::init::grind::ordered::linarith::Poly> as lean_types::init::prelude::HashableApi<lean_types::init::grind::ordered::linarith::Poly>>::mk(lean_obj::Value::into_obj(lean_meta_grind_arith_linear_inst_hashable_poly_lean_closure()))
+}
 /// `Lean.Meta.Grind.AC.instInhabitedState.default`.
 pub fn lean_meta_grind_ac_inst_inhabited_state_default()
 -> lean_types::lean::meta::tactic::grind::ac::types::State {
@@ -212,6 +300,37 @@ pub fn lean_meta_grind_inst_inhabited_builtin_propagators() -> lean_types::init:
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::propagator_attr::BuiltinPropagators> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::propagator_attr::BuiltinPropagators>>::mk(<lean_types::lean::meta::tactic::grind::propagator_attr::BuiltinPropagators as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.instBEqCanonArgKey.beq`.
+pub fn lean_meta_grind_inst_beq_canon_arg_key_beq(
+    a: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
+    b: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqCanonArgKey.beq`.
+    pap fn lean_meta_grind_inst_beq_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqCanonArgKey`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_canon_arg_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_beq_canon_arg_key_closure()))
+}
+/// `Lean.Meta.Grind.instHashableCanonArgKey.hash`.
+pub fn lean_meta_grind_inst_hashable_canon_arg_key_hash(
+    x: &lean_types::lean::meta::tactic::grind::types::CanonArgKey,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instHashableCanonArgKey.hash`.
+    pap fn lean_meta_grind_inst_hashable_canon_arg_key_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed" / 1;
+}
+/// `Lean.Meta.Grind.instHashableCanonArgKey`: the closure over its one method.
+pub fn lean_meta_grind_inst_hashable_canon_arg_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::types::CanonArgKey> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::types::CanonArgKey>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_hashable_canon_arg_key_closure()))
+}
 /// `Lean.Meta.Grind.instInhabitedCaseTrace.default`.
 pub fn lean_meta_grind_inst_inhabited_case_trace_default()
 -> lean_types::lean::meta::tactic::grind::types::CaseTrace {
@@ -305,6 +424,22 @@ pub fn lean_meta_grind_clean_inst_inhabited_state_default()
 pub fn lean_meta_grind_clean_inst_inhabited_state()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::CleanState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::CleanState>>::mk(<lean_types::lean::meta::tactic::grind::types::CleanState as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instBEqCnstrRHS.beq`.
+pub fn lean_meta_grind_inst_beq_cnstr_rhs_beq(
+    a: &lean_types::lean::meta::tactic::grind::extension::CnstrRHS,
+    b: &lean_types::lean::meta::tactic::grind::extension::CnstrRHS,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqCnstrRHS.beq`.
+    pap fn lean_meta_grind_inst_beq_cnstr_rhs_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqCnstrRHS_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqCnstrRHS`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_cnstr_rhs()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_beq_cnstr_rhs_closure()))
 }
 /// `Lean.Meta.Grind.instInhabitedCnstrRHS.default`.
 pub fn lean_meta_grind_inst_inhabited_cnstr_rhs_default()
@@ -453,6 +588,29 @@ pub fn lean_meta_grind_inst_inhabited_ematch_theorem() -> lean_types::init::prel
     lean_types::lean::meta::tactic::grind::extension::EMatchTheorem,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem>>::mk(<lean_types::lean::meta::tactic::grind::extension::EMatchTheorem as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq`.
+pub fn lean_meta_grind_inst_beq_ematch_theorem_constraint_beq(
+    a: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+    b: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq`.
+    pap fn lean_meta_grind_inst_beq_ematch_theorem_constraint_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instBEqEMatchTheoremConstraint`: the closure over its one method.
+pub fn lean_meta_grind_inst_beq_ematch_theorem_constraint() -> lean_types::init::prelude::BEq<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_beq_ematch_theorem_constraint_closure(),
+    ))
 }
 /// `Lean.Meta.Grind.instInhabitedEMatchTheoremConstraint.default`.
 pub fn lean_meta_grind_inst_inhabited_ematch_theorem_constraint_default()
@@ -823,6 +981,22 @@ pub fn lean_meta_grind_inst_inhabited_origin()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(<lean_types::lean::meta::tactic::grind::theorems::Origin as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.instReprOrigin.repr`.
+pub fn lean_meta_grind_inst_repr_origin_repr(
+    x: lean_types::lean::meta::tactic::grind::theorems::Origin,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprOrigin.repr`.
+    pap fn lean_meta_grind_inst_repr_origin_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprOrigin_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprOrigin`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_origin()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::theorems::Origin> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::theorems::Origin>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_origin_closure()))
+}
 /// `Lean.Meta.Grind.instInhabitedParentSet.default`.
 pub fn lean_meta_grind_inst_inhabited_parent_set_default()
 -> lean_types::lean::meta::tactic::grind::types::ParentSet {
@@ -1031,4 +1205,35 @@ pub fn _private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_a
     >,
 > {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::meta::tactic::grind::arith::cutsat::eq_cnstr::SupportedTermKind>>>::mk(lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_arith_cutsat_eq_cnstr_0_lean_meta_grind_arith_cutsat_inst_repr_supported_term_kind_closure()))
+}
+/// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey.beq`.
+pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_beq(
+    a: &lean_types::lean::meta::tactic::grind::mbtc::Key,
+    b: &lean_types::lean::meta::tactic::grind::mbtc::Key,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey.beq`.
+    pap fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instBEqKey_beq___boxed" / 2;
+}
+/// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey`: the closure over its one method.
+pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::mbtc::Key> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::grind::mbtc::Key> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::grind::mbtc::Key>>::mk(lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_closure()))
+}
+/// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey.hash`.
+pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_hash(
+    x: &lean_types::lean::meta::tactic::grind::mbtc::Key,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey.hash`.
+    pap fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_closure() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instHashableKey_hash___boxed" / 1;
+}
+/// `_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey`: the closure over its one method.
+pub fn _private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key()
+-> lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::mbtc::Key> {
+    <lean_types::init::prelude::Hashable<lean_types::lean::meta::tactic::grind::mbtc::Key> as lean_types::init::prelude::HashableApi<lean_types::lean::meta::tactic::grind::mbtc::Key>>::mk(lean_obj::Value::into_obj(_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_closure()))
 }

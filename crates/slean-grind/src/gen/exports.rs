@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 845c2a3572947629
+//! ports.txt fingerprint: 52bce77e9ab0febc
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -784,15 +784,21 @@ lean_obj::export! {
         l_Lean_Meta_Grind_AC_EqCnstrProof_superpose_elim___redArg(O, O) -> O; // Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim(O, O, O, O) -> O; // Lean.Meta.Grind.AC.EqCnstrProof.swap.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim___redArg(O, O) -> O; // Lean.Meta.Grind.AC.EqCnstrProof.swap.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash(O) -> u64; // Lean.Meta.Grind.AC.instHashableExpr_lean.hash def (@& Object) : UInt64
-        l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash___boxed(O) -> O; // Lean.Meta.Grind.AC.instHashableExpr_lean.hash (boxed)
-        l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash(O) -> u64; // Lean.Meta.Grind.AC.instHashableSeq_lean.hash def (@& Object) : UInt64
-        l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash___boxed(O) -> O; // Lean.Meta.Grind.AC.instHashableSeq_lean.hash (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_AC_instHashableExpr__lean, l_Lean_Meta_Grind_AC_instHashableSeq__lean];
+    aliases [];
     globals [l_Lean_Meta_Grind_AC_acExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Grind_AC_instInhabitedEqCnstrProof "Lean.Meta.Grind.AC.instInhabitedEqCnstrProof", constant l_Lean_Meta_Grind_AC_instInhabitedEqCnstr "Lean.Meta.Grind.AC.instInhabitedEqCnstr", constant l_Lean_Meta_Grind_AC_instInhabitedStruct_default "Lean.Meta.Grind.AC.instInhabitedStruct.default", constant l_Lean_Meta_Grind_AC_instInhabitedStruct "Lean.Meta.Grind.AC.instInhabitedStruct", constant l_Lean_Meta_Grind_AC_instInhabitedState_default "Lean.Meta.Grind.AC.instInhabitedState.default", constant l_Lean_Meta_Grind_AC_instInhabitedState "Lean.Meta.Grind.AC.instInhabitedState", init l___private_Lean_Meta_Tactic_Grind_AC_Types_0__Lean_Meta_Grind_AC_initFn_00___x40_Lean_Meta_Tactic_Grind_AC_Types_2212383860____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_AC_acExt] meta [];
+    port "Lean.Meta.Grind.AC.instHashableExpr_lean.hash" = crate::derived::lean_meta_grind_ac_inst_hashable_expr_lean_hash {
+        fn l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash(x0: &lean_types::init::grind::ac::Expr) -> u64;
+        boxed l_Lean_Meta_Grind_AC_instHashableExpr__lean_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_AC_instHashableExpr__lean = crate::derived::lean_meta_grind_ac_inst_hashable_expr_lean;
+    port "Lean.Meta.Grind.AC.instHashableSeq_lean.hash" = crate::derived::lean_meta_grind_ac_inst_hashable_seq_lean_hash {
+        fn l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash(x0: &lean_types::init::grind::ac::Seq) -> u64;
+        boxed l_Lean_Meta_Grind_AC_instHashableSeq__lean_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_AC_instHashableSeq__lean = crate::derived::lean_meta_grind_ac_inst_hashable_seq_lean;
     global l_Lean_Meta_Grind_AC_instInhabitedState = crate::derived::lean_meta_grind_ac_inst_inhabited_state;
     global l_Lean_Meta_Grind_AC_instInhabitedState_default = crate::derived::lean_meta_grind_ac_inst_inhabited_state_default;
     global l_Lean_Meta_Grind_AC_instInhabitedStruct = crate::derived::lean_meta_grind_ac_inst_inhabited_struct;
@@ -2915,12 +2921,15 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types, runtime_initialize_Init_Data_Int_OfNat, runtime_initialize_Lean_Meta_Tactic_Grind_Diseq, runtime_initialize_Lean_Meta_Tactic_Grind_ProofUtil, runtime_initialize_Lean_Meta_Tactic_Simp_Arith_Int_Simp, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_CommRing, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Nat, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Init_Data_Nat_Order, runtime_initialize_Init_Data_Order_Lemmas] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean_hash(O) -> u64; // Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash def (@& Object) : UInt64
-        l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean_hash___boxed(O) -> O; // Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean];
+    aliases [];
     globals [l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls_default, l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_instInhabitedEpochDecls];
     scalar_globals [];
+    port "Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash" = crate::derived::lean_meta_grind_arith_cutsat_inst_hashable_expr_lean_hash {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean_hash(x0: &lean_types::init::data::int::linear::Expr) -> u64;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_Cutsat_instHashableExpr__lean = crate::derived::lean_meta_grind_arith_cutsat_inst_hashable_expr_lean;
     port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof.0.Lean.Meta.Grind.Arith.Cutsat.EqCnstr.toExprProofImpl" = crate::arith::cutsat::proof::eq_to_expr_proof {
         fn lean_cutsat_eq_cnstr_to_proof(x0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstr, x1: slot owned, x2: slot owned restored, x3: slot owned restored, x4: slot owned, x5: slot owned, x6: slot owned restored, x7: slot owned, x8: slot owned restored, x9: slot owned, x10: slot owned cell, x11: slot owned, x12: slot owned cell, x13: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CutsatProofM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof_0__Lean_Meta_Grind_Arith_Cutsat_EqCnstr_toExprProofImpl___boxed;
@@ -3450,13 +3459,16 @@ lean_obj::export! {
         l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_eq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.eq.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.le.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.le.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash(O) -> u64; // Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean.hash def (@& Object) : UInt64
-        l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash___boxed(O) -> O; // Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean.hash (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean];
+    aliases [];
     globals [l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr "Lean.Meta.Grind.Arith.Cutsat.instInhabitedLeCnstr", constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr "Lean.Meta.Grind.Arith.Cutsat.instInhabitedDvdCnstr", constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred "Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplitPred", constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplit "Lean.Meta.Grind.Arith.Cutsat.instInhabitedCooperSplit", constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default "Lean.Meta.Grind.Arith.Cutsat.instInhabitedState.default", constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState "Lean.Meta.Grind.Arith.Cutsat.instInhabitedState", init l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt] meta [];
+    port "Lean.Meta.Grind.Arith.Cutsat.instHashablePoly_lean.hash" = crate::derived::lean_meta_grind_arith_cutsat_inst_hashable_poly_lean_hash {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash(x0: &lean_types::init::data::int::linear::Poly) -> u64;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean = crate::derived::lean_meta_grind_arith_cutsat_inst_hashable_poly_lean;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_state;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_state_default;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr = crate::arith::cutsat::types::inst_inhabited_le_cnstr;
@@ -5021,15 +5033,21 @@ lean_obj::export! {
         l_Lean_Meta_Grind_Arith_Linear_UnsatProof_diseq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.diseq.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_Arith_Linear_UnsatProof_lt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.lt.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_Arith_Linear_UnsatProof_lt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.lt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash(O) -> u64; // Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash def (@& TObject) : UInt64
-        l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash___boxed(O) -> O; // Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash(O) -> u64; // Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash def (@& TObject) : UInt64
-        l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash___boxed(O) -> O; // Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean, l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean];
+    aliases [];
     globals [l_Lean_Meta_Grind_Arith_Linear_linearExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Grind_Arith_Linear_instInhabitedDiseqCnstr "Lean.Meta.Grind.Arith.Linear.instInhabitedDiseqCnstr", constant l_Lean_Meta_Grind_Arith_Linear_instInhabitedEqCnstr "Lean.Meta.Grind.Arith.Linear.instInhabitedEqCnstr", constant l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct_default "Lean.Meta.Grind.Arith.Linear.instInhabitedStruct.default", constant l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct "Lean.Meta.Grind.Arith.Linear.instInhabitedStruct", constant l_Lean_Meta_Grind_Arith_Linear_instInhabitedState_default "Lean.Meta.Grind.Arith.Linear.instInhabitedState.default", constant l_Lean_Meta_Grind_Arith_Linear_instInhabitedState "Lean.Meta.Grind.Arith.Linear.instInhabitedState", init l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Types_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_Types_874591972____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_Arith_Linear_linearExt] meta [];
+    port "Lean.Meta.Grind.Arith.Linear.instHashableExpr_lean.hash" = crate::derived::lean_meta_grind_arith_linear_inst_hashable_expr_lean_hash {
+        fn l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash(x0: &lean_types::init::grind::ordered::linarith::Expr) -> u64;
+        boxed l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_Linear_instHashableExpr__lean = crate::derived::lean_meta_grind_arith_linear_inst_hashable_expr_lean;
+    port "Lean.Meta.Grind.Arith.Linear.instHashablePoly_lean.hash" = crate::derived::lean_meta_grind_arith_linear_inst_hashable_poly_lean_hash {
+        fn l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash(x0: &lean_types::init::grind::ordered::linarith::Poly) -> u64;
+        boxed l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_Arith_Linear_instHashablePoly__lean = crate::derived::lean_meta_grind_arith_linear_inst_hashable_poly_lean;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedState = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_state;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedState_default = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_state_default;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_struct;
@@ -7193,25 +7211,31 @@ lean_obj::export! {
         l_Lean_Meta_Grind_Entry_funCC_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.funCC.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_Entry_inj_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_Entry_inj_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_instBEqCnstrRHS_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqCnstrRHS.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Grind_instBEqCnstrRHS_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqCnstrRHS.beq (boxed)
-        l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq (boxed)
         l_Lean_Meta_Grind_instReprCnstrRHS_repr(O, O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr def (Object, @& TObject) : TObject
         l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr (boxed)
         l_Lean_Meta_Grind_instReprCnstrRHS_repr___redArg(O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr._redArg def (Object) : TObject
         l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr(O, O) -> O; // Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr def (Object, @& TObject) : TObject
         l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_instBEqCnstrRHS, l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint, l_Lean_Meta_Grind_instReprCnstrRHS, l_Lean_Meta_Grind_instReprEMatchTheoremConstraint];
+    aliases [l_Lean_Meta_Grind_instReprCnstrRHS, l_Lean_Meta_Grind_instReprEMatchTheoremConstraint];
     globals [l_Lean_Meta_Grind_mkExtension___auto__1];
     scalar_globals [];
     global l_Lean_Meta_Grind_instInhabitedCasesTypes = crate::derived::lean_meta_grind_inst_inhabited_cases_types;
     global l_Lean_Meta_Grind_instInhabitedCasesTypes_default = crate::derived::lean_meta_grind_inst_inhabited_cases_types_default;
+    port "Lean.Meta.Grind.instBEqCnstrRHS.beq" = crate::derived::lean_meta_grind_inst_beq_cnstr_rhs_beq {
+        fn l_Lean_Meta_Grind_instBEqCnstrRHS_beq(x0: &lean_types::lean::meta::tactic::grind::extension::CnstrRHS, x1: &lean_types::lean::meta::tactic::grind::extension::CnstrRHS) -> bool;
+        boxed l_Lean_Meta_Grind_instBEqCnstrRHS_beq___boxed;
+    }
+    global l_Lean_Meta_Grind_instBEqCnstrRHS = crate::derived::lean_meta_grind_inst_beq_cnstr_rhs;
     global l_Lean_Meta_Grind_instInhabitedCnstrRHS = crate::derived::lean_meta_grind_inst_inhabited_cnstr_rhs;
     global l_Lean_Meta_Grind_instInhabitedCnstrRHS_default = crate::derived::lean_meta_grind_inst_inhabited_cnstr_rhs_default;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem_default;
+    port "Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq" = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_constraint_beq {
+        fn l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint) -> bool;
+        boxed l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq___boxed;
+    }
+    global l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_constraint;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem_constraint;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint_default = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem_constraint_default;
     port "Lean.Meta.Grind.instBEqEMatchTheoremKind.beq" = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_kind_beq {
@@ -7984,6 +8008,16 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_mainMark "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.mainMark", constant l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_otherMark "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.otherMark"] meta [];
+    port "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instBEqKey.beq" = crate::derived::_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key_beq {
+        fn l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instBEqKey_beq(x0: &lean_types::lean::meta::tactic::grind::mbtc::Key, x1: &lean_types::lean::meta::tactic::grind::mbtc::Key) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instBEqKey_beq___boxed;
+    }
+    global l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instBEqKey = crate::derived::_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_beq_key;
+    port "_private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey.hash" = crate::derived::_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key_hash {
+        fn l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instHashableKey_hash(x0: &lean_types::lean::meta::tactic::grind::mbtc::Key) -> u64;
+        boxed l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instHashableKey_hash___boxed;
+    }
+    global l___private_Lean_Meta_Tactic_Grind_MBTC_0__Lean_Meta_Grind_instHashableKey = crate::derived::_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key;
     port "Lean.Meta.Grind.mbtc" = crate::mbtc::mbtc {
         fn l_Lean_Meta_Grind_mbtc(x0: lean_types::lean::meta::tactic::grind::mbtc::Context, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio bool via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_mbtc___boxed;
@@ -9968,15 +10002,18 @@ lean_obj::export! {
         l_Lean_Meta_Grind_instInhabitedTheorems_default(O) -> O; // Lean.Meta.Grind.instInhabitedTheorems.default def (Erased) : Object
         l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg() -> O; // Lean.Meta.Grind.instInhabitedTheorems.default._redArg def (Void) : Object
         l_Lean_Meta_Grind_instInhabitedTheorems_default___redArg___boxed(O) -> O; // Lean.Meta.Grind.instInhabitedTheorems.default._redArg (boxed)
-        l_Lean_Meta_Grind_instReprOrigin_repr(O, O) -> O; // Lean.Meta.Grind.instReprOrigin.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Grind_instReprOrigin_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprOrigin.repr (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_instReprOrigin];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     global l_Lean_Meta_Grind_instInhabitedOrigin = crate::derived::lean_meta_grind_inst_inhabited_origin;
     global l_Lean_Meta_Grind_instInhabitedOrigin_default = crate::derived::lean_meta_grind_inst_inhabited_origin_default;
+    port "Lean.Meta.Grind.instReprOrigin.repr" = crate::derived::lean_meta_grind_inst_repr_origin_repr {
+        fn l_Lean_Meta_Grind_instReprOrigin_repr(x0: lean_types::lean::meta::tactic::grind::theorems::Origin, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Grind_instReprOrigin_repr___boxed;
+    }
+    global l_Lean_Meta_Grind_instReprOrigin = crate::derived::lean_meta_grind_inst_repr_origin;
     port "Lean.Meta.Grind.Origin.key" = crate::theorems::key {
         fn l_Lean_Meta_Grind_Origin_key(x0: &lean_types::lean::meta::tactic::grind::theorems::Origin) -> lean_types::init::prelude::Name;
         boxed l_Lean_Meta_Grind_Origin_key___boxed;
@@ -10162,13 +10199,9 @@ lean_obj::export! {
         l_Lean_Meta_Grind_ToProcessElement_solverDiseq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.ToProcessElement.solverDiseq.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_ToProcessElement_solverEq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.ToProcessElement.solverEq.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_ToProcessElement_solverEq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.ToProcessElement.solverEq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_instBEqCanonArgKey_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqCanonArgKey.beq def (@& Object, @& Object) : UInt8
-        l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqCanonArgKey.beq (boxed)
         l_Lean_Meta_Grind_instBEqCongrKey(O) -> O; // Lean.Meta.Grind.instBEqCongrKey def (Object) : Object
         l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq(O, O) -> u8; // Lean.Meta.Grind.instBEqEMatchDiagNode.beq def (@& Object, @& Object) : UInt8
         l_Lean_Meta_Grind_instBEqEMatchDiagNode_beq___boxed(O, O) -> O; // Lean.Meta.Grind.instBEqEMatchDiagNode.beq (boxed)
-        l_Lean_Meta_Grind_instHashableCanonArgKey_hash(O) -> u64; // Lean.Meta.Grind.instHashableCanonArgKey.hash def (@& Object) : UInt64
-        l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed(O) -> O; // Lean.Meta.Grind.instHashableCanonArgKey.hash (boxed)
         l_Lean_Meta_Grind_instHashableCongrKey(O) -> O; // Lean.Meta.Grind.instHashableCongrKey def (Object) : Object
         l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash(O) -> u64; // Lean.Meta.Grind.instHashableEMatchDiagNode.hash def (@& Object) : UInt64
         l_Lean_Meta_Grind_instHashableEMatchDiagNode_hash___boxed(O) -> O; // Lean.Meta.Grind.instHashableEMatchDiagNode.hash (boxed)
@@ -10201,11 +10234,21 @@ lean_obj::export! {
         l_Lean_Meta_Grind_preprocess___boxed = lean_grind_preprocess(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.preprocess (boxed, over its extern symbol)
         l_Lean_Meta_Grind_processToDo___boxed = lean_grind_process_to_do(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.processToDo (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_Grind_instBEqCanonArgKey, l_Lean_Meta_Grind_instBEqEMatchDiagNode, l_Lean_Meta_Grind_instHashableCanonArgKey, l_Lean_Meta_Grind_instHashableEMatchDiagNode, l_Lean_Meta_Grind_instReprSolverTerms];
+    aliases [l_Lean_Meta_Grind_instBEqEMatchDiagNode, l_Lean_Meta_Grind_instHashableEMatchDiagNode, l_Lean_Meta_Grind_instReprSolverTerms];
     globals [l_Lean_Meta_Grind_backward_grind_normalizer, l_Lean_Meta_Grind_grind_debug, l_Lean_Meta_Grind_grind_debug_proofs, l_Lean_Meta_Grind_grind_ematch_diagnostics, l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold, l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold, l_Lean_Meta_Grind_grind_unusedLemmaThreshold, l_Lean_Meta_Grind_grind_warning, l_Lean_Meta_Grind_instInhabitedMethods, l_Lean_Meta_Grind_instInhabitedMethods_default, l_Lean_Meta_Grind_instInhabitedSolverExtensionState, l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_solverExtensionsRef];
     scalar_globals [];
     global l_Lean_Meta_Grind_instInhabitedActionResult = crate::derived::lean_meta_grind_inst_inhabited_action_result;
     global l_Lean_Meta_Grind_instInhabitedActionResult_default = crate::derived::lean_meta_grind_inst_inhabited_action_result_default;
+    port "Lean.Meta.Grind.instBEqCanonArgKey.beq" = crate::derived::lean_meta_grind_inst_beq_canon_arg_key_beq {
+        fn l_Lean_Meta_Grind_instBEqCanonArgKey_beq(x0: &lean_types::lean::meta::tactic::grind::types::CanonArgKey, x1: &lean_types::lean::meta::tactic::grind::types::CanonArgKey) -> bool;
+        boxed l_Lean_Meta_Grind_instBEqCanonArgKey_beq___boxed;
+    }
+    global l_Lean_Meta_Grind_instBEqCanonArgKey = crate::derived::lean_meta_grind_inst_beq_canon_arg_key;
+    port "Lean.Meta.Grind.instHashableCanonArgKey.hash" = crate::derived::lean_meta_grind_inst_hashable_canon_arg_key_hash {
+        fn l_Lean_Meta_Grind_instHashableCanonArgKey_hash(x0: &lean_types::lean::meta::tactic::grind::types::CanonArgKey) -> u64;
+        boxed l_Lean_Meta_Grind_instHashableCanonArgKey_hash___boxed;
+    }
+    global l_Lean_Meta_Grind_instHashableCanonArgKey = crate::derived::lean_meta_grind_inst_hashable_canon_arg_key;
     global l_Lean_Meta_Grind_instInhabitedCaseTrace = crate::derived::lean_meta_grind_inst_inhabited_case_trace;
     global l_Lean_Meta_Grind_instInhabitedCaseTrace_default = crate::derived::lean_meta_grind_inst_inhabited_case_trace_default;
     global l_Lean_Meta_Grind_Clean_instInhabitedState = crate::derived::lean_meta_grind_clean_inst_inhabited_state;

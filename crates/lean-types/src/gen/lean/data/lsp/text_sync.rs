@@ -747,6 +747,11 @@ pub mod kinds {
     #[lean(field = "text?", get = text_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(mk = <crate::lean::data::lsp::text_sync::DidSaveTextDocumentParams as crate::lean::data::lsp::text_sync::DidSaveTextDocumentParamsApi>::mk(text_document, text_q))]
     pub struct DidSaveTextDocumentParams;
+    #[derive(lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentChangeRegistrationOptions", rust = crate::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions, structure)]
+    #[lean(field = "documentSelector?", get = document_selector_q, ty = crate::Option<lean_obj::LArray<crate::lean::data::lsp::basic::DocumentFilter>>)]
+    #[lean(field = "syncKind", get = sync_kind, ty = crate::lean::data::lsp::text_sync::TextDocumentSyncKind)]
+    #[lean(mk = <crate::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions as crate::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptionsApi>::mk(document_selector_q, sync_kind))]
     pub struct TextDocumentChangeRegistrationOptions;
     pub struct TextDocumentContentChangeEvent;
     pub struct TextDocumentSyncOptions;

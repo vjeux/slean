@@ -693,6 +693,7 @@ impl DSimpConfigApi for DSimpConfig {
     Eq,
     Hash,
     lean_derive::BEq,
+    lean_derive::Repr,
     lean_derive::Inhabited,
     lean_derive::LeanConfig,
 )]
@@ -2172,6 +2173,7 @@ impl NormCastConfigApi for NormCastConfig {
     Eq,
     Hash,
     lean_derive::BEq,
+    lean_derive::Repr,
     lean_derive::Inhabited,
     lean_derive::LeanConfig,
 )]
@@ -2459,7 +2461,9 @@ pub mod kinds {
     #[lean(dflt_arg = true)]
     #[lean(dflt_arg = false)]
     pub struct ReduceConfig;
-    #[derive(lean_derive::BEq, lean_derive::Inhabited, lean_derive::LeanConfig)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited, lean_derive::LeanConfig,
+    )]
     #[lean(default = <crate::init::meta_types::DSimpConfig as crate::init::meta_types::DSimpConfigApi>::mk(true, true, true, crate::init::meta_types::EtaStructMode::All, true, true, false, false, true, false, false, true, true, true, false, false))]
     #[lean(name = "Lean.Meta.DSimp.Config", rust = crate::init::meta_types::DSimpConfig, structure)]
     #[lean(field = "zeta", get = zeta, ty = bool)]
@@ -2549,6 +2553,22 @@ pub mod kinds {
     #[lean(raw = zeta_have)]
     #[lean(raw = locals)]
     #[lean(raw = instances)]
+    #[lean(reprfield = "zeta", get = zeta)]
+    #[lean(reprfield = "beta", get = beta)]
+    #[lean(reprfield = "eta", get = eta)]
+    #[lean(reprfield = "etaStruct", get = eta_struct)]
+    #[lean(reprfield = "iota", get = iota)]
+    #[lean(reprfield = "proj", get = proj)]
+    #[lean(reprfield = "decide", get = decide)]
+    #[lean(reprfield = "autoUnfold", get = auto_unfold)]
+    #[lean(reprfield = "failIfUnchanged", get = fail_if_unchanged)]
+    #[lean(reprfield = "unfoldPartialApp", get = unfold_partial_app)]
+    #[lean(reprfield = "zetaDelta", get = zeta_delta)]
+    #[lean(reprfield = "index", get = index)]
+    #[lean(reprfield = "zetaUnused", get = zeta_unused)]
+    #[lean(reprfield = "zetaHave", get = zeta_have)]
+    #[lean(reprfield = "locals", get = locals)]
+    #[lean(reprfield = "instances", get = instances)]
     pub struct DSimpConfig;
     #[derive(lean_derive::LeanConfig)]
     #[lean(name = "Lean.Meta.ExtractLetsConfig", rust = crate::init::meta_types::ExtractLetsConfig, structure)]
@@ -2619,7 +2639,9 @@ pub mod kinds {
     #[lean(ctor = "pos", variant = Pos, mk = <crate::init::meta_types::Occurrences as crate::init::meta_types::OccurrencesApi>::pos(idxs), fields(idxs: crate::List<lean_obj::Nat> = "idxs"))]
     #[lean(ctor = "neg", variant = Neg, mk = <crate::init::meta_types::Occurrences as crate::init::meta_types::OccurrencesApi>::neg(idxs), fields(idxs: crate::List<lean_obj::Nat> = "idxs"))]
     pub struct Occurrences;
-    #[derive(lean_derive::BEq, lean_derive::Inhabited, lean_derive::LeanConfig)]
+    #[derive(
+        lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited, lean_derive::LeanConfig,
+    )]
     #[lean(default = <crate::init::meta_types::SimpConfig as crate::init::meta_types::SimpConfigApi>::mk(lean_obj::Nat::from_u64(100000), lean_obj::Nat::from_u64(2), false, true, false, true, true, true, crate::init::meta_types::EtaStructMode::All, true, true, false, false, false, true, true, false, false, false, true, true, true, true, true, true, true, true, true, false, <crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none(), false, false))]
     #[lean(name = "Lean.Meta.Simp.Config", rust = crate::init::meta_types::SimpConfig, structure)]
     #[lean(field = "maxSteps", get = max_steps, ty = lean_obj::Nat)]
@@ -2792,6 +2814,38 @@ pub mod kinds {
     #[lean(raw = max_suggestions)]
     #[lean(raw = locals)]
     #[lean(raw = instances)]
+    #[lean(reprfield = "maxSteps", get = max_steps)]
+    #[lean(reprfield = "maxDischargeDepth", get = max_discharge_depth)]
+    #[lean(reprfield = "contextual", get = contextual)]
+    #[lean(reprfield = "memoize", get = memoize)]
+    #[lean(reprfield = "singlePass", get = single_pass)]
+    #[lean(reprfield = "zeta", get = zeta)]
+    #[lean(reprfield = "beta", get = beta)]
+    #[lean(reprfield = "eta", get = eta)]
+    #[lean(reprfield = "etaStruct", get = eta_struct)]
+    #[lean(reprfield = "iota", get = iota)]
+    #[lean(reprfield = "proj", get = proj)]
+    #[lean(reprfield = "decide", get = decide)]
+    #[lean(reprfield = "arith", get = arith)]
+    #[lean(reprfield = "autoUnfold", get = auto_unfold)]
+    #[lean(reprfield = "dsimp", get = dsimp)]
+    #[lean(reprfield = "failIfUnchanged", get = fail_if_unchanged)]
+    #[lean(reprfield = "ground", get = ground)]
+    #[lean(reprfield = "unfoldPartialApp", get = unfold_partial_app)]
+    #[lean(reprfield = "zetaDelta", get = zeta_delta)]
+    #[lean(reprfield = "index", get = index)]
+    #[lean(reprfield = "implicitDefEqProofs", get = implicit_def_eq_proofs)]
+    #[lean(reprfield = "zetaUnused", get = zeta_unused)]
+    #[lean(reprfield = "catchRuntime", get = catch_runtime)]
+    #[lean(reprfield = "zetaHave", get = zeta_have)]
+    #[lean(reprfield = "letToHave", get = let_to_have)]
+    #[lean(reprfield = "congrConsts", get = congr_consts)]
+    #[lean(reprfield = "bitVecOfNat", get = bit_vec_of_nat)]
+    #[lean(reprfield = "warnExponents", get = warn_exponents)]
+    #[lean(reprfield = "suggestions", get = suggestions)]
+    #[lean(reprfield = "maxSuggestions", get = max_suggestions)]
+    #[lean(reprfield = "locals", get = locals)]
+    #[lean(reprfield = "instances", get = instances)]
     pub struct SimpConfig;
     #[derive(lean_derive::LeanConfig)]
     #[lean(name = "Lean.Meta.Simp.ConfigCtx", rust = crate::init::meta_types::ConfigCtx, trivial)]

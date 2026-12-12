@@ -36,6 +36,22 @@ pub fn lean_elab_tactic_do_proof_mode_inst_inhabited_mgoal() -> lean_types::init
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal>>::mk(<lean_types::lean::elab::tactic::r#do::proof_mode::m_goal::MGoal as Inhabited>::default_value())
 }
+/// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq`.
+pub fn lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_beq(
+    a: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof,
+    b: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof.beq`.
+    pap fn lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecProof_beq___boxed" / 2;
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecProof`: the closure over its one method.
+pub fn lean_elab_tactic_do_spec_attr_inst_beq_spec_proof()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof> {
+    <lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof> as lean_types::init::prelude::BEqApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof>>::mk(lean_obj::Value::into_obj(lean_elab_tactic_do_spec_attr_inst_beq_spec_proof_closure()))
+}
 /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecProof.default`.
 pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof_default()
 -> lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof {
@@ -47,6 +63,29 @@ pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_proof()
     lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof>>::mk(<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecProof as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem.beq`.
+pub fn lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem_beq(
+    a: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
+    b: &lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem.beq`.
+    pap fn lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_Do_SpecAttr_instBEqSpecTheorem_beq___boxed" / 2;
+}
+/// `Lean.Elab.Tactic.Do.SpecAttr.instBEqSpecTheorem`: the closure over its one method.
+pub fn lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem()
+-> lean_types::init::prelude::BEq<lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem>
+{
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::elab::tactic::r#do::attr::DoSpecAttrSpecTheorem,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_tactic_do_spec_attr_inst_beq_spec_theorem_closure(),
+    ))
 }
 /// `Lean.Elab.Tactic.Do.SpecAttr.instInhabitedSpecTheorem.default`.
 pub fn lean_elab_tactic_do_spec_attr_inst_inhabited_spec_theorem_default()
@@ -157,6 +196,29 @@ pub fn lean_elab_tactic_vcgen_inst_inhabited_scope_default()
 pub fn lean_elab_tactic_vcgen_inst_inhabited_scope()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::vc_gen::context::Scope> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::tactic::vc_gen::context::Scope> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::tactic::vc_gen::context::Scope>>::mk(<lean_types::lean::elab::tactic::vc_gen::context::Scope as Inhabited>::default_value())
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq`.
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof_beq(
+    a: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+    b: &lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof.beq`.
+    pap fn lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecProof_beq___boxed" / 2;
+}
+/// `Lean.Elab.Tactic.VCGen.SpecAttr.instBEqSpecProof`: the closure over its one method.
+pub fn lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof() -> lean_types::init::prelude::BEq<
+    lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::elab::tactic::r#do::attr::VCGenSpecAttrSpecProof,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_tactic_vcgen_spec_attr_inst_beq_spec_proof_closure(),
+    ))
 }
 /// `Lean.Elab.Tactic.VCGen.SpecAttr.instInhabitedSpecProof.default`.
 pub fn lean_elab_tactic_vcgen_spec_attr_inst_inhabited_spec_proof_default()

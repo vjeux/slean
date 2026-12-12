@@ -459,6 +459,52 @@ pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::Hyp as Inhabited>::default_value())
 }
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_beq(
+    a: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+    b: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource.beq`.
+    pap fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqHypSource_beq___boxed" / 2;
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqHypSource`: the closure over its one method.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source() -> lean_types::init::prelude::BEq<
+    lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+> {
+    <lean_types::init::prelude::BEq<
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+    > as lean_types::init::prelude::BEqApi<
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_tactic_bvdecide_normalize_inst_beq_hyp_source_closure(),
+    ))
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_hash(
+    x: &lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+) -> u64 {
+    Hashable::hash(x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource.hash`.
+    pap fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instHashableHypSource_hash___boxed" / 1;
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instHashableHypSource`: the closure over its one method.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source()
+-> lean_types::init::prelude::Hashable<
+    lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+> {
+    <lean_types::init::prelude::Hashable<
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+    > as lean_types::init::prelude::HashableApi<
+        lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_tactic_bvdecide_normalize_inst_hashable_hyp_source_closure(),
+    ))
+}
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedHypSource.default`.
 pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source_default()
 -> lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource {
@@ -470,6 +516,22 @@ pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_hyp_source()
     lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource>>::mk(<lean_types::lean::meta::tactic::bv_decide::normalize::basic::HypSource as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq`.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_op_beq(
+    a: &lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op,
+    b: &lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp.beq`.
+    pap fn lean_meta_tactic_bvdecide_normalize_inst_beq_op_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Tactic_BVDecide_Normalize_instBEqOp_beq___boxed" / 2;
+}
+/// `Lean.Meta.Tactic.BVDecide.Normalize.instBEqOp`: the closure over its one method.
+pub fn lean_meta_tactic_bvdecide_normalize_inst_beq_op()
+-> lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> {
+    <lean_types::init::prelude::BEq<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op> as lean_types::init::prelude::BEqApi<lean_types::lean::meta::tactic::bv_decide::normalize::ac::Op>>::mk(lean_obj::Value::into_obj(lean_meta_tactic_bvdecide_normalize_inst_beq_op_closure()))
 }
 /// `Lean.Meta.Tactic.BVDecide.Normalize.instInhabitedTarget.default`.
 pub fn lean_meta_tactic_bvdecide_normalize_inst_inhabited_target_default()

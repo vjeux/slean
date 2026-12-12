@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe69bff46db75f39
+//! ports.txt fingerprint: 02ad31ab4b87aa29
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -129,15 +129,21 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Lean_Util_SortExprs, runtime_initialize_Lean_Meta_IntInstTesters, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_KExprMap, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_LitValues] meta [];
     forward [
-        l_Int_Internal_Linear_instReprExpr__lean_repr(O, O) -> O; // Int.Internal.Linear.instReprExpr_lean.repr def (Object, @& TObject) : TObject
-        l_Int_Internal_Linear_instReprExpr__lean_repr___boxed(O, O) -> O; // Int.Internal.Linear.instReprExpr_lean.repr (boxed)
-        l_Int_Internal_Linear_instReprPoly__lean_repr(O, O) -> O; // Int.Internal.Linear.instReprPoly_lean.repr def (Object, @& TObject) : TObject
-        l_Int_Internal_Linear_instReprPoly__lean_repr___boxed(O, O) -> O; // Int.Internal.Linear.instReprPoly_lean.repr (boxed)
     ];
-    aliases [l_Int_Internal_Linear_instReprExpr__lean, l_Int_Internal_Linear_instReprPoly__lean];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Simp_Arith_Int_instToExprPoly "Lean.Meta.Simp.Arith.Int.instToExprPoly", constant l_Lean_Meta_Simp_Arith_Int_instToExprExpr "Lean.Meta.Simp.Arith.Int.instToExprExpr"] meta [];
+    port "Int.Internal.Linear.instReprExpr_lean.repr" = crate::derived::int_internal_linear_inst_repr_expr_lean_repr {
+        fn l_Int_Internal_Linear_instReprExpr__lean_repr(x0: lean_types::init::data::int::linear::Expr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Int_Internal_Linear_instReprExpr__lean_repr___boxed;
+    }
+    global l_Int_Internal_Linear_instReprExpr__lean = crate::derived::int_internal_linear_inst_repr_expr_lean;
+    port "Int.Internal.Linear.instReprPoly_lean.repr" = crate::derived::int_internal_linear_inst_repr_poly_lean_repr {
+        fn l_Int_Internal_Linear_instReprPoly__lean_repr(x0: lean_types::init::data::int::linear::Poly, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Int_Internal_Linear_instReprPoly__lean_repr___boxed;
+    }
+    global l_Int_Internal_Linear_instReprPoly__lean = crate::derived::int_internal_linear_inst_repr_poly_lean;
     port "Lean.Meta.Simp.Arith.Int.toLinearExpr" = crate::arith::exports::int_to_linear_expr {
         fn l_Lean_Meta_Simp_Arith_Int_toLinearExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::init::data::int::linear::Expr, lean_obj::LArray<lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Simp_Arith_Int_toLinearExpr___boxed;
@@ -309,23 +315,32 @@ lean_obj::export! {
         l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearCnstr_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearCnstr? (boxed)
         l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearExpr(O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearExpr def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Meta_Simp_Arith_Nat_ToLinear_toLinearExpr___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Simp.Arith.Nat.ToLinear.toLinearExpr (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr(O, O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed(O, O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___redArg(O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg def (Object) : TObject
-        l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr(O, O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed(O, O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr(O, O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed(O, O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr (boxed)
-        l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___redArg(O) -> O; // Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr._redArg def (Object) : TObject
         l_Nat_Internal_Linear_ExprCnstr_applyPerm(O, O) -> O; // Nat.Internal.Linear.ExprCnstr.applyPerm def (@& Object, Object) : Object
         l_Nat_Internal_Linear_ExprCnstr_applyPerm___boxed(O, O) -> O; // Nat.Internal.Linear.ExprCnstr.applyPerm (boxed)
         l_Nat_Internal_Linear_Expr_applyPerm(O, O) -> O; // Nat.Internal.Linear.Expr.applyPerm def (@& Object, Object) : Object
         l_Nat_Internal_Linear_Expr_applyPerm___boxed(O, O) -> O; // Nat.Internal.Linear.Expr.applyPerm (boxed)
     ];
-    aliases [l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean, l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean, l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_Simp_Arith_Nat_instToExprLinearExpr "Lean.Meta.Simp.Arith.Nat.instToExprLinearExpr", constant l_Lean_Meta_Simp_Arith_Nat_instToExprLinearCnstr "Lean.Meta.Simp.Arith.Nat.instToExprLinearCnstr"] meta [];
+    port "Lean.Meta.Simp.Arith.Nat.instReprExpr_lean.repr" = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_lean_repr {
+        fn l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr(x0: lean_types::init::data::nat::internal::linear::Expr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr___boxed;
+    }
+    global l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_lean;
+    port "Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr" = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_repr {
+        fn l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr(x0: lean_types::init::data::nat::internal::linear::ExprCnstr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___boxed;
+        red_arg l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean_repr___redArg(x0);
+    }
+    global l_Lean_Meta_Simp_Arith_Nat_instReprExprCnstr__lean = crate::derived::lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean;
+    port "Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr" = crate::derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr {
+        fn l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr(x0: lean_types::init::data::nat::internal::linear::PolyCnstr, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___boxed;
+        red_arg l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr___redArg(x0);
+    }
+    global l_Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean = crate::derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean;
     port "Lean.Meta.Simp.Arith.Nat.toLinearExpr" = crate::arith::exports::nat_to_linear_expr {
         fn l_Lean_Meta_Simp_Arith_Nat_toLinearExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Prod<lean_types::init::data::nat::internal::linear::Expr, lean_obj::LArray<lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Simp_Arith_Nat_toLinearExpr___boxed;
@@ -3205,14 +3220,17 @@ lean_obj::export! {
         l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(O, O, O) -> O; // Lean.Meta.SimpTheorems.registerDeclToUnfoldThms def (Object, TObject, Object) : Object
         l_Lean_Meta_instDecidableLtOrigin(O, O) -> u8; // Lean.Meta.instDecidableLtOrigin def (@& Object, @& Object) : UInt8
         l_Lean_Meta_instDecidableLtOrigin___boxed(O, O) -> O; // Lean.Meta.instDecidableLtOrigin (boxed)
-        l_Lean_Meta_instReprOrigin_repr(O, O) -> O; // Lean.Meta.instReprOrigin.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_instReprOrigin_repr___boxed(O, O) -> O; // Lean.Meta.instReprOrigin.repr (boxed)
     ];
-    aliases [l_Lean_Meta_instReprOrigin];
+    aliases [];
     globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simpGlobalConfig, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead, l_Lean_Meta_mkSimpExt___auto__1];
     scalar_globals [];
     global l_Lean_Meta_instInhabitedOrigin = crate::derived::lean_meta_inst_inhabited_origin;
     global l_Lean_Meta_instInhabitedOrigin_default = crate::derived::lean_meta_inst_inhabited_origin_default;
+    port "Lean.Meta.instReprOrigin.repr" = crate::derived::lean_meta_inst_repr_origin_repr {
+        fn l_Lean_Meta_instReprOrigin_repr(x0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprOrigin_repr___boxed;
+    }
+    global l_Lean_Meta_instReprOrigin = crate::derived::lean_meta_inst_repr_origin;
     global l_Lean_Meta_instInhabitedSimpEntry = crate::derived::lean_meta_inst_inhabited_simp_entry;
     global l_Lean_Meta_instInhabitedSimpEntry_default = crate::derived::lean_meta_inst_inhabited_simp_entry_default;
     global l_Lean_Meta_instInhabitedSimpTheorem = crate::derived::lean_meta_inst_inhabited_simp_theorem;
