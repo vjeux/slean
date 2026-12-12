@@ -9,9 +9,10 @@ use crate::lcnf::basic::{
     FKey, alt_update_code, attach_code_decls, code_update_alts, code_update_fun, code_update_let,
     map_mono_m,
 };
+use crate::lcnf::compiler_m_ports::entries as compiler_m;
 use crate::lcnf::depends_on::{FVarSet, code_decl_depends_on, code_depends_on};
+use crate::lcnf::infer_type::entries as infer_type;
 use crate::lcnf::internalize::Internalize;
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_obj::{LArray, LString, Nat};
@@ -27,8 +28,6 @@ use lean_types::prelude::*;
 use rustc_hash::FxHashMap;
 
 type Res<T> = Result<T, Exception>;
-
-const PURE: u8 = Purity::Pure as u8;
 
 /// `JpCasesInfo`: `ctor_names` is a set (`NameSet`).
 #[derive(Clone)]
@@ -222,7 +221,7 @@ fn mk_jp_alt(
         )
     };
     let jp = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_jp")));
-    let decl = infer_type::mk_aux_jp_decl(m, PURE, params_new, value, jp)?;
+    let decl = infer_type::mk_aux_jp_decl(m, Purity::Pure, params_new, value, jp)?;
     Ok(JpCasesAlt {
         decl,
         default,
@@ -293,8 +292,14 @@ impl Visit {
                 CodeView::Fun { decl, k } => {
                     let value = self.visit(m, decl.value())?;
                     let (ty, params) = (decl.r#type().clone(), decl.params().clone());
-                    let d =
-                        compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)?;
+                    let d = compiler_m::update_fun_decl_imp(
+                        m,
+                        Purity::Pure,
+                        decl.clone(),
+                        ty,
+                        params,
+                        value,
+                    )?;
                     pending.push(Pending::Fun(c.clone(), d));
                     let k = k.clone();
                     c = k;
@@ -305,8 +310,14 @@ impl Visit {
                     }
                     let value = self.visit(m, decl.value())?;
                     let (ty, params) = (decl.r#type().clone(), decl.params().clone());
-                    let d =
-                        compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)?;
+                    let d = compiler_m::update_fun_decl_imp(
+                        m,
+                        Purity::Pure,
+                        decl.clone(),
+                        ty,
+                        params,
+                        value,
+                    )?;
                     pending.push(Pending::Fun(c.clone(), d));
                     let k = k.clone();
                     c = k;
@@ -375,7 +386,7 @@ impl Visit {
                         let jp_alt =
                             mk_jp_alt(m, &decls, decl.params(), info.param_idx, &[], &k1, true)?;
                         jp_alt_decls.push(CodeDecl::jp(jp_alt.decl.clone()));
-                        compiler_m::erase_code(m, PURE, &k1)?;
+                        compiler_m::erase_code(m, Purity::Pure, &k1)?;
                         for n in &info.ctor_names {
                             if !is_explicit(n) {
                                 jp_alt_map.insert(NameKey(n.clone()), jp_alt.clone());
@@ -423,7 +434,7 @@ impl Visit {
                             &fields,
                             jp_alt.depends_on_discr,
                         );
-                        compiler_m::erase_code(m, PURE, &k1)?;
+                        compiler_m::erase_code(m, Purity::Pure, &k1)?;
                         alts_new.push(alt_update_code(
                             alt,
                             Code::jmp(jp_alt.decl.fvar_id().clone(), args),
@@ -440,7 +451,8 @@ impl Visit {
         let cases = cases.clone().with_alts(LArray::from_vec(alts_new));
         let value = attach_code_decls(Purity::Pure, &LArray::from_vec(decls), Code::cases(cases));
         let (ty, params) = (decl.r#type().clone(), decl.params().clone());
-        let decl = compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)?;
+        let decl =
+            compiler_m::update_fun_decl_imp(m, Purity::Pure, decl.clone(), ty, params, value)?;
         let code = Code::jp(decl, self.visit(m, k)?);
         Ok(Some(attach_code_decls(
             Purity::Pure,
@@ -498,7 +510,7 @@ impl Visit {
             CtorInfo::NatVal(n) => {
                 let x = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("_x")));
                 let value = LetValue::lit(LitValue::nat(n.sub(&Nat::small(1))));
-                let aux = infer_type::mk_aux_let_decl(m, PURE, value, x)?;
+                let aux = infer_type::mk_aux_let_decl(m, Purity::Pure, value, x)?;
                 let fields = vec![Arg::fvar(aux.fvar_id().clone())];
                 let args_new = mk_jmp_new_args(&args, idx, fields, jp_alt.depends_on_discr);
                 Code::r#let(aux, Code::jmp(target, args_new))

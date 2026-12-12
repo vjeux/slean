@@ -15,7 +15,11 @@ use crate::lcnf::compiler_m::{
     CompilerTrace, NormFVarResult, norm_args_imp, norm_expr_imp, norm_fun_decl, norm_fvar_imp,
     norm_let_decl, norm_params, rec_depth, throw_error, with_rec_depth,
 };
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, types};
+// This crate's own ports, called in place: through `lean_calls` they would go through Lean's ABI
+// (an exported entry per call, its results boxed).
+use crate::lcnf::compiler_m_ports::entries as compiler_m;
+use crate::lcnf::infer_type::entries as infer_type;
+use crate::lcnf::types::entries as types;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_containers::tree_map::TreeMapExt;
@@ -327,7 +331,7 @@ fn let_value_beq(a: &LetValue, b: &LetValue) -> bool {
     match (a.view(), b.view()) {
         (LetValueView::Erased, LetValueView::Erased) => true,
         (LetValueView::Lit { value: x }, LetValueView::Lit { value: y }) => {
-            lean_calls::lean::compiler::lcnf::basic::inst_b_eq_lit_value_beq(x, y)
+            crate::derived::lean_compiler_lcnf_inst_beq_lit_value_beq(x, y)
         }
         (
             LetValueView::Proj {
@@ -551,14 +555,14 @@ impl Simp {
 
     /// `Simp.eraseLetDecl`.
     fn erase_let_decl(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
-        compiler_m::erase_let_decl(m, PURE, decl)?;
+        compiler_m::erase_let_decl(m, Purity::Pure, decl)?;
         self.mark_simplified();
         Ok(())
     }
 
     /// `Simp.eraseFunDecl`.
     fn erase_fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<()> {
-        compiler_m::erase_fun_decl(m, PURE, decl, true)?;
+        compiler_m::erase_fun_decl(m, Purity::Pure, decl, true)?;
         self.mark_simplified();
         Ok(())
     }
@@ -600,16 +604,14 @@ impl Simp {
         }
         let key = NameKey(decl_name.clone());
         let num_occs = self.inline_stack_occs.get(&key).copied().unwrap_or(0) + 1;
-        let inline_if_reduce =
-            match lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
-                .get()
-            {
-                Some(sig) => has_inline_attr(
-                    <Decl as lean_obj::Value>::cast_ref(sig.snd()),
-                    InlineAttributeKind::InlineIfReduce,
-                ),
-                None => false,
-            };
+        let inline_if_reduce = match crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?.get()
+        {
+            Some(sig) => has_inline_attr(
+                <Decl as lean_obj::Value>::cast_ref(sig.snd()),
+                InlineAttributeKind::InlineIfReduce,
+            ),
+            None => false,
+        };
         let max = nat(config_options(m).max_rec_inline_if_reduce());
         if recursive && inline_if_reduce && num_occs > max {
             let msg = slean_core::m!(
@@ -764,7 +766,7 @@ impl Simp {
                     _ => unreachable!("attachCodeDecls: an impure declaration"),
                 };
             } else {
-                compiler_m::erase_code_decl(m, PURE, decl)?;
+                compiler_m::erase_code_decl(m, Purity::Pure, decl)?;
             }
         }
         Ok(code)
@@ -798,7 +800,7 @@ impl Simp {
             return Ok(None);
         };
         let discr_type = compiler_m::get_type(m, discr.clone())?;
-        let e_type = infer_type::lcnf_infer_type(m, e.clone())?;
+        let e_type = infer_type::infer_type(m, e.clone())?;
         if !infer_type::eqv_types(discr_type, e_type) {
             return Ok(None);
         }
@@ -886,8 +888,9 @@ impl Discr {
                     args: ctor_args,
                 };
                 let saved_info = self.discr_ctor_map.insert(dkey.clone(), info);
-                let ekey = ExprKey(lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(
-                    PURE, ctor,
+                let ekey = ExprKey(crate::lcnf::basic_ports::entries::let_value_to_expr(
+                    Purity::Pure,
+                    ctor,
                 ));
                 let saved_discr = self.ctor_discr_map.insert(ekey.clone(), discr.clone());
                 DiscrSaved {
