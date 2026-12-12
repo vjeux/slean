@@ -3,11 +3,32 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+    fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
+    fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
+    fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    fn f_l_lean_parser_orelse(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_orelse";
+    fn f_l_lean_parser_term_bracketedbinder(a0: u8) -> lean_obj::Obj = "l_Lean_Parser_Term_bracketedBinder";
+    fn f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg";
+    pap fn p_l_lake_backend_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_Backend_decodeToml" / 2;
+    pap fn p_l_lake_buildtype_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_BuildType_decodeToml" / 2;
     pap fn p_l_lake_cacheconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheConfig_decodeToml" / 2;
     pap fn p_l_lake_cacheserviceconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceConfig_decodeToml" / 2;
+    pap fn p_l_lake_cacheservicekind_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheServiceKind_decodeToml" / 2;
+    pap fn p_l_lake_decodefieldcore_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeFieldCore___boxed" / 9;
+    pap fn p_l_lake_decodeleanoptions_0() -> lean_obj::closure::Closure = "l_Lake_decodeLeanOptions" / 2;
     pap fn p_l_lake_decodetablevalue_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeTableValue" / 4;
+    pap fn p_l_lake_decodetoml_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_decodeToml" / 4;
+    pap fn p_l_lake_dsl_comparatorop_toexpr_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_ComparatorOp_toExpr___boxed" / 1;
+    pap fn p_l_lake_dsl_inputver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_InputVer_toExpr" / 1;
     pap fn p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_DSL_instCoePackageCommandCommand___lam__0___boxed" / 1;
+    pap fn p_l_lake_dsl_semvercore_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_SemVerCore_toExpr" / 1;
+    pap fn p_l_lake_dsl_stdver_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_StdVer_toExpr" / 1;
+    pap fn p_l_lake_dsl_vercomparator_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerComparator_toExpr" / 1;
+    pap fn p_l_lake_dsl_verrange_toexpr_0() -> lean_obj::closure::Closure = "l_Lake_DSL_VerRange_toExpr" / 1;
+    pap fn p_l_lake_instdecodetomloption_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlOption___redArg___lam__0" / 3;
+    pap fn p_l_lake_instdecodetomltarget_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_instDecodeTomlTarget___redArg___lam__0" / 2;
     pap fn p_l_lake_instsmartinsertbackend_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instSmartInsertBackend___lam__0___boxed" / 3;
     pap fn p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlArrayLeanOption___lam__0___boxed" / 1;
     pap fn p_l_lake_insttotomlbackend_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lake_instToTomlBackend___lam__0___boxed" / 1;
@@ -18,25 +39,110 @@ lean_obj::import! {
     pap fn p_l_lake_lakeconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LakeConfig_decodeToml" / 2;
     pap fn p_l_lake_leanconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_LeanConfig_decodeToml" / 2;
     pap fn p_l_lake_toml_encodeleanoptionvalue_0() -> lean_obj::closure::Closure = "l_Lake_Toml_encodeLeanOptionValue" / 1;
+    pap fn p_l_lake_toml_value_decodearray_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeArray" / 4;
+    pap fn p_l_lake_toml_value_decodebool_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeBool" / 2;
+    pap fn p_l_lake_toml_value_decodestring_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_decodeString" / 2;
+    pap fn p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0() -> lean_obj::closure::Closure = "l_Lake_Toml_Value_instDecodeTomlFilePath___lam__0" / 2;
     pap fn p_l_lake_workspaceconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_WorkspaceConfig_decodeToml" / 2;
 }
 
+lean_obj::global! {
+    pub static G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_defaultService___proj";
+    pub static G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_defaultUploadService___proj";
+    pub static G_L_LAKE_CACHECONFIG_SERVICES_PROJ: lean_obj::Obj = "l_Lake_CacheConfig_services___proj";
+    pub static G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_apiEndpoint___proj";
+    pub static G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_artifactEndpoint___proj";
+    pub static G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_kind___proj";
+    pub static G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_name___proj";
+    pub static G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_revisionEndpoint___proj";
+    pub static G_L_LAKE_LAKECONFIG_CACHE_PROJ: lean_obj::Obj = "l_Lake_LakeConfig_cache___proj";
+    pub static G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_allowNonModules___proj";
+    pub static G_L_LAKE_LEANCONFIG_BACKEND_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_backend___proj";
+    pub static G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_buildType___proj";
+    pub static G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_dynlibs___proj";
+    pub static G_L_LAKE_LEANCONFIG_LEANOPTIONS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_leanOptions___proj";
+    pub static G_L_LAKE_LEANCONFIG_MORELEANARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLeanArgs___proj";
+    pub static G_L_LAKE_LEANCONFIG_MORELEANCARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLeancArgs___proj";
+    pub static G_L_LAKE_LEANCONFIG_MORELINKARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLinkArgs___proj";
+    pub static G_L_LAKE_LEANCONFIG_MORELINKLIBS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLinkLibs___proj";
+    pub static G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreLinkObjs___proj";
+    pub static G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_moreServerOptions___proj";
+    pub static G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_platformIndependent___proj";
+    pub static G_L_LAKE_LEANCONFIG_PLUGINS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_plugins___proj";
+    pub static G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_precompileImports___proj";
+    pub static G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_requiresModuleSystem___proj";
+    pub static G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeanArgs___proj";
+    pub static G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeancArgs___proj";
+    pub static G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLinkArgs___proj";
+    pub static G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ: lean_obj::Obj = "l_Lake_WorkspaceConfig_packagesDir___proj";
+    pub static G_L_LEAN_PARSER_TERM_BINDERIDENT: lean_obj::Obj = "l_Lean_Parser_Term_binderIdent";
+}
+
+/// `Lake.Backend.instInhabited`
+pub fn c_l_lake_backend_instinhabited() -> u8 {
+    2u8
+}
+
+/// `Lake.binder`
+pub fn c_l_lake_binder() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_binder_closed_1());
+    V.get().clone()
+}
+
+/// `Lake.binder._closed_0`
+pub fn c_l_lake_binder_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        f_l_lean_parser_term_bracketedbinder(x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lake.binder._closed_1`
+pub fn c_l_lake_binder_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_binder_closed_0();
+        let x_2 = G_L_LEAN_PARSER_TERM_BINDERIDENT.get().clone();
+        f_l_lean_parser_orelse(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.BuiltinLint.run._boxed_const_1`
+pub fn c_l_lake_builtinlint_run_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.BuiltinLint.run._boxed_const_2`
+pub fn c_l_lake_builtinlint_run_boxed_const_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
 /// `Lake.CacheConfig.instDecodeToml`
-pub(crate) fn c_l_lake_cacheconfig_instdecodetoml() -> lean_obj::Obj {
+pub fn c_l_lake_cacheconfig_instdecodetoml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_cacheconfig_instdecodetoml_closed_1());
     V.get().clone()
 }
 
 /// `Lake.CacheConfig.instDecodeToml._closed_0`
-pub(crate) fn c_l_lake_cacheconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_cacheconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_cacheconfig_decodetoml_0()));
     V.get().clone()
 }
 
 /// `Lake.CacheConfig.instDecodeToml._closed_1`
-pub(crate) fn c_l_lake_cacheconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
+pub fn c_l_lake_cacheconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lake_cacheconfig_instdecodetoml_closed_0();
         lean_obj::Value::into_obj(p_l_lake_decodetablevalue_2(
@@ -48,14 +154,14 @@ pub(crate) fn c_l_lake_cacheconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lake.CacheServiceConfig.instDecodeToml`
-pub(crate) fn c_l_lake_cacheserviceconfig_instdecodetoml() -> lean_obj::Obj {
+pub fn c_l_lake_cacheserviceconfig_instdecodetoml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_cacheserviceconfig_instdecodetoml_closed_1());
     V.get().clone()
 }
 
 /// `Lake.CacheServiceConfig.instDecodeToml._closed_0`
-pub(crate) fn c_l_lake_cacheserviceconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_cacheserviceconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_cacheserviceconfig_decodetoml_0())
     });
@@ -63,7 +169,7 @@ pub(crate) fn c_l_lake_cacheserviceconfig_instdecodetoml_closed_0() -> lean_obj:
 }
 
 /// `Lake.CacheServiceConfig.instDecodeToml._closed_1`
-pub(crate) fn c_l_lake_cacheserviceconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
+pub fn c_l_lake_cacheserviceconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lake_cacheserviceconfig_instdecodetoml_closed_0();
         lean_obj::Value::into_obj(p_l_lake_decodetablevalue_2(
@@ -74,43 +180,97 @@ pub(crate) fn c_l_lake_cacheserviceconfig_instdecodetoml_closed_1() -> lean_obj:
     V.get().clone()
 }
 
+/// `Lake.Check.runComparator._boxed_const_1`
+pub fn c_l_lake_check_runcomparator_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.Check.runComparator._lam_0._closed_0._boxed_const_1`
+pub fn c_l_lake_check_runcomparator_lam_0_closed_0_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.ConfigLang.default`
+pub fn c_l_lake_configlang_default() -> u8 {
+    1u8
+}
+
+/// `Lake.DependencySrc.decodeToml._closed_6`
+pub fn c_l_lake_dependencysrc_decodetoml_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("type")));
+    V.get().clone()
+}
+
+/// `Lake.DependencySrc.decodeToml._closed_7`
+pub fn c_l_lake_dependencysrc_decodetoml_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dependencysrc_decodetoml_closed_6();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.ComparatorOp.toExpr._closed_0`
+pub fn c_l_lake_dsl_comparatorop_toexpr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("ComparatorOp"))
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.InputVer.toExpr._closed_0`
+pub fn c_l_lake_dsl_inputver_toexpr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("InputVer")));
+    V.get().clone()
+}
+
 /// `Lake.DSL.instCoeInputDirCommandCommand`
-pub(crate) fn c_l_lake_dsl_instcoeinputdircommandcommand() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoeinputdircommandcommand() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_dsl_instcoepackagecommandcommand_closed_0());
     V.get().clone()
 }
 
 /// `Lake.DSL.instCoeInputFileCommandCommand`
-pub(crate) fn c_l_lake_dsl_instcoeinputfilecommandcommand() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoeinputfilecommandcommand() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_dsl_instcoepackagecommandcommand_closed_0());
     V.get().clone()
 }
 
 /// `Lake.DSL.instCoeLeanExeCommandCommand`
-pub(crate) fn c_l_lake_dsl_instcoeleanexecommandcommand() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoeleanexecommandcommand() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_dsl_instcoepackagecommandcommand_closed_0());
     V.get().clone()
 }
 
 /// `Lake.DSL.instCoeLeanLibCommandCommand`
-pub(crate) fn c_l_lake_dsl_instcoeleanlibcommandcommand() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoeleanlibcommandcommand() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_dsl_instcoepackagecommandcommand_closed_0());
     V.get().clone()
 }
 
 /// `Lake.DSL.instCoePackageCommandCommand`
-pub(crate) fn c_l_lake_dsl_instcoepackagecommandcommand() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoepackagecommandcommand() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_dsl_instcoepackagecommandcommand_closed_0());
     V.get().clone()
 }
 
 /// `Lake.DSL.instCoePackageCommandCommand._closed_0`
-pub(crate) fn c_l_lake_dsl_instcoepackagecommandcommand_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoepackagecommandcommand_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_dsl_instcoepackagecommandcommand_lam_0_boxed_0())
     });
@@ -118,21 +278,386 @@ pub(crate) fn c_l_lake_dsl_instcoepackagecommandcommand_closed_0() -> lean_obj::
 }
 
 /// `Lake.DSL.instCoeRequireDeclCommand`
-pub(crate) fn c_l_lake_dsl_instcoerequiredeclcommand() -> lean_obj::Obj {
+pub fn c_l_lake_dsl_instcoerequiredeclcommand() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_dsl_instcoepackagecommandcommand_closed_0());
     V.get().clone()
 }
 
+/// `Lake.DSL.instToExprComparatorOp`
+pub fn c_l_lake_dsl_insttoexprcomparatorop() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_dsl_insttoexprcomparatorop_closed_3());
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprComparatorOp._closed_0`
+pub fn c_l_lake_dsl_insttoexprcomparatorop_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lake_dsl_comparatorop_toexpr_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprComparatorOp._closed_1`
+pub fn c_l_lake_dsl_insttoexprcomparatorop_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_comparatorop_toexpr_closed_0();
+        let x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprComparatorOp._closed_2`
+pub fn c_l_lake_dsl_insttoexprcomparatorop_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lake_dsl_insttoexprcomparatorop_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprComparatorOp._closed_3`
+pub fn c_l_lake_dsl_insttoexprcomparatorop_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_insttoexprcomparatorop_closed_2();
+        let x_2 = c_l_lake_dsl_insttoexprcomparatorop_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprInputVer`
+pub fn c_l_lake_dsl_insttoexprinputver() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_dsl_insttoexprinputver_closed_3());
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprInputVer._closed_0`
+pub fn c_l_lake_dsl_insttoexprinputver_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_dsl_inputver_toexpr_0()));
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprInputVer._closed_1`
+pub fn c_l_lake_dsl_insttoexprinputver_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_inputver_toexpr_closed_0();
+        let x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprInputVer._closed_2`
+pub fn c_l_lake_dsl_insttoexprinputver_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lake_dsl_insttoexprinputver_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprInputVer._closed_3`
+pub fn c_l_lake_dsl_insttoexprinputver_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_insttoexprinputver_closed_2();
+        let x_2 = c_l_lake_dsl_insttoexprinputver_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprSemVerCore`
+pub fn c_l_lake_dsl_insttoexprsemvercore() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_dsl_insttoexprsemvercore_closed_3());
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprSemVerCore._closed_0`
+pub fn c_l_lake_dsl_insttoexprsemvercore_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_dsl_semvercore_toexpr_0()));
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprSemVerCore._closed_1`
+pub fn c_l_lake_dsl_insttoexprsemvercore_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_semvercore_toexpr_closed_1();
+        let x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprSemVerCore._closed_2`
+pub fn c_l_lake_dsl_insttoexprsemvercore_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lake_dsl_insttoexprsemvercore_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprSemVerCore._closed_3`
+pub fn c_l_lake_dsl_insttoexprsemvercore_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_insttoexprsemvercore_closed_2();
+        let x_2 = c_l_lake_dsl_insttoexprsemvercore_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprStdVer`
+pub fn c_l_lake_dsl_insttoexprstdver() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_dsl_insttoexprstdver_closed_3());
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprStdVer._closed_0`
+pub fn c_l_lake_dsl_insttoexprstdver_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_dsl_stdver_toexpr_0()));
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprStdVer._closed_1`
+pub fn c_l_lake_dsl_insttoexprstdver_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_stdver_toexpr_closed_0();
+        let x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprStdVer._closed_2`
+pub fn c_l_lake_dsl_insttoexprstdver_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lake_dsl_insttoexprstdver_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprStdVer._closed_3`
+pub fn c_l_lake_dsl_insttoexprstdver_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_insttoexprstdver_closed_2();
+        let x_2 = c_l_lake_dsl_insttoexprstdver_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerComparator`
+pub fn c_l_lake_dsl_insttoexprvercomparator() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_dsl_insttoexprvercomparator_closed_3());
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerComparator._closed_0`
+pub fn c_l_lake_dsl_insttoexprvercomparator_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(
+            || lean_obj::Value::into_obj(p_l_lake_dsl_vercomparator_toexpr_0()),
+        );
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerComparator._closed_1`
+pub fn c_l_lake_dsl_insttoexprvercomparator_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_vercomparator_toexpr_closed_0();
+        let x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerComparator._closed_2`
+pub fn c_l_lake_dsl_insttoexprvercomparator_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lake_dsl_insttoexprvercomparator_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerComparator._closed_3`
+pub fn c_l_lake_dsl_insttoexprvercomparator_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_insttoexprvercomparator_closed_2();
+        let x_2 = c_l_lake_dsl_insttoexprvercomparator_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerRange`
+pub fn c_l_lake_dsl_insttoexprverrange() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_dsl_insttoexprverrange_closed_3());
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerRange._closed_0`
+pub fn c_l_lake_dsl_insttoexprverrange_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_dsl_verrange_toexpr_0()));
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerRange._closed_1`
+pub fn c_l_lake_dsl_insttoexprverrange_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_verrange_toexpr_closed_0();
+        let x_2 = c_l_lake_dsl_semvercore_toexpr_closed_0();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerRange._closed_2`
+pub fn c_l_lake_dsl_insttoexprverrange_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_lake_dsl_insttoexprverrange_closed_1();
+        f_l_lean_mkconst(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.instToExprVerRange._closed_3`
+pub fn c_l_lake_dsl_insttoexprverrange_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_dsl_insttoexprverrange_closed_2();
+        let x_2 = c_l_lake_dsl_insttoexprverrange_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.SemVerCore.toExpr._closed_0`
+pub fn c_l_lake_dsl_semvercore_toexpr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lake")));
+    V.get().clone()
+}
+
+/// `Lake.DSL.SemVerCore.toExpr._closed_1`
+pub fn c_l_lake_dsl_semvercore_toexpr_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("SemVerCore")));
+    V.get().clone()
+}
+
+/// `Lake.DSL.StdVer.toExpr._closed_0`
+pub fn c_l_lake_dsl_stdver_toexpr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("StdVer")));
+    V.get().clone()
+}
+
+/// `Lake.DSL.VerComparator.toExpr._closed_0`
+pub fn c_l_lake_dsl_vercomparator_toexpr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("VerComparator"))
+    });
+    V.get().clone()
+}
+
+/// `Lake.DSL.VerRange.toExpr._closed_0`
+pub fn c_l_lake_dsl_verrange_toexpr_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("VerRange")));
+    V.get().clone()
+}
+
+/// `Lake.Hash.instNilTrace`
+pub fn c_l_lake_hash_instniltrace() -> u64 {
+    1723u64
+}
+
+/// `Lake.Hash.nil`
+pub fn c_l_lake_hash_nil() -> u64 {
+    1723u64
+}
+
+/// `Lake.instDecodeTomlArrayLeanOption._closed_0`
+pub fn c_l_lake_instdecodetomlarrayleanoption_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_decodeleanoptions_0()));
+    V.get().clone()
+}
+
+/// `Lake.instDecodeTomlBackend._closed_0`
+pub fn c_l_lake_instdecodetomlbackend_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_backend_decodetoml_0()));
+    V.get().clone()
+}
+
+/// `Lake.instDecodeTomlBuildType._closed_0`
+pub fn c_l_lake_instdecodetomlbuildtype_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_buildtype_decodetoml_0()));
+    V.get().clone()
+}
+
+/// `Lake.instDecodeTomlCacheServiceKind._closed_0`
+pub fn c_l_lake_instdecodetomlcacheservicekind_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lake_cacheservicekind_decodetoml_0())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instDecodeTomlTarget._redArg._closed_0`
+pub fn c_l_lake_instdecodetomltarget_redarg_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lake_instdecodetomltarget_redarg_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedConfigLang`
+pub fn c_l_lake_instinhabitedconfiglang() -> u8 {
+    1u8
+}
+
+/// `Lake.instInhabitedInitTemplate`
+pub fn c_l_lake_instinhabitedinittemplate() -> u8 {
+    0u8
+}
+
+/// `Lake.instInhabitedVerbosity`
+pub fn c_l_lake_instinhabitedverbosity() -> u8 {
+    1u8
+}
+
 /// `Lake.instSmartInsertBackend`
-pub(crate) fn c_l_lake_instsmartinsertbackend() -> lean_obj::Obj {
+pub fn c_l_lake_instsmartinsertbackend() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_instsmartinsertbackend_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instSmartInsertBackend._closed_0`
-pub(crate) fn c_l_lake_instsmartinsertbackend_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_instsmartinsertbackend_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_instsmartinsertbackend_lam_0_boxed_0())
     });
@@ -140,14 +665,14 @@ pub(crate) fn c_l_lake_instsmartinsertbackend_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lake.instToTomlArrayLeanOption`
-pub(crate) fn c_l_lake_insttotomlarrayleanoption() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlarrayleanoption() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomlarrayleanoption_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlArrayLeanOption._closed_0`
-pub(crate) fn c_l_lake_insttotomlarrayleanoption_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlarrayleanoption_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_insttotomlarrayleanoption_lam_0_boxed_0())
     });
@@ -155,14 +680,14 @@ pub(crate) fn c_l_lake_insttotomlarrayleanoption_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lake.instToTomlBackend`
-pub(crate) fn c_l_lake_insttotomlbackend() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlbackend() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomlbackend_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlBackend._closed_0`
-pub(crate) fn c_l_lake_insttotomlbackend_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlbackend_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_insttotomlbackend_lam_0_boxed_0())
     });
@@ -170,14 +695,14 @@ pub(crate) fn c_l_lake_insttotomlbackend_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lake.instToTomlBuildType`
-pub(crate) fn c_l_lake_insttotomlbuildtype() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlbuildtype() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomlbuildtype_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlBuildType._closed_0`
-pub(crate) fn c_l_lake_insttotomlbuildtype_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlbuildtype_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_insttotomlbuildtype_lam_0_boxed_0())
     });
@@ -185,14 +710,14 @@ pub(crate) fn c_l_lake_insttotomlbuildtype_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lake.instToTomlDependency`
-pub(crate) fn c_l_lake_insttotomldependency() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomldependency() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomldependency_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlDependency._closed_0`
-pub(crate) fn c_l_lake_insttotomldependency_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomldependency_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_insttotomldependency_lam_0_0())
     });
@@ -200,28 +725,28 @@ pub(crate) fn c_l_lake_insttotomldependency_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lake.instToTomlGlob`
-pub(crate) fn c_l_lake_insttotomlglob() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlglob() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomlglob_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlGlob._closed_0`
-pub(crate) fn c_l_lake_insttotomlglob_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlglob_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_insttotomlglob_lam_0_0()));
     V.get().clone()
 }
 
 /// `Lake.instToTomlLeanOptionValue`
-pub(crate) fn c_l_lake_insttotomlleanoptionvalue() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlleanoptionvalue() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomlleanoptionvalue_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlLeanOptionValue._closed_0`
-pub(crate) fn c_l_lake_insttotomlleanoptionvalue_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlleanoptionvalue_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_toml_encodeleanoptionvalue_0())
     });
@@ -229,49 +754,49 @@ pub(crate) fn c_l_lake_insttotomlleanoptionvalue_closed_0() -> lean_obj::Obj {
 }
 
 /// `Lake.instToTomlLeanVer`
-pub(crate) fn c_l_lake_insttotomlleanver() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlleanver() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttotomlleanver_closed_0());
     V.get().clone()
 }
 
 /// `Lake.instToTomlLeanVer._closed_0`
-pub(crate) fn c_l_lake_insttotomlleanver_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttotomlleanver_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_insttotomlleanver_lam_0_0()));
     V.get().clone()
 }
 
 /// `Lake.instTypeNameScriptFn`
-pub(crate) fn c_l_lake_insttypenamescriptfn() -> lean_obj::Obj {
+pub fn c_l_lake_insttypenamescriptfn() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttypenamescriptfn_unsafe_1_closed_2());
     V.get().clone()
 }
 
 /// `Lake.instTypeNameScriptFn.unsafe_1`
-pub(crate) fn c_l_lake_insttypenamescriptfn_unsafe_1() -> lean_obj::Obj {
+pub fn c_l_lake_insttypenamescriptfn_unsafe_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_insttypenamescriptfn_unsafe_1_closed_2());
     V.get().clone()
 }
 
 /// `Lake.instTypeNameScriptFn.unsafe_1._closed_0`
-pub(crate) fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lake")));
     V.get().clone()
 }
 
 /// `Lake.instTypeNameScriptFn.unsafe_1._closed_1`
-pub(crate) fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_1() -> lean_obj::Obj {
+pub fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ScriptFn")));
     V.get().clone()
 }
 
 /// `Lake.instTypeNameScriptFn.unsafe_1._closed_2`
-pub(crate) fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_2() -> lean_obj::Obj {
+pub fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lake_insttypenamescriptfn_unsafe_1_closed_1();
         let x_2 = c_l_lake_insttypenamescriptfn_unsafe_1_closed_0();
@@ -281,21 +806,21 @@ pub(crate) fn c_l_lake_insttypenamescriptfn_unsafe_1_closed_2() -> lean_obj::Obj
 }
 
 /// `Lake.LakeConfig.instDecodeToml`
-pub(crate) fn c_l_lake_lakeconfig_instdecodetoml() -> lean_obj::Obj {
+pub fn c_l_lake_lakeconfig_instdecodetoml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_lakeconfig_instdecodetoml_closed_1());
     V.get().clone()
 }
 
 /// `Lake.LakeConfig.instDecodeToml._closed_0`
-pub(crate) fn c_l_lake_lakeconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_lakeconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_lakeconfig_decodetoml_0()));
     V.get().clone()
 }
 
 /// `Lake.LakeConfig.instDecodeToml._closed_1`
-pub(crate) fn c_l_lake_lakeconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
+pub fn c_l_lake_lakeconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lake_lakeconfig_instdecodetoml_closed_0();
         lean_obj::Value::into_obj(p_l_lake_decodetablevalue_2(
@@ -307,21 +832,21 @@ pub(crate) fn c_l_lake_lakeconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lake.LeanConfig.instDecodeToml`
-pub(crate) fn c_l_lake_leanconfig_instdecodetoml() -> lean_obj::Obj {
+pub fn c_l_lake_leanconfig_instdecodetoml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_leanconfig_instdecodetoml_closed_1());
     V.get().clone()
 }
 
 /// `Lake.LeanConfig.instDecodeToml._closed_0`
-pub(crate) fn c_l_lake_leanconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_leanconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_leanconfig_decodetoml_0()));
     V.get().clone()
 }
 
 /// `Lake.LeanConfig.instDecodeToml._closed_1`
-pub(crate) fn c_l_lake_leanconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
+pub fn c_l_lake_leanconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lake_leanconfig_instdecodetoml_closed_0();
         lean_obj::Value::into_obj(p_l_lake_decodetablevalue_2(
@@ -332,15 +857,600 @@ pub(crate) fn c_l_lake_leanconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lake.LeanOption.decodeToml._closed_4`
+pub fn c_l_lake_leanoption_decodetoml_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("name")));
+    V.get().clone()
+}
+
+/// `Lake.LeanOption.decodeToml._closed_5`
+pub fn c_l_lake_leanoption_decodetoml_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_leanoption_decodetoml_closed_4();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.MainM.failure._redArg._boxed_const_1`
+pub fn c_l_lake_mainm_failure_redarg_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.MainM.tryCatchError._redArg._boxed_const_1`
+pub fn c_l_lake_mainm_trycatcherror_redarg_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.noBuildCode`
+pub fn c_l_lake_nobuildcode() -> u32 {
+    3u32
+}
+
+/// `Lake.noConfigFileCode`
+pub fn c_l_lake_noconfigfilecode() -> u32 {
+    2u32
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5_closed_1()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5._closed_0`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Library.0.Lake.LeanLib.recBuildShared.spec_5._closed_1`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_library_0_lake_leanlib_recbuildshared_spec_5_closed_0();
+        let x_2 = c_l_private_lake_build_library_0_lake_leanlib_reccollectlocalmodules_closed_2();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_3()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1._closed_0`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
+        {
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+                .to_u64()
+                .expect("a replicate count") as usize;
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
+                x_1.clone();
+                n
+            ]))
+        }
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1._closed_1`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_0();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1._closed_2`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.Module.recParseImports.spec_1._closed_3`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_2();
+        let x_2 = c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_recparseimports_spec_1_closed_1();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_3()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11._closed_0`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
+        {
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+                .to_u64()
+                .expect("a replicate count") as usize;
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
+                x_1.clone();
+                n
+            ]))
+        }
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11._closed_1`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_0();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11._closed_2`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Module.0.Lake.recComputeModuleLinkInfo.spec_11._closed_3`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_2();
+        let x_2 = c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccomputemodulelinkinfo_spec_11_closed_1();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_3()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2._closed_0`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
+        {
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+                .to_u64()
+                .expect("a replicate count") as usize;
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
+                x_1.clone();
+                n
+            ]))
+        }
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2._closed_1`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_0();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2._closed_2`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.OrdHashSet.empty._at_._private.Lake.Build.Package.0.Lake.Package.recComputeTransDeps.spec_2._closed_3`
+pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_2();
+        let x_2 = c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package_reccomputetransdeps_spec_2_closed_1();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.Package.test._boxed_const_1`
+pub fn c_l_lake_package_test_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1`
+pub fn c_l_lake_registerorderedtagattribute_auto_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_registerorderedtagattribute_auto_1_closed_28());
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_0`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_1`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_10`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("exact")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_11`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+        let x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_12`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_10();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_13`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_12();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_14`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_15`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("declName")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_16`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_15();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_14();
+        let x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_17`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("decl_name%")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_18`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_17();
+        f_l_lean_mkatom(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_19`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_18();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_2`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_20`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_20() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_19();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_16();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_21`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_21() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_20();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_13();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_22`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_22() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_21();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_11();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_23`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_23() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_22();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_24`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_24() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_23();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_9();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_25`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_24();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_26`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_26() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_25();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_7();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_27`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_27() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_26();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_5();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_28`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_28() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_27();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_4();
+        let x_3 = lean_obj::Obj::boxed(2);
+        lean_obj::Obj::new_ctor(1, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_3`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_4`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_3();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+        let x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_5`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_6`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("tacticSeq1Indented"))
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_7`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_6();
+        let x_2 = c_l_lake_registerorderedtagattribute_auto_1_closed_2();
+        let x_3 = c_l_lake_registerorderedtagattribute_auto_1_closed_1();
+        let x_4 = c_l_lake_registerorderedtagattribute_auto_1_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_8`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("null")));
+    V.get().clone()
+}
+
+/// `Lake.registerOrderedTagAttribute._auto_1._closed_9`
+pub fn c_l_lake_registerorderedtagattribute_auto_1_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_registerorderedtagattribute_auto_1_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.Toml.key.formatter._closed_0._boxed_const_1`
+pub fn c_l_lake_toml_key_formatter_closed_0_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 46u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.Toml.stdTable.formatter._closed_0._boxed_const_1`
+pub fn c_l_lake_toml_stdtable_formatter_closed_0_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 91u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lake.Toml.stdTable.formatter._closed_5._boxed_const_1`
+pub fn c_l_lake_toml_stdtable_formatter_closed_5_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 93u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
 /// `Lake.WorkspaceConfig.instDecodeToml`
-pub(crate) fn c_l_lake_workspaceconfig_instdecodetoml() -> lean_obj::Obj {
+pub fn c_l_lake_workspaceconfig_instdecodetoml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lake_workspaceconfig_instdecodetoml_closed_1());
     V.get().clone()
 }
 
 /// `Lake.WorkspaceConfig.instDecodeToml._closed_0`
-pub(crate) fn c_l_lake_workspaceconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
+pub fn c_l_lake_workspaceconfig_instdecodetoml_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lake_workspaceconfig_decodetoml_0())
     });
@@ -348,13 +1458,1933 @@ pub(crate) fn c_l_lake_workspaceconfig_instdecodetoml_closed_0() -> lean_obj::Ob
 }
 
 /// `Lake.WorkspaceConfig.instDecodeToml._closed_1`
-pub(crate) fn c_l_lake_workspaceconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
+pub fn c_l_lake_workspaceconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lake_workspaceconfig_instdecodetoml_closed_0();
         lean_obj::Value::into_obj(p_l_lake_decodetablevalue_2(
             lean_obj::Obj::boxed(0),
             x_1.clone(),
         ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Library.0.Lake.LeanLib.recCollectLocalModules._closed_1`
+pub fn c_l_private_lake_build_library_0_lake_leanlib_reccollectlocalmodules_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
+        {
+            let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+                .to_u64()
+                .expect("a replicate count") as usize;
+            lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
+                x_1.clone();
+                n
+            ]))
+        }
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Library.0.Lake.LeanLib.recCollectLocalModules._closed_2`
+pub fn c_l_private_lake_build_library_0_lake_leanlib_reccollectlocalmodules_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_build_library_0_lake_leanlib_reccollectlocalmodules_closed_1();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_1`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10493u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_2`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10491u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_3`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10431u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_4`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10367u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_5`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10463u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_6`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_6()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10479u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_7`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_7()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10487u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Build.Run.0.Lake.Monitor.spinnerFrames._closed_0._boxed_const_8`
+pub fn c_l_private_lake_build_run_0_lake_monitor_spinnerframes_closed_0_boxed_const_8()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 10494u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1`
+pub fn c_l_private_lake_cli_check_0_lake_check_cannotrun_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 2u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1`
+pub fn c_l_private_lake_cli_main_0_lake_clistatem_runlogio_redarg_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1`
+pub fn c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Resolve.0.Lake.restartCode`
+pub fn c_l_private_lake_load_resolve_0_lake_restartcode() -> u32 {
+    4u32
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_13()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_0`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_0() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_cacheserviceconfig_instdecodetoml();
+        lean_obj::Value::into_obj(p_l_lake_toml_value_decodearray_2(
+            lean_obj::Obj::boxed(0),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_1`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_1() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("service")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_10`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_10() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_8();
+        let x_2 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_9();
+        let x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_11`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_11() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_12`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_12() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHECONFIG_SERVICES_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_11();
+        let x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_13`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_13() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_10();
+        let x_2 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_12();
+        let x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_2`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_2() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_1();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_3`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_3() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("defaultUploadService"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_4`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_3();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_5`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_5() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("defaultService"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_6`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_5();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_7`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_7() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHECONFIG_DEFAULTSERVICE_PROJ.get().clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_8`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_8() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_7();
+        let x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_6();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheConfig.instConfigTomlInfo._closed_9`
+pub fn c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_9() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHECONFIG_DEFAULTUPLOADSERVICE_PROJ.get().clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let x_3 = c_l_private_lake_load_toml_0_lake_cacheconfig_instconfigtomlinfo_closed_4();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_22()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_0`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_toml_value_decodestring_0()));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_1`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("revisionEndpoint"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_10`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_10()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ.get().clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let x_3 = c_l_lake_leanoption_decodetoml_closed_5();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_11`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_11()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_10();
+        let x_3 = c_l_lake_leanoption_decodetoml_closed_5();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_12`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instdecodetomlcacheservicekind_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_13`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_13()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_14`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_14()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_11();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_13();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_15`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_15()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ.get().clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_12();
+        let x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_16`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_16()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_14();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_15();
+        let x_3 = c_l_lake_dependencysrc_decodetoml_closed_7();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_17`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_17()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHESERVICECONFIG_APIENDPOINT_PROJ.get().clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_18`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_18()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_16();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_17();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_19`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_19()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHESERVICECONFIG_ARTIFACTENDPOINT_PROJ
+            .get()
+            .clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_2`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_1();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_20`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_20()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_18();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_19();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_21`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_21()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ
+            .get()
+            .clone();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_22`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_22()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_20();
+        let x_2 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_21();
+        let x_3 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_2();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_3`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("artifactEndpoint"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_4`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_3();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_5`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("apiEndpoint"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_6`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_6()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_5();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_7`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_7()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("kind")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_8`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_8()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_7();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.CacheServiceConfig.instConfigTomlInfo._closed_9`
+pub fn c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_9()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo`
+pub fn c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_4()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_0`
+pub fn c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("cache")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_1`
+pub fn c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_0();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_2`
+pub fn c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_cacheconfig_instdecodetoml();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_3`
+pub fn c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LAKECONFIG_CACHE_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_2();
+        let x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LakeConfig.instConfigTomlInfo._closed_4`
+pub fn c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_3();
+        let x_3 = c_l_private_lake_load_toml_0_lake_lakeconfig_instconfigtomlinfo_closed_1();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_82()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_0`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lake_toml_value_decodebool_0()));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_1`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instdecodetomltarget_redarg_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_toml_value_decodearray_2(
+            lean_obj::Obj::boxed(0),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_10`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_10() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("dynlibs")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_11`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_10();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_12`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_12() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("precompileImports"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_13`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_12();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_14`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_14() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("platformIndependent"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_15`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_14();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_16`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_16() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("backend")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_17`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_16();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_18`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_18() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("weakLinkArgs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_19`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_18();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_2`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_instdecodetomloption_redarg_lam_0_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_20`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_20() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("moreLinkArgs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_21`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_20();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_22`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_22() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("moreLinkLibs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_23`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_22();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_24`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_24() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("moreLinkObjs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_25`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_24();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_26`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_26() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("weakLeancArgs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_27`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_26();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_28`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_28() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("moreServerOptions"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_29`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_28();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_3`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 =
+            c_l_private_lake_load_toml_0_lake_cacheserviceconfig_instconfigtomlinfo_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_toml_value_decodearray_2(
+            lean_obj::Obj::boxed(0),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_30`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_30() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("moreLeancArgs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_31`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_30();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_32`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_32() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("weakLeanArgs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_33`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_32();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_34`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_34() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("moreLeanArgs"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_35`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_34();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_36`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_36() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("leanOptions"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_37`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_36();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_38`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_38() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("buildType")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_39`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_38();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_4`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("allowNonModules"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_40`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_40() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instdecodetomlbuildtype_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_41`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_41() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_BUILDTYPE_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_40();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_42`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_42() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_41();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_39();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_43`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instdecodetomlarrayleanoption_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_44`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_44() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_LEANOPTIONS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_45`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_45() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_42();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_44();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_37();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_46`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_3();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_47`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_47() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_MORELEANARGS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_48`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_48() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_45();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_47();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_35();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_49`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_49() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANARGS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_5`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_4();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_50`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_50() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_48();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_49();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_33();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_51`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_51() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_MORELEANCARGS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_52`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_52() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_50();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_51();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_31();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_53`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_53() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_MORESERVEROPTIONS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_43();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_54`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_54() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_52();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_53();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_29();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_55`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_55() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_56`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_56() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_54();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_55();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_27();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_57`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_1();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_58`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_58() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_MORELINKOBJS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_59`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_59() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_56();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_58();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_25();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_6`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("requiresModuleSystem"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_60`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_60() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_MORELINKLIBS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_61`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_61() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_59();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_60();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_23();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_62`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_62() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_MORELINKARGS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_63`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_63() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_61();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_62();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_21();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_64`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_64() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_46();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_65`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_65() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_63();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_64();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_19();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_66`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_66() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instdecodetomlbackend_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_67`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_67() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_BACKEND_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_66();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_68`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_68() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_65();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_67();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_17();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_69`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_69() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_2();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_7`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_6();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_70`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_70() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_PLATFORMINDEPENDENT_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_69();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_71`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_71() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_68();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_70();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_15();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_72`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_0();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_73`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_73() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_PRECOMPILEIMPORTS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_74`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_74() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_71();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_73();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_13();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_75`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_75() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_DYNLIBS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_76`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_76() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_74();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_75();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_11();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_77`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_77() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_PLUGINS_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_57();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_78`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_78() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_76();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_77();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_79`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_79() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_REQUIRESMODULESYSTEM_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_8`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("plugins")));
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_80`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_80() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_78();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_79();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_7();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_81`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_81() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_72();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_82`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_82() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_80();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_81();
+        let x_3 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_5();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanConfig.instConfigTomlInfo._closed_9`
+pub fn c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanconfig_instconfigtomlinfo_closed_8();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanLibConfig.instConfigTomlInfo._closed_2`
+pub fn c_l_private_lake_load_toml_0_lake_leanlibconfig_instconfigtomlinfo_closed_2() -> lean_obj::Obj
+{
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lake_toml_value_instdecodetomlfilepath_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.LeanLibConfig.instConfigTomlInfo._closed_48`
+pub fn c_l_private_lake_load_toml_0_lake_leanlibconfig_instconfigtomlinfo_closed_48()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_leanlibconfig_instconfigtomlinfo_closed_2();
+        lean_obj::Value::into_obj(p_l_lake_decodetoml_2(lean_obj::Obj::boxed(0), x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo`
+pub fn c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_3()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo._closed_0`
+pub fn c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("packagesDir"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo._closed_1`
+pub fn c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_0();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo._closed_2`
+pub fn c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ.get().clone();
+        let x_2 = c_l_private_lake_load_toml_0_lake_leanlibconfig_instconfigtomlinfo_closed_48();
+        let x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
+        lean_obj::Value::into_obj(p_l_lake_decodefieldcore_boxed_5(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Load.Toml.0.Lake.WorkspaceConfig.instConfigTomlInfo._closed_3`
+pub fn c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(1);
+        let x_2 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_2();
+        let x_3 = c_l_private_lake_load_toml_0_lake_workspaceconfig_instconfigtomlinfo_closed_1();
+        f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(
+            x_3.clone(),
+            x_2.clone(),
+            x_1.clone(),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Toml.Grammar.0.Lake.Toml.keyvalCore.formatter._closed_0._boxed_const_1`
+pub fn c_l_private_lake_toml_grammar_0_lake_toml_keyvalcore_formatter_closed_0_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 61u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_0._boxed_const_1`
+pub fn c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_0_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 92u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `WellFounded.opaqueFix₃._at_.String.Slice.contains._at_._private.Lake.CLI.Init.0.Lake.validatePkgName.spec_2.spec_2._redArg._closed_1._boxed_const_1`
+pub fn c_l_wellfounded_opaquefix_u2083_at_00string_slice_contains_at_00_private_lake_cli_init_0_lake_validatepkgname_spec_2_spec_2_redarg_closed_1_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 47u32;
+        lean_obj::Obj::boxed(x_1 as usize)
     });
     V.get().clone()
 }

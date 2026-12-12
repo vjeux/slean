@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b9fd82ecb61cf557
+//! ports.txt fingerprint: 932fc1730387ca3c
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -963,8 +963,10 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer (boxed)
     ];
     aliases [];
-    globals [l_Lean_PrettyPrinter_Delaborator_declSigWithId];
+    globals [];
     scalar_globals [];
+    init_steps runtime [builtin l___private_Lean_PrettyPrinter_Delaborator_DeclWithSig_0__Lean_PrettyPrinter_Delaborator_declSigWithId___regBuiltin_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter__3 "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter" Declare, builtin l___private_Lean_PrettyPrinter_Delaborator_DeclWithSig_0__Lean_PrettyPrinter_Delaborator_declSigWithId___regBuiltin_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer__7 "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer" Declare, constant l_Lean_PrettyPrinter_Delaborator_declSigWithId "Lean.PrettyPrinter.Delaborator.declSigWithId"] meta [];
+    global l_Lean_PrettyPrinter_Delaborator_declSigWithId = crate::gen_constants::c_l_lean_prettyprinter_delaborator_declsigwithid;
 }
 
 lean_obj::export! {
@@ -2583,6 +2585,11 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_parsercompiler_attribute_pending;
+    global l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1 = crate::gen_constants::c_l_lean_parsercompiler_registercombinatorattribute_auto_1;
 }
 
 lean_obj::export! {

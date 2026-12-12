@@ -1553,9 +1553,15 @@ _private.Lean.Environment.0.Lean.instTypeNameAsyncConsts = derived::_private_lea
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.TraceTree.result?
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.TagDeclarationExtension.instInhabited._aux_1 = gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1
 Lean.instToStringModuleIdx = gen_constants::c_l_lean_insttostringmoduleidx
+# pending (generated constants, off until their landing gate): Lean.getMaxHeight._boxed_const_1 = gen_constants::c_l_lean_getmaxheight_boxed_const_1
 Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmonadquotation
 Lean.Parser.Command.registerLabelAttr = gen_constants::c_l_lean_parser_command_registerlabelattr
+# pending (generated constants, off until their landing gate): Lean.mkLabelAttr._auto_1 = gen_constants::c_l_lean_mklabelattr_auto_1
+# pending (generated constants, off until their landing gate): Lean.mkLabelExt._auto_1 = gen_constants::c_l_lean_mklabelext_auto_1
+# pending (generated constants, off until their landing gate): Lean.registerLabelAttr._auto_1 = gen_constants::c_l_lean_registerlabelattr_auto_1
+_private.Lean.LoadDynlib.0.Lean.DynlibImpl = gen_constants::c_l_private_lean_loaddynlib_0_lean_dynlibimpl
 Lean.errorDescriptionWidget = gen_constants::c_l_lean_errordescriptionwidget
 Lean.Plugin.instCoeFilePath = gen_constants::c_l_lean_plugin_instcoefilepath
 Lean.Plugin.instFromJson = gen_constants::c_l_lean_plugin_instfromjson
