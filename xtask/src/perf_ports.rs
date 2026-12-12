@@ -1,4 +1,4 @@
-//! `cargo xtask perf-ports [--on] [--root DIR]`: the ports.txt entries that are off only for
+//! `cargo xtask perf-ports [--on [--only FILE]] [--root DIR]`: the ports.txt entries that are off only for
 //! performance (fully ported, but their compiled callers reach them through C exports that cost
 //! more than the body), counted per crate; `--on` switches them on in place, for the all-Rust
 //! finish-line build, where no compiled caller remains (the coordinator, Dec 10).
@@ -88,6 +88,25 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .position(|a| a == "--root")
         .and_then(|i| args.get(i + 1))
         .map_or_else(crate::util::repo_root, std::path::PathBuf::from);
+    // --only FILE: with --on, only the performance entries whose declaration FILE lists (one per
+    // line), e.g. the modules a `perf --ports-off-each` sweep cleared (the coordinator, Dec 11:
+    // switch on the eight modules that passed, hold Lean.Declaration's).
+    let only: Option<std::collections::HashSet<String>> = match args
+        .iter()
+        .position(|a| a == "--only")
+        .and_then(|i| args.get(i + 1))
+    {
+        Some(f) => Some(
+            std::fs::read_to_string(f)
+                .map_err(|e| format!("{f}: {e}"))?
+                .lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(String::from)
+                .collect(),
+        ),
+        None => None,
+    };
     // The declarations an active entry already names, in any crate: a performance comment for
     // one of them is stale (switching it on would define the entry twice).
     // Active entries only: a `# unreferenced` mark does not define the declaration, and a
@@ -124,7 +143,12 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                         perf_names.push(crate::port_context::display_name(l.trim()).to_string());
                         switched.insert(crate::port_context::display_name(l.trim()).to_string());
                     }
-                    if on {
+                    let selected = only.as_ref().is_none_or(|o| {
+                        entry.split_once('=').is_some_and(|(l, _)| {
+                            o.contains(crate::port_context::display_name(l.trim()))
+                        })
+                    });
+                    if on && selected {
                         out.push_str(entry.trim_end());
                         out.push('\n');
                         changed = true;
