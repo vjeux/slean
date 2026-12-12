@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 pub const USAGE: &str = "\
   repl bench --repl DIR --mathlib DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
              [--rounds N] [--pool K] [--workloads W,…] [--prover N] [--verify-batch]
-             [--json FILE] [--keep DIR]
+             [--problems FILE [--problems-n N]] [--json FILE] [--keep DIR]
       spec 034 FR6: the reference REPL (DIR's .lake/build/bin/repl, built with TC, default elan's
       v4.36.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
       sessions over the Mathlib project DIR (its LEAN_PATH from TC's `lake env`): `import
@@ -29,7 +29,11 @@ pub const USAGE: &str = "\
       whole file with `import Mathlib` in every request: the reference imports each time and
       keeps every import (about 2 GB more a request), slean imports once.
       --verify-batch: the prover files through the candidate's `verify-batch` too (spec 033),
-      plain and --strict. --keep: each workload's requests and best responses in DIR.";
+      plain and --strict. --problems: the first N (default 50) problems of a DeepSeek-Prover-style
+      JSONL file (its miniF2F file: `header`, `formal_statement`) give the minif2f-commands
+      workloads (8 portfolio tactics on each, as commands on the header's environment) and
+      minif2f-search (each statement's proof state, then the portfolio: one tactic a request
+      against one batch a proof state). --keep: each workload's requests and best responses in DIR.";
 
 /// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
 pub const THEOREMS: &[&str] = &[
@@ -617,7 +621,23 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         .map(|r| r.parse().map_err(|_| "--prover N".to_string()))
         .transpose()?
         .unwrap_or(6);
-    for w in workloads(prover_n) {
+    let mut all = workloads(prover_n);
+    if let Some(p) = a.value("problems") {
+        let n: usize = a
+            .value("problems-n")
+            .map(|r| r.parse().map_err(|_| "--problems-n N".to_string()))
+            .transpose()?
+            .unwrap_or(50);
+        let (header, statements) = load_problems(p, n)?;
+        let ok = searchable(&sides[0], &header, &statements, &lean_path, &cwd)?;
+        println!(
+            "problems: {} from {p}, {} with a proof state to search from",
+            statements.len(),
+            ok.len()
+        );
+        all.extend(minif2f_workloads(&header, &statements, &ok));
+    }
+    for w in all {
         if only
             .as_ref()
             .is_some_and(|o| !o.iter().any(|n| n == w.name))
@@ -845,4 +865,145 @@ fn verify_batch_run(
         r.rusage.maxrss / 1024,
         ok,
     ))
+}
+
+/// The tactics a prover's first attempts try on each problem (a portfolio, DSP-style).
+pub const PORTFOLIO: &[&str] = &[
+    "norm_num",
+    "linarith",
+    "nlinarith",
+    "simp",
+    "omega",
+    "positivity",
+    "decide",
+    "aesop",
+];
+
+/// The first `n` problems of a DeepSeek-Prover-style JSONL file (`header`, and
+/// `formal_statement` ending in `:= by`, as its miniF2F file has them): the header and preamble
+/// (with `maxHeartbeats 0` bounded to 200000, so that no attempt runs forever), and the statements.
+fn load_problems(path: &str, n: usize) -> Result<(String, Vec<String>), String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("{path}: {e}"))?;
+    let mut header = String::new();
+    let mut statements = vec![];
+    for line in text.lines().filter(|l| !l.trim().is_empty()).take(n) {
+        let v: serde_json::Value =
+            serde_json::from_str(line).map_err(|e| format!("{path}: {e}"))?;
+        if header.is_empty() {
+            header = v
+                .get("header")
+                .and_then(|h| h.as_str())
+                .unwrap_or("import Mathlib\n\n")
+                .replace("maxHeartbeats 0", "maxHeartbeats 200000");
+        }
+        let s = v
+            .get("formal_statement")
+            .and_then(|s| s.as_str())
+            .ok_or(format!("{path}: a problem without formal_statement"))?;
+        statements.push(s.trim_end().to_string());
+    }
+    Ok((header, statements))
+}
+
+/// The miniF2F workloads: the header and preamble once (environment 0), then every portfolio
+/// tactic on every problem as a command on it (sequential and pipelined); and a search: each
+/// problem's statement left to `sorry` (its proof state), then the portfolio from each proof
+/// state, one tactic a request on the reference and one batch a proof state on slean.
+/// `searchable`: the problems whose statement gives exactly one `sorry`.
+fn minif2f_workloads(header: &str, statements: &[String], searchable: &[usize]) -> Vec<Workload> {
+    let setup = format!("{{\"cmd\": {}}}", json_str(header));
+    let mut commands = vec![setup.clone()];
+    for s in statements {
+        for t in PORTFOLIO {
+            commands.push(format!(
+                "{{\"cmd\": {}, \"env\": 0}}",
+                json_str(&format!("{s} {t}"))
+            ));
+        }
+    }
+    let mut search = vec![setup.clone()];
+    for &k in searchable {
+        search.push(format!(
+            "{{\"cmd\": {}, \"env\": 0}}",
+            json_str(&format!("{} sorry", statements[k]))
+        ));
+    }
+    let mut batches = search.clone();
+    for ps in 0..searchable.len() {
+        for t in PORTFOLIO {
+            search.push(format!(
+                "{{\"tactic\": {}, \"proofState\": {ps}}}",
+                json_str(t)
+            ));
+        }
+        batches.push(format!(
+            "{{\"proofState\": {ps}, \"slean\": {{\"tactics\": [{}]}}}}",
+            PORTFOLIO
+                .iter()
+                .map(|t| json_str(t))
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    vec![
+        Workload {
+            name: "minif2f-commands",
+            requests: commands.clone(),
+            candidate: None,
+            pipelined_from: None,
+        },
+        Workload {
+            name: "minif2f-commands-pipelined",
+            requests: commands,
+            candidate: None,
+            pipelined_from: Some(1),
+        },
+        Workload {
+            name: "minif2f-search",
+            requests: search,
+            candidate: Some(batches),
+            pipelined_from: None,
+        },
+    ]
+}
+
+/// The problems whose statement, left to `sorry` on the header's environment, gives exactly one
+/// `sorry` and no error (a proof state to search from), by a session on `side`.
+fn searchable(
+    side: &Side,
+    header: &str,
+    statements: &[String],
+    lean_path: &str,
+    cwd: &Path,
+) -> Result<Vec<usize>, String> {
+    let mut reqs = vec![format!("{{\"cmd\": {}}}", json_str(header))];
+    for s in statements {
+        reqs.push(format!(
+            "{{\"cmd\": {}, \"env\": 0}}",
+            json_str(&format!("{s} sorry"))
+        ));
+    }
+    let run = run_session(side, &reqs, Some(1), lean_path, cwd)?;
+    Ok(run
+        .responses
+        .iter()
+        .skip(1)
+        .enumerate()
+        .filter(|(_, r)| {
+            let v: serde_json::Value = serde_json::from_str(r.trim()).unwrap_or_default();
+            let sorries = v
+                .get("sorries")
+                .and_then(|s| s.as_array())
+                .map_or(0, Vec::len);
+            let errors = v
+                .get("messages")
+                .and_then(|m| m.as_array())
+                .is_some_and(|m| {
+                    m.iter()
+                        .any(|m| m.get("severity").and_then(|s| s.as_str()) == Some("error"))
+                });
+            sorries == 1 && !errors
+        })
+        .map(|(k, _)| k)
+        .collect())
 }
