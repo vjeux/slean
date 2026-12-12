@@ -6048,7 +6048,6 @@ lean::parser::command::WHERE_STRUCT_INST
 lean::parser::command::end_local_scope_syntax
 lean::parser::command::opt_named_prio_formatter
 lean::parser::command::opt_named_prio_parenthesizer
-lean::parser::command::skip_until
 lean::parser::command::visibility_formatter
 lean::parser::command::visibility_parenthesizer
 lean::parser::extension::ALIAS_EXTENSION

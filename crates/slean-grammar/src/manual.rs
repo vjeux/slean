@@ -21,6 +21,9 @@ mod paps {
         pub pap fn comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_commentBodyFn" / 2;
         pub pap fn verso_comment_body_fn() -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBodyFn" / 2;
         pub pap fn verso_comment_body_lam_0(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_Command_versoCommentBody___lam__0" / 2;
+        pub pap fn take_until_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeUntilFn___boxed" / 3;
+        pub pap fn take_while_fn(pred: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_takeWhileFn___boxed" / 3;
+        pub pap fn andthen_fn(p: lean_obj::Obj, q: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Parser_andthenFn" / 4;
     }
 }
 
@@ -94,13 +97,13 @@ pub fn term_explicit_univ() -> Parser {
 
 /// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWs := skipUntil Char.isWhitespace`.
 pub fn skip_until_ws() -> Parser {
-    lean_calls::lean::parser::command::skip_until(paps::skip_until_lam_2().into_obj())
+    skip_until(paps::skip_until_lam_2().into_obj())
 }
 
 /// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntilWsOrDelim`: `skipUntil` until
 /// whitespace or one of `()`, `:`, `{}`, `|`.
 pub fn skip_until_ws_or_delim() -> Parser {
-    lean_calls::lean::parser::command::skip_until(paps::skip_until_ws_or_delim_lam_0().into_obj())
+    skip_until(paps::skip_until_ws_or_delim_lam_0().into_obj())
 }
 
 /// `Lean.Parser.Command.declId`: `leading_parser ident >> optional (checkNoWsBefore "no space before
@@ -111,9 +114,7 @@ pub fn command_decl_id() -> Parser {
     let ident = || lean_calls::lean::parser::extra::IDENT.get().clone();
     // the compiled closure's fixed argument is `true`, the value of `c.isWhitespace ||` (4.36's
     // `declId._lam_0` keeps `[',', '}']` as a closed term of its own)
-    let recover_to = lean_calls::lean::parser::command::skip_until(
-        paps::decl_id_lam_0(Obj::boxed(1)).into_obj(),
-    );
+    let recover_to = skip_until(paps::decl_id_lam_0(Obj::boxed(1)).into_obj());
     let univs = pb::andthen(
         pb::check_no_ws_before(s("no space before '.{'")),
         pb::andthen(
@@ -224,4 +225,16 @@ pub mod aux_lams {
         )
         .into_obj()
     }
+}
+
+/// `_private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil pred` (src/Lean/Parser/Command.lean:28):
+/// `andthenFn (takeUntilFn pred) (takeWhileFn Char.isWhitespace)` with the default info, as partial
+/// applications of the exported functions (a parser stored in an environment extension is
+/// compacted into .olean snapshots, where a native Rust closure cannot go).
+pub fn skip_until(pred: Obj) -> Parser {
+    let f = paps::andthen_fn(
+        paps::take_until_fn(pred).into_obj(),
+        paps::take_while_fn(paps::skip_until_lam_2().into_obj()).into_obj(),
+    );
+    slean_parser::safe::basic::parser_of(f)
 }

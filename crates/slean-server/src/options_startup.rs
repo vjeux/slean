@@ -90,3 +90,10 @@ pub fn init_fn_builtin_modules_ref()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     mk_ref(lean_obj::Obj::boxed(1))
 }
+
+/// `instance : ToString RefcountKind` (src/Lean/Compiler/IR/EmitLLVM.lean:154): `inc` or `dec`,
+/// the method of the instance abi-gen's constants build.
+pub fn inst_to_string_refcount_kind_lam_0(x: u8) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    lean_obj::LString::new(if x == 0 { "inc" } else { "dec" }).into_obj()
+}
