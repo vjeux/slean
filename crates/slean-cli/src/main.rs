@@ -25,6 +25,7 @@
 mod daemon;
 mod daemon_fast;
 mod export;
+mod repl;
 mod verify_batch;
 
 use slean_term::Terms;
@@ -82,6 +83,14 @@ fn main() {
                 .map(|a| a.to_string_lossy().into_owned())
                 .collect();
             std::process::exit(slean_snapshot_client::cli::main(&rest));
+        }
+        // leanprover-community/repl's protocol (spec 034).
+        Some("repl") => {
+            let rest: Vec<String> = args[2..]
+                .iter()
+                .map(|a| a.to_string_lossy().into_owned())
+                .collect();
+            std::process::exit(repl::main(&rest));
         }
         // Many independent files checked in one warm process per header (spec 033).
         Some("verify-batch") => {

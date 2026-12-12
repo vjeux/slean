@@ -1,0 +1,478 @@
+//! `slean repl` (spec 034): the protocol of leanprover-community/repl (the reference REPL, at its
+//! v4.36.0 commit), in Rust: JSON commands on stdin, separated by blank lines, and a JSON response
+//! to each on stdout followed by a blank line; commands run on environment ids, `sorry`s come
+//! back with their goals as proof states, tactics run on proof-state ids, and environments and
+//! proof states pickle to files. Port of the REPL's `REPL/Main.lean` (Copyright (c) 2023 Scott
+//! Morrison, Apache 2.0): the input loop, the commands' JSON decoding (the derived `FromJson`
+//! instances, field by field, with their error messages) and the responses (printed with Lean's
+//! own `Json.pretty`, so that they are byte-identical to the reference REPL's, spec 034 FR1).
+
+#![forbid(unsafe_code)]
+
+mod command;
+mod infotree;
+mod pickle;
+mod snapshots;
+mod tactic;
+
+use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Except, ExceptView};
+use lean_types::lean::data::json::basic::{Json, JsonApi, JsonView};
+use lean_types::prelude::*;
+use std::io::{BufRead, Write};
+
+/// The command-mode options (`REPL.CommandOptions`).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CommandOptions {
+    pub all_tactics: Option<bool>,
+    pub root_goals: Option<bool>,
+    pub infotree: Option<String>,
+}
+
+/// The commands the reference REPL accepts (`Input`), in the order `parse` tries them.
+#[derive(Clone)]
+pub enum Input {
+    ProofStep {
+        proof_state: Nat,
+        tactic: String,
+    },
+    PickleEnvironment {
+        env: Nat,
+        pickle_to: String,
+    },
+    UnpickleEnvironment {
+        unpickle_env_from: String,
+    },
+    PickleProofState {
+        proof_state: Nat,
+        pickle_to: String,
+    },
+    UnpickleProofState {
+        unpickle_proof_state_from: String,
+        env: Option<Nat>,
+    },
+    Command {
+        opts: CommandOptions,
+        env: Option<Nat>,
+        cmd: String,
+    },
+    File {
+        opts: CommandOptions,
+        env: Option<Nat>,
+        path: String,
+    },
+}
+
+/// An error ending the session the way the reference REPL's does: `uncaught exception: <msg>`
+/// on stderr, exit code 1.
+#[derive(Debug, PartialEq)]
+pub struct Uncaught(pub String);
+
+/// One field of a derived `FromJson` structure: `getObjValAs? j α "field"`, its error prefixed
+/// with `<structure>.<field>: `.
+struct Fields<'a> {
+    j: &'a Json,
+    structure: &'static str,
+}
+
+impl Fields<'_> {
+    fn val(&self, field: &str) -> Json {
+        lean_calls::lean::data::json::basic::get_obj_val_d(self.j.clone(), &LString::new(field))
+    }
+
+    fn err(&self, field: &str, e: &LString) -> String {
+        format!("{}.{field}: {}", self.structure, e.as_str())
+    }
+
+    fn string(&self, field: &str) -> Result<String, String> {
+        except(lean_calls::lean::data::json::basic::get_str_q(
+            self.val(field),
+        ))
+        .map(|s| s.as_str().to_string())
+        .map_err(|e| self.err(field, &e))
+    }
+
+    fn nat(&self, field: &str) -> Result<Nat, String> {
+        except(lean_calls::lean::data::json::basic::get_nat_q(
+            self.val(field),
+        ))
+        .map_err(|e| self.err(field, &e))
+    }
+
+    /// `Option α`'s `FromJson`: `null` (or a missing field) is `none`.
+    fn opt<T>(
+        &self,
+        field: &str,
+        f: impl Fn(&Self, &str) -> Result<T, String>,
+    ) -> Result<Option<T>, String> {
+        let v = self.val(field);
+        if matches!(v.view(), JsonView::Null) {
+            Ok(None)
+        } else {
+            f(self, field).map(Some)
+        }
+    }
+
+    fn bool(&self, field: &str) -> Result<bool, String> {
+        except(lean_calls::lean::data::json::basic::get_bool_q(
+            &self.val(field),
+        ))
+        .map(|b| b.get())
+        .map_err(|e| self.err(field, &e))
+    }
+
+    fn options(&self) -> Result<CommandOptions, String> {
+        Ok(CommandOptions {
+            all_tactics: self.opt("allTactics", Self::bool)?,
+            root_goals: self.opt("rootGoals", Self::bool)?,
+            infotree: self.opt("infotree", Self::string)?,
+        })
+    }
+}
+
+fn except<T: Value>(r: Except<LString, T>) -> Result<T, LString> {
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(a0.clone()),
+        _ => unreachable!("Except has two constructors"),
+    }
+}
+
+/// `parse query` (REPL/Main.lean): the JSON, then each command's decoder in the reference
+/// REPL's order; the last decoder's error when none applies.
+pub fn parse(query: &str) -> Result<Input, Uncaught> {
+    let j = match except(lean_calls::lean::data::json::parser::parse(LString::new(
+        query,
+    ))) {
+        Ok(j) => j,
+        Err(e) => {
+            return Err(Uncaught(error_json(&format!(
+                "Could not parse JSON:\n{}",
+                e.as_str()
+            ))));
+        }
+    };
+    let f = |structure| Fields { j: &j, structure };
+    let proof_step = || -> Result<Input, String> {
+        let s = f("REPL.ProofStep");
+        Ok(Input::ProofStep {
+            proof_state: s.nat("proofState")?,
+            tactic: s.string("tactic")?,
+        })
+    };
+    let pickle_env = || -> Result<Input, String> {
+        let s = f("REPL.PickleEnvironment");
+        Ok(Input::PickleEnvironment {
+            env: s.nat("env")?,
+            pickle_to: s.string("pickleTo")?,
+        })
+    };
+    let unpickle_env = || -> Result<Input, String> {
+        let s = f("REPL.UnpickleEnvironment");
+        Ok(Input::UnpickleEnvironment {
+            unpickle_env_from: s.string("unpickleEnvFrom")?,
+        })
+    };
+    let pickle_proof = || -> Result<Input, String> {
+        let s = f("REPL.PickleProofState");
+        Ok(Input::PickleProofState {
+            proof_state: s.nat("proofState")?,
+            pickle_to: s.string("pickleTo")?,
+        })
+    };
+    let unpickle_proof = || -> Result<Input, String> {
+        let s = f("REPL.UnpickleProofState");
+        Ok(Input::UnpickleProofState {
+            unpickle_proof_state_from: s.string("unpickleProofStateFrom")?,
+            env: s.opt("env", Fields::nat)?,
+        })
+    };
+    let command = || -> Result<Input, String> {
+        let s = f("REPL.Command");
+        let opts = s.options()?;
+        Ok(Input::Command {
+            opts,
+            env: s.opt("env", Fields::nat)?,
+            cmd: s.string("cmd")?,
+        })
+    };
+    let file = || -> Result<Input, String> {
+        let s = f("REPL.File");
+        let opts = s.options()?;
+        Ok(Input::File {
+            opts,
+            env: s.opt("env", Fields::nat)?,
+            path: s.string("path")?,
+        })
+    };
+    let decoders: [&dyn Fn() -> Result<Input, String>; 7] = [
+        &proof_step,
+        &pickle_env,
+        &unpickle_env,
+        &pickle_proof,
+        &unpickle_proof,
+        &command,
+        &file,
+    ];
+    let mut last = String::new();
+    for d in decoders {
+        match d() {
+            Ok(i) => return Ok(i),
+            Err(e) => last = e,
+        }
+    }
+    Err(Uncaught(error_json(&format!(
+        "Could not parse as a valid JSON command:\n{last}"
+    ))))
+}
+
+/// A JSON string.
+pub fn jstr(s: &str) -> Json {
+    Json::str(LString::new(s))
+}
+
+/// A JSON natural number.
+pub fn jnat(n: &Nat) -> Json {
+    Json::num(lean_calls::lean::data::json::basic::from_nat(n.clone()))
+}
+
+/// `Json.mkObj` of the fields, in order.
+pub fn mk_obj(fields: Vec<(&str, Json)>) -> Json {
+    let list = lean_types::List::from_vec(
+        fields
+            .into_iter()
+            .map(|(k, v)| lean_types::Prod::new(LString::new(k), v))
+            .collect(),
+    );
+    lean_calls::lean::data::json::basic::mk_obj(&list)
+}
+
+/// `toString (toJson (⟨msg⟩ : Error))`: `{"message": msg}`, as `Json.pretty` prints it.
+pub fn error_json(msg: &str) -> String {
+    pretty(&mk_obj(vec![("message", jstr(msg))]))
+}
+
+/// `toString j`: `Json.pretty j` (line width 80).
+pub fn pretty(j: &Json) -> String {
+    lean_calls::lean::data::json::printer::pretty(j.clone(), &Nat::small(80))
+        .as_str()
+        .to_string()
+}
+
+/// `getLines` (REPL/Main.lean): lines up to a blank one (whitespace only), each but the blank
+/// one with its trailing whitespace trimmed; a blank first line is returned as it is, and the
+/// end of the input gives `""`.
+pub fn get_lines(r: &mut impl BufRead) -> std::io::Result<String> {
+    let mut out = String::new();
+    loop {
+        let mut line = String::new();
+        r.read_line(&mut line)?;
+        if line.trim_matches(is_ascii_ws).is_empty() {
+            out.push_str(&line);
+            return Ok(out);
+        }
+        out.push_str(line.trim_end_matches(is_ascii_ws));
+    }
+}
+
+/// Lean's `Char.isWhitespace` for `trimAscii`: space, tab, line feed, carriage return.
+pub(crate) fn is_ascii_ws(c: char) -> bool {
+    matches!(c, ' ' | '\t' | '\n' | '\r')
+}
+
+/// The REPL's state: environments after commands, and proof states.
+#[derive(Default)]
+pub struct State {
+    pub cmd_states: Vec<command::CommandSnapshot>,
+    pub proof_states: Vec<snapshots::ProofSnapshot>,
+}
+
+/// The index `n` when it names an element of a table of `len`.
+pub(crate) fn index(n: &Nat, len: usize) -> Option<usize> {
+    n.to_u64()
+        .and_then(|n| usize::try_from(n).ok())
+        .filter(|&n| n < len)
+}
+
+/// Runs one parsed input: its JSON response, or an uncaught error ending the session. Each
+/// command checks what the reference REPL's does, in its order (`runCommand`, `processFile`,
+/// `runProofStep`, `pickleCommandSnapshot`, `unpickleCommandSnapshot`, `pickleProofSnapshot`,
+/// `unpickleProofSnapshot`), down to the capital `S` of `pickleProofSnapshot`'s unknown state.
+pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
+    let unknown_env = |state: &State, env: &Option<Nat>| {
+        env.as_ref()
+            .is_some_and(|e| index(e, state.cmd_states.len()).is_none())
+    };
+    match input {
+        Input::Command { opts, env, cmd } => {
+            if unknown_env(state, &env) {
+                return Ok(error_value("Unknown environment."));
+            }
+            run_command(state, &opts, env, &cmd)
+        }
+        Input::File { opts, env, path } => {
+            // `processFile`: the file is read before the environment is looked up.
+            let file = lean_types::init::system::file_path::FilePath::mk(LString::new(&path));
+            let cmd = match lean_calls::init::system::io::read_file(&file) {
+                Ok(s) => s.as_str().to_string(),
+                Err(e) => {
+                    let msg = lean_calls::init::system::io_error::to_string(e);
+                    return Ok(error_value(msg.as_str()));
+                }
+            };
+            if unknown_env(state, &env) {
+                return Ok(error_value("Unknown environment."));
+            }
+            run_command(state, &opts, env, &cmd)
+        }
+        Input::ProofStep {
+            proof_state,
+            tactic,
+        } => match index(&proof_state, state.proof_states.len()) {
+            None => Ok(error_value("Unknown proof state.")),
+            Some(i) => tactic::run_proof_step(state, i, &tactic),
+        },
+        Input::PickleEnvironment { env, pickle_to } => {
+            if index(&env, state.cmd_states.len()).is_none() {
+                return Ok(error_value("Unknown environment."));
+            }
+            pickle::pickle_command(&state.cmd_states[i_env(&env, state)], &pickle_to)
+                .map_err(io_uncaught)?;
+            Ok(mk_obj(vec![("env", jnat(&env))]))
+        }
+        Input::UnpickleEnvironment { unpickle_env_from } => {
+            let s = pickle::unpickle_command(&unpickle_env_from).map_err(io_uncaught)?;
+            let id = state.cmd_states.len();
+            state.cmd_states.push(s);
+            Ok(mk_obj(vec![("env", jnat(&Nat::small(id)))]))
+        }
+        Input::PickleProofState {
+            proof_state,
+            pickle_to,
+        } => {
+            if index(&proof_state, state.proof_states.len()).is_none() {
+                return Ok(error_value("Unknown proof State."));
+            }
+            let i = index(&proof_state, state.proof_states.len()).expect("known");
+            let p = state.proof_states[i].clone();
+            pickle::pickle_proof(&p, &pickle_to).map_err(io_uncaught)?;
+            tactic::create_proof_step_response(state, p, None)
+        }
+        Input::UnpickleProofState {
+            unpickle_proof_state_from,
+            env,
+        } => {
+            if unknown_env(state, &env) {
+                return Ok(error_value("Unknown environment."));
+            }
+            let cmd = env
+                .as_ref()
+                .map(|e| state.cmd_states[i_env(e, state)].clone());
+            let p = pickle::unpickle_proof(&unpickle_proof_state_from, cmd.as_ref())
+                .map_err(io_uncaught)?;
+            tactic::create_proof_step_response(state, p, None)
+        }
+    }
+}
+
+/// What `slean repl` cannot run yet ends the session, as an uncaught error naming it.
+pub(crate) fn not_yet(what: &str) -> Uncaught {
+    Uncaught(format!(
+        "slean repl: {what} is not implemented yet (spec 034 FR1)"
+    ))
+}
+
+/// `runCommand` once the environment is known to exist.
+fn run_command(
+    state: &mut State,
+    opts: &CommandOptions,
+    env: Option<Nat>,
+    cmd: &str,
+) -> Result<Json, Uncaught> {
+    command::run_command(state, opts, env, cmd)
+}
+
+/// `{"message": msg}` as a JSON value.
+pub fn error_value(msg: &str) -> Json {
+    mk_obj(vec![("message", jstr(msg))])
+}
+
+/// The read-eval-print loop (`repl.loop`): until the input ends (an empty query).
+pub fn repl_loop(r: &mut impl BufRead, state: &mut State) -> Result<(), Uncaught> {
+    loop {
+        let query = get_lines(r).map_err(|e| Uncaught(e.to_string()))?;
+        if query.is_empty() {
+            return Ok(());
+        }
+        if query.starts_with('#') || query.starts_with("--") {
+            continue;
+        }
+        let j = run_input(state, parse(&query)?)?;
+        let mut out = std::io::stdout().lock();
+        let _ = writeln!(out, "{}", pretty(&j));
+        let _ = writeln!(out);
+        let _ = out.flush();
+    }
+}
+
+/// `slean repl`: Lean's runtime initialized as `lean`'s is, then the reference REPL's `main`.
+pub fn main(_args: &[String]) -> i32 {
+    crate::verify_batch::link_ports();
+    // Native code of the packages, as the frontend loads it (spec 015 FR4).
+    slean_build::aot::load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
+    lean_obj::lean_main::run_lean_main_with_args(cargs, crate::verify_batch::init, repl_main)
+}
+
+/// The reference REPL's `main`: `initSearchPath (← Lean.findSysroot)`, then the loop. An
+/// uncaught error is an `IO.userError`, which the runtime reports as `uncaught exception: …`
+/// with exit code 1, as for the reference REPL.
+fn repl_main(_args: Obj) -> Result<Obj, Obj> {
+    let sysroot = lean_calls::lean::util::path::find_sysroot(LString::new("lean"))
+        .map_err(|e| e.into_obj())?;
+    lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())
+        .map_err(|e| e.into_obj())?;
+    let stdin = std::io::stdin();
+    let mut r = stdin.lock();
+    let mut state = State::default();
+    match repl_loop(&mut r, &mut state) {
+        Ok(()) => Ok(Obj::boxed(0)),
+        Err(Uncaught(msg)) => {
+            let _ = std::io::stdout().flush();
+            Err(lean_calls::init::system::io_error::user_error(LString::new(&msg)).into_obj())
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 034 FR1: queries run to a blank line, trailing whitespace trimmed; a blank first line
+    /// is a query of its own; the end of the input is the empty query.
+    #[test]
+    fn repl_get_lines_reads_queries_as_the_reference() {
+        let mut r = std::io::Cursor::new("{\"cmd\":\n  \"x\"  \n\n\n");
+        assert_eq!(get_lines(&mut r).unwrap(), "{\"cmd\":  \"x\"\n");
+        assert_eq!(get_lines(&mut r).unwrap(), "\n");
+        assert_eq!(get_lines(&mut r).unwrap(), "");
+        let mut r = std::io::Cursor::new("a\r\n\r\nb");
+        assert_eq!(get_lines(&mut r).unwrap(), "a\r\n");
+        assert_eq!(get_lines(&mut r).unwrap(), "b");
+    }
+}
+
+/// The index of an environment id known to exist.
+fn i_env(env: &Nat, state: &State) -> usize {
+    index(env, state.cmd_states.len()).expect("a known environment")
+}
+
+/// An `IO` error escaping a command, as the session's uncaught error.
+pub(crate) fn io_uncaught(e: lean_types::init::system::io_error::Error) -> Uncaught {
+    Uncaught(
+        lean_calls::init::system::io_error::to_string(e)
+            .as_str()
+            .to_string(),
+    )
+}

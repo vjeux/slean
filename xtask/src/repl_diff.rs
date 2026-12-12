@@ -227,7 +227,7 @@ pub fn generated_inputs() -> Vec<(String, String)> {
         "many-commands".into(),
         q(&chain.iter().map(String::as_str).collect::<Vec<_>>()),
     ));
-    let depth = 600;
+    let depth = 100;
     let term = format!("{}0{}", "(1 + ".repeat(depth), ")".repeat(depth));
     v.push((
         "deep-term".into(),

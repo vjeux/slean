@@ -628,7 +628,7 @@ fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
 /// The ports' entry points, as `slean_frontend::lean_main_with` references them: each registers
 /// its crate's Rust-to-Rust slots (spec 016 FR26) and keeps its code in the link (as `slean
 /// daemon` does).
-fn link_ports() {
+pub(crate) fn link_ports() {
     std::hint::black_box(slean_frontend::interpreter_entry_points());
     std::hint::black_box(slean_frontend::compacted_region_entry_points());
     std::hint::black_box(slean_olean_abi::lean::entry_points());
@@ -648,7 +648,7 @@ fn link_ports() {
 
 /// What `lean_main` does before option processing (src/util/shell.cpp): Lean's runtime and
 /// packages, the search path from `LEAN_PATH`, initializers enabled.
-fn init(_builtin: u8) -> Obj {
+pub(crate) fn init(_builtin: u8) -> Obj {
     lean_obj::lean_main::lean_initialize(false);
     if let Err(e) = lean_calls::lean::util::path::init_search_path_internal() {
         return lean_obj::closure::est_out(Err(e.into_obj()));

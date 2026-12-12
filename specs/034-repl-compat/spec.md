@@ -30,7 +30,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | TODO | integration |
+| FR1 | `repl_get_lines_reads_queries_as_the_reference`; `xtask repl diff --candidate "<slean>/bin/lean repl"` | unit, integration |
 | FR2 | TODO | integration |
 | FR3 | TODO | integration |
 | FR4 | TODO | integration |
