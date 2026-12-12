@@ -971,6 +971,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-cadical"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+]
+
+[[package]]
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
@@ -1666,6 +1673,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "slean-cadical",
  "slean-core",
  "slean-data",
  "slean-env",

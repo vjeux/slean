@@ -4,6 +4,7 @@
 pub mod attr;
 pub mod counterexample;
 pub mod external;
+pub mod external_in_process;
 pub mod lrat;
 pub mod main;
 pub mod normalize;

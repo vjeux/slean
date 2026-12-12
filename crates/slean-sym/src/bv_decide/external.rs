@@ -21,7 +21,7 @@ use lean_types::{Boxed, Prod};
 type Res<T> = Result<T, Exception>;
 
 /// `throwError msg` in `CoreM`: the message with its context, at the current reference.
-fn throw_error<T>(m: &mut CoreM<'_>, msg: &str) -> Res<T> {
+pub(crate) fn throw_error<T>(m: &mut CoreM<'_>, msg: &str) -> Res<T> {
     use slean_core::rt::core_m::CoreOps;
     use slean_core::rt::trace::TraceM;
     let r = m.ref_();
@@ -135,10 +135,48 @@ pub fn sat_query(
     binary_proofs: bool,
     mode: SolverMode,
 ) -> Res<SolverResult> {
+    let options = sat_options_add_lrat(sat_options_of_mode(mode), binary_proofs);
+    // perf-sat (spec 028 FR5): the bundled CaDiCaL in process, opt-in (external_in_process).
+    if super::external_in_process::enabled()
+        && super::external_in_process::is_bundled(solver_path.to_string().as_str())
+    {
+        let mut external = |m: &mut CoreM<'_>, proof: &str| {
+            let proof = lean_types::init::system::file_path::FilePath::mk(LString::new(proof));
+            sat_query_external(m, solver_path, problem_path, &proof, timeout, &options)
+        };
+        if let Some(r) = super::external_in_process::sat_query(
+            m,
+            problem_path.to_string().as_str(),
+            proof_output.to_string().as_str(),
+            timeout,
+            &options,
+            &mut external,
+        )? {
+            return Ok(r);
+        }
+    }
+    sat_query_external(
+        m,
+        solver_path,
+        problem_path,
+        proof_output,
+        timeout,
+        &options,
+    )
+}
+
+/// `satQuery`'s run of the solver's binary under `runInterruptible`.
+fn sat_query_external(
+    m: &mut CoreM<'_>,
+    solver_path: &lean_types::init::system::file_path::FilePath,
+    problem_path: &lean_types::init::system::file_path::FilePath,
+    proof_output: &lean_types::init::system::file_path::FilePath,
+    timeout: &Nat,
+    options: &SatOptions,
+) -> Res<SolverResult> {
     use lean_types::init::system::io::{
         SpawnArgs, SpawnArgsApi, Stdio, StdioConfig, StdioConfigApi,
     };
-    let options = sat_options_add_lrat(sat_options_of_mode(mode), binary_proofs);
     let cmd = solver_path.to_string().clone();
     let mut args = vec![
         problem_path.to_string().clone(),

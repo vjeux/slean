@@ -243,6 +243,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     ("lean-obj", 137),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
+    // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
+    // solver's C++ API and libc's memory streams.
+    ("slean-cadical", 18),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
