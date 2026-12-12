@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a1bf330abef79620
+//! ports.txt fingerprint: bb06220b3e61b18f
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -706,8 +706,6 @@ lean_obj::export! {
         l_Lean_Core_getMaxHeartbeats(O) -> O; // Lean.Core.getMaxHeartbeats def (@& Object) : TObject
         l_Lean_Core_getMessageLog(O, O) -> O; // Lean.Core.getMessageLog def (@& Object, @& TObject, Void) : Object
         l_Lean_Core_getMessageLog___boxed(O, O, O) -> O; // Lean.Core.getMessageLog (boxed)
-        l_Lean_Core_getMessageLog___redArg(O) -> O; // Lean.Core.getMessageLog._redArg def (@& TObject, Void) : Object
-        l_Lean_Core_getMessageLog___redArg___boxed(O, O) -> O; // Lean.Core.getMessageLog._redArg (boxed)
         l_Lean_Core_instantiateTypeLevelParams(O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams def (Object, TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Core_instantiateTypeLevelParams___boxed(O, O, O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams (boxed)
         l_Lean_Core_instantiateTypeLevelParams___redArg(O, O, O) -> O; // Lean.Core.instantiateTypeLevelParams._redArg def (Object, TObject, @& TObject, Void) : Object
@@ -726,7 +724,6 @@ lean_obj::export! {
         l_Lean_Core_setMessageLog___boxed(O, O, O, O) -> O; // Lean.Core.setMessageLog (boxed)
         l_Lean_Core_setMessageLog___redArg(O, O) -> O; // Lean.Core.setMessageLog._redArg def (Object, @& TObject, Void) : Object
         l_Lean_Core_setMessageLog___redArg___boxed(O, O, O) -> O; // Lean.Core.setMessageLog._redArg (boxed)
-        l_Lean_Core_withCurrHeartbeats___redArg(O, O, O) -> O; // Lean.Core.withCurrHeartbeats._redArg def (Object, Object, TObject) : TObject
         l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
         l_Lean_OptionFlags_ofOptions(O) -> u16; // Lean.OptionFlags.ofOptions def (@& Object) : UInt16
@@ -1201,6 +1198,17 @@ lean_obj::export! {
     port "_private.Lean.CoreM.0.Lean.initFn._lam_0._@.Lean.CoreM.1231651494._hygCtx._hyg.2" = crate::core_m_startup::init_fn_compile_decls_uninit {
         fn l___private_Lean_CoreM_0__Lean_initFn___lam__0_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_CoreM_0__Lean_initFn___lam__0_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Core.getMessageLog._redArg" = crate::gen_constants::d_l_lean_core_getmessagelog_redarg {
+        fn l_Lean_Core_getMessageLog___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_getMessageLog___redArg___boxed;
+    }
+    port "Lean.Core.withCurrHeartbeats._redArg" = crate::gen_constants::d_l_lean_core_withcurrheartbeats_redarg {
+        fn l_Lean_Core_withCurrHeartbeats___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Core.withCurrHeartbeats._redArg._lam_0" = crate::gen_constants::d_l_lean_core_withcurrheartbeats_redarg_lam_0 {
+        fn l_Lean_Core_withCurrHeartbeats___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Core_withCurrHeartbeats___redArg___lam__0___boxed;
     }
 }
 
@@ -2843,6 +2851,10 @@ lean_obj::export! {
     port "_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.4259277863._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_trace_extra_mod_uses {
         fn l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.PersistentHashMap.empty._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_1._redArg" = crate::gen_constants::d_l_lean_persistenthashmap_empty_at_00_private_lean_extramoduses_0_lean_initfn_00_x40_lean_extramoduses_231983239_hygctx_hyg_2_spec_1_redarg {
+        fn l_Lean_PersistentHashMap_empty___at___00__private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2__spec__1___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_empty___at___00__private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2__spec__1___redArg___boxed;
     }
 }
 

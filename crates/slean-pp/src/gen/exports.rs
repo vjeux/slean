@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d4ee529c6a0937e8
+//! ports.txt fingerprint: 2aea35f3d88d7220
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2052,7 +2052,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3 (boxed)
     ];
     extern_boxed [
         l_Lean_PrettyPrinter_Formatter_interpretParserDescr_x27___boxed = lean_pretty_printer_formatter_interpret_parser_descr(O, O, O, void) -> O; // Lean.PrettyPrinter.Formatter.interpretParserDescr' (boxed, over its extern symbol)
@@ -2548,6 +2547,14 @@ lean_obj::export! {
         fn l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4150507199____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
         boxed l___private_Lean_PrettyPrinter_Formatter_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Formatter_4150507199____hygCtx___hyg_2____boxed;
     }
+    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3 {
+        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___boxed;
+    }
+    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Formatter.visitArgs.spec_3._redArg" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg {
+        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -2563,7 +2570,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lean_Parser_StrInterpolation, runtime_initialize_Lean_ParserCompiler_Attribute, runtime_initialize_Lean_PrettyPrinter_Basic, runtime_initialize_Lean_PrettyPrinter_Delaborator_Options, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___boxed(O, O, O, O, O) -> O; // Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1 (boxed)
     ];
     extern_boxed [
         l_Lean_PrettyPrinter_Parenthesizer_interpretParserDescr_x27___boxed = lean_pretty_printer_parenthesizer_interpret_parser_descr(O, O, O, void) -> O; // Lean.PrettyPrinter.Parenthesizer.interpretParserDescr' (boxed, over its extern symbol)
@@ -2994,6 +3000,14 @@ lean_obj::export! {
     port "_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.3994661577._hygCtx._hyg.2" = crate::pp_attr_startup::init_fn_combinator_parenthesizer_attribute {
         fn l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3994661577____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::parser_compiler::attribute::CombinatorAttribute;
         boxed l___private_Lean_PrettyPrinter_Parenthesizer_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Parenthesizer_3994661577____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1 {
+        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___boxed;
+    }
+    port "Lean.Syntax.MonadTraverser.goLeft._at_.Lean.PrettyPrinter.Parenthesizer.visitArgs.spec_1._redArg" = crate::gen_constants::d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg {
+        fn l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg___boxed;
     }
 }
 
