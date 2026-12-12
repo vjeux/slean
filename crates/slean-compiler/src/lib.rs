@@ -47,6 +47,7 @@ pub mod lcnf {
     pub mod monad_dict;
     pub mod monad_scope;
     pub mod mono_types;
+    pub mod overlay;
     pub mod pass_manager;
     pub mod passes;
     pub mod phase_ext;
