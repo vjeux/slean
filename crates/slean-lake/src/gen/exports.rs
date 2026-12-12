@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0c3561c91ce21a00
+//! ports.txt fingerprint: 6b7c0b8b40415f86
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -9784,6 +9784,10 @@ lean_obj::export! {
     global l_Lake_PackageEntry_instToJson = crate::build::consts::cli_load::package_entry_inst_to_json;
     global l_Lake_Manifest_version = crate::build::consts::cli_load::manifest_version;
     global l_Lake_instInhabitedPackageEntryV6_default = crate::build::consts::cli_load::inst_inhabited_package_entry_v6_default;
+    port "_private.Lake.Load.Manifest.0.Lake.PackageEntry.ofV6" = crate::load::manifest::package_entry_of_v6 {
+        fn l___private_Lake_Load_Manifest_0__Lake_PackageEntry_ofV6(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Load_Manifest_0__Lake_PackageEntry_ofV6___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -9984,7 +9988,6 @@ lean_obj::export! {
         l_Lake_LeanExeConfig_instDecodeToml(O) -> O; // Lake.LeanExeConfig.instDecodeToml def (TObject) : Object
         l_Lake_LeanLibConfig_instDecodeToml(O) -> O; // Lake.LeanLibConfig.instDecodeToml def (TObject) : Object
         l_Lake_PackageConfig_instDecodeToml(O, O) -> O; // Lake.PackageConfig.instDecodeToml def (TObject, TObject) : Object
-        l_Lake_PathPatDescr_decodeToml(O, O) -> O; // Lake.PathPatDescr.decodeToml def (Object, Object) : Object
         l_Lake_PatternDescr_decodeToml(O, O, O, O, O, O) -> O; // Lake.PatternDescr.decodeToml def (Erased, Erased, Object, Object, Object, Object) : Object
         l_Lake_PatternDescr_decodeToml___redArg(O, O, O, O) -> O; // Lake.PatternDescr.decodeToml._redArg def (Object, Object, Object, Object) : Object
         l_Lake_Pattern_decodeToml(O, O, O, O, O, O, O) -> O; // Lake.Pattern.decodeToml def (Erased, Erased, Object, Object, Object, @& TObject, Object) : Object
@@ -9994,7 +9997,6 @@ lean_obj::export! {
         l_Lake_decodeFieldCore(O, O, O, O, O, O, O, O, O) -> O; // Lake.decodeFieldCore def (Erased, Erased, @& TObject, Object, Object, @& Object, Object, TObject, Object) : Object
         l_Lake_decodeFieldCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.decodeFieldCore (boxed)
         l_Lake_decodeFieldCore___redArg(O, O, O, O, O) -> O; // Lake.decodeFieldCore._redArg def (Object, Object, Object, TObject, Object) : Object
-        l_Lake_decodeRoots(O, O, O, O, O) -> O; // Lake.decodeRoots def (TObject, Object, Object, Object, Object) : Object
         l_Lake_decodeTableValue(O, O, O, O) -> O; // Lake.decodeTableValue def (Erased, Object, Object, Object) : Object
         l_Lake_decodeTableValue___redArg(O, O, O) -> O; // Lake.decodeTableValue._redArg def (Object, Object, Object) : Object
         l_Lake_decodeVersionTags(O, O) -> O; // Lake.decodeVersionTags def (Object, Object) : Object
@@ -10093,6 +10095,12 @@ lean_obj::export! {
     global l_Lake_instDecodeTomlInputVer = crate::load::toml::inst_decode_toml_input_ver;
     global l_Lake_instDecodeTomlDependency = crate::load::toml::inst_decode_toml_dependency;
     global l_Lake_instDecodeTomlCacheServiceKind = crate::load::toml::inst_decode_toml_cache_service_kind;
+    port "Lake.PathPatDescr.decodeToml" = crate::load::toml::path_pat_descr_decode_toml {
+        fn l_Lake_PathPatDescr_decodeToml(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.decodeRoots" = crate::load::toml::decode_roots {
+        fn l_Lake_decodeRoots(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
     global l_Lake_CacheConfig_instDecodeToml = crate::gen_constants::c_l_lake_cacheconfig_instdecodetoml;
     global l_Lake_CacheServiceConfig_instDecodeToml = crate::gen_constants::c_l_lake_cacheserviceconfig_instdecodetoml;
     global l_Lake_LakeConfig_instDecodeToml = crate::gen_constants::c_l_lake_lakeconfig_instdecodetoml;
@@ -10177,7 +10185,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Control_Do, runtime_initialize_Lake_Util_JsonObject, runtime_initialize_Lake_Util_Version, runtime_initialize_Lake_Config_Env, runtime_initialize_Lake_Util_Reservoir, runtime_initialize_Lake_Util_Url] meta [];
     forward [
-        l_Lake_RegistryPkg_fromJson_x3f(O) -> O; // Lake.RegistryPkg.fromJson? def (TObject) : Object
         l_Lake_RegistryPkg_toJson(O) -> O; // Lake.RegistryPkg.toJson def (@& Object) : TObject
         l_Lake_RegistryPkg_toJson___boxed(O) -> O; // Lake.RegistryPkg.toJson (boxed)
         l_Lake_RegistrySrc_ctorElim(O, O, O, O, O) -> O; // Lake.RegistrySrc.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
@@ -10185,15 +10192,12 @@ lean_obj::export! {
         l_Lake_RegistrySrc_ctorElim___redArg(O, O) -> O; // Lake.RegistrySrc.ctorElim._redArg def (Object, TObject) : TObject
         l_Lake_RegistrySrc_data(O) -> O; // Lake.RegistrySrc.data def (@& Object) : TObject
         l_Lake_RegistrySrc_data___boxed(O) -> O; // Lake.RegistrySrc.data (boxed)
-        l_Lake_RegistrySrc_fromJson_x3f(O) -> O; // Lake.RegistrySrc.fromJson? def (TObject) : Object
         l_Lake_RegistrySrc_git_elim(O, O, O, O) -> O; // Lake.RegistrySrc.git.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lake_RegistrySrc_git_elim___redArg(O, O) -> O; // Lake.RegistrySrc.git.elim._redArg def (Object, TObject) : TObject
         l_Lake_RegistrySrc_isGit(O) -> u8; // Lake.RegistrySrc.isGit def (@& Object) : UInt8
         l_Lake_RegistrySrc_isGit___boxed(O) -> O; // Lake.RegistrySrc.isGit (boxed)
         l_Lake_RegistrySrc_other_elim(O, O, O, O) -> O; // Lake.RegistrySrc.other.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lake_RegistrySrc_other_elim___redArg(O, O) -> O; // Lake.RegistrySrc.other.elim._redArg def (Object, TObject) : TObject
-        l_Lake_RegistrySrc_toJson(O) -> O; // Lake.RegistrySrc.toJson def (Object) : TObject
-        l_Lake_RegistryVer_fromJson_x3f(O) -> O; // Lake.RegistryVer.fromJson? def (TObject) : Object
     ];
     aliases [];
     globals [];
@@ -10226,6 +10230,18 @@ lean_obj::export! {
     port "Lake.Reservoir.fetchPkgVersions" = crate::reservoir::fetch_pkg_versions {
         fn l_Lake_Reservoir_fetchPkgVersions(x0: lean_obj::Obj, x1: lean_obj::LString, x2: &lean_obj::LString, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
         boxed l_Lake_Reservoir_fetchPkgVersions___boxed;
+    }
+    port "Lake.RegistrySrc.toJson" = crate::reservoir::registry_src_to_json {
+        fn l_Lake_RegistrySrc_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+    port "Lake.RegistrySrc.fromJson?" = crate::reservoir::registry_src_from_json_q {
+        fn l_Lake_RegistrySrc_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.RegistryPkg.fromJson?" = crate::reservoir::registry_pkg_from_json_q {
+        fn l_Lake_RegistryPkg_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "Lake.RegistryVer.fromJson?" = crate::reservoir::registry_ver_from_json_q {
+        fn l_Lake_RegistryVer_fromJson_x3f(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
     }
 }
 
