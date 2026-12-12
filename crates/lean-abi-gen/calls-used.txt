@@ -748,6 +748,7 @@ lean::attributes::get_param_q
 lean::attributes::get_prio
 lean::attributes::has_tag
 lean::attributes::is_attribute
+lean::attributes::register_attribute_impl_builder
 lean::attributes::register_attribute_of_builder
 lean::attributes::register_builtin_attribute
 lean::attributes::register_parametric_attribute
