@@ -265,14 +265,14 @@ _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Lint
 # PersistentLintLog's MonadFileMap instance (tactic-meta)
 Lean.Linter.instMonadFileMapReaderTFileMapBaseIO = persistent_lint_log::inst_monad_file_map_reader_t_file_map_base_io
 
-# pending (runtime batch 30): _private.Lean.Linter.CheckUnivs.0.Lean.Linter.CheckUnivs.initFn._@.Lean.Linter.CheckUnivs.3475882223._hygCtx._hyg.2 = linter_init::init_fn_add_check_univs_linter
-# pending (runtime batch 30): _private.Lean.Linter.Coe.0.Lean.Linter.Coe.initFn._@.Lean.Linter.Coe.650813316._hygCtx._hyg.2 = linter_init::init_fn_add_coe_linter
-# pending (runtime batch 30): _private.Lean.Linter.ConstructorAsVariable.0.Lean.Linter.initFn._@.Lean.Linter.ConstructorAsVariable.3137021433._hygCtx._hyg.2 = linter_init::init_fn_add_constructor_name_as_variable
-# pending (runtime batch 30): _private.Lean.Linter.DefProp.0.Lean.Linter.DefProp.initFn._@.Lean.Linter.DefProp.3668228144._hygCtx._hyg.2 = linter_init::init_fn_add_def_prop_linter
-# pending (runtime batch 30): _private.Lean.Linter.InternalModule.0.Lean.Linter.InternalModule.initFn._@.Lean.Linter.InternalModule.2150894783._hygCtx._hyg.2 = linter_init::init_fn_add_internal_module_linter
-# pending (runtime batch 30): _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.2727349317._hygCtx._hyg.2 = linter_init::init_fn_add_missing_docs
-# pending (runtime batch 30): _private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSimpArgs.2198311501._hygCtx._hyg.2 = linter_init::init_fn_add_unused_simp_args
-# pending (runtime batch 30): _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2 = linter_init::init_fn_missing_docs_builtin_handlers_ref
+_private.Lean.Linter.CheckUnivs.0.Lean.Linter.CheckUnivs.initFn._@.Lean.Linter.CheckUnivs.3475882223._hygCtx._hyg.2 = linter_init::init_fn_add_check_univs_linter
+_private.Lean.Linter.Coe.0.Lean.Linter.Coe.initFn._@.Lean.Linter.Coe.650813316._hygCtx._hyg.2 = linter_init::init_fn_add_coe_linter
+_private.Lean.Linter.ConstructorAsVariable.0.Lean.Linter.initFn._@.Lean.Linter.ConstructorAsVariable.3137021433._hygCtx._hyg.2 = linter_init::init_fn_add_constructor_name_as_variable
+_private.Lean.Linter.DefProp.0.Lean.Linter.DefProp.initFn._@.Lean.Linter.DefProp.3668228144._hygCtx._hyg.2 = linter_init::init_fn_add_def_prop_linter
+_private.Lean.Linter.InternalModule.0.Lean.Linter.InternalModule.initFn._@.Lean.Linter.InternalModule.2150894783._hygCtx._hyg.2 = linter_init::init_fn_add_internal_module_linter
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.2727349317._hygCtx._hyg.2 = linter_init::init_fn_add_missing_docs
+_private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSimpArgs.2198311501._hygCtx._hyg.2 = linter_init::init_fn_add_unused_simp_args
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2 = linter_init::init_fn_missing_docs_builtin_handlers_ref
 
 # Computed constants (kernel perf, abi-gen --init-gaps): Linter.Sets initializes through init! steps (spec 016 FR37)
 Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
