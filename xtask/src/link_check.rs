@@ -13,7 +13,7 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--jobs N] [--profile P]
+pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--owner NAME] [--jobs N] [--profile P]
       Links slean (the profile its toolchain was built with, or --profile) without Lean's compiled implementation (libLean.a, libLeanOriginals.a: every
       module outside Init and Std) and lists the unresolved symbols by owner and module: what the
       Rust port still needs from Lean's compiled code. Needs a `cargo xtask slean` build; captures
@@ -24,7 +24,8 @@ pub const USAGE: &str = "  link-check [--run-tests | --startup-gap] [--jobs N] [
       pass, and the stubs the failing ones hit most, by owner. --startup-gap lists, per owner and
       in startup-gap.tsv, what start-up needs from the originals: the alias statics the
       generated glue looks up by name, the initializers of modules no crate ports, and the
-      unresolved data symbols (spec 040 FR36).
+      unresolved data symbols (spec 040 FR36). --owner NAME also lists that owner's unresolved
+      symbols, by module.
 ";
 
 /// The quoted arguments of a printed link command (`KEY="v" "cc" "-m64" ...`): the environment
@@ -893,6 +894,23 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     }
     if startup_gap {
         return startup_gap_report(&root, &tmp, &head, &undefined, &index);
+    }
+    // `--owner NAME`: that owner's unresolved symbols, by module.
+    if let Some(who) = args
+        .iter()
+        .position(|a| a == "--owner")
+        .and_then(|i| args.get(i + 1))
+    {
+        let mut mine: Vec<(String, &String)> = undefined
+            .iter()
+            .filter(|s| owner_of(s) == *who)
+            .map(|s| (index.get(s).map_or(String::new(), |(m, _)| m.clone()), s))
+            .collect();
+        mine.sort();
+        println!("\n{who}'s unresolved symbols (module, symbol):");
+        for (m, s) in mine {
+            println!("{m}\t{s}");
+        }
     }
     if discover {
         let stubs = args.iter().any(|a| a == "--stubs");
