@@ -2252,6 +2252,34 @@ pub fn lean_lsp_inst_to_json_call_hierarchy_prepare_params()
         lean_lsp_inst_to_json_call_hierarchy_prepare_params_closure(),
     ))
 }
+/// `Lean.Lsp.instFromJsonCancelParams.fromJson`.
+pub fn lean_lsp_inst_from_json_cancel_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::cancel_params::CancelParams,
+> {
+    except(
+        <lean_types::lean::data::lsp::cancel_params::CancelParams as FromJson>::from_json::<Rt>(&x),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonCancelParams.fromJson`.
+    pap fn lean_lsp_inst_from_json_cancel_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCancelParams_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonCancelParams`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_cancel_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::cancel_params::CancelParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::cancel_params::CancelParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::cancel_params::CancelParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_cancel_params_closure(),
+    ))
+}
 /// `Lean.Lsp.instInhabitedCancelParams.default`.
 pub fn lean_lsp_inst_inhabited_cancel_params_default()
 -> lean_types::lean::data::lsp::cancel_params::CancelParams {
@@ -2261,6 +2289,29 @@ pub fn lean_lsp_inst_inhabited_cancel_params_default()
 pub fn lean_lsp_inst_inhabited_cancel_params()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::cancel_params::CancelParams> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::cancel_params::CancelParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::lsp::cancel_params::CancelParams>>::mk(<lean_types::lean::data::lsp::cancel_params::CancelParams as Inhabited>::default_value())
+}
+/// `Lean.Lsp.instToJsonCancelParams.toJson`.
+pub fn lean_lsp_inst_to_json_cancel_params_to_json(
+    x: lean_types::lean::data::lsp::cancel_params::CancelParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonCancelParams.toJson`.
+    pap fn lean_lsp_inst_to_json_cancel_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCancelParams_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonCancelParams`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_cancel_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::cancel_params::CancelParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::cancel_params::CancelParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::cancel_params::CancelParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_cancel_params_closure(),
+    ))
 }
 /// `Lean.Lsp.instFromJsonChangeAnnotation.fromJson`.
 pub fn lean_lsp_inst_from_json_change_annotation_from_json(
@@ -5933,6 +5984,59 @@ pub fn lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params()
         lean_types::lean::data::lsp::extra::LeanPrepareModuleHierarchyParams,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_lean_prepare_module_hierarchy_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonLeanQueryModuleParams.fromJson`.
+pub fn lean_lsp_inst_from_json_lean_query_module_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+> {
+    except(
+        <lean_types::lean::data::lsp::internal::LeanQueryModuleParams as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonLeanQueryModuleParams.fromJson`.
+    pap fn lean_lsp_inst_from_json_lean_query_module_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonLeanQueryModuleParams_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonLeanQueryModuleParams`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_lean_query_module_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_lean_query_module_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonLeanQueryModuleParams.toJson`.
+pub fn lean_lsp_inst_to_json_lean_query_module_params_to_json(
+    x: lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonLeanQueryModuleParams.toJson`.
+    pap fn lean_lsp_inst_to_json_lean_query_module_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonLeanQueryModuleParams_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonLeanQueryModuleParams`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_lean_query_module_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::internal::LeanQueryModuleParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_lean_query_module_params_closure(),
     ))
 }
 /// `Lean.Lsp.instFromJsonLeanQueryModuleResponse.fromJson`.
@@ -10585,4 +10689,15 @@ pub fn lean_util_param_minimizer_inst_repr_status() -> lean_types::init::data::r
     >>::mk(lean_obj::Value::into_obj(
         lean_util_param_minimizer_inst_repr_status_closure(),
     ))
+}
+/// `Lean.instImpl._@.Lean.Data.Html.Basic.2686543190._hygCtx._hyg.140`: `deriving TypeName`'s name of `Lean.Html`.
+pub fn lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+            lean_obj::LString::new("Lean"),
+        ),
+        lean_obj::LString::new("Html"),
+    )
 }

@@ -2342,6 +2342,8 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
     let mut hand_ported: std::collections::HashSet<String> = Default::default();
     // (crate, declaration) of each hand-written entry, for the FR17 check below.
     let mut hand_entries: Vec<(String, String)> = Vec::new();
+    // Declarations another generator's section of a ports.txt names (FR46's `gen_constants`).
+    let mut other_gen: std::collections::HashSet<String> = Default::default();
     let mut dirs: Vec<PathBuf> = std::fs::read_dir("crates")
         .map_err(|e| format!("crates: {e}"))?
         .filter_map(|e| e.ok().map(|e| e.path()))
@@ -2385,6 +2387,17 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             hand_entries.push((crate_name.clone(), decl.trim().to_string()));
             if let Some(m) = tdb.module_of(decl.trim()) {
                 owners.entry(m).or_insert_with(|| crate_name.clone());
+            }
+        }
+        if let Some((_, rest)) = text.split_once(END) {
+            for line in rest.lines() {
+                let line = line
+                    .strip_prefix("# pending (")
+                    .and_then(|r| r.split_once("): "))
+                    .map_or(line, |(_, e)| e);
+                if let Some((decl, _)) = line.split_once(" = ") {
+                    other_gen.insert(decl.trim().to_string());
+                }
             }
         }
         ports_text.insert(crate_name, text);
@@ -2791,6 +2804,54 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
                 globals.insert(format!("{inst} = derived::{fi}"));
             }
         }
+    }
+    // `deriving TypeName`: the instance and its `instImpl` are the type's `Name`.
+    for (decl, ty) in &tdb.type_names {
+        let module = tdb.module_of(decl).unwrap_or_default();
+        let owner = match owners.get(&module) {
+            Some(c) => c.clone(),
+            None if in_share(&module) => "slean-data".to_string(),
+            None => {
+                skipped.push(format!("{decl} (no crate defines {module} yet)"));
+                continue;
+            }
+        };
+        if hand_ported.contains(decl) || other_gen.contains(decl) {
+            skipped.push(format!("{decl} (hand-ported or generated elsewhere)"));
+            continue;
+        }
+        let Some(c) = derived_crates
+            .iter()
+            .map(|s| s.as_str())
+            .find(|c| *c == owner)
+        else {
+            skipped.push(format!("{decl} ({owner})"));
+            continue;
+        };
+        let name_api = "<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>";
+        let mut v = format!("{name_api}::anonymous()");
+        for part in ty.split('.') {
+            v = match part.parse::<u64>() {
+                Ok(n) => format!("{name_api}::num({v}, lean_obj::Nat::from_u64({n}))"),
+                Err(_) => format!("{name_api}::str({v}, lean_obj::LString::new({part:?}))"),
+            };
+        }
+        // `instImpl._@.M.123._hygCtx._hyg.4`: one underscore between words (snake case).
+        let f = snake_decl(decl)
+            .split('_')
+            .enumerate()
+            .filter(|(i, w)| *i == 0 || !w.is_empty())
+            .map(|(_, w)| w)
+            .collect::<Vec<_>>()
+            .join("_");
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{decl}`: `deriving TypeName`\x27s name of `{ty}`.\npub fn {f}() -> lean_types::init::prelude::Name {{\n    {v}\n}}\n"
+        ));
+        entries
+            .get_mut(c)
+            .expect("a derived crate")
+            .push(format!("{decl} = derived::{f}"));
+        globals.insert(format!("{decl} = derived::{f}"));
     }
     for text in code.values_mut() {
         for (f, extra) in &extra_params {

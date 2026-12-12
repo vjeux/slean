@@ -910,3 +910,18 @@ pub fn _private_lean_widget_tagged_text_0_lean_widget_tagged_text_inst_inhabited
 -> lean_types::init::prelude::Inhabited<lean_types::lean::widget::tagged_text::TaggedState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::widget::tagged_text::TaggedState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::widget::tagged_text::TaggedState>>::mk(<lean_types::lean::widget::tagged_text::TaggedState as Inhabited>::default_value())
 }
+/// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9`: `deriving TypeName`'s name of `Lean.Server.FileWorker.MemorizedInteractiveDiagnostics`.
+pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_3439114125_hyg_ctx_hyg_9()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("MemorizedInteractiveDiagnostics"))
+}
+/// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16`: `deriving TypeName`'s name of `Lean.Server.FileWorker.InlayHintState`.
+pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_inlay_hints_3310298766_hyg_ctx_hyg_16()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("InlayHintState"))
+}
+/// `Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Server.FileWorker.SemanticTokensState`.
+pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highlighting_607881837_hyg_ctx_hyg_7()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("SemanticTokensState"))
+}

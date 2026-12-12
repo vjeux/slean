@@ -480,6 +480,28 @@ Lean.Doc.instBEqSuggestionMode.beq = derived::lean_doc_inst_beq_suggestion_mode_
 Lean.Doc.instBEqSuggestionMode = derived::lean_doc_inst_beq_suggestion_mode
 Lean.Doc.instReprSuggestionMode.repr = derived::lean_doc_inst_repr_suggestion_mode_repr
 Lean.Doc.instReprSuggestionMode = derived::lean_doc_inst_repr_suggestion_mode
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1563348410_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_1741536020_hyg_ctx_hyg_10
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_2108039916_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_264819094_hyg_ctx_hyg_15
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3070054517_hyg_ctx_hyg_15
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3165776479_hyg_ctx_hyg_10
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3372342900_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3430689252_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3817989530_hyg_ctx_hyg_14
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_3992687814_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_933202971_hyg_ctx_hyg_15
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_975656928_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hyg_8
+Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10 = derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_keywords_1640796728_hyg_ctx_hyg_10
+_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.2947527990._hygCtx._hyg.8 = derived::_private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_2947527990_hyg_ctx_hyg_8
+_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.3059754301._hygCtx._hyg.10 = derived::_private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_3059754301_hyg_ctx_hyg_10
+_private.Lean.Elab.DocString.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.316072650._hygCtx._hyg.8 = derived::_private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_316072650_hyg_ctx_hyg_8
+_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabFootnote = derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_footnote
+_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabImage = derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_image
+_private.Lean.Elab.DocString.0.Lean.Doc.instTypeNameElabLink = derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_link
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.805460910._hygCtx._hyg.7 = derived::_private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_string_builtin_805460910_hyg_ctx_hyg_7
+_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.instTypeNameNoInfo = derived::_private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

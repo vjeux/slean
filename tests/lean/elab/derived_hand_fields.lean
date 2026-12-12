@@ -31,3 +31,7 @@ instances a `deriving instance` command put in another module than their type's.
 #eval repr ({ path := "lib/x.so", initFn? := some "init" } : Plugin)
 #eval repr ({ olean? := some "a/B.olean", c? := some "c/B.c" } : ModuleArtifacts)
 #eval repr (ImportArtifacts.ofArrays #[#["a.olean"], #["b.ir"]])
+#eval toJson ({ id := .num 5 } : Lsp.CancelParams)
+#eval toJson ({ id := .str "r1" } : Lsp.CancelParams)
+#eval (fromJson? (Json.mkObj [("id", "r2")]) : Except String Lsp.CancelParams).map (toJson ·)
+#eval (fromJson? (Json.mkObj [("id", Json.null)]) : Except String Lsp.CancelParams).map (toJson ·)

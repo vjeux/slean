@@ -358,6 +358,9 @@ pub struct TypeDb {
     /// (Type name, class) -> its derived function's declaration, when not `<instance>.<method>` (a
     /// private type's `.default` keeps the public name).
     pub derived_decl: FxHashMap<(String, &'static str), String>,
+    /// `deriving TypeName` (Lean/Elab/Deriving/TypeName.lean): each compiled `instImpl` (`.mk _ `T`)
+    /// and instance over it, with `T`: at runtime the instance is the `Name` itself.
+    pub type_names: Vec<(String, String)>,
     /// The structures (`structureExt`'s entries in the .olean files, Lean's `isStructure`), set by
     /// [`TypeDb::find_derived`].
     pub structures: FxHashSet<String>,
@@ -650,6 +653,7 @@ impl TypeDb {
             derived_inst: FxHashMap::default(),
             ambiguous_inst: Default::default(),
             derived_decl: FxHashMap::default(),
+            type_names: Vec::new(),
             structures: FxHashSet::default(),
             struct_search: Vec::new(),
             struct_fields: Default::default(),

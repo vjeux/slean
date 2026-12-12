@@ -2047,6 +2047,11 @@ pub mod kinds {
     #[lean(field = "openNamespaces", get = open_namespaces, ty = lean_obj::LArray<crate::lean::data::lsp::internal::OpenNamespace>)]
     #[lean(mk = <crate::lean::data::lsp::internal::LeanModuleQuery as crate::lean::data::lsp::internal::LeanModuleQueryApi>::mk(identifier, open_namespaces))]
     pub struct LeanModuleQuery;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.LeanQueryModuleParams", rust = crate::lean::data::lsp::internal::LeanQueryModuleParams, structure)]
+    #[lean(field = "sourceRequestID", get = source_request_id, ty = crate::lean::data::json_rpc::RequestID)]
+    #[lean(field = "queries", get = queries, ty = lean_obj::LArray<crate::lean::data::lsp::internal::LeanModuleQuery>)]
+    #[lean(mk = <crate::lean::data::lsp::internal::LeanQueryModuleParams as crate::lean::data::lsp::internal::LeanQueryModuleParamsApi>::mk(source_request_id, queries))]
     pub struct LeanQueryModuleParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::data::lsp::internal::LeanQueryModuleResponse as crate::lean::data::lsp::internal::LeanQueryModuleResponseApi>::mk(<lean_obj::LArray<lean_obj::LArray<crate::lean::data::lsp::internal::LeanIdentifier>>>::new()))]

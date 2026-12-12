@@ -1523,6 +1523,12 @@ _private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash = 
 _private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey = derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key
 _private.Lean.Structure.0.Lean.instInhabitedStructureState = derived::_private_lean_structure_0_lean_inst_inhabited_structure_state
 Lean.instInhabitedStructureState.default = derived::lean_inst_inhabited_structure_state_default
+_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33 = derived::_private_lean_environment_0_lean_environment_inst_impl_lean_environment_2375967707_hyg_ctx_hyg_33
+_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53 = derived::_private_lean_environment_0_lean_environment_inst_impl_lean_environment_2952203382_hyg_ctx_hyg_53
+_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey = derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_key
+_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult = derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_result
+_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23 = derived::_private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23
+_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts = derived::_private_lean_environment_0_lean_inst_type_name_async_consts
 # ---- end of derived instances ----
 
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 233f27750bd624e6
+//! ports.txt fingerprint: f1acb62ee043dc40
 
 lean_obj::export! {
     module lean = "Lean";
@@ -525,6 +525,7 @@ lean_obj::export! {
         boxed l_Lean_instReprHtml_repr___boxed;
     }
     global l_Lean_instReprHtml = crate::derived::lean_inst_repr_html;
+    global l_Lean_instImpl_00___x40_Lean_Data_Html_Basic_2686543190____hygCtx___hyg_140_ = crate::derived::lean_inst_impl_lean_data_html_basic_2686543190_hyg_ctx_hyg_140;
     global l_Lean_Html_empty = crate::data::html::empty;
     port "Lean.Html.isEmpty" = crate::data::html::is_empty {
         fn l_Lean_Html_isEmpty(x0: &lean_types::lean::data::html::basic::Html) -> bool;
@@ -3177,15 +3178,21 @@ lean_obj::export! {
     forward [
         l_Lean_Lsp_instBEqCancelParams_beq(O, O) -> u8; // Lean.Lsp.instBEqCancelParams.beq def (@& TObject, @& TObject) : UInt8
         l_Lean_Lsp_instBEqCancelParams_beq___boxed(O, O) -> O; // Lean.Lsp.instBEqCancelParams.beq (boxed)
-        l_Lean_Lsp_instFromJsonCancelParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonCancelParams.fromJson def (TObject) : Object
-        l_Lean_Lsp_instToJsonCancelParams_toJson(O) -> O; // Lean.Lsp.instToJsonCancelParams.toJson def (TObject) : TObject
     ];
-    aliases [l_Lean_Lsp_instBEqCancelParams, l_Lean_Lsp_instFromJsonCancelParams, l_Lean_Lsp_instToJsonCancelParams];
+    aliases [l_Lean_Lsp_instBEqCancelParams];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Lsp_instInhabitedCancelParams_default "Lean.Lsp.instInhabitedCancelParams.default", constant l_Lean_Lsp_instInhabitedCancelParams "Lean.Lsp.instInhabitedCancelParams"] meta [];
+    port "Lean.Lsp.instFromJsonCancelParams.fromJson" = crate::derived::lean_lsp_inst_from_json_cancel_params_from_json {
+        fn l_Lean_Lsp_instFromJsonCancelParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::cancel_params::CancelParams>;
+    }
+    global l_Lean_Lsp_instFromJsonCancelParams = crate::derived::lean_lsp_inst_from_json_cancel_params;
     global l_Lean_Lsp_instInhabitedCancelParams = crate::derived::lean_lsp_inst_inhabited_cancel_params;
     global l_Lean_Lsp_instInhabitedCancelParams_default = crate::derived::lean_lsp_inst_inhabited_cancel_params_default;
+    port "Lean.Lsp.instToJsonCancelParams.toJson" = crate::derived::lean_lsp_inst_to_json_cancel_params_to_json {
+        fn l_Lean_Lsp_instToJsonCancelParams_toJson(x0: lean_types::lean::data::lsp::cancel_params::CancelParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonCancelParams = crate::derived::lean_lsp_inst_to_json_cancel_params;
 }
 
 lean_obj::export! {
@@ -4152,12 +4159,10 @@ lean_obj::export! {
         l_Lean_Lsp_instForInIdDeclsProdStringDeclInfo___lam__0___boxed(O, O, O, O) -> O; // Lean.Lsp.instForInIdDeclsProdStringDeclInfo._lam_0 (boxed)
         l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanILeanHeaderSetupInfoParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonLeanIleanInfoParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanIleanInfoParams.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonLeanQueryModuleParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonLeanQueryModuleParams.fromJson def (TObject) : Object
         l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanILeanHeaderSetupInfoParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonLeanIleanInfoParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanIleanInfoParams.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonLeanQueryModuleParams_toJson(O) -> O; // Lean.Lsp.instToJsonLeanQueryModuleParams.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instFromJsonLeanIleanInfoParams, l_Lean_Lsp_instFromJsonLeanQueryModuleParams, l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instToJsonLeanIleanInfoParams, l_Lean_Lsp_instToJsonLeanQueryModuleParams];
+    aliases [l_Lean_Lsp_instFromJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instFromJsonLeanIleanInfoParams, l_Lean_Lsp_instToJsonLeanILeanHeaderSetupInfoParams, l_Lean_Lsp_instToJsonLeanIleanInfoParams];
     globals [l_Lean_Lsp_instEmptyCollectionDecls, l_Lean_Lsp_instEmptyCollectionModuleRefs, l_Lean_Lsp_instEmptyCollectionDecls___aux__1, l_Lean_Lsp_instEmptyCollectionModuleRefs___aux__1];
     scalar_globals [];
     global l_Lean_Lsp_instInhabitedImportInfo = crate::derived::lean_lsp_inst_inhabited_import_info;
@@ -4202,6 +4207,14 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonLeanModuleQuery_toJson(x0: lean_types::lean::data::lsp::internal::LeanModuleQuery) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonLeanModuleQuery = crate::derived::lean_lsp_inst_to_json_lean_module_query;
+    port "Lean.Lsp.instFromJsonLeanQueryModuleParams.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_query_module_params_from_json {
+        fn l_Lean_Lsp_instFromJsonLeanQueryModuleParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanQueryModuleParams>;
+    }
+    global l_Lean_Lsp_instFromJsonLeanQueryModuleParams = crate::derived::lean_lsp_inst_from_json_lean_query_module_params;
+    port "Lean.Lsp.instToJsonLeanQueryModuleParams.toJson" = crate::derived::lean_lsp_inst_to_json_lean_query_module_params_to_json {
+        fn l_Lean_Lsp_instToJsonLeanQueryModuleParams_toJson(x0: lean_types::lean::data::lsp::internal::LeanQueryModuleParams) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Lsp_instToJsonLeanQueryModuleParams = crate::derived::lean_lsp_inst_to_json_lean_query_module_params;
     port "Lean.Lsp.instFromJsonLeanQueryModuleResponse.fromJson" = crate::derived::lean_lsp_inst_from_json_lean_query_module_response_from_json {
         fn l_Lean_Lsp_instFromJsonLeanQueryModuleResponse_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::internal::LeanQueryModuleResponse>;
     }

@@ -840,3 +840,63 @@ pub fn _private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_inst_inhabite
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::struct_inst::StructInstState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::struct_inst::StructInstState>>::mk(<lean_types::lean::elab::struct_inst::StructInstState as Inhabited>::default_value())
 }
+/// `Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22`: `deriving TypeName`'s name of `Lean.Elab.Command.MacroExpandedSnapshot`.
+pub fn lean_elab_command_inst_impl_lean_elab_command_1415735107_hyg_ctx_hyg_22()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("Command")), lean_obj::LString::new("MacroExpandedSnapshot"))
+}
+/// `Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8`: `deriving TypeName`'s name of `Lean.Elab.Tactic.GuardMsgs.GuardMsgFailure`.
+pub fn lean_elab_tactic_guard_msgs_inst_impl_lean_elab_guard_msgs_1707083452_hyg_ctx_hyg_8()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("Tactic")), lean_obj::LString::new("GuardMsgs")), lean_obj::LString::new("GuardMsgFailure"))
+}
+/// `Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Elab.Term.AsyncBodyInfo`.
+pub fn lean_elab_term_inst_impl_lean_elab_mutual_def_1607188609_hyg_ctx_hyg_7()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Elab")), lean_obj::LString::new("Term")), lean_obj::LString::new("AsyncBodyInfo"))
+}
+/// `Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7`: `deriving TypeName`'s name of `Lean.Elab.LinterInfoGroup`.
+pub fn lean_elab_inst_impl_lean_elab_info_tree_basic_357578575_hyg_ctx_hyg_7()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+                <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
+                ),
+                lean_obj::LString::new("Lean"),
+            ),
+            lean_obj::LString::new("Elab"),
+        ),
+        lean_obj::LString::new("LinterInfoGroup"),
+    )
+}
+/// `Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20`: `deriving TypeName`'s name of `Lean.Elab.InlayHint`.
+pub fn lean_elab_inst_impl_lean_elab_info_tree_inlay_hints_1870855000_hyg_ctx_hyg_20()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+                <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
+                ),
+                lean_obj::LString::new("Lean"),
+            ),
+            lean_obj::LString::new("Elab"),
+        ),
+        lean_obj::LString::new("InlayHint"),
+    )
+}
+/// `Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30`: `deriving TypeName`'s name of `Lean.Language.SnapshotTree`.
+pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+                <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(
+                ),
+                lean_obj::LString::new("Lean"),
+            ),
+            lean_obj::LString::new("Language"),
+        ),
+        lean_obj::LString::new("SnapshotTree"),
+    )
+}

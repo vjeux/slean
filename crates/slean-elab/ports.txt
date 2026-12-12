@@ -2523,6 +2523,12 @@ _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind.beq = derived::_pr
 _private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.instBEqBinOpKind = derived::_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind
 _private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.instInhabitedStructInstState = derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_inst_inhabited_struct_inst_state
 Lean.Elab.Term.StructInst.instInhabitedStructInstState.default = derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_state_default
+Lean.Elab.Command.instImpl._@.Lean.Elab.Command.1415735107._hygCtx._hyg.22 = derived::lean_elab_command_inst_impl_lean_elab_command_1415735107_hyg_ctx_hyg_22
+Lean.Elab.Tactic.GuardMsgs.instImpl._@.Lean.Elab.GuardMsgs.1707083452._hygCtx._hyg.8 = derived::lean_elab_tactic_guard_msgs_inst_impl_lean_elab_guard_msgs_1707083452_hyg_ctx_hyg_8
+Lean.Elab.Term.instImpl._@.Lean.Elab.MutualDef.1607188609._hygCtx._hyg.7 = derived::lean_elab_term_inst_impl_lean_elab_mutual_def_1607188609_hyg_ctx_hyg_7
+Lean.Elab.instImpl._@.Lean.Elab.InfoTree.Basic.357578575._hygCtx._hyg.7 = derived::lean_elab_inst_impl_lean_elab_info_tree_basic_357578575_hyg_ctx_hyg_7
+Lean.Elab.instImpl._@.Lean.Elab.InfoTree.InlayHints.1870855000._hygCtx._hyg.20 = derived::lean_elab_inst_impl_lean_elab_info_tree_inlay_hints_1870855000_hyg_ctx_hyg_20
+Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30 = derived::lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30
 # ---- end of derived instances ----
 
 # tactics share, Left declarations nothing references (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C, the earlier rounds' lines marked dead
