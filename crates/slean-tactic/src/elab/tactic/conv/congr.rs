@@ -1,8 +1,7 @@
 //! `Lean.Elab.Tactic.Conv.Congr` (`Lean/Elab/Tactic/Conv/Congr.lean`): `congr`, `arg`, `lhs`,
 //! `rhs`, `fun` and `ext` in `conv` mode.
-//!
-//! Not ported yet (the compiled original runs): `enter`, which evaluates quoted `arg`/`ext`
-//! tactics inside info contexts.
+//! `skip`, and `enter`, which evaluates the `arg`/`ext` tactics its quotations build inside
+//! tactic info contexts.
 
 use crate::calls;
 use crate::elab::tactic::basic::{get_main_goal, replace_main_goal};
@@ -37,6 +36,8 @@ static NAME_FUNEXT: LeanStatic<Name> = LeanStatic::new();
 static KIND_ARG: LeanStatic<Name> = LeanStatic::new();
 static KIND_ARG_ARG: LeanStatic<Name> = LeanStatic::new();
 static KIND_BINDER_IDENT: LeanStatic<Name> = LeanStatic::new();
+static KIND_EXT: LeanStatic<Name> = LeanStatic::new();
+static KIND_ENTER_ARG: LeanStatic<Name> = LeanStatic::new();
 
 /// The module's closed terms, built once at initialization.
 pub fn init() {
@@ -54,6 +55,8 @@ pub fn init() {
     KIND_ARG.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "arg"]));
     KIND_ARG_ARG.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "argArg"]));
     KIND_BINDER_IDENT.set(dotted(&["Lean", "binderIdent"]));
+    KIND_EXT.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "ext"]));
+    KIND_ENTER_ARG.set(dotted(&["Lean", "Parser", "Tactic", "Conv", "enterArg"]));
 }
 
 fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
@@ -896,8 +899,61 @@ pub fn eval_ext(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+/// `Conv.evalSkip`: nothing.
+pub fn eval_skip(_t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
+    Ok(())
+}
+
+/// `Conv.evalEnter`: `enter [arg, …]`, each argument run as `arg i` or `ext x` under its own
+/// tactic info context (the state shown up to its separator), after the state up to `[`.
+pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+    use crate::elab::tactic::basic::{eval_tactic, with_ref, with_tactic_info_context};
+    let token = syntax::arg(stx, 0);
+    let lbrak = syntax::arg(stx, 1);
+    let args_and_seps: Vec<Syntax> = syntax::args(&syntax::arg(stx, 2)).iter().cloned().collect();
+    with_tactic_info_context(t, &syntax::mk_null_node(vec![token, lbrak]), |_| Ok(()))?;
+    let n = args_and_seps.len().div_ceil(2);
+    for i in 0..n {
+        let enter_arg = args_and_seps[2 * i].clone();
+        let sep = args_and_seps
+            .get(2 * i + 1)
+            .cloned()
+            .unwrap_or_else(Syntax::missing);
+        let info_stx = syntax::mk_null_node(vec![enter_arg.clone(), sep]);
+        let ea = enter_arg.clone();
+        with_tactic_info_context(t, &info_stx, move |t| {
+            with_ref(t, &ea.clone(), move |t| {
+                if !syntax::is_of_kind(&ea, KIND_ENTER_ARG.get()) || syntax::num_args(&ea) != 1 {
+                    return Ok(());
+                }
+                let a = syntax::arg(&ea, 0);
+                let q = crate::quote::Q::new(t.inner().inner().inner().ctx());
+                if syntax::is_of_kind(&a, KIND_ARG_ARG.get()) {
+                    // `` `(conv| arg $arg) ``
+                    eval_tactic(t, q.node(&KIND_ARG, vec![q.atom("arg"), a]))
+                } else if syntax::is_of_kind(&a, KIND_BINDER_IDENT.get()) {
+                    // `` `(conv| ext $id) ``
+                    eval_tactic(t, q.node(&KIND_EXT, vec![q.atom("ext"), q.null(vec![a])]))
+                } else {
+                    Ok(())
+                }
+            })
+        })?;
+    }
+    Ok(())
+}
+
 pub mod exports {
     use super::*;
+
+    pub fn eval_skip(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_skip(t, stx)
+    }
+    pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
+        crate::init_ports();
+        super::eval_enter(t, stx)
+    }
 
     macro_rules! tactic_exports {
         ($($b:ident),* $(,)?) => {

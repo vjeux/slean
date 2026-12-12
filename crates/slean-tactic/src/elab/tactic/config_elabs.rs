@@ -73,6 +73,28 @@ pub fn elab_omega_config(
     config_elab(t, cfg, init, log)
 }
 
+/// `elabExtractLetsConfig` (`declare_config_elab elabExtractLetsConfig ExtractLetsConfig`,
+/// Lets.lean).
+pub fn elab_extract_lets_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: lean_types::init::meta_types::ExtractLetsConfig,
+    log: bool,
+) -> TacticResult<lean_types::init::meta_types::ExtractLetsConfig> {
+    config_elab(t, cfg, init, log)
+}
+
+/// `elabNormCastConfig` (`declare_config_elab elabNormCastConfig NormCastConfig`,
+/// NormCast.lean).
+pub fn elab_norm_cast_config(
+    t: &mut TacticM<'_>,
+    cfg: Syntax,
+    init: lean_types::init::meta_types::NormCastConfig,
+    log: bool,
+) -> TacticResult<lean_types::init::meta_types::NormCastConfig> {
+    config_elab(t, cfg, init, log)
+}
+
 /// Entries for the generated exports (`ports.txt`).
 /// `elabConstructorConfig` (`declare_config_elab elabConstructorConfig
 /// Parser.Tactic.ConstructorConfig`, src/Lean/Elab/Tactic/ElabTerm.lean): the configuration is a
@@ -93,7 +115,7 @@ pub fn elab_constructor_config(
 
 pub mod exports {
     pub use super::{
-        elab_constructor_config, elab_library_search_config, elab_lift_lets_config,
-        elab_omega_config, elab_rewrite_config,
+        elab_constructor_config, elab_extract_lets_config, elab_library_search_config,
+        elab_lift_lets_config, elab_norm_cast_config, elab_omega_config, elab_rewrite_config,
     };
 }
