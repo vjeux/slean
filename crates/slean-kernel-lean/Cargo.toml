@@ -9,6 +9,7 @@ repository.workspace = true
 [dependencies]
 libc = "0.2"
 rustc-hash = "2"
+smallvec = "1"
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 # The speculative checks (spec 013 FR9): `addDecl`'s kernel check hook and the handles it passes.

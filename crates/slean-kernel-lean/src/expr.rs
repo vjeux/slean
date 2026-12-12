@@ -441,23 +441,55 @@ pub fn mk_rev_app(f: &Obj, args: &[Obj]) -> Obj {
     r
 }
 
+/// The C++ kernel's `buffer<expr>`: up to 16 elements inline, so collecting the arguments of an
+/// application allocates nothing in the common case.
+pub type Args = smallvec::SmallVec<[Obj; 16]>;
+
+/// A buffer `get_app_args` and `get_app_rev_args` append to.
+pub trait ArgBuf {
+    fn push_arg(&mut self, a: Obj);
+    fn args_mut(&mut self) -> &mut [Obj];
+}
+
+impl ArgBuf for Vec<Obj> {
+    #[inline]
+    fn push_arg(&mut self, a: Obj) {
+        self.push(a);
+    }
+    #[inline]
+    fn args_mut(&mut self) -> &mut [Obj] {
+        self
+    }
+}
+
+impl ArgBuf for Args {
+    #[inline]
+    fn push_arg(&mut self, a: Obj) {
+        self.push(a);
+    }
+    #[inline]
+    fn args_mut(&mut self) -> &mut [Obj] {
+        self
+    }
+}
+
 /// `get_app_args`: appends copies of the arguments, returns the head (borrowed).
-pub fn get_app_args<'a>(e: &'a Obj, args: &mut Vec<Obj>) -> &'a Obj {
-    let sz = args.len();
+pub fn get_app_args<'a>(e: &'a Obj, args: &mut impl ArgBuf) -> &'a Obj {
+    let sz = args.args_mut().len();
     let mut it = e;
     while is_app(it) {
-        args.push(app_arg(it).clone());
+        args.push_arg(app_arg(it).clone());
         it = app_fn(it);
     }
-    args[sz..].reverse();
+    args.args_mut()[sz..].reverse();
     it
 }
 
 /// `get_app_rev_args`.
-pub fn get_app_rev_args<'a>(e: &'a Obj, args: &mut Vec<Obj>) -> &'a Obj {
+pub fn get_app_rev_args<'a>(e: &'a Obj, args: &mut impl ArgBuf) -> &'a Obj {
     let mut it = e;
     while is_app(it) {
-        args.push(app_arg(it).clone());
+        args.push_arg(app_arg(it).clone());
         it = app_fn(it);
     }
     it

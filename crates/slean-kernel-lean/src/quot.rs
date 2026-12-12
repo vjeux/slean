@@ -63,7 +63,7 @@ pub fn quot_reduce_rec(e: &Obj, mut whnf: impl FnMut(&Obj) -> R<Obj>) -> R<Optio
     } else {
         return Ok(None);
     };
-    let mut args: Vec<Obj> = Vec::new();
+    let mut args: Args = Args::new();
     get_app_args(e, &mut args);
     if args.len() <= mk_pos {
         return Ok(None);
