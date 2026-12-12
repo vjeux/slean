@@ -265,7 +265,7 @@ pub fn is_class_quick_const_q(
     const_name: &Name,
 ) -> MetaResult<crate::basic::LOption<Name>> {
     use crate::basic::LOption;
-    if lean_calls::lean::class::is_class(m.env(), const_name) {
+    if m.with_env_ref(|env| slean_env::class::is_class_ref(env, const_name)) {
         return Ok(LOption::Some(const_name.clone()));
     }
     Ok(match get_const_temp_q(m, const_name)? {
