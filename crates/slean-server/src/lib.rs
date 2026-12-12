@@ -21,6 +21,7 @@ pub mod widget;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;
+pub mod server_startup;
 
 /// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
 /// the interpreter finds them by name.

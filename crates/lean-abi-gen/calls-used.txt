@@ -2358,6 +2358,7 @@ lean::elab::deriving::basic::get_class_name
 lean::elab::deriving::basic::get_opt_deriving_classes
 lean::elab::deriving::basic::of_syntax
 lean::elab::deriving::basic::process_def_deriving
+lean::elab::deriving::basic::register_deriving_handler
 lean::elab::doc_string::BUILTIN_CODE_BLOCK_SUGGESTIONS
 lean::elab::doc_string::BUILTIN_CODE_SUGGESTIONS
 lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS
