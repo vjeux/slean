@@ -440,11 +440,13 @@ lean_obj::import! {
 
 /// `builtin_initialize registerTraceClass `Compiler.resetReuse (inherited := true)`: its `initFn`.
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::register_trace_class_init(
-        &["Lean", "Compiler", "LCNF", "ResetReuse"],
-        &["Lean", "Compiler", "LCNF"],
-        2506150707,
-        &["Compiler", "resetReuse"],
-        true,
+    slean_core::rt::trace::register_trace_classes(
+        &[("Compiler.resetReuse", true)],
+        crate::hygienic_private_name(
+            &["Lean", "Compiler", "LCNF", "ResetReuse"],
+            &["Lean", "Compiler", "LCNF", "initFn"],
+            2506150707,
+            2,
+        ),
     )
 }

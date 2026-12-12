@@ -23,6 +23,7 @@ pub mod compiler {
     pub mod implemented_by_attr;
     pub mod init_attr;
     pub mod inline_attrs;
+    pub mod main_startup;
     pub mod ir {
         pub mod basic;
         pub mod checker;
@@ -71,8 +72,7 @@ pub(crate) mod lcnf_m;
 pub mod exports;
 
 use lean_obj::{Obj, Value};
-use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
-use lean_types::prelude::*;
+use lean_types::init::prelude::{Inhabited, InhabitedApi};
 
 /// A closed term of Lean's compiled code whose identity can reach saved data (an attribute's
 /// parameter, an IR declaration): one object per site, shared by every call, as the compiled C
@@ -223,46 +223,8 @@ pub(crate) fn array_set_bang_out_of_bounds() {
     array_get_bang_out_of_bounds(());
 }
 
-/// The name of a hygienic declaration of `module`, as `builtin_initialize` declares its `initFn`
-/// (`decl_name%` inside its body): `_private.<module>.0.<name>._@.<module>.<ctx>._hygCtx._hyg.<hyg>`.
-pub(crate) fn hygienic_private_name(module: &[&str], name: &[&str], ctx: u64, hyg: u64) -> Name {
-    use lean_obj::{LString, Nat};
-    let mut n = Name::str(Name::anonymous(), LString::new("_private"));
-    for p in module {
-        n = Name::str(n, LString::new(p));
-    }
-    n = Name::num(n, Nat::from_u64(0));
-    for p in name {
-        n = Name::str(n, LString::new(p));
-    }
-    n = Name::str(n, LString::new("_@"));
-    for p in module {
-        n = Name::str(n, LString::new(p));
-    }
-    n = Name::num(n, Nat::from_u64(ctx));
-    n = Name::str(n, LString::new("_hygCtx"));
-    n = Name::str(n, LString::new("_hyg"));
-    shared(Name::num(n, Nat::from_u64(hyg)))
-}
-
-/// A `builtin_initialize registerTraceClass `<class> (inherited := …)` block's `initFn`: `ref :=
-/// decl_name%`, the `initFn`'s own name (`hygienic_private_name`).
-pub(crate) fn register_trace_class_init(
-    module: &[&str],
-    namespace: &[&str],
-    ctx: u64,
-    class: &[&str],
-    inherited: bool,
-) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    let mut name = namespace.to_vec();
-    name.push("initFn");
-    let r = hygienic_private_name(module, &name, ctx, 2);
-    lean_calls::lean::util::trace::register_trace_class(
-        shared(slean_core::rt::names::name(class)),
-        inherited,
-        r,
-    )
-}
+/// The name of a hygienic `initFn` (slean-core's, multi-threaded).
+pub(crate) use slean_core::rt::names::hygienic_private_name;
 
 /// The value with its object graph multi-threaded (`lean_obj::Shared`). An `initFn` passes such
 /// values to registrations that keep them in global registries every thread reads, as the

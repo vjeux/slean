@@ -148,11 +148,13 @@ lean_obj::import! {
 
 /// `builtin_initialize registerTraceClass `Compiler.coalesceRc (inherited := true)`: its `initFn`.
 pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::register_trace_class_init(
-        &["Lean", "Compiler", "LCNF", "CoalesceRC"],
-        &["Lean", "Compiler", "LCNF"],
-        3124848603,
-        &["Compiler", "coalesceRc"],
-        true,
+    slean_core::rt::trace::register_trace_classes(
+        &[("Compiler.coalesceRc", true)],
+        crate::hygienic_private_name(
+            &["Lean", "Compiler", "LCNF", "CoalesceRC"],
+            &["Lean", "Compiler", "LCNF", "initFn"],
+            3124848603,
+            2,
+        ),
     )
 }

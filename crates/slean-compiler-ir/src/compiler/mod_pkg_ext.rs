@@ -184,3 +184,13 @@ pub fn register_module_env_extension_red_arg_entry(mk_initial: Obj, name: Obj) -
             .map_err(Value::into_obj),
     )
 }
+
+/// `registerModuleEnvExtension mkInitial name`: its `_redArg` (the `Inhabited σ` instance is
+/// unused).
+pub fn register_module_env_extension(
+    _inst: &lean_types::init::prelude::Inhabited<Obj>,
+    mk_initial: Obj,
+    name: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    register_module_env_extension_red_arg(mk_initial, name).map(Value::into_obj)
+}

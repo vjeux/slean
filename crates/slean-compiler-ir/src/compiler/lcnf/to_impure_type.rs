@@ -4,9 +4,7 @@
 //! inductive in its module) and `compileInductives` stay Lean's.
 
 use crate::compiler::ir::to_ir_type::name1;
-use lean_calls::lean::compiler::lcnf::to_impure_type::{
-    CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT, has_trivial_impure_structure_q,
-};
+use lean_calls::lean::compiler::lcnf::to_impure_type::{CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT};
 use lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS;
 use lean_obj::{LArray, Nat, Obj, Value};
 use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
@@ -535,4 +533,23 @@ pub fn impure_trivial_structure_info_ext_export(capacity: &Obj, env: Obj, s: &Ob
 /// `ctorLayoutExt`'s `initFn`'s default `exportEntriesFn`.
 pub fn ctor_layout_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
     map_decl_ext_default_export(capacity, env, s)
+}
+
+/// `hasTrivialImpureStructure? declName`: `Irrelevant.hasTrivialStructure?` over
+/// `impureTrivialStructureInfoExt`.
+pub fn has_trivial_impure_structure_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+) -> Result<
+    lean_types::Option<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo>,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    let ext = MapDeclarationExtension::cast_ref(IMPURE_TRIVIAL_STRUCTURE_INFO_EXT.get());
+    lean_calls::lean::compiler::lcnf::irrelevant::has_trivial_structure_q(m, ext, decl_name)
+}
+
+lean_obj::global! {
+    /// `impureTrivialStructureInfoExt` (this module's own, its initFn ported above).
+    pub static IMPURE_TRIVIAL_STRUCTURE_INFO_EXT: lean_obj::Obj = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt";
 }

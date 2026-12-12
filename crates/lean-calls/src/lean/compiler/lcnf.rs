@@ -15,6 +15,7 @@ pub mod float_let_in;
 pub mod infer_borrow;
 pub mod infer_type;
 pub mod internalize;
+pub mod irrelevant;
 pub mod l_ctx;
 pub mod level;
 pub mod live_vars;
