@@ -275,7 +275,9 @@ struct Spec {
 }
 
 enum State {
-    /// Waiting for the engine or a worker.
+    /// Waiting for the engine thread.
+    Submitted,
+    /// Waiting for a worker.
     Queued,
     Running,
     /// `Err`: the speculation cannot be used (rejected, interrupted, poisoned), and why.
@@ -292,7 +294,13 @@ struct Slot {
     max_rec_depth: usize,
     state: Mutex<State>,
     done: Condvar,
+    /// Speculations of this declaration that found a constant missing and waited for it.
+    retries: std::sync::atomic::AtomicU32,
 }
+
+/// How many times the speculation of a declaration that finds a constant missing (an earlier
+/// declaration still elaborating) waits for it to be submitted and checks again.
+const MAX_RETRIES: u32 = 3;
 
 /// The submitted declarations by address (a slot keeps its declaration alive, so the address
 /// identifies it), oldest first.
@@ -352,8 +360,9 @@ pub fn submit(
         cancel_tk,
         max_heartbeat,
         max_rec_depth,
-        state: Mutex::new(State::Queued),
+        state: Mutex::new(State::Submitted),
         done: Condvar::new(),
+        retries: std::sync::atomic::AtomicU32::new(0),
     });
     {
         let mut s = slots().lock().expect("speculation slots");
@@ -367,7 +376,16 @@ pub fn submit(
         }
     }
     let checked = checked.and_then(SharedObj::of);
-    engine().push(Submission { slot, checked });
+    engine().push(Msg::Submit(Submission { slot, checked }));
+}
+
+/// The engine thread's messages.
+enum Msg {
+    /// A declaration whose check task exists.
+    Submit(Submission),
+    /// A speculation that found the constant named `parts` missing: dispatch it again once the
+    /// speculative environment has it.
+    Wait(Arc<Slot>, Vec<Part>),
 }
 
 /// A submission for the engine thread.
@@ -406,8 +424,8 @@ impl<T> Queue<T> {
 
 /// The engine thread's queue of submissions: it keeps the speculative environment and hands each
 /// declaration with it to the workers, in submission order.
-fn engine() -> &'static Queue<Submission> {
-    static E: OnceLock<Queue<Submission>> = OnceLock::new();
+fn engine() -> &'static Queue<Msg> {
+    static E: OnceLock<Queue<Msg>> = OnceLock::new();
     E.get_or_init(|| {
         std::thread::Builder::new()
             .name("slean-kernel-spec".into())
@@ -430,10 +448,10 @@ struct SpecEnv {
 
 impl SpecEnv {
     /// Builds on `checked`, a checked environment newer than `base`: the pending declarations it
-    /// lacks are added again.
-    fn rebase(&mut self, checked: &SharedObj) {
+    /// lacks are added again. Whether it moved.
+    fn rebase(&mut self, checked: &SharedObj) -> bool {
         if self.base.as_ref().is_some_and(|b| b.0.ptr_eq(&checked.0)) {
-            return;
+            return false;
         }
         let mut env = Environment::from_obj(checked.0.clone());
         let mut kept = Vec::new();
@@ -451,6 +469,7 @@ impl SpecEnv {
         self.base = Some(checked.share());
         self.env = SharedObj::of(env.obj());
         self.pending = kept;
+        true
     }
 
     /// Adds `d`, unchecked.
@@ -462,29 +481,127 @@ impl SpecEnv {
             self.pending.push(d);
         }
     }
+
+    /// The speculative environment without the pending declarations named `name`, if the base
+    /// lacks it.
+    fn without(&self, name: &Obj) -> Option<SharedObj> {
+        let base = self.base.as_ref()?;
+        let mut env = Environment::from_obj(base.0.clone());
+        if env.find(name).is_some() {
+            return None;
+        }
+        for d in &self.pending {
+            if crate::name::name_eq(decl_val(&d.0).to_constant_val().get_name(), name) {
+                continue;
+            }
+            env = env.add(&d.0, false).ok()?;
+        }
+        env.obj().mark_mt();
+        SharedObj::of(env.obj())
+    }
+}
+
+/// Hands `slot` to the workers with `env`, unless the real check took it.
+fn dispatch(slot: Arc<Slot>, env: &SharedObj) {
+    let submitted = {
+        let mut st = slot.state.lock().expect("speculation slot");
+        let submitted = matches!(*st, State::Submitted);
+        if submitted {
+            *st = State::Queued;
+        }
+        submitted
+    };
+    if submitted {
+        pool().push(Job {
+            slot,
+            env: env.share(),
+        });
+    }
+}
+
+/// Whether the speculative environment `env` has the constant named `parts`.
+fn env_has(env: &SharedObj, parts: &[Part]) -> bool {
+    Environment::from_obj(env.0.clone())
+        .find(&mk_name_of_parts(parts))
+        .is_some()
+}
+
+/// Dispatches a speculation again (after a wait): against the speculative environment without
+/// its own declaration, which the first dispatch added to it.
+fn redispatch(spec_env: &SpecEnv, slot: Arc<Slot>) {
+    let name = decl_val(&slot.decl.0).to_constant_val().get_name().clone();
+    if let Some(env) = spec_env.without(&name) {
+        dispatch(slot, &env);
+    }
 }
 
 fn engine_main() {
     let mut spec_env = SpecEnv::default();
+    // Speculations waiting for a missing constant.
+    let mut waiting: Vec<(Arc<Slot>, Vec<Part>)> = Vec::new();
     loop {
-        let sub = engine().pop();
-        if let Some(c) = &sub.checked {
-            spec_env.rebase(c);
+        let sub = match engine().pop() {
+            Msg::Submit(sub) => sub,
+            Msg::Wait(slot, parts) => {
+                match &spec_env.env {
+                    Some(env) if env_has(env, &parts) => redispatch(&spec_env, slot),
+                    _ => waiting.push((slot, parts)),
+                }
+                continue;
+            }
+        };
+        if let Some(c) = &sub.checked
+            && spec_env.rebase(c)
+            && let Some(env) = spec_env.env.as_ref().map(SharedObj::share)
+        {
+            // A newer checked environment may hold constants a waiting speculation missed.
+            let (ready, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut waiting)
+                .into_iter()
+                .filter(|(s, _)| {
+                    matches!(*s.state.lock().expect("speculation slot"), State::Submitted)
+                })
+                .partition(|(_, parts)| env_has(&env, parts));
+            waiting = rest;
+            for (s, _) in ready {
+                redispatch(&spec_env, s);
+            }
         }
-        let Some(env) = spec_env.env.as_ref().map(SharedObj::share) else {
+        let Some(mut env) = spec_env.env.as_ref().map(SharedObj::share) else {
             continue;
         };
-        spec_env.push(sub.slot.decl.share());
-        let queued = matches!(
-            *sub.slot.state.lock().expect("speculation slot"),
-            State::Queued
-        );
-        if queued && !Environment::from_obj(env.0.clone()).diagnostics_enabled() {
-            pool().push(Job {
-                slot: sub.slot,
-                env,
-            });
+        let name = decl_val(&sub.slot.decl.0)
+            .to_constant_val()
+            .get_name()
+            .clone();
+        // Another declaration of the same name (one per branch: the auxiliary lemmas each proof
+        // realizes on its own branch): check against the environment without it.
+        if Environment::from_obj(env.0.clone())
+            .find(&name)
+            .is_some_and(|info| !info.0.ptr_eq(&sub.slot.decl.0))
+            && let Some(alt) = spec_env.without(&name)
+        {
+            env = alt;
         }
+        spec_env.push(sub.slot.decl.share());
+        if Environment::from_obj(env.0.clone()).diagnostics_enabled() {
+            continue;
+        }
+        dispatch(sub.slot, &env);
+        // The speculations waiting for this declaration check again, against an environment
+        // that has it.
+        if !waiting.is_empty() {
+            let (ready, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut waiting)
+                .into_iter()
+                .partition(|(_, parts)| name_has_parts(&name, parts));
+            waiting = rest;
+            for (s, _) in ready {
+                redispatch(&spec_env, s);
+            }
+        }
+        // Drop the waits the real checks took over.
+        waiting.retain(|(s, _)| {
+            matches!(*s.state.lock().expect("speculation slot"), State::Submitted)
+        });
     }
 }
 
@@ -525,6 +642,19 @@ fn worker_main() {
         let r = speculate(&job);
         let Job { slot, env } = job;
         drop(env);
+        if let Err(Why::Missing(parts)) = &r
+            && slot
+                .retries
+                .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+                < MAX_RETRIES
+        {
+            // An earlier declaration may still be elaborating: wait for it (a real check that
+            // comes first takes the declaration and checks it itself).
+            *slot.state.lock().expect("speculation slot") = State::Submitted;
+            slot.done.notify_all();
+            engine().push(Msg::Wait(slot, parts.clone()));
+            continue;
+        }
         *slot.state.lock().expect("speculation slot") = State::Done(r);
         slot.done.notify_all();
     }
@@ -533,8 +663,12 @@ fn worker_main() {
 /// Why a speculation cannot be used (for `SLEAN_PAR_KERNEL_LOG`).
 #[derive(Debug)]
 enum Why {
+    /// The real check took the declaration before the engine thread handed it to a worker.
+    Submitted,
     /// The real check took the declaration before a worker started it.
     Queued,
+    /// The speculative check found the constant named so missing from its environment.
+    Missing(Vec<Part>),
     /// The speculative check rejected the declaration (or was interrupted, timed out).
     Rejected(String),
     /// A read could not be recorded.
@@ -544,7 +678,9 @@ enum Why {
 impl std::fmt::Display for Why {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
+            Why::Submitted => write!(f, "submitted"),
             Why::Queued => write!(f, "queued"),
+            Why::Missing(parts) => write!(f, "missing ({parts:?})"),
             Why::Rejected(e) => write!(f, "rejected ({e})"),
             Why::Poisoned => write!(f, "poisoned"),
         }
@@ -580,11 +716,17 @@ fn speculate(job: &Job) -> Result<Spec, Why> {
             stack,
         }),
         Some(Ok(())) => Err(Why::Poisoned),
-        Some(Err(e)) => Err(Why::Rejected(if logging() {
-            describe(&e)
-        } else {
-            String::new()
-        })),
+        Some(Err(e)) => Err(match &*e {
+            crate::exception::KernelError::UnknownConstant { name, .. } => match name_parts(name) {
+                Some(parts) => Why::Missing(parts),
+                None => Why::Poisoned,
+            },
+            e => Why::Rejected(if logging() {
+                describe(e)
+            } else {
+                String::new()
+            }),
+        }),
         None => Err(Why::Rejected(String::new())),
     }
 }
@@ -712,11 +854,12 @@ fn take_spec(slot: &Slot) -> Result<Spec, Why> {
     loop {
         match &*st {
             State::Running => st = slot.done.wait(st).expect("speculation slot"),
-            State::Queued | State::Done(_) | State::Taken => break,
+            State::Submitted | State::Queued | State::Done(_) | State::Taken => break,
         }
     }
     match std::mem::replace(&mut *st, State::Taken) {
         State::Done(r) => r,
+        State::Submitted => Err(Why::Submitted),
         State::Queued | State::Running | State::Taken => Err(Why::Queued),
     }
 }
@@ -771,6 +914,7 @@ mod tests {
             max_rec_depth: 0,
             state: Mutex::new(state),
             done: Condvar::new(),
+            retries: std::sync::atomic::AtomicU32::new(0),
         }
     }
 
@@ -798,6 +942,9 @@ mod tests {
     /// one twice.
     #[test]
     fn take_spec_states() {
+        let s = slot(State::Submitted);
+        assert!(matches!(take_spec(&s), Err(Why::Submitted)));
+        assert!(matches!(*s.state.lock().unwrap(), State::Taken));
         let s = slot(State::Queued);
         assert!(matches!(take_spec(&s), Err(Why::Queued)));
         assert!(matches!(*s.state.lock().unwrap(), State::Taken));

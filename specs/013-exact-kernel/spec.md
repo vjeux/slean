@@ -24,6 +24,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 - **FR6 — Same iteration orders.** Where the C++ kernel's result depends on the iteration order of a libstdc++ `std::unordered_map` or `unordered_set`, the port MUST iterate in libstdc++'s order, rehash points included (spec 001 FR7).
 - **FR7 — Interrupts at the same points.** The port MUST check the cancellation token where the C++ kernel calls `check_interrupted`, and MUST raise `interrupted` there.
 - **FR8 — Crosschecked before landing.** *(review)* A change to `slean-kernel-lean` MUST land only after Lean's tests pass with the crosscheck on, besides the plain gate of spec 004 FR2.
+- **FR9 — Speculative checks stand in only for identical checks.** With `SLEAN_PAR_KERNEL` set (off by default, spec 001 FR8), a check that `addDecl` runs in a task MAY be computed ahead of it, on a worker thread, against a speculative environment. The real check MUST use the speculation's result only when the speculation accepted the declaration, every constant lookup and quotient test it made gets the same answer from the real environment (the same `ConstantInfo` object, or none), its limits and cancellation token are the real call's, the token is not set, the real call's tick count is zero, kernel diagnostics are off and the real call's stack has at least the room the speculation allowed itself. It then MUST add exactly what the successful check adds, charge the speculation's allocations to its thread's heartbeats and set the tick count the check would have left. In every other case, rejections included, the check MUST run as without speculation.
 
 ## Verification plan
 
@@ -37,6 +38,7 @@ When slean elaborates a file, every declaration goes through a kernel check (`ad
 | FR6 | `matches_libstdcxx`; `rehash_points`; `chain_order` | unit |
 | FR7 | `oracle lean-tests` | integration |
 | FR8 | `review: the landing commit message cites a lean-tests run with --slean-env SLEAN_CROSSCHECK=1` | review |
+| FR9 | `reads_must_all_match`; `take_spec_states`; `workers_from_the_switch`; `oracle lean-tests` and `oracle mathlib-modules` with `--slean-env SLEAN_PAR_KERNEL=1` | unit, integration |
 
 ## Decision log
 
@@ -55,3 +57,7 @@ Lean's tests exercise the kernel through elaboration, where a wrong verdict can 
 ### DEC-4 — The kernel keeps heartbeat parity
 
 Spec 001 DEC-4 defers heartbeat parity until after the port, for code being ported. The exact kernel already matches the C++ kernel's allocations and is validated against them (`oracle heartbeats`), and timeouts inside kernel checks depend on them, so it keeps FR4. New code is not held to this standard. Dec 8, 2026.
+
+### DEC-5 — Parallel checks by speculation, validated by what each check read
+
+Lean checks a file's asynchronously added declarations one after another: each check task waits for the kernel environment the previous check produces. Upstream's parallel checking (`leanprover/lean4#16343`, not in v4.36) checks against an environment where earlier declarations are added unchecked and theorems stand as axioms, which changes outcomes: a theorem using a rejected declaration no longer becomes an axiom, helpers of a theorem's proof are not visible to later declarations, and the v4.36 kernel does unfold theorems. Instead, slean computes each check ahead on a worker, records the answers it got from its environment, and lets the real check use the result only if the real environment gives the same answers (FR9). The kernel's work depends on nothing else (its caches are per check, its name generator restarts per check), so a valid speculation is the real check's computation, tick for tick: verdicts, messages, timeouts and recursion limits cannot differ. Its allocations are the real check's too, up to the reference's own timing-dependent sharing (spec 001 FR9). Rejections are never reused, so every kernel message comes from a check against the real environment. Rejected: comparing environments object by object (a speculative environment never is the real one), and reusing results by declaration alone. Dec 12, 2026.
