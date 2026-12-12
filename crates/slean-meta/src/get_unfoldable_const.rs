@@ -58,15 +58,16 @@ pub fn can_unfold_default(m: &MetaM<'_>, cfg: &MetaConfig, info: &ConstantInfo) 
     m.with_env_ref(|env| can_unfold_default_env(env, cfg, info))
 }
 
-/// `canUnfoldDefault cfg info` over the environment (its only `CoreM` read).
+/// `canUnfoldDefault cfg info` over the environment (its only `CoreM` read). The status comes
+/// from slean-env's `getReducibilityStatusCore` called directly (borrowed arguments), not through
+/// the compiled entry.
 pub fn can_unfold_default_env(
     env: &lean_types::lean::environment::LeanEnvironment,
     cfg: &MetaConfig,
     info: &ConstantInfo,
 ) -> bool {
-    let status = || {
-        lc::reducibility_attrs::get_reducibility_status_core(env.clone(), info_name(info).clone())
-    };
+    let status =
+        || slean_env::reducibility_attrs::get_reducibility_status_core(env, info_name(info)) as u8;
     match cfg.transparency() {
         TransparencyMode::None => false,
         TransparencyMode::All => true,
@@ -155,16 +156,19 @@ pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<b
 }
 
 /// `getUnfoldableConst? constName`: the definition, when the current transparency unfolds it.
+/// The lookup is slean-env's native `findAsync?` (borrowed, no `Option` object).
 pub fn get_unfoldable_const_q(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Option<ConstantInfo>> {
-    let Some(ainfo) = lc::environment::find_async_q(m.env(), n.clone(), false)
-        .get()
-        .cloned()
+    let Some(ainfo) = m.with_env_ref(|env| slean_env::environment::find_async_info(env, n, false))
     else {
         return lean::throw_unknown_constant::<lean_obj::Obj>(m, n.clone()).map(|_| None);
     };
     match ainfo.kind() {
         ConstantKind::Defn => {
-            let info = lc::environment::to_constant_info(ainfo);
+            // `ainfo.toConstantInfo`: the task's value (blocking, as the compiled `Task.get`)
+            let info = {
+                use lean_types::lean::environment::AsyncConstantInfoApi as _;
+                ainfo.const_info().get().clone()
+            };
             Ok(if can_unfold(m, &info)? {
                 Some(info)
             } else {

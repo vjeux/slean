@@ -657,32 +657,15 @@ pub fn match_const_structure(
     }
 }
 
-/// `env.find? n`.
+/// `env.find? n`: slean-env's native lookup (the imported constants' `map₁`, then the
+/// asynchronous constants and `map₂`), borrowed, with no `Option` object and no call through the
+/// compiled `findAsyncCore?`/`AsyncConstantInfo.toConstantInfo` (perf/OPPORTUNITIES.md: 2.3 G
+/// self on core/simp against slean-env's 0.56 G for the same lookups).
 pub fn environment_find_q(
     env: &Environment,
     n: &Name,
 ) -> Option<lean_types::lean::declaration::ConstantInfo> {
-    use lean_containers::HashMapExt;
-    use lean_types::lean::data::s_map::SMapApi as _;
-    use lean_types::lean::environment::{
-        KernelEnvironmentApi as _, LeanEnvironmentApi as _, VisibilityMapApi as _,
-    };
-    // `if let some c := (env.base.get env).constants.map₁[n]? then return c`: the imported
-    // constants, read in place (the compiled call takes `env` and `n` owned and boxes its
-    // result).
-    let base = env.base();
-    let kenv = if env.is_exporting() {
-        base.public()
-    } else {
-        base.private()
-    };
-    if let Some(c) = kenv.constants().map1().get(n) {
-        return Some(c.clone());
-    }
-    // `env.findAsyncCore? n |>.map (·.toConstantInfo)`.
-    lc::environment::find_async_core_q(env.clone(), n.clone(), false)
-        .get()
-        .map(|c| lc::environment::to_constant_info(c.clone()))
+    slean_env::environment::find(env, n, false)
 }
 
 /// `mvarId.assign val`.

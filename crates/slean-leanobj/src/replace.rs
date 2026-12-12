@@ -5,6 +5,20 @@
 use crate::fx::FxHashMap;
 use crate::obj::*;
 use slean_rt::lean::*;
+use std::cell::RefCell;
+
+thread_local! {
+    /// The emptied caches of finished [`ReplaceRec`]s, reused by the next ones (a stack: the
+    /// callbacks nest replaces). A fresh map per `replace` (every `instantiate`, `abstract`,
+    /// `lift_loose_bvars`, ...) allocated, rehashed while it grew and freed: about 3% of the
+    /// instructions of a grind-heavy file (lean-bench core/grind, perf: `reserve_rehash`,
+    /// `drop_inner_table`). The caching decisions are unchanged; only the map's memory is reused.
+    static REPLACE_CACHES: RefCell<Vec<FxHashMap<(usize, u32), Expr>>> =
+        const { RefCell::new(Vec::new()) };
+}
+
+/// A cache above this capacity is freed instead of pooled: clearing costs its capacity.
+const POOLED_CACHE_CAPACITY: usize = 1 << 12;
 
 /// C++ `replace_rec_fn`: `f(e, offset)` returns the replacement of `e` under `offset` binders,
 /// or `None` to visit its children. Results for subterms that are not likely unshared are
@@ -15,10 +29,31 @@ pub struct ReplaceRec<F: FnMut(&Expr, u32) -> Option<Expr>> {
     use_cache: bool,
 }
 
+impl<F: FnMut(&Expr, u32) -> Option<Expr>> Drop for ReplaceRec<F> {
+    fn drop(&mut self) {
+        let mut cache = std::mem::take(&mut self.cache);
+        if cache.capacity() == 0 || cache.capacity() > POOLED_CACHE_CAPACITY {
+            return;
+        }
+        cache.clear();
+        // During thread teardown the pool may be gone: the map is then just freed.
+        let _ = REPLACE_CACHES.try_with(|p| p.borrow_mut().push(cache));
+    }
+}
+
 impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
     pub fn new(f: F, use_cache: bool) -> Self {
+        let cache = if use_cache {
+            REPLACE_CACHES
+                .try_with(|p| p.borrow_mut().pop())
+                .ok()
+                .flatten()
+                .unwrap_or_default()
+        } else {
+            FxHashMap::default()
+        };
         ReplaceRec {
-            cache: FxHashMap::default(),
+            cache,
             f,
             use_cache,
         }

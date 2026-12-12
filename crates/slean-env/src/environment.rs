@@ -519,6 +519,12 @@ pub fn find_q(env: LeanEnvironment, n: Name, skip_realize: bool) -> LOption<Cons
     record_local(&env, &n, ConstPart::Body);
     LOption::from_option(find_info(&env, &n, skip_realize))
 }
+/// `env.find? n skipRealize` for Rust callers (slean-meta's constant lookups): the arguments
+/// borrowed and no `Option` object, the same read recorded as [`find_q`]'s.
+pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
+    record_local(env, n, ConstPart::Body);
+    find_info(env, n, skip_realize)
+}
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     if let Some(c) = base_get(env).constants().map1().get(n) {
         return Some(c.clone());
@@ -534,6 +540,16 @@ pub fn find_async_q(
 ) -> LOption<AsyncConstantInfo> {
     record_local(&env, &n, ConstPart::Kind);
     LOption::from_option(find_async(&env, &n, skip_realize))
+}
+/// `env.findAsync? n skipRealize` for Rust callers (slean-meta's `getUnfoldableConst?`): the
+/// arguments borrowed and no `Option` object, the same read recorded as [`find_async_q`]'s.
+pub fn find_async_info(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<AsyncConstantInfo> {
+    record_local(env, n, ConstPart::Kind);
+    find_async(env, n, skip_realize)
 }
 fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConstantInfo> {
     if let Some(c) = base_get(env).constants().map1().get(n) {

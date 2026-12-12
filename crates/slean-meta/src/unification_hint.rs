@@ -317,6 +317,15 @@ pub mod exports {
     }
 }
 
+/// `instInhabitedUnificationHints`, built once: compiled code reads it as a closed term, and
+/// building the default (an empty `PersistentHashMap`, 32 entries) on every `getRecordedHints`
+/// was 2% of lean-bench core/simp (`tryUnificationHints` runs on most `isDefEq` failures).
+static INST_INHABITED_UNIFICATION_HINTS: lean_obj::LeanLazy<
+    lean_types::init::prelude::Inhabited<
+        lean_types::lean::meta::unification_hint::UnificationHints,
+    >,
+> = lean_obj::LeanLazy::new(crate::derived::lean_meta_inst_inhabited_unification_hints);
+
 /// `getRecordedHints` (private, UnificationHint.lean:104): the extension's generation recorded
 /// (`recordExtGenAccess`, inside a recording computation), then its state read with
 /// `genRecorded := true`.
@@ -339,7 +348,7 @@ fn get_recorded_hints(
     lc::core_m::record_ext_gen_access(m, env_ext.clone())?;
     let env = m.env().clone();
     Ok(lc::scoped_env_extension::get_state(
-        &crate::derived::lean_meta_inst_inhabited_unification_hints(),
+        INST_INHABITED_UNIFICATION_HINTS.get(),
         &ext,
         env,
         env_ext.async_mode(),
