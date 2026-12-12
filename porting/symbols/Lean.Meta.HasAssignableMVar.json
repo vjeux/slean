@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.HasAssignableMVar", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.HasAssignableMVar","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_HasAssignableMVar"},
+{"boxed":"l_Lean_Meta_hasAssignableLevelMVar___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.hasAssignableLevelMVar","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_hasAssignableLevelMVar"},
+{"boxed":"l_Lean_Meta_hasAssignableMVar___boxed","by_library":{"Aesop":1,"Lean":7},"decl":"Lean.Meta.hasAssignableMVar","form":"call","modules":6,"references":8,"symbol":"l_Lean_Meta_hasAssignableMVar"}
+]}

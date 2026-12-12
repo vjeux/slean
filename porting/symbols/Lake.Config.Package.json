@@ -1,0 +1,9 @@
+{"module": "Lake.Config.Package", "symbols": [
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Config.Package","form":"init","modules":5,"references":5,"symbol":"initialize_Lake_Config_Package"},
+{"boxed":null,"by_library":{"Lake":10},"decl":"Lake.Package.cacheScope","form":"call","modules":2,"references":10,"symbol":"l_Lake_Package_cacheScope"},
+{"boxed":"l_Lake_Package_clean___boxed","by_library":{"Lake":1},"decl":"Lake.Package.clean","form":"call","modules":1,"references":1,"symbol":"l_Lake_Package_clean"},
+{"boxed":"l_Lake_Package_findTargetDecl_x3f___boxed","by_library":{"Lake":17},"decl":"Lake.Package.findTargetDecl?","form":"call","modules":9,"references":17,"symbol":"l_Lake_Package_findTargetDecl_x3f"},
+{"boxed":null,"by_library":{"Lake":8},"decl":"Lake.Package.id?","form":"call","modules":3,"references":8,"symbol":"l_Lake_Package_id_x3f"},
+{"boxed":"l_Lake_Package_isBuildableModule___boxed","by_library":{"Lake":1},"decl":"Lake.Package.isBuildableModule","form":"call","modules":1,"references":1,"symbol":"l_Lake_Package_isBuildableModule"},
+{"boxed":"l_Lake_Package_isLocalModule___boxed","by_library":{"Lake":1},"decl":"Lake.Package.isLocalModule","form":"call","modules":1,"references":1,"symbol":"l_Lake_Package_isLocalModule"}
+]}

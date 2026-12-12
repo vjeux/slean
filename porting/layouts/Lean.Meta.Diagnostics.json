@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Diagnostics", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Diagnostics":6,"Lean.Meta.Tactic.Simp.Diagnostics":5},"ctor":"Lean.Meta.DiagSummary.mk","field_reads":{"data":{"Lean.Meta.Diagnostics":3},"max":{"Lean.Meta.Diagnostics":1}},"fields":["data","max"],"matched_by":{"Lean.Meta.Diagnostics":3}}],"type":"Lean.Meta.DiagSummary"}
+]}

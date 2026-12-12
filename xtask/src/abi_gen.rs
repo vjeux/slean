@@ -1,0 +1,5038 @@
+//! `cargo xtask abi-gen`: the generated glue (lean-calls, lean-types' safe views, the port exports
+//! and constants) with crates/lean-abi-gen.
+
+use lean_abi_gen::types::TypeDb;
+use slean_term::{ExprId, ExprView, Terms};
+use std::path::PathBuf;
+
+pub const USAGE: &str = "  abi-gen --calls [--prune | --all]
+      lean-calls (crates/lean-calls/src) from crates/lean-abi-gen/calls.txt and calls-aux.txt: only
+      the items crates/lean-abi-gen/calls-used.txt lists (spec 016 FR47). --prune rewrites that list
+      first from what the workspace's Rust reaches, and drops the calls-aux.txt entries nothing
+      reaches; --all generates every item.
+  abi-gen --stats TYPE...
+      Prints the layout data read from Lean v4.36.0's .olean files ($LEAN_SYSROOT) and the Rust
+      type of each field of the named types.
+  abi-gen --scan-symbols --mathlib <mathlib4 checkout> [--out porting/symbols]
+      The symbol inventory (PORT-DESIGN.md 2): every symbol of Lean's implementation that other
+      modules' compiled code references, from the IR of Init, Std, Lean, Lake ($LEAN_SYSROOT)
+      and the checkout's built libraries: <out>/<Module>.json per module of Lean and Lake, and
+      <out>/summary.json for every defining module.
+  abi-gen --scan-layouts --mathlib <mathlib4 checkout> [--out porting/layouts]
+      The fixed-layout inventory (PORT-DESIGN.md 2): per type of Init, Std, Lean and Lake and per
+      constructor, the modules building it, matching on it and reading each field, from the
+      mono-phase LCNF of the same modules: <out>/<Module>.json per module of Lean and Lake
+      defining used types, and <out>/summary.json.
+  abi-gen --check-init-order <dir of Lean's generated C, e.g. a build's stage1/lib/temp>
+      Checks lean_abi_gen::calls::init_order against the initializers of Lean's generated C, for
+      every module of Init, Std, Lean and Lake.
+";
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let sysroot = PathBuf::from(
+        std::env::var_os("LEAN_SYSROOT").ok_or("set LEAN_SYSROOT to Lean v4.36.0's toolchain")?,
+    );
+    if args.iter().any(|a| a == "--scan-symbols") {
+        return scan_symbols(&args, &sysroot);
+    }
+    if args.iter().any(|a| a == "--scan-layouts") {
+        return scan_layouts(&args, &sysroot);
+    }
+    if args.iter().any(|a| a == "--check-init-order") {
+        return check_init_order(&args, &sysroot);
+    }
+    if args.iter().any(|a| a == "--safe") {
+        return safe_views(&sysroot);
+    }
+    if args.iter().any(|a| a == "--skeleton") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let mut tdb = TypeDb::load(&search[0])?;
+        let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+        let i = args.iter().position(|a| a == "--skeleton").unwrap_or(0);
+        let env = slean_ir::fileenv::FileEnv::open_modules(
+            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
+            &search,
+        )?;
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        let (mut functions, mut skipped) = (0, 0);
+        for m in &args[i + 1..] {
+            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+            let sk = lean_abi_gen::calls::skeleton::module_skeleton(&tdb, &env, &mut st, &ir.decls);
+            println!(
+                "// ===== {m}: {} functions, {} skipped",
+                sk.functions,
+                sk.skipped.len()
+            );
+            println!("{}", sk.code);
+            for (d, why) in &sk.skipped {
+                println!("// skipped {d}: {why}");
+            }
+            functions += sk.functions;
+            skipped += sk.skipped.len();
+        }
+        eprintln!("abi-gen: {functions} functions, {skipped} skipped");
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--red-args") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let i = args.iter().position(|a| a == "--red-args").unwrap_or(0);
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        for m in &args[i + 1..] {
+            let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+            let reds = lean_abi_gen::calls::skeleton::red_args(&ir.decls);
+            let total = ir
+                .decls
+                .iter()
+                .filter(|d| d.name().to_string().ends_with("._redArg"))
+                .count();
+            println!("{m}: {} of {total} _redArg forms read", reds.len());
+            if args.iter().any(|a| a == "--unread") {
+                for d in &ir.decls {
+                    let n = d.name().to_string();
+                    let Some(full) = n.strip_suffix("._redArg") else {
+                        continue;
+                    };
+                    if reds.iter().any(|r| r.name == *d.name()) {
+                        continue;
+                    }
+                    match ir.decls.iter().find(|f| f.name().to_string() == full) {
+                        Some(slean_ir::types::Decl::Fdecl { params, body, .. }) => {
+                            let mut s = String::new();
+                            slean_ir::format::write_body(&mut s, body, 4);
+                            println!("  unread {n}: full form ({} params):", params.len());
+                            for line in s.lines().take(12) {
+                                println!("{line}");
+                            }
+                        }
+                        Some(_) => println!("  unread {n}: full form is an extern"),
+                        None => println!("  unread {n}: no full form in the module's IR"),
+                    }
+                }
+            }
+            for r in &reds {
+                let full = ir.decls.iter().find(|d| d.name() == &r.full);
+                let names: Vec<String> = match (full, tdb.record(&r.full.to_string())) {
+                    (Some(d), Some(rec)) => {
+                        let ty = ExprId(tdb.db.consts()[rec as usize].ty);
+                        lean_abi_gen::calls::sig::signature(&tdb, &mut st, ty, d.params().len())
+                            .map(|s| {
+                                let own = s.params.iter().filter(|p| !p.from_monad).count();
+                                s.params
+                                    .iter()
+                                    .enumerate()
+                                    .map(|(i, p)| {
+                                        let n = tdb.name(p.name);
+                                        let n = n.split("._@").next().unwrap_or(&n).to_string();
+                                        if p.from_monad {
+                                            format!("[slot {}]", i - own)
+                                        } else {
+                                            n
+                                        }
+                                    })
+                                    .collect()
+                            })
+                            .unwrap_or_default()
+                    }
+                    _ => Vec::new(),
+                };
+                let kept: Vec<String> = r
+                    .kept
+                    .iter()
+                    .map(|k| match k {
+                        Some((k, b)) => {
+                            let n = names.get(*k).cloned().unwrap_or_else(|| format!("#{k}"));
+                            format!("{}{n}", if *b { "@&" } else { "" })
+                        }
+                        None => "◾".to_string(),
+                    })
+                    .collect();
+                println!(
+                    "  {} keeps {} of {}: {}",
+                    r.full,
+                    r.kept.len(),
+                    full.map_or(0, |d| d.params().len()),
+                    kept.join(", ")
+                );
+            }
+        }
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--schedule") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let i = args.iter().position(|a| a == "--schedule").unwrap_or(0);
+        for m in &args[i + 1..] {
+            for s in lean_abi_gen::calls::init_schedule(&search, m)? {
+                match s {
+                    lean_abi_gen::calls::Step::Init(e) => println!(
+                        "init {}{} {}",
+                        if e.meta { "[meta] " } else { "" },
+                        e.decl,
+                        e.init_fn.map(|f| format!("<- {f}")).unwrap_or_default()
+                    ),
+                    lean_abi_gen::calls::Step::Constant { name, meta } => {
+                        println!("const {}{name}", if meta { "[meta] " } else { "" })
+                    }
+                }
+            }
+        }
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--exports") {
+        return write_exports(&args);
+    }
+    if args.iter().any(|a| a == "--calls") {
+        return write_calls(&sysroot, &args);
+    }
+    if args.iter().any(|a| a == "--sig") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let i = args.iter().position(|a| a == "--sig").unwrap_or(0);
+        let env = slean_ir::fileenv::FileEnv::open_modules(
+            &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
+            &search,
+        )?;
+        let mut st = slean_term::Local::new(tdb.db.terms());
+        for name in &args[i + 1..] {
+            print_sig(&tdb, &env, &mut st, name);
+        }
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--without-symbol") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let modules: Vec<String> = tdb
+            .modules
+            .iter()
+            .filter(|m| {
+                m.starts_with("Lean.") || m.starts_with("Lake.") || *m == "Lean" || *m == "Lake"
+            })
+            .cloned()
+            .collect();
+        let out = PathBuf::from(
+            args.iter()
+                .position(|a| a == "--out")
+                .and_then(|i| args.get(i + 1).cloned())
+                .unwrap_or_else(|| "porting/without-symbol.json".into()),
+        );
+        let list = lean_abi_gen::calls::without_symbol(&search, &tdb, &modules)?;
+        let total: usize = list.values().map(Vec::len).sum();
+        let mut text = String::from("{\n");
+        for (k, (m, names)) in list.iter().enumerate() {
+            text.push_str(&format!(
+                "{}: {}{}\n",
+                serde_json::json!(m),
+                serde_json::json!(names),
+                if k + 1 < list.len() { "," } else { "" }
+            ));
+        }
+        text.push_str("}\n");
+        std::fs::write(&out, text).map_err(|e| format!("{}: {e}", out.display()))?;
+        eprintln!(
+            "abi-gen: {total} definitions without a compiled symbol in {} modules, written to {}",
+            list.len(),
+            out.display()
+        );
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--skeleton-stats") {
+        let search = vec![sysroot.join("lib").join("lean")];
+        let tdb = TypeDb::load(&search[0])?;
+        let modules: Vec<String> = tdb
+            .modules
+            .iter()
+            .filter(|m| {
+                m.starts_with("Lean.") || m.starts_with("Lake.") || *m == "Lean" || *m == "Lake"
+            })
+            .cloned()
+            .collect();
+        let stats = lean_abi_gen::calls::signature_stats(&search, &tdb, &modules)?;
+        let mut v: Vec<(&String, &usize)> = stats.iter().collect();
+        v.sort_by(|a, b| b.1.cmp(a.1));
+        println!("{} modules", modules.len());
+        for (shape, n) in v.iter().take(60) {
+            println!("{n:>7}  {shape}");
+        }
+        return Ok(());
+    }
+    let start = std::time::Instant::now();
+    let tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
+    eprintln!(
+        "abi-gen: {} modules, {} constructor layouts, {} IR types, {} trivial structures ({:.1} s)",
+        tdb.modules.len(),
+        tdb.layouts.len(),
+        tdb.impure.len(),
+        tdb.trivial.len(),
+        start.elapsed().as_secs_f64()
+    );
+    if let Some(i) = args.iter().position(|a| a == "--registrations") {
+        return registrations_report(
+            &sysroot.join("lib").join("lean"),
+            &tdb.modules,
+            args.get(i + 1).map(|s| s.as_str()),
+        );
+    }
+    if let Some(i) = args.iter().position(|a| a == "--ir") {
+        return dump_ir(
+            &sysroot.join("lib").join("lean"),
+            &args[i + 1],
+            &args[i + 2],
+        );
+    }
+    if let Some(i) = args.iter().position(|a| a == "--grep") {
+        grep_layouts(&tdb, &args[i + 1]);
+    }
+    if let Some(i) = args.iter().position(|a| a == "--stats") {
+        for name in &args[i + 1..] {
+            print_type(&tdb, name);
+        }
+        return Ok(());
+    }
+    if args.iter().any(|a| a == "--grep") {
+        return Ok(());
+    }
+    // lean-abi, the views a plain `abi-gen` wrote, is gone (Dec 11, vjeux: "Please fix
+    // everything"): ported code reads lean-types' safe views (`--safe`) and calls Lean through
+    // lean-calls (`--calls`).
+    Err(format!(
+        "abi-gen: name a mode (lean-abi's views are no longer generated)\n\nusage:\n{USAGE}"
+    ))
+}
+
+fn print_type(tdb: &TypeDb, name: &str) {
+    let Some(ind) = tdb.inductive(name) else {
+        println!("{name}: not an inductive type");
+        return;
+    };
+    println!(
+        "{name} (module {}, {} params, {} indices, IR type {:?}, trivial {:?}) -> {}",
+        ind.module,
+        ind.num_params,
+        ind.num_indices,
+        tdb.impure.get(name),
+        tdb.trivial.get(name),
+        tdb.view_path(name).unwrap_or_default()
+    );
+    let t = tdb.db.terms();
+    for c in &ind.ctors {
+        let layout = tdb.layouts.get(c);
+        println!(
+            "  {c}: {}",
+            layout.map_or("no layout".to_string(), |l| format!(
+                "tag {}, {} objs, {} usize, {} scalar bytes",
+                l.cidx, l.num_objs, l.num_usize, l.scalar_size
+            ))
+        );
+        let Some(rec) = tdb.record(c) else { continue };
+        let mut e = ExprId(tdb.db.consts()[rec as usize].ty);
+        let mut k = 0u32;
+        while let ExprView::Pi(b, dom, body, _) = t.expr_view(e) {
+            if k >= ind.num_params {
+                let fi = (k - ind.num_params) as usize;
+                println!(
+                    "    {} : {}   [{:?}]",
+                    tdb.name(b),
+                    tdb.rust_type(dom, k, ind.num_params).rust(),
+                    layout.and_then(|l| l.fields.get(fi))
+                );
+            }
+            k += 1;
+            e = body;
+        }
+    }
+}
+
+/// Layout keys matching `pat` (debugging aid for `--grep`).
+pub fn grep_layouts(tdb: &TypeDb, pat: &str) {
+    let mut v: Vec<&String> = tdb.layouts.keys().filter(|k| k.contains(pat)).collect();
+    v.sort();
+    for k in v.iter().take(40) {
+        let l = &tdb.layouts[*k];
+        println!(
+            "{k}: tag {}, {} objs, {} usize, {} scalar bytes, fields {:?}",
+            l.cidx, l.num_objs, l.num_usize, l.scalar_size, l.fields
+        );
+    }
+}
+
+/// The module roots of a build directory: its top-level `.olean` files.
+fn roots_of(lib: &std::path::Path) -> Vec<String> {
+    let mut v: Vec<String> = std::fs::read_dir(lib)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            (p.extension().is_some_and(|x| x == "olean"))
+                .then(|| p.file_stem().map(|s| s.to_string_lossy().into_owned()))
+                .flatten()
+        })
+        .collect();
+    v.sort();
+    v
+}
+
+/// The inputs of the scans: the module search path (Lean's library, then the checkout's build
+/// directory and its packages'), the root modules, and a description of the inputs.
+fn scan_inputs(
+    args: &[String],
+    sysroot: &std::path::Path,
+    command: &str,
+) -> Result<(Vec<PathBuf>, Vec<String>, serde_json::Value), String> {
+    let opt = |key: &str| {
+        args.iter()
+            .position(|a| a == key)
+            .and_then(|i| args.get(i + 1).cloned())
+    };
+    let mathlib = PathBuf::from(opt("--mathlib").ok_or("the scans need --mathlib <dir>")?);
+    let core = sysroot.join("lib").join("lean");
+    let mut search = vec![core, mathlib.join(".lake/build/lib/lean")];
+    let packages = mathlib.join(".lake/packages");
+    let mut pkgs: Vec<PathBuf> = std::fs::read_dir(&packages)
+        .map_err(|e| format!("{}: {e}", packages.display()))?
+        .flatten()
+        .map(|e| e.path().join(".lake/build/lib/lean"))
+        .filter(|p| p.is_dir())
+        .collect();
+    pkgs.sort();
+    search.extend(pkgs);
+    let mut roots: Vec<String> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+        .map(String::from)
+        .to_vec();
+    for dir in &search[1..] {
+        roots.extend(roots_of(dir));
+    }
+    roots.dedup();
+    let rev = std::process::Command::new("git")
+        .arg("-C")
+        .arg(&mathlib)
+        .args(["rev-parse", "HEAD"])
+        .output()
+        .ok()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    let libraries: Vec<String> = search[1..]
+        .iter()
+        .filter_map(|d| d.ancestors().nth(4))
+        .filter_map(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()))
+        .collect();
+    let source = serde_json::json!({
+        "lean": "v4.36.0",
+        "mathlib_commit": rev,
+        "libraries": libraries,
+        "command": format!("cargo xtask abi-gen {command} --mathlib <mathlib4 at mathlib_commit>"),
+    });
+    Ok((search, roots, source))
+}
+
+fn out_dir(args: &[String], default: &str) -> PathBuf {
+    PathBuf::from(
+        args.iter()
+            .position(|a| a == "--out")
+            .and_then(|i| args.get(i + 1).cloned())
+            .unwrap_or_else(|| default.to_string()),
+    )
+}
+
+/// `--scan-symbols`: the symbol inventory of [`lean_abi_gen::calls::scan_symbols`].
+fn scan_symbols(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
+    let (search, roots, source) = scan_inputs(args, sysroot, "--scan-symbols")?;
+    let out = out_dir(args, "porting/symbols");
+    let start = std::time::Instant::now();
+    let inv = lean_abi_gen::calls::scan_symbols(&roots, &search)?;
+    let symbols: usize = inv.by_module.values().map(|m| m.len()).sum();
+    eprintln!(
+        "abi-gen: {} modules, {} IR declarations, {} referenced symbols in {} defining modules ({:.1} s)",
+        inv.modules.len(),
+        inv.decls,
+        symbols,
+        inv.by_module.len(),
+        start.elapsed().as_secs_f64()
+    );
+    let written = inv.write(&out, &["Lean", "Lake"], source)?;
+    eprintln!(
+        "abi-gen: wrote {written} module files and summary.json to {}",
+        out.display()
+    );
+    Ok(())
+}
+
+/// The calls a C module initializer makes for its init declarations, in order: the `res = f();`
+/// lines of function `fname` in `text` (Lean's generated C), without the imports' initializers
+/// (`res = <init>(builtin);`). `None` when `text` has no such function.
+/// The imports' initializers a module's C initializer `fname` calls (`res = <f>(builtin);`), in
+/// order, as their stems (`initialize_<stem>`).
+fn c_import_calls(text: &str, fname: &str) -> Vec<String> {
+    let header = format!("LEAN_EXPORT lean_object* {fname}(uint8_t builtin) {{");
+    let Some(start) = text.find(&header) else {
+        return Vec::new();
+    };
+    let body = &text[start..];
+    let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+    body.lines()
+        .filter_map(|l| l.trim_start().strip_prefix("res = "))
+        .filter_map(|r| r.strip_suffix("(builtin);"))
+        .map(|f| {
+            f.trim_start_matches("runtime_")
+                .trim_start_matches("initialize_")
+                .to_string()
+        })
+        .collect()
+}
+
+fn c_init_calls(text: &str, fname: &str) -> Option<Vec<String>> {
+    let header = format!("LEAN_EXPORT lean_object* {fname}(uint8_t builtin) {{");
+    let start = text.find(&header)?;
+    let body = &text[start..];
+    let body = &body[..body.find("\n}\n").unwrap_or(body.len())];
+    let mut out = Vec::new();
+    for l in body.lines().map(str::trim_start) {
+        if let Some(r) = l.strip_prefix("res = ") {
+            // An init entry's call (not an import's initializer, which takes `builtin`).
+            if !r.ends_with("(builtin);")
+                && let Some((f, _)) = r.split_once('(')
+            {
+                out.push(f.to_string());
+            }
+        } else if let Some((g, rest)) = l.split_once(" = _init_")
+            && rest.ends_with("();")
+            && !g.contains(' ')
+        {
+            // An eager constant: `l_X = _init_l_X();`, marked `=`.
+            out.push(format!("={g}"));
+        }
+    }
+    Some(out)
+}
+
+/// `--exports --lean-build <dir> [--obj <dir>]`: each porting crate's `src/gen/exports.rs` from its
+/// `ports.txt` (`Lean.Decl.name = rust::path`). For every module with a ported function: the
+/// typed entries of its ported functions (`calls::exports`), and forwarders to the original for
+/// the module's other required symbols, its globals and its initializers (port-sigs' raw port), so
+/// the module swaps whole. The required symbols come from the compiled objects (`--obj`, default
+/// `target/slean/obj`, from `cargo xtask slean`) and Lean's build (`--lean-build`, the directory
+/// with `lib/temp/libleanshell.a`).
+/// spec 016 FR44: the registry kind of a hygienic `declare_N` registration, by the function its
+/// init entry calls: a simproc's declaration with its keys (`registerBuiltinSimproc`,
+/// `registerBuiltinDSimproc`) or the attribute adding it to the `simp` or `seval` set; a cbv
+/// simproc's (`registerBuiltinCbvSimproc`, `addCbvSimprocBuiltinAttr`); a grind propagator's, per
+/// direction.
+fn declared_registration_kind(callee: &str) -> Option<&'static str> {
+    Some(match callee {
+        "Lean.Meta.Simp.registerBuiltinSimproc" | "Lean.Meta.Simp.registerBuiltinDSimproc" => {
+            "SimprocDecl"
+        }
+        "Lean.Meta.Simp.addSimprocBuiltinAttr" => "SimprocAttr",
+        "Lean.Meta.Simp.addSEvalprocBuiltinAttr" => "SEvalprocAttr",
+        "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc" => "CbvSimprocDecl",
+        "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr" => "CbvSimprocAttr",
+        "Lean.Meta.Grind.registerBuiltinUpwardPropagator" => "GrindUpPropagator",
+        "Lean.Meta.Grind.registerBuiltinDownwardPropagator" => "GrindDownPropagator",
+        _ => return None,
+    })
+}
+
+/// The registration function an init entry's body calls among those of
+/// [`declared_registration_kind`], if any.
+fn declared_registration_callee(d: &slean_ir::types::Decl) -> Option<String> {
+    let slean_ir::types::Decl::Fdecl { body, .. } = d else {
+        return None;
+    };
+    let mut callees = Vec::new();
+    body.callees(&mut callees);
+    callees
+        .iter()
+        .map(|c| c.to_string())
+        .find(|c| declared_registration_kind(c).is_some())
+}
+
+/// spec 002 FR19: the builtin registration an init entry `<…>._regBuiltin.<decl><suffix>` performs:
+/// the attribute's own (`<decl>_N`; a parser's `X.formatter_N`/`X.parenthesizer_N` included), its
+/// doc string (`<decl>.docString_N`) or its declaration ranges (`<decl>.declRange_N`), as the
+/// declaration's name and the registry kind; `None` for any other entry (a bare `declare`). A
+/// hygienic `<decl>.declare_N._@…` entry is a registration of spec 016 FR44 when `callee`, the
+/// registration function its body calls, is one ([`declared_registration_kind`]); other hygienic
+/// entries are not registry entries.
+fn builtin_registration(init: &str, callee: Option<&str>) -> Option<(String, &'static str)> {
+    let (_, rest) = init.split_once("._regBuiltin.")?;
+    if rest.contains("._@.") {
+        let (decl, after) = rest.split_once(".declare_")?;
+        let (n, _) = after.split_once("._@.")?;
+        if decl.is_empty() || decl.contains("._@.") || !n.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+        return Some((decl.to_string(), declared_registration_kind(callee?)?));
+    }
+    if rest.contains('«') {
+        return None;
+    }
+    let numbered = |s: &str| {
+        s.rsplit_once('_')
+            .filter(|(_, n)| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+            .map(|(pre, _)| pre.to_string())
+    };
+    if let Some((decl, last)) = rest.rsplit_once('.') {
+        if let Some(kind) = numbered(last) {
+            match kind.as_str() {
+                "docString" => return Some((decl.to_string(), "DocString")),
+                "declRange" => return Some((decl.to_string(), "DeclRange")),
+                _ => {}
+            }
+        }
+    }
+    let decl = numbered(rest)?;
+    let last = decl.rsplit('.').next().unwrap_or_default();
+    if last == "declare" {
+        return None;
+    }
+    Some((decl, "Declare"))
+}
+
+/// A computed constant whose IR body boxes an integer literal (`let x : T := n; let y := box x;
+/// ret y`, the boxing pass's `_boxed_const_` constants): its Rust type and the literal, which
+/// `init!` boxes natively instead of interpreting the body (spec 016 FR22).
+fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
+    use slean_ir::types::{Arg, Decl, Expr, Instr, IrType, LitVal, Nat, Terminal};
+    let Decl::Fdecl { params, body, .. } = d else {
+        return None;
+    };
+    let [
+        Instr::Vdecl(x, t, Expr::Lit(LitVal::Num(Nat::Small(n)), _)),
+        Instr::Vdecl(y, _, Expr::Box(_, bx)),
+    ] = body.instrs.as_slice()
+    else {
+        return None;
+    };
+    if !params.is_empty() || bx != x || body.term != Terminal::Ret(Arg::Var(*y)) {
+        return None;
+    }
+    let t = match t {
+        IrType::UInt8 => "u8",
+        IrType::UInt16 => "u16",
+        IrType::UInt32 => "u32",
+        IrType::UInt64 => "u64",
+        IrType::USize => "usize",
+        _ => return None,
+    };
+    Some((t, *n))
+}
+
+/// FNV-1a over `bytes`: the fingerprint of a crate's `ports.txt` that `--exports` records in the
+/// exports it generates (spec 016 FR28).
+/// The declaration a specialization `f._at_.g.spec_N…` (its `_redArg`, `_lam_N`, … included) was
+/// made in, `g`: LCNF's Specialize names it `f._at_.g.spec_N` in `g`'s module.
+/// spec 016 FR38: the name a `ports.txt` line's declaration is looked up under, and the hygienic
+/// macro scopes it carries (`X._lam_N._@.M._hyg.N`, looked up as `X._lam_N` then `X` with them).
+/// A specialization is made in the declaration it specializes in; one made in a hygienic
+/// declaration (`f._at_.g._@.M._hyg.2.spec_0._redArg`) has its own components after the scopes'
+/// `_hyg.N`.
+fn made_in(lean: &str) -> (&str, Option<&str>) {
+    let (base, scopes) = match lean.split_once("._@.") {
+        Some((base, scopes)) => (base, Some(scopes)),
+        None => (lean, None),
+    };
+    let scopes = scopes.map(|s| match s.find("._hyg.") {
+        Some(i) => {
+            let end = i + "._hyg.".len();
+            &s[..end + s[end..].chars().take_while(char::is_ascii_digit).count()]
+        }
+        None => s,
+    });
+    let name = specialization_owner(base)
+        .or_else(|| scopes.and(base.split_once("._at_.").map(|(_, g)| g)))
+        .unwrap_or(base);
+    (name, scopes)
+}
+
+fn specialization_owner(name: &str) -> Option<&str> {
+    let (_, rest) = name.split_once("._at_.")?;
+    let end = rest.rfind(".spec_")?;
+    let owner = &rest[..end];
+    // A specialization made inside another (`f._at_.g._at_.h.spec_0.spec_1`) is made in the
+    // innermost one's module.
+    Some(specialization_owner(owner).unwrap_or(owner))
+}
+
+/// spec 016 FR39: module names in the order rustfmt gives `pub mod` lines, which sorts a raw
+/// identifier (`r#do`) by its name: the generated files then need no formatting to match the
+/// checked-in ones.
+fn rustfmt_mod_order(kids: &std::collections::BTreeSet<String>) -> Vec<&String> {
+    let mut v: Vec<&String> = kids.iter().collect();
+    v.sort_by_key(|k| k.trim_start_matches("r#").to_string());
+    v
+}
+
+/// spec 016 FR40: whether the type of `decl` (or of the constant a compiler-made `decl` is named
+/// under) mentions one of `monads`, so that its port's glue depends on their handle rows.
+fn type_mentions(tdb: &TypeDb, decl: &str, monads: &std::collections::BTreeSet<String>) -> bool {
+    let mut name = specialization_owner(decl).unwrap_or(decl);
+    let rec = loop {
+        if let Some(r) = tdb.record(name) {
+            break r;
+        }
+        match name.rsplit_once('.') {
+            Some((pre, last)) if last.starts_with('_') => name = pre,
+            _ => return false,
+        }
+    };
+    let t = tdb.db.terms();
+    let mut stack = vec![ExprId(tdb.db.consts()[rec as usize].ty)];
+    let mut seen = std::collections::HashSet::new();
+    while let Some(e) = stack.pop() {
+        if !seen.insert(e.0) {
+            continue;
+        }
+        match t.expr_view(e) {
+            ExprView::Const(n, _) => {
+                if monads.contains(&tdb.name(n)) {
+                    return true;
+                }
+            }
+            ExprView::App(f, a) => stack.extend([f, a]),
+            ExprView::Lam(_, d, b, _) | ExprView::Pi(_, d, b, _) => stack.extend([d, b]),
+            ExprView::Let(_, ty, v, b, _) => stack.extend([ty, v, b]),
+            ExprView::MData(_, e) | ExprView::Proj(_, _, e) => stack.push(e),
+            _ => {}
+        }
+    }
+    false
+}
+
+fn ports_fingerprint(bytes: &[u8]) -> u64 {
+    bytes.iter().fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+        (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
+    })
+}
+
+/// The header line recording a `ports.txt` fingerprint (spec 016 FR28).
+fn fingerprint_line(fp: u64) -> String {
+    format!("//! ports.txt fingerprint: {fp:016x}")
+}
+
+/// Whether `dir`'s generated exports record its current `ports.txt`'s fingerprint, so that
+/// `--exports` can leave them (spec 016 FR28).
+fn exports_up_to_date(dir: &std::path::Path) -> bool {
+    let (Ok(ports), Ok(out)) = (
+        std::fs::read(dir.join("ports.txt")),
+        std::fs::read_to_string(dir.join("src").join("gen").join("exports.rs")),
+    ) else {
+        return false;
+    };
+    out.lines()
+        .any(|l| l == fingerprint_line(ports_fingerprint(&ports)))
+}
+
+fn write_exports(args: &[String]) -> Result<(), String> {
+    use std::collections::{BTreeMap, BTreeSet};
+    use std::fmt::Write as _;
+    let flag = |f: &str| {
+        args.iter()
+            .position(|a| a == f)
+            .and_then(|i| args.get(i + 1))
+            .map(PathBuf::from)
+    };
+    let obj = flag("--obj").unwrap_or_else(|| PathBuf::from("target/slean/obj"));
+    let lean_build = flag("--lean-build").ok_or(
+        "--exports needs --lean-build <dir>: Lean's build directory, with lib/temp/libleanshell.a",
+    )?;
+    let only: Vec<std::ffi::OsString> = args
+        .windows(2)
+        .filter(|w| w[0] == "--crate")
+        .map(|w| std::ffi::OsString::from(&w[1]))
+        .collect();
+    let force = args.iter().any(|a| a == "--force");
+    // `--init-gaps`: for each generated module left without `init_steps` (its compiled
+    // initializer runs: `xtask originals`' "original initializers"), print the computed constants
+    // that have no Rust behind it (spec 016 FR37's condition), the ports its init! steps wait for.
+    let init_gaps = args.iter().any(|a| a == "--init-gaps");
+    // spec 016 FR46: `--constants` writes each crate's generated closed constants (src/gen/
+    // constants.rs and ports.txt's generated section) instead of its exports, from every crate;
+    // `--on` switches every generated entry on (the landing gate's switch).
+    let constants = args.iter().any(|a| a == "--constants");
+    // spec 016 FR46: the initializer-computed constants join the alias statics (`--aliases-only`:
+    // the alias statics alone).
+    let computed_mode = !args.iter().any(|a| a == "--aliases-only");
+    // Each module's coverage of its computed constants, printed (`--report`).
+    let report = args.iter().any(|a| a == "--report");
+    // spec 016 FR50/FR51: slean-lake's configuration generators run whatever the exports' state.
+    let lake_gen = args.iter().any(|a| a == "--encoders" || a == "--decoders");
+    let constants_on = constants && args.iter().any(|a| a == "--on");
+    // spec 016 FR40: `--monads A,B` adds the crates with a port in one of those monads (a changed
+    // row of handles.txt or import-handles.txt), decided once Lean's declarations are loaded.
+    let monads: BTreeSet<String> = args
+        .windows(2)
+        .filter(|w| w[0] == "--monads")
+        .flat_map(|w| w[1].split(',').map(String::from).collect::<Vec<_>>())
+        .filter(|m| !m.is_empty())
+        .collect();
+    let mut crates = Vec::new();
+    for e in std::fs::read_dir("crates").map_err(|e| e.to_string())? {
+        let dir = e.map_err(|e| e.to_string())?.path();
+        if dir.join("ports.txt").exists() {
+            crates.push(dir);
+        }
+    }
+    crates.sort();
+    if crates.is_empty() {
+        eprintln!("abi-gen: no crates/*/ports.txt");
+        return Ok(());
+    }
+    // spec 016 FR28: `--crate X` (repeatable) regenerates those crates; otherwise only the crates
+    // whose exports do not record their `ports.txt`'s fingerprint, decided before anything is
+    // loaded (`--force`: every crate). With `--monads`, every crate stays a candidate until then.
+    if monads.is_empty() && !only.is_empty() {
+        crates.retain(|d| d.file_name().is_some_and(|n| only.iter().any(|c| c == n)));
+        if crates.is_empty() {
+            return Err(format!(
+                "--crate {}: no crates/<dir>/ports.txt",
+                only.iter()
+                    .map(|c| c.to_string_lossy())
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            ));
+        }
+    } else if monads.is_empty() && !force && !constants && !lake_gen {
+        crates.retain(|d| !exports_up_to_date(d));
+        if crates.is_empty() {
+            eprintln!(
+                "abi-gen: every crate's exports match its ports.txt (--force regenerates them)"
+            );
+            return Ok(());
+        }
+    }
+    // The modules as the linked objects were compiled: the Lean build's own .oleans and .ir, with
+    // slean's lean-patches (a patch can add an import, as 0040 does to Lean.Elab.Import).
+    // `SLEAN_ABI_GEN_TIMES=1` prints each phase's time (the lander's generation step).
+    let times = std::env::var_os("SLEAN_ABI_GEN_TIMES").is_some();
+    let t0 = std::time::Instant::now();
+    let stamp = |what: &str, since: std::time::Instant| {
+        if times {
+            eprintln!(
+                "abi-gen time: {what}: {:.2} s",
+                since.elapsed().as_secs_f64()
+            );
+        }
+    };
+    let search = vec![lean_build.join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0])?;
+    stamp("TypeDb::load", t0);
+    let t1 = std::time::Instant::now();
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    stamp("emit_views", t1);
+    let t1 = std::time::Instant::now();
+    // LakeMain: Lake.CLI.Main's modules are imported only from there.
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean", "Lake", "LakeMain", "LeanExport"]
+            .map(slean_ir::name::Name::from_dotted),
+        &search,
+    )?;
+    stamp("FileEnv::open_modules", t1);
+    // spec 016 FR50: `--encoders` writes slean-lake's configuration encoders instead of exports;
+    // FR51: `--decoders` its configuration TOML decoders.
+    if args.iter().any(|a| a == "--encoders") {
+        let enc = tdb.lake_encoders(&env)?;
+        return write_lake_gen(&ENCODERS_GEN, &enc, args.iter().any(|a| a == "--on"));
+    }
+    if args.iter().any(|a| a == "--decoders") {
+        let dec = tdb.lake_decoders(&env)?;
+        return write_lake_gen(&DECODERS_GEN, &dec, args.iter().any(|a| a == "--on"));
+    }
+    let t1 = std::time::Instant::now();
+    // Each module's imports in emitInitFn's order (`lean_patches::import_order`), from one
+    // `module_infos`: that sorts every module's declarations, so calling it per swapped module
+    // cost a run most of its time.
+    let import_orders: std::collections::HashMap<String, Vec<(String, bool)>> = env
+        .module_infos()
+        .iter()
+        .map(|m| (m.name.to_string(), crate::lean_patches::import_order_of(m)))
+        .collect();
+    stamp("import orders", t1);
+    let t1 = std::time::Instant::now();
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
+    // spec 016 FR53: the Lean-core symbols compiled code downstream calls, by module.
+    let downstream = downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?;
+    // spec 016 FR53: source declarations their owners chose to have translated from their IR.
+    let translate = downstream_refs(std::path::Path::new("porting/translate.tsv"))?;
+    // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
+    let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
+    stamp("referenced_symbols", t1);
+    if !monads.is_empty() {
+        // spec 016 FR41/FR42: a port is in a changed monad's crate when its type mentions every
+        // name of that monad's group: a named monad itself; an unnamed stack's key (`StateRefT
+        // <σ> <m>`, `ReaderT <ρ> <m>`) both its state or context type's head and its inner monad
+        // (either alone, `Std.HashSet` or `Lean.Meta.MetaM`, is mentioned by far more ports).
+        let groups: Vec<BTreeSet<String>> = monads
+            .iter()
+            .map(|m| {
+                match m
+                    .strip_prefix("StateRefT ")
+                    .or_else(|| m.strip_prefix("ReaderT "))
+                {
+                    Some(rest) => {
+                        let head = rest.split(' ').next().unwrap_or(rest);
+                        let inner = rest.rsplit(' ').next().unwrap_or(rest);
+                        [head.trim_start_matches('(').to_string(), inner.to_string()].into()
+                    }
+                    None => [m.clone()].into(),
+                }
+            })
+            .collect();
+        crates.retain(|d| {
+            d.file_name().is_some_and(|n| only.iter().any(|c| c == n))
+                || std::fs::read_to_string(d.join("ports.txt"))
+                    .ok()
+                    .and_then(|text| lean_abi_gen::calls::exports::read_ports(&text).ok())
+                    .is_some_and(|ports| {
+                        ports.iter().any(|p| {
+                            p.via.as_ref().is_some_and(|v| monads.contains(v))
+                                || groups.iter().any(|g| {
+                                    g.iter()
+                                        .all(|n| type_mentions(&tdb, &p.lean, &[n.clone()].into()))
+                                })
+                        })
+                    })
+        });
+        eprintln!(
+            "abi-gen: --monads {}: {} crate(s)",
+            monads.iter().cloned().collect::<Vec<_>>().join(","),
+            crates.len()
+        );
+    }
+    for dir in crates {
+        let tc = std::time::Instant::now();
+        let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
+        // spec 016 FR52: the declarations this crate records unreferenced keep no forward.
+        let dead = unreferenced_symbols(&text);
+        // spec 016 FR46: the derived defaults lean-derive leaves to the constants generator.
+        let left_out = derived_left_out(
+            &std::fs::read_to_string(dir.join("derived-left-out.txt")).unwrap_or_default(),
+        );
+        // The constants are computed from the other ports, so a constant ported in the generated
+        // section stays a candidate (the generation is a fixpoint).
+        let ports_text = if constants {
+            without_constants_section(&text)
+        } else {
+            text.clone()
+        };
+        let ports = lean_abi_gen::calls::exports::read_ports(&ports_text)?;
+        let mut generated = lean_abi_gen::calls::constants::Generated::default();
+        // spec 016 FR46: the generated initializer-computed constants of modules whose constant
+        // set is not wholly covered, kept pending (a module with some of them ported would run
+        // the rest on the IR interpreter at start-up).
+        let mut forced: std::collections::BTreeSet<String> = Default::default();
+        let mut auto_on: std::collections::BTreeSet<String> = Default::default();
+        let (mut covered_modules, mut pending_modules) = (0usize, 0usize);
+        let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
+            BTreeMap::new();
+        let mut pending_by_module: BTreeMap<String, Vec<lean_abi_gen::calls::exports::Port>> =
+            BTreeMap::new();
+        let mut module_only: BTreeSet<String> = BTreeSet::new();
+        for p in ports {
+            // spec 016 FR31: `M = module` swaps module `M` whole with no ported function (a module
+            // of imports only, such as `Lean`): its block forwards every required symbol.
+            if lean_abi_gen::calls::exports::is_module_only(&p) {
+                lean_abi_gen::calls::module_ir(&search, &p.lean)
+                    .map_err(|e| format!("{}: `{} = module`: {e}", dir.display(), p.lean))?;
+                module_only.insert(p.lean.clone());
+                by_module.entry(p.lean.clone()).or_default();
+                continue;
+            }
+            // A compiler-made declaration (`X._lam_N`, ...) has no constant: its module is that of the
+            // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
+            // kept after its stripped components). A specialization `f._at_.g.spec_N…` is made in
+            // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
+            let (mut name, scopes) = made_in(&p.lean);
+            let rec = loop {
+                let full = match scopes {
+                    Some(s) => format!("{name}._@.{s}"),
+                    None => name.to_string(),
+                };
+                if let Some(r) = tdb.record(&full) {
+                    break r;
+                }
+                match name.rsplit_once('.') {
+                    Some((pre, last)) if last.starts_with('_') => name = pre,
+                    _ => {
+                        return Err(format!(
+                            "{}: ports.txt names no constant {}",
+                            dir.display(),
+                            p.lean
+                        ));
+                    }
+                }
+            };
+            let module = tdb
+                .db
+                .module_name(tdb.db.consts()[rec as usize].module)
+                .to_string();
+            if p.pending {
+                pending_by_module.entry(module).or_default().push(p);
+            } else {
+                by_module.entry(module).or_default().push(p);
+            }
+        }
+        let mut out = String::new();
+        let _ = writeln!(
+            out,
+            "//! Generated by `cargo xtask abi-gen --exports` from this crate's `ports.txt`; do not\n//! edit. For each module with a ported function, one `lean_obj::export!`: the entries of its\n//! ported functions, and forwarders to the original for its other required symbols, its globals\n//! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue\n//! type-checked only (spec 016 FR27).\n{}\n",
+            fingerprint_line(ports_fingerprint(text.as_bytes()))
+        );
+        let mut mods = Vec::new();
+        let mut entries = 0;
+        for (module, ports) in &by_module {
+            let ir = lean_abi_gen::calls::module_ir(&search, module)?;
+            let pi = lean_abi_gen::calls::exports::port_items(
+                &tdb, &env, &mut st, module, &ir.decls, ports,
+            )?;
+            if !pi.natives.is_empty() {
+                // The `@[extern]` declarations named: entries under their C symbols.
+                let nname = format!("{}_natives", module.replace('.', "_").to_lowercase());
+                let _ = writeln!(
+                    out,
+                    "lean_obj::export! {{\n    natives {nname};\n{}}}\n",
+                    pi.natives
+                );
+                entries += pi.natives.lines().count();
+                mods.push(nname);
+            }
+            if pi.code.is_empty() && !module_only.contains(module) {
+                // Every port is an `@[extern]`: the module itself is not swapped.
+                continue;
+            }
+            let (items, symbols) = (pi.code, pi.symbols);
+            let skip: BTreeSet<String> = symbols.iter().cloned().collect();
+            let parts = crate::lean_patches::skeleton_parts(
+                module,
+                &ir,
+                &env,
+                &obj,
+                &referenced,
+                &skip,
+                &import_orders
+                    .get(module.as_str())
+                    .cloned()
+                    .unwrap_or_default(),
+            )?;
+            if !parts.todo.is_empty() {
+                return Err(format!(
+                    "{module}: required symbols the forwarders cannot express: {}",
+                    parts.todo.join("; ")
+                ));
+            }
+            if constants {
+                // Every entry of the module, active or pending: a hand or derived port keeps its
+                // declaration (the initializer-computed constants come from the init schedule,
+                // not from the alias statics the skeleton already filters).
+                let ported: BTreeSet<String> = ports
+                    .iter()
+                    .chain(pending_by_module.get(module).into_iter().flatten())
+                    .map(|p| p.lean.clone())
+                    .collect();
+                // The alias statics only (spec 016 FR46): a module with a ported global its
+                // initializer computes gets its initializer replaced by `init!` steps (FR22), and
+                // each global left unported then runs on the IR interpreter, which loads the IR of
+                // the module's whole import closure at startup (+776% `lean` startup for
+                // TermElabM's, Dec 11). An instance named like a derived one that an `instance`
+                // command wrote is this generator's (`Lean.KVMap.instBEq`), lean-derive's
+                // otherwise.
+                let candidates: Vec<slean_ir::name::Name> = ir
+                    .decls
+                    .iter()
+                    .filter(|d| {
+                        lean_abi_gen::calls::constants::is_derived_instance(&d.name().to_string())
+                    })
+                    .map(|d| d.name().clone())
+                    .collect();
+                let mut hand = lean_abi_gen::calls::hand_written(&search, module, &candidates)?;
+                // spec 016 FR46: the derived defaults lean-derive leaves to this generator
+                // (`derived-left-out.txt`, written by `abi-gen --safe`: closures in their fields).
+                hand.extend(left_out.iter().cloned());
+                // spec 016 FR46 (initializer-computed constants): the
+                // module's init schedule's constant steps join the alias statics as targets, and
+                // each module's coverage is reported (generated, ported by hand or lean-derive,
+                // uncovered).
+                let mut targets = parts.aliases.clone();
+                // The globals the module's initializer computes that no entry ports (the glue's
+                // `globals` and `scalar_globals`, and the init schedule's constant steps): every
+                // one must have a Rust value before any of them switches on.
+                let mut must: Vec<String> = vec![];
+                let mut by_init: BTreeSet<String> = BTreeSet::new();
+                if computed_mode {
+                    must.extend(parts.globals.iter().cloned());
+                    must.extend(parts.scalars.iter().map(|(s, _)| s.clone()));
+                    for step in lean_abi_gen::calls::init_schedule(&search, module)? {
+                        match step {
+                            lean_abi_gen::calls::Step::Constant { name, .. } => {
+                                let sym =
+                                    lean_abi_gen::calls::constants::Callees::symbol(&env, &name);
+                                if !must.contains(&sym) {
+                                    must.push(sym);
+                                }
+                            }
+                            // A global an init entry sets is covered once its `initFn` is ported:
+                            // the init step runs the Rust function.
+                            lean_abi_gen::calls::Step::Init(e) => {
+                                if let Some(f) = &e.init_fn
+                                    && skip.contains(
+                                        &lean_abi_gen::calls::constants::Callees::symbol(&env, f),
+                                    )
+                                {
+                                    by_init.insert(
+                                        lean_abi_gen::calls::constants::Callees::symbol(
+                                            &env, &e.decl,
+                                        ),
+                                    );
+                                }
+                            }
+                        }
+                    }
+                    for s in &must {
+                        if !targets.contains(s) {
+                            targets.push(s.clone());
+                        }
+                    }
+                }
+                let before = generated.ports.len();
+                let before_skipped = generated.skipped.len();
+                lean_abi_gen::calls::constants::translate(
+                    &mut generated,
+                    &ir.decls,
+                    &env,
+                    &targets,
+                    &ported,
+                    &hand,
+                );
+                if computed_mode && !must.is_empty() {
+                    let new = &generated.port_symbols[before..];
+                    let miss: Vec<&String> = must
+                        .iter()
+                        .filter(|s| !new.contains(s) && !skip.contains(*s) && !by_init.contains(*s))
+                        .collect();
+                    if miss.is_empty() {
+                        covered_modules += 1;
+                        // A wholly covered module's computed constants are on, whatever `--on` says
+                        // (the lander's regeneration passes none): coverage alone decides.
+                        for ((d, f), s) in generated.ports[before..].iter().zip(new) {
+                            if must.contains(s) {
+                                auto_on.insert(format!("{d} = gen_constants::{f}"));
+                            }
+                        }
+                    } else {
+                        pending_modules += 1;
+                        for ((d, f), s) in generated.ports[before..].iter().zip(new) {
+                            if must.contains(s) {
+                                forced.insert(format!("{d} = gen_constants::{f}"));
+                            }
+                        }
+                    }
+                    if report {
+                        eprintln!(
+                            "computed: {module} must={} generated={} uncovered={} {}",
+                            must.len(),
+                            must.iter().filter(|s| new.contains(s)).count(),
+                            miss.len(),
+                            miss.iter()
+                                .map(|s| s.as_str())
+                                .collect::<Vec<_>>()
+                                .join(" ")
+                        );
+                        // Why the translator left them out (all of this module's pass).
+                        if !miss.is_empty() {
+                            for (n, why) in &generated.skipped[before_skipped..] {
+                                eprintln!("computed-skip: {module}: {n}: {why}");
+                            }
+                        }
+                    }
+                }
+                // spec 016 FR53: the functions compiled code downstream of Lean calls (Mathlib's
+                // and its packages': `porting/downstream-refs.tsv`) that nothing else of the
+                // module provides (a port with its boxed and `_redArg` forms, an extern's boxed
+                // form, a generated constant) are translated from their IR and ported, always on.
+                // ... and the compiler-made functions of the module that slean's Rust (hand-written or
+                // generated glue) imports by symbol, which the all-Rust binary has no other provider
+                // for.
+                let mut syms: Vec<String> =
+                    downstream.get(module.as_str()).cloned().unwrap_or_default();
+                // ... and the source declarations their owners chose to translate
+                // (`porting/translate.tsv`).
+                let chosen: Vec<String> =
+                    translate.get(module.as_str()).cloned().unwrap_or_default();
+                syms.extend(chosen.iter().cloned());
+                {
+                    use lean_abi_gen::calls::constants::Callees as _;
+                    for d in &ir.decls {
+                        let s = env.symbol(d.name());
+                        if lean_abi_gen::calls::constants::compiler_made(&s)
+                            && (rust_refs.contains(&s)
+                                || rust_refs.contains(&format!("{s}___boxed")))
+                        {
+                            syms.push(s);
+                        }
+                    }
+                }
+                if !syms.is_empty() {
+                    let syms = &syms;
+                    let mut provided: BTreeSet<String> = skip.clone();
+                    provided.extend(parts.extern_boxed.iter().map(|e| e.0.clone()));
+                    // A declaration this crate's ports.txt holds (a commented entry: `# compiled (hot
+                    // …)`, `# pending (…)`, `# draft …`) stays off on purpose (e.g. Parser.Basic's
+                    // start-up lambdas, whose compiled originals are cheaper than the export wrapper):
+                    // it is never translated over the hold, and a translated function imports it.
+                    let held: BTreeSet<String> = text
+                        .lines()
+                        .filter_map(crate::perf_ports::classify)
+                        .filter_map(|(_, e)| e.split_once(" = ").map(|(n, _)| n.trim().to_string()))
+                        .collect();
+                    {
+                        use lean_abi_gen::calls::constants::Callees as _;
+                        for d in &ir.decls {
+                            if held.contains(&d.name().to_string()) {
+                                provided.insert(env.symbol(d.name()));
+                            }
+                        }
+                    }
+                    provided.extend(generated.port_symbols.iter().cloned());
+                    provided.extend(parts.aliases.iter().cloned());
+                    provided.extend(parts.globals.iter().cloned());
+                    provided.extend(parts.scalars.iter().map(|s| s.0.clone()));
+                    let mut fn_targets: Vec<String> = vec![];
+                    for s in syms {
+                        let base = s.strip_suffix("___boxed").unwrap_or(s);
+                        if provided.contains(s) || provided.contains(base) {
+                            continue;
+                        }
+                        // The compiler-made functions (specializations, lambdas, `_redArg` forms);
+                        // a declaration of the source is its owner's port.
+                        if !lean_abi_gen::calls::constants::compiler_made(base)
+                            && !chosen.iter().any(|c| c == base)
+                        {
+                            continue;
+                        }
+                        if !fn_targets.iter().any(|t| t == base) {
+                            fn_targets.push(base.to_string());
+                        }
+                    }
+                    if !fn_targets.is_empty() {
+                        let o = obj.join(module.replace('.', "/")).with_extension("o");
+                        let linkable = crate::symbols::object_undefined(&o)?;
+                        let before = generated.ports.len();
+                        let before_skipped = generated.skipped.len();
+                        lean_abi_gen::calls::constants::translate_functions(
+                            &mut generated,
+                            &ir.decls,
+                            &env,
+                            &fn_targets,
+                            &ported,
+                            &linkable,
+                            &provided,
+                        );
+                        for (d, f) in &generated.ports[before..] {
+                            auto_on.insert(format!("{d} = gen_constants::{f}"));
+                        }
+                        if report {
+                            for (n, why) in &generated.skipped[before_skipped..] {
+                                eprintln!("downstream-skip: {module}: {n}: {why}");
+                            }
+                        }
+                    }
+                }
+                continue;
+            }
+            let name = module.replace('.', "_").to_lowercase();
+            let init = module.replace('.', "_");
+            let _ = writeln!(out, "lean_obj::export! {{");
+            let _ = writeln!(out, "    module {name} = \"{module}\";");
+            let _ = writeln!(
+                out,
+                "    initializers runtime_initialize_{init}, meta_initialize_{init}, initialize_{init};"
+            );
+            let _ = writeln!(out, "    imports [");
+            for m in &parts.imports {
+                let _ = writeln!(out, "        {m}: runtime_initialize_{m}, initialize_{m};");
+            }
+            let _ = writeln!(out, "    ];");
+            let phase = |l: &[String]| {
+                l.iter()
+                    .map(|m| format!("runtime_initialize_{m}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            let _ = writeln!(
+                out,
+                "    phases runtime [{}] meta [{}];",
+                phase(&parts.phase_runtime),
+                phase(&parts.phase_meta)
+            );
+            let _ = writeln!(out, "    forward [");
+            // spec 016 FR52: a declaration recorded unreferenced keeps no forward, unless the link
+            // references its symbol (a compiled original of another module still calls it).
+            for (s, params, ret, comment) in parts
+                .fns
+                .iter()
+                .filter(|f| !dead_forward(&f.0, &dead) || referenced.contains(&f.0))
+            {
+                let _ = writeln!(
+                    out,
+                    "        {s}({}) -> {ret}; // {comment}",
+                    params.join(", ")
+                );
+            }
+            let _ = writeln!(out, "    ];");
+            if !parts.extern_boxed.is_empty() {
+                // spec 016 FR35: the boxed forms of `@[extern]` declarations, over their C symbols.
+                let _ = writeln!(out, "    extern_boxed [");
+                for (b, c, ps, r, comment) in &parts.extern_boxed {
+                    let ps: Vec<String> = ps
+                        .iter()
+                        .map(|(t, borrowed)| {
+                            if *borrowed {
+                                format!("{t} borrowed")
+                            } else {
+                                t.to_string()
+                            }
+                        })
+                        .collect();
+                    let _ = writeln!(
+                        out,
+                        "        {b} = {c}({}) -> {r}; // {comment}",
+                        ps.join(", ")
+                    );
+                }
+                let _ = writeln!(out, "    ];");
+            }
+            let _ = writeln!(out, "    aliases [{}];", parts.aliases.join(", "));
+            let _ = writeln!(out, "    globals [{}];", parts.globals.join(", "));
+            let _ = writeln!(
+                out,
+                "    scalar_globals [{}];",
+                parts
+                    .scalars
+                    .iter()
+                    .map(|(g, t)| format!("{g}: {t}"))
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            );
+            // init!: a module with a ported constant that its compiled initializer computes (and
+            // would register) initializes through `init!` steps instead (spec 016 FR22), and so does
+            // a module whose every computed constant has Rust behind it (FR37).
+            let ported: BTreeSet<&str> = items
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("global "))
+                .filter_map(|r| r.split(' ').next())
+                // A scalar global's port reads `global <sym>: u8 = …`.
+                .map(|s| s.trim_end_matches(':'))
+                .collect();
+            // spec 016 FR36: the scalar constants ported in Rust, with their C types (no longer
+            // among the scalar globals copied from the original).
+            let ported_scalars: std::collections::BTreeMap<&str, &str> = items
+                .lines()
+                .filter_map(|l| l.trim().strip_prefix("global "))
+                .filter_map(|r| {
+                    let (sym, rest) = r.split_once(": ")?;
+                    Some((sym, rest.split(' ').next()?))
+                })
+                .collect();
+            {
+                use lean_abi_gen::calls::Step;
+                use slean_ir::interp::Env as _;
+                let schedule = lean_abi_gen::calls::init_schedule(&search, module)?;
+                let c = |n: &slean_ir::name::Name| {
+                    env.export_name(n).unwrap_or_else(|| env.symbol_stem(n))
+                };
+                // spec 016 FR22: the steps only when one of the module's own init entries reads a
+                // ported computed constant (its function's IR, through the module's functions).
+                // Other modules reach the Rust globals through the swapped symbols, so a module
+                // whose registrations read none runs its compiled initializer, with the Rust values
+                // stored after it and no constant interpreted.
+                let ported_consts: std::collections::HashSet<slean_ir::name::Name> = schedule
+                    .iter()
+                    .filter_map(|s| match s {
+                        Step::Constant { name, .. } if ported.contains(c(name).as_str()) => {
+                            Some(name.clone())
+                        }
+                        _ => None,
+                    })
+                    .collect();
+                let by_name: std::collections::HashMap<
+                    &slean_ir::name::Name,
+                    &slean_ir::types::Decl,
+                > = ir.decls.iter().map(|d| (d.name(), d)).collect();
+                let reads_ported = |root: &slean_ir::name::Name| {
+                    let mut seen = std::collections::HashSet::new();
+                    let mut stack = vec![root.clone()];
+                    while let Some(n) = stack.pop() {
+                        if ported_consts.contains(&n) {
+                            return true;
+                        }
+                        if !seen.insert(n.clone()) {
+                            continue;
+                        }
+                        if let Some(slean_ir::types::Decl::Fdecl { body, .. }) = by_name.get(&n) {
+                            let mut out = Vec::new();
+                            body.callees(&mut out);
+                            stack.extend(out);
+                        }
+                    }
+                    false
+                };
+                let computed = !ported_consts.is_empty()
+                    && schedule.iter().any(|s| match s {
+                        Step::Init(e) => reads_ported(e.init_fn.as_ref().unwrap_or(&e.decl)),
+                        Step::Constant { .. } => false,
+                    });
+                // spec 016 FR37: init! with no interpreter once every computed constant has Rust
+                // behind it (a global port or a boxed literal; no step at all included): the init
+                // entries call their functions through their symbols, ported or not.
+                let all_rust = schedule.iter().all(|s| match s {
+                    Step::Constant { name, .. } => {
+                        ported.contains(c(name).as_str())
+                            || by_name.get(name).copied().and_then(boxed_literal).is_some()
+                    }
+                    Step::Init(_) => true,
+                });
+                if init_gaps && !(computed || all_rust) {
+                    let gaps: Vec<String> = schedule
+                        .iter()
+                        .filter_map(|s| match s {
+                            Step::Constant { name, .. }
+                                if !ported.contains(c(name).as_str())
+                                    && by_name
+                                        .get(name)
+                                        .copied()
+                                        .and_then(boxed_literal)
+                                        .is_none() =>
+                            {
+                                Some(name.to_string())
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
+                }
+                if computed || all_rust {
+                    // spec 016 FR17: a closed term the port leaves to the original (only ported
+                    // code reads it) gets no step either.
+                    let defined = |sym: &str| {
+                        ported.contains(sym)
+                            || parts.globals.iter().any(|g| g == sym)
+                            || parts.aliases.iter().any(|a| a == sym)
+                            || parts.scalars.iter().any(|(s, _)| s == sym)
+                    };
+                    let render = |meta: bool| -> Result<String, String> {
+                        let mut steps = Vec::new();
+                        for s in schedule
+                            .iter()
+                            .filter(|s| s.meta() == meta)
+                            .filter(|s| match s {
+                                Step::Constant { name, .. } => defined(c(name).as_str()),
+                                Step::Init(_) => true,
+                            })
+                        {
+                            steps.push(match s {
+                                Step::Init(e) => {
+                                    // Lean's own modules are compiled as builtin: every entry
+                                    // runs (LCNF/EmitC.lean's emitDeclInit).
+                                    match &e.init_fn {
+                                        Some(f) => {
+                                            let g = c(&e.decl);
+                                            match parts.scalars.iter().find(|(s, _)| *s == g) {
+                                                Some((_, t)) => format!("init {} -> {g} {t}", c(f)),
+                                                None => format!("init {} -> {g}", c(f)),
+                                            }
+                                        }
+                                        None => match builtin_registration(
+                                            &e.decl.to_string(),
+                                            ir.decls
+                                                .iter()
+                                                .find(|d| d.name() == &e.decl)
+                                                .and_then(declared_registration_callee)
+                                                .as_deref(),
+                                        ) {
+                                            // spec 002 FR19: a builtin attribute's registration, run
+                                            // from the registry when a port carries its attribute.
+                                            Some((decl, kind)) => {
+                                                format!("builtin {} \"{decl}\" {kind}", c(&e.decl))
+                                            }
+                                            None => format!("init {}", c(&e.decl)),
+                                        },
+                                    }
+                                }
+                                Step::Constant { name, .. } => {
+                                    let sym = c(name);
+                                    let decl = ir.decls.iter().find(|d| d.name() == name);
+                                    let scalar =
+                                        decl.is_some_and(|d| d.result_type().is_scalar());
+                                    if let Some((t, n)) = decl.and_then(boxed_literal) {
+                                        format!("constant {sym} \"{name}\" box {t} {n}")
+                                    } else if scalar {
+                                        let Some(t) = parts
+                                            .scalars
+                                            .iter()
+                                            .find(|(g, _)| *g == sym)
+                                            .map(|(_, t)| t.to_string())
+                                            .or_else(|| {
+                                                ported_scalars
+                                                    .get(sym.as_str())
+                                                    .map(|t| t.to_string())
+                                            })
+                                        else {
+                                            return Err(format!(
+                                                "{module}: init!: the scalar constant {name} is not among the scalar globals"
+                                            ));
+                                        };
+                                        format!("constant {sym} \"{name}\" {t}")
+                                    } else {
+                                        format!("constant {sym} \"{name}\"")
+                                    }
+                                }
+                            });
+                        }
+                        Ok(steps.join(", "))
+                    };
+                    let _ = writeln!(
+                        out,
+                        "    init_steps runtime [{}] meta [{}];",
+                        render(false)?,
+                        render(true)?
+                    );
+                }
+            }
+            out.push_str(&items);
+            let _ = writeln!(out, "}}\n");
+            entries += symbols.len();
+            mods.push(name);
+        }
+        if constants {
+            if covered_modules + pending_modules > 0 {
+                eprintln!(
+                    "abi-gen --constants: {}: initializer-computed constants of {covered_modules} module(s) wholly covered, {pending_modules} pending ({} entries)",
+                    dir.display(),
+                    forced.len()
+                );
+            }
+            let krate = dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            // The registrations are the init steps of the crate's glue (from the IR's init entries,
+            // the same before and after this run regenerates it).
+            let glue = std::fs::read_to_string(dir.join("src").join("gen").join("exports.rs"))
+                .unwrap_or_default();
+            let attrs = crate::builtin_attrs::fr19_constant_attributes(
+                &search,
+                &glue,
+                &krate,
+                &generated.ports,
+            );
+            write_constants(
+                &dir,
+                &text,
+                &generated,
+                constants_on,
+                &forced,
+                &auto_on,
+                &attrs,
+            )?;
+            stamp(&dir.display().to_string(), tc);
+            continue;
+        }
+        // spec 016 FR27: each module's pending ports, their glue type-checked only.
+        let mut pending = 0;
+        for (module, ports) in &pending_by_module {
+            let ir = lean_abi_gen::calls::module_ir(&search, module)?;
+            let pi = lean_abi_gen::calls::exports::port_items(
+                &tdb, &env, &mut st, module, &ir.decls, ports,
+            )?;
+            if pi.code.is_empty() {
+                continue;
+            }
+            let name = format!("{}_pending", module.replace('.', "_").to_lowercase());
+            let _ = writeln!(
+                out,
+                "lean_obj::export! {{\n    pending {name};\n{}}}\n",
+                pi.code
+            );
+            pending += pi.symbols.len();
+        }
+        let _ = writeln!(
+            out,
+            "lean_obj::export! {{\n    entry_points [{}];\n}}",
+            mods.join(", ")
+        );
+        let path = dir.join("src").join("gen").join("exports.rs");
+        std::fs::create_dir_all(path.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&path, out).map_err(|e| e.to_string())?;
+        eprintln!(
+            "abi-gen: {}: {} modules, {entries} port entries, {pending} pending",
+            path.display(),
+            mods.len()
+        );
+        stamp(&dir.display().to_string(), tc);
+    }
+    stamp("total", t0);
+    Ok(())
+}
+
+/// `--calls`: the lean-calls crate (SAFETY.md tier 2): for each module of
+/// `crates/lean-abi-gen/calls.txt`, `src/<module path>.rs` with its compiled declarations as one
+/// `lean_obj::import!` (`calls::skeleton::module_imports`), at the module paths of lean-types;
+/// parent modules' files hold `pub mod` lines only.
+fn write_calls(sysroot: &std::path::Path, args: &[String]) -> Result<(), String> {
+    use std::collections::{BTreeMap, BTreeSet};
+    let list =
+        std::fs::read_to_string("crates/lean-abi-gen/calls.txt").map_err(|e| e.to_string())?;
+    let modules: Vec<&str> = list
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .collect();
+    // spec 016 FR47: only the items the workspace reaches, as crates/lean-abi-gen/calls-used.txt
+    // lists them; `--prune` rewrites the list from the workspace's Rust first, `--all` generates
+    // every item (as does a checkout without the list).
+    let used_file = std::path::Path::new("crates/lean-abi-gen/calls-used.txt");
+    let all = args.iter().any(|a| a == "--all");
+    let prune = !all && args.iter().any(|a| a == "--prune");
+    let usage = prune.then(|| crate::calls_usage::workspace(std::path::Path::new(".")));
+    let listed: Option<BTreeSet<String>> = if all || prune {
+        None
+    } else {
+        std::fs::read_to_string(used_file).ok().map(|t| {
+            t.lines()
+                .map(str::trim)
+                .filter(|l| !l.is_empty() && !l.starts_with('#'))
+                .map(String::from)
+                .collect()
+        })
+    };
+    let pruned = usage.is_some() || listed.is_some();
+    let kept: std::cell::RefCell<BTreeSet<String>> = Default::default();
+    let search = vec![sysroot.join("lib").join("lean")];
+    let mut tdb = TypeDb::load(&search[0])?;
+    let _ = tdb.emit_views(&|m: &str| !m.starts_with("Lake"));
+    let env = slean_ir::fileenv::FileEnv::open_modules(
+        &["Init", "Std", "Lean", "Lake", "LeanExport"].map(slean_ir::name::Name::from_dotted),
+        &search,
+    )?;
+    let mut st = slean_term::Local::new(tdb.db.terms());
+    let root = PathBuf::from("crates/lean-calls/src");
+    // Each module's items, and the children of every module path (all generated before the old
+    // files are removed, so a failure leaves them in place).
+    let mut items: BTreeMap<Vec<String>, String> = BTreeMap::new();
+    let mut children: BTreeMap<Vec<String>, BTreeSet<String>> = BTreeMap::new();
+    let (mut functions, mut skipped) = (0, 0);
+    // lean.h's `static inline` functions have no symbol: externs implemented by one are skipped.
+    let lean_h = search[0]
+        .parent()
+        .and_then(|lib| lib.parent())
+        .map(|root| root.join("include").join("lean").join("lean.h"))
+        .ok_or("the toolchain has no include/lean/lean.h")?;
+    let inline = lean_abi_gen::calls::skeleton::lean_h_inline_functions(
+        &std::fs::read_to_string(&lean_h).map_err(|e| format!("{}: {e}", lean_h.display()))?,
+    );
+    for m in &modules {
+        let ir = lean_abi_gen::calls::module_ir(&search, m)?;
+        // spec 016 FR26: the imports of the modules being ported (not `Init`'s or `Std`'s) get slots.
+        lean_abi_gen::calls::skeleton::set_slot_module(
+            !(m.starts_with("Init.") || m.starts_with("Std.")),
+        );
+        let mpath = lean_abi_gen::types::module_path(m);
+        let keep = |name: &str| {
+            let item = format!("{mpath}::{name}");
+            let k = match (&usage, &listed) {
+                (Some(u), _) => u.reaches(&mpath, name),
+                (None, Some(l)) => l.contains(&item),
+                (None, None) => true,
+            };
+            if k && prune {
+                kept.borrow_mut().insert(item);
+            }
+            k
+        };
+        let sk = lean_abi_gen::calls::skeleton::module_imports_kept(
+            &tdb, &env, &mut st, &ir.decls, &inline, &keep,
+        );
+        functions += sk.functions;
+        skipped += sk.skipped.len();
+        // A pruned module nothing reaches has no file.
+        if pruned && sk.code.is_empty() {
+            continue;
+        }
+        let path: Vec<String> = mpath.split("::").map(String::from).collect();
+        for k in 1..path.len() {
+            children
+                .entry(path[..k].to_vec())
+                .or_default()
+                .insert(path[k].clone());
+        }
+        children
+            .entry(Vec::new())
+            .or_default()
+            .insert(path[0].clone());
+        let mut text = format!("// `{m}`: {} imports.\n", sk.functions);
+        // The full generation lists what it skipped and why; a pruned one only what it has.
+        if !pruned {
+            for (d, why) in &sk.skipped {
+                text.push_str(&format!("// skipped `{d}`: {why}\n"));
+            }
+        }
+        text.push_str(&sk.code);
+        items.insert(path, text);
+    }
+    let header = "// Generated by `cargo xtask abi-gen --calls` from crates/lean-abi-gen/calls.txt; do not edit.\n";
+    // calls-aux.txt: declarations without a Lean type, their signatures checked against the IR
+    // (spec 016 FR14), appended to their module's file.
+    let aux_file = std::path::Path::new("crates/lean-abi-gen/calls-aux.txt");
+    if aux_file.exists() {
+        use slean_ir::interp::Env as _;
+        let mut text = std::fs::read_to_string(aux_file).map_err(|e| e.to_string())?;
+        // spec 016 FR47: `--prune` drops the entries the workspace's Rust no longer reaches (each
+        // one's extern is an unresolved symbol of the all-Rust link otherwise).
+        if let Some(u) = &usage {
+            text = lean_abi_gen::calls::aux::prune_aux(&text, |l| {
+                u.reaches(&lean_abi_gen::types::module_path(&l.module), l.item_name())
+            })?;
+            std::fs::write(aux_file, &text).map_err(|e| e.to_string())?;
+        }
+        let mut by_module: BTreeMap<String, Vec<lean_abi_gen::calls::aux::AuxLine>> =
+            BTreeMap::new();
+        for l in lean_abi_gen::calls::aux::read_aux(&text)? {
+            by_module.entry(l.module.clone()).or_default().push(l);
+        }
+        for (m, lines) in by_module {
+            let ir = lean_abi_gen::calls::module_ir(&search, &m)?;
+            let mut block = String::new();
+            for l in &lines {
+                let d = ir
+                    .decls
+                    .iter()
+                    .find(|d| d.name().to_string() == l.decl)
+                    .ok_or_else(|| {
+                        format!(
+                            "calls-aux.txt: {}: not a compiled declaration of {m}",
+                            l.decl
+                        )
+                    })?;
+                let symbol = env
+                    .export_name(d.name())
+                    .unwrap_or_else(|| env.symbol_stem(d.name()));
+                let params: Vec<(slean_ir::types::IrType, bool)> = d
+                    .params()
+                    .iter()
+                    .map(|p| (p.ty.clone(), p.borrow))
+                    .collect();
+                block.push_str(&lean_abi_gen::calls::aux::aux_item(
+                    l,
+                    &symbol,
+                    &params,
+                    d.result_type(),
+                )?);
+                functions += 1;
+            }
+            let path: Vec<String> = lean_abi_gen::types::module_path(&m)
+                .split("::")
+                .map(String::from)
+                .collect();
+            for k in 1..path.len() {
+                children
+                    .entry(path[..k].to_vec())
+                    .or_default()
+                    .insert(path[k].clone());
+            }
+            children
+                .entry(Vec::new())
+                .or_default()
+                .insert(path[0].clone());
+            let t = items
+                .entry(path)
+                .or_insert_with(|| format!("// `{m}`: calls-aux.txt imports only.\n"));
+            t.push_str(&format!(
+                "// From calls-aux.txt, checked against the IR:\nlean_obj::import! {{\n{block}}}\n"
+            ));
+        }
+    }
+    let mut paths: BTreeSet<Vec<String>> = items.keys().cloned().collect();
+    let _ = std::fs::remove_dir_all(&root);
+    paths.extend(children.keys().filter(|k| !k.is_empty()).cloned());
+    // spec 016 FR39: the `pub mod` lines in rustfmt's order.
+    for p in &paths {
+        let mut text = String::from(header);
+        if let Some(kids) = children.get(p) {
+            for k in rustfmt_mod_order(kids) {
+                text.push_str(&format!("pub mod {k};\n"));
+            }
+        }
+        if let Some(t) = items.get(p) {
+            text.push_str(t);
+        }
+        let mut file = root.clone();
+        for c in p {
+            // a raw identifier (`r#do`) names the file without its `r#`
+            file.push(c.trim_start_matches("r#"));
+        }
+        file.set_extension("rs");
+        std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&file, text).map_err(|e| e.to_string())?;
+    }
+    let mut mods = String::from(
+        "//! Calls into compiled Lean (SAFETY.md tier 2): for each module of\n//! `crates/lean-abi-gen/calls.txt`, the compiled declarations the workspace reaches\n//! (`crates/lean-abi-gen/calls-used.txt`, spec 016 FR47) as safe functions, at the module\n//! paths of lean-types (`lean_calls::lean::meta::infer_type::infer_type`). Every file is\n//! generated by `cargo xtask abi-gen --calls` and holds `lean_obj::import!` invocations only.\n\n",
+    );
+    for k in children.get(&Vec::new()).into_iter().flatten() {
+        mods.push_str(&format!("pub mod {k};\n"));
+    }
+    std::fs::write(root.join("lib.rs"), mods).map_err(|e| e.to_string())?;
+    if prune {
+        let mut text = String::from(
+            "# The lean-calls items the workspace's Rust reaches, one `<module path>::<item>` per line:\n# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by\n# `cargo xtask abi-gen --calls --prune`; add a line (or rerun it) for a new call.\n",
+        );
+        for item in kept.borrow().iter() {
+            text.push_str(item);
+            text.push('\n');
+        }
+        std::fs::write(used_file, text).map_err(|e| format!("{}: {e}", used_file.display()))?;
+        eprintln!(
+            "abi-gen: {}: {} items",
+            used_file.display(),
+            kept.borrow().len()
+        );
+    }
+    eprintln!(
+        "abi-gen: lean-calls: {} modules, {functions} imports, {skipped} skipped",
+        modules.len()
+    );
+    Ok(())
+}
+
+const CONSTANTS_BEGIN: &str = "# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----";
+const CONSTANTS_END: &str = "# ---- end of generated constants ----";
+const CONSTANTS_PENDING: &str = "# pending (generated constants, off until their landing gate): ";
+/// The module a crate's generated constants are in, as its `src/lib.rs` declares it.
+const CONSTANTS_MOD: &str = "#[path = \"gen/constants.rs\"]\npub mod gen_constants;\n";
+
+/// A generated section of a ports.txt: its header and end lines.
+struct Section {
+    begin: &'static str,
+    end: &'static str,
+}
+
+const CONSTANTS: Section = Section {
+    begin: CONSTANTS_BEGIN,
+    end: CONSTANTS_END,
+};
+
+/// spec 016 FR50: slean-lake's generated configuration encoders.
+const ENCODERS: Section = Section {
+    begin: "# ---- generated encoders: `cargo xtask abi-gen --exports --encoders` (spec 016 FR50); do not edit ----",
+    end: "# ---- end of generated encoders ----",
+};
+const ENCODERS_PENDING: &str = "# pending (generated encoders, off until their landing gate): ";
+const ENCODERS_MOD: &str = "#[path = \"gen/encoders.rs\"]\npub mod gen_encoders;\n";
+
+/// spec 016 FR51: slean-lake's generated configuration TOML decoders.
+const DECODERS: Section = Section {
+    begin: "# ---- generated decoders: `cargo xtask abi-gen --exports --decoders` (spec 016 FR51); do not edit ----",
+    end: "# ---- end of generated decoders ----",
+};
+const DECODERS_PENDING: &str = "# pending (generated decoders, off until their landing gate): ";
+const DECODERS_MOD: &str = "#[path = \"gen/decoders.rs\"]\npub mod gen_decoders;\n";
+
+/// Where a generator of slean-lake's writes: its ports.txt section and pending prefix, its
+/// module (declared by `src/lib.rs`) and file, and its log line's name.
+struct LakeGen {
+    section: &'static Section,
+    pending: &'static str,
+    module_decl: &'static str,
+    module: &'static str,
+    file: &'static str,
+    what: &'static str,
+}
+
+const ENCODERS_GEN: LakeGen = LakeGen {
+    section: &ENCODERS,
+    pending: ENCODERS_PENDING,
+    module_decl: ENCODERS_MOD,
+    module: "gen_encoders",
+    file: "encoders.rs",
+    what: "encoders",
+};
+
+const DECODERS_GEN: LakeGen = LakeGen {
+    section: &DECODERS,
+    pending: DECODERS_PENDING,
+    module_decl: DECODERS_MOD,
+    module: "gen_decoders",
+    file: "decoders.rs",
+    what: "decoders",
+};
+
+/// A ports.txt without a generated section.
+fn without_section(text: &str, s: &Section) -> String {
+    match text.split_once(s.begin) {
+        Some((head, rest)) => match rest.split_once(s.end) {
+            Some((_, tail)) => format!("{}{}", head.trim_end(), tail),
+            None => head.to_string(),
+        },
+        None => text.to_string(),
+    }
+}
+
+/// A ports.txt without its generated-constants section.
+fn without_constants_section(text: &str) -> String {
+    without_section(text, &CONSTANTS)
+}
+
+/// `text` with a generated section rewritten to `entries` (the lines before and after it kept as
+/// they are, a missing section appended): an entry the old section had switched on stays on, a
+/// new one is `pending` until its landing gate.
+/// `forced` entries are written behind `forced_prefix` (pending) whatever their state or `pending`;
+/// `auto_on` entries are written active whatever `pending` says.
+fn rewrite_section(
+    text: &str,
+    s: &Section,
+    pending: &str,
+    entries: &[String],
+    forced: &std::collections::BTreeSet<String>,
+    forced_prefix: &str,
+    auto_on: &std::collections::BTreeSet<String>,
+) -> String {
+    // An existing section is rewritten in place, the text around it kept byte for byte (a
+    // regeneration changes nothing else); a missing one is appended after a blank line.
+    let (head, old, tail) = match text.split_once(s.begin) {
+        Some((h, rest)) => {
+            let (block, tail) = rest.split_once(s.end).map_or((rest, ""), |(b, t)| (b, t));
+            (h.to_string(), block, tail)
+        }
+        None => (format!("{}\n\n", text.trim_end()), "", ""),
+    };
+    let active: std::collections::HashSet<&str> = old
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+        .collect();
+    let mut section = format!("{head}{}\n", s.begin);
+    for e in entries {
+        if forced.contains(e.as_str()) {
+            section.push_str(&format!("{forced_prefix}{e}\n"));
+        } else if active.contains(e.as_str()) || auto_on.contains(e.as_str()) {
+            section.push_str(&format!("{e}\n"));
+        } else {
+            section.push_str(&format!("{pending}{e}\n"));
+        }
+    }
+    section.push_str(s.end);
+    if tail.is_empty() {
+        section.push('\n');
+    } else {
+        section.push_str(tail);
+    }
+    section
+}
+
+/// `text` with its generated-constants section rewritten to `entries`.
+fn rewrite_constants_section(
+    text: &str,
+    pending: &str,
+    entries: &[String],
+    forced: &std::collections::BTreeSet<String>,
+    auto_on: &std::collections::BTreeSet<String>,
+) -> String {
+    rewrite_section(
+        text,
+        &CONSTANTS,
+        pending,
+        entries,
+        forced,
+        CONSTANTS_PENDING,
+        auto_on,
+    )
+}
+
+/// spec 016 FR50: slean-lake's generated encoders written: `src/gen/encoders.rs` (declared by its
+/// `src/lib.rs`) and their ports in ports.txt's generated section, new ones pending until their
+/// landing gate (`on`: every one switched on).
+/// spec 016 FR50/FR51: one of slean-lake's configuration generators' output written: its
+/// `src/gen/<file>` (declared by `src/lib.rs`) and its entries in ports.txt's generated section,
+/// new ones pending until their landing gate (`on`: every one switched on).
+fn write_lake_gen(
+    g: &LakeGen,
+    enc: &lean_abi_gen::encoders::Encoders,
+    on: bool,
+) -> Result<(), String> {
+    let dir = std::path::Path::new("crates/slean-lake");
+    let path = dir.join("ports.txt");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let entries: Vec<String> = enc
+        .fns
+        .iter()
+        .map(|(lean, rust, _)| format!("{lean} = {}::{rust}", g.module))
+        .collect();
+    let pending = if on { "" } else { g.pending };
+    let ports = rewrite_section(
+        &text,
+        g.section,
+        pending,
+        &entries,
+        &Default::default(),
+        g.pending,
+        &Default::default(),
+    );
+    if ports != text {
+        std::fs::write(&path, &ports).map_err(|e| e.to_string())?;
+    }
+    let file = dir.join("src").join("gen").join(g.file);
+    std::fs::write(&file, enc.file(g.what)).map_err(|e| format!("{}: {e}", file.display()))?;
+    let lib = dir.join("src").join("lib.rs");
+    let lib_text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    if !lib_text.contains(g.module_decl) {
+        std::fs::write(
+            &lib,
+            format!("{}\n\n{}", lib_text.trim_end(), g.module_decl),
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    eprintln!(
+        "abi-gen --{}: {} {}, {} imports, {} globals",
+        g.what,
+        enc.fns.len(),
+        g.what,
+        enc.imports.len(),
+        enc.globals.len()
+    );
+    Ok(())
+}
+
+/// spec 016 FR46: a crate's generated constants written: `src/gen/constants.rs` (declared by its
+/// `src/lib.rs`) and their entries in ports.txt's generated section, new ones pending until their
+/// landing gate (`on`: every one switched on). A crate with none has neither. A constant whose
+/// declaration Lean registers (a parser, a doc string: init steps in the crate's glue `exports`)
+/// carries the attributes `builtin-attrs --fr19` writes on a port (spec 002 FR19): `attrs`, by its
+/// function (`builtin_attrs::fr19_constant_attributes`).
+fn write_constants(
+    dir: &std::path::Path,
+    text: &str,
+    g: &lean_abi_gen::calls::constants::Generated,
+    on: bool,
+    forced: &std::collections::BTreeSet<String>,
+    auto_on: &std::collections::BTreeSet<String>,
+    attrs: &std::collections::HashMap<String, (String, bool)>,
+) -> Result<(), String> {
+    let entries: Vec<String> = g
+        .ports
+        .iter()
+        .map(|(d, f)| format!("{d} = gen_constants::{f}"))
+        .collect();
+    let pending = if on { "" } else { CONSTANTS_PENDING };
+    let ports = if entries.is_empty() {
+        let t = without_constants_section(text);
+        format!("{}\n", t.trim_end())
+    } else {
+        rewrite_constants_section(text, pending, &entries, forced, auto_on)
+    };
+    if ports != text {
+        std::fs::write(dir.join("ports.txt"), &ports).map_err(|e| e.to_string())?;
+    }
+    let file = dir.join("src").join("gen").join("constants.rs");
+    let lib = dir.join("src").join("lib.rs");
+    let lib_text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    if entries.is_empty() {
+        if file.exists() {
+            std::fs::remove_file(&file).map_err(|e| e.to_string())?;
+        }
+        if lib_text.contains(CONSTANTS_MOD) {
+            std::fs::write(&lib, lib_text.replace(CONSTANTS_MOD, "")).map_err(|e| e.to_string())?;
+        }
+    } else {
+        std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&file, with_fr19_attributes(&g.file(), attrs)).map_err(|e| e.to_string())?;
+        if !lib_text.contains(CONSTANTS_MOD) {
+            std::fs::write(&lib, format!("{}\n\n{CONSTANTS_MOD}", lib_text.trim_end()))
+                .map_err(|e| e.to_string())?;
+        }
+    }
+    eprintln!(
+        "abi-gen --constants: {}: {} constants, {} left out",
+        dir.display(),
+        g.ports.len(),
+        g.skipped.len()
+    );
+    if std::env::var_os("SLEAN_ABI_GEN_CONSTANTS").is_some() {
+        for (d, why) in &g.skipped {
+            eprintln!("  left out: {d}: {why}");
+        }
+    }
+    Ok(())
+}
+
+/// spec 002 FR19 on spec 016 FR46's file: each registered constant's attribute block (by its
+/// function's name) above its `pub fn`, in place of its doc comment when the block carries Lean's
+/// doc string (as `builtin-attrs --fr19` writes it on a port).
+fn with_fr19_attributes(
+    text: &str,
+    attrs: &std::collections::HashMap<String, (String, bool)>,
+) -> String {
+    if attrs.is_empty() {
+        return text.to_string();
+    }
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let name = lines[i]
+            .strip_prefix("pub fn ")
+            .and_then(|r| r.split('(').next())
+            .map(str::to_string);
+        match name.and_then(|n| attrs.get(&n)) {
+            Some((block, doc)) => {
+                let mut top = i;
+                if *doc {
+                    while top > 0 && lines[top - 1].starts_with("///") {
+                        top -= 1;
+                    }
+                }
+                let new: Vec<String> = block.lines().map(str::to_string).collect();
+                let n = new.len();
+                lines.splice(top..i, new);
+                i = top + n + 1;
+            }
+            None => i += 1,
+        }
+    }
+    let mut out = lines.join("\n");
+    if text.ends_with('\n') {
+        out.push('\n');
+    }
+    out
+}
+
+/// `--check-init-order`: [`lean_abi_gen::calls::init_order`] against Lean's generated C.
+fn check_init_order(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
+    use slean_ir::interp::Env;
+    use slean_ir::name::{IrPhases, Name, module_init_fn_name};
+    let dir = args
+        .iter()
+        .position(|a| a == "--check-init-order")
+        .and_then(|i| args.get(i + 1))
+        .map(PathBuf::from)
+        .ok_or("--check-init-order needs the directory of Lean's generated C")?;
+    // The .oleans of the same build as the C (`<build>/lib/temp` → `<build>/lib/lean`), so that
+    // slean's lean-patches are on both sides; the sysroot's otherwise.
+    let built = dir.parent().map(|p| p.join("lean")).filter(|p| p.is_dir());
+    let search = vec![built.unwrap_or_else(|| sysroot.join("lib").join("lean"))];
+    let roots: Vec<Name> = ["Init", "Std", "Lean", "Lake", "LeanExport"]
+        .map(Name::from_dotted)
+        .to_vec();
+    let env = slean_ir::fileenv::FileEnv::open_modules(&roots, &search)?;
+    let (mut modules, mut entries, mut bad, mut no_c) = (0, 0, 0, 0);
+    let (mut set_diffs, mut constants, mut reordered) = (0, 0, 0);
+    let (mut import_diffs, mut imports) = (0, 0);
+    for m in env.module_infos() {
+        let module = m.name.to_string();
+        let order = match lean_abi_gen::calls::init_schedule(&search, &module) {
+            Ok(o) => o,
+            Err(e) => {
+                println!("{module}: {e}");
+                bad += 1;
+                continue;
+            }
+        };
+        let mut rel = PathBuf::new();
+        for c in module.split('.') {
+            rel.push(c);
+        }
+        rel.set_extension("c");
+        let Ok(text) = std::fs::read_to_string(dir.join(&rel)) else {
+            no_c += 1;
+            continue;
+        };
+        let runtime = module_init_fn_name(&m.name, None, IrPhases::Runtime);
+        let comptime = module_init_fn_name(&m.name, None, IrPhases::Comptime);
+        let all = module_init_fn_name(&m.name, None, IrPhases::All);
+        let c_name = |f: &Name| env.export_name(f).unwrap_or_else(|| env.symbol_stem(f));
+        use lean_abi_gen::calls::Step;
+        let expect = |keep: &dyn Fn(&Step) -> bool| -> Vec<String> {
+            order
+                .iter()
+                .filter(|s| keep(s))
+                .map(|s| match s {
+                    Step::Init(e) => c_name(e.init_fn.as_ref().unwrap_or(&e.decl)),
+                    Step::Constant { name, .. } => format!("={}", c_name(name)),
+                })
+                .collect()
+        };
+        // `emitInitFn`: a module-system module's runtime initializer runs its non-`meta`
+        // declarations, its comptime one the `meta` ones with `isBuiltin := false` (so no builtin
+        // `IO Unit` action); another module's single initializer runs all of them.
+        let phases = match c_init_calls(&text, &runtime) {
+            Some(calls) => vec![
+                ("runtime", calls, expect(&|s| !s.meta())),
+                (
+                    "comptime",
+                    c_init_calls(&text, &comptime).unwrap_or_default(),
+                    expect(&|s| match s {
+                        Step::Init(e) => e.meta && (!e.builtin || e.init_fn.is_some()),
+                        Step::Constant { meta, .. } => *meta,
+                    }),
+                ),
+            ],
+            None => match c_init_calls(&text, &all) {
+                Some(calls) => vec![("all", calls, expect(&|_| true))],
+                None => {
+                    println!("{module}: no initializer in {}", rel.display());
+                    bad += 1;
+                    continue;
+                }
+            },
+        };
+        modules += 1;
+        let mut differs = false;
+        // spec 016 FR3: the generated initializers run the imports `ordered_imports` lists, from
+        // the header; C's initializers run exactly those, in that order.
+        {
+            let header = crate::lean_patches::import_order_of(&m);
+            let stems: std::collections::BTreeSet<&str> =
+                header.iter().map(|(s, _)| s.as_str()).collect();
+            let lists = crate::lean_patches::ordered_imports(&module, &header, &stems, &stems)?;
+            let phases: Vec<(&str, Vec<String>, &Vec<&str>)> =
+                if c_init_calls(&text, &runtime).is_some() {
+                    vec![
+                        ("runtime", c_import_calls(&text, &runtime), &lists.runtime),
+                        ("comptime", c_import_calls(&text, &comptime), &lists.meta),
+                    ]
+                } else {
+                    vec![("all", c_import_calls(&text, &all), &lists.all)]
+                };
+            for (phase, c_imports, mine) in phases {
+                imports += c_imports.len();
+                // An import the header lists twice is initialized twice by C; the second call
+                // returns at once (each initializer runs once), so first occurrences decide.
+                let mut firsts: Vec<&str> = Vec::new();
+                for c in &c_imports {
+                    if !firsts.contains(&c.as_str()) {
+                        firsts.push(c);
+                    }
+                }
+                if firsts != *mine {
+                    differs = true;
+                    import_diffs += 1;
+                    println!(
+                        "{module} ({phase}): C runs the imports as {c_imports:?}; the generated initializer as {mine:?}"
+                    );
+                }
+            }
+        }
+        for (phase, calls, expected) in phases {
+            entries += expected.len();
+            constants += calls.iter().filter(|c| c.starts_with('=')).count();
+            if expected != calls {
+                let mine: std::collections::BTreeSet<&String> =
+                    expected.iter().filter(|c| c.starts_with('=')).collect();
+                let theirs: std::collections::BTreeSet<&String> =
+                    calls.iter().filter(|c| c.starts_with('=')).collect();
+                let inits = |v: &[String]| -> Vec<String> {
+                    v.iter().filter(|c| !c.starts_with('=')).cloned().collect()
+                };
+                if mine != theirs {
+                    differs = true;
+                    set_diffs += 1;
+                    let extra: Vec<_> = mine.difference(&theirs).take(3).collect();
+                    let missing: Vec<_> = theirs.difference(&mine).take(3).collect();
+                    println!(
+                        "{module} ({phase}): constants differ: {} extra {extra:?}, {} missing {missing:?}",
+                        mine.difference(&theirs).count(),
+                        theirs.difference(&mine).count()
+                    );
+                } else if inits(&expected) != inits(&calls) {
+                    differs = true;
+                    println!("{module} ({phase}): the init entries' order differs");
+                } else {
+                    // The same steps, init entries in the same order: only independent steps
+                    // (constants a step does not read) are ordered differently.
+                    reordered += 1;
+                    if args.iter().any(|a| a == "--verbose") {
+                        let k = expected
+                            .iter()
+                            .zip(&calls)
+                            .position(|(a, b)| a != b)
+                            .unwrap_or(0);
+                        println!(
+                            "{module} ({phase}): independent steps reordered, first at {k}: {:?} vs {:?}",
+                            expected.get(k),
+                            calls.get(k)
+                        );
+                    }
+                }
+            }
+        }
+        if differs {
+            bad += 1;
+        }
+    }
+    println!(
+        "init schedule: {modules} modules with C checked ({entries} steps, {constants} eager constants in C, {imports} import initializer calls); {bad} differ (init entries out of order, other constants, or imports out of header order: {set_diffs} phases with different constant sets, {import_diffs} modules with imports out of order); {reordered} phases order independent steps differently; {no_c} without a C file"
+    );
+    if bad > 0 {
+        return Err(format!("{bad} modules differ"));
+    }
+    Ok(())
+}
+
+/// `--sig`: a compiled function's IR parameters with the Lean binders they match and their Rust
+/// types (debugging aid for the skeleton generator).
+fn print_sig(
+    tdb: &TypeDb,
+    env: &slean_ir::fileenv::FileEnv,
+    st: &mut slean_term::Local,
+    name: &str,
+) {
+    // `parse_escaped`: a private name's `0` is a numeric component (`_private.M.0.f`).
+    let Some(decl) = env
+        .decl(&slean_ir::name::Name::parse_escaped(name))
+        .and_then(|d| d.ok())
+    else {
+        println!("{name}: no IR declaration");
+        return;
+    };
+    let Some(rec) = tdb.record(name) else {
+        println!("{name}: no constant");
+        return;
+    };
+    let ty = ExprId(tdb.db.consts()[rec as usize].ty);
+    let Some(sig) = lean_abi_gen::calls::sig::signature(tdb, st, ty, decl.params().len()) else {
+        println!(
+            "{name}: the type does not unfold to {} parameters",
+            decl.params().len()
+        );
+        return;
+    };
+    println!(
+        "{name}: {} IR parameters, monad {:?}",
+        decl.params().len(),
+        sig.monad_name(&tdb)
+    );
+    for (p, ir) in sig.params.iter().zip(decl.params()) {
+        println!(
+            "  {:>12} {}{:?}: {}{}",
+            tdb.name(p.name),
+            if ir.borrow { "@& " } else { "" },
+            ir.ty,
+            tdb.rust_type_in(st, p.ty, p.depth, 0).rust(),
+            if p.from_monad { "   [monad]" } else { "" }
+        );
+    }
+    println!(
+        "  -> {:?}: {}",
+        decl.result_type(),
+        tdb.rust_type_in(st, sig.result, sig.params.len() as u32, 0)
+            .rust()
+    );
+}
+
+/// `--scan-layouts`: the fixed-layout inventory of [`lean_abi_gen::calls::scan_layouts`].
+fn scan_layouts(args: &[String], sysroot: &std::path::Path) -> Result<(), String> {
+    let (search, roots, source) = scan_inputs(args, sysroot, "--scan-layouts")?;
+    let out = out_dir(args, "porting/layouts");
+    let start = std::time::Instant::now();
+    let tdb = TypeDb::load(&sysroot.join("lib").join("lean"))?;
+    let inv = lean_abi_gen::calls::scan_layouts(&roots, &search, &tdb)?;
+    let ctors: usize = inv.types.values().map(|c| c.len()).sum();
+    eprintln!(
+        "abi-gen: {} modules, {} LCNF declarations, {} types and {} constructors used ({:.1} s)",
+        inv.modules,
+        inv.decls,
+        inv.types.len(),
+        ctors,
+        start.elapsed().as_secs_f64()
+    );
+    let written = inv.write(&out, &["Lean", "Lake"], &tdb, source)?;
+    eprintln!(
+        "abi-gen: wrote {written} module files and summary.json to {}",
+        out.display()
+    );
+    Ok(())
+}
+
+/// Prints the IR declarations of `module` whose names contain `pat` (debugging aid).
+pub fn dump_ir(lib: &std::path::Path, module: &str, pat: &str) -> Result<(), String> {
+    let rel: PathBuf = module.split('.').collect();
+    let ir = slean_ir::load::read_ir_file(&lib.join(rel).with_extension("ir"))
+        .map_err(|e| e.to_string())?;
+    println!(
+        "init_decls: {:?}",
+        ir.init_decls
+            .iter()
+            .map(|(a, b)| format!("{a} <- {b}"))
+            .collect::<Vec<_>>()
+    );
+    for d in &ir.decls {
+        if let slean_ir::types::Decl::Fdecl {
+            name, params, body, ..
+        } = d
+            && name.to_string().contains(pat)
+        {
+            println!(
+                "def {name} {}:\n{body}",
+                params
+                    .iter()
+                    .map(|p| p.to_string())
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        }
+    }
+    Ok(())
+}
+
+/// A Lean module's initialization code ([`lean_abi_gen::builtins::translate`]): its eagerly
+/// evaluated constants and built-in registrations.
+fn module_init_code(
+    env: &slean_ir::fileenv::FileEnv,
+    search: &[PathBuf],
+    module: &str,
+) -> Result<Option<lean_abi_gen::builtins::Registrations>, String> {
+    use lean_abi_gen::calls::Step;
+    use slean_ir::name::Name;
+    // The eagerly evaluated constants and the init entries, in Lean's order.
+    let (mut constants, mut regs): (Vec<Name>, Vec<Name>) = (Vec::new(), Vec::new());
+    for step in lean_abi_gen::calls::init_schedule(search, module)? {
+        match step {
+            Step::Constant { name, .. } => constants.push(name),
+            Step::Init(e) => regs.push(e.decl),
+        }
+    }
+    let ir = lean_abi_gen::calls::module_ir(search, module)?;
+    if constants.is_empty() && !regs.iter().any(lean_abi_gen::builtins::is_registration) {
+        return Ok(None);
+    }
+    Ok(Some(lean_abi_gen::builtins::translate(
+        env, &ir, &constants, &regs,
+    )))
+}
+
+/// The file environment of Lean's modules, for the callees' signatures.
+fn lean_file_env(
+    lib: &std::path::Path,
+    modules: &[String],
+) -> Result<slean_ir::fileenv::FileEnv, String> {
+    let roots: Vec<slean_ir::name::Name> = modules
+        .iter()
+        .filter(|m| m.starts_with("Lean"))
+        .map(|m| slean_ir::name::Name::from_dotted(m))
+        .collect();
+    slean_ir::fileenv::FileEnv::open_modules(&roots, &[lib.to_path_buf()])
+}
+
+/// `--registrations [MODULE]`: translates every Lean module's initialization code (eager
+/// constants and built-in registrations) to Rust and reports what the translator does not handle
+/// (with MODULE, prints that module's code).
+pub fn registrations_report(
+    lib: &std::path::Path,
+    modules: &[String],
+    show: Option<&str>,
+) -> Result<(), String> {
+    let search = vec![lib.to_path_buf()];
+    let env = lean_file_env(lib, modules)?;
+    let (mut ok, mut bad) = (0usize, 0usize);
+    let mut reasons: std::collections::BTreeMap<String, usize> = Default::default();
+    for m in modules.iter().filter(|m| m.starts_with("Lean")) {
+        if show.is_some_and(|s| s != m.as_str()) {
+            continue;
+        }
+        let Some(r) = module_init_code(&env, &search, m)? else {
+            continue;
+        };
+        ok += r.translated.len();
+        bad += r.unsupported.len();
+        for (_, why) in &r.unsupported {
+            *reasons.entry(why.chars().take(80).collect()).or_default() += 1;
+        }
+        if show.is_some() {
+            println!("{}", r.code);
+        }
+    }
+    println!("initialization code: {ok} constants and registrations translated, {bad} not handled");
+    for (why, n) in reasons.iter().take(20) {
+        println!("  {n} x {why}");
+    }
+    Ok(())
+}
+
+/// `--safe`: the safe views of every Lean module into crates/lean-types/src/gen (SAFETY.md tier
+/// 3), with each module's kind markers in its `kinds` submodule, and the prelude bringing every
+/// `<T>Api` trait into scope.
+fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
+    let t0 = std::time::Instant::now();
+    let lib = sysroot.join("lib").join("lean");
+    let mut tdb = TypeDb::load(&lib)?;
+    // The instances Lean's deriving handlers generated, which lean-derive derives (spec 002 FR17).
+    tdb.find_derived(&[lib.clone()])?;
+    // spec 016 FR49: the in-place field updates asked for, one `<structure>.<field>` a line.
+    let updates_file = std::path::Path::new("crates/lean-abi-gen/updates.txt");
+    if let Ok(text) = std::fs::read_to_string(updates_file) {
+        tdb.updates = text
+            .lines()
+            .map(str::trim)
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(String::from)
+            .collect();
+    }
+    // Lake's modules too, behind lean-types' `lake` feature (only slean-lake enables it): the views
+    // its derived instances need (spec 002 FR17). The export glue keeps Lake types untyped.
+    let (views, markers) = tdb.emit_safe_views(&|_: &str| true);
+    let emitted = tdb.updates_emitted.lock().unwrap().clone();
+    let mut unknown: Vec<&String> = tdb
+        .updates
+        .iter()
+        .filter(|u| !emitted.contains(*u))
+        .collect();
+    if !unknown.is_empty() {
+        unknown.sort();
+        return Err(format!(
+            "abi-gen --safe: {} names no object field of a structure with a safe view: {}",
+            updates_file.display(),
+            unknown
+                .iter()
+                .map(|u| u.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        ));
+    }
+    let mut code = views.files.clone();
+    let derived = derived_hash_eq(&tdb, &lib, &markers, &mut code)?;
+    for (m, k) in &markers {
+        code.entry(m.clone()).or_default().push_str(&format!(
+            "/// The kind markers of this module's types (`lean_obj::Kind`).\npub mod kinds {{\n{k}}}\n"
+        ));
+    }
+    // Every module's code refers to `kinds::T`: modules without markers get none.
+    let modules: Vec<String> = tdb.modules.iter().cloned().collect();
+    let mut files = lean_abi_gen::views::module_files(&code, &modules);
+    // Lake's views compile only with lean-types' `lake` feature.
+    if let Some(root) = files.get_mut("mod.rs") {
+        *root = root.replace(
+            "\npub mod lake;\n",
+            "\n#[cfg(feature = \"lake\")]\npub mod lake;\n",
+        );
+    }
+    let out = PathBuf::from("crates/lean-types/src/gen");
+    if out.exists() {
+        std::fs::remove_dir_all(&out).map_err(|e| format!("{}: {e}", out.display()))?;
+    }
+    let mut lines = 0usize;
+    for (rel, text) in &files {
+        let p = out.join(rel);
+        std::fs::create_dir_all(p.parent().unwrap()).map_err(|e| e.to_string())?;
+        std::fs::write(&p, text).map_err(|e| format!("{}: {e}", p.display()))?;
+        lines += text.lines().count();
+    }
+    // The prelude: every API trait, imported anonymously (names repeat across modules).
+    let mut prelude = String::from(
+        "//! Every generated type's API trait (`<T>Api`: constructors, getters, updates) and the\n//! hand-written containers', in scope with `use lean_types::prelude::*`. Generated by\n//! `cargo xtask abi-gen --safe`; do not edit.\n\npub use crate::containers::{BoxedApi as _, ListApi as _, OptionApi as _, ProdApi as _};\npub use crate::expr_data::ExprDataApi as _;\n",
+    );
+    for (m, text) in &views.files {
+        let path = lean_abi_gen::types::module_path(m);
+        for line in text.lines() {
+            if let Some(rest) = line.strip_prefix("pub trait ") {
+                let name: String = rest
+                    .chars()
+                    .take_while(|c| c.is_alphanumeric() || *c == '_')
+                    .collect();
+                if m.starts_with("Lake") {
+                    prelude.push_str("#[cfg(feature = \"lake\")]\n");
+                }
+                prelude.push_str(&format!("pub use crate::generated::{path}::{name} as _;\n"));
+            }
+        }
+    }
+    std::fs::write("crates/lean-types/src/prelude.rs", prelude).map_err(|e| e.to_string())?;
+    // The glue: computed-field constructors (`_override`) and the globals lean-types reads.
+    let header =
+        "// Generated by `cargo xtask abi-gen --safe` (crates/lean-abi-gen); do not edit.\n";
+    let glue_lines = tdb.override_glue_lines(&|m: &str| !m.starts_with("Lake"));
+    let (glue_globals, glue_fns): (Vec<_>, Vec<_>) = glue_lines.into_iter().partition(|(g, _)| *g);
+    let overrides = format!(
+        "{header}//! Constructors of computed-field types (`<ctor>._override`, which computes the cached data);\n//! a nullary constructor's is a data global of the compiled code.\n\nlean_obj::import! {{\n{}}}\n\nlean_obj::global! {{\n{}}}\n",
+        glue_fns.into_iter().map(|(_, l)| l).collect::<String>(),
+        glue_globals.into_iter().map(|(_, l)| l).collect::<String>()
+    );
+    std::fs::write("crates/lean-glue/src/overrides.rs", overrides).map_err(|e| e.to_string())?;
+    let globals = format!(
+        "{header}//! Globals of compiled Lean that lean-types reads.\n\nlean_obj::global! {{\n    /// `Lean.interruptExceptionId` (an `InternalExceptionId`, represented by its index).\n    pub static INTERRUPT_EXCEPTION_ID: lean_obj::Obj = \"l_Lean_interruptExceptionId\";\n    /// `Lean.LocalContext.empty`.\n    pub static LOCAL_CONTEXT_EMPTY: lean_obj::Obj = \"l_Lean_LocalContext_empty\";\n    /// `Lean.eagerReflBoolTrue` (an `Expr`).\n    pub static EAGER_REFL_BOOL_TRUE: lean_obj::Obj = \"l_Lean_eagerReflBoolTrue\";\n}}\n"
+    );
+    std::fs::write("crates/lean-glue/src/globals.rs", globals).map_err(|e| e.to_string())?;
+    // Lean's Hashable/BEq instances of the key types (spec 026 FR8), for lean-types' HashEq impls.
+    let instances = format!(
+        "{header}//! Lean's `Hashable` and `BEq` instances that lean-types' `HashEq` impls call (spec 026 FR8).\n\nlean_obj::import! {{\n{}}}\n",
+        [
+            (
+                "Lean.Level.beq",
+                "lean_level_eq",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
+            (
+                "Lean.Expr.eqv",
+                "lean_expr_eqv",
+                "a: &lean_obj::Obj, b: &lean_obj::Obj",
+                "bool"
+            ),
+        ]
+        .iter()
+        .map(|(d, s, ps, r)| format!("    /// `{d}`\n    pub fn {s}({ps}) -> {r} = \"{s}\";\n"))
+        .collect::<String>()
+            + &derived
+    );
+    std::fs::write("crates/lean-glue/src/instances.rs", instances).map_err(|e| e.to_string())?;
+    let status = std::process::Command::new("cargo")
+        .args(["fmt", "-p", "lean-types", "-p", "lean-glue"])
+        .status()
+        .map_err(|e| format!("cargo fmt: {e}"))?;
+    if !status.success() {
+        return Err("cargo fmt -p lean-types failed".into());
+    }
+    eprintln!(
+        "abi-gen --safe: {} types in {} files ({lines} lines before formatting) under {} in {:.1} s",
+        views.types,
+        files.len(),
+        out.display(),
+        t0.elapsed().as_secs_f64()
+    );
+    derived_exports(&tdb, &lib)?;
+    Ok(())
+}
+
+/// `Lean.Lsp.instToJsonLocation.toJson` -> `lean_lsp_inst_to_json_location_to_json`.
+fn snake_decl(n: &str) -> String {
+    let mut out = String::new();
+    for (i, part) in n.split('.').enumerate() {
+        if i > 0 {
+            out.push('_');
+        }
+        let mut prev_lower = false;
+        for ch in part.chars() {
+            if ch.is_ascii_uppercase() {
+                if prev_lower {
+                    out.push('_');
+                }
+                out.push(ch.to_ascii_lowercase());
+                prev_lower = false;
+            } else if ch.is_ascii_alphanumeric() {
+                out.push(ch);
+                prev_lower = true;
+            } else {
+                out.push('_');
+                prev_lower = false;
+            }
+        }
+    }
+    out
+}
+
+/// The exported functions of the derived instances (spec 002 FR17), per crate with a `derived`
+/// module (`#[path = "gen/derived.rs"]` in its lib.rs): `src/gen/derived.rs` (each instance function through lean-derive's impl
+/// over slean-data's JSON runtime) and their entries, in a generated section of the crate's
+/// ports.txt, pending until their landing gate switches them on (an entry switched on stays on).
+/// A module's exports all live in one crate, so a derived instance goes to the crate with the
+/// module's hand-written ports (slean-data when none has them); one whose crate has no `derived`
+/// module, or in Init or Std (which stay Lean), is listed and left out.
+/// spec 002 FR17: the declarations Lean's deriving handlers made, each derived instance function
+/// (`<namespace>.inst<Class><Type>.<method>`, an Inhabited default included) and its instance object.
+fn fr17_derived_decls<'a>(fns: impl Iterator<Item = &'a str>) -> std::collections::HashSet<String> {
+    let mut s = std::collections::HashSet::new();
+    for f in fns {
+        s.insert(f.to_string());
+        if let Some((inst, _)) = f.rsplit_once('.') {
+            s.insert(inst.to_string());
+        }
+    }
+    s
+}
+
+/// spec 002 FR17: the hand-written entries, as `crate: declaration`, that name a derived declaration.
+fn fr17_violations(
+    hand: &[(String, String)],
+    derived: &std::collections::HashSet<String>,
+) -> Vec<String> {
+    hand.iter()
+        .filter(|(_, d)| derived.contains(d))
+        .map(|(c, d)| format!("{c}: {d}"))
+        .collect()
+}
+
+fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
+    {
+        let skipped = tdb.inhabited_skipped.lock().expect("inhabited");
+        if !skipped.is_empty() {
+            eprintln!(
+                "abi-gen --safe: {} derived Inhabited defaults left out (their kernel value has no Rust translation yet): {}",
+                skipped.len(),
+                skipped.join(", ")
+            );
+        }
+    }
+    const BEGIN: &str = "# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----";
+    const END: &str = "# ---- end of derived instances ----";
+    const PENDING: &str = "# pending (derived instances, off until their landing gate): ";
+    // A `global` port makes init! interpret its module's other computed constants (spec 016
+    // FR22; about 0.6 s a module at startup): the instance objects and defaults stay off until
+    // that is fixed or their module's computed constants are all Rust.
+    const PENDING_GLOBAL: &str = "# pending (init! would interpret): ";
+    let mut globals: std::collections::HashSet<String> = Default::default();
+    // Module -> the crate with hand-written ports in it.
+    let mut owners: std::collections::BTreeMap<String, String> = Default::default();
+    let mut ports_text: std::collections::BTreeMap<String, String> = Default::default();
+    let mut derived_crates: Vec<String> = Vec::new();
+    // Declarations with a hand-written entry (a derived instance ported by hand stays so until its
+    // owner drops the entry).
+    let mut hand_ported: std::collections::HashSet<String> = Default::default();
+    // (crate, declaration) of each hand-written entry, for the FR17 check below.
+    let mut hand_entries: Vec<(String, String)> = Vec::new();
+    // Declarations another generator's section of a ports.txt names (FR46's `gen_constants`).
+    let mut other_gen: std::collections::HashSet<String> = Default::default();
+    let mut dirs: Vec<PathBuf> = std::fs::read_dir("crates")
+        .map_err(|e| format!("crates: {e}"))?
+        .filter_map(|e| e.ok().map(|e| e.path()))
+        .collect();
+    dirs.sort();
+    for dir in dirs {
+        let crate_name = dir
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
+        if std::fs::read_to_string(dir.join("src/lib.rs"))
+            .is_ok_and(|t| t.contains("#[path = \"gen/derived.rs\"]"))
+        {
+            derived_crates.push(crate_name.clone());
+        }
+        let Ok(text) = std::fs::read_to_string(dir.join("ports.txt")) else {
+            continue;
+        };
+        let hand = text.split(BEGIN).next().unwrap_or_default();
+        for line in hand.lines() {
+            // `# owns: <module>`: a module with no hand-written entry (only derived instances) is
+            // this crate's (spec 002 FR17).
+            if let Some(m) = line.strip_prefix("# owns: ") {
+                owners
+                    .entry(m.trim().to_string())
+                    .or_insert_with(|| crate_name.clone());
+                continue;
+            }
+            let line = match line.strip_prefix('#') {
+                Some(rest) => match rest.split_once("): ") {
+                    Some((head, entry)) if head.trim_start().starts_with("pending") => entry,
+                    _ => continue,
+                },
+                None => line,
+            };
+            let Some((decl, path)) = line.split_once(" = ") else {
+                continue;
+            };
+            // spec 016 FR46's generated constants (a derived-left-out.txt default among them)
+            // are generated, not hand-written.
+            if path.trim_start().starts_with("gen_constants::") {
+                other_gen.insert(decl.trim().to_string());
+                if let Some(m) = tdb.module_of(decl.trim()) {
+                    owners.entry(m).or_insert_with(|| crate_name.clone());
+                }
+                continue;
+            }
+            hand_ported.insert(decl.trim().to_string());
+            hand_entries.push((crate_name.clone(), decl.trim().to_string()));
+            if let Some(m) = tdb.module_of(decl.trim()) {
+                owners.entry(m).or_insert_with(|| crate_name.clone());
+            }
+        }
+        if let Some((_, rest)) = text.split_once(END) {
+            for line in rest.lines() {
+                let line = line
+                    .strip_prefix("# pending (")
+                    .and_then(|r| r.split_once("): "))
+                    .map_or(line, |(_, e)| e);
+                if let Some((decl, _)) = line.split_once(" = ") {
+                    other_gen.insert(decl.trim().to_string());
+                }
+            }
+        }
+        ports_text.insert(crate_name, text);
+    }
+    // spec 002 FR17: a derived instance is never hand-ported. Its function, its instance object and
+    // its `deriving Inhabited` default come from lean-derive, or stay compiled until lean-derive
+    // covers the type.
+    let derived_decls = fr17_derived_decls(tdb.derived_fns.keys().map(|s| s.as_str()));
+    let violations = fr17_violations(&hand_entries, &derived_decls);
+    if !violations.is_empty() {
+        return Err(format!(
+            "spec 002 FR17: derived instances are never hand-ported (lean-derive generates them, or they stay compiled until it covers their type); remove these hand-written ports.txt entries:\n  {}",
+            violations.join("\n  ")
+        ));
+    }
+    // A module a crate's exports already define is that crate's (another crate defining it too
+    // would duplicate its forwards).
+    let mut exported: Vec<(String, String)> = Vec::new();
+    for (crate_name, _) in &ports_text {
+        let Ok(text) = std::fs::read_to_string(format!("crates/{crate_name}/src/gen/exports.rs"))
+        else {
+            continue;
+        };
+        for line in text.lines() {
+            let Some(rest) = line.trim_start().strip_prefix("module ") else {
+                continue;
+            };
+            if let Some((_, m)) = rest.split_once(" = \"") {
+                let m = m.trim_end_matches(';').trim_end_matches('"');
+                exported.push((crate_name.clone(), m.to_string()));
+            }
+        }
+    }
+    // slean-data's exports also hold the modules it swaps only for derived instances, so its
+    // own modules come from its hand-written entries (above) and the share rule (below).
+    for (c, m) in exported.into_iter().filter(|(c, _)| c != "slean-data") {
+        owners.entry(m).or_insert(c);
+    }
+    // Each derived instance's crate (or why it is left out), then a `derived` module in every
+    // crate that takes one (its lib.rs line and the slean-data dependency of the derived code's
+    // runtime, added when missing: the set comes from the data, spec 002 FR17).
+    let in_share = |m: &str| {
+        ["Lean.Data.", "Lean.Util.", "Lean.PostprocessTraces"]
+            .iter()
+            .any(|p| m.starts_with(p))
+            || m.strip_prefix("Lean.").is_some_and(|r| !r.contains('.'))
+    };
+    let mut rows = tdb.derive_emitted.clone();
+    rows.sort();
+    let mut plan: Vec<(usize, String, Result<String, String>)> = Vec::new();
+    for (i, (name, _, class, _)) in rows.iter().enumerate() {
+        // `RpcEncodable`'s two functions are the block below's.
+        if *class == "RpcEncodable" {
+            continue;
+        }
+        let (ns, last) = match name.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), name.clone()),
+        };
+        let method = lean_abi_gen::derive_attrs::CLASSES
+            .iter()
+            .find(|(c, _)| c == class)
+            .map_or("", |(_, m)| *m);
+        // The instance's own name when a `deriving instance` command named it after its namespace.
+        let inst = tdb
+            .derived_inst
+            .get(&(name.clone(), *class))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}inst{class}{last}"));
+        let decl = tdb
+            .derived_decl
+            .get(&(name.clone(), *class))
+            .cloned()
+            .unwrap_or_else(|| format!("{inst}.{method}"));
+        let module = tdb.module_of(&decl).unwrap_or_default();
+        let owner = if hand_ported.contains(&decl) {
+            Err(format!("{decl} (hand-ported)"))
+        } else if let Some(lib) = ["Init", "Std"]
+            .into_iter()
+            .find(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            // Init and Std stay Lean: their modules are never defined in Rust.
+            Err(format!("{decl} ({lib})"))
+        } else {
+            // A module no crate defines yet goes to slean-data only within olean/db's share
+            // (Lean.Data.*, Lean.Util.*, Lean.PostprocessTraces.*, Lean.<M>): swapping another
+            // track's module for its derived instances would forward all its other declarations
+            // from slean-data. Such a module waits for its owner's crate.
+            match owners.get(&module) {
+                Some(c) => Ok(c.clone()),
+                None if in_share(&module) => Ok("slean-data".to_string()),
+                None => Err(format!("{decl} (no crate defines {module} yet)")),
+            }
+        };
+        plan.push((i, decl, owner));
+    }
+    let needed: std::collections::BTreeSet<String> = plan
+        .iter()
+        .filter_map(|(_, _, o)| o.as_ref().ok().cloned())
+        .collect();
+    for c in &needed {
+        if !derived_crates.contains(c) {
+            add_derived_module(c)?;
+            derived_crates.push(c.clone());
+        }
+    }
+    let mut code: std::collections::BTreeMap<&str, String> = Default::default();
+    let mut entries: std::collections::BTreeMap<&str, Vec<String>> = Default::default();
+    for c in derived_crates.iter().map(|s| s.as_str()) {
+        let rt = if c == "slean-data" {
+            "crate"
+        } else {
+            "slean_data"
+        };
+        code.insert(
+            c,
+            format!(
+                "// Generated by `cargo xtask abi-gen --safe`; do not edit.\n//! The exported functions of Lean's derived instances in this crate's modules (spec 002\n//! FR17): lean-derive's impls on lean-types over slean-data's JSON runtime.\n\n#[allow(unused_imports)]\nuse {rt}::derive_rt::{{Rt, except}};\n#[allow(unused_imports)]\nuse lean_types::derive::{{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson}};\n"
+            ),
+        );
+        entries.insert(c, Vec::new());
+    }
+    let mut skipped = Vec::new();
+    let mut extra_params: Vec<(String, usize)> = Vec::new();
+    for (i, decl, owner) in &plan {
+        let (name, path, class, borrow) = &rows[*i];
+        let decl = decl.clone();
+        let c: &str = match owner {
+            Ok(o) => match derived_crates.iter().map(|s| s.as_str()).find(|c| c == o) {
+                Some(c) => c,
+                None => {
+                    skipped.push(format!("{decl} ({o})"));
+                    continue;
+                }
+            },
+            Err(why) => {
+                skipped.push(why.clone());
+                continue;
+            }
+        };
+        let f = snake_decl(&decl);
+        // The instance object: its own name (`derived_inst`), else `<ns>.inst<Class><Last>`, the
+        // private one of a private type even when its `.default` is public.
+        let row_inst = tdb
+            .derived_inst
+            .get(&(name.clone(), *class))
+            .cloned()
+            .unwrap_or_else(|| match name.rsplit_once('.') {
+                Some((ns, last)) => format!("{ns}.inst{class}{last}"),
+                None => format!("inst{class}{name}"),
+            });
+        // A one-field structure's row names its field's Rust type (compiled code holds the field).
+        // `trivial:<field type>|<view>|<field name>` (the name for a scalar field's JSON).
+        let trivial_parts = path
+            .strip_prefix(lean_abi_gen::derive_attrs::TRIVIAL_PATH)
+            .map(|t| {
+                let mut it = t.splitn(3, '|');
+                (
+                    it.next().unwrap_or(""),
+                    it.next().unwrap_or(""),
+                    it.next().unwrap_or(""),
+                )
+            });
+        let trivial = trivial_parts.map(|(f, v, _)| (f, v));
+        let tfield = trivial_parts.map_or("", |(_, _, n)| n);
+        // `hand-derived:<view>`: the export calls derive_hand.rs's function for the instance.
+        let hand_derived = path
+            .strip_prefix(lean_abi_gen::derive_attrs::HAND_DERIVED_PATH)
+            .and_then(|p| lean_abi_gen::derive_attrs::hand_derived_fn(class, p).map(|f| (p, f)));
+        let ty = match (trivial, hand_derived) {
+            (Some((_, view)), _) if !view.is_empty() => format!("lean_types::{view}"),
+            (Some((field, _)), _) => field.to_string(),
+            (None, Some((p, _))) => format!("lean_types::{p}"),
+            (None, None) => format!("lean_types::{path}"),
+        };
+        // A one-field structure's value read as its field (the same object).
+        let as_field = |x: &str| match trivial {
+            Some((field, view)) if !view.is_empty() => {
+                format!("<{field} as lean_obj::Value>::cast_ref({x}.obj())")
+            }
+            _ => x.to_string(),
+        };
+        // A structure over a scalar (OptionFlags): its values are the scalar, boxed inside objects.
+        let scalar = matches!(trivial, Some((f, v)) if v.is_empty() && !f.contains("::"));
+        let json = "lean_types::lean::data::json::basic::Json";
+        let enumeration = tdb
+            .impure
+            .get(name)
+            .copied()
+            .and_then(|i| i.scalar())
+            .is_some();
+        // Leading parameters before the instance's own (the type's value parameters: LCNF's
+        // `Param (pu : Purity)`): taken and unused, as the derived code ignores them.
+        let base = match *class {
+            "Hashable" | "ToJson" | "FromJson" => 1,
+            "Inhabited" => 0,
+            _ => 2,
+        };
+        let extra = if *class == "Inhabited" {
+            0
+        } else {
+            tdb.derived_fns
+                .get(&decl)
+                .map_or(0, |d| d.arity.saturating_sub(base))
+        };
+        if extra > 0 {
+            extra_params.push((f.clone(), extra));
+        }
+        let b0 = borrow.get(extra).copied().unwrap_or(false);
+        // Lake's types reach the glue untyped (slean-lake's ports are written over `Obj`, IR's word):
+        // the function takes what the glue passes (`u8` for an enumeration, `Obj` otherwise) and
+        // reads it as the view (spec 002 FR17).
+        let lake = trivial.is_none()
+            && tdb
+                .inductive(name)
+                .is_some_and(|i| i.module.starts_with("Lake"));
+        let param = match (lake, enumeration, b0) {
+            (true, true, _) => "u8".to_string(),
+            (true, false, true) => "&lean_obj::Obj".to_string(),
+            (true, false, false) => "lean_obj::Obj".to_string(),
+            (false, true, _) | (false, false, false) => ty.clone(),
+            (false, false, true) => format!("&{ty}"),
+        };
+        // The parameter `v` as a `&` of the view.
+        let arg_of = |v: &str| -> String {
+            match (lake, enumeration, b0) {
+                (true, true, _) => format!("&<{ty}>::from_repr({v})"),
+                (true, false, true) => format!("<{ty} as lean_obj::Value>::cast_ref({v})"),
+                (true, false, false) => format!("<{ty} as lean_obj::Value>::cast_ref(&{v})"),
+                (false, false, true) => v.to_string(),
+                (false, _, _) => format!("&{v}"),
+            }
+        };
+        let arg = arg_of("x");
+        let arg = arg.as_str();
+        let s = code.get_mut(c).expect("a derived crate");
+        if *class == "BEq" {
+            let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> bool {{\n    BEq::beq({a}, {b})\n}}\n"
+            ));
+        } else if *class == "Hashable" && trivial.is_some() {
+            // A structure's hash mixes its fields' into 0 (lean-derive's structure `Hashable`).
+            s.push_str(&format!(
+                "/// `{decl}`: its one field's hash mixed into 0.\npub fn {f}(x: {param}) -> u64 {{\n    lean_types::derive::mix_hash(0, Hashable::hash({}))\n}}\n",
+                as_field(arg)
+            ));
+        } else if *class == "DecidableEq" {
+            // `Decidable` is a `Bool` at run time.
+            let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> bool {{\n    DecEq::dec_eq({a}, {b})\n}}\n"
+            ));
+        } else if *class == "Ord" {
+            let (a, b) = (as_field(&arg_of("a")), as_field(&arg_of("b")));
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}(a: {param}, b: {param}) -> lean_types::init::data::ord::basic::Ordering {{\n    lean_types::derive::lean_ordering(LeanOrd::ord({a}, {b}))\n}}\n"
+            ));
+        } else if *class == "Hashable" {
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}(x: {param}) -> u64 {{\n    Hashable::hash({arg})\n}}\n"
+            ));
+        } else if let Some((srust, sval)) = path
+            .strip_prefix(lean_abi_gen::derive_attrs::SCALAR_DEFAULT_PATH)
+            .and_then(|r| r.split_once('|'))
+        {
+            // A one-field structure over a scalar's default, and its instance (a one-field class is
+            // its field): scalar constants, `global sym: u16 = path` (spec 016 FR36); a `Bool` is a
+            // `u8` there.
+            let (srust, sval) = if srust == "bool" {
+                ("u8", format!("{sval} as u8"))
+            } else {
+                (srust, sval.to_string())
+            };
+            s.push_str(&format!(
+                "/// `{decl}`: a scalar constant.\npub fn {f}() -> {srust} {{\n    {sval}\n}}\n"
+            ));
+            globals.insert(format!("{decl} = derived::{f}"));
+            let inst = row_inst.clone();
+            if hand_ported.contains(&inst) {
+                skipped.push(format!("{inst} (hand-ported)"));
+            } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
+                let fi = snake_decl(&inst);
+                s.push_str(&format!(
+                    "/// `{inst}`: its default (a one-field class is its field), a scalar constant.\npub fn {fi}() -> {srust} {{\n    {f}()\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+                globals.insert(format!("{inst} = derived::{fi}"));
+            }
+        } else if *class == "Inhabited" && enumeration {
+            // An enumeration's default, and its instance (a one-field class is its field), are
+            // scalar constants: `global sym: u8 = path` (spec 016 FR36).
+            let repr = tdb
+                .impure
+                .get(name)
+                .copied()
+                .and_then(|i| i.scalar())
+                .map_or("u8", |s| s.rust());
+            s.push_str(&format!(
+                "/// `{decl}`: a scalar constant.\npub fn {f}() -> {repr} {{\n    <{ty} as Inhabited>::default_value() as {repr}\n}}\n"
+            ));
+            globals.insert(format!("{decl} = derived::{f}"));
+            let inst = row_inst.clone();
+            if hand_ported.contains(&inst) {
+                skipped.push(format!("{inst} (hand-ported)"));
+            } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
+                let fi = snake_decl(&inst);
+                s.push_str(&format!(
+                    "/// `{inst}`: its default (a one-field class is its field), a scalar constant.\npub fn {fi}() -> {repr} {{\n    {f}()\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+                globals.insert(format!("{inst} = derived::{fi}"));
+            }
+        } else if *class == "Inhabited" {
+            // `<inst>.default`: a constant, the default value; over a type's value parameters
+            // (LCNF's `pu : Purity`, `MatchAltView k`), a function taking them unread.
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}() -> {ty} {{\n    <{ty} as Inhabited>::default_value()\n}}\n"
+            ));
+            let arity = tdb.derived_fns.get(&decl).map_or(0, |d| d.arity);
+            if arity > 0 {
+                extra_params.push((f.clone(), arity));
+            } else {
+                globals.insert(format!("{decl} = derived::{f}"));
+            }
+            let inst = row_inst.clone();
+            if hand_ported.contains(&inst) {
+                skipped.push(format!("{inst} (hand-ported)"));
+            } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
+                let fi = snake_decl(&inst);
+                let (ity, val) = if enumeration {
+                    (
+                        format!("lean_types::Boxed<{ty}>"),
+                        format!(
+                            "<lean_types::Boxed<{ty}> as lean_types::BoxedApi<{ty}>>::new(<{ty} as Inhabited>::default_value())"
+                        ),
+                    )
+                } else {
+                    (ty.clone(), format!("<{ty} as Inhabited>::default_value()"))
+                };
+                let cty = format!("lean_types::init::prelude::Inhabited<{ity}>");
+                s.push_str(&format!(
+                    "/// `{inst}`: its default (a one-field class is its field).\npub fn {fi}() -> {cty} {{\n    <{cty} as lean_types::init::prelude::InhabitedApi<{ity}>>::mk({val})\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+                globals.insert(format!("{inst} = derived::{fi}"));
+            }
+        } else if *class == "Repr" {
+            // `reprPrec x prec`: the precedence is a `Nat`.
+            let (pparam, parg) = if borrow.get(extra + 1).copied().unwrap_or(false) {
+                ("&lean_obj::Nat", "prec")
+            } else {
+                ("lean_obj::Nat", "&prec")
+            };
+            let call = match hand_derived {
+                Some((_, hf)) => format!("lean_types::derive_hand::{hf}::<Rt>"),
+                None => "Repr::repr_prec::<Rt>".to_string(),
+            };
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}(x: {param}, prec: {pparam}) -> lean_types::init::data::format::basic::Format {{\n    {call}({arg}, lean_types::derive::prec_of({parg}))\n}}\n"
+            ));
+        } else if *class == "ToJson" && scalar {
+            // A structure over a scalar: the object with its one field, as the structure's derive.
+            s.push_str(&format!(
+                "/// `{decl}`: its one field\x27s property.\npub fn {f}(x: {param}) -> {json} {{\n    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(lean_obj::LString::new(\"{key}\"), ToJson::to_json::<Rt>(&x))])\n}}\n",
+                key = tfield.trim_end_matches('?')
+            ));
+        } else if *class == "FromJson" && scalar {
+            let (jparam, jarg) = if b0 {
+                (format!("&{json}"), "x")
+            } else {
+                (json.to_string(), "&x")
+            };
+            s.push_str(&format!(
+                "/// `{decl}`: its one field\x27s property.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<{ty}>> {{\n    except(lean_types::derive::field_error(lean_types::derive::get_obj_val_as::<Rt, {ty}>({jarg}, \"{key}\"), \"{name}\", \"{tfield}\").map(<lean_types::Boxed<{ty}> as lean_types::BoxedApi<{ty}>>::new))\n}}\n",
+                key = tfield.trim_end_matches('?')
+            ));
+        } else if *class == "ToJson" {
+            s.push_str(&format!(
+                "/// `{decl}`.\npub fn {f}(x: {param}) -> {json} {{\n    ToJson::to_json::<Rt>({arg})\n}}\n"
+            ));
+        } else {
+            let (jparam, jarg) = if b0 {
+                (format!("&{json}"), "x")
+            } else {
+                (json.to_string(), "&x")
+            };
+            let out = if enumeration {
+                format!("lean_types::Boxed<{ty}>")
+            } else {
+                ty.clone()
+            };
+            if lake {
+                // The same object as `Except String Obj`, the glue's type.
+                s.push_str(&format!(
+                    "/// `{decl}`.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj> {{\n    lean_obj::Value::from_obj(lean_obj::Value::into_obj(except(<{out} as FromJson>::from_json::<Rt>({jarg}))))\n}}\n"
+                ));
+            } else {
+                s.push_str(&format!(
+                    "/// `{decl}`.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, {out}> {{\n    except(<{out} as FromJson>::from_json::<Rt>({jarg}))\n}}\n"
+                ));
+            }
+        }
+        entries
+            .get_mut(c)
+            .expect("a derived crate")
+            .push(format!("{decl} = derived::{f}"));
+        // The instance object, when the instance is a constant: a one-field class is its field,
+        // so compiled code's global is the closure over the instance function (`pap`, no fixed
+        // arguments), built the same way here.
+        if let Some(df) = tdb
+            .derived_fns
+            .get(&decl)
+            .filter(|d| d.inst_const && d.arity > 0)
+        {
+            let inst = row_inst.clone();
+            if hand_ported.contains(&inst) {
+                // The crate builds this instance object itself (a hand-written `global`).
+                skipped.push(format!("{inst} (hand-ported)"));
+                continue;
+            }
+            let class_name = match *class {
+                "ToJson" => "Lean.ToJson",
+                "FromJson" => "Lean.FromJson",
+                k => k,
+            };
+            if let Some(cp) = tdb.view_path(class_name) {
+                let fi = snake_decl(&inst);
+                let ity = if enumeration || scalar {
+                    format!("lean_types::Boxed<{ty}>")
+                } else {
+                    ty.clone()
+                };
+                let cty = format!("lean_types::{cp}<{ity}>");
+                let s = code.get_mut(c).expect("a derived crate");
+                s.push_str(&format!(
+                    "lean_obj::import! {{\n    /// The closure compiled code builds over `{decl}`.\n    pap fn {fi}_closure() -> lean_obj::closure::Closure = \"{}\" / {};\n}}\n/// `{inst}`: the closure over its one method.\npub fn {fi}() -> {cty} {{\n    <{cty} as lean_types::{cp}Api<{ity}>>::mk(lean_obj::Value::into_obj({fi}_closure()))\n}}\n",
+                    df.closure_sym, df.arity
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+                globals.insert(format!("{inst} = derived::{fi}"));
+            }
+        }
+    }
+    // `deriving TypeName`: the instance and its `instImpl` are the type's `Name`.
+    for (decl, ty) in &tdb.type_names {
+        let module = tdb.module_of(decl).unwrap_or_default();
+        let owner = match owners.get(&module) {
+            Some(c) => c.clone(),
+            None if in_share(&module) => "slean-data".to_string(),
+            None => {
+                skipped.push(format!("{decl} (no crate defines {module} yet)"));
+                continue;
+            }
+        };
+        if hand_ported.contains(decl) || other_gen.contains(decl) {
+            skipped.push(format!("{decl} (hand-ported or generated elsewhere)"));
+            continue;
+        }
+        let Some(c) = derived_crates
+            .iter()
+            .map(|s| s.as_str())
+            .find(|c| *c == owner)
+        else {
+            skipped.push(format!("{decl} ({owner})"));
+            continue;
+        };
+        let name_api = "<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>";
+        let mut v = format!("{name_api}::anonymous()");
+        for part in ty.split('.') {
+            v = match part.parse::<u64>() {
+                Ok(n) => format!("{name_api}::num({v}, lean_obj::Nat::from_u64({n}))"),
+                Err(_) => format!("{name_api}::str({v}, lean_obj::LString::new({part:?}))"),
+            };
+        }
+        // `instImpl._@.M.123._hygCtx._hyg.4`: one underscore between words (snake case).
+        let f = snake_decl(decl)
+            .split('_')
+            .enumerate()
+            .filter(|(i, w)| *i == 0 || !w.is_empty())
+            .map(|(_, w)| w)
+            .collect::<Vec<_>>()
+            .join("_");
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{decl}`: `deriving TypeName`\x27s name of `{ty}`.\npub fn {f}() -> lean_types::init::prelude::Name {{\n    {v}\n}}\n"
+        ));
+        entries
+            .get_mut(c)
+            .expect("a derived crate")
+            .push(format!("{decl} = derived::{f}"));
+        globals.insert(format!("{decl} = derived::{f}"));
+    }
+    // spec 002 FR17 with spec 016 FR46: a derived default of a type without parameters whose
+    // kernel value has no Rust translation (its value holds closures: "a function", a monadic
+    // default past its lambdas; or it reduces through a recursor, a platform's path) is left
+    // out above; its crate's derived-left-out.txt names it and its instance object for FR46,
+    // which generates its closed term from its IR, closures over the compiled lambdas
+    // `<default>._lam_N` included, and each lambda whose IR is straight-line is written here
+    // (derive_lams.rs), a derived entry.
+    let mut left_out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    // Module IR, read once each; a closed term a lambda reads may be another module's.
+    let irs: std::cell::RefCell<
+        std::collections::HashMap<String, Option<std::rc::Rc<slean_ir::load::ModuleIr>>>,
+    > = Default::default();
+    let module_ir = |module: &str| -> Option<std::rc::Rc<slean_ir::load::ModuleIr>> {
+        irs.borrow_mut()
+            .entry(module.to_string())
+            .or_insert_with(|| {
+                let rel: PathBuf = module.split('.').collect();
+                slean_ir::load::read_ir_file(&lib.join(rel).with_extension("ir"))
+                    .ok()
+                    .map(std::rc::Rc::new)
+            })
+            .clone()
+    };
+    // A declaration's IR by name: its module is the nearest constant's it is named under.
+    let lookup = |n: &slean_ir::name::Name| -> Option<slean_ir::types::Decl> {
+        let full = n.to_string();
+        // A hygienic name (`instImpl._closed_1._@.Lean.Data.Html.Basic.2686543190._hygCtx…`)
+        // names its module after `_@`, up to the numeric hash.
+        let hygienic = full.split_once("._@.").map(|(_, rest)| {
+            rest.split('.')
+                .take_while(|c| !c.bytes().all(|b| b.is_ascii_digit()))
+                .collect::<Vec<_>>()
+                .join(".")
+        });
+        // A specialization is in the module of the declaration it was made in (spec 016
+        // FR38's `made_in`: `f._at_.g.spec_0` in `g`'s).
+        let mut base = made_in(&full).0;
+        let module = match hygienic.filter(|m| module_ir(m).is_some()) {
+            Some(m) => m,
+            None => loop {
+                if let Some(m) = tdb.module_of(base) {
+                    break m;
+                }
+                base = base.rsplit_once('.')?.0;
+            },
+        };
+        module_ir(&module)?
+            .decls
+            .iter()
+            .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name == n))
+            .cloned()
+    };
+    let is_constant = |n: &slean_ir::name::Name| tdb.record(&n.to_string()).is_some();
+    // A type's constructors' tags and object field counts, from their layouts.
+    let ctor_sizes = |ty: &slean_ir::name::Name| -> Option<Vec<(u32, u32)>> {
+        let ind = tdb.inductive(&ty.to_string())?;
+        ind.ctors
+            .iter()
+            .map(|c| tdb.layouts.get(c).map(|l| (l.cidx, l.num_objs)))
+            .collect()
+    };
+    let mut lams: std::collections::BTreeMap<String, lean_abi_gen::derive_lams::Lams<'_>> =
+        Default::default();
+    let skipped_defaults = tdb.inhabited_skipped.lock().expect("inhabited").clone();
+    for s in &skipped_defaults {
+        let Some((name, reason)) = s.split_once(" (") else {
+            continue;
+        };
+        let reason = reason.strip_suffix(')').unwrap_or(reason);
+        // The derived `Inhabited` instance of a parametric type (`EnvExtension σ`) is a function
+        // of its parameters: the instance and its default are written from their IR too.
+        let parametric = reason == "a parametric type";
+        // A default that mentions its type's indices ("a free bound variable") is a function
+        // too, and one that no constant holds has nothing to generate.
+        if reason == "a free bound variable" || reason.starts_with("no ") {
+            continue;
+        }
+        let (ns, last) = match name.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), name.to_string()),
+        };
+        let default = tdb
+            .derived_decl
+            .get(&(name.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}.default"));
+        let inst = tdb
+            .derived_inst
+            .get(&(name.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}"));
+        let Some(module) = tdb.module_of(&default) else {
+            continue;
+        };
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(c) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            continue;
+        };
+        let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c) else {
+            continue;
+        };
+        let Some(ir) = module_ir(&module) else {
+            continue;
+        };
+        let l = lams.entry(c.to_string()).or_insert_with(|| {
+            lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
+        });
+        let mut prefixes = vec![format!("{default}._lam_")];
+        // A default with parameters (a structure's own, `PackageConfig (p n : Name)`) is a
+        // function too: FR46 generates nullary constants only.
+        let has_params = lookup(&slean_ir::name::Name::from_dotted(&default)).is_some_and(
+            |d| matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if !params.is_empty()),
+        );
+        if parametric || has_params {
+            for decl in [&inst, &default] {
+                if hand_ported.contains(decl) || other_gen.contains(decl) {
+                    continue;
+                }
+                let Some(d) = lookup(&slean_ir::name::Name::from_dotted(decl)) else {
+                    continue;
+                };
+                let f = snake_decl(decl)
+                    .split('_')
+                    .enumerate()
+                    .filter(|(i, w)| *i == 0 || !w.is_empty())
+                    .map(|(_, w)| w)
+                    .collect::<Vec<_>>()
+                    .join("_");
+                match l.lambda_fn(&d, &f, true) {
+                    Ok(src) => {
+                        code.get_mut(c).expect("a derived crate").push_str(&src);
+                        entries
+                            .get_mut(c)
+                            .expect("a derived crate")
+                            .push(format!("{decl} = derived::{f}"));
+                    }
+                    Err(why) => {
+                        if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                            eprintln!("derive parametric instance left compiled: {why}");
+                        }
+                    }
+                }
+            }
+            prefixes.push(format!("{default}._redArg._lam_"));
+        } else {
+            let names = left_out.entry(c.to_string()).or_default();
+            names.push(default.clone());
+            names.push(inst);
+        }
+        for d in &ir.decls {
+            let slean_ir::types::Decl::Fdecl { name: n, .. } = d else {
+                continue;
+            };
+            let lam = n.to_string();
+            let is_lam = prefixes.iter().any(|prefix| {
+                lam.strip_prefix(prefix.as_str())
+                    .is_some_and(|k| !k.is_empty() && k.chars().all(|ch| ch.is_ascii_digit()))
+            });
+            if !is_lam || hand_ported.contains(&lam) {
+                continue;
+            }
+            // `default._lam_0`: one underscore between words (snake case).
+            let f = snake_decl(&lam)
+                .split('_')
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || !w.is_empty())
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+                .join("_");
+            match l.lambda_fn(d, &f, false) {
+                Ok(src) => {
+                    code.get_mut(c).expect("a derived crate").push_str(&src);
+                    entries
+                        .get_mut(c)
+                        .expect("a derived crate")
+                        .push(format!("{lam} = derived::{f}"));
+                }
+                Err(why) => {
+                    if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                        eprintln!("derive lambda left compiled: {why}");
+                    }
+                }
+            }
+        }
+    }
+    // spec 002 FR17: `declare_config_elab`'s derived `EvalExpr` instances (`ensureEvalExpr`).
+    // Each `evalExpr` is config_eval's reader over the configuration's descriptor (slean-elab's
+    // engine, the one the configuration elaborators run), and the instance object the closure
+    // over it; a crate without slean-elab keeps them compiled.
+    let config_types = tdb.config_types();
+    // `ensureEvalTerm`'s `EvalTerm` instances likewise read through the engine's term reader;
+    // their instance objects (the reader and the type's `Expr`) are FR46's closed terms.
+    let readers = tdb
+        .eval_expr_instances()
+        .into_iter()
+        .map(|i| (false, i))
+        .chain(tdb.eval_term_instances().into_iter().map(|i| (true, i)));
+    for (term, (ty, inst, eval)) in readers {
+        let module = tdb.module_of(&inst).unwrap_or_default();
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+            || !config_types.contains(&ty)
+            || hand_ported.contains(&eval)
+            || other_gen.contains(&eval)
+        {
+            continue;
+        }
+        let Some(owner) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            skipped.push(format!("{eval} (no crate defines {module} yet)"));
+            continue;
+        };
+        let Some(c) = derived_crates
+            .iter()
+            .map(|s| s.as_str())
+            .find(|c| *c == owner)
+        else {
+            skipped.push(format!("{eval} ({owner})"));
+            continue;
+        };
+        let elab = if c == "slean-elab" {
+            "crate"
+        } else if std::fs::read_to_string(format!("crates/{c}/Cargo.toml"))
+            .is_ok_and(|t| t.lines().any(|l| l.starts_with("slean-elab ")))
+        {
+            "slean_elab"
+        } else {
+            skipped.push(format!("{eval} ({c} does not depend on slean-elab)"));
+            continue;
+        };
+        let Some(path) = tdb.view_path(&ty) else {
+            skipped.push(format!("{eval} (no view of {ty})"));
+            continue;
+        };
+        // A one-field structure over a `Bool` is a `bool` to the glue, its descriptor its
+        // `<Type>Cfg`'s (safe_views); an enumeration is its scalar.
+        let (rust, ret, conv) = if tdb.trivial.contains_key(&ty)
+            && tdb.trivial_field_rust(&ty) == Some("bool")
+        {
+            (
+                format!("lean_types::{path}Cfg"),
+                "bool".to_string(),
+                ".map(|o| o.unbox() == Some(1))".to_string(),
+            )
+        } else if tdb.is_enumeration(&ty) {
+            (
+                format!("lean_types::{path}"),
+                format!("lean_types::{path}"),
+                format!(
+                    ".map(|o| <lean_types::Boxed<lean_types::{path}> as lean_types::BoxedApi<lean_types::{path}>>::get(&lean_obj::Value::from_obj(o)))"
+                ),
+            )
+        } else {
+            (
+                format!("lean_types::{path}"),
+                format!("lean_types::{path}"),
+                ".map(lean_obj::Value::from_obj)".to_string(),
+            )
+        };
+        let snake = |d: &str| {
+            snake_decl(d)
+                .split('_')
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || !w.is_empty())
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+                .join("_")
+        };
+        let f = snake(&eval);
+        let fi = snake(&inst);
+        let sym = slean_ir::name::Name::from_dotted(&eval).mangle("l_");
+        if term {
+            // The glue gives the `Term` view (generic here) and converts the `α × Expr` object.
+            code.get_mut(c).expect("a derived crate").push_str(&format!(
+                "/// `{eval}`: the derived `EvalTerm {ty}` (`ensureEvalTerm`), config_eval's term reader over\n/// the type's descriptor.\npub fn {f}<S: lean_obj::Value>(\n    m: &mut lean_types::monad::TermM<'_>,\n    stx: S,\n) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {{\n    {elab}::config_eval::engine::derived_eval_term(\n        m,\n        &<{rust} as lean_types::derive_config::LeanConfigTy>::TY,\n        &lean_obj::Value::from_obj(lean_obj::Value::into_obj(stx)),\n    )\n    .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())\n}}\n"
+            ));
+            entries
+                .get_mut(c)
+                .expect("a derived crate")
+                .push(format!("{eval} = derived::{f}"));
+            // The instance object (a one-method class: the closure itself), unless another
+            // generator or a hand port writes it.
+            let arity = lookup(&slean_ir::name::Name::from_dotted(&eval)).and_then(|d| match d {
+                slean_ir::types::Decl::Fdecl { params, .. } => Some(params.len()),
+                _ => None,
+            });
+            if let Some(n) = arity
+                && !other_gen.contains(&inst)
+                && !hand_ported.contains(&inst)
+            {
+                code.get_mut(c).expect("a derived crate").push_str(&format!(
+                    "lean_obj::import! {{\n    /// The closure compiled code builds over `{eval}`.\n    pap fn {fi}_closure() -> lean_obj::closure::Closure = \"{sym}___boxed\" / {n};\n}}\n/// `{inst}`: the closure over its one method.\npub fn {fi}() -> lean_obj::Obj {{\n    lean_obj::Value::into_obj({fi}_closure())\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+            }
+            continue;
+        }
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{eval}`: `declare_config_elab`'s derived `EvalExpr {ty}` (`ensureEvalExpr`), config_eval's\n/// reader over the configuration's descriptor.\npub fn {f}(\n    m: &mut lean_types::monad::MetaM<'_>,\n    e: lean_types::lean::expr::Expr,\n) -> Result<{ret}, lean_types::lean::exception::Exception> {{\n    {elab}::config_eval::engine::derived_eval_expr(\n        m,\n        &<{rust} as lean_types::derive_config::LeanConfigTy>::TY,\n        &e,\n    ){conv}\n}}\n"
+        ));
+        let es = entries.get_mut(c).expect("a derived crate");
+        es.push(format!("{eval} = derived::{f}"));
+        // The instance object, unless FR46 generates it (a closed term over `evalExpr._boxed`).
+        if !other_gen.contains(&inst) && !hand_ported.contains(&inst) {
+            code.get_mut(c).expect("a derived crate").push_str(&format!(
+                "lean_obj::import! {{\n    /// The closure compiled code builds over `{eval}`.\n    pap fn {fi}_closure() -> lean_obj::closure::Closure = \"{sym}___boxed\" / 6;\n}}\n/// `{inst}`: the closure over its one method.\npub fn {fi}() -> lean_obj::Obj {{\n    lean_obj::Value::into_obj({fi}_closure())\n}}\n"
+            ));
+            let es = entries.get_mut(c).expect("a derived crate");
+            es.push(format!("{inst} = derived::{fi}"));
+            globals.insert(format!("{inst} = derived::{fi}"));
+        }
+    }
+    // The declarations with an entry so far (a derived row, a lambda, a parametric instance).
+    let emitted: std::collections::HashSet<String> = entries
+        .values()
+        .flatten()
+        .filter_map(|e| e.split_once(" = ").map(|(d, _)| d.to_string()))
+        .collect();
+    let snake_of = |d: &str| {
+        snake_decl(d)
+            .split('_')
+            .enumerate()
+            .filter(|(i, w)| *i == 0 || !w.is_empty())
+            .map(|(_, w)| w)
+            .collect::<Vec<_>>()
+            .join("_")
+    };
+    // spec 002 FR17: a derived `Inhabited` instance nothing above writes (a mutual block's,
+    // one over a type with value parameters such as LCNF's `Code (pu : Purity)`): its instance
+    // and default from their IR when straight-line, functions of their parameters.
+    let mut ir_decls: Vec<(String, String)> = Vec::new();
+    for (ty, classes) in &tdb.derived {
+        if !classes.iter().any(|(c, _)| *c == "Inhabited") {
+            continue;
+        }
+        let (ns, last) = match ty.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), ty.to_string()),
+        };
+        let inst = tdb
+            .derived_inst
+            .get(&(ty.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}"));
+        let default = tdb
+            .derived_decl
+            .get(&(ty.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{inst}.default"));
+        for d in [inst, default] {
+            ir_decls.push((d, "a derived instance".to_string()));
+        }
+    }
+    // The module of each declaration a pass below finds in a module's IR (the compiler's
+    // `_redArg`, `_lam_N` and `_at_` forms have no environment record to name it).
+    let mut aux_module: std::collections::HashMap<String, String> = Default::default();
+    // The compiler's eliminators (`T.ctorElim`, `T.<c>.elim`): a `case` on the tag applying `k`
+    // to the matched constructor's fields, the same for every inductive type.
+    for module in owners.keys() {
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(ir) = module_ir(module) else {
+            continue;
+        };
+        for d in &ir.decls {
+            let slean_ir::types::Decl::Fdecl { name: n, .. } = d else {
+                continue;
+            };
+            let s = n.to_string_escaped(false);
+            if s.ends_with(".ctorElim") || s.ends_with(".elim") {
+                ir_decls.push((s, "an eliminator".to_string()));
+            } else {
+                // A compiler-made function an entry below may call (written then, no
+                // environment record to name its module).
+                aux_module.insert(s.clone(), module.clone());
+            }
+        }
+    }
+    // Every other derived instance: a parametric one (taking its parameters' instances), an
+    // enumeration's `DecidableEq` and the `T.ofNat` its handler writes, and their `_redArg`
+    // and lambda forms, from their IR. A derived instance is the one whose method the handler
+    // wrote as `<instance>.<method>` (a hand-written `instance … where` has no such
+    // declaration).
+    const METHODS: &[&str] = &[
+        "beq",
+        "hash",
+        "repr",
+        "decEq",
+        "ord",
+        "toJson",
+        "fromJson",
+        "toExpr",
+        "toTypeExpr",
+        "default",
+        // `declare_config_elab`'s `EvalExpr`/`EvalTerm` instances, in a crate without the
+        // config engine (spec 002 FR17's derived `evalExpr`, `evalTerm`).
+        "evalExpr",
+        "evalTerm",
+    ];
+    for module in owners.keys() {
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(ir) = module_ir(module) else {
+            continue;
+        };
+        let names: std::collections::BTreeSet<String> = ir
+            .decls
+            .iter()
+            .filter_map(|d| match d {
+                // ports.txt's form: a private name's `0` unescaped.
+                slean_ir::types::Decl::Fdecl { name, .. } => Some(name.to_string_escaped(false)),
+                _ => None,
+            })
+            .collect();
+        let mut roots: std::collections::BTreeSet<String> = Default::default();
+        // Roots written as their instance object alone: the handler's `_aux_1` is a monadic
+        // definition (typed `eio` glue), and the object reaches its lambda through the callee
+        // closure below.
+        let mut object_roots: std::collections::BTreeSet<String> = Default::default();
+        for s in &names {
+            if let Some((root, m)) = s.rsplit_once('.') {
+                let last = root.rsplit('.').next().unwrap_or(root);
+                if METHODS.contains(&m) && last.starts_with("inst") {
+                    roots.insert(root.to_string());
+                }
+            }
+            // `deriving instance Inhabited for D` over a definition (a function type such as
+            // `CodeActionProvider`): the handler's default `inst…._aux_1` beside the instance
+            // object, with no `default` method.
+            if let Some(inst) = s.strip_suffix("._aux_1") {
+                let last = inst.rsplit('.').next().unwrap_or(inst);
+                if last.starts_with("instInhabited") && names.contains(inst) {
+                    roots.insert(inst.to_string());
+                    object_roots.insert(inst.to_string());
+                }
+            }
+            // `declare_config_elab elabXConfig X`'s elaborator beside its `def_eval_config_item`
+            // evaluator `elabXConfig.evalConfigItem`: generated code, in a crate without the
+            // config engine.
+            if let Some(elab) = s.strip_suffix(".evalConfigItem") {
+                if names.contains(elab) {
+                    roots.insert(elab.to_string());
+                }
+            }
+            // `T.ofNat` beside `instDecidableEqT`: an enumeration's derived `DecidableEq`.
+            if let Some(ty) = s.strip_suffix(".ofNat") {
+                let (ns, last) = match ty.rsplit_once('.') {
+                    Some((ns, last)) => (format!("{ns}."), last.to_string()),
+                    None => (String::new(), ty.to_string()),
+                };
+                let inst = format!("{ns}instDecidableEq{last}");
+                if names.contains(&inst) {
+                    roots.insert(inst);
+                    ir_decls.push((s.clone(), "a derived enumeration's ofNat".to_string()));
+                    aux_module.insert(s.clone(), module.clone());
+                }
+            }
+        }
+        for s in &names {
+            let under = roots.iter().any(|r| {
+                s == r
+                    || (!object_roots.contains(r)
+                        && s.strip_prefix(r.as_str())
+                            .is_some_and(|rest| rest.starts_with('.')))
+            });
+            // `_boxed` forms are the exports' own.
+            if under && !s.ends_with("._boxed") {
+                // The instance object itself is a constant (an alias static to compiled code).
+                let why = if roots.contains(s) {
+                    "a derived instance object"
+                } else {
+                    "a derived instance"
+                };
+                ir_decls.push((s.clone(), why.to_string()));
+                aux_module.insert(s.clone(), module.clone());
+            }
+        }
+    }
+    // Each crate's derived function names so far.
+    let mut fn_names: std::collections::HashMap<String, std::collections::HashSet<String>> =
+        Default::default();
+    for (c, es) in &entries {
+        let names = fn_names.entry(c.to_string()).or_default();
+        for e in es {
+            if let Some((_, p)) = e.split_once(" = derived::") {
+                names.insert(p.split_whitespace().next().unwrap_or(p).to_string());
+            }
+        }
+    }
+    let debug = std::env::var_os("SLEAN_DERIVE_DEBUG").is_some();
+    // A declaration two passes above found (a derived `Inhabited` instance is both) is written
+    // once.
+    let mut seen: std::collections::HashSet<String> = Default::default();
+    let mut own_red_arg: Vec<(String, String, String)> = Vec::new();
+    // Each written function's crate, Rust name and the compiler-made functions it calls.
+    let mut callees: std::collections::HashMap<String, (String, String, Vec<String>)> =
+        Default::default();
+    for (decl, why) in ir_decls {
+        if !seen.insert(decl.clone()) {
+            continue;
+        }
+        let aux = aux_module.get(&decl).cloned();
+        if emitted.contains(&decl)
+            || hand_ported.contains(&decl)
+            || other_gen.contains(&decl)
+            || (tdb.record(&decl).is_none() && aux.is_none())
+        {
+            if debug && !emitted.contains(&decl) && !hand_ported.contains(&decl) {
+                eprintln!(
+                    "derive from IR skipped: {decl}: {}",
+                    if other_gen.contains(&decl) {
+                        "generated elsewhere"
+                    } else {
+                        "no environment record"
+                    }
+                );
+            }
+            continue;
+        }
+        let Some(module) = aux.clone().or_else(|| tdb.module_of(&decl)) else {
+            continue;
+        };
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(c) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            continue;
+        };
+        let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c) else {
+            continue;
+        };
+        // Functions only: a nullary default is a constant, FR46's (derived-left-out.txt).
+        let in_module = || {
+            module_ir(&module).and_then(|ir| {
+                ir.decls
+                    .iter()
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name.to_string_escaped(false) == decl))
+                    .cloned()
+            })
+        };
+        let Some(d) = lookup(&slean_ir::name::Name::parse_escaped(&decl)).or_else(in_module) else {
+            continue;
+        };
+        let nullary =
+            matches!(&d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty());
+        // A derived instance object (a closure over its method, or a structure of them): a
+        // global built once from its IR (spec 002 FR17's alias statics).
+        if nullary && why == "a derived instance object" {
+            let names = fn_names.entry(c.to_string()).or_default();
+            let mut f = snake_of(&decl);
+            let base = f.clone();
+            let mut k = 1;
+            while names.contains(&f) {
+                f = format!("{base}_{k}");
+                k += 1;
+            }
+            let l = lams.entry(c.to_string()).or_insert_with(|| {
+                lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant)
+                    .with_ctor_sizes(&ctor_sizes)
+            });
+            match l.constant_fn(&slean_ir::name::Name::parse_escaped(&decl), &f) {
+                Ok(src) => {
+                    callees.insert(
+                        decl.clone(),
+                        (
+                            c.to_string(),
+                            f.clone(),
+                            l.called_now
+                                .iter()
+                                .map(|n| n.to_string_escaped(false))
+                                .collect(),
+                        ),
+                    );
+                    code.get_mut(c).expect("a derived crate").push_str(&src);
+                    entries
+                        .get_mut(c)
+                        .expect("a derived crate")
+                        .push(format!("{decl} = derived::{f}"));
+                    globals.insert(format!("{decl} = derived::{f}"));
+                    names.insert(f);
+                }
+                Err(why) => {
+                    if debug {
+                        eprintln!("derive from IR left compiled: {why}");
+                    }
+                }
+            }
+            continue;
+        }
+        if nullary {
+            continue;
+        }
+        // `T.ctorElim` and the constructor `ctor`'s `T.ctor.elim` are both `t_ctor_elim`:
+        // numbered apart.
+        let names = fn_names.entry(c.to_string()).or_default();
+        let mut f = snake_of(&decl);
+        let base = f.clone();
+        let mut k = 1;
+        while names.contains(&f) {
+            f = format!("{base}_{k}");
+            k += 1;
+        }
+        let l = lams.entry(c.to_string()).or_insert_with(|| {
+            lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
+        });
+        // A declaration with a type and a world parameter (a monadic one): its typed glue would
+        // want a monad handle, so its entry takes the IR signature's glue (`(ir)`), returning the
+        // `EST.Out` object as the C symbol does.
+        let ir_glue = matches!(&d, slean_ir::types::Decl::Fdecl { name, params, .. }
+            if is_constant(name) && params.iter().any(|p| p.ty == slean_ir::types::IrType::Void));
+        l.bool_ret = !ir_glue && tdb.returns_bool(&decl);
+        let r = l.lambda_fn(&d, &f, true);
+        l.bool_ret = false;
+        match r {
+            Ok(src) => {
+                // A body calling its own `_redArg` through its symbol: when that `_redArg` gets
+                // no entry of its own, the glue's `red_arg` export of this entry answers the
+                // symbol with this very function, a loop; checked once every entry is known.
+                let red = slean_ir::name::Name::parse_escaped(&format!("{decl}._redArg"));
+                let words: Vec<String> = red
+                    .mangle("l_")
+                    .to_ascii_lowercase()
+                    .split('_')
+                    .filter(|w| !w.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                if src.contains(&format!("call_{}(", words.join("_"))) {
+                    own_red_arg.push((c.to_string(), decl.clone(), f.clone()));
+                }
+                callees.insert(
+                    decl.clone(),
+                    (
+                        c.to_string(),
+                        f.clone(),
+                        l.called_now
+                            .iter()
+                            .map(|n| n.to_string_escaped(false))
+                            .collect(),
+                    ),
+                );
+                code.get_mut(c).expect("a derived crate").push_str(&src);
+                entries.get_mut(c).expect("a derived crate").push(format!(
+                    "{decl} = derived::{f}{}",
+                    if ir_glue { " (ir)" } else { "" }
+                ));
+                names.insert(f);
+            }
+            Err(why) => {
+                if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                    eprintln!("derive from IR left compiled: {why}");
+                }
+            }
+        }
+    }
+    for (c, decl, f) in own_red_arg {
+        let red_decl = format!("{decl}._redArg");
+        let red = format!("{red_decl} = ");
+        if entries[c.as_str()].iter().any(|e| e.starts_with(&red)) {
+            continue;
+        }
+        // The `_redArg` written now from its IR, or else the entry stays compiled too.
+        let found = aux_module
+            .get(&red_decl)
+            .and_then(|m| module_ir(m))
+            .and_then(|ir| {
+                ir.decls
+                    .iter()
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, params, .. } if !params.is_empty() && name.to_string_escaped(false) == red_decl))
+                    .cloned()
+            });
+        let names = fn_names.entry(c.clone()).or_default();
+        let mut g = snake_of(&red_decl);
+        let base = g.clone();
+        let mut k = 1;
+        while names.contains(&g) {
+            g = format!("{base}_{k}");
+            k += 1;
+        }
+        let l = lams.entry(c.clone()).or_insert_with(|| {
+            lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
+        });
+        match found.map(|d| l.lambda_fn(&d, &g, true)) {
+            Some(Ok(src)) => {
+                callees.insert(
+                    red_decl.clone(),
+                    (
+                        c.clone(),
+                        g.clone(),
+                        l.called_now
+                            .iter()
+                            .map(|n| n.to_string_escaped(false))
+                            .collect(),
+                    ),
+                );
+                code.get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .push_str(&src);
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .push(format!("{red_decl} = derived::{g}"));
+                names.insert(g);
+            }
+            _ => {
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .retain(|e| *e != format!("{decl} = derived::{f}"));
+                if debug {
+                    eprintln!(
+                        "derive from IR left compiled: {decl}: its own _redArg stays compiled"
+                    );
+                }
+            }
+        }
+    }
+    // The compiler-made functions the written ones call (a specialization like
+    // `Array.isEqvAux._at_….spec_5._redArg`, a lambda, a `_redArg`) need a provider in the
+    // all-Rust link too: each one in an owner module is written from its IR in turn, until
+    // nothing new is called; an entry whose callee still has none stays compiled.
+    let provided = |s: &str, entries: &std::collections::BTreeMap<&str, Vec<String>>| {
+        // A boxed form is its declaration's port's glue.
+        let s = s.strip_suffix("._boxed").unwrap_or(s);
+        let key = format!("{s} = ");
+        emitted.contains(s)
+            || hand_ported.contains(s)
+            || other_gen.contains(s)
+            || entries.values().flatten().any(|e| e.starts_with(&key))
+            // A port's glue exports its `_redArg` form too.
+            || s.strip_suffix("._redArg").is_some_and(|b| {
+                let key = format!("{b} = ");
+                hand_ported.contains(b) || entries.values().flatten().any(|e| e.starts_with(&key))
+            })
+            // Init's and Std's compiled code stays.
+            || !aux_module.contains_key(s)
+    };
+    for _round in 0..8 {
+        let mut todo: std::collections::BTreeSet<String> = Default::default();
+        for (_, _, cs) in callees.values() {
+            for s in cs {
+                // A boxed form comes with its declaration's entry.
+                let s = s.strip_suffix("._boxed").unwrap_or(s).to_string();
+                if !seen.contains(&s) && !provided(&s, &entries) {
+                    todo.insert(s);
+                }
+            }
+        }
+        if todo.is_empty() {
+            break;
+        }
+        for s in todo {
+            seen.insert(s.clone());
+            let Some(module) = aux_module.get(&s).cloned() else {
+                continue;
+            };
+            let Some(c) = owners
+                .get(&module)
+                .cloned()
+                .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+            else {
+                continue;
+            };
+            let Some(c) = derived_crates.iter().find(|d| **d == c).cloned() else {
+                continue;
+            };
+            let found = module_ir(&module).and_then(|ir| {
+                ir.decls
+                    .iter()
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, params, .. } if !params.is_empty() && name.to_string_escaped(false) == s))
+                    .cloned()
+            });
+            let Some(d) = found else {
+                continue;
+            };
+            let names = fn_names.entry(c.clone()).or_default();
+            let mut g = snake_of(&s);
+            let base = g.clone();
+            let mut k = 1;
+            while names.contains(&g) {
+                g = format!("{base}_{k}");
+                k += 1;
+            }
+            let l = lams.entry(c.clone()).or_insert_with(|| {
+                lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant)
+                    .with_ctor_sizes(&ctor_sizes)
+            });
+            match l.lambda_fn(&d, &g, true) {
+                Ok(src) => {
+                    callees.insert(
+                        s.clone(),
+                        (
+                            c.clone(),
+                            g.clone(),
+                            l.called_now
+                                .iter()
+                                .map(|n| n.to_string_escaped(false))
+                                .collect(),
+                        ),
+                    );
+                    code.get_mut(c.as_str())
+                        .expect("a derived crate")
+                        .push_str(&src);
+                    entries
+                        .get_mut(c.as_str())
+                        .expect("a derived crate")
+                        .push(format!("{s} = derived::{g}"));
+                    names.insert(g);
+                }
+                Err(why) => {
+                    if debug {
+                        eprintln!("derive from IR left compiled: a callee: {why}");
+                    }
+                }
+            }
+        }
+    }
+    // The guard: drop entries calling a function nothing provides, until none does.
+    loop {
+        let mut dropped = false;
+        let keys: Vec<String> = callees.keys().cloned().collect();
+        for decl in keys {
+            let (c, f, cs) = callees[&decl].clone();
+            let base = format!("{decl} = derived::{f}");
+            let ir = format!("{base} (ir)");
+            let Some(line) = entries[c.as_str()]
+                .iter()
+                .find(|e| **e == base || **e == ir)
+                .cloned()
+            else {
+                continue;
+            };
+            if let Some(s) = cs.iter().find(|s| !provided(s, &entries)) {
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .retain(|e| *e != line);
+                globals.remove(&line);
+                // Its code goes too: a function nothing exports still names its callees' symbols.
+                if let Some(text) = code.get_mut(c.as_str()) {
+                    remove_fn(text, &f);
+                }
+                dropped = true;
+                if debug {
+                    eprintln!(
+                        "derive from IR left compiled: {decl}: calls {s}, which nothing provides"
+                    );
+                }
+            }
+        }
+        if !dropped {
+            break;
+        }
+    }
+    // `deriving RpcEncodable` (spec 002 FR17, lean_abi_gen::derive_rpc): the instance's `enc`
+    // (`α → StateM RpcObjectStore Json`) and `dec` (`Json → ExceptT String (ReaderT RpcObjectStore
+    // Id) α`) over lean-derive's impl and slean-server's RPC runtime; the instance object is FR46's.
+    for (name, path, class, _) in &rows {
+        if *class != "RpcEncodable" {
+            continue;
+        }
+        let Some(fns) = tdb.rpc_fns.get(name) else {
+            continue;
+        };
+        let module = tdb.module_of(&fns.enc).unwrap_or_default();
+        if hand_ported.contains(&fns.enc) || hand_ported.contains(&fns.dec) {
+            skipped.push(format!("{} (hand-ported)", fns.enc));
+            continue;
+        }
+        let Some(c) = owners
+            .get(&module)
+            .and_then(|o| derived_crates.iter().map(|s| s.as_str()).find(|c| c == o))
+        else {
+            skipped.push(format!("{} (no crate defines {module} yet)", fns.enc));
+            continue;
+        };
+        let rt = if c == "slean-server" {
+            "crate::derive_rpc_rt::Rt"
+        } else {
+            "slean_server::derive_rpc_rt::Rt"
+        };
+        let ty = format!("lean_types::{path}");
+        let store = "lean_types::lean::server::rpc::basic::RpcObjectStore";
+        // The glue passes each parameter typed, borrowed per its IR flag.
+        let param = |b: &[bool], i: usize, t: &str| {
+            if b.get(i).copied().unwrap_or(false) {
+                format!("&{t}")
+            } else {
+                t.to_string()
+            }
+        };
+        let json = "lean_types::lean::data::json::basic::Json";
+        let borrowed = |b: &[bool], i: usize| b.get(i).copied().unwrap_or(false);
+        // A macro-scoped name's empty words dropped (snake case).
+        let clean = |s: String| {
+            s.split('_')
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || !w.is_empty())
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+                .join("_")
+        };
+        let fe = clean(snake_decl(&fns.enc));
+        let (pa, ps) = (
+            param(&fns.enc_borrow, 0, &ty),
+            param(&fns.enc_borrow, 1, store),
+        );
+        let a_ref = if borrowed(&fns.enc_borrow, 0) {
+            "a"
+        } else {
+            "&a"
+        };
+        let st_own = if borrowed(&fns.enc_borrow, 1) {
+            "st.clone()"
+        } else {
+            "st"
+        };
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{enc}`: the derived `RpcEncodable {name}`'s `enc`.\npub fn {fe}(a: {pa}, st: {ps}) -> lean_obj::Obj {{\n    let mut st: {store} = {st_own};\n    let j = <{ty} as lean_types::derive_rpc::RpcEncodable>::rpc_encode::<{rt}>({a_ref}, &mut st);\n    lean_obj::Obj::new_ctor(0, [lean_obj::Value::into_obj(j), lean_obj::Value::into_obj(st)], 0).finish()\n}}\n",
+            enc = fns.enc
+        ));
+        let fd = clean(snake_decl(&fns.dec));
+        let (pj, ps) = (
+            param(&fns.dec_borrow, 0, json),
+            param(&fns.dec_borrow, 1, store),
+        );
+        let j_ref = if borrowed(&fns.dec_borrow, 0) {
+            "j"
+        } else {
+            "&j"
+        };
+        let st_ref = if borrowed(&fns.dec_borrow, 1) {
+            "st"
+        } else {
+            "&st"
+        };
+        code.get_mut(c).expect("a derived crate").push_str(&format!(
+            "/// `{dec}`: the derived `RpcEncodable {name}`'s `dec`.\npub fn {fd}(j: {pj}, st: {ps}) -> lean_obj::Obj {{\n    let r = <{ty} as lean_types::derive_rpc::RpcEncodable>::rpc_decode::<{rt}>({j_ref}, {st_ref});\n    lean_obj::Value::into_obj(except(r))\n}}\n",
+            dec = fns.dec
+        ));
+        let es = entries.get_mut(c).expect("a derived crate");
+        es.push(format!("{} = derived::{fe}", fns.enc));
+        es.push(format!("{} = derived::{fd}", fns.dec));
+    }
+    for (c, l) in &lams {
+        if let Some(text) = code.get_mut(c.as_str()) {
+            let block = l.statics_block_for(text);
+            text.push_str(&block);
+        }
+    }
+    for c in &derived_crates {
+        let path = PathBuf::from(format!("crates/{c}/derived-left-out.txt"));
+        match left_out.get_mut(c) {
+            Some(names) => {
+                names.sort();
+                names.dedup();
+                let text = format!(
+                    "# Generated by `cargo xtask abi-gen --safe`; do not edit. Derived `Inhabited` defaults whose\n# kernel values have no Rust translation (closures, recursors, platform paths), and their\n# instance objects (spec 002 FR17): spec 016 FR46 generates them from their IR, closures over\n# the lambdas lean-derive writes.\n{}\n",
+                    names.join("\n")
+                );
+                std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            None => {
+                if path.exists() {
+                    std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                }
+            }
+        }
+    }
+    for text in code.values_mut() {
+        for (f, extra) in &extra_params {
+            let gens: Vec<String> = (0..*extra).map(|i| format!("P{i}")).collect();
+            let params: String = (0..*extra).map(|i| format!("_p{i}: P{i}, ")).collect();
+            *text = text.replacen(
+                &format!("pub fn {f}("),
+                &format!("pub fn {f}<{}>({params}", gens.join(", ")),
+                1,
+            );
+        }
+    }
+    // spec 016 FR22: a module whose computed constants all have Rust (a derived entry, a hand
+    // port, a generated constant) interprets nothing at init, so its derived globals are not held
+    // for init!'s sake (Grind.Arith.Types: `instInhabitedState` and its `default` are all of it).
+    let is_provided = |s: &str| {
+        let key = format!("{s} = ");
+        emitted.contains(s)
+            || hand_ported.contains(s)
+            || other_gen.contains(s)
+            || entries.values().flatten().any(|e| e.starts_with(&key))
+    };
+    let mut no_init_interp: std::collections::HashSet<String> = Default::default();
+    for e in &globals {
+        let decl = e.split(" = ").next().unwrap_or_default();
+        let Some(module) = aux_module
+            .get(decl)
+            .cloned()
+            .or_else(|| tdb.module_of(decl))
+        else {
+            continue;
+        };
+        let Some(ir) = module_ir(&module) else {
+            continue;
+        };
+        let constants: Vec<String> = ir
+            .decls
+            .iter()
+            .filter_map(|d| match d {
+                slean_ir::types::Decl::Fdecl { name, params, .. } if params.is_empty() => {
+                    Some(name.to_string_escaped(false))
+                }
+                _ => None,
+            })
+            .collect();
+        if !interprets_at_init(&constants, &is_provided) {
+            no_init_interp.insert(e.clone());
+        }
+    }
+    for c in derived_crates.iter().map(|s| s.as_str()) {
+        let out = PathBuf::from(format!("crates/{c}/src/gen/derived.rs"));
+        std::fs::write(&out, &code[c]).map_err(|e| format!("{}: {e}", out.display()))?;
+        let ports = PathBuf::from(format!("crates/{c}/ports.txt"));
+        let text = ports_text.get(c).cloned().unwrap_or_default();
+        // The section is replaced in place; what follows it (another generator's section) stays.
+        // An existing section keeps the text around it byte for byte (a merge of the hand part
+        // must not read as drift); a new one goes after a blank line.
+        let (head, old, tail) = match text.split_once(BEGIN) {
+            Some((h, rest)) => {
+                let (old, tail) = rest.split_once(END).unwrap_or((rest, ""));
+                (
+                    h.to_string(),
+                    old.to_string(),
+                    tail.trim_start_matches('\n').to_string(),
+                )
+            }
+            None => (
+                format!("{}\n\n", text.trim_end()),
+                String::new(),
+                String::new(),
+            ),
+        };
+        let active: std::collections::HashSet<&str> = old
+            .lines()
+            .filter(|l| !l.starts_with('#') && !l.trim().is_empty())
+            .collect();
+        // An entry switched off for a reason of its own (`# pending (perf: …): <entry>`, the 2%
+        // rule) keeps that line; only the generator's own pending reasons are rewritten.
+        let kept: std::collections::HashMap<&str, &str> = old
+            .lines()
+            .filter(|l| !l.starts_with(PENDING) && !l.starts_with(PENDING_GLOBAL))
+            .filter_map(|l| {
+                let rest = l.strip_prefix("# pending (")?;
+                let (_, entry) = rest.split_once("): ")?;
+                Some((entry, l))
+            })
+            .collect();
+        let mut section = format!("{head}{BEGIN}\n");
+        for e in &entries[c] {
+            if active.contains(e.as_str()) {
+                section.push_str(&format!("{e}\n"));
+            } else if let Some(l) = kept.get(e.as_str()) {
+                section.push_str(&format!("{l}\n"));
+            } else {
+                let p = if globals.contains(e.as_str()) && !no_init_interp.contains(e.as_str()) {
+                    PENDING_GLOBAL
+                } else {
+                    PENDING
+                };
+                section.push_str(&format!("{p}{e}\n"));
+            }
+        }
+        section.push_str(&format!("{END}\n"));
+        if !tail.is_empty() {
+            section.push('\n');
+            section.push_str(&tail);
+        }
+        std::fs::write(&ports, section).map_err(|e| format!("{}: {e}", ports.display()))?;
+        eprintln!(
+            "abi-gen --safe: {} derived instance functions exported from {c}",
+            entries[c].len()
+        );
+    }
+    if !skipped.is_empty() {
+        eprintln!(
+            "abi-gen --safe: {} derived instance functions left out (Init and Std modules, hand-ported, or in a crate without a derived module): {}",
+            skipped.len(),
+            skipped.join(", ")
+        );
+    }
+    Ok(())
+}
+
+/// Hash/Eq from derived instances (spec 026 FR8): for every non-generic emitted type `N` whose
+/// module compiles `<ns>.instHashable<L>.hash` and `<ns>.instBEq<L>.beq` (what `deriving
+/// Hashable, BEq` names them), a `HashEq` impl in the type's module calling them through
+/// lean-glue. Returns the glue lines.
+fn derived_hash_eq(
+    tdb: &TypeDb,
+    lib: &std::path::Path,
+    markers: &std::collections::BTreeMap<String, String>,
+    code: &mut std::collections::BTreeMap<String, String>,
+) -> Result<String, String> {
+    use slean_ir::types::{Decl, IrType};
+    let search = vec![lib.to_path_buf()];
+    // Hand-written in lean-types' hash_eq.rs (their instances are externs or computed fields).
+    let hand = [
+        "Lean.Name",
+        "Lean.Level",
+        "Lean.Expr",
+        "Lean.Meta.Sym.ExprPtr",
+    ];
+    let mut glue = String::new();
+    let mut decls_of: std::collections::BTreeMap<String, rustc_hash::FxHashMap<String, Decl>> =
+        Default::default();
+    let mut names: Vec<String> = tdb.emitted.iter().flatten().cloned().collect();
+    names.sort();
+    for n in names {
+        if hand.contains(&n.as_str()) || n.contains("_@") || n.starts_with("_private") {
+            continue;
+        }
+        let Some(ind) = tdb.inductive(&n) else {
+            continue;
+        };
+        // Lake's compiled instances are not in every binary that links lean-glue.
+        if ind.module.starts_with("Lake") {
+            continue;
+        }
+        let Some(path) = tdb.view_path(&n) else {
+            continue;
+        };
+        let rust = path.rsplit("::").next().unwrap_or_default().to_string();
+        let non_generic = markers
+            .get(&ind.module)
+            .is_some_and(|m| m.lines().any(|l| l.trim() == format!("pub struct {rust};")));
+        if !non_generic {
+            continue;
+        }
+        let (ns, last) = match n.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), n.clone()),
+        };
+        if !decls_of.contains_key(&ind.module) {
+            let ir = lean_abi_gen::calls::module_ir(&search, &ind.module)?;
+            decls_of.insert(
+                ind.module.clone(),
+                ir.decls
+                    .into_iter()
+                    .map(|d| (d.name().to_string(), d))
+                    .collect(),
+            );
+        }
+        let decls = &decls_of[&ind.module];
+        // The instance's function: `<inst>.hash` / `<inst>.beq` when derived, or its single
+        // `<inst>._private_N` when the instance's body is a private definition.
+        let find = |inst: String, field: &str, arity: usize, ret: IrType| -> Option<String> {
+            let prefix = format!("{inst}.");
+            let found: Vec<&String> = decls
+                .iter()
+                .filter(|(name, d)| {
+                    name.strip_prefix(prefix.as_str()).is_some_and(|rest| {
+                        rest == field
+                            || rest.strip_prefix("_private_").is_some_and(|k| !k.is_empty() && k.bytes().all(|c| c.is_ascii_digit()))
+                    }) && matches!(d, Decl::Fdecl { params, ty, .. } if params.len() == arity && *ty == ret)
+                })
+                .map(|(name, _)| name)
+                .collect();
+            if found.len() == 1 {
+                return Some(found[0].clone());
+            }
+            // `instance : Hashable T := ⟨T.hash⟩`: the instance's closed term is a partial
+            // application of the function (its `_boxed` form) to no arguments.
+            let closed = decls
+                .get(&format!("{inst}._closed_0"))
+                .or_else(|| decls.get(&inst))?;
+            let Decl::Fdecl { body, .. } = closed else {
+                return None;
+            };
+            let [slean_ir::types::Instr::Vdecl(_, _, slean_ir::types::Expr::Pap(f, args))] =
+                body.instrs.as_slice()
+            else {
+                return None;
+            };
+            let f = f.to_string();
+            let f = f.strip_suffix("._boxed").unwrap_or(&f).to_string();
+            (args.is_empty()
+                && matches!(decls.get(&f), Some(Decl::Fdecl { params, ty, .. }) if params.len() == arity && *ty == ret))
+                .then_some(f)
+        };
+        let (Some(hash_fn), Some(beq_fn)) = (
+            find(format!("{ns}instHashable{last}"), "hash", 1, IrType::UInt64),
+            find(format!("{ns}instBEq{last}"), "beq", 2, IrType::UInt8),
+        ) else {
+            continue;
+        };
+        let (
+            Some(Decl::Fdecl {
+                params: hp, ty: ht, ..
+            }),
+            Some(Decl::Fdecl {
+                params: bp, ty: bt, ..
+            }),
+        ) = (decls.get(&hash_fn), decls.get(&beq_fn))
+        else {
+            continue;
+        };
+        if hp.len() != 1 || *ht != IrType::UInt64 || bp.len() != 2 || *bt != IrType::UInt8 {
+            continue;
+        }
+        let arg = |borrow: bool, x: &str| {
+            if borrow {
+                format!("{x}: &lean_obj::Obj")
+            } else {
+                format!("{x}: lean_obj::Obj")
+            }
+        };
+        let pass = |borrow: bool, x: &str| {
+            if borrow {
+                x.to_string()
+            } else {
+                format!("{x}.clone()")
+            }
+        };
+        let hsym = slean_ir::name::Name::from_dotted(&hash_fn).mangle("l_");
+        let bsym = slean_ir::name::Name::from_dotted(&beq_fn).mangle("l_");
+        glue.push_str(&format!(
+            "    /// `{hash_fn}`\n    pub fn {hsym}({}) -> u64 = \"{hsym}\";\n    /// `{beq_fn}`\n    pub fn {bsym}({}, {}) -> bool = \"{bsym}\";\n",
+            arg(hp[0].borrow, "x"),
+            arg(bp[0].borrow, "a"),
+            arg(bp[1].borrow, "b")
+        ));
+        code.entry(ind.module.clone()).or_default().push_str(&format!(
+            "/// `Hash`/`Eq` of [`{rust}`] from Lean's instances (spec 026 FR8).\nimpl lean_obj::HashEq for kinds::{rust} {{\n    fn lean_hash(o: &lean_obj::Obj) -> u64 {{\n        lean_glue::instances::{hsym}({})\n    }}\n    fn lean_beq(a: &lean_obj::Obj, b: &lean_obj::Obj) -> bool {{\n        lean_glue::instances::{bsym}({}, {})\n    }}\n}}\n\n",
+            pass(hp[0].borrow, "o"),
+            pass(bp[0].borrow, "a"),
+            pass(bp[1].borrow, "b")
+        ));
+    }
+    Ok(glue)
+}
+
+/// spec 016 FR52: the C symbols of the declarations a crate's ports.txt records unreferenced
+/// (`# unreferenced (…): NAME`, spec 040 FR33).
+fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
+    ports
+        .lines()
+        .map(str::trim)
+        .filter_map(|l| {
+            let (_, name) = l.strip_prefix("# unreferenced (")?.split_once("): ")?;
+            Some(crate::refscan::c_symbol(name.trim()))
+        })
+        .collect()
+}
+
+/// spec 016 FR46: the declarations a crate's `derived-left-out.txt` lists (one Lean name per
+/// line, `#` comments): derived defaults lean-derive leaves to the constants generator.
+fn derived_left_out(text: &str) -> Vec<slean_ir::name::Name> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(slean_ir::name::Name::parse_escaped)
+        .collect()
+}
+
+/// spec 016 FR52: whether forward `sym` is a declaration recorded unreferenced, or its boxed or
+/// `_redArg` form: nothing calls the original, and the IR interpreter compiles a declaration with
+/// no native symbol from its IR.
+fn dead_forward(sym: &str, dead: &std::collections::HashSet<String>) -> bool {
+    let s = sym.strip_suffix("___boxed").unwrap_or(sym);
+    let s = s.strip_suffix("___redArg").unwrap_or(s);
+    dead.contains(s)
+}
+/// Removes the top-level function `f` (its doc comment included) from generated code.
+fn remove_fn(text: &mut String, f: &str) {
+    let Some(at) = [format!("\npub fn {f}("), format!("\npub fn {f}<")]
+        .iter()
+        .filter_map(|p| text.find(p.as_str()))
+        .min()
+    else {
+        return;
+    };
+    let mut start = at + 1;
+    while let Some(prev) = text[..start - 1].rfind('\n').map(|i| i + 1) {
+        if text[prev..start].starts_with("///") {
+            start = prev;
+        } else {
+            break;
+        }
+        if prev == 0 {
+            break;
+        }
+    }
+    let end = text[at..].find("\n}\n").map_or(text.len(), |i| at + i + 3);
+    text.replace_range(start..end, "");
+}
+
+/// spec 016 FR22: whether a module's init! interprets: a computed constant (a nullary
+/// declaration) without Rust. A `global` port makes init! compute the module's other constants,
+/// so derived globals wait (`# pending (init! would interpret)`) only where this holds.
+fn interprets_at_init(constants: &[String], provided: &dyn Fn(&str) -> bool) -> bool {
+    constants
+        .iter()
+        .filter(|s| !s.ends_with("._boxed"))
+        .any(|s| !provided(s))
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 016 FR22: a module whose computed constants are all derived globals (Grind.Arith.Types)
+    /// interprets nothing at init, so `abi-gen --safe` does not hold its globals; one constant
+    /// without Rust holds them.
+    /// spec 002 FR17: an entry the callee guard drops loses its code, doc comment included, and
+    /// nothing else.
+    #[test]
+    fn a_dropped_entrys_function_is_removed() {
+        let mut text = "/// `a`.\npub fn a() -> u8 {\n    1\n}\n/// `b`, from its IR.\n/// More.\npub fn b(x: u8) -> u8 {\n    x\n}\n/// `c`.\npub fn c() {}\n".to_string();
+        super::remove_fn(&mut text, "b");
+        assert_eq!(
+            text,
+            "/// `a`.\npub fn a() -> u8 {\n    1\n}\n/// `c`.\npub fn c() {}\n"
+        );
+    }
+    #[test]
+    fn derived_globals_that_are_all_of_a_modules_constants_stay_on() {
+        let constants = vec![
+            "Lean.Meta.Grind.Arith.instInhabitedState".to_string(),
+            "Lean.Meta.Grind.Arith.instInhabitedState.default".to_string(),
+        ];
+        let derived = |s: &str| s.starts_with("Lean.Meta.Grind.Arith.instInhabitedState");
+        assert!(!super::interprets_at_init(&constants, &derived));
+        let mut more = constants.clone();
+        more.push("Lean.Meta.Grind.Arith.someTable".to_string());
+        assert!(super::interprets_at_init(&more, &derived));
+    }
+
+    /// spec 016 FR46: `derived-left-out.txt` lists Lean names, one per line, `#` comments and blank
+    /// lines skipped.
+    #[test]
+    fn derived_left_out_lists_names() {
+        let names = super::derived_left_out(
+            "# from abi-gen --safe\nLean.TagAttribute.instInhabited.default\n\n  Lake.instInhabitedPackage.default  \n",
+        );
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        assert_eq!(
+            names,
+            [
+                "Lean.TagAttribute.instInhabited.default",
+                "Lake.instInhabitedPackage.default"
+            ]
+        );
+    }
+
+    /// spec 016 FR46: without `--on` (the lander's regeneration), a wholly covered module's
+    /// computed constant (`auto_on`) is written active, a forced one pending, and any other new
+    /// entry pending; an entry already active stays active.
+    #[test]
+    fn covered_computed_constants_switch_on_without_on() {
+        let text = "A.x = y\n";
+        let entries = vec![
+            "M.a = gen_constants::a".to_string(),
+            "M.b = gen_constants::b".to_string(),
+            "M.c = gen_constants::c".to_string(),
+        ];
+        let forced: std::collections::BTreeSet<String> =
+            ["M.b = gen_constants::b".to_string()].into();
+        let auto_on: std::collections::BTreeSet<String> =
+            ["M.a = gen_constants::a".to_string()].into();
+        let out = super::rewrite_constants_section(
+            text,
+            super::CONSTANTS_PENDING,
+            &entries,
+            &forced,
+            &auto_on,
+        );
+        assert!(out.contains("\nM.a = gen_constants::a\n"), "{out}");
+        assert!(
+            out.contains(&format!(
+                "{}M.b = gen_constants::b\n",
+                super::CONSTANTS_PENDING
+            )),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!(
+                "{}M.c = gen_constants::c\n",
+                super::CONSTANTS_PENDING
+            )),
+            "{out}"
+        );
+        // A second pass with M.c already active keeps it active.
+        let active = out.replace(&format!("{}M.c", super::CONSTANTS_PENDING), "M.c");
+        let again = super::rewrite_constants_section(
+            &active,
+            super::CONSTANTS_PENDING,
+            &entries,
+            &forced,
+            &auto_on,
+        );
+        assert!(again.contains("\nM.c = gen_constants::c\n"), "{again}");
+    }
+
+    /// spec 016 FR52: a declaration recorded unreferenced keeps no forward, nor do its boxed and
+    /// `_redArg` forms; other declarations keep theirs.
+    #[test]
+    fn unreferenced_declarations_keep_no_forward() {
+        let dead = super::unreferenced_symbols(
+            "A.f = x::f\n# unreferenced (oracle refscan 1: no reference in slean or Mathlib's compiled code): A.g\n",
+        );
+        for s in [
+            "l_A_g",
+            "l_A_g___boxed",
+            "l_A_g___redArg",
+            "l_A_g___redArg___boxed",
+        ] {
+            assert!(super::dead_forward(s, &dead), "{s}");
+        }
+        for s in ["l_A_f", "l_A_gg", "l_A_g___lam__0"] {
+            assert!(!super::dead_forward(s, &dead), "{s}");
+        }
+    }
+
+    /// spec 002 FR17: a hand-written ports.txt entry naming a derived instance function, its instance
+    /// object or its Inhabited default is refused; an entry naming anything else passes.
+    #[test]
+    fn fr17_hand_ported_derived_instances_are_refused() {
+        let derived = super::fr17_derived_decls(
+            [
+                "Lean.instBEqInternalExceptionId.beq",
+                "Lean.Json.instInhabitedJson.default",
+            ]
+            .into_iter(),
+        );
+        let hand = |d: &str| ("slean-env".to_string(), d.to_string());
+        // Positive controls: the function, the instance object and the default.
+        for d in [
+            "Lean.instBEqInternalExceptionId.beq",
+            "Lean.instBEqInternalExceptionId",
+            "Lean.Json.instInhabitedJson.default",
+        ] {
+            assert_eq!(
+                super::fr17_violations(&[hand(d)], &derived),
+                vec![format!("slean-env: {d}")]
+            );
+        }
+        // Hand-written code that is not a derived instance passes.
+        for d in [
+            "Lean.InternalExceptionId.toString",
+            "Lean.instToStringInternalExceptionId",
+            "Lean.instBEqInternalExceptionIdOther.beq",
+        ] {
+            assert!(super::fr17_violations(&[hand(d)], &derived).is_empty());
+        }
+    }
+    /// spec 016 FR38: a specialization's names (`f._at_.g.spec_N` and its `_redArg`/`_lam_N`
+    /// forms) resolve to the declaration it was made in, `g`; other names have no owner.
+    #[test]
+    fn specializations_belong_to_the_declaration_they_were_made_in() {
+        assert_eq!(
+            super::specialization_owner(
+                "List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_2"
+            ),
+            Some("Lean.registerEnumAttributes")
+        );
+        assert_eq!(
+            super::specialization_owner("Array.foldlMUnsafe.fold._at_.Lean.Foo._lam_0.spec_11"),
+            Some("Lean.Foo._lam_0")
+        );
+        assert_eq!(super::specialization_owner("Lean.Foo._lam_0"), None);
+        // A specialization made inside another belongs to the innermost declaration.
+        assert_eq!(
+            super::specialization_owner(
+                "Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9"
+            ),
+            Some("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux")
+        );
+        // A lambda: looked up under its own name with its macro scopes.
+        assert_eq!(
+            super::made_in(
+                "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2949225815._hygCtx._hyg.2"
+            ),
+            (
+                "_private.Lean.ProjFns.0.Lean.initFn._lam_0",
+                Some("Lean.ProjFns.2949225815._hygCtx._hyg.2")
+            )
+        );
+        // A specialization made in a hygienic declaration: its `.spec_N._redArg` follows the scopes.
+        assert_eq!(
+            super::made_in(
+                "Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_0._redArg"
+            ),
+            (
+                "_private.Lean.ExtraModUses.0.Lean.initFn",
+                Some("Lean.ExtraModUses.231983239._hygCtx._hyg.2")
+            )
+        );
+        assert_eq!(
+            super::made_in("List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg"),
+            ("Lean.registerEnumAttributes", None)
+        );
+    }
+
+    /// spec 016 FR39: lean-calls' `pub mod` lines come in rustfmt's order (a raw identifier by its
+    /// name), as the checked-in lean/elab.rs has them: `deriving`, `r#do`, `doc_string`.
+    #[test]
+    fn module_lines_come_in_rustfmt_order() {
+        let kids: std::collections::BTreeSet<String> = [
+            "doc_string",
+            "r#do",
+            "deriving",
+            "r#match",
+            "match_alt_view",
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let got: Vec<&str> = super::rustfmt_mod_order(&kids)
+            .iter()
+            .map(|s| s.as_str())
+            .collect();
+        assert_eq!(
+            got,
+            [
+                "deriving",
+                "r#do",
+                "doc_string",
+                "r#match",
+                "match_alt_view"
+            ]
+        );
+    }
+
+    /// spec 002 FR19: the builtin registrations init entries perform, by their names: the
+    /// attribute's own (a parser's formatter and parenthesizer included), the doc string and the
+    /// declaration ranges; hygienic `declare` entries other than spec 016 FR44's are not registry
+    /// entries.
+    #[test]
+    fn builtin_registrations_are_read_from_init_entry_names() {
+        use super::builtin_registration;
+        let p =
+            "_private.Lean.Elab.Tactic.AsAuxLemma.0.Lean.Elab.Tactic.elabAsAuxLemma._regBuiltin.";
+        let reg = |s: &str| builtin_registration(&format!("{p}{s}"), None);
+        assert_eq!(
+            reg("Lean.Elab.Tactic.elabAsAuxLemma_1"),
+            Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "Declare"))
+        );
+        assert_eq!(
+            reg("Lean.Elab.Tactic.elabAsAuxLemma.docString_2"),
+            Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "DocString"))
+        );
+        assert_eq!(
+            reg("Lean.Elab.Tactic.elabAsAuxLemma.declRange_3"),
+            Some(("Lean.Elab.Tactic.elabAsAuxLemma".to_string(), "DeclRange"))
+        );
+        assert_eq!(
+            reg("Lean.Parser.Term.app.formatter_9"),
+            Some(("Lean.Parser.Term.app.formatter".to_string(), "Declare"))
+        );
+        assert_eq!(reg("X.declare_1._@.M._hyg.354"), None);
+        assert_eq!(builtin_registration("Lean.initFn._@.M._hyg.2", None), None);
+    }
+
+    /// spec 016 FR44: the hygienic `<decl>.declare_N._@…` init entries of simprocs, cbv simprocs
+    /// and grind propagators are registry entries of the kind their registration function names;
+    /// a hygienic entry calling anything else, or with no known callee, is still not one.
+    #[test]
+    fn simproc_registrations_are_read_from_hygienic_declare_entries() {
+        use super::builtin_registration;
+        let m = "Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat";
+        let decl_entry = format!(
+            "_private.{m}.0._regBuiltin.Nat.reduceAdd.declare_34._@.{m}.2577847471._hygCtx._hyg.26"
+        );
+        let attr_entry = format!(
+            "_private.{m}.0.Nat.reduceAdd._regBuiltin.Nat.reduceAdd.declare_1._@.{m}.2577847471._hygCtx._hyg.28"
+        );
+        let kind =
+            |e: &str, c: &str| builtin_registration(e, Some(c)).map(|(d, k)| (d, k.to_string()));
+        let reduce_add = |k: &str| Some(("Nat.reduceAdd".to_string(), k.to_string()));
+        assert_eq!(
+            kind(&decl_entry, "Lean.Meta.Simp.registerBuiltinDSimproc"),
+            reduce_add("SimprocDecl")
+        );
+        assert_eq!(
+            kind(&decl_entry, "Lean.Meta.Simp.registerBuiltinSimproc"),
+            reduce_add("SimprocDecl")
+        );
+        assert_eq!(
+            kind(&attr_entry, "Lean.Meta.Simp.addSimprocBuiltinAttr"),
+            reduce_add("SimprocAttr")
+        );
+        assert_eq!(
+            kind(&attr_entry, "Lean.Meta.Simp.addSEvalprocBuiltinAttr"),
+            reduce_add("SEvalprocAttr")
+        );
+        assert_eq!(
+            kind(
+                &decl_entry,
+                "Lean.Meta.Tactic.Cbv.registerBuiltinCbvSimproc"
+            ),
+            reduce_add("CbvSimprocDecl")
+        );
+        assert_eq!(
+            kind(&attr_entry, "Lean.Meta.Tactic.Cbv.addCbvSimprocBuiltinAttr"),
+            reduce_add("CbvSimprocAttr")
+        );
+        assert_eq!(
+            kind(
+                &attr_entry,
+                "Lean.Meta.Grind.registerBuiltinUpwardPropagator"
+            ),
+            reduce_add("GrindUpPropagator")
+        );
+        assert_eq!(
+            kind(
+                &attr_entry,
+                "Lean.Meta.Grind.registerBuiltinDownwardPropagator"
+            ),
+            reduce_add("GrindDownPropagator")
+        );
+        assert_eq!(kind(&decl_entry, "Lean.Parser.addBuiltinParser"), None);
+        assert_eq!(builtin_registration(&decl_entry, None), None);
+        assert_eq!(
+            kind(
+                &format!("_private.{m}.0._regBuiltin.Nat.reduceAdd.formatter._@.{m}._hyg.3"),
+                "Lean.Meta.Simp.addSimprocBuiltinAttr"
+            ),
+            None
+        );
+    }
+    /// spec 016 FR28: exports that record their `ports.txt`'s fingerprint are up to date; any edit
+    /// of `ports.txt` (here, a pending line) makes them stale.
+    #[test]
+    fn exports_record_their_ports_fingerprint() {
+        let dir = std::env::temp_dir().join(format!("slean-exports-fp-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("src").join("gen")).unwrap();
+        let ports = "A.f = crate::f\n";
+        std::fs::write(dir.join("ports.txt"), ports).unwrap();
+        let fp = super::fingerprint_line(super::ports_fingerprint(ports.as_bytes()));
+        std::fs::write(
+            dir.join("src").join("gen").join("exports.rs"),
+            format!("//! Generated.\n{fp}\n"),
+        )
+        .unwrap();
+        assert!(super::exports_up_to_date(&dir));
+        std::fs::write(
+            dir.join("ports.txt"),
+            "A.f = crate::f\n# pending: B.g = crate::g\n",
+        )
+        .unwrap();
+        assert!(!super::exports_up_to_date(&dir));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+/// Gives crate `c` a `derived` module (spec 002 FR17): the `#[path = "gen/derived.rs"]` line in
+/// its lib.rs, after its generated exports, and the slean-data dependency the derived code's
+/// runtime needs. An interface line in another track's crate, written once.
+fn add_derived_module(c: &str) -> Result<(), String> {
+    let lib = PathBuf::from(format!("crates/{c}/src/lib.rs"));
+    let text = std::fs::read_to_string(&lib).map_err(|e| format!("{}: {e}", lib.display()))?;
+    const EXPORTS: &str = "#[path = \"gen/exports.rs\"]\npub mod exports;\n";
+    const DERIVED: &str = "/// The exported functions of the derived instances (`cargo xtask abi-gen --safe`, spec 002 FR17).\n#[path = \"gen/derived.rs\"]\npub mod derived;\n";
+    // Right after the crate's inner attributes (`#![forbid(unsafe_code)]` and any other), near the
+    // top: the module lists and the end of lib.rs, where other tracks add modules, never touch the
+    // lines this adds (a merge conflict otherwise). Without any, before the exports module.
+    let mut attrs_end = None;
+    let mut pos = 0;
+    for line in text.split_inclusive('\n') {
+        pos += line.len();
+        if line.starts_with("#![") {
+            attrs_end = Some(pos);
+        }
+    }
+    let text = if let Some(end) = attrs_end {
+        let (a, b) = text.split_at(end);
+        format!("{a}\n{DERIVED}{b}")
+    } else {
+        match text.split_once(EXPORTS) {
+            Some((a, b)) => format!("{a}{DERIVED}{EXPORTS}{b}"),
+            None => format!("{}\n\n{DERIVED}", text.trim_end()),
+        }
+    };
+    std::fs::write(&lib, text).map_err(|e| format!("{}: {e}", lib.display()))?;
+    let gen_dir = PathBuf::from(format!("crates/{c}/src/gen"));
+    std::fs::create_dir_all(&gen_dir).map_err(|e| format!("{}: {e}", gen_dir.display()))?;
+    if c != "slean-data" {
+        let toml = PathBuf::from(format!("crates/{c}/Cargo.toml"));
+        let t = std::fs::read_to_string(&toml).map_err(|e| format!("{}: {e}", toml.display()))?;
+        if !t.lines().any(|l| l.starts_with("slean-data ")) {
+            let t = t.replacen(
+                "[dependencies]\n",
+                "[dependencies]\nslean-data = { path = \"../slean-data\" }\n",
+                1,
+            );
+            std::fs::write(&toml, t).map_err(|e| format!("{}: {e}", toml.display()))?;
+        }
+    }
+    eprintln!("abi-gen --safe: {c} gets a derived module (lib.rs, Cargo.toml)");
+    Ok(())
+}
+
+/// spec 016 FR53: `porting/downstream-refs.tsv`, the Lean-core symbols compiled code downstream of
+/// Lean (Mathlib and its packages) calls, `module<TAB>symbol` a line (`#` comments), by module; no
+/// file is no symbols.
+fn downstream_refs(
+    path: &std::path::Path,
+) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+    let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Ok(out);
+    };
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (m, s) = line
+            .split_once('\t')
+            .ok_or_else(|| format!("{}:{}: not `module<TAB>symbol`", path.display(), i + 1))?;
+        out.entry(m.trim().to_string())
+            .or_default()
+            .push(s.trim().to_string());
+    }
+    Ok(out)
+}
+
+/// spec 016 FR53: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`
+/// (the symbols of `import!`, `global!` and `pap` declarations, hand-written and generated): what
+/// the all-Rust binary must provide besides Lean's runtime.
+fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let mut files = Vec::new();
+    crate::util::walk(crates, &mut files);
+    let mut out = std::collections::BTreeSet::new();
+    // Hand-written code only: not generated files (`src/gen/`): this generator's own output
+    // (gen/constants.rs, whose callees it closes over in the same run), lean-derive's (gen/derived.rs,
+    // whose compiler-made callees its derived pass translates) and the export blocks.
+    for f in files.iter().filter(|f| {
+        f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
+    }) {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for piece in text.split("\"l_").skip(1) {
+            let sym: String = piece
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if piece[sym.len()..].starts_with('"') {
+                out.insert(format!("l_{sym}"));
+            }
+        }
+    }
+    out
+}

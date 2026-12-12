@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.EqCnstr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_EqCnstr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.check._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_check___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.CommRing.check'._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_check_x27___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.processNewDiseq._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_processNewDiseq___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.processNewEq._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_processNewEq___boxed"}
+]}

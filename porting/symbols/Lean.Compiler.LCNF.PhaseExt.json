@@ -1,0 +1,18 @@
+{"module": "Lean.Compiler.LCNF.PhaseExt", "symbols": [
+{"boxed":null,"by_library":{"Lean":13},"decl":"Lean.Compiler.LCNF.PhaseExt","form":"init","modules":13,"references":13,"symbol":"initialize_Lean_Compiler_LCNF_PhaseExt"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_save___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Decl.save","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Decl_save"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_saveBase___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Compiler.LCNF.Decl.saveBase._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_Compiler_LCNF_Decl_saveBase___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_saveImpure___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Compiler.LCNF.Decl.saveImpure._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Compiler_LCNF_Decl_saveImpure___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_saveMono___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Compiler.LCNF.Decl.saveMono._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Compiler_LCNF_Decl_saveMono___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.baseExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_baseExt"},
+{"boxed":"l_Lean_Compiler_LCNF_getDeclAt_x3f___boxed","by_library":{"Lean":31},"decl":"Lean.Compiler.LCNF.getDeclAt?","form":"call","modules":9,"references":31,"symbol":"l_Lean_Compiler_LCNF_getDeclAt_x3f"},
+{"boxed":"l_Lean_Compiler_LCNF_getImpureDeclIndices___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getImpureDeclIndices","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getImpureDeclIndices"},
+{"boxed":"l_Lean_Compiler_LCNF_getImpureSignature_x3f___redArg___boxed","by_library":{"Lean":13},"decl":"Lean.Compiler.LCNF.getImpureSignature?._redArg","form":"call","modules":9,"references":13,"symbol":"l_Lean_Compiler_LCNF_getImpureSignature_x3f___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_getLocalDeclAt_x3f___redArg___boxed","by_library":{"Lean":6},"decl":"Lean.Compiler.LCNF.getLocalDeclAt?._redArg","form":"call","modules":3,"references":6,"symbol":"l_Lean_Compiler_LCNF_getLocalDeclAt_x3f___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_getLocalImpureDecl_x3f___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getLocalImpureDecl?._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getLocalImpureDecl_x3f___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getLocalImpureDecls._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_getMonoDecl_x3f___redArg___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.getMonoDecl?._redArg","form":"call","modules":3,"references":3,"symbol":"l_Lean_Compiler_LCNF_getMonoDecl_x3f___redArg"},
+{"boxed":"l_Lean_Compiler_LCNF_isDeclTransparent___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.isDeclTransparent","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_isDeclTransparent"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.recordFinalImpureDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_recordFinalImpureDecl"},
+{"boxed":"l_Lean_Compiler_LCNF_setDeclTransparent___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.setDeclTransparent","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_setDeclTransparent"}
+]}

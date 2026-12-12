@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.GetUnfoldableConst", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.GetUnfoldableConst","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_GetUnfoldableConst"},
+{"boxed":"l_Lean_Meta_canUnfoldAtMatcher___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.canUnfoldAtMatcher","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_canUnfoldAtMatcher"},
+{"boxed":"l_Lean_Meta_canUnfoldDefault___boxed","by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.Meta.canUnfoldDefault","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_canUnfoldDefault"},
+{"boxed":"l_Lean_Meta_getUnfoldableConstNoEx_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getUnfoldableConstNoEx?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getUnfoldableConstNoEx_x3f"},
+{"boxed":"l_Lean_Meta_getUnfoldableConst_x3f___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.getUnfoldableConst?","form":"call","modules":2,"references":4,"symbol":"l_Lean_Meta_getUnfoldableConst_x3f"}
+]}
