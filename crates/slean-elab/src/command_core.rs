@@ -44,6 +44,16 @@ fn phm_empty<K: Value + lean_containers::Key, V: Value>()
 /// replaced by the command's), snapshot tasks and lazy assignments, and appends the info trees and
 /// messages; an exception leaves the command state as it was.
 pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
+    run_core_with(m, |core| {
+        Closure::cast_ref(&x)
+            .call(core, Vec::new())
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// [`run_core`] of a Rust `CoreM` action: the same contexts, states and merge, without making the
+/// action a Lean closure (Rust callers such as `liftTermElabM` call this directly).
+pub fn run_core_with<A>(m: &mut CommandM<'_>, x: impl FnOnce(&mut CoreM<'_>) -> R<A>) -> R<A> {
     let s = m.get_state();
     let ctx = m.ctx().clone();
     let heartbeats = lean_calls::init::system::io::get_num_heartbeats();
@@ -134,9 +144,7 @@ pub fn run_core(m: &mut CommandM<'_>, x: Obj) -> R<Obj> {
                 cs.with_env(env)
             });
         }
-        Closure::cast_ref(&x)
-            .call(core, Vec::new())
-            .map_err(Exception::from_obj)
+        x(core)
     });
     let a = r?;
     let core_s: lean_types::lean::core_m::State = core_s;

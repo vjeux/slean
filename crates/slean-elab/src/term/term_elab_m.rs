@@ -4926,15 +4926,28 @@ pub fn term_elab_m_run(
     lean_types::Prod<Obj, lean_types::lean::elab::term::term_elab_m::TermState>,
     Exception,
 > {
+    let (a, s2) = term_elab_m_run_with(m, ctx, s, |tm| run(tm, &x))?;
+    Ok(lean_types::Prod::new(a, s2))
+}
+
+/// [`term_elab_m_run`] of a Rust `TermElabM` action (`setElabConfig` on the Meta configuration,
+/// then the action from `ctx` and `s`), without making it a Lean closure.
+pub fn term_elab_m_run_with<A>(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ctx: lean_types::lean::elab::term::term_elab_m::Context,
+    s: lean_types::lean::elab::term::term_elab_m::TermState,
+    x: impl FnOnce(&mut TermM<'_>) -> TermResult<A>,
+) -> core::result::Result<(A, lean_types::lean::elab::term::term_elab_m::TermState), Exception> {
     use lean_obj::monad::MonadHandle as _;
-    use lean_types::ProdApi as _;
     use lean_types::lean::meta::basic::ContextApi as _;
     let mctx = m.ctx().clone();
     let cfg = crate::config::set_elab_config(lean_calls::lean::meta::basic::config(&mctx));
     let mctx = mctx.with_keyed_config(lean_calls::lean::meta::basic::to_config_with_key(cfg));
     m.with_ctx(&mctx, |m| {
-        let (r, s2) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |tm| run(tm, &x));
-        Ok(lean_types::Prod::new(r?, s2))
+        let (r, s2) = lean_obj::monad::Layer::run(&ctx, s, m.reborrow(), |tm| {
+            tm.with_inner(|meta| meta.reborrow(), |t| x(t))
+        });
+        Ok((r?, s2))
     })
 }
 

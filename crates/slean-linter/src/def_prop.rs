@@ -6,7 +6,7 @@
 
 use crate::rt_helpers::{get_info_trees, get_linter_options, log_lint_if};
 use lean_containers::persistent_array::PersistentArrayExt;
-use lean_obj::{LString, Obj, Value};
+use lean_obj::{LString, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
@@ -23,9 +23,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `liftTermElabM x` at `CommandElabM`.
-    fn lift_term_elab_m(m: &mut CommandM<'_>, x: Obj) -> Result<Obj, Exception> =
-        "l_Lean_Elab_Command_liftTermElabM___redArg"(x, m..2);
     /// `getDeclsByBody t`.
     fn get_decls_by_body(t: InfoTree) -> lean_types::List<Name> = "l_Lean_Linter_getDeclsByBody";
 }
@@ -77,16 +74,11 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                 continue;
             }
             let ty = lean_calls::lean::declaration::r_type(&info);
-            // `isProp type`, lifted to `TermElabM`.
-            let x = lean_obj::closure::Closure::from_monadic_fn_local::<
-                lean_types::monad::TermFamily,
-            >(0, move |t, _| {
+            // `liftTermElabM <| isProp info.type`
+            let is_prop = slean_elab::command::lift_term_elab_m_with(m, |t| {
                 slean_meta::infer_type::is_prop(t.inner_mut(), &ty)
-                    .map(|b| Obj::boxed(b as usize))
-                    .map_err(lean_obj::Value::into_obj)
-            });
-            let is_prop = lift_term_elab_m(m, x.into_obj())?;
-            if is_prop.unbox().unwrap_or(0) != 0 {
+            })?;
+            if is_prop {
                 let r#ref = m.ctx().r#ref().clone();
                 let msg = [
                     s("Definition `"),
