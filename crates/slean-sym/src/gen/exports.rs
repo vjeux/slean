@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fb3d8f4bf104acee
+//! ports.txt fingerprint: 25119f3795cfbcd6
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -399,6 +399,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_getEqnsFor_x3f___boxed;
     }
+    port "_private.Lean.Elab.PreDefinition.Eqns.0.Lean.Elab.Eqns.initFn._@.Lean.Elab.PreDefinition.Eqns.1787451831._hygCtx._hyg.2" = crate::trace_startup::init_fn_eqns_getters {
+        fn l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_initFn_00___x40_Lean_Elab_PreDefinition_Eqns_1787451831____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_initFn_00___x40_Lean_Elab_PreDefinition_Eqns_1787451831____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -471,6 +475,17 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.getUnfoldFor?" = crate::elab::pre_definition::partial_fixpoint::eqns::entry_get_unfold_for_q {
         fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_getUnfoldFor_x3f(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_getUnfoldFor_x3f___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.1741434721._hygCtx._hyg.2" = crate::trace_startup::init_fn_partial_fixpoint_eqns_getters {
+        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_1741434721____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_1741434721____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2" = crate::trace_startup::init_fn_partial_fixpoint_eqn_info_ext {
+        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::elab::pre_definition::partial_fixpoint::eqns::EqnInfo>;
+        boxed l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._lam_1._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2" = crate::trace_startup::eqn_info_ext_export {
+        fn l___private_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_0__Lean_Elab_PartialFixpoint_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_PartialFixpoint_Eqns_2576816323____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -695,6 +710,17 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_getStructuralRecArgPosImp_x3f___boxed;
         red_arg l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_getStructuralRecArgPosImp_x3f___redArg(x0, x2 borrowed, void) boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_getStructuralRecArgPosImp_x3f___redArg___boxed;
     }
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._@.Lean.Elab.PreDefinition.Structural.Eqns.2295916746._hygCtx._hyg.2" = crate::trace_startup::init_fn_structural_eqns_getters {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2295916746____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2295916746____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2" = crate::trace_startup::init_fn_structural_eqn_info_ext {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::elab::pre_definition::structural::eqns::EqnInfo>;
+        boxed l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._lam_1._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2" = crate::trace_startup::eqn_info_ext_export {
+        fn l___private_Lean_Elab_PreDefinition_Structural_Eqns_0__Lean_Elab_Structural_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_Structural_Eqns_2576816323____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -858,6 +884,17 @@ lean_obj::export! {
     port "Lean.Elab.WF.registerEqnsInfo" = crate::elab::pre_definition::wf::eqns::entry_register_eqns_info {
         fn l_Lean_Elab_WF_registerEqnsInfo(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::init::prelude::Name, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_types::lean::meta::args_packer::basic::ArgsPacker, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_registerEqnsInfo___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.2013126914._hygCtx._hyg.2" = crate::trace_startup::init_fn_wf_eqns_getters {
+        fn l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2013126914____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2013126914____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.2576816323._hygCtx._hyg.2" = crate::trace_startup::init_fn_wf_eqn_info_ext {
+        fn l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::elab::pre_definition::wf::eqns::EqnInfo>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._lam_1._@.Lean.Elab.PreDefinition.WF.Eqns.2576816323._hygCtx._hyg.2" = crate::trace_startup::eqn_info_ext_export {
+        fn l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn___lam__1_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2576816323____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
