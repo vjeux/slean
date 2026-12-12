@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93043dfc8b213dd5
+//! ports.txt fingerprint: 93cfb7b23bb9bc20
 
 lean_obj::export! {
     module lean = "Lean";
@@ -13483,6 +13483,28 @@ lean_obj::export! {
     }
     port "Lean.LeanOptions.fromOptions?" = crate::util::lean_options::from_options_q {
         fn l_Lean_LeanOptions_fromOptions_x3f(x0: lean_types::lean::data::options::Options) -> lean_types::Option<lean_types::lean::util::lean_options::LeanOptions>;
+    }
+    port "Lean.instCoeBoolLeanOptionValue._lam_0" = crate::util::lean_options::instance_lambdas::coe_bool {
+        fn l_Lean_instCoeBoolLeanOptionValue___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_instCoeBoolLeanOptionValue___lam__0___boxed;
+    }
+    port "Lean.instCoeNatLeanOptionValue._lam_0" = crate::util::lean_options::instance_lambdas::coe_nat {
+        fn l_Lean_instCoeNatLeanOptionValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instCoeStringLeanOptionValue._lam_0" = crate::util::lean_options::instance_lambdas::coe_string {
+        fn l_Lean_instCoeStringLeanOptionValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instFromJsonLeanOptionValue._lam_0" = crate::util::lean_options::instance_lambdas::from_json_value {
+        fn l_Lean_instFromJsonLeanOptionValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToJsonLeanOptionValue._lam_0" = crate::util::lean_options::instance_lambdas::to_json_value {
+        fn l_Lean_instToJsonLeanOptionValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instFromJsonLeanOptions._lam_0" = crate::util::lean_options::instance_lambdas::from_json_options {
+        fn l_Lean_instFromJsonLeanOptions___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToJsonLeanOptions._lam_0" = crate::util::lean_options::instance_lambdas::to_json_options {
+        fn l_Lean_instToJsonLeanOptions___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_instAppendLeanOptions = crate::gen_constants::c_l_lean_instappendleanoptions;
     global l_Lean_instCoeBoolLeanOptionValue = crate::gen_constants::c_l_lean_instcoeboolleanoptionvalue;
