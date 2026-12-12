@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1dd025c9f53548de
+//! ports.txt fingerprint: 61d521d0a5501b0c
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -122,18 +122,6 @@ lean_obj::export! {
         l_Lean_AttributeKind_scoped_elim___boxed(O, O, O, O) -> O; // Lean.AttributeKind.scoped.elim (boxed)
         l_Lean_AttributeKind_scoped_elim___redArg(O) -> O; // Lean.AttributeKind.scoped.elim._redArg def (@& TObject) : TObject
         l_Lean_AttributeKind_scoped_elim___redArg___boxed(O) -> O; // Lean.AttributeKind.scoped.elim._redArg (boxed)
-        l_Lean_instInhabitedEnumAttributes(O) -> O; // Lean.instInhabitedEnumAttributes def (Erased) : Object
-        l_Lean_instInhabitedEnumAttributes___redArg() -> O; // Lean.instInhabitedEnumAttributes._redArg def (Void) : Object
-        l_Lean_instInhabitedEnumAttributes___redArg___boxed(O) -> O; // Lean.instInhabitedEnumAttributes._redArg (boxed)
-        l_Lean_instInhabitedEnumAttributes_default(O) -> O; // Lean.instInhabitedEnumAttributes.default def (Erased) : Object
-        l_Lean_instInhabitedEnumAttributes_default___redArg() -> O; // Lean.instInhabitedEnumAttributes.default._redArg def (Void) : Object
-        l_Lean_instInhabitedEnumAttributes_default___redArg___boxed(O) -> O; // Lean.instInhabitedEnumAttributes.default._redArg (boxed)
-        l_Lean_instInhabitedParametricAttribute(O) -> O; // Lean.instInhabitedParametricAttribute def (Erased) : Object
-        l_Lean_instInhabitedParametricAttribute___redArg() -> O; // Lean.instInhabitedParametricAttribute._redArg def (Void) : Object
-        l_Lean_instInhabitedParametricAttribute___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute._redArg (boxed)
-        l_Lean_instInhabitedParametricAttribute_default(O) -> O; // Lean.instInhabitedParametricAttribute.default def (Erased) : Object
-        l_Lean_instInhabitedParametricAttribute_default___redArg() -> O; // Lean.instInhabitedParametricAttribute.default._redArg def (Void) : Object
-        l_Lean_instInhabitedParametricAttribute_default___redArg___boxed(O) -> O; // Lean.instInhabitedParametricAttribute.default._redArg (boxed)
     ];
     aliases [l_Lean_instInhabitedAttributeImpl, l_Lean_instInhabitedAttributeImpl_default];
     globals [l_Lean_attributeExtension, l_Lean_attributeImplBuilderTableRef, l_Lean_attributeMapRef, l_Lean_instInhabitedTagAttribute, l_Lean_instInhabitedTagAttribute_default];
@@ -159,6 +147,50 @@ lean_obj::export! {
     port "Lean.instInhabitedAttributeImpl.default._lam_0" = crate::derived::lean_inst_inhabited_attribute_impl_default_lam_0 {
         fn l_Lean_instInhabitedAttributeImpl_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
         boxed l_Lean_instInhabitedAttributeImpl_default___lam__0___boxed;
+    }
+    port "Lean.instInhabitedEnumAttributes" = crate::derived::lean_inst_inhabited_enum_attributes {
+        fn l_Lean_instInhabitedEnumAttributes(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::attributes::EnumAttributes<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedEnumAttributes___redArg(void) boxed l_Lean_instInhabitedEnumAttributes___redArg___boxed;
+    }
+    port "Lean.instInhabitedEnumAttributes.default" = crate::derived::lean_inst_inhabited_enum_attributes_default {
+        fn l_Lean_instInhabitedEnumAttributes_default(x0: _ O) -> lean_types::lean::attributes::EnumAttributes<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedEnumAttributes_default___redArg(void) boxed l_Lean_instInhabitedEnumAttributes_default___redArg___boxed;
+    }
+    port "Lean.instInhabitedEnumAttributes.default._redArg._lam_0" = crate::derived::lean_inst_inhabited_enum_attributes_default_red_arg_lam_0 {
+        fn l_Lean_instInhabitedEnumAttributes_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedEnumAttributes_default___redArg___lam__0___boxed;
+    }
+    port "Lean.instInhabitedEnumAttributes.default._redArg._lam_1" = crate::derived::lean_inst_inhabited_enum_attributes_default_red_arg_lam_1 {
+        fn l_Lean_instInhabitedEnumAttributes_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedEnumAttributes_default___redArg___lam__1___boxed;
+    }
+    port "Lean.instInhabitedEnumAttributes.default._redArg._lam_2" = crate::derived::lean_inst_inhabited_enum_attributes_default_red_arg_lam_2 {
+        fn l_Lean_instInhabitedEnumAttributes_default___redArg___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedEnumAttributes_default___redArg___lam__2___boxed;
+    }
+    port "Lean.instInhabitedParametricAttribute" = crate::derived::lean_inst_inhabited_parametric_attribute {
+        fn l_Lean_instInhabitedParametricAttribute(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::attributes::ParametricAttribute<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedParametricAttribute___redArg(void) boxed l_Lean_instInhabitedParametricAttribute___redArg___boxed;
+    }
+    port "Lean.instInhabitedParametricAttribute.default" = crate::derived::lean_inst_inhabited_parametric_attribute_default {
+        fn l_Lean_instInhabitedParametricAttribute_default(x0: _ O) -> lean_types::lean::attributes::ParametricAttribute<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedParametricAttribute_default___redArg(void) boxed l_Lean_instInhabitedParametricAttribute_default___redArg___boxed;
+    }
+    port "Lean.instInhabitedParametricAttribute.default._redArg._lam_2" = crate::derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_2 {
+        fn l_Lean_instInhabitedParametricAttribute_default___redArg___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedParametricAttribute_default___redArg___lam__2___boxed;
+    }
+    port "Lean.instInhabitedParametricAttribute.default._redArg._lam_0" = crate::derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_0 {
+        fn l_Lean_instInhabitedParametricAttribute_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedParametricAttribute_default___redArg___lam__0___boxed;
+    }
+    port "Lean.instInhabitedParametricAttribute.default._redArg._lam_1" = crate::derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_1 {
+        fn l_Lean_instInhabitedParametricAttribute_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedParametricAttribute_default___redArg___lam__1___boxed;
+    }
+    port "Lean.instInhabitedParametricAttribute.default._redArg._lam_3" = crate::derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_3 {
+        fn l_Lean_instInhabitedParametricAttribute_default___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedParametricAttribute_default___redArg___lam__3___boxed;
     }
     port "Lean.instInhabitedTagAttribute.default._lam_0" = crate::derived::lean_inst_inhabited_tag_attribute_default_lam_0 {
         fn l_Lean_instInhabitedTagAttribute_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
@@ -1395,9 +1427,6 @@ lean_obj::export! {
         l_Lean_Environment_trackedGen___boxed(O) -> O; // Lean.Environment.trackedGen (boxed)
         l_Lean_Environment_unlockAsync(O) -> O; // Lean.Environment.unlockAsync def (Object) : Object
         l_Lean_Kernel_Environment_Diagnostics_isEnabled___boxed(O) -> O; // Lean.Kernel.Environment.Diagnostics.isEnabled (boxed)
-        l_Lean_instInhabitedEnvExtension_default(O) -> O; // Lean.instInhabitedEnvExtension.default def (Erased) : Object
-        l_Lean_instInhabitedEnvExtension_default___redArg() -> O; // Lean.instInhabitedEnvExtension.default._redArg def (Void) : Object
-        l_Lean_instInhabitedEnvExtension_default___redArg___boxed(O) -> O; // Lean.instInhabitedEnvExtension.default._redArg (boxed)
         l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(O) -> O; // List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 def (TObject) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
         lean_environment_find(O, O) -> O; // Lean.Kernel.Environment.find? def (Object, TObject) : TObject
@@ -1489,6 +1518,30 @@ lean_obj::export! {
     global l___private_Lean_Environment_0__Lean_Environment_instTypeNameRealizeConstResult = crate::derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_result;
     global l___private_Lean_Environment_0__Lean_instImpl_00___x40_Lean_Environment_1385329916____hygCtx___hyg_23_ = crate::derived::_private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23;
     global l___private_Lean_Environment_0__Lean_instTypeNameAsyncConsts = crate::derived::_private_lean_environment_0_lean_inst_type_name_async_consts;
+    port "Lean.instInhabitedEnvExtension" = crate::derived::lean_inst_inhabited_env_extension {
+        fn l_Lean_instInhabitedEnvExtension(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::EnvExtension<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedEnvExtension___redArg(void) boxed l_Lean_instInhabitedEnvExtension___redArg___boxed;
+    }
+    port "Lean.instInhabitedEnvExtension.default" = crate::derived::lean_inst_inhabited_env_extension_default {
+        fn l_Lean_instInhabitedEnvExtension_default(x0: _ O) -> lean_types::lean::environment::EnvExtension<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedEnvExtension_default___redArg(void) boxed l_Lean_instInhabitedEnvExtension_default___redArg___boxed;
+    }
+    port "Lean.instInhabitedEnvExtension.default._redArg._lam_0" = crate::derived::lean_inst_inhabited_env_extension_default_red_arg_lam_0 {
+        fn l_Lean_instInhabitedEnvExtension_default___redArg___lam__0(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedEnvExtension_default___redArg___lam__0___boxed;
+    }
+    port "Lean.instInhabitedOLeanEntries" = crate::derived::lean_inst_inhabited_olean_entries {
+        fn l_Lean_instInhabitedOLeanEntries(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::environment::OLeanEntries<lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedOLeanEntries___redArg(x1);
+    }
+    port "Lean.instInhabitedOLeanEntries.default" = crate::derived::lean_inst_inhabited_olean_entries_default {
+        fn l_Lean_instInhabitedOLeanEntries_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::environment::OLeanEntries<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedOLeanEntries_default___redArg(x1);
+    }
+    port "Lean.instInhabitedVisibilityMap.default" = crate::derived::lean_inst_inhabited_visibility_map_default {
+        fn l_Lean_instInhabitedVisibilityMap_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::environment::VisibilityMap<lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedVisibilityMap_default___redArg(x1);
+    }
     port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_obj::Obj;
         boxed l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe___boxed;
@@ -2580,6 +2633,10 @@ lean_obj::export! {
     init_steps runtime [] meta [constant l_Lean_KeyedDeclsAttribute_init___auto__1 "Lean.KeyedDeclsAttribute.init._auto_1"];
     global l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry = crate::derived::lean_keyed_decls_attribute_inst_inhabited_olean_entry;
     global l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry_default = crate::derived::lean_keyed_decls_attribute_inst_inhabited_olean_entry_default;
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_1 {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__1(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__1___boxed;
+    }
     port "Lean.KeyedDeclsAttribute.getEntries" = crate::keyed_decls_attribute::get_entries {
         fn l_Lean_KeyedDeclsAttribute_getEntries(x0: _ O, x1: &lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>, x2: lean_types::lean::environment::LeanEnvironment, x3: &lean_types::init::prelude::Name) -> lean_types::List<lean_types::lean::keyed_decls_attribute::AttributeEntry<lean_obj::Obj>>;
         boxed l_Lean_KeyedDeclsAttribute_getEntries___boxed;
@@ -3671,15 +3728,35 @@ lean_obj::export! {
         l_Lean_ScopedEnvExtension_instInhabitedStateStack_default(O, O, O) -> O; // Lean.ScopedEnvExtension.instInhabitedStateStack.default def (Erased, Erased, Erased) : Object
         l_Lean_ScopedEnvExtension_instInhabitedStateStack_default___redArg() -> O; // Lean.ScopedEnvExtension.instInhabitedStateStack.default._redArg def (Void) : Object
         l_Lean_ScopedEnvExtension_instInhabitedStateStack_default___redArg___boxed(O) -> O; // Lean.ScopedEnvExtension.instInhabitedStateStack.default._redArg (boxed)
-        l_Lean_instInhabitedScopedEnvExtension(O, O, O, O) -> O; // Lean.instInhabitedScopedEnvExtension def (Erased, TObject, Erased, Erased) : Object
-        l_Lean_instInhabitedScopedEnvExtension___redArg(O) -> O; // Lean.instInhabitedScopedEnvExtension._redArg def (TObject) : Object
-        l_Lean_instInhabitedScopedEnvExtension_default(O, O, O, O) -> O; // Lean.instInhabitedScopedEnvExtension.default def (Erased, Erased, Erased, TObject) : Object
-        l_Lean_instInhabitedScopedEnvExtension_default___redArg(O) -> O; // Lean.instInhabitedScopedEnvExtension.default._redArg def (TObject) : Object
     ];
     aliases [];
     globals [l_Lean_scopedEnvExtensionsRef];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_ScopedEnvExtension_0__Lean_initFn_00___x40_Lean_ScopedEnvExtension_3284267871____hygCtx___hyg_2_ -> l_Lean_scopedEnvExtensionsRef] meta [constant l_Lean_ScopedEnvExtension_Descr_name___autoParam "Lean.ScopedEnvExtension.Descr.name._autoParam", constant l_Lean_SimpleScopedEnvExtension_Descr_name___autoParam "Lean.SimpleScopedEnvExtension.Descr.name._autoParam"];
+    port "Lean.instInhabitedScopedEnvExtension" = crate::derived::lean_inst_inhabited_scoped_env_extension {
+        fn l_Lean_instInhabitedScopedEnvExtension(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: _ O, x3: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>>;
+        red_arg l_Lean_instInhabitedScopedEnvExtension___redArg(x1);
+    }
+    port "Lean.instInhabitedScopedEnvExtension.default" = crate::derived::lean_inst_inhabited_scoped_env_extension_default {
+        fn l_Lean_instInhabitedScopedEnvExtension_default(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>;
+        red_arg l_Lean_instInhabitedScopedEnvExtension_default___redArg(x3);
+    }
+    port "Lean.instInhabitedScopedEnvExtension.default._redArg._lam_1" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_1 {
+        fn l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__1___boxed;
+    }
+    port "Lean.instInhabitedScopedEnvExtension.default._redArg._lam_2" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_2 {
+        fn l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__2___boxed;
+    }
+    port "Lean.instInhabitedScopedEnvExtension.default._redArg._lam_4" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_4 {
+        fn l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__4(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__4___boxed;
+    }
+    port "Lean.instInhabitedScopedEnvExtension.default._redArg._lam_0" = crate::derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_0 {
+        fn l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedScopedEnvExtension_default___redArg___lam__0___boxed;
+    }
     port "Lean.ScopedEnvExtension.Descr.tracksScopes" = crate::scoped_env_extension::tracks_scopes {
         fn l_Lean_ScopedEnvExtension_Descr_tracksScopes(x0: _ O, x1: _ O, x2: _ O, x3: &lean_types::lean::scoped_env_extension::ScopedEnvExtensionDescr<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>) -> bool;
         boxed l_Lean_ScopedEnvExtension_Descr_tracksScopes___boxed;

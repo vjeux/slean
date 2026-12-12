@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0e683f301521fa8a
+//! ports.txt fingerprint: a8ad2ee1142ffd81
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -14750,6 +14750,20 @@ lean_obj::export! {
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPriv = crate::cli::shake::needs_kind_meta_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_metaPub = crate::cli::shake::needs_kind_meta_pub;
+}
+
+lean_obj::export! {
+    pending lake_config_env_pending;
+    global l_Lake_instInhabitedEnv = crate::gen_constants::c_l_lake_instinhabitedenv;
+    global l_Lake_instInhabitedEnv_default = crate::gen_constants::c_l_lake_instinhabitedenv_default;
+}
+
+lean_obj::export! {
+    pending lake_config_installpath_pending;
+    global l_Lake_instInhabitedLakeInstall = crate::gen_constants::c_l_lake_instinhabitedlakeinstall;
+    global l_Lake_instInhabitedLakeInstall_default = crate::gen_constants::c_l_lake_instinhabitedlakeinstall_default;
+    global l_Lake_instInhabitedLeanInstall = crate::gen_constants::c_l_lake_instinhabitedleaninstall;
+    global l_Lake_instInhabitedLeanInstall_default = crate::gen_constants::c_l_lake_instinhabitedleaninstall_default;
 }
 
 lean_obj::export! {

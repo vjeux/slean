@@ -4,6 +4,14 @@
 
 lean_obj::import! {
     fn f_l_lake_instinhabitedpattern_default_1_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_instInhabitedPattern_default__1___redArg";
+    fn f_l_lake_leancexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leancExe";
+    fn f_l_lake_leanexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanExe";
+    fn f_l_lake_leanirexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanirExe";
+    fn f_l_lake_leanshareddynlib(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanSharedDynlib";
+    fn f_l_lake_leanshareddynlibs(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leanSharedDynlibs";
+    fn f_l_lake_leantarexe(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lake_leantarExe";
+    fn f_l_lake_nametosharedlib(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lake_nameToSharedLib";
+    fn f_l_lean_compiler_ffi_getlinkerflags_x27(a0: u8) -> lean_obj::Obj = "l_Lean_Compiler_FFI_getLinkerFlags_x27";
     fn f_l_lean_instinhabitedenvextension_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_mkconst(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkConst";
@@ -13,6 +21,8 @@ lean_obj::import! {
     fn f_l_lean_parser_orelse(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_orelse";
     fn f_l_lean_parser_term_bracketedbinder(a0: u8) -> lean_obj::Obj = "l_Lean_Parser_Term_bracketedBinder";
     fn f_l_std_dtreemap_internal_impl_insert_at_00lean_namemap_insert_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg";
+    fn f_l_system_filepath_addextension(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_addExtension";
+    fn f_l_system_filepath_join(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_System_FilePath_join";
     pap fn p_l_lake_backend_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_Backend_decodeToml" / 2;
     pap fn p_l_lake_buildtype_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_BuildType_decodeToml" / 2;
     pap fn p_l_lake_cacheconfig_decodetoml_0() -> lean_obj::closure::Closure = "l_Lake_CacheConfig_decodeToml" / 2;
@@ -62,6 +72,11 @@ lean_obj::global! {
     pub static G_L_LAKE_CACHESERVICECONFIG_KIND_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_kind___proj";
     pub static G_L_LAKE_CACHESERVICECONFIG_NAME_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_name___proj";
     pub static G_L_LAKE_CACHESERVICECONFIG_REVISIONENDPOINT_PROJ: lean_obj::Obj = "l_Lake_CacheServiceConfig_revisionEndpoint___proj";
+    pub static G_L_LAKE_DEFAULTBINDIR: lean_obj::Obj = "l_Lake_defaultBinDir";
+    pub static G_L_LAKE_DEFAULTBUILDDIR: lean_obj::Obj = "l_Lake_defaultBuildDir";
+    pub static G_L_LAKE_DEFAULTLEANLIBDIR: lean_obj::Obj = "l_Lake_defaultLeanLibDir";
+    pub static G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLakeInstall_default";
+    pub static G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT: lean_obj::Obj = "l_Lake_instInhabitedLeanInstall_default";
     pub static G_L_LAKE_LAKECONFIG_CACHE_PROJ: lean_obj::Obj = "l_Lake_LakeConfig_cache___proj";
     pub static G_L_LAKE_LEANCONFIG_ALLOWNONMODULES_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_allowNonModules___proj";
     pub static G_L_LAKE_LEANCONFIG_BACKEND_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_backend___proj";
@@ -82,8 +97,10 @@ lean_obj::global! {
     pub static G_L_LAKE_LEANCONFIG_WEAKLEANCARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLeancArgs___proj";
     pub static G_L_LAKE_LEANCONFIG_WEAKLINKARGS_PROJ: lean_obj::Obj = "l_Lake_LeanConfig_weakLinkArgs___proj";
     pub static G_L_LAKE_WORKSPACECONFIG_PACKAGESDIR_PROJ: lean_obj::Obj = "l_Lake_WorkspaceConfig_packagesDir___proj";
+    pub static G_L_LEAN_COMPILER_FFI_GETCFLAGS_X27: lean_obj::Obj = "l_Lean_Compiler_FFI_getCFlags_x27";
     pub static G_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedAttributeImpl_default";
     pub static G_L_LEAN_PARSER_TERM_BINDERIDENT: lean_obj::Obj = "l_Lean_Parser_Term_binderIdent";
+    pub static G_L_SYSTEM_FILEPATH_EXEEXTENSION: lean_obj::Obj = "l_System_FilePath_exeExtension";
 }
 
 /// `Lake.Backend.instInhabited`
@@ -647,9 +664,456 @@ pub fn c_l_lake_instinhabitedconfiglang() -> u8 {
     1u8
 }
 
+/// `Lake.instInhabitedElanInstall.default._closed_0`
+pub fn c_l_lake_instinhabitedelaninstall_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedElanInstall.default._closed_1`
+pub fn c_l_lake_instinhabitedelaninstall_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("bin")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedElanInstall.default._closed_2`
+pub fn c_l_lake_instinhabitedelaninstall_default_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_1();
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedEnv`
+pub fn c_l_lake_instinhabitedenv() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_instinhabitedenv_default());
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedEnv.default`
+pub fn c_l_lake_instinhabitedenv_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_instinhabitedenv_default_closed_1());
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedEnv.default._closed_0`
+pub fn c_l_lake_instinhabitedenv_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedEnv.default._closed_1`
+pub fn c_l_lake_instinhabitedenv_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = 0u8;
+        let x_3 = lean_obj::Obj::boxed(1);
+        let x_4 = c_l_lake_instinhabitedenv_default_closed_0();
+        let x_5 = lean_obj::Obj::boxed(0);
+        let x_6 = G_L_LAKE_INSTINHABITEDLEANINSTALL_DEFAULT.get().clone();
+        let x_7 = G_L_LAKE_INSTINHABITEDLAKEINSTALL_DEFAULT.get().clone();
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_7.clone(),
+                x_6.clone(),
+                x_5.clone(),
+                x_4.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_5.clone(),
+                x_1.clone(),
+                x_1.clone(),
+                x_1.clone(),
+                x_1.clone(),
+                x_4.clone(),
+            ],
+            2,
+        )
+        .u8(0, x_2)
+        .u8(1, x_2)
+        .finish()
+    });
+    V.get().clone()
+}
+
 /// `Lake.instInhabitedInitTemplate`
 pub fn c_l_lake_instinhabitedinittemplate() -> u8 {
     0u8
+}
+
+/// `Lake.instInhabitedLakeInstall`
+pub fn c_l_lake_instinhabitedlakeinstall() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_instinhabitedlakeinstall_default());
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default`
+pub fn c_l_lake_instinhabitedlakeinstall_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_instinhabitedlakeinstall_default_closed_8());
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_0`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_DEFAULTBUILDDIR.get().clone();
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_1`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_DEFAULTBINDIR.get().clone();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_2`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_LAKE_DEFAULTLEANLIBDIR.get().clone();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_3`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lake")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_4`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_3();
+        f_l_lake_nametosharedlib(&x_2, x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_5`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedlakeinstall_default_closed_4();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_2();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_6`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lake_config_installpath_0_lake_leanshareddynlibs_winlib_closed_1();
+        let x_2 = 0u8;
+        let x_3 = c_l_lake_instinhabitedlakeinstall_default_closed_3();
+        let x_4 = c_l_lake_instinhabitedlakeinstall_default_closed_5();
+        lean_obj::Obj::new_ctor(0, [x_4.clone(), x_3.clone(), x_1.clone(), x_1.clone()], 1)
+            .u8(0, x_2)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_7`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_lakeexe();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_1();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLakeInstall.default._closed_8`
+pub fn c_l_lake_instinhabitedlakeinstall_default_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedlakeinstall_default_closed_7();
+        let x_2 = c_l_lake_instinhabitedlakeinstall_default_closed_6();
+        let x_3 = c_l_lake_instinhabitedlakeinstall_default_closed_2();
+        let x_4 = c_l_lake_instinhabitedlakeinstall_default_closed_1();
+        let x_5 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_5.clone(),
+                x_5.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall`
+pub fn c_l_lake_instinhabitedleaninstall() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_instinhabitedleaninstall_default());
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default`
+pub fn c_l_lake_instinhabitedleaninstall_default() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_instinhabitedleaninstall_default_closed_19());
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_0`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("src")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_1`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedleaninstall_default_closed_0();
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_10`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_lake_leantarexe(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_11`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_lake_leanshareddynlibs(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_12`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_lake_leanshareddynlib(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_13`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ar")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_14`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("cc")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_15`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("-Wno-unused-command-line-argument"))
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_16`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedleaninstall_default_closed_15();
+        let x_2 = G_L_LEAN_COMPILER_FFI_GETCFLAGS_X27.get().clone();
+        lean_obj::Value::into_obj(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_2.clone())
+                .push(x_1.clone()),
+        )
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_17`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 1u8;
+        f_l_lean_compiler_ffi_getlinkerflags_x27(x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_18`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        f_l_lean_compiler_ffi_getlinkerflags_x27(x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_19`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_19() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedleaninstall_default_closed_18();
+        let x_2 = c_l_lake_instinhabitedleaninstall_default_closed_17();
+        let x_3 = c_l_lake_instinhabitedleaninstall_default_closed_16();
+        let x_4 = 1u8;
+        let x_5 = c_l_lake_instinhabitedleaninstall_default_closed_14();
+        let x_6 = c_l_lake_instinhabitedleaninstall_default_closed_13();
+        let x_7 = c_l_lake_instinhabitedleaninstall_default_closed_12();
+        let x_8 = c_l_lake_instinhabitedleaninstall_default_closed_11();
+        let x_9 = c_l_lake_instinhabitedleaninstall_default_closed_10();
+        let x_10 = c_l_lake_instinhabitedleaninstall_default_closed_9();
+        let x_11 = c_l_lake_instinhabitedleaninstall_default_closed_8();
+        let x_12 = c_l_lake_instinhabitedleaninstall_default_closed_7();
+        let x_13 = c_l_lake_instinhabitedelaninstall_default_closed_2();
+        let x_14 = c_l_lake_instinhabitedleaninstall_default_closed_3();
+        let x_15 = c_l_lake_instinhabitedleaninstall_default_closed_6();
+        let x_16 = c_l_lake_instinhabitedleaninstall_default_closed_4();
+        let x_17 = c_l_lake_instinhabitedleaninstall_default_closed_2();
+        let x_18 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_18.clone(),
+                x_18.clone(),
+                x_17.clone(),
+                x_16.clone(),
+                x_15.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+                x_11.clone(),
+                x_10.clone(),
+                x_9.clone(),
+                x_8.clone(),
+                x_7.clone(),
+                x_6.clone(),
+                x_5.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_1.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            1,
+        )
+        .u8(0, x_4)
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_2`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_leanexe_closed_0();
+        let x_2 = c_l_lake_instinhabitedleaninstall_default_closed_1();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_3`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_leansharedlibdir_closed_0();
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_4`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_leanexe_closed_0();
+        let x_2 = c_l_lake_instinhabitedleaninstall_default_closed_3();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_5`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("include")));
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_6`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedleaninstall_default_closed_5();
+        let x_2 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_system_filepath_join(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_7`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_lake_leanexe(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_8`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_lake_leanirexe(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lake.instInhabitedLeanInstall.default._closed_9`
+pub fn c_l_lake_instinhabitedleaninstall_default_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lake_instinhabitedelaninstall_default_closed_0();
+        f_l_lake_leancexe(x_1.clone())
+    });
+    V.get().clone()
 }
 
 /// `Lake.instInhabitedOrderedTagAttribute`
@@ -1000,6 +1464,30 @@ pub fn c_l_lake_lakeconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lake.lakeExe`
+pub fn c_l_lake_lakeexe() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lake_lakeexe_closed_1());
+    V.get().clone()
+}
+
+/// `Lake.lakeExe._closed_0`
+pub fn c_l_lake_lakeexe_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("lake")));
+    V.get().clone()
+}
+
+/// `Lake.lakeExe._closed_1`
+pub fn c_l_lake_lakeexe_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = G_L_SYSTEM_FILEPATH_EXEEXTENSION.get().clone();
+        let x_2 = c_l_lake_lakeexe_closed_0();
+        f_l_system_filepath_addextension(x_2.clone(), &x_1)
+    });
+    V.get().clone()
+}
+
 /// `Lake.LeanConfig.instDecodeToml`
 pub fn c_l_lake_leanconfig_instdecodetoml() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -1026,6 +1514,13 @@ pub fn c_l_lake_leanconfig_instdecodetoml_closed_1() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lake.leanExe._closed_0`
+pub fn c_l_lake_leanexe_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("lean")));
+    V.get().clone()
+}
+
 /// `Lake.LeanOption.decodeToml._closed_4`
 pub fn c_l_lake_leanoption_decodetoml_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
@@ -1039,6 +1534,13 @@ pub fn c_l_lake_leanoption_decodetoml_closed_5() -> lean_obj::Obj {
         let x_1 = c_l_lake_leanoption_decodetoml_closed_4();
         f_l_lean_name_mkstr1(x_1.clone())
     });
+    V.get().clone()
+}
+
+/// `Lake.leanSharedLibDir._closed_0`
+pub fn c_l_lake_leansharedlibdir_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("lib")));
     V.get().clone()
 }
 
@@ -1771,6 +2273,16 @@ pub fn c_l_private_lake_cli_main_0_lake_lake_script_run_boxed_const_1() -> lean_
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 0u32;
         lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lake.Config.InstallPath.0.Lake.leanSharedDynlibs.winLib._closed_1`
+pub fn c_l_private_lake_config_installpath_0_lake_leanshareddynlibs_winlib_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())
     });
     V.get().clone()
 }

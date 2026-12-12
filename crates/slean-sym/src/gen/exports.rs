@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d5b1649dd886f79c
+//! ports.txt fingerprint: 4352b5e07303a933
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -5436,6 +5436,18 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_instInhabitedProofInstArgInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_arg_info_default;
     global l_Lean_Meta_Sym_instInhabitedProofInstInfo = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_info;
     global l_Lean_Meta_Sym_instInhabitedProofInstInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_info_default;
+    port "Lean.Meta.Sym.instInhabitedSymExtension" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension {
+        fn l_Lean_Meta_Sym_instInhabitedSymExtension(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>>;
+        red_arg l_Lean_Meta_Sym_instInhabitedSymExtension___redArg(void) boxed l_Lean_Meta_Sym_instInhabitedSymExtension___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.instInhabitedSymExtension.default" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default {
+        fn l_Lean_Meta_Sym_instInhabitedSymExtension_default(x0: _ O) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>;
+        red_arg l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg(void) boxed l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0 {
+        fn l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___lam__0(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___lam__0___boxed;
+    }
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_unfoldReducibleStep___boxed;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2eb6313ade300a93
+//! ports.txt fingerprint: 90befdcc9ff02359
 
 lean_obj::export! {
     module lean_elab_builtindo = "Lean.Elab.BuiltinDo";
@@ -1308,14 +1308,6 @@ lean_obj::export! {
         l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim (boxed)
         l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Term_Do_ToTerm_Kind_regular_elim___redArg___boxed(O) -> O; // Lean.Elab.Term.Do.ToTerm.Kind.regular.elim._redArg (boxed)
-        l_Lean_Elab_Term_Do_instInhabitedAlt(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt def (Erased, TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAltExpr(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAltExpr def (Erased, TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAltExpr___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAltExpr._redArg def (TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAltExpr_default(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAltExpr.default def (Erased, TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAltExpr_default___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAltExpr.default._redArg def (TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAlt___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt._redArg def (TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAlt_default(O, O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt.default def (Erased, TObject) : Object
-        l_Lean_Elab_Term_Do_instInhabitedAlt_default___redArg(O) -> O; // Lean.Elab.Term.Do.instInhabitedAlt.default._redArg def (TObject) : Object
     ];
     aliases [];
     globals [];
@@ -1323,6 +1315,22 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Elab_Term_Do_ToTerm_instInhabitedKind "Lean.Elab.Term.Do.ToTerm.instInhabitedKind" u8] meta [];
     global l_Lean_Elab_Term_Do_instInhabitedCode = crate::derived::lean_elab_term_do_inst_inhabited_code;
     global l_Lean_Elab_Term_Do_instInhabitedCode_default = crate::derived::lean_elab_term_do_inst_inhabited_code_default;
+    port "Lean.Elab.Term.Do.instInhabitedAlt" = crate::derived::lean_elab_term_do_inst_inhabited_alt {
+        fn l_Lean_Elab_Term_Do_instInhabitedAlt(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::legacy::Alt<lean_obj::Obj>>;
+        red_arg l_Lean_Elab_Term_Do_instInhabitedAlt___redArg(x1);
+    }
+    port "Lean.Elab.Term.Do.instInhabitedAlt.default" = crate::derived::lean_elab_term_do_inst_inhabited_alt_default {
+        fn l_Lean_Elab_Term_Do_instInhabitedAlt_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::elab::r#do::legacy::Alt<lean_obj::Obj>;
+        red_arg l_Lean_Elab_Term_Do_instInhabitedAlt_default___redArg(x1);
+    }
+    port "Lean.Elab.Term.Do.instInhabitedAltExpr" = crate::derived::lean_elab_term_do_inst_inhabited_alt_expr {
+        fn l_Lean_Elab_Term_Do_instInhabitedAltExpr(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#do::legacy::AltExpr<lean_obj::Obj>>;
+        red_arg l_Lean_Elab_Term_Do_instInhabitedAltExpr___redArg(x1);
+    }
+    port "Lean.Elab.Term.Do.instInhabitedAltExpr.default" = crate::derived::lean_elab_term_do_inst_inhabited_alt_expr_default {
+        fn l_Lean_Elab_Term_Do_instInhabitedAltExpr_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::elab::r#do::legacy::AltExpr<lean_obj::Obj>;
+        red_arg l_Lean_Elab_Term_Do_instInhabitedAltExpr_default___redArg(x1);
+    }
     port "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeqElems" = crate::do_::legacy::get_do_seq_elems {
         fn l___private_Lean_Elab_Do_Legacy_0__Lean_Elab_Term_getDoSeqElems(x0: lean_types::init::prelude::Syntax) -> lean_types::List<lean_types::init::prelude::Syntax>;
     }
