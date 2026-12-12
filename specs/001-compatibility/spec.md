@@ -26,6 +26,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 - **FR8 — Fast modes are opt-in.** A fast mode MUST be off by default. It MAY become the default only after the oracle shows identical outcomes (FR1, FR2, FR4) with it on, over Lean's tests, lean-bench and Mathlib. Heartbeat counts are reported but are not part of that bar.
 - **FR9 — Lean's own nondeterminism.** Where the reference itself varies between runs (heartbeats charged by timing-dependent task work), slean MUST stay within the reference's observed range, and checks MUST compare against that range, not against one run.
 - **FR10 — Same tools.** `slean`'s `lake` MUST accept the reference's command lines and produce the reference's output text, exit codes and build outputs.
+- **FR11 — Same panics.** A Lean-level panic the reference raises (`panic!`, `unreachable!`, a `get!` on a missing key or a `none`) MUST be raised by slean at the same point with the same message, and the run MUST go on with the same default value (`Inhabited`, or `pure default` in a monad), so that stderr matches the reference's but for the backtrace (the native stack).
 
 ## Verification plan
 
@@ -41,6 +42,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 | FR8 | `oracle lean-bench`; `oracle mathlib-modules` | integration, corpus |
 | FR9 | `stable_commands_exact_varying_within_range`; `oracle heartbeats` | unit, integration |
 | FR10 | `oracle lean-tests`; `oracle lean-bench` | integration |
+| FR11 | `oracle slean-tests` (tests/lean/compiler/explicit_boxing_unreachable.lean: ExplicitBoxing's and ExplicitRC's panics, in a child lean run with LEAN_BACKTRACE=0) | integration |
 
 ## Decision log
 

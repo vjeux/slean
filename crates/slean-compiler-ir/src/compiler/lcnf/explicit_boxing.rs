@@ -389,7 +389,7 @@ impl Box {
             }
             CodeView::Jmp { fvar_id, args } => {
                 let Some(jp) = find_fun_decl(m, Purity::Impure, fvar_id) else {
-                    return Ok(code.clone());
+                    return Ok(unreachable_code(EXPLICIT_BOXING, 284, 44));
                 };
                 let ps = jp.params().clone();
                 let f = fvar_id.clone();
@@ -405,7 +405,8 @@ impl Box {
                 )
             }
             CodeView::Unreach { .. } => Ok(code_update_unreach(code, self.result_type.clone())),
-            _ => Ok(code.clone()),
+            // `.inc .. | .dec .. | .oset .. | .setTag .. | .del .. => unreachable!`
+            _ => Ok(unreachable_code(EXPLICIT_BOXING, 287, 59)),
         }
     }
 
@@ -420,7 +421,7 @@ impl Box {
             LetValueView::Fap { r#fn, .. } => {
                 match phase_ext::get_impure_signature_q(m.inner_mut(), r#fn.clone())?.get() {
                     Some(sig) => sig.r#type().clone(),
-                    None => current.clone(),
+                    None => unreachable_expr(301, 45),
                 }
             }
             LetValueView::Pap { .. } => ty(OBJ_N.get()),
@@ -438,6 +439,9 @@ impl Box {
                 _ => current.clone(),
             },
             LetValueView::Ctor { i, .. } => lb::ctor_info_r_type(i),
+            LetValueView::Box { .. }
+            | LetValueView::Unbox { .. }
+            | LetValueView::IsShared { .. } => unreachable_expr(316, 44),
             _ => current.clone(),
         })
     }
@@ -498,7 +502,7 @@ impl Box {
                     .get()
                     .cloned()
                 else {
-                    return Ok(code_update_let(code, decl, k));
+                    return Ok(unreachable_code(VISIT_LET, 336, 45));
                 };
                 let ps = sig.params().clone();
                 let st = sig.r#type().clone();
@@ -526,7 +530,7 @@ impl Box {
                     .get()
                     .cloned()
                 else {
-                    return Ok(code_update_let(code, decl, k));
+                    return Ok(unreachable_code(VISIT_LET, 341, 45));
                 };
                 let f = if requires_boxed_version(m, &sig) {
                     mk_boxed_name(r#fn)
@@ -566,6 +570,9 @@ impl Box {
                     b.unbox_result_if_needed(m, code, &decl, k)
                 },
             ),
+            LetValueView::Box { .. }
+            | LetValueView::Unbox { .. }
+            | LetValueView::IsShared { .. } => Ok(unreachable_code(VISIT_LET, 353, 44)),
             _ => {
                 let decl = let_decl_update(m, &decl, t, decl.value().clone());
                 Ok(code_update_let(code, decl, k))
@@ -772,4 +779,41 @@ pub fn explicit_boxing_pass() -> lean_types::lean::compiler::lcnf::pass_manager:
 
 lean_obj::import! {
     pap fn explicit_boxing_run() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ExplicitBoxing_0__Lean_Compiler_LCNF_run___boxed" / 6;
+}
+
+const MODULE: &str = "Lean.Compiler.LCNF.ExplicitBoxing";
+const EXPLICIT_BOXING: &str =
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing";
+const TRY_CORRECT_LET_DECL_TYPE: &str = "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.tryCorrectLetDeclType";
+const VISIT_LET: &str =
+    "_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing.visitLet";
+
+/// `unreachable!` in `BoxM (Code .impure)` at `decl`'s `line:col`: the panic, then `pure default`
+/// (`instInhabitedOfMonad`, the code's `Inhabited` default), so the pass goes on as the original
+/// does (spec 001 FR11).
+fn unreachable_code(decl: &str, line: u32, col: u32) -> Code {
+    crate::panic_at(
+        <Code as lean_types::derive::Inhabited>::default_value(),
+        decl,
+        MODULE,
+        line,
+        col,
+        "unreachable code has been reached",
+    )
+}
+
+/// `unreachable!` in `tryCorrectLetDeclType`'s `BoxM Expr`: the panic, then `pure default`
+/// (`instInhabitedExpr`'s value).
+fn unreachable_expr(line: u32, col: u32) -> Expr {
+    crate::panic_at(
+        lean_calls::lean::expr::INST_INHABITED_EXPR
+            .get()
+            .default()
+            .clone(),
+        TRY_CORRECT_LET_DECL_TYPE,
+        MODULE,
+        line,
+        col,
+        "unreachable code has been reached",
+    )
 }

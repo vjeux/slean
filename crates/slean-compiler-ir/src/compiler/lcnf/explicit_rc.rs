@@ -385,7 +385,8 @@ impl Rc<'_, '_> {
     fn var_info(&self, f: &FVarId) -> VarInfo {
         match self.ctx.var_map.get(f) {
             Some(i) => i.clone(),
-            None => crate::hash_map_get_bang_missing(VarInfo::default()),
+            // `varMap : FVarIdMap VarInfo`, a tree map.
+            None => crate::tree_map_get_bang_missing(VarInfo::default()),
         }
     }
 
@@ -854,7 +855,8 @@ impl Rc<'_, '_> {
             CodeView::Jmp { fvar_id, args } => {
                 let jp_live = match self.ctx.jp_live.get(fvar_id) {
                     Some(l) => l.clone(),
-                    None => crate::hash_map_get_bang_missing(LiveVars::default()),
+                    // `jpLiveVarMap : FVarIdMap LiveVars`, a tree map.
+                    None => crate::tree_map_get_bang_missing(LiveVars::default()),
                 };
                 self.live = self.add_borrows(jp_live);
                 let pu = crate::lcnf_m::get_purity(self.m);

@@ -209,6 +209,20 @@ pub(crate) fn hash_map_get_bang_missing<T>(default: T) -> T {
     default
 }
 
+/// The panic of `TreeMap.get!` on a missing key (`DTreeMap.Internal.Impl.Const.get!`: `FVarIdMap`,
+/// `NameMap`), returning `default` (spec 001 FR11).
+pub(crate) fn tree_map_get_bang_missing<T>(default: T) -> T {
+    panic_at(
+        Obj::boxed(0),
+        "Std.DTreeMap.Internal.Impl.Const.get!",
+        "Std.Data.DTreeMap.Internal.Queries",
+        227,
+        13,
+        "Key is not present in map",
+    );
+    default
+}
+
 /// The runtime's out-of-bounds panic of `a[i]!` (`lean_array_get_panic`), returning `default`.
 pub(crate) fn array_get_bang_out_of_bounds<T>(default: T) -> T {
     lean_calls::init::prelude::panic_core(
