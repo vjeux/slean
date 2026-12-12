@@ -11,7 +11,14 @@
 //! Safe code over MetaM, lean-types views and lean-containers; entries from export!.
 
 use crate::normalize_pattern::{St, is_candidate_symbol, normalize, symbol_priorities_get_prio};
-use lean_calls::lean::meta::tactic::grind::e_match_theorem as emt;
+/// The compiled items this file calls, named one by one: a module alias would make every
+/// identifier of the file a lean-calls candidate (spec 016 FR47) and keep bindings of the
+/// private helpers this file ports (the all-Rust link's unresolved symbols).
+mod emt {
+    pub use lean_calls::lean::meta::tactic::grind::e_match_theorem::{
+        CHECK_INFER_PATTERN_DISCREPANCY, INFER_PATTERN, log_pattern_when, pp_pattern,
+    };
+}
 use lean_containers::hash_set::HashSetExt;
 use lean_obj::{LArray, Nat};
 use lean_types::init::prelude::Name;

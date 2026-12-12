@@ -8,7 +8,11 @@
 //! Safe code over MetaM and lean-types views; entries from export!.
 
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::e_match_theorem as emt;
+/// The compiled item this file calls, named: a module alias would make every identifier of the
+/// file a lean-calls candidate (spec 016 FR47).
+mod emt {
+    pub use lean_calls::lean::meta::tactic::grind::e_match_theorem::is_match_congr_eq_const;
+}
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::Name;
 use lean_types::lean::expr::Expr;
