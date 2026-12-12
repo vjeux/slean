@@ -3159,15 +3159,27 @@ pub fn commit_const(
     };
     let val = decl::to_constant_val(&info);
     commit_signature(res.clone(), val.clone())?;
+    // As the compiled code does, the fields used below are taken and `res` released before the
+    // checks: its main environment, whose tasks map the promises, is then freed before an
+    // unresolved promise is (a dropped promise resolves to `none`, and live dependents would build
+    // the fallback constant, which panics for an inductive).
+    let (const_name, res_kind, exported_kind_q, sig_promise, const_promise) = (
+        res.const_name().clone(),
+        res.kind(),
+        res.exported_kind_q().clone(),
+        res.sig_promise().clone(),
+        res.const_promise().clone(),
+    );
+    drop(res);
     let kind = constant_kind_of(&info);
-    if res.kind() != kind {
+    if res_kind != kind {
         return Err(commit_error(format!(
             "AddConstAsyncResult.commitConst: constant has kind {} but expected {}",
             kind_repr(kind),
-            kind_repr(res.kind())
+            kind_repr(res_kind)
         )));
     }
-    let sig: ConstantVal = lean_calls::init::system::promise::result_bang(res.sig_promise())
+    let sig: ConstantVal = lean_calls::init::system::promise::result_bang(&sig_promise)
         .get()
         .clone();
     let lps = val.level_params();
@@ -3201,16 +3213,10 @@ pub fn commit_const(
             e.clone()
         }
         None => {
-            if res.exported_kind_q().get().is_none() {
+            if exported_kind_q.get().is_none() {
                 info.clone()
             } else {
-                match find_q(
-                    set_exporting(env.clone(), true),
-                    res.const_name().clone(),
-                    false,
-                )
-                .get()
-                {
+                match find_q(set_exporting(env.clone(), true), const_name.clone(), false).get() {
                     Some(e) => e.clone(),
                     None => info.clone(),
                 }
@@ -3220,7 +3226,7 @@ pub fn commit_const(
     let exts = env.base().private().extensions().clone();
     let nested = env.async_consts_map().clone();
     let v = ConstPromiseVal::mk(info, exported, exts, nested);
-    lean_calls::init::system::promise::resolve(v, res.const_promise());
+    lean_calls::init::system::promise::resolve(v, &const_promise);
     Ok(())
 }
 
