@@ -256,7 +256,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
 /// and the porting crates migrating onto lean-types: budgets that may only go down (spec 003 FR2,
 /// FR1). A crate leaves this list for TIER1_BUDGETS once audited, or for FORBID once at zero.
 pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
-    ("slean-rt-core", 944),
+    // -6 (Dec 12, the Darwin port): timespecs built as literals, the libc structs zeroed by one
+    // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
+    ("slean-rt-core", 938),
     ("slean-ir", 87),
     ("slean-kernel-lean", 175),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).

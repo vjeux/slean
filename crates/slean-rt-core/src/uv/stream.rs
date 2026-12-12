@@ -129,7 +129,23 @@ fn lp() -> &'static mut Loop {
 
 /// `uv__socket`: non-blocking, close-on-exec.
 pub fn new_socket_fd(domain: c_int, ty: c_int) -> Result<c_int, c_int> {
-    let fd = unsafe { libc::socket(domain, ty | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0) };
+    let fd = unsafe {
+        #[cfg(target_os = "linux")]
+        let fd = libc::socket(domain, ty | libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC, 0);
+        #[cfg(target_os = "macos")]
+        let fd = {
+            let fd = libc::socket(domain, ty, 0);
+            if fd >= 0 {
+                let e = crate::os::set_cloexec_nonblock(fd, true);
+                if e != 0 {
+                    libc::close(fd);
+                    return Err(e);
+                }
+            }
+            fd
+        };
+        fd
+    };
     if fd < 0 { Err(uv_errno()) } else { Ok(fd) }
 }
 
@@ -154,8 +170,14 @@ unsafe fn tcp_keepalive_fd(fd: c_int, on: bool, delay: u32) -> c_int {
         if delay == 0 {
             return -1;
         }
+        // the idle time before the first probe: `TCP_KEEPIDLE` on Linux, `TCP_KEEPALIVE` on
+        // Darwin (libuv's `uv__tcp_keepalive`)
+        #[cfg(target_os = "linux")]
+        let idle = libc::TCP_KEEPIDLE;
+        #[cfg(target_os = "macos")]
+        let idle = libc::TCP_KEEPALIVE;
         for (name, v) in [
-            (libc::TCP_KEEPIDLE, delay as c_int),
+            (idle, delay as c_int),
             (libc::TCP_KEEPINTVL, 1),
             (libc::TCP_KEEPCNT, 10),
         ] {
@@ -230,7 +252,7 @@ pub unsafe fn tcp_bind(t: *mut Tcp, addr: *const libc::sockaddr, len: libc::sock
                 return e;
             }
         }
-        *libc::__errno_location() = 0;
+        *crate::os::errno_location() = 0;
         let r = libc::bind(fd, addr, len);
         let errno = crate::io::errno();
         if r == -1 && errno != libc::EADDRINUSE {
@@ -266,7 +288,7 @@ pub unsafe fn tcp_connect(
                 return e;
             }
             let r = loop {
-                *libc::__errno_location() = 0;
+                *crate::os::errno_location() = 0;
                 let r = libc::connect((*t).io.fd, addr, len);
                 if !(r == -1 && crate::io::errno() == libc::EINTR) {
                     break r;
@@ -285,7 +307,7 @@ pub unsafe fn tcp_connect(
         }
         l.req_register();
         (*t).connect_req = req;
-        l.io_start(&mut (*t).io, libc::EPOLLOUT as u32);
+        l.io_start(&mut (*t).io, super::ev::POLLOUT);
         if (*t).delayed_error != 0 {
             l.io_feed(&mut (*t).io);
         }
@@ -313,7 +335,7 @@ pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
         (*t).flags |= BOUND;
         (*t).io.cb = server_io;
         let l = lp();
-        l.io_start(&mut (*t).io, libc::EPOLLIN as u32);
+        l.io_start(&mut (*t).io, super::ev::POLLIN);
         l.handle_start(t as *mut Handle);
         0
     }
@@ -322,12 +344,24 @@ pub unsafe fn listen(t: *mut Tcp, backlog: c_int, cb: ConnectionCb) -> c_int {
 unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
     unsafe {
         let t = tcp_of(w);
+        #[cfg(target_os = "linux")]
         let fd = libc::accept4(
             (*t).io.fd,
             null_mut(),
             null_mut(),
             libc::SOCK_NONBLOCK | libc::SOCK_CLOEXEC,
         );
+        // no `accept4` on Darwin: the flags after `accept` (libuv's `uv__accept`)
+        #[cfg(target_os = "macos")]
+        let fd = {
+            let fd = libc::accept((*t).io.fd, null_mut(), null_mut());
+            if fd >= 0 && crate::os::set_cloexec_nonblock(fd, true) != 0 {
+                libc::close(fd);
+                -1
+            } else {
+                fd
+            }
+        };
         if fd < 0 {
             // EAGAIN, or an error libuv sheds (EMFILE: no handling of the reserve fd here)
             return;
@@ -338,7 +372,7 @@ unsafe fn server_io(w: *mut IoWatcher, _events: u32) {
         }
         if (*t).accepted_fd != -1 {
             // not accepted yet: stop accepting until `accept` takes it
-            lp().io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+            lp().io_stop(&mut (*t).io, super::ev::POLLIN);
         }
     }
 }
@@ -357,7 +391,7 @@ pub unsafe fn accept(server: *mut Tcp, client: *mut Tcp) -> c_int {
         }
         (*server).accepted_fd = -1;
         if err == 0 {
-            lp().io_start(&mut (*server).io, libc::EPOLLIN as u32);
+            lp().io_start(&mut (*server).io, super::ev::POLLIN);
         }
         err
     }
@@ -380,7 +414,7 @@ pub unsafe fn read_start(t: *mut Tcp, alloc_cb: AllocCb, read_cb: ReadCb) -> c_i
         (*t).read_cb = Some(read_cb);
         (*t).alloc_cb = Some(alloc_cb);
         let l = lp();
-        l.io_start(&mut (*t).io, libc::EPOLLIN as u32);
+        l.io_start(&mut (*t).io, super::ev::POLLIN);
         l.handle_start(t as *mut Handle);
         0
     }
@@ -394,7 +428,7 @@ pub unsafe fn read_stop(t: *mut Tcp) {
         }
         (*t).flags &= !READING;
         let l = lp();
-        l.io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+        l.io_stop(&mut (*t).io, super::ev::POLLIN);
         l.handle_stop(t as *mut Handle);
         (*t).read_cb = None;
         (*t).alloc_cb = None;
@@ -406,7 +440,7 @@ unsafe fn stream_eof(t: *mut Tcp) {
         (*t).flags |= READ_EOF;
         (*t).flags &= !READING;
         let l = lp();
-        l.io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+        l.io_stop(&mut (*t).io, super::ev::POLLIN);
         l.handle_stop(t as *mut Handle);
         if let Some(cb) = (*t).read_cb {
             cb(t, UV_EOF);
@@ -436,7 +470,7 @@ unsafe fn do_read(t: *mut Tcp) {
                 let errno = crate::io::errno();
                 if errno == libc::EAGAIN || errno == libc::EWOULDBLOCK {
                     if (*t).flags & READING != 0 {
-                        lp().io_start(&mut (*t).io, libc::EPOLLIN as u32);
+                        lp().io_start(&mut (*t).io, super::ev::POLLIN);
                     }
                     read_cb(t, 0);
                 } else {
@@ -445,7 +479,7 @@ unsafe fn do_read(t: *mut Tcp) {
                     if (*t).flags & READING != 0 {
                         (*t).flags &= !READING;
                         let l = lp();
-                        l.io_stop(&mut (*t).io, libc::EPOLLIN as u32);
+                        l.io_stop(&mut (*t).io, super::ev::POLLIN);
                         l.handle_stop(t as *mut Handle);
                     }
                 }
@@ -487,7 +521,7 @@ pub unsafe fn write(req: *mut WriteReq, t: *mut Tcp, bufs: Vec<(*const u8, usize
         } else if empty_queue {
             do_write(t);
         } else {
-            l.io_start(&mut (*t).io, libc::EPOLLOUT as u32);
+            l.io_start(&mut (*t).io, super::ev::POLLOUT);
         }
         0
     }
@@ -566,11 +600,11 @@ unsafe fn do_write(t: *mut Tcp) {
                 {
                     (*req).error = -errno;
                     write_req_finish(t, req);
-                    lp().io_stop(&mut (*t).io, libc::EPOLLOUT as u32);
+                    lp().io_stop(&mut (*t).io, super::ev::POLLOUT);
                     return;
                 }
             }
-            lp().io_start(&mut (*t).io, libc::EPOLLOUT as u32);
+            lp().io_start(&mut (*t).io, super::ev::POLLOUT);
             return;
         }
     }
@@ -601,7 +635,7 @@ unsafe fn flush_write_queue(t: *mut Tcp, error: c_int) {
 unsafe fn drain(t: *mut Tcp) {
     unsafe {
         if !(*t).handle.is_closing() {
-            lp().io_stop(&mut (*t).io, libc::EPOLLOUT as u32);
+            lp().io_stop(&mut (*t).io, super::ev::POLLOUT);
         }
         let req = (*t).shutdown_req;
         if req.is_null() {
@@ -670,7 +704,7 @@ unsafe fn stream_connect(t: *mut Tcp) {
         let l = lp();
         l.req_unregister();
         if error < 0 || (*t).write_queue.is_empty() {
-            l.io_stop(&mut (*t).io, libc::EPOLLOUT as u32);
+            l.io_stop(&mut (*t).io, super::ev::POLLOUT);
         }
         ((*req).cb)(req, error);
         if (*t).io.fd == -1 {
@@ -691,10 +725,10 @@ unsafe fn stream_io(w: *mut IoWatcher, events: u32) {
             return;
         }
         let (pin, pout, perr, phup) = (
-            libc::EPOLLIN as u32,
-            libc::EPOLLOUT as u32,
-            libc::EPOLLERR as u32,
-            libc::EPOLLHUP as u32,
+            super::ev::POLLIN,
+            super::ev::POLLOUT,
+            super::ev::POLLERR,
+            super::ev::POLLHUP,
         );
         if events & (pin | perr | phup) != 0 {
             do_read(t);

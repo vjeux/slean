@@ -1,8 +1,8 @@
 //! UDP handles: a Rust port of libuv's `src/unix/udp.c` (libuv 1.48.0, MIT license, see
 //! `LICENSE-libuv`), restricted to what Lean's bindings use: lazily created sockets (deferred bind
 //! to the wildcard address), bind with address reuse, connect, `recvmsg`-based receive with an
-//! allocation callback, queued sends batched with `sendmmsg`, socket options and close (pending
-//! sends complete with `ECANCELED`).
+//! allocation callback, queued sends batched with `sendmmsg` (sent one by one on Darwin), socket
+//! options and close (pending sends complete with `ECANCELED`).
 
 use super::ev::{Handle, IoWatcher, Kind, Loop};
 use super::{UV_EINVAL, uv_errno};
@@ -39,7 +39,7 @@ impl UdpSend {
         UdpSend {
             cb,
             data,
-            addr: unsafe { core::mem::zeroed() },
+            addr: crate::os::zeroed(),
             addrlen: 0,
             bufs: Vec::new(),
             status: 0,
@@ -176,7 +176,7 @@ pub unsafe fn connect(u: *mut Udp, addr: *const libc::sockaddr) -> c_int {
             return e;
         }
         let r = loop {
-            *libc::__errno_location() = 0;
+            *crate::os::errno_location() = 0;
             let r = libc::connect((*u).io.fd, addr, len);
             if !(r == -1 && crate::io::errno() == libc::EINTR) {
                 break r;
@@ -247,10 +247,10 @@ pub unsafe fn send(
         if empty_queue && (*u).flags & PROCESSING == 0 {
             sendmsg(u);
             if !(*u).write_queue.is_empty() {
-                l.io_start(&mut (*u).io, libc::EPOLLOUT as u32);
+                l.io_start(&mut (*u).io, super::ev::POLLOUT);
             }
         } else {
-            l.io_start(&mut (*u).io, libc::EPOLLOUT as u32);
+            l.io_start(&mut (*u).io, super::ev::POLLOUT);
         }
         0
     }
@@ -263,24 +263,54 @@ unsafe fn sendmsg(u: *mut Udp) {
         }
         while !(*u).write_queue.is_empty() {
             let batch: Vec<*mut UdpSend> = (*u).write_queue.iter().take(20).copied().collect();
-            let mut hdrs: Vec<libc::mmsghdr> = batch
+            // one header per send: `mmsghdr`s for `sendmmsg` on Linux, plain `msghdr`s sent one
+            // by one on Darwin (libuv's `uv__udp_sendmsg` without `sendmmsg`)
+            #[cfg(target_os = "linux")]
+            type Hdr = libc::mmsghdr;
+            #[cfg(target_os = "macos")]
+            type Hdr = libc::msghdr;
+            let mut hdrs: Vec<Hdr> = batch
                 .iter()
                 .map(|&r| {
-                    let mut h: libc::mmsghdr = core::mem::zeroed();
+                    let mut h: Hdr = core::mem::zeroed();
+                    #[cfg(target_os = "linux")]
+                    let m = &mut h.msg_hdr;
+                    #[cfg(target_os = "macos")]
+                    let m = &mut h;
                     if (*r).addr.ss_family as c_int != libc::AF_UNSPEC {
-                        h.msg_hdr.msg_name = &mut (*r).addr as *mut _ as *mut c_void;
-                        h.msg_hdr.msg_namelen = (*r).addrlen;
+                        m.msg_name = &mut (*r).addr as *mut _ as *mut c_void;
+                        m.msg_namelen = (*r).addrlen;
                     }
-                    h.msg_hdr.msg_iov = (*r).bufs.as_mut_ptr();
-                    h.msg_hdr.msg_iovlen = (*r).bufs.len();
+                    m.msg_iov = (*r).bufs.as_mut_ptr();
+                    m.msg_iovlen = (*r).bufs.len() as _;
                     h
                 })
                 .collect();
+            #[cfg(target_os = "linux")]
             let n = loop {
                 let n = libc::sendmmsg((*u).io.fd, hdrs.as_mut_ptr(), hdrs.len() as u32, 0);
                 if !(n == -1 && crate::io::errno() == libc::EINTR) {
                     break n;
                 }
+            };
+            // the sends that went out before the first failure, as `sendmmsg` counts them (-1
+            // with `errno` when the first fails)
+            #[cfg(target_os = "macos")]
+            let n = {
+                let mut sent: c_int = 0;
+                for h in hdrs.iter_mut() {
+                    let r = loop {
+                        let r = libc::sendmsg((*u).io.fd, h, 0);
+                        if !(r == -1 && crate::io::errno() == libc::EINTR) {
+                            break r;
+                        }
+                    };
+                    if r == -1 {
+                        break;
+                    }
+                    sent += 1;
+                }
+                if sent == 0 { -1 } else { sent }
             };
             if n < 1 {
                 let e = crate::io::errno();
@@ -321,8 +351,8 @@ unsafe fn run_completed(u: *mut Udp) {
         }
         if (*u).write_queue.is_empty() {
             let l = lp();
-            l.io_stop(&mut (*u).io, libc::EPOLLOUT as u32);
-            if !l.io_active(&(*u).io, libc::EPOLLIN as u32) {
+            l.io_stop(&mut (*u).io, super::ev::POLLOUT);
+            if !l.io_active(&(*u).io, super::ev::POLLIN) {
                 l.handle_stop(u as *mut Handle);
             }
         }
@@ -385,10 +415,10 @@ unsafe fn recvmsg(u: *mut Udp) {
 unsafe fn udp_io(w: *mut IoWatcher, events: u32) {
     unsafe {
         let u = udp_of(w);
-        if events & (libc::EPOLLIN | libc::EPOLLERR) as u32 != 0 && (*u).recv_cb.is_some() {
+        if events & (super::ev::POLLIN | super::ev::POLLERR) != 0 && (*u).recv_cb.is_some() {
             recvmsg(u);
         }
-        if events & libc::EPOLLOUT as u32 != 0 {
+        if events & super::ev::POLLOUT != 0 {
             sendmsg(u);
             run_completed(u);
         }
@@ -399,7 +429,7 @@ unsafe fn udp_io(w: *mut IoWatcher, events: u32) {
 pub unsafe fn recv_start(u: *mut Udp, alloc_cb: AllocCb, recv_cb: RecvCb) -> c_int {
     unsafe {
         let l = lp();
-        if l.io_active(&(*u).io, libc::EPOLLIN as u32) {
+        if l.io_active(&(*u).io, super::ev::POLLIN) {
             return super::stream::UV_EALREADY;
         }
         let e = maybe_deferred_bind(u, libc::AF_INET, false);
@@ -408,7 +438,7 @@ pub unsafe fn recv_start(u: *mut Udp, alloc_cb: AllocCb, recv_cb: RecvCb) -> c_i
         }
         (*u).alloc_cb = Some(alloc_cb);
         (*u).recv_cb = Some(recv_cb);
-        l.io_start(&mut (*u).io, libc::EPOLLIN as u32);
+        l.io_start(&mut (*u).io, super::ev::POLLIN);
         l.handle_start(u as *mut Handle);
         0
     }
@@ -418,8 +448,8 @@ pub unsafe fn recv_start(u: *mut Udp, alloc_cb: AllocCb, recv_cb: RecvCb) -> c_i
 pub unsafe fn recv_stop(u: *mut Udp) {
     unsafe {
         let l = lp();
-        l.io_stop(&mut (*u).io, libc::EPOLLIN as u32);
-        if !l.io_active(&(*u).io, libc::EPOLLOUT as u32) {
+        l.io_stop(&mut (*u).io, super::ev::POLLIN);
+        if !l.io_active(&(*u).io, super::ev::POLLOUT) {
             l.handle_stop(u as *mut Handle);
         }
         (*u).alloc_cb = None;
@@ -629,9 +659,15 @@ pub unsafe fn set_membership(
                 mreq.ipv6mr_interface = ip6_scope_id(i);
             }
             mreq.ipv6mr_multiaddr.s6_addr = m6;
+            // libuv's `uv__udp_set_membership6`: Darwin names them `IPV6_JOIN_GROUP` and
+            // `IPV6_LEAVE_GROUP`
+            #[cfg(target_os = "linux")]
+            let (join, leave) = (libc::IPV6_ADD_MEMBERSHIP, libc::IPV6_DROP_MEMBERSHIP);
+            #[cfg(target_os = "macos")]
+            let (join, leave) = (libc::IPV6_JOIN_GROUP, libc::IPV6_LEAVE_GROUP);
             let opt = match membership {
-                1 => libc::IPV6_ADD_MEMBERSHIP,
-                0 => libc::IPV6_DROP_MEMBERSHIP,
+                1 => join,
+                0 => leave,
                 _ => return UV_EINVAL,
             };
             if libc::setsockopt(

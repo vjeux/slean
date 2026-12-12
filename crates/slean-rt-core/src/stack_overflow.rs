@@ -5,21 +5,34 @@
 
 use core::ffi::c_void;
 
+#[cfg(target_os = "linux")]
 unsafe extern "C" {
     fn pthread_getattr_np(thread: libc::pthread_t, attr: *mut libc::pthread_attr_t) -> i32;
 }
 
 unsafe fn is_within_stack_guard(addr: *mut c_void) -> bool {
     unsafe {
-        let mut attr: libc::pthread_attr_t = core::mem::zeroed();
-        if libc::pthread_attr_init(&mut attr) != 0 {
-            return false;
-        }
-        pthread_getattr_np(libc::pthread_self(), &mut attr);
-        let mut stackaddr: *mut c_void = core::ptr::null_mut();
-        let mut stacksize: libc::size_t = 0;
-        libc::pthread_attr_getstack(&attr, &mut stackaddr, &mut stacksize);
-        libc::pthread_attr_destroy(&mut attr);
+        // the stack's lowest address: `pthread_getattr_np`'s on Linux; on Darwin the top
+        // `pthread_get_stackaddr_np` gives minus the size (as Lean's `stack_overflow.cpp`)
+        #[cfg(target_os = "linux")]
+        let stackaddr = {
+            let mut attr: libc::pthread_attr_t = core::mem::zeroed();
+            if libc::pthread_attr_init(&mut attr) != 0 {
+                return false;
+            }
+            pthread_getattr_np(libc::pthread_self(), &mut attr);
+            let mut stackaddr: *mut c_void = core::ptr::null_mut();
+            let mut stacksize: libc::size_t = 0;
+            libc::pthread_attr_getstack(&attr, &mut stackaddr, &mut stacksize);
+            libc::pthread_attr_destroy(&mut attr);
+            stackaddr
+        };
+        #[cfg(target_os = "macos")]
+        let stackaddr = {
+            let me = libc::pthread_self();
+            (libc::pthread_get_stackaddr_np(me) as *mut u8)
+                .wrapping_sub(libc::pthread_get_stacksize_np(me)) as *mut c_void
+        };
         // close enough; the actual guard might be bigger, but it's unlikely a Lean function will
         // have stack frames that big. The stack guard is *below* the stack.
         let guard = libc::sysconf(libc::_SC_PAGESIZE) as usize;

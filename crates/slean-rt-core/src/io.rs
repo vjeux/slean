@@ -133,7 +133,11 @@ fn uv_strerror(code: c_int) -> String {
         ENODEV => "no such device",
         ENOENT => "no such file or directory",
         ENOMEM => "not enough memory",
+        // libuv's own codes where the system has no such errno (`UV__ENONET`, ...)
+        #[cfg(target_os = "linux")]
         ENONET => "machine is not on the network",
+        #[cfg(target_os = "macos")]
+        4056 => "machine is not on the network",
         ENOPROTOOPT => "protocol not available",
         ENOSPC => "no space left on device",
         ENOSYS => "function not implemented",
@@ -159,12 +163,18 @@ fn uv_strerror(code: c_int) -> String {
         ENXIO => "no such device or address",
         EMLINK => "too many links",
         EHOSTDOWN => "host is down",
+        #[cfg(target_os = "linux")]
         EREMOTEIO => "remote I/O error",
+        #[cfg(target_os = "macos")]
+        4030 => "remote I/O error",
         ENOTTY => "inappropriate ioctl for device",
         EILSEQ => "illegal byte sequence",
         ESOCKTNOSUPPORT => "socket type not supported",
         ENODATA => "no data available",
+        #[cfg(target_os = "linux")]
         EUNATCH => "protocol driver not attached",
+        #[cfg(target_os = "macos")]
+        4023 => "protocol driver not attached",
         _ => return format!("Unknown system error {code}"),
     };
     msg.to_string()
@@ -710,11 +720,22 @@ pub unsafe extern "C-unwind" fn lean_io_get_random_bytes(nbytes: usize) -> lean_
         let res = lean_alloc_sarray(1, 0, nbytes);
         let mut done = 0;
         while done < nbytes {
+            // `getrandom` on Linux; `getentropy` on Darwin, at most 256 bytes a call
+            #[cfg(target_os = "linux")]
             let n = libc::getrandom(
                 lean_sarray_cptr(res).add(done) as *mut c_void,
                 nbytes - done,
                 0,
             );
+            #[cfg(target_os = "macos")]
+            let n = {
+                let k = (nbytes - done).min(256);
+                if libc::getentropy(lean_sarray_cptr(res).add(done) as *mut c_void, k) == 0 {
+                    k as isize
+                } else {
+                    -1
+                }
+            };
             if n < 0 {
                 if errno() != libc::EINTR {
                     let e = errno();
@@ -1078,7 +1099,7 @@ pub unsafe extern "C-unwind" fn lean_io_create_tempfile() -> lean_obj_res {
                 return lean_io_result_mk_error(lean_decode_uv_error(e, core::ptr::null_mut()));
             }
         };
-        let fd = libc::mkostemp(path.as_mut_ptr() as *mut c_char, libc::O_CLOEXEC);
+        let fd = crate::os::mkostemp(path.as_mut_ptr() as *mut c_char, libc::O_CLOEXEC);
         if fd < 0 {
             return lean_io_result_mk_error(lean_decode_uv_error(-errno(), core::ptr::null_mut()));
         }
@@ -1177,7 +1198,19 @@ pub extern "C-unwind" fn lean_io_process_get_pid() -> u32 {
 
 #[abi]
 pub extern "C-unwind" fn lean_io_get_tid() -> u64 {
-    unsafe { libc::syscall(libc::SYS_gettid) as u64 }
+    // the kernel's thread id: `gettid` on Linux, `pthread_threadid_np` on Darwin (as Lean's
+    // io.cpp)
+    unsafe {
+        #[cfg(target_os = "linux")]
+        let tid = libc::syscall(libc::SYS_gettid) as u64;
+        #[cfg(target_os = "macos")]
+        let tid = {
+            let mut tid: u64 = 0;
+            libc::pthread_threadid_np(0, &mut tid);
+            tid
+        };
+        tid
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

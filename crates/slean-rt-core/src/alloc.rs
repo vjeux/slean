@@ -259,6 +259,7 @@ unsafe fn os_alloc_segment() -> *mut Segment {
         }
         // Transparent huge pages where the system leaves them to madvise (as mimalloc gets
         // them): one fault per 2 MiB instead of per 4 KiB.
+        #[cfg(target_os = "linux")]
         libc::madvise(aligned as *mut libc::c_void, SEG_SIZE, libc::MADV_HUGEPAGE);
         aligned as *mut Segment
     }

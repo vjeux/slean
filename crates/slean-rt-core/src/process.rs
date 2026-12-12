@@ -130,8 +130,9 @@ fn setup_stdio(mode: u8) -> Result<Option<Pipe>, c_int> {
         return Ok(None);
     }
     let mut fds = [0; 2];
-    if unsafe { libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC) } == -1 {
-        return Err(errno());
+    let e = crate::os::pipe_cloexec(&mut fds, false);
+    if e != 0 {
+        return Err(-e);
     }
     Ok(Some(Pipe {
         read: fds[0],

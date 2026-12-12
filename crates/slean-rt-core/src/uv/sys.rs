@@ -15,6 +15,7 @@ fn cstr_bytes(p: *const c_char) -> Vec<u8> {
 }
 
 /// `uv__slurp`: up to `len - 1` bytes of a file.
+#[cfg(target_os = "linux")]
 fn slurp(path: &CStr, len: usize) -> Result<Vec<u8>, c_int> {
     unsafe {
         let fd = libc::open(path.as_ptr(), libc::O_RDONLY | libc::O_CLOEXEC);
@@ -120,7 +121,7 @@ fn getpwuid(uid: libc::uid_t) -> Result<Passwd, c_int> {
     let mut bufsize = 2000;
     loop {
         let mut buf = vec![0 as c_char; bufsize];
-        let mut pw: libc::passwd = unsafe { core::mem::zeroed() };
+        let mut pw: libc::passwd = crate::os::zeroed();
         let mut result: *mut libc::passwd = core::ptr::null_mut();
         let r = loop {
             let r =
@@ -165,7 +166,7 @@ pub fn get_group(gid: libc::gid_t) -> Result<Group, c_int> {
     let mut bufsize = 2000;
     loop {
         let mut buf = vec![0 as c_char; bufsize];
-        let mut gr: libc::group = unsafe { core::mem::zeroed() };
+        let mut gr: libc::group = crate::os::zeroed();
         let mut result: *mut libc::group = core::ptr::null_mut();
         let r = loop {
             let r =
@@ -222,8 +223,12 @@ pub fn tmpdir() -> Vec<u8> {
 
 /// `uv_os_gethostname`
 pub fn gethostname() -> Result<Vec<u8>, c_int> {
-    // UV_MAXHOSTNAMESIZE
-    let mut buf = [0 as c_char; libc::HOST_NAME_MAX as usize + 1];
+    // UV_MAXHOSTNAMESIZE: `HOST_NAME_MAX + 1` on Linux, `MAXHOSTNAMELEN + 1` on Darwin
+    #[cfg(target_os = "linux")]
+    const SIZE: usize = libc::HOST_NAME_MAX as usize + 1;
+    #[cfg(target_os = "macos")]
+    const SIZE: usize = 256 + 1;
+    let mut buf = [0 as c_char; SIZE];
     if unsafe { libc::gethostname(buf.as_mut_ptr(), buf.len()) } != 0 {
         return Err(uv_errno());
     }
@@ -235,7 +240,7 @@ pub fn gethostname() -> Result<Vec<u8>, c_int> {
 /// `uv_os_getpriority`
 pub fn getpriority(pid: i32) -> Result<i32, c_int> {
     unsafe {
-        *libc::__errno_location() = 0;
+        *crate::os::errno_location() = 0;
         let r = libc::getpriority(libc::PRIO_PROCESS, pid as libc::id_t);
         if r == -1 && crate::io::errno() != 0 {
             return Err(uv_errno());
@@ -264,7 +269,7 @@ pub struct Uname {
 
 /// `uv_os_uname`: fields longer than libuv's 256-byte buffers fail with `UV_E2BIG`.
 pub fn uname() -> Result<Uname, c_int> {
-    let mut u: libc::utsname = unsafe { core::mem::zeroed() };
+    let mut u: libc::utsname = crate::os::zeroed();
     if unsafe { libc::uname(&mut u) } == -1 {
         return Err(uv_errno());
     }
@@ -282,15 +287,20 @@ pub fn uname() -> Result<Uname, c_int> {
 
 /// `uv_hrtime`: `CLOCK_MONOTONIC` in nanoseconds.
 pub fn hrtime() -> u64 {
-    let mut t: libc::timespec = unsafe { core::mem::zeroed() };
+    let mut t = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     if unsafe { libc::clock_gettime(libc::CLOCK_MONOTONIC, &mut t) } != 0 {
         std::process::abort();
     }
     t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64
 }
 
-/// `uv_uptime`: `/proc/uptime`, else `CLOCK_BOOTTIME`.
+/// `uv_uptime`: on Linux `/proc/uptime`, else `CLOCK_BOOTTIME`; on Darwin `CLOCK_MONOTONIC`,
+/// which counts from boot, sleep included (libuv reads `kern.boottime`, the same span).
 pub fn uptime() -> Result<f64, c_int> {
+    #[cfg(target_os = "linux")]
     if let Ok(b) = slurp(c"/proc/uptime", 128) {
         let s = String::from_utf8_lossy(&b);
         if let Some(v) = s
@@ -301,8 +311,15 @@ pub fn uptime() -> Result<f64, c_int> {
             return Ok(v);
         }
     }
-    let mut t: libc::timespec = unsafe { core::mem::zeroed() };
-    if unsafe { libc::clock_gettime(libc::CLOCK_BOOTTIME, &mut t) } != 0 {
+    #[cfg(target_os = "linux")]
+    let clock = libc::CLOCK_BOOTTIME;
+    #[cfg(target_os = "macos")]
+    let clock = libc::CLOCK_MONOTONIC;
+    let mut t = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    if unsafe { libc::clock_gettime(clock, &mut t) } != 0 {
         return Err(uv_errno());
     }
     Ok(t.tv_sec as f64)
@@ -310,28 +327,40 @@ pub fn uptime() -> Result<f64, c_int> {
 
 /// `uv_getrusage`
 pub fn getrusage() -> Result<libc::rusage, c_int> {
-    let mut u: libc::rusage = unsafe { core::mem::zeroed() };
+    let mut u: libc::rusage = crate::os::zeroed();
     if unsafe { libc::getrusage(libc::RUSAGE_SELF, &mut u) } != 0 {
         return Err(uv_errno());
     }
     Ok(u)
 }
 
-/// `uv_exepath` with a `PATH_MAX` buffer.
+/// `uv_exepath` with a `PATH_MAX` buffer: `/proc/self/exe` on Linux; on Darwin
+/// `_NSGetExecutablePath` resolved to its real path, as libuv's (through `std::env::current_exe`).
 pub fn exepath() -> Result<Vec<u8>, c_int> {
-    let mut buf = vec![0u8; libc::PATH_MAX as usize];
-    let n = unsafe {
-        libc::readlink(
-            c"/proc/self/exe".as_ptr(),
-            buf.as_mut_ptr() as *mut c_char,
-            buf.len() - 1,
-        )
-    };
-    if n == -1 {
-        return Err(uv_errno());
+    #[cfg(target_os = "macos")]
+    {
+        use std::os::unix::ffi::OsStringExt as _;
+        let p = std::env::current_exe().map_err(|e| -e.raw_os_error().unwrap_or(libc::EIO))?;
+        let mut b = p.into_os_string().into_vec();
+        b.truncate(libc::PATH_MAX as usize - 1);
+        Ok(b)
     }
-    buf.truncate(n as usize);
-    Ok(buf)
+    #[cfg(target_os = "linux")]
+    {
+        let mut buf = vec![0u8; libc::PATH_MAX as usize];
+        let n = unsafe {
+            libc::readlink(
+                c"/proc/self/exe".as_ptr(),
+                buf.as_mut_ptr() as *mut c_char,
+                buf.len() - 1,
+            )
+        };
+        if n == -1 {
+            return Err(uv_errno());
+        }
+        buf.truncate(n as usize);
+        Ok(buf)
+    }
 }
 
 pub struct CpuInfo {
@@ -346,6 +375,7 @@ pub struct CpuInfo {
 
 /// `uv_cpu_info` (x86 flavor): times from `/proc/stat`, models from `/proc/cpuinfo` (with libuv's
 /// model table, in which every CPU gets the first model name seen), speeds from cpufreq.
+#[cfg(target_os = "linux")]
 pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
     const MAX: usize = 8192;
     #[derive(Clone, Default)]
@@ -441,6 +471,7 @@ pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
 }
 
 /// `uv__read_proc_meminfo`: a `/proc/meminfo` field in bytes, 0 if unavailable.
+#[cfg(target_os = "linux")]
 fn read_proc_meminfo(what: &str) -> u64 {
     let Ok(b) = slurp(c"/proc/meminfo", 4096) else {
         return 0;
@@ -452,11 +483,13 @@ fn read_proc_meminfo(what: &str) -> u64 {
     digits.parse::<u64>().unwrap_or(0) * 1024
 }
 
+#[cfg(target_os = "linux")]
 fn sysinfo() -> Option<libc::sysinfo> {
-    let mut info: libc::sysinfo = unsafe { core::mem::zeroed() };
+    let mut info: libc::sysinfo = crate::os::zeroed();
     (unsafe { libc::sysinfo(&mut info) } == 0).then_some(info)
 }
 
+#[cfg(target_os = "linux")]
 pub fn get_free_memory() -> u64 {
     match read_proc_meminfo("MemAvailable:") {
         0 => sysinfo()
@@ -466,6 +499,7 @@ pub fn get_free_memory() -> u64 {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub fn get_total_memory() -> u64 {
     match read_proc_meminfo("MemTotal:") {
         0 => sysinfo()
@@ -476,6 +510,7 @@ pub fn get_total_memory() -> u64 {
 }
 
 /// `uv__read_uint64`: a number, or `max` as `u64::MAX`; 0 if unreadable.
+#[cfg(target_os = "linux")]
 fn read_uint64(path: &str) -> u64 {
     let Ok(c) = std::ffi::CString::new(path) else {
         return 0;
@@ -496,6 +531,7 @@ fn read_uint64(path: &str) -> u64 {
 
 /// The mount path of the cgroup1 memory controller in `/proc/self/cgroup` (without its leading
 /// slash), if any: the line whose first colon starts `:memory:`.
+#[cfg(target_os = "linux")]
 fn cgroup1_memory_controller(buf: &str) -> Option<&str> {
     let mut p = buf.find(':');
     while let Some(i) = p {
@@ -512,6 +548,7 @@ fn cgroup1_memory_controller(buf: &str) -> Option<&str> {
     Some(rest.split('\n').next().unwrap_or(""))
 }
 
+#[cfg(target_os = "linux")]
 fn cgroup_memory_limits(buf: &str) -> (u64, u64) {
     if let Some(p) = buf.strip_prefix("0::/") {
         let p = p.split('\n').next().unwrap_or("");
@@ -543,6 +580,7 @@ fn cgroup_memory_limits(buf: &str) -> (u64, u64) {
     (high, max)
 }
 
+#[cfg(target_os = "linux")]
 fn cgroup_constrained_memory(buf: &str) -> u64 {
     let (high, max) = cgroup_memory_limits(buf);
     if high == 0 || max == 0 {
@@ -552,6 +590,7 @@ fn cgroup_constrained_memory(buf: &str) -> u64 {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub fn get_constrained_memory() -> u64 {
     match slurp(c"/proc/self/cgroup", 1024) {
         Ok(b) => cgroup_constrained_memory(&String::from_utf8_lossy(&b)),
@@ -559,6 +598,7 @@ pub fn get_constrained_memory() -> u64 {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub fn get_available_memory() -> u64 {
     let Ok(b) = slurp(c"/proc/self/cgroup", 1024) else {
         return 0;
@@ -584,6 +624,125 @@ pub fn get_available_memory() -> u64 {
     constrained.saturating_sub(current)
 }
 
+/// Darwin's processor and memory figures (libuv's `darwin.c`), from `sysctl` and the host's
+/// processor load.
+#[cfg(target_os = "macos")]
+mod darwin {
+    use super::CpuInfo;
+    use core::ffi::{CStr, c_int, c_void};
+
+    /// `sysctlbyname(name)` into `buf`: the length read.
+    fn sysctl(name: &CStr, buf: &mut [u8]) -> Option<usize> {
+        let mut len: libc::size_t = buf.len();
+        // SAFETY: `buf` holds `len` writable bytes; no new value is written.
+        let r = unsafe {
+            libc::sysctlbyname(
+                name.as_ptr(),
+                buf.as_mut_ptr() as *mut c_void,
+                &mut len,
+                core::ptr::null_mut(),
+                0,
+            )
+        };
+        (r == 0).then_some(len)
+    }
+
+    /// A numeric `sysctl` (4 or 8 bytes).
+    fn sysctl_u64(name: &CStr) -> Option<u64> {
+        let mut b = [0u8; 8];
+        match sysctl(name, &mut b)? {
+            8 => Some(u64::from_ne_bytes(b)),
+            4 => Some(u64::from(u32::from_ne_bytes([b[0], b[1], b[2], b[3]]))),
+            _ => None,
+        }
+    }
+
+    /// A string `sysctl`, without its terminating NUL.
+    fn sysctl_bytes(name: &CStr) -> Option<Vec<u8>> {
+        let mut b = [0u8; 512];
+        let n = sysctl(name, &mut b)?;
+        let s = &b[..n];
+        Some(s[..s.iter().position(|&c| c == 0).unwrap_or(s.len())].to_vec())
+    }
+
+    /// `uv_cpu_info`: the model from `machdep.cpu.brand_string`, the speed in MHz from
+    /// `hw.cpufrequency` (0 where it is absent, as on Apple silicon), each processor's ticks
+    /// from `host_processor_info` in milliseconds (`CLK_TCK` is 100).
+    #[allow(deprecated)]
+    pub fn cpu_info() -> Result<Vec<CpuInfo>, c_int> {
+        let model =
+            sysctl_bytes(c"machdep.cpu.brand_string").unwrap_or_else(|| b"unknown".to_vec());
+        let speed = sysctl_u64(c"hw.cpufrequency").unwrap_or(0) / 1_000_000;
+        let mut count: libc::natural_t = 0;
+        let mut info: libc::processor_info_array_t = core::ptr::null_mut();
+        let mut words: libc::mach_msg_type_number_t = 0;
+        // SAFETY: `host_processor_info` returns `count` load records in `words` integers the
+        // kernel allocated in this task, read and then deallocated.
+        unsafe {
+            if libc::host_processor_info(
+                libc::mach_host_self(),
+                libc::PROCESSOR_CPU_LOAD_INFO,
+                &mut count,
+                &mut info,
+                &mut words,
+            ) != libc::KERN_SUCCESS
+            {
+                return Err(super::super::UV_EINVAL);
+            }
+            let loads = core::slice::from_raw_parts(
+                info as *const libc::processor_cpu_load_info,
+                count as usize,
+            );
+            let ms = |l: &libc::processor_cpu_load_info, s: c_int| {
+                u64::from(l.cpu_ticks[s as usize]) * 10
+            };
+            let out = loads
+                .iter()
+                .map(|l| CpuInfo {
+                    model: model.clone(),
+                    speed,
+                    user: ms(l, libc::CPU_STATE_USER),
+                    nice: ms(l, libc::CPU_STATE_NICE),
+                    sys: ms(l, libc::CPU_STATE_SYSTEM),
+                    idle: ms(l, libc::CPU_STATE_IDLE),
+                    irq: 0,
+                })
+                .collect();
+            libc::vm_deallocate(
+                libc::mach_task_self(),
+                info as libc::vm_address_t,
+                words as usize * core::mem::size_of::<libc::integer_t>(),
+            );
+            Ok(out)
+        }
+    }
+
+    /// `uv_get_free_memory`: the free pages (`host_statistics`' `free_count`, as `sysctl`
+    /// reports it) times the page size.
+    pub fn get_free_memory() -> u64 {
+        sysctl_u64(c"vm.page_free_count").unwrap_or(0) * sysctl_u64(c"hw.pagesize").unwrap_or(0)
+    }
+
+    /// `uv_get_total_memory`: `hw.memsize`.
+    pub fn get_total_memory() -> u64 {
+        sysctl_u64(c"hw.memsize").unwrap_or(0)
+    }
+
+    /// `uv_get_constrained_memory`: no control groups on Darwin.
+    pub fn get_constrained_memory() -> u64 {
+        0
+    }
+
+    /// `uv_get_available_memory`: the free memory.
+    pub fn get_available_memory() -> u64 {
+        get_free_memory()
+    }
+}
+#[cfg(target_os = "macos")]
+pub use darwin::{
+    cpu_info, get_available_memory, get_constrained_memory, get_free_memory, get_total_memory,
+};
+
 pub struct InterfaceAddress {
     pub name: Vec<u8>,
     pub phys_addr: [u8; 6],
@@ -606,9 +765,14 @@ unsafe fn sockaddr_ip(sa: *const libc::sockaddr) -> (c_int, Vec<u8>) {
     }
 }
 
-/// `uv_interface_addresses`: up and running interfaces with an address (not `AF_PACKET`), and
-/// their hardware addresses from the `AF_PACKET` entries (aliases `name:n` share them).
+/// `uv_interface_addresses`: up and running interfaces with an address (not a link-layer entry:
+/// `AF_PACKET` on Linux, `AF_LINK` on Darwin), and their hardware addresses from the link-layer
+/// entries (aliases `name:n` share them).
 pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
+    #[cfg(target_os = "linux")]
+    const LINK: c_int = libc::AF_PACKET;
+    #[cfg(target_os = "macos")]
+    const LINK: c_int = libc::AF_LINK;
     unsafe {
         let mut addrs: *mut libc::ifaddrs = core::ptr::null_mut();
         if libc::getifaddrs(&mut addrs) != 0 {
@@ -623,7 +787,7 @@ pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
         let mut ent = addrs;
         while !ent.is_null() {
             let e = &*ent;
-            if up(e) && (*e.ifa_addr).sa_family as c_int != libc::AF_PACKET {
+            if up(e) && (*e.ifa_addr).sa_family as c_int != LINK {
                 let (family, address) = sockaddr_ip(e.ifa_addr);
                 let (_, netmask) = sockaddr_ip(e.ifa_netmask);
                 out.push(InterfaceAddress {
@@ -640,14 +804,33 @@ pub fn interface_addresses() -> Result<Vec<InterfaceAddress>, c_int> {
         let mut ent = addrs;
         while !ent.is_null() {
             let e = &*ent;
-            if up(e) && (*e.ifa_addr).sa_family as c_int == libc::AF_PACKET {
+            if up(e) && (*e.ifa_addr).sa_family as c_int == LINK {
                 let name = cstr_bytes(e.ifa_name);
-                let sll = &*(e.ifa_addr as *const libc::sockaddr_ll);
+                // the hardware address: `sll_addr`, or Darwin's `LLADDR(sdl)` (past the name in
+                // `sdl_data`; 6 bytes when it has them)
+                #[cfg(target_os = "linux")]
+                let mac: [u8; 6] = {
+                    let sll = &*(e.ifa_addr as *const libc::sockaddr_ll);
+                    let mut m = [0; 6];
+                    m.copy_from_slice(&sll.sll_addr[..6]);
+                    m
+                };
+                #[cfg(target_os = "macos")]
+                let mac: [u8; 6] = {
+                    let sdl = e.ifa_addr as *const libc::sockaddr_dl;
+                    let mut m = [0; 6];
+                    if (*sdl).sdl_alen as usize >= 6 {
+                        let p = ((&raw const (*sdl).sdl_data) as *const u8)
+                            .add((*sdl).sdl_nlen as usize);
+                        core::ptr::copy_nonoverlapping(p, m.as_mut_ptr(), 6);
+                    }
+                    m
+                };
                 for a in out.iter_mut() {
                     if a.name.starts_with(&name)
                         && matches!(a.name.get(name.len()), None | Some(b':'))
                     {
-                        a.phys_addr.copy_from_slice(&sll.sll_addr[..6]);
+                        a.phys_addr = mac;
                     }
                 }
             }
@@ -725,21 +908,38 @@ pub fn set_process_title(title: &CStr) -> Result<(), c_int> {
         core::ptr::copy_nonoverlapping(t.as_ptr(), pt.str as *mut u8, len);
         core::ptr::write_bytes((pt.str as *mut u8).add(len), 0, pt.cap - len);
         pt.len = len;
+        // the calling thread's name, as libuv's `uv__set_process_title` (Darwin can name
+        // only the calling thread)
+        #[cfg(target_os = "linux")]
         libc::prctl(libc::PR_SET_NAME, pt.str as libc::c_ulong, 0, 0, 0);
+        #[cfg(target_os = "macos")]
+        libc::pthread_setname_np(pt.str as *const c_char);
     }
     Ok(())
 }
 
-/// `uv_random` (`getrandom(2)`, retried on `EINTR`).
+/// `uv_random`: `getrandom(2)` on Linux, `getentropy` on Darwin (at most 256 bytes a call,
+/// libuv's `random-getentropy.c`), retried on `EINTR`.
 pub fn random(buf: &mut [u8]) -> Result<(), c_int> {
     let mut done = 0;
     while done < buf.len() {
         let n = unsafe {
-            libc::getrandom(
+            #[cfg(target_os = "linux")]
+            let n = libc::getrandom(
                 buf[done..].as_mut_ptr() as *mut libc::c_void,
                 buf.len() - done,
                 0,
-            )
+            );
+            #[cfg(target_os = "macos")]
+            let n = {
+                let k = (buf.len() - done).min(256);
+                if libc::getentropy(buf[done..].as_mut_ptr() as *mut libc::c_void, k) == 0 {
+                    k as isize
+                } else {
+                    -1
+                }
+            };
+            n
         };
         if n == -1 {
             if crate::io::errno() == libc::EINTR {

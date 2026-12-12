@@ -1,9 +1,10 @@
 //! A Rust port of the parts of libuv's event loop that Lean's bindings use (libuv 1.48.0:
-//! `src/unix/core.c`, `loop.c`, `async.c`, `linux.c` (epoll), `src/timer.c`; MIT license, see
-//! `LICENSE-libuv`): handles with active/ref/closing flags, `uv_run(UV_RUN_ONCE)`, timers ordered
-//! by due time then start order, an eventfd-based async wakeup, IO watchers on epoll, the pending
-//! queue, and close callbacks. Every function here runs under the event-loop lock of
-//! `event_loop.rs`, so the state is unsynchronized.
+//! `src/unix/core.c`, `loop.c`, `async.c`, `linux.c` (epoll), `kqueue.c`, `src/timer.c`; MIT
+//! license, see `LICENSE-libuv`): handles with active/ref/closing flags, `uv_run(UV_RUN_ONCE)`,
+//! timers ordered by due time then start order, an async wakeup on an eventfd (a pipe on
+//! Darwin), IO watchers on epoll (kqueue on Darwin), the pending queue, and close callbacks.
+//! Every function here runs under the event-loop lock of `event_loop.rs`, so the state is
+//! unsynchronized.
 
 use core::ffi::{c_int, c_void};
 use core::ptr::null_mut;
@@ -13,6 +14,25 @@ pub const ACTIVE: u32 = 1;
 pub const REF: u32 = 2;
 pub const CLOSING: u32 = 4;
 pub const CLOSED: u32 = 8;
+
+// The events of an IO watcher (libuv's `POLLIN`, ...): epoll's bits on Linux, the same values
+// on Darwin, where kqueue's read and write filters report them.
+#[cfg(target_os = "linux")]
+pub const POLLIN: u32 = libc::EPOLLIN as u32;
+#[cfg(target_os = "linux")]
+pub const POLLOUT: u32 = libc::EPOLLOUT as u32;
+#[cfg(target_os = "linux")]
+pub const POLLERR: u32 = libc::EPOLLERR as u32;
+#[cfg(target_os = "linux")]
+pub const POLLHUP: u32 = libc::EPOLLHUP as u32;
+#[cfg(target_os = "macos")]
+pub const POLLIN: u32 = 0x001;
+#[cfg(target_os = "macos")]
+pub const POLLOUT: u32 = 0x004;
+#[cfg(target_os = "macos")]
+pub const POLLERR: u32 = 0x008;
+#[cfg(target_os = "macos")]
+pub const POLLHUP: u32 = 0x010;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Kind {
@@ -54,10 +74,10 @@ impl Handle {
     }
 }
 
-/// An fd registered with epoll; `cb` runs with the ready events.
+/// An fd registered with the poller; `cb` runs with the ready events.
 pub struct IoWatcher {
     pub fd: c_int,
-    /// The events wanted (`EPOLLIN`, `EPOLLOUT`).
+    /// The events wanted ([`POLLIN`], [`POLLOUT`]).
     pub events: u32,
     registered: u32,
     /// Queued for the pending phase (`uv__io_feed`).
@@ -137,12 +157,15 @@ pub struct Loop {
     active_handles: u32,
     active_reqs: u32,
     closing: *mut Handle,
-    /// Watchers fed to the pending phase (`uv__io_feed`); their callback runs with `EPOLLOUT`.
+    /// Watchers fed to the pending phase (`uv__io_feed`); their callback runs with [`POLLOUT`].
     pending: VecDeque<*mut IoWatcher>,
     timers: BTreeMap<(u64, u64), *mut Timer>,
     timer_counter: u64,
-    epfd: c_int,
+    /// The epoll descriptor (Linux) or kqueue (Darwin).
+    backend_fd: c_int,
     watchers: HashMap<c_int, *mut IoWatcher>,
+    /// Where `uv_async_send` writes: the eventfd (Linux) or a pipe's write end (Darwin), whose
+    /// read side `async_watcher` watches.
     async_fd: c_int,
     async_watcher: Box<IoWatcher>,
     asyncs: Vec<*mut Async>,
@@ -152,34 +175,79 @@ pub struct Loop {
 
 unsafe impl Send for Loop {}
 
-/// `uv__hrtime(UV_CLOCK_FAST)` in milliseconds: `CLOCK_MONOTONIC_COARSE` when it has millisecond
-/// resolution.
+/// `uv__hrtime(UV_CLOCK_FAST)` in milliseconds: on Linux `CLOCK_MONOTONIC_COARSE` when it has
+/// millisecond resolution; on Darwin `CLOCK_UPTIME_RAW` (`mach_absolute_time`, libuv's clock
+/// there).
 fn now_ms() -> u64 {
-    use std::sync::OnceLock;
-    static CLOCK: OnceLock<libc::clockid_t> = OnceLock::new();
-    let id = *CLOCK.get_or_init(|| {
-        let mut t: libc::timespec = unsafe { core::mem::zeroed() };
-        if unsafe { libc::clock_getres(libc::CLOCK_MONOTONIC_COARSE, &mut t) } == 0
-            && t.tv_nsec <= 1_000_000
-        {
-            libc::CLOCK_MONOTONIC_COARSE
-        } else {
-            libc::CLOCK_MONOTONIC
-        }
-    });
-    let mut t: libc::timespec = unsafe { core::mem::zeroed() };
+    #[cfg(target_os = "linux")]
+    let id = {
+        use std::sync::OnceLock;
+        static CLOCK: OnceLock<libc::clockid_t> = OnceLock::new();
+        *CLOCK.get_or_init(|| {
+            let mut t = libc::timespec {
+                tv_sec: 0,
+                tv_nsec: 0,
+            };
+            if unsafe { libc::clock_getres(libc::CLOCK_MONOTONIC_COARSE, &mut t) } == 0
+                && t.tv_nsec <= 1_000_000
+            {
+                libc::CLOCK_MONOTONIC_COARSE
+            } else {
+                libc::CLOCK_MONOTONIC
+            }
+        })
+    };
+    #[cfg(target_os = "macos")]
+    let id = libc::CLOCK_UPTIME_RAW;
+    let mut t = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
     if unsafe { libc::clock_gettime(id, &mut t) } != 0 {
         std::process::abort();
     }
     (t.tv_sec as u64 * 1_000_000_000 + t.tv_nsec as u64) / 1_000_000
 }
 
+/// A kqueue change or event slot for `fd`.
+#[cfg(target_os = "macos")]
+const fn kevent_of(fd: c_int, filter: i16, flags: u16) -> libc::kevent {
+    libc::kevent {
+        ident: fd as usize,
+        filter,
+        flags,
+        fflags: 0,
+        data: 0,
+        udata: null_mut(),
+    }
+}
+
 impl Loop {
     pub fn new() -> Loop {
         unsafe {
-            let epfd = libc::epoll_create1(libc::EPOLL_CLOEXEC);
-            let async_fd = libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK);
-            if epfd < 0 || async_fd < 0 {
+            // The poller and the async wakeup: epoll and an eventfd (one descriptor both
+            // written and watched) on Linux; kqueue and a non-blocking pipe on Darwin (libuv's
+            // `uv__async_start` without eventfd).
+            #[cfg(target_os = "linux")]
+            let (backend_fd, async_rd, async_wr) = {
+                let epfd = libc::epoll_create1(libc::EPOLL_CLOEXEC);
+                let efd = libc::eventfd(0, libc::EFD_CLOEXEC | libc::EFD_NONBLOCK);
+                (epfd, efd, efd)
+            };
+            #[cfg(target_os = "macos")]
+            let (backend_fd, async_rd, async_wr) = {
+                let kq = libc::kqueue();
+                let mut p: [c_int; 2] = [-1, -1];
+                if kq >= 0
+                    && crate::os::set_cloexec_nonblock(kq, false) == 0
+                    && crate::os::pipe_cloexec(&mut p, true) == 0
+                {
+                    (kq, p[0], p[1])
+                } else {
+                    (-1, -1, -1)
+                }
+            };
+            if backend_fd < 0 || async_rd < 0 || async_wr < 0 {
                 crate::object::internal_panic(b"failed to initialize the event loop");
             }
             let mut l = Loop {
@@ -190,16 +258,16 @@ impl Loop {
                 pending: VecDeque::new(),
                 timers: BTreeMap::new(),
                 timer_counter: 0,
-                epfd,
+                backend_fd,
                 watchers: HashMap::new(),
-                async_fd,
+                async_fd: async_wr,
                 async_watcher: Box::new(IoWatcher::new(async_io)),
                 asyncs: Vec::new(),
                 block_sigprof: false,
             };
             let w: *mut IoWatcher = &mut *l.async_watcher;
-            (*w).fd = async_fd;
-            (*w).events = libc::EPOLLIN as u32;
+            (*w).fd = async_rd;
+            (*w).events = POLLIN;
             l.io_update(w);
             l
         }
@@ -440,19 +508,54 @@ impl Loop {
             if (*w).events == (*w).registered {
                 return;
             }
-            let mut ev = libc::epoll_event {
-                events: (*w).events,
-                u64: fd as u64,
-            };
-            let op = if (*w).registered == 0 {
-                libc::EPOLL_CTL_ADD
-            } else if (*w).events == 0 {
-                libc::EPOLL_CTL_DEL
-            } else {
-                libc::EPOLL_CTL_MOD
-            };
-            if libc::epoll_ctl(self.epfd, op, fd, &mut ev) == 0 || op == libc::EPOLL_CTL_DEL {
-                (*w).registered = (*w).events;
+            #[cfg(target_os = "linux")]
+            {
+                let mut ev = libc::epoll_event {
+                    events: (*w).events,
+                    u64: fd as u64,
+                };
+                let op = if (*w).registered == 0 {
+                    libc::EPOLL_CTL_ADD
+                } else if (*w).events == 0 {
+                    libc::EPOLL_CTL_DEL
+                } else {
+                    libc::EPOLL_CTL_MOD
+                };
+                if libc::epoll_ctl(self.backend_fd, op, fd, &mut ev) == 0
+                    || op == libc::EPOLL_CTL_DEL
+                {
+                    (*w).registered = (*w).events;
+                }
+            }
+            // kqueue watches reads and writes as two filters: add the newly wanted, delete the
+            // no longer wanted (level-triggered, as epoll without `EPOLLET`).
+            #[cfg(target_os = "macos")]
+            {
+                let (old, new) = ((*w).registered, (*w).events);
+                let mut changes = [kevent_of(fd, 0, 0); 2];
+                let mut n = 0;
+                for (bit, filter) in [(POLLIN, libc::EVFILT_READ), (POLLOUT, libc::EVFILT_WRITE)] {
+                    let flags = match (old & bit != 0, new & bit != 0) {
+                        (false, true) => libc::EV_ADD,
+                        (true, false) => libc::EV_DELETE,
+                        _ => continue,
+                    };
+                    changes[n] = kevent_of(fd, filter, flags);
+                    n += 1;
+                }
+                let r = libc::kevent(
+                    self.backend_fd,
+                    changes.as_ptr(),
+                    n as c_int,
+                    null_mut(),
+                    0,
+                    core::ptr::null(),
+                );
+                // a removal counts even when it fails, as `EPOLL_CTL_DEL` (the fd may be closed
+                // already, which drops its filters)
+                if r != -1 || new == 0 {
+                    (*w).registered = new;
+                }
             }
             if (*w).events == 0 {
                 self.watchers.remove(&fd);
@@ -519,47 +622,86 @@ impl Loop {
                     continue;
                 }
                 (*w).pending = false;
-                ((*w).cb)(w, libc::EPOLLOUT as u32);
+                ((*w).cb)(w, POLLOUT);
             }
         }
     }
 
     unsafe fn io_poll(&mut self, timeout: c_int) {
         unsafe {
-            let mut events: [libc::epoll_event; 1024] = core::mem::zeroed();
             let mut sigset: libc::sigset_t = core::mem::zeroed();
             libc::sigemptyset(&mut sigset);
             if self.block_sigprof {
                 libc::sigaddset(&mut sigset, libc::SIGPROF);
             }
-            let n = loop {
-                let n = if self.block_sigprof {
-                    libc::epoll_pwait(self.epfd, events.as_mut_ptr(), 1024, timeout, &sigset)
-                } else {
-                    libc::epoll_wait(self.epfd, events.as_mut_ptr(), 1024, timeout)
+            #[cfg(target_os = "linux")]
+            let mut events: [libc::epoll_event; 1024] = core::mem::zeroed();
+            #[cfg(target_os = "linux")]
+            let n = if self.block_sigprof {
+                libc::epoll_pwait(self.backend_fd, events.as_mut_ptr(), 1024, timeout, &sigset)
+            } else {
+                libc::epoll_wait(self.backend_fd, events.as_mut_ptr(), 1024, timeout)
+            };
+            // kqueue has no signal mask of its own: libuv blocks `SIGPROF` around `kevent`
+            #[cfg(target_os = "macos")]
+            let mut events = [kevent_of(0, 0, 0); 1024];
+            #[cfg(target_os = "macos")]
+            let n = {
+                let ts = libc::timespec {
+                    tv_sec: (timeout / 1000) as libc::time_t,
+                    tv_nsec: ((timeout % 1000) * 1_000_000) as libc::c_long,
                 };
-                if n == -1 && crate::io::errno() == libc::EINTR {
-                    if timeout == 0 {
-                        break 0;
-                    }
-                    // update the time; a signal may have woken us before a timer is due
-                    break 0;
+                let mut saved: libc::sigset_t = core::mem::zeroed();
+                if self.block_sigprof {
+                    libc::pthread_sigmask(libc::SIG_BLOCK, &sigset, &mut saved);
                 }
-                break n;
+                let n = libc::kevent(
+                    self.backend_fd,
+                    core::ptr::null(),
+                    0,
+                    events.as_mut_ptr(),
+                    1024,
+                    if timeout < 0 { core::ptr::null() } else { &ts },
+                );
+                if self.block_sigprof {
+                    libc::pthread_sigmask(libc::SIG_SETMASK, &saved, null_mut());
+                }
+                n
+            };
+            // EINTR: a signal may have woken us before a timer is due; update the time
+            let n = if n == -1 && crate::io::errno() == libc::EINTR {
+                0
+            } else {
+                n
             };
             self.time = now_ms();
             for ev in events.iter().take(n.max(0) as usize) {
-                let fd = ev.u64 as c_int;
+                #[cfg(target_os = "linux")]
+                let (fd, mut e) = (ev.u64 as c_int, ev.events);
+                // libuv's kqueue reading: the filter's event, errors as `POLLERR` (end of file
+                // is left to the read or write that follows)
+                #[cfg(target_os = "macos")]
+                let (fd, mut e) = (
+                    ev.ident as c_int,
+                    match ev.filter {
+                        libc::EVFILT_READ => POLLIN,
+                        libc::EVFILT_WRITE => POLLOUT,
+                        _ => 0,
+                    } | if ev.flags & libc::EV_ERROR != 0 {
+                        POLLERR
+                    } else {
+                        0
+                    },
+                );
                 // a callback may have stopped watching this fd
                 let Some(&w) = self.watchers.get(&fd) else {
                     continue;
                 };
-                let mut e = ev.events;
                 // errors and hangups are reported to whatever the watcher waits for
-                if e & (libc::EPOLLERR | libc::EPOLLHUP) as u32 != 0 {
-                    e |= (*w).events & (libc::EPOLLIN | libc::EPOLLOUT) as u32;
+                if e & (POLLERR | POLLHUP) != 0 {
+                    e |= (*w).events & (POLLIN | POLLOUT);
                 }
-                e &= (*w).events | (libc::EPOLLERR | libc::EPOLLHUP) as u32;
+                e &= (*w).events | (POLLERR | POLLHUP);
                 if e != 0 {
                     ((*w).cb)(w, e);
                 }

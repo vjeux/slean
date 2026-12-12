@@ -38,6 +38,7 @@ pub mod memcheck;
 pub mod mutex;
 pub mod nat;
 pub mod object;
+pub(crate) mod os;
 pub mod process;
 pub mod sharecommon;
 pub mod stack_overflow;

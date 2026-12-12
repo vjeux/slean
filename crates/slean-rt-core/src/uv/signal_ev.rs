@@ -116,7 +116,7 @@ unsafe fn first_handle(signum: c_int) -> Option<Entry> {
 
 extern "C" fn signal_handler(signum: c_int) {
     unsafe {
-        let saved_errno = *libc::__errno_location();
+        let saved_errno = *crate::os::errno_location();
         table_lock();
         let t = table();
         for e in &t.entries[..t.len] {
@@ -126,7 +126,7 @@ extern "C" fn signal_handler(signum: c_int) {
             let msg: [usize; 2] = [e.handle as usize, signum as usize];
             let r = loop {
                 let r = libc::write((*e.handle).pipe_wr, msg.as_ptr() as *const c_void, 16);
-                if !(r == -1 && *libc::__errno_location() == libc::EINTR) {
+                if !(r == -1 && *crate::os::errno_location() == libc::EINTR) {
                     break r;
                 }
             };
@@ -135,7 +135,7 @@ extern "C" fn signal_handler(signum: c_int) {
             }
         }
         table_unlock();
-        *libc::__errno_location() = saved_errno;
+        *crate::os::errno_location() = saved_errno;
     }
 }
 
@@ -179,8 +179,9 @@ unsafe fn loop_once_init(lp: &mut Loop) -> Result<c_int, c_int> {
             return Ok(s.wr);
         }
         let mut fds = [0; 2];
-        if libc::pipe2(fds.as_mut_ptr(), libc::O_CLOEXEC | libc::O_NONBLOCK) != 0 {
-            return Err(uv_errno());
+        let e = crate::os::pipe_cloexec(&mut fds, true);
+        if e != 0 {
+            return Err(e);
         }
         let mut s = Box::new(LoopSignals {
             rd: fds[0],
@@ -188,7 +189,7 @@ unsafe fn loop_once_init(lp: &mut Loop) -> Result<c_int, c_int> {
             watcher: IoWatcher::new(signal_event),
         });
         s.watcher.fd = s.rd;
-        s.watcher.events = libc::EPOLLIN as u32;
+        s.watcher.events = super::ev::POLLIN;
         let w: *mut IoWatcher = &mut s.watcher;
         *slot = Some(s);
         lp.io_update(w);
