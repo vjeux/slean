@@ -258,7 +258,11 @@ pub trait HashMapExt<K: Key, V: Value>: Sized {
 
 impl<K: Key, V: Value> HashMapExt<K, V> for HashMap<K, V> {
     fn empty() -> Self {
-        Self::with_capacity(DEFAULT_CAPACITY)
+        // `{}` is a closed term in compiled Lean: one shared object, which an insert copies (as
+        // it copies Lean's); built once here instead of a bucket array at every call
+        static EMPTY: lean_obj::LeanLazy<Obj> =
+            lean_obj::LeanLazy::new(|| empty_obj(DEFAULT_CAPACITY));
+        Self::from_obj(EMPTY.get().clone())
     }
     fn with_capacity(capacity: usize) -> Self {
         Self::from_obj(empty_obj(capacity))

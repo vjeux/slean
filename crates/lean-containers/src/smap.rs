@@ -44,11 +44,16 @@ pub trait SMapExt<K: Key, V: Value>: Sized {
 
 impl<K: Key, V: Value> SMapExt<K, V> for SMap<K, V> {
     fn empty() -> Self {
-        Self::from_obj(mk(
-            hash_map::empty_obj(hash_map::DEFAULT_CAPACITY),
-            phash_map::empty_entries(),
-            true,
-        ))
+        // `{}` is a closed term in compiled Lean: one shared object, which an insert copies (as
+        // it copies Lean's); built once here instead of three allocations at every call
+        static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+            mk(
+                hash_map::empty_obj(hash_map::DEFAULT_CAPACITY),
+                phash_map::empty_entries(),
+                true,
+            )
+        });
+        Self::from_obj(EMPTY.get().clone())
     }
     fn stage1(&self) -> bool {
         fields(self.obj()).2

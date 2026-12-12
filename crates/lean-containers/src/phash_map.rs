@@ -535,7 +535,10 @@ pub trait PersistentHashMapExt<K: Key, V: Value>: Sized {
 
 impl<K: Key, V: Value> PersistentHashMapExt<K, V> for PersistentHashMap<K, V> {
     fn empty() -> Self {
-        Self::from_obj(empty_entries())
+        // `{}` is a closed term in compiled Lean: one shared object, which an insert copies (as
+        // it copies Lean's); built once here instead of a 32-entry node at every call
+        static EMPTY: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(empty_entries);
+        Self::from_obj(EMPTY.get().clone())
     }
     fn is_empty(&self) -> bool {
         is_empty_obj(self.obj())
