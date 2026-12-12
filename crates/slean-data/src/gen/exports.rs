@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b58f3c20d4ade3f7
+//! ports.txt fingerprint: a179ff7e34e47536
 
 lean_obj::export! {
     module lean = "Lean";
@@ -331,7 +331,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Options, runtime_initialize_Init_Data_Format_Instances] meta [];
     forward [
-        l_Lean_formatKVMap(O) -> O; // Lean.formatKVMap def (TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Std_Format_format_indent, l_Lean_Std_Format_format_unicode, l_Lean_Std_Format_format_width];
@@ -360,6 +359,15 @@ lean_obj::export! {
     global l_Lean_instToFormatDataValue = crate::gen_constants::c_l_lean_insttoformatdatavalue;
     global l_Lean_instToFormatKVMap = crate::gen_constants::c_l_lean_insttoformatkvmap;
     global l_Lean_instToFormatProdNameDataValue = crate::gen_constants::c_l_lean_insttoformatprodnamedatavalue;
+    port "Lean.instToFormatDataValue._lam_0" = crate::data::kv_map::instance_lambdas::inst_to_format_data_value {
+        fn l_Lean_instToFormatDataValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToFormatProdNameDataValue._lam_0" = crate::data::kv_map::instance_lambdas::inst_to_format_prod_name_data_value {
+        fn l_Lean_instToFormatProdNameDataValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.formatKVMap" = crate::data::kv_map::instance_lambdas::format_kv_map {
+        fn l_Lean_formatKVMap(x0: lean_types::lean::data::kv_map::KVMap) -> lean_types::init::data::format::basic::Format;
+    }
 }
 
 lean_obj::export! {
@@ -2629,6 +2637,15 @@ lean_obj::export! {
     global l_Lean_instCoeStringDataValue = crate::gen_constants::c_l_lean_instcoestringdatavalue;
     global l_Lean_instCoeSyntaxDataValue = crate::gen_constants::c_l_lean_instcoesyntaxdatavalue;
     global l_Lean_instToStringDataValue = crate::gen_constants::c_l_lean_insttostringdatavalue;
+    port "Lean.KVMap.instToString._lam_0" = crate::data::kv_map::instance_lambdas::kv_map_to_string {
+        fn l_Lean_KVMap_instToString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.KVMap.instValueSyntax._lam_1" = crate::data::kv_map::instance_lambdas::of_data_value_syntax {
+        fn l_Lean_KVMap_instValueSyntax___lam__1(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instCoeSyntaxDataValue._lam_0" = crate::data::kv_map::instance_lambdas::coe_syntax_data_value {
+        fn l_Lean_instCoeSyntaxDataValue___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -6543,6 +6560,10 @@ lean_obj::export! {
     global l_Lean_Option_registerOption = crate::gen_constants::c_l_lean_option_registeroption;
     global l_Lean_Options_instBEq = crate::gen_constants::c_l_lean_options_instbeq;
     global l_Lean_Options_instInhabited = crate::gen_constants::c_l_lean_options_instinhabited;
+    port "Lean.Options.instBEq._lam_0" = crate::data::options::options_beq {
+        fn l_Lean_Options_instBEq___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
+        boxed l_Lean_Options_instBEq___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -8468,6 +8489,9 @@ lean_obj::export! {
     port "Lean.RecursorVal.getMajorInduct" = crate::vocab::declaration::recursor_get_major_induct {
         fn l_Lean_RecursorVal_getMajorInduct(x0: lean_types::lean::declaration::RecursorVal) -> lean_types::init::prelude::Name;
     }
+    port "_private.Lean.Declaration.0.Lean.RecursorVal.getMajorInduct.go" = crate::vocab::declaration::recursor_get_major_induct_go {
+        fn l___private_Lean_Declaration_0__Lean_RecursorVal_getMajorInduct_go(x0: lean_obj::Nat, x1: lean_types::lean::expr::Expr) -> lean_types::init::prelude::Name;
+    }
     port "Lean.Declaration.foldExprM" = crate::util::sorry::declaration_fold_expr_m {
         fn l_Lean_Declaration_foldExprM(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::lean::declaration::Declaration, x4: lean_obj::Obj, x5: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Declaration_foldExprM___redArg(x2, x3, x4, x5);
@@ -10199,6 +10223,13 @@ lean_obj::export! {
     port "Lean.Level.find?" = crate::vocab::level::find_q {
         fn l_Lean_Level_find_x3f(x0: lean_types::lean::level::Level, x1: lean_obj::Obj) -> lean_types::Option<lean_types::lean::level::Level>;
     }
+    port "_private.Lean.Level.0.Lean.Level.find?.visit" = crate::vocab::level::find_q_visit {
+        fn l___private_Lean_Level_0__Lean_Level_find_x3f_visit(x0: lean_obj::Obj, x1: lean_types::lean::level::Level) -> lean_types::Option<lean_types::lean::level::Level>;
+    }
+    port "Lean.Level.data._override" = crate::vocab::level::data_override {
+        fn l_Lean_Level_data___override(x0: &lean_types::lean::level::Level) -> u64;
+        boxed l_Lean_Level_data___override___boxed;
+    }
     port "Lean.Level.any" = crate::vocab::level::any {
         fn l_Lean_Level_any(x0: lean_types::lean::level::Level, x1: lean_obj::Obj) -> bool;
         boxed l_Lean_Level_any___boxed;
@@ -10223,6 +10254,23 @@ lean_obj::export! {
     port "Lean.Level.quote" = crate::vocab::level_pp::entries::level_quote {
         fn l_Lean_Level_quote(x0: lean_types::lean::level::Level, x1: &lean_obj::Nat, x2: bool, x3: lean_obj::Obj) -> lean_types::init::prelude::TSyntax;
         boxed l_Lean_Level_quote___boxed;
+    }
+    port "Lean.Level.instToFormat._lam_0" = crate::vocab::level_pp::instance_lambdas::inst_to_format_lam_0 {
+        fn l_Lean_Level_instToFormat___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Level_instToFormat___lam__0___boxed;
+    }
+    port "Lean.Level.instToFormat._lam_1" = crate::vocab::level_pp::instance_lambdas::inst_to_format_lam_1 {
+        fn l_Lean_Level_instToFormat___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Level.instToString._lam_1" = crate::vocab::level_pp::instance_lambdas::inst_to_string_lam_1 {
+        fn l_Lean_Level_instToString___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Level.instQuoteMkStr1._lam_1" = crate::vocab::level_pp::instance_lambdas::inst_quote_mk_str1_lam_1 {
+        fn l_Lean_Level_instQuoteMkStr1___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instReprData._lam_0" = crate::vocab::level_pp::instance_lambdas::inst_repr_data_lam_0 {
+        fn l_Lean_instReprData___lam__0(x0: u64, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instReprData___lam__0___boxed;
     }
     port "Lean.Level.PP.Result.format" = crate::vocab::level_pp::format_entries::result_format {
         fn l_Lean_Level_PP_Result_format(x0: lean_types::lean::level::Result, x1: bool) -> lean_types::init::data::format::basic::Format;
