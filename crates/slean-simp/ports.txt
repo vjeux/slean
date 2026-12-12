@@ -895,8 +895,8 @@ _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._lam_0._@.Lean.Me
 _private.Lean.Meta.Tactic.Simp.Simproc.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Simproc.1544969214._hygCtx._hyg.2 = meta_startup::init_fn_seval_proc_builtin_attr
 _private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.inErasedSet = rewrite::exports::in_erased_set
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-# pending (generated constants, off until their landing gate): Lean.Meta.mkSimpAttr._auto_1 = gen_constants::c_l_lean_meta_mksimpattr_auto_1
-# pending (generated constants, off until their landing gate): Lean.Meta.registerSimpAttr._auto_1 = gen_constants::c_l_lean_meta_registersimpattr_auto_1
+Lean.Meta.mkSimpAttr._auto_1 = gen_constants::c_l_lean_meta_mksimpattr_auto_1
+Lean.Meta.registerSimpAttr._auto_1 = gen_constants::c_l_lean_meta_registersimpattr_auto_1
 Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_17 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_17
 Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_16 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_16
 Char.Nat.reduceDigitCharEq._redArg._closed_3._boxed_const_15 = gen_constants::c_l_char_nat_reducedigitchareq_redarg_closed_3_boxed_const_15

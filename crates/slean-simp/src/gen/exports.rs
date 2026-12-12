@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d38fe48fbc20ffb7
+//! ports.txt fingerprint: 43565c49a50472e7
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -432,8 +432,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_sevalSimpExtension, l_Lean_Meta_simpExtension, l_Lean_Meta_mkSimpAttr___auto__1, l_Lean_Meta_registerSimpAttr___auto__1];
+    globals [l_Lean_Meta_sevalSimpExtension, l_Lean_Meta_simpExtension];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2_ -> l_Lean_Meta_simpExtension, init l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_1436443379____hygCtx___hyg_2_ -> l_Lean_Meta_sevalSimpExtension] meta [constant l_Lean_Meta_mkSimpAttr___auto__1 "Lean.Meta.mkSimpAttr._auto_1", constant l_Lean_Meta_registerSimpAttr___auto__1 "Lean.Meta.registerSimpAttr._auto_1"];
     port "Lean.Meta.addDeclToUnfold" = crate::attr::exports::add_decl_to_unfold {
         fn l_Lean_Meta_addDeclToUnfold(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: lean_obj::Nat, x5: u8 as lean_types::lean::attributes::AttributeKind, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_addDeclToUnfold___boxed;
@@ -481,6 +482,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_mkSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpattr_auto_1;
+    global l_Lean_Meta_registerSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_registersimpattr_auto_1;
 }
 
 lean_obj::export! {
@@ -4300,12 +4303,6 @@ lean_obj::export! {
         boxed l_Lean_Meta_Simp_getUserConfigOption___boxed;
         red_arg l_Lean_Meta_Simp_getUserConfigOption___redArg(x1, x2 borrowed, x4 borrowed, x8 borrowed, void) boxed l_Lean_Meta_Simp_getUserConfigOption___redArg___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_simp_attr_pending;
-    global l_Lean_Meta_mkSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpattr_auto_1;
-    global l_Lean_Meta_registerSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_registersimpattr_auto_1;
 }
 
 lean_obj::export! {
