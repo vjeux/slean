@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cb763b0dfce0b0c6
+//! ports.txt fingerprint: 1f07be2a59c7edff
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -5027,11 +5027,18 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Lean_Elab_InfoTree_Util] meta [];
     forward [
     ];
-    aliases [l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_, l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_, l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_, l_Lean_Widget_instTypeNameContextInfo, l_Lean_Widget_instTypeNameInfoWithCtx, l_Lean_Widget_instTypeNameLocalContext, l_Lean_Widget_instTypeNameTermInfo];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
     global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_4075166457____hygCtx___hyg_3_ = crate::derived::lean_widget_inst_impl_lean_widget_basic_4075166457_hyg_ctx_hyg_3;
+    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_173954553_hygctx_hyg_3;
+    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3;
+    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3;
+    global l_Lean_Widget_instTypeNameContextInfo = crate::gen_constants::c_l_lean_widget_insttypenamecontextinfo;
+    global l_Lean_Widget_instTypeNameInfoWithCtx = crate::gen_constants::c_l_lean_widget_insttypenameinfowithctx;
+    global l_Lean_Widget_instTypeNameLocalContext = crate::gen_constants::c_l_lean_widget_insttypenamelocalcontext;
+    global l_Lean_Widget_instTypeNameTermInfo = crate::gen_constants::c_l_lean_widget_insttypenameterminfo;
 }
 
 lean_obj::export! {
@@ -5450,7 +5457,7 @@ lean_obj::export! {
         l_Lean_Widget_instToJsonTaggedText_toJson___redArg(O, O) -> O; // Lean.Widget.instToJsonTaggedText.toJson._redArg def (Object, Object) : TObject
     ];
     aliases [];
-    globals [l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1];
+    globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" box u32 32] meta [];
     global l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instInhabitedTaggedState = crate::derived::_private_lean_widget_tagged_text_0_lean_widget_tagged_text_inst_inhabited_tagged_state;
@@ -5500,6 +5507,7 @@ lean_obj::export! {
         fn l_Lean_Widget_TaggedText_rewriteM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_Widget_TaggedText_rewriteM___redArg(x3, x4, x5);
     }
+    global l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -5513,10 +5521,11 @@ lean_obj::export! {
         l_Lean_Widget_instRpcEncodableWidgetInstance_dec___redArg_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(O) -> O; // Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1 def (TObject) : Object
         l_Lean_Widget_instRpcEncodableWidgetInstance_enc_00___x40_Lean_Widget_Types_2243429567____hygCtx___hyg_1_(O, O) -> O; // Lean.Widget.instRpcEncodableWidgetInstance.enc._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1 def (Object, Object) : Object
     ];
-    aliases [l_Lean_Widget_instRpcEncodableWidgetInstance];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_Widget_instRpcEncodableWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablewidgetinstance;
 }
 
 lean_obj::export! {
@@ -5643,22 +5652,6 @@ lean_obj::export! {
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
     global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
-}
-
-lean_obj::export! {
-    pending lean_widget_basic_pending;
-    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_173954553____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_173954553_hygctx_hyg_3;
-    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2038268869____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2038268869_hygctx_hyg_3;
-    global l_Lean_Widget_instImpl_00___x40_Lean_Widget_Basic_2318528980____hygCtx___hyg_3_ = crate::gen_constants::c_l_lean_widget_instimpl_00_x40_lean_widget_basic_2318528980_hygctx_hyg_3;
-    global l_Lean_Widget_instTypeNameContextInfo = crate::gen_constants::c_l_lean_widget_insttypenamecontextinfo;
-    global l_Lean_Widget_instTypeNameInfoWithCtx = crate::gen_constants::c_l_lean_widget_insttypenameinfowithctx;
-    global l_Lean_Widget_instTypeNameLocalContext = crate::gen_constants::c_l_lean_widget_insttypenamelocalcontext;
-    global l_Lean_Widget_instTypeNameTermInfo = crate::gen_constants::c_l_lean_widget_insttypenameterminfo;
-}
-
-lean_obj::export! {
-    pending lean_widget_types_pending;
-    global l_Lean_Widget_instRpcEncodableWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablewidgetinstance;
 }
 
 lean_obj::export! {

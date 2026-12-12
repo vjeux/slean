@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e8536b53f1cfa272
+//! ports.txt fingerprint: d4c99c73f66b01cb
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -5639,7 +5639,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8];
+    scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________ "_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____" u8, constant l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent "Lean.Meta.Grind.Arith.getIntModuleVirtualParent"] meta [];
     port "Lean.Meta.Grind.Arith.isNatNum" = crate::arith::util::is_nat_num {
         fn l_Lean_Meta_Grind_Arith_isNatNum(x0: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Meta_Grind_Arith_isNatNum___boxed;
@@ -5724,6 +5725,7 @@ lean_obj::export! {
         red_arg l_Lean_Meta_Grind_Arith_split___redArg(x1 borrowed, x2) boxed l_Lean_Meta_Grind_Arith_split___redArg___boxed;
     }
     global l_Lean_Meta_Grind_Arith_getIntModuleVirtualParent = crate::arith::util::get_int_module_virtual_parent;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_Util_0__Lean_Meta_Grind_Arith_________intModuleMarker________: u8 = crate::gen_constants::c_l_private_lean_meta_tactic_grind_arith_util_0_lean_meta_grind_arith_intmodulemarker;
 }
 
 lean_obj::export! {
@@ -7352,8 +7354,9 @@ lean_obj::export! {
         l_Lean_Meta_Grind_Entry_inj_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_mkExtension___auto__1];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Grind_instInhabitedCasesTypes_default "Lean.Meta.Grind.instInhabitedCasesTypes.default", constant l_Lean_Meta_Grind_instInhabitedCasesTypes "Lean.Meta.Grind.instInhabitedCasesTypes", constant l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default "Lean.Meta.Grind.instInhabitedSymbolPriorities.default", constant l_Lean_Meta_Grind_instInhabitedSymbolPriorities "Lean.Meta.Grind.instInhabitedSymbolPriorities", constant l_Lean_Meta_Grind_instInhabitedCnstrRHS_default "Lean.Meta.Grind.instInhabitedCnstrRHS.default", constant l_Lean_Meta_Grind_instInhabitedCnstrRHS "Lean.Meta.Grind.instInhabitedCnstrRHS", constant l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint_default "Lean.Meta.Grind.instInhabitedEMatchTheoremConstraint.default", constant l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint "Lean.Meta.Grind.instInhabitedEMatchTheoremConstraint", constant l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default "Lean.Meta.Grind.instInhabitedEMatchTheorem.default", constant l_Lean_Meta_Grind_instInhabitedEMatchTheorem "Lean.Meta.Grind.instInhabitedEMatchTheorem", constant l_Lean_Meta_Grind_instInhabitedInjectiveTheorem_default "Lean.Meta.Grind.instInhabitedInjectiveTheorem.default", constant l_Lean_Meta_Grind_instInhabitedInjectiveTheorem "Lean.Meta.Grind.instInhabitedInjectiveTheorem", constant l_Lean_Meta_Grind_instInhabitedExtensionState_default "Lean.Meta.Grind.instInhabitedExtensionState.default", constant l_Lean_Meta_Grind_instInhabitedExtensionState "Lean.Meta.Grind.instInhabitedExtensionState"] meta [constant l_Lean_Meta_Grind_mkExtension___auto__1 "Lean.Meta.Grind.mkExtension._auto_1"];
     global l_Lean_Meta_Grind_instInhabitedCasesTypes = crate::derived::lean_meta_grind_inst_inhabited_cases_types;
     global l_Lean_Meta_Grind_instInhabitedCasesTypes_default = crate::derived::lean_meta_grind_inst_inhabited_cases_types_default;
     port "Lean.Meta.Grind.instBEqCnstrRHS.beq" = crate::derived::lean_meta_grind_inst_beq_cnstr_rhs_beq {
@@ -7475,6 +7478,7 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_mkExtension___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_mkExtension___lam__1___boxed;
     }
+    global l_Lean_Meta_Grind_mkExtension___auto__1 = crate::gen_constants::c_l_lean_meta_grind_mkextension_auto_1;
 }
 
 lean_obj::export! {
@@ -10031,10 +10035,11 @@ lean_obj::export! {
     phases runtime [] meta [runtime_initialize_Lean_Meta_Tactic_Grind_Attr];
     forward [
     ];
-    aliases [l_Lean_Parser_Command_registerGrindAttr];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_Parser_Command_registerGrindAttr = crate::gen_constants::c_l_lean_parser_command_registergrindattr;
 }
 
 lean_obj::export! {
@@ -11670,6 +11675,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_meta_tactic_grind_arith_commring_pp_pending;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM = crate::gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm;
+}
+
+lean_obj::export! {
     pending lean_meta_tactic_grind_ematchtheorem_pending;
     port "_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3079947196._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_grind_check_infer_pattern_discrepancy {
         fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_3079947196____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -11683,11 +11693,6 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_3641107727____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Meta_Tactic_Grind_EMatchTheorem_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_EMatchTheorem_3641107727____hygCtx___hyg_4____boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_registercommand_pending;
-    global l_Lean_Parser_Command_registerGrindAttr = crate::gen_constants::c_l_lean_parser_command_registergrindattr;
 }
 
 lean_obj::export! {
@@ -11728,6 +11733,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4050349543____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Types_4050349543____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_Grind_instInhabitedSolverExtensionState = crate::gen_constants::c_l_lean_meta_grind_instinhabitedsolverextensionstate;
+    global l_Lean_Meta_Grind_anchorPrefixToString___boxed__const__1 = crate::gen_constants::c_l_lean_meta_grind_anchorprefixtostring_boxed_const_1;
 }
 
 lean_obj::export! {
