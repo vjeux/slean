@@ -315,11 +315,6 @@ _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_fn_attrs
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2 = unused_variables_startup::attr_add (via Lean.Core.CoreM)
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1088826556._hygCtx._hyg.2 = unused_variables_startup::attr_erase (via Lean.Core.CoreM)
-# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
-# ---- end of generated constants ----
-# Lean.Linter.CodeQuality.Frontend's packageCheckExt (tactic-meta)
-_private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = code_quality_frontend::init_fn_package_check_ext
 # The linters' addLinter initFns (kernel perf, the all-Rust finish line's init steps)
 _private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1774244096._hygCtx._hyg.2 = linter_startup::init_fn_add_suspicious_unexpander_patterns
 _private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.88313950._hygCtx._hyg.2 = linter_startup::init_fn_add_index_linter
@@ -346,7 +341,6 @@ _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Le
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource?._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findMatchingDecl?._redArg
-
 
 
 
