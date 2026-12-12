@@ -240,7 +240,8 @@ impl Vk<'_> {
                             self.name_str(c)
                         ));
                     }
-                    let levels: Vec<LevelId> = self.st.levels(ls).to_vec();
+                    let levels: smallvec::SmallVec<[LevelId; 4]> =
+                        smallvec::SmallVec::from_slice(self.st.levels(ls));
                     for l in levels {
                         self.check_level(l)?;
                     }

@@ -32,9 +32,11 @@ fn debug_decl() -> bool {
 impl Vk<'_> {
     /// Starts checking a declaration with universe parameters `ps`.
     fn begin(&mut self, ps: &[NameId]) {
-        let levels: Vec<LevelId> = ps.iter().map(|&p| self.st.mk_param(p)).collect();
+        let levels: smallvec::SmallVec<[LevelId; 4]> =
+            ps.iter().map(|&p| self.st.mk_param(p)).collect();
         self.uparams = self.st.intern_levels(&levels);
-        self.uparam_names = ps.to_vec();
+        self.uparam_names.clear();
+        self.uparam_names.extend_from_slice(ps);
         self.eager = false;
     }
 

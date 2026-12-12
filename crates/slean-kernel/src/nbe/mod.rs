@@ -367,6 +367,18 @@ fn spread(h: u32) -> u64 {
     u64::from(h).wrapping_mul(0x9e37_79b9_7f4a_7c15)
 }
 
+/// The 32-bit hash of an application spine: its head, its length, then one multiply per
+/// argument (FxHash's step); the table spreads the 32 bits again ([`spread`]).
+#[inline(always)]
+fn spine_hash<'a>(head: V, len: usize, args: impl Iterator<Item = &'a V>) -> u32 {
+    const K: u64 = 0xf135_7aea_2e62_a9c5;
+    let mut x = ((u64::from(head.0) << 32) | len as u64).wrapping_mul(K);
+    for &a in args {
+        x = (x.rotate_left(26) ^ u64::from(a.0)).wrapping_mul(K);
+    }
+    (x >> 32) as u32
+}
+
 /// A direct-mapped table of `N` copies of `x`, on the heap.
 fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
     match vec![x; N].into_boxed_slice().try_into() {
@@ -426,7 +438,7 @@ pub(crate) struct Vk<'a> {
     budget: u64,
     budget_hit: bool,
     /// Free variables by type and value, for reuse by binders not in scope.
-    canon: FxHashMap<(V, V), Vec<u32>>,
+    canon: FxHashMap<(V, V), SmallVec<[u32; 2]>>,
     // Memos.
     eval_memo: FxHashMap<MemoKey, V>,
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
@@ -920,23 +932,36 @@ impl<'a> Vk<'a> {
         if n.tag != Tag::App {
             return self.mk_spine(f, args);
         }
-        let mut all: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
-        all.extend_from_slice(&self.spine[n.b as usize..(n.b + n.c) as usize]);
+        // `f`'s arguments then `args`, hashed and compared where they are: the joined spine
+        // is copied only for a new value.
+        stat!(self.interns);
+        let (head, lo, m) = (V(n.a), n.b as usize, n.c as usize);
+        let len = m + args.len();
+        let h32 = spine_hash(head, len, self.spine[lo..lo + m].iter().chain(args));
+        let h = spread(h32);
+        let (vals, spine) = (&self.vals, &self.spine);
+        if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
+            if k != h32 {
+                return false;
+            }
+            let c = vals[id as usize];
+            c.tag == Tag::App && c.a == head.0 && c.c as usize == len && {
+                let s = &spine[c.b as usize..(c.b + c.c) as usize];
+                s[..m] == spine[lo..lo + m] && s[m..] == *args
+            }
+        }) {
+            return V(id);
+        }
+        let mut all: SmallVec<[V; 16]> = SmallVec::from_slice(&self.spine[lo..lo + m]);
         all.extend_from_slice(args);
-        self.mk_spine(V(n.a), &all)
+        self.mk_spine_new(head, &all, h32, h)
     }
 
     /// The application of `head` (not an application) to `args` (not empty), hash-consed by
     /// content: the arguments live in the spine arena, and equal spines are one value.
     fn mk_spine(&mut self, head: V, args: &[V]) -> V {
         stat!(self.interns);
-        // One multiply per argument (FxHash's step); the table spreads the 32 bits again.
-        const K: u64 = 0xf135_7aea_2e62_a9c5;
-        let mut x = ((u64::from(head.0) << 32) | args.len() as u64).wrapping_mul(K);
-        for &a in args {
-            x = (x.rotate_left(26) ^ u64::from(a.0)).wrapping_mul(K);
-        }
-        let h32 = (x >> 32) as u32;
+        let h32 = spine_hash(head, args.len(), args.iter());
         let h = spread(h32);
         let (vals, spine) = (&self.vals, &self.spine);
         if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
@@ -1382,7 +1407,8 @@ impl<'a> Vk<'a> {
         if a == b {
             return true;
         }
-        let (la, lb) = (self.st.levels(a).to_vec(), self.st.levels(b).to_vec());
+        let la: SmallVec<[LevelId; 4]> = SmallVec::from_slice(self.st.levels(a));
+        let lb: SmallVec<[LevelId; 4]> = SmallVec::from_slice(self.st.levels(b));
         la.len() == lb.len() && la.iter().zip(&lb).all(|(&x, &y)| self.level_equiv(x, y))
     }
 
