@@ -82,6 +82,16 @@ pub fn lean_meta_simp_inst_inhabited_builtin_simprocs() -> lean_types::init::pre
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs>>::mk(<lean_types::lean::meta::tactic::simp::simproc::BuiltinSimprocs as Inhabited>::default_value())
 }
+/// `Lean.Meta.Simp.instInhabitedContext.default`.
+pub fn lean_meta_simp_inst_inhabited_context_default()
+-> lean_types::lean::meta::tactic::simp::types::Context {
+    <lean_types::lean::meta::tactic::simp::types::Context as Inhabited>::default_value()
+}
+/// `Lean.Meta.Simp.instInhabitedContext`: its default (a one-field class is its field).
+pub fn lean_meta_simp_inst_inhabited_context()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Context> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::types::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::types::Context>>::mk(<lean_types::lean::meta::tactic::simp::types::Context as Inhabited>::default_value())
+}
 /// `Lean.Meta.Simp.instInhabitedDiagnostics.default`.
 pub fn lean_meta_simp_inst_inhabited_diagnostics_default()
 -> lean_types::lean::meta::tactic::simp::types::Diagnostics {

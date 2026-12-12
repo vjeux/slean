@@ -6321,6 +6321,13 @@ impl<T0: lean_obj::Value> VisibilityMapApi<T0> for VisibilityMap<T0> {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::AsyncConstantInfo as crate::lean::environment::AsyncConstantInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::environment::ConstantKind as crate::derive::Inhabited>::default_value(), <crate::Task<crate::lean::declaration::ConstantVal>>::pure(<crate::lean::declaration::ConstantVal as crate::derive::Inhabited>::default_value()), <crate::Task<crate::lean::declaration::ConstantInfo>>::pure(<crate::lean::declaration::ConstantInfo as crate::derive::Inhabited>::default_value())))]
+    #[lean(name = "Lean.AsyncConstantInfo", rust = crate::lean::environment::AsyncConstantInfo, structure)]
+    #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::environment::ConstantKind)]
+    #[lean(field = "sig", get = sig, ty = crate::Task<crate::lean::declaration::ConstantVal>)]
+    #[lean(field = "constInfo", get = const_info, ty = crate::Task<crate::lean::declaration::ConstantInfo>)]
     pub struct AsyncConstantInfo;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::environment::DeclChangeLog as crate::lean::environment::DeclChangeLogApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil()))]

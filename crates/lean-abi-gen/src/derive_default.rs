@@ -286,6 +286,16 @@ impl TypeDb {
                     want_ty(want)
                 ));
             }
+            // `Task.pure a` (`instInhabitedTask`'s `⟨.pure default⟩`): a finished task.
+            (
+                "Task.pure",
+                RustTy::View {
+                    path, args: targs, ..
+                },
+            ) if path == "Task" && targs.len() == 1 && args.len() == 2 => {
+                let x = self.dv(arg(1)?, env, &targs[0], true, cx, d)?;
+                return Ok(format!("<{}>::pure({x})", want_ty(want)));
+            }
             ("List.nil", RustTy::List(_)) => {
                 return Ok(format!("<{} as crate::ListApi<_>>::nil()", want_ty(want)));
             }
@@ -720,43 +730,199 @@ impl TypeDb {
         let (head, args) = self.head_args(e);
         let head = head?;
         let a = |i: usize| self.eval_nat(*args.get(i)?, &env, depth + 1);
-        match (head.as_str(), args.len()) {
-            ("OfNat.ofNat", 3) => a(1),
-            ("Nat.zero", 0) => Some(0),
-            ("Nat.succ", 1) => a(0)?.checked_add(1),
-            ("HAdd.hAdd", 6) => a(4)?.checked_add(a(5)?),
-            // Truncated on `Nat`, wrapped on fixed-width types: only the exact case is taken.
-            ("HSub.hSub", 6) => a(4)?.checked_sub(a(5)?),
-            ("HMul.hMul", 6) => a(4)?.checked_mul(a(5)?),
-            ("HDiv.hDiv", 6) => a(4)?.checked_div(a(5)?),
-            ("HMod.hMod", 6) => a(4)?.checked_rem(a(5)?),
-            ("Nat.add", 2) => a(0)?.checked_add(a(1)?),
-            ("Nat.sub", 2) => Some(a(0)?.saturating_sub(a(1)?)),
-            ("Nat.mul", 2) => a(0)?.checked_mul(a(1)?),
-            ("Nat.div", 2) => a(0)?.checked_div(a(1)?),
-            ("Nat.nextPowerOfTwo", 1) => a(0)?.checked_next_power_of_two(),
-            ("HPow.hPow", 6) => a(4)?.checked_pow(u32::try_from(a(5)?).ok()?),
-            ("Nat.pow", 2) => a(0)?.checked_pow(u32::try_from(a(1)?).ok()?),
-            ("HShiftLeft.hShiftLeft", 6) => a(4)?.checked_shl(u32::try_from(a(5)?).ok()?),
-            ("HShiftRight.hShiftRight", 6) => a(4)?.checked_shr(u32::try_from(a(5)?).ok()?),
-            ("HOr.hOr", 6) => Some(a(4)? | a(5)?),
-            ("HAnd.hAnd", 6) => Some(a(4)? & a(5)?),
-            ("Nat.shiftLeft", 2) => a(0)?.checked_shl(u32::try_from(a(1)?).ok()?),
-            (
-                "UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat" | "USize.toNat"
-                | "UInt8.ofNat" | "UInt16.ofNat" | "UInt32.ofNat" | "UInt64.ofNat" | "USize.ofNat"
-                | "UInt8.ofNatLT" | "UInt16.ofNatLT" | "UInt32.ofNatLT" | "UInt64.ofNatLT"
-                | "USize.ofNatLT",
-                1 | 2,
-            ) => a(0),
-            _ => {
-                let (body, benv, rest) = self.definition_body(&head, &args, &env).ok()?;
-                if !rest.is_empty() {
-                    return None;
+        if let Some(v) = nat_op(&head, args.len(), &a) {
+            return v;
+        }
+        // Anything else reduces first (definitions unfolded, recursors on constructors:
+        // `Bool.toUInt64 c.iota`, `TransparencyMode.toUInt64 c.transparency`), stopping at the
+        // operations `nat_op` computes.
+        let stop = |n: &str| NAT_OPS.contains(&n) || BRANCHES.contains(&n);
+        let (h, _, xs) = self.whnf(e, &env, &stop, depth + 1)?;
+        match t.expr_view(h) {
+            ExprView::NatSmall(n) if xs.is_empty() => Some(n),
+            ExprView::Const(c, _) => {
+                let head = self.name(c);
+                if let Some((b, benv)) = self.branch(&head, &xs, depth + 1) {
+                    return self.eval_nat(b, &benv, depth + 1);
                 }
-                self.eval_nat(body, &benv, depth + 1)
+                let a = |i: usize| {
+                    let (x, xenv) = xs.get(i)?;
+                    self.eval_nat(*x, xenv, depth + 1)
+                };
+                nat_op(&head, xs.len(), &a).flatten()
+            }
+            _ => None,
+        }
+    }
+
+    /// The branch `head xs` takes when it is a conditional of [`BRANCHES`] whose condition
+    /// evaluates: `ite c t e`, `dite c (fun h => t) (fun h => e)` (the proof bound to the
+    /// condition, which computations erase), `cond b t e`.
+    fn branch(&self, head: &str, xs: &[(ExprId, Env)], depth: u32) -> Option<(ExprId, Env)> {
+        let pick = |c: bool, t: usize, e: usize| xs.get(if c { t } else { e }).cloned();
+        match (head, xs.len()) {
+            ("ite", 5) => pick(self.eval_prop(xs[1].0, &xs[1].1, depth)?, 3, 4),
+            ("dite", 5) => {
+                let (b, benv) = pick(self.eval_prop(xs[1].0, &xs[1].1, depth)?, 3, 4)?;
+                let (b, benv) = self.resolve(b, &benv);
+                match self.db.terms().expr_view(b) {
+                    ExprView::Lam(_, _, body, _) => Some((body, benv.push(xs[1].0, &xs[1].1))),
+                    _ => None,
+                }
+            }
+            ("cond", 4) => pick(self.eval_bool(xs[1].0, &xs[1].1, depth)?, 2, 3),
+            _ => None,
+        }
+    }
+
+    /// The truth of the proposition `p` (in `env`), when it compares numbers [`TypeDb::eval_nat`]
+    /// computes or Booleans [`TypeDb::eval_bool`] computes.
+    fn eval_prop(&self, p: ExprId, env: &Env, depth: u32) -> Option<bool> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let (p, env) = self.resolve(p, env);
+        let (head, args) = self.head_args(p);
+        let n = |i: usize| self.eval_nat(*args.get(i)?, &env, depth + 1);
+        let b = |i: usize| self.eval_bool(*args.get(i)?, &env, depth + 1);
+        let q = |i: usize| self.eval_prop(*args.get(i)?, &env, depth + 1);
+        match (head?.as_str(), args.len()) {
+            ("LT.lt", 4) => Some(n(2)? < n(3)?),
+            ("LE.le", 4) => Some(n(2)? <= n(3)?),
+            ("GT.gt", 4) => Some(n(2)? > n(3)?),
+            ("GE.ge", 4) => Some(n(2)? >= n(3)?),
+            ("Eq", 3) => n(1)
+                .zip(n(2))
+                .map(|(x, y)| x == y)
+                .or_else(|| Some(b(1)? == b(2)?)),
+            ("Ne", 3) => n(1)
+                .zip(n(2))
+                .map(|(x, y)| x != y)
+                .or_else(|| Some(b(1)? != b(2)?)),
+            ("Not", 1) => Some(!q(0)?),
+            ("And", 2) => Some(q(0)? && q(1)?),
+            ("Or", 2) => Some(q(0)? || q(1)?),
+            ("True", 0) => Some(true),
+            ("False", 0) => Some(false),
+            _ => None,
+        }
+    }
+
+    /// The Boolean `e` (in `env`) reduces to: `true`, `false`, `decide p` of a proposition
+    /// [`TypeDb::eval_prop`] decides, a conditional of [`BRANCHES`].
+    fn eval_bool(&self, e: ExprId, env: &Env, depth: u32) -> Option<bool> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let stop = |n: &str| n == "Decidable.decide" || BRANCHES.contains(&n);
+        let (h, _, xs) = self.whnf(e, env, &stop, depth + 1)?;
+        let ExprView::Const(c, _) = self.db.terms().expr_view(h) else {
+            return None;
+        };
+        let head = self.name(c);
+        match (head.as_str(), xs.len()) {
+            ("Bool.true", 0) => Some(true),
+            ("Bool.false", 0) => Some(false),
+            ("Decidable.decide", 2) => self.eval_prop(xs[0].0, &xs[0].1, depth + 1),
+            _ => {
+                let (b, benv) = self.branch(&head, &xs, depth + 1)?;
+                self.eval_bool(b, &benv, depth + 1)
             }
         }
+    }
+
+    /// `e` (in `env`) reduced at its head: bound variables replaced, lambdas applied, `let`s
+    /// entered, definitions unfolded, projections and recursors of non-recursive types on
+    /// constructor applications reduced (iota), until a constructor, a literal, a constant
+    /// `stop` names or one with nothing to unfold: the head and its arguments, each in its own
+    /// environment.
+    fn whnf(
+        &self,
+        e: ExprId,
+        env: &Env,
+        stop: &dyn Fn(&str) -> bool,
+        depth: u32,
+    ) -> Option<(ExprId, Env, Vec<(ExprId, Env)>)> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let t = self.db.terms();
+        let (mut e, mut env) = (e, env.clone());
+        // The pending arguments, innermost last: `args.pop()` is the next to apply.
+        let mut args: Vec<(ExprId, Env)> = Vec::new();
+        for _ in 0..WHNF_STEPS {
+            match t.expr_view(e) {
+                ExprView::MData(_, b) => e = b,
+                ExprView::BVar(i) => (e, env) = env.get(i)?,
+                ExprView::App(f, a) => {
+                    args.push((a, env.clone()));
+                    e = f;
+                }
+                ExprView::Lam(_, _, b, _) => match args.pop() {
+                    Some((a, aenv)) => {
+                        env = env.push(a, &aenv);
+                        e = b;
+                    }
+                    None => break,
+                },
+                ExprView::Let(_, _, val, b, _) => {
+                    env = env.push(val, &env);
+                    e = b;
+                }
+                ExprView::Proj(_, idx, s) => {
+                    let (h, _, xs) = self.whnf(s, &env, &|_| false, depth + 1)?;
+                    let ExprView::Const(c, _) = t.expr_view(h) else {
+                        return None;
+                    };
+                    let ind = self.ctor_type(&self.name(c))?;
+                    let np = self.inductive(&ind)?.num_params as usize;
+                    (e, env) = xs.get(np + idx as usize)?.clone();
+                }
+                ExprView::Const(c, _) => {
+                    let name = self.name(c);
+                    if stop(&name) {
+                        break;
+                    }
+                    let rec = self.record(&name)?;
+                    let r = self.db.consts()[rec as usize];
+                    match r.kind {
+                        slean_db::format::kind::DEFN => {
+                            (e, env) = (ExprId(r.value), Env::default());
+                        }
+                        slean_db::format::kind::REC => {
+                            // `T.rec params motive minors indices major extra…` of a
+                            // non-recursive, non-mutual `T`.
+                            let ind = self.inductive(name.strip_suffix(".rec")?)?;
+                            if ind.is_rec {
+                                return None;
+                            }
+                            let np = ind.num_params as usize;
+                            let major = np + 1 + ind.ctors.len() + ind.num_indices as usize;
+                            if args.len() <= major {
+                                break;
+                            }
+                            let n = args.len();
+                            let (m, menv) = args[n - 1 - major].clone();
+                            let (h, _, xs) = self.whnf(m, &menv, &|_| false, depth + 1)?;
+                            let ExprView::Const(c, _) = t.expr_view(h) else {
+                                return None;
+                            };
+                            let i = ind.ctors.iter().position(|k| *k == self.name(c))?;
+                            let minor = args[n - 1 - (np + 1 + i)].clone();
+                            // The minor premise applied to the constructor's fields, then to the
+                            // arguments past the major premise.
+                            args.truncate(n - 1 - major);
+                            args.extend(xs.into_iter().skip(np).rev());
+                            (e, env) = minor;
+                        }
+                        _ => break,
+                    }
+                }
+                _ => break,
+            }
+        }
+        args.reverse();
+        Some((e, env, args))
     }
 
     /// The inductive type of the constructor `c`, if `c` is one.
@@ -855,6 +1021,97 @@ fn box_if(v: String, want: &RustTy, boxed: bool) -> String {
     } else {
         v
     }
+}
+
+/// The arithmetic [`TypeDb::eval_nat`] computes itself: [`TypeDb::whnf`] stops at them.
+const NAT_OPS: &[&str] = &[
+    "OfNat.ofNat",
+    "Nat.zero",
+    "Nat.succ",
+    "HAdd.hAdd",
+    "HSub.hSub",
+    "HMul.hMul",
+    "HDiv.hDiv",
+    "HMod.hMod",
+    "Nat.add",
+    "Nat.sub",
+    "Nat.mul",
+    "Nat.div",
+    "Nat.nextPowerOfTwo",
+    "HPow.hPow",
+    "Nat.pow",
+    "HShiftLeft.hShiftLeft",
+    "HShiftRight.hShiftRight",
+    "HOr.hOr",
+    "HAnd.hAnd",
+    "Nat.shiftLeft",
+    "UInt8.toNat",
+    "UInt16.toNat",
+    "UInt32.toNat",
+    "UInt64.toNat",
+    "USize.toNat",
+    "UInt8.ofNat",
+    "UInt16.ofNat",
+    "UInt32.ofNat",
+    "UInt64.ofNat",
+    "USize.ofNat",
+    "UInt8.ofNatLT",
+    "UInt16.ofNatLT",
+    "UInt32.ofNatLT",
+    "UInt64.ofNatLT",
+    "USize.ofNatLT",
+];
+
+/// The conditionals [`TypeDb::eval_nat`] and [`TypeDb::eval_bool`] decide themselves (their
+/// `Decidable` instances reduce through `Nat.ble` and other recursive definitions).
+const BRANCHES: &[&str] = &["ite", "dite", "cond"];
+
+/// [`TypeDb::whnf`]'s step budget.
+const WHNF_STEPS: usize = 4096;
+
+/// `head` applied to `n` arguments, when it is one of [`NAT_OPS`] at its arity, on the arguments
+/// `a` evaluates: its value (`None` inside when an argument has none, or on overflow).
+fn nat_op(head: &str, n: usize, a: &dyn Fn(usize) -> Option<u64>) -> Option<Option<u64>> {
+    let sh = |i: usize| a(i).and_then(|x| u32::try_from(x).ok());
+    Some(match (head, n) {
+        ("OfNat.ofNat", 3) => a(1),
+        ("Nat.zero", 0) => Some(0),
+        ("Nat.succ", 1) => a(0).and_then(|x| x.checked_add(1)),
+        ("HAdd.hAdd", 6) => a(4).zip(a(5)).and_then(|(x, y)| x.checked_add(y)),
+        // Truncated on `Nat`, wrapped on fixed-width types: only the exact case is taken.
+        ("HSub.hSub", 6) => a(4).zip(a(5)).and_then(|(x, y)| x.checked_sub(y)),
+        ("HMul.hMul", 6) => a(4).zip(a(5)).and_then(|(x, y)| x.checked_mul(y)),
+        ("HDiv.hDiv", 6) => a(4).zip(a(5)).and_then(|(x, y)| x.checked_div(y)),
+        ("HMod.hMod", 6) => a(4).zip(a(5)).and_then(|(x, y)| x.checked_rem(y)),
+        ("Nat.add", 2) => a(0).zip(a(1)).and_then(|(x, y)| x.checked_add(y)),
+        ("Nat.sub", 2) => a(0).zip(a(1)).map(|(x, y)| x.saturating_sub(y)),
+        ("Nat.mul", 2) => a(0).zip(a(1)).and_then(|(x, y)| x.checked_mul(y)),
+        ("Nat.div", 2) => a(0).zip(a(1)).and_then(|(x, y)| x.checked_div(y)),
+        ("Nat.nextPowerOfTwo", 1) => a(0).and_then(u64::checked_next_power_of_two),
+        ("HPow.hPow", 6) => a(4).zip(sh(5)).and_then(|(x, y)| x.checked_pow(y)),
+        ("Nat.pow", 2) => a(0).zip(sh(1)).and_then(|(x, y)| x.checked_pow(y)),
+        ("HShiftLeft.hShiftLeft", 6) => a(4).zip(sh(5)).and_then(|(x, y)| x.checked_shl(y)),
+        ("HShiftRight.hShiftRight", 6) => a(4).zip(sh(5)).and_then(|(x, y)| x.checked_shr(y)),
+        ("HOr.hOr", 6) => a(4).zip(a(5)).map(|(x, y)| x | y),
+        ("HAnd.hAnd", 6) => a(4).zip(a(5)).map(|(x, y)| x & y),
+        ("Nat.shiftLeft", 2) => a(0).zip(sh(1)).and_then(|(x, y)| x.checked_shl(y)),
+        (
+            "UInt8.toNat" | "UInt16.toNat" | "UInt32.toNat" | "UInt64.toNat" | "USize.toNat"
+            | "UInt8.ofNat" | "UInt16.ofNat" | "UInt32.ofNat" | "UInt64.ofNat" | "USize.ofNat"
+            | "UInt8.ofNatLT" | "UInt16.ofNatLT" | "UInt32.ofNatLT" | "UInt64.ofNatLT"
+            | "USize.ofNatLT",
+            1 | 2,
+        ) => a(0),
+        // The structures a fixed-width number is: `⟨BitVec.ofFin ⟨n, h⟩⟩`.
+        (
+            "UInt8.ofBitVec" | "UInt16.ofBitVec" | "UInt32.ofBitVec" | "UInt64.ofBitVec"
+            | "USize.ofBitVec",
+            1,
+        ) => a(0),
+        ("BitVec.ofFin", 2) => a(1),
+        ("Fin.mk", 3) => a(1),
+        _ => return None,
+    })
 }
 
 /// Types lean-types writes by hand (no generated view to build them through).

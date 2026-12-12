@@ -22,6 +22,16 @@ pub fn lean_inst_beq_async_branch()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::environment::AsyncBranch>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_async_branch_closure()))
 }
+/// `Lean.instInhabitedAsyncConstantInfo.default`.
+pub fn lean_inst_inhabited_async_constant_info_default()
+-> lean_types::lean::environment::AsyncConstantInfo {
+    <lean_types::lean::environment::AsyncConstantInfo as Inhabited>::default_value()
+}
+/// `Lean.instInhabitedAsyncConstantInfo`: its default (a one-field class is its field).
+pub fn lean_inst_inhabited_async_constant_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConstantInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::environment::AsyncConstantInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::environment::AsyncConstantInfo>>::mk(<lean_types::lean::environment::AsyncConstantInfo as Inhabited>::default_value())
+}
 /// `Lean.instBEqAttributeApplicationTime.beq`.
 pub fn lean_inst_beq_attribute_application_time_beq(
     a: lean_types::lean::attributes::AttributeApplicationTime,

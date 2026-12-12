@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1c3bbdc848285435
+//! ports.txt fingerprint: 2babf90c06505a91
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -4679,10 +4679,12 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_Core] meta [];
     forward [
     ];
-    aliases [l_Lean_Compiler_LCNF_Simp_instInhabitedConfig, l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedConfig = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_config;
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_config_default;
 }
 
 lean_obj::export! {
@@ -6708,12 +6710,6 @@ lean_obj::export! {
         boxed l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed;
     }
     global l_Lean_Compiler_LCNF_checkTemplateVisibility = crate::gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility;
-}
-
-lean_obj::export! {
-    pending lean_compiler_lcnf_simp_config_pending;
-    global l_Lean_Compiler_LCNF_Simp_instInhabitedConfig = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_config;
-    global l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_config_default;
 }
 
 lean_obj::export! {
