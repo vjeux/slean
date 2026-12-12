@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a6916dc90a97bdc3
+//! ports.txt fingerprint: af1e329cef6eace5
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3191,6 +3191,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Server_freshWithRpcRefId];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Lsp_instInhabitedRpcRef_default "Lean.Lsp.instInhabitedRpcRef.default" usize, constant l_Lean_Lsp_instInhabitedRpcRef "Lean.Lsp.instInhabitedRpcRef" usize, init l___private_Lean_Server_Rpc_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_Basic_1605303199____hygCtx___hyg_2_ -> l_Lean_Server_freshWithRpcRefId, constant l_Lean_Server_rpcStoreRef___redArg___boxed__const__1 "Lean.Server.rpcStoreRef._redArg._boxed_const_1"] meta [];
     global l_Lean_Lsp_instInhabitedRpcRef: usize = crate::derived::lean_lsp_inst_inhabited_rpc_ref;
     global l_Lean_Lsp_instInhabitedRpcRef_default: usize = crate::derived::lean_lsp_inst_inhabited_rpc_ref_default;
     port "Lean.Lsp.instBEqRpcRef.beq" = crate::derived::lean_lsp_inst_beq_rpc_ref_beq {
@@ -3270,6 +3271,7 @@ lean_obj::export! {
         fn l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName(x0: _ O, x1: lean_types::init::dynamic::TypeName<lean_obj::Obj>) -> lean_types::lean::server::rpc::basic::RpcEncodable<lean_types::lean::server::rpc::basic::WithRpcRef<lean_obj::Obj>>;
         red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName___redArg(x1);
     }
+    global l_Lean_Server_rpcStoreRef___redArg___boxed__const__1 = crate::server::rpc::basic::rpc_store_ref_boxed_const_1;
 }
 
 lean_obj::export! {
