@@ -110,7 +110,11 @@ fn run_jit_logged(file: &str, threshold: u32) -> (Outcome, String) {
     let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("tests")
         .join("jit");
-    let tmp = std::env::temp_dir().join(format!("slean-ir-jit-log-{}-{file}", std::process::id()));
+    // One directory per run: tests may run the same file at different thresholds concurrently.
+    let tmp = std::env::temp_dir().join(format!(
+        "slean-ir-jit-log-{}-{file}-{threshold}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&tmp).unwrap();
     let log = tmp.join("jit.log");
     let tools = Tools {
@@ -170,4 +174,17 @@ fn jit_compiles_hot_loops() {
     let (outcome, text) = run_jit_logged("hot_loop.lean", 1024);
     assert_eq!(outcome, Outcome::Pass, "{text}");
     batch_of(&text, "loop");
+}
+
+/// spec 015 FR12: a constant runs once per interpreter and is never compiled, even when every
+/// function is compiled at its first run (no batch without a function).
+#[test]
+fn jit_never_compiles_constants() {
+    let (outcome, text) = run_jit_logged("hot_loop.lean", 1);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    batch_of(&text, "loop");
+    assert!(
+        !text.lines().any(|l| l.ends_with(" 0 functions)")),
+        "{text}"
+    );
 }

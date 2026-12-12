@@ -204,6 +204,7 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, 
         }
     };
     let addr: HashMap<Name, usize> = compiled.into_iter().collect();
+    // Functions compiled, a function and its boxed version counting once.
     let mut n_compiled = 0;
     for n in &names {
         let (Some(&unboxed), Some(c)) = (addr.get(n), env.code(intern(n))) else {
@@ -212,6 +213,9 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, 
         // A boxed wrapper's own entry takes and returns objects: the interpreter runs it so
         // (stub closures run the boxed version of a function).
         let boxed = if is_boxed_name(n) {
+            if !addr.contains_key(&n.prefix()) {
+                n_compiled += 1;
+            }
             None
         } else {
             n_compiled += 1;
