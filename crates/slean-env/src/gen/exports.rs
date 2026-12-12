@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a60d30bd2af98060
+//! ports.txt fingerprint: 36378fac8c021b26
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -74,6 +74,10 @@ lean_obj::export! {
     port "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.337188874._hygCtx._hyg.2" = crate::env_startup::init_fn_trace_add_decl {
         fn l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_337188874____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_337188874____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4" = crate::options_startup::init_fn_warn_sorry {
+        fn l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_1069955831____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_1069955831____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -1112,6 +1116,10 @@ lean_obj::export! {
     port "_private.Lean.DeprecatedModule.0.Lean.initFn._lam_0._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2" = crate::env_startup::deprecated_module_ext_mk_initial_l {
         fn l___private_Lean_DeprecatedModule_0__Lean_initFn___lam__0_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_DeprecatedModule_0__Lean_initFn___lam__0_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.2653774227._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_deprecated_module {
+        fn l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_2653774227____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_2653774227____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -2543,6 +2551,10 @@ lean_obj::export! {
     port "Lean.sanitizeSyntax" = crate::hygiene::sanitize_syntax {
         fn l_Lean_sanitizeSyntax(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj;
     }
+    port "_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_sanitize_names {
+        fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4____boxed;
+    }
     global l_Lean_Unhygienic_instMonadQuotation = crate::gen_constants::c_l_lean_unhygienic_instmonadquotation;
 }
 
@@ -3201,6 +3213,10 @@ lean_obj::export! {
         fn l___private_Lean_ReducibilityAttrs_0__Lean_addAttr(x0: u8 as lean_types::lean::reducibility_attrs::ReducibilityStatus, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Syntax, x3: u8 as lean_types::lean::attributes::AttributeKind, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_ReducibilityAttrs_0__Lean_addAttr___boxed;
     }
+    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4" = crate::options_startup::init_fn_allow_unsafe_reducibility {
+        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3534,6 +3550,14 @@ lean_obj::export! {
         fn l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: lean_obj::Obj, x10: lean_obj::Obj, x11: lean_obj::Obj, x12: u8) -> lean_obj::Obj;
         boxed l___private_Lean_ResolveName_0__Lean_resolveLocalName_loop___redArg___lam__1___boxed;
     }
+    port "_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4" = crate::resolve_name_startup::init_fn_backward_private_in_public {
+        fn l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.2661638853._hygCtx._hyg.4" = crate::resolve_name_startup::init_fn_backward_private_in_public_warn {
+        fn l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4____boxed;
+    }
     port "Lean.unresolveNameGlobal?" = crate::resolve_name::unresolve::unresolve_name_global_q {
         fn l_Lean_unresolveNameGlobal_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::log::MonadLog<lean_obj::Obj>, x6: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x7: lean_types::init::prelude::Name, x8: bool, x9: bool, x10: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_unresolveNameGlobal_x3f___boxed;
@@ -3561,6 +3585,14 @@ lean_obj::export! {
         fn l_Lean_unresolveNameGlobalAvoidingLocals(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::log::MonadLog<lean_obj::Obj>, x6: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x7: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x8: lean_types::init::prelude::Name, x9: bool) -> lean_obj::Obj;
         boxed l_Lean_unresolveNameGlobalAvoidingLocals___boxed;
         red_arg l_Lean_unresolveNameGlobalAvoidingLocals___redArg(x1, x2, x3, x4, x5, x6, x7, x8, x9) boxed l_Lean_unresolveNameGlobalAvoidingLocals___redArg___boxed;
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2" = crate::resolve_name_startup::init_fn_reserved_name_predicates_ref {
+        fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_2351709485____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_2351709485____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2" = crate::resolve_name_startup::init_fn_reserved_name_predicates_ext {
+        fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::LArray<lean_obj::Obj>>;
+        boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2" = crate::resolve_name_startup::init_fn_reserved_name_predicates_ext_lam_0 {
         fn l___private_Lean_ResolveName_0__Lean_initFn___lam__0_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
@@ -4328,14 +4360,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_adddecl_pending;
-    port "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4" = crate::options_startup::init_fn_warn_sorry {
-        fn l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_1069955831____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_1069955831____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_corem_pending;
     port "Lean.Core.setMessageLog" = crate::core_m_ops::set_message_log {
         fn l_Lean_Core_setMessageLog(x0: lean_types::lean::message::MessageLog, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
@@ -4384,14 +4408,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_deprecatedmodule_pending;
-    port "_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.2653774227._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_deprecated_module {
-        fn l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_2653774227____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_2653774227____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_environment_pending;
     port "Lean.Environment.find?" = crate::environment::find_q {
         fn l_Lean_Environment_find_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantInfo>;
@@ -4413,46 +4429,10 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_hygiene_pending;
-    port "_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4" = crate::options_startup::init_fn_pp_sanitize_names {
-        fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_labelattribute_pending;
     global l_Lean_mkLabelAttr___auto__1 = crate::gen_constants::c_l_lean_mklabelattr_auto_1;
     global l_Lean_mkLabelExt___auto__1 = crate::gen_constants::c_l_lean_mklabelext_auto_1;
     global l_Lean_registerLabelAttr___auto__1 = crate::gen_constants::c_l_lean_registerlabelattr_auto_1;
-}
-
-lean_obj::export! {
-    pending lean_reducibilityattrs_pending;
-    port "_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4" = crate::options_startup::init_fn_allow_unsafe_reducibility {
-        fn l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_ReducibilityAttrs_0__Lean_initFn_00___x40_Lean_ReducibilityAttrs_3530019704____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_resolvename_pending;
-    port "_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4" = crate::resolve_name_startup::init_fn_backward_private_in_public {
-        fn l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_3045884420____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.2661638853._hygCtx._hyg.4" = crate::resolve_name_startup::init_fn_backward_private_in_public_warn {
-        fn l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_ResolveName_0__Lean_ResolveName_initFn_00___x40_Lean_ResolveName_2661638853____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2" = crate::resolve_name_startup::init_fn_reserved_name_predicates_ref {
-        fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_2351709485____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_2351709485____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2" = crate::resolve_name_startup::init_fn_reserved_name_predicates_ext {
-        fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_obj::LArray<lean_obj::Obj>>;
-        boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_3876355841____hygCtx___hyg_2____boxed;
-    }
 }
 
 lean_obj::export! {

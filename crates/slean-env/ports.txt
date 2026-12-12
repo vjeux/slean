@@ -778,8 +778,8 @@ _private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_0 = resolve_
 _private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_1 = resolve_name::local_name::lambdas::rln_loop_lam_1
 
 # ResolveName's startup code (compiler-ir, for meta-match): its option initFns
-# pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4 = resolve_name_startup::init_fn_backward_private_in_public
-# pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.2661638853._hygCtx._hyg.4 = resolve_name_startup::init_fn_backward_private_in_public_warn
+_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4 = resolve_name_startup::init_fn_backward_private_in_public
+_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.2661638853._hygCtx._hyg.4 = resolve_name_startup::init_fn_backward_private_in_public_warn
 Lean.computeStructureResolutionOrder = structure::resolution_order::compute_structure_resolution_order
 Lean.computeStructureResolutionOrder._redArg._lam_0 = structure::resolution_order::lambdas::csro_lam_0
 Lean.computeStructureResolutionOrder._redArg._lam_1 = structure::resolution_order::lambdas::csro_lam_1
@@ -817,8 +817,8 @@ Lean.logError = log::log_error
 Lean.logInfo = log::log_info
 Lean.logWarningAt = log::log_warning_at
 Lean.logErrorAt = log::log_error_at
-# pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ref
-# pending (startup, off until its landing gate): _private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext
+_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ref
+_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext
 _private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext_lam_0
 Lean.throwAttrMustBeGlobal = attributes::rest_entries::throw_attr_must_be_global
 Lean.throwAttrDeclInImportedModule = attributes::rest_entries::throw_attr_decl_in_imported_module
@@ -851,10 +851,10 @@ Lean.instMonadLogOfMonadLift._redArg._lam_0 = log::inst_monad_log_of_monad_lift_
 Lean.log = log::log
 
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
-# pending (startup, off until its landing gate): _private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
-# pending (startup, off until its landing gate): _private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.2653774227._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated_module
-# pending (startup, off until its landing gate): _private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4 = options_startup::init_fn_pp_sanitize_names
-# pending (startup, off until its landing gate): _private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4 = options_startup::init_fn_allow_unsafe_reducibility
+_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
+_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.2653774227._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated_module
+_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4 = options_startup::init_fn_pp_sanitize_names
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4 = options_startup::init_fn_allow_unsafe_reducibility
 
 # Lean.DeclarationRange, Lean.LoadDynlib and Environment.freeRegions (olean/db; the all-Rust link's finish line).
 Lean.addBuiltinDeclarationRanges = declaration_range::add_builtin_declaration_ranges

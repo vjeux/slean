@@ -727,15 +727,15 @@ _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.hashRoot = congr::hash_r
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.hasSameRoot = congr::has_same_root
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.useFunCC' = congr::use_fun_cc_prime
 # Grind.Types' startup code (compiler-ir, for kernel): the option initFns and solverExtensionsRef's
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4 = types_startup::init_fn_grind_debug
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4279394152._hygCtx._hyg.4 = types_startup::init_fn_backward_grind_normalizer
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.669249035._hygCtx._hyg.4 = types_startup::init_fn_grind_debug_proofs
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4176544910._hygCtx._hyg.4 = types_startup::init_fn_grind_warning
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4222408854._hygCtx._hyg.4 = types_startup::init_fn_grind_unused_lemma_threshold
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1317293615._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics_cost_threshold
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.2473001889._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics_branch_threshold
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4050349543._hygCtx._hyg.2 = types_startup::init_fn_solver_extensions_ref
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1294673021._hygCtx._hyg.4 = types_startup::init_fn_grind_debug
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4279394152._hygCtx._hyg.4 = types_startup::init_fn_backward_grind_normalizer
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.669249035._hygCtx._hyg.4 = types_startup::init_fn_grind_debug_proofs
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4176544910._hygCtx._hyg.4 = types_startup::init_fn_grind_warning
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4222408854._hygCtx._hyg.4 = types_startup::init_fn_grind_unused_lemma_threshold
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.1317293615._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.54529337._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics_cost_threshold
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.2473001889._hygCtx._hyg.4 = types_startup::init_fn_grind_ematch_diagnostics_branch_threshold
+_private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Types.4050349543._hygCtx._hyg.2 = types_startup::init_fn_solver_extensions_ref
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.congrHash = congr::entry_congr_hash
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.isCongruent = congr::entry_is_congruent
 _private.Lean.Meta.Tactic.Grind.Types.0.Lean.Meta.Grind.updateSplitArgPosMap = split_info::update_split_arg_pos_map
@@ -1735,9 +1735,9 @@ Lean.Parser.Command.grindPattern = parser::command_grind_pattern
 Lean.Parser.Command.initGrindNorm = parser::command_init_grind_norm
 Lean.Meta.Grind.normalizeImp = normalizer::normalize_imp
 # register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3079947196._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_check_infer_pattern_discrepancy
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.1561772625._hygCtx._hyg.4 = options_startup::init_fn_grind_param_code_action
-# pending (startup, off until its landing gate): _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3641107727._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_infer_pattern
+_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3079947196._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_check_infer_pattern_discrepancy
+_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.1561772625._hygCtx._hyg.4 = options_startup::init_fn_grind_param_code_action
+_private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3641107727._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_infer_pattern
 
 # kernel: forwarded declarations nothing outside their module references (spec 040 FR33, the coordinator's Dec 10 rule)
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.closed.elim

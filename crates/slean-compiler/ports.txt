@@ -1179,13 +1179,13 @@ Lean.Compiler.LCNF.instToStringPhase._lam_0 = lcnf::pass_manager::instance_entri
 Lean.Compiler.LCNF.instInhabitedPass._lam_0 = lcnf::pass_manager::inhabited_pass_lam_0 (via Lean.Compiler.LCNF.CompilerM)
 
 # ConfigOptions' startup code (compiler-ir, for meta-match): its option initFns
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2418604597._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_small
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.966831148._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_inline
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2649851602._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_inline_if_reduce
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.1257955899._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_check_types
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_extract_closed
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
-# pending (startup, off until its landing gate): _private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2418604597._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_small
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.966831148._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_inline
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2649851602._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_inline_if_reduce
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.1257955899._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_check_types
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.840336701._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_extract_closed
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.2867675980._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_max_rec_specialize
+_private.Lean.Compiler.LCNF.ConfigOptions.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ConfigOptions.583794373._hygCtx._hyg.4 = config_options_startup::init_fn_compiler_reuse
 # PhaseExt's and PublicDeclsExt's extension initFns (kernel, for compiler-ir's startup work)
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3496178540._hygCtx._hyg.2 = phase_ext_startup::init_fn_base_transparent_decls_ext
 _private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.1977385844._hygCtx._hyg.2 = phase_ext_startup::init_fn_mono_transparent_decls_ext
