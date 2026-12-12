@@ -2068,7 +2068,7 @@ fn run_on_vcs(
                     "\n",
                     extra_msg.clone()
                 );
-                lean_calls::lean::elab::tactic::r#do::vc_gen::throw_error_term(term, msg)
+                slean_core::rt::monad_env::throw_error(term, msg)
             },
         )?;
         out.extend(r.iter().cloned());

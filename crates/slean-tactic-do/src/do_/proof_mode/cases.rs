@@ -422,10 +422,8 @@ pub fn elab_m_cases(
         lean_calls::lean_std::tactic::r#do::syntax::m_cases_pat_parse_raw(caps[0].clone(), &ctx, st)
     });
     let pat = <MCasesPat as Value>::from_obj(
-        lean_calls::lean::elab::tactic::r#do::proof_mode::cases::lift_macro_m_mcases(
-            t,
-            parse.into_obj(),
-        )?,
+        // `liftMacroM` (TacticM's instances are TermElabM's, lifted).
+        slean_elab::term::term_elab_m::lift_macro_m_spec(t.inner_mut(), parse.into_obj())?,
     );
     let (mvar, goal) = crate::do_::proof_mode::basic::m_start_main_goal(t)?;
     t.with_mvar_context_tactic(&mvar, |t| {

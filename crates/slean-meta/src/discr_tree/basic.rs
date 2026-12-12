@@ -347,13 +347,8 @@ fn keys_as_pattern_go(
         KeyView::Const { a0, a1 } => {
             // `mkConstWithLevelParams declName`.
             let Some(info) = crate::imports::environment_find_q(&m.env(), a0) else {
-                let ex = lc::elab::tactic::cbv_simproc::get_const_info_at_check_cbv_simproc_type(
-                    m,
-                    a0.clone(),
-                )
-                .err()
-                .expect("getConstInfo of a missing constant throws");
-                return Err(ex);
+                // `getConstInfo`'s unknown-constant error.
+                return slean_core::rt::monad_env::throw_unknown_constant(m, a0.clone());
             };
             let ps = lc::declaration::level_params(&info);
             let us =

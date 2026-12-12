@@ -2075,14 +2075,6 @@ pub fn with_alts_of_opt_induction_alts_split(opt: &Syntax) -> (Syntax, Syntax) {
     (null_node_none(outer), inner)
 }
 
-mod term_imports {
-    lean_obj::import! {
-        /// `throwError msg` at `TermElabM` (the module's specialization).
-        pub fn throw_error_term(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3___redArg"(msg, m..6);
-    }
-}
-
 /// `ElimApp.getAltNumFields elimInfo altName` at `TermElabM`.
 pub fn get_alt_num_fields_term(
     t: &mut lean_types::monad::TermM<'_>,
@@ -2095,8 +2087,7 @@ pub fn get_alt_num_fields_term(
         }
     }
     let msg = m!("Unknown alternative name `", alt_name.clone(), "`");
-    term_imports::throw_error_term(t, msg)?;
-    unreachable!("throwError returned")
+    slean_core::rt::monad_env::throw_error(t, msg)
 }
 
 /// `altMVarId.withContext x` at `TermElabM`.
