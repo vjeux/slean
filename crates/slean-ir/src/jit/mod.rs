@@ -188,6 +188,7 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, 
         return Ok((0, 0));
     }
     let compiled = Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
+        jit.inline_rc = rc_inline_for(size);
         let compiled = jit.compile_unregistered(&names)?;
         Ok((jit, compiled))
     });
@@ -437,6 +438,9 @@ pub struct Jit {
     rt: HashMap<&'static str, FuncId>,
     /// Functions defined by this compiler, with their symbols and declarations.
     defined: HashMap<FnId, (FuncId, String)>,
+    /// Whether reference counting is compiled inline, as in object code, rather than as calls
+    /// of the shared helpers ([`rc_inline_for`]: large JIT batches).
+    inline_rc: bool,
 }
 
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
@@ -481,6 +485,216 @@ fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String>
         .map_err(|e| e.to_string())
 }
 
+/// The amount of a reference count increment: a constant at an IR `inc`, a parameter in the
+/// shared helper.
+#[derive(Clone, Copy)]
+enum RcAmount {
+    Const(u32),
+    Var(ir::Value),
+}
+
+/// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n`:
+/// single-threaded counts are incremented (wrapping into the sticky range on overflow),
+/// thread-shared counts above `LEAN_RC_STICKY` atomically decremented, persistent and stuck ones
+/// left alone.
+fn emit_inc(b: &mut FunctionBuilder, o: ir::Value, n: RcAmount, check: bool) {
+    let done = b.create_block();
+    if check {
+        let obj_blk = b.create_block();
+        let scalar = b.ins().band_imm_u(o, 1);
+        b.ins().brif(scalar, done, &[], obj_blk, &[]);
+        b.switch_to_block(obj_blk);
+    }
+    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
+    let st = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
+    let fast = b.create_block();
+    let slow = b.create_block();
+    let atomic = b.create_block();
+    b.set_cold_block(slow);
+    b.set_cold_block(atomic);
+    b.ins().brif(st, fast, &[], slow, &[]);
+    b.switch_to_block(fast);
+    let rc2 = match n {
+        RcAmount::Const(n) => b.ins().iadd_imm_s(rc, n as i64),
+        RcAmount::Var(n) => b.ins().iadd(rc, n),
+    };
+    b.ins().store(NOTRAP, rc2, o, 0);
+    b.ins().jump(done, &[]);
+    b.switch_to_block(slow);
+    let unstuck = b.ins().icmp_imm_u(
+        IntCC::UnsignedGreaterThan,
+        rc,
+        abi::LEAN_RC_STICKY as u32 as i64,
+    );
+    b.ins().brif(unstuck, atomic, &[], done, &[]);
+    b.switch_to_block(atomic);
+    let nv = match n {
+        RcAmount::Const(n) => b.ins().iconst(types::I32, n as i64),
+        RcAmount::Var(n) => n,
+    };
+    b.ins()
+        .atomic_rmw(types::I32, NOTRAP, ir::AtomicRmwOp::Sub, o, nv);
+    b.ins().jump(done, &[]);
+    b.switch_to_block(done);
+}
+
+/// `lean_dec` (`check`: `o` may be a tagged scalar), calling `cold` (`lean_dec_ref_cold`) for a
+/// last reference or a thread-shared one.
+fn emit_dec(b: &mut FunctionBuilder, o: ir::Value, check: bool, cold: ir::FuncRef) {
+    let done = b.create_block();
+    if check {
+        let obj_blk = b.create_block();
+        let scalar = b.ins().band_imm_u(o, 1);
+        b.ins().brif(scalar, done, &[], obj_blk, &[]);
+        b.switch_to_block(obj_blk);
+    }
+    let rc = b.ins().load(types::I32, NOTRAP, o, 0);
+    let shared = b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 1);
+    let fast = b.create_block();
+    let other = b.create_block();
+    let cold_blk = b.create_block();
+    b.set_cold_block(cold_blk);
+    b.ins().brif(shared, fast, &[], other, &[]);
+    b.switch_to_block(fast);
+    let rc2 = b.ins().iadd_imm_s(rc, -1);
+    b.ins().store(NOTRAP, rc2, o, 0);
+    b.ins().jump(done, &[]);
+    b.switch_to_block(other);
+    let persistent = b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
+    b.ins().brif(persistent, done, &[], cold_blk, &[]);
+    b.switch_to_block(cold_blk);
+    b.ins().call(cold, &[o]);
+    b.ins().jump(done, &[]);
+    b.switch_to_block(done);
+}
+
+/// The signature of the shared reference counting helpers: `(o, n)` for an increment, `(o)` for
+/// a decrement.
+fn rc_signature(m: &dyn Module, inc: bool) -> ir::Signature {
+    let mut sig = m.make_signature();
+    sig.params.push(AbiParam::new(types::I64));
+    if inc {
+        sig.params.push(AbiParam::new(types::I32));
+    }
+    sig
+}
+
+/// The reference counting helpers JIT code calls (spec 015 FR11), compiled once per process:
+/// `lean_inc_n` and `lean_dec`, each with and without the tagged scalar check.
+struct RcHelpers {
+    inc: usize,
+    inc_checked: usize,
+    dec: usize,
+    dec_checked: usize,
+}
+
+/// The [`RcHelpers`], compiled at the first use.
+fn rc_helpers() -> Option<&'static RcHelpers> {
+    static H: std::sync::OnceLock<Option<RcHelpers>> = std::sync::OnceLock::new();
+    H.get_or_init(|| build_rc_helpers().ok()).as_ref()
+}
+
+/// Whether a JIT batch of `size` IR instructions counts references inline (spec 015 FR11):
+/// inline code runs a few percent faster than calls of the shared helpers, but Cranelift then
+/// compiles several times the instructions, which only pays for small batches, the hot loops
+/// and recursions of `#eval` programs among them. `SLEAN_JIT_RC=inline` or `helpers` decides
+/// for every batch; `SLEAN_JIT_RC_INLINE_MAX` moves the size bound (default 64).
+fn rc_inline_for(size: usize) -> bool {
+    static M: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    size <= *M.get_or_init(|| match std::env::var("SLEAN_JIT_RC").as_deref() {
+        Ok("inline") => usize::MAX,
+        Ok("helpers") => 0,
+        _ => std::env::var("SLEAN_JIT_RC_INLINE_MAX")
+            .ok()
+            .and_then(|v| v.parse().ok())
+            .unwrap_or(64),
+    })
+}
+
+fn build_rc_helpers() -> Result<RcHelpers, String> {
+    let mut builder = JITBuilder::with_isa(host_isa(false)?, default_libcall_names());
+    builder.symbol_lookup_fn(Box::new(|name| {
+        let p = abi::lookup_symbol(name);
+        (!p.is_null()).then_some(p as *const u8)
+    }));
+    let mut module = JITModule::new(builder);
+    let mut ctx = module.make_context();
+    let mut fctx = FunctionBuilderContext::new();
+    let mut cold_sig = module.make_signature();
+    cold_sig.params.push(AbiParam::new(types::I64));
+    let cold = module
+        .declare_function("lean_dec_ref_cold", Linkage::Import, &cold_sig)
+        .map_err(|e| e.to_string())?;
+    // `lean_dec_ref_cold` from a function of its own, which the decrement helper calls for a
+    // last or thread-shared reference: measured faster than the helper calling it directly
+    // (core/interpreter with SLEAN_JIT_RC=helpers: 13.6 G instructions instead of 15.4 G).
+    let slow_sig = rc_signature(&module, false);
+    let slow = module
+        .declare_function("slean_jit_rc_dec_slow", Linkage::Local, &slow_sig)
+        .map_err(|e| e.to_string())?;
+    {
+        ctx.func.signature = slow_sig;
+        let cold_ref = module.declare_func_in_func(cold, &mut ctx.func);
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let o = b.block_params(entry)[0];
+        b.ins().call(cold_ref, &[o]);
+        b.ins().return_(&[]);
+        b.seal_all_blocks();
+        b.finalize(module.target_config());
+        module
+            .define_function(slow, &mut ctx)
+            .map_err(|e| format!("dec_slow: {e:?}"))?;
+        module.clear_context(&mut ctx);
+    }
+    let mut ids = Vec::new();
+    for (name, inc, check) in [
+        ("inc", true, false),
+        ("inc_checked", true, true),
+        ("dec", false, false),
+        ("dec_checked", false, true),
+    ] {
+        let sig = rc_signature(&module, inc);
+        let id = module
+            .declare_function(&format!("slean_jit_rc_{name}"), Linkage::Local, &sig)
+            .map_err(|e| e.to_string())?;
+        ctx.func.signature = sig;
+        let slow_ref = module.declare_func_in_func(slow, &mut ctx.func);
+        let mut b = FunctionBuilder::new(&mut ctx.func, &mut fctx);
+        let entry = b.create_block();
+        b.append_block_params_for_function_params(entry);
+        b.switch_to_block(entry);
+        let o = b.block_params(entry)[0];
+        if inc {
+            let n = b.block_params(entry)[1];
+            emit_inc(&mut b, o, RcAmount::Var(n), check);
+        } else {
+            emit_dec(&mut b, o, check, slow_ref);
+        }
+        b.ins().return_(&[]);
+        b.seal_all_blocks();
+        b.finalize(module.target_config());
+        module
+            .define_function(id, &mut ctx)
+            .map_err(|e| format!("{name}: {e:?}"))?;
+        module.clear_context(&mut ctx);
+        ids.push(id);
+    }
+    module.finalize_definitions().map_err(|e| e.to_string())?;
+    let addr = |i: usize| module.get_finalized_function(ids[i]) as usize;
+    let h = RcHelpers {
+        inc: addr(0),
+        inc_checked: addr(1),
+        dec: addr(2),
+        dec_checked: addr(3),
+    };
+    // The helpers live as long as the process.
+    std::mem::forget(module);
+    Ok(h)
+}
+
 impl Jit {
     pub fn new(env: Arc<dyn JitEnv>, interp_env: Arc<dyn Env>) -> Result<Jit, String> {
         let isa = host_isa(false)?;
@@ -509,6 +723,7 @@ impl Jit {
             funcs: HashMap::new(),
             rt: HashMap::new(),
             defined: HashMap::new(),
+            inline_rc: true,
         };
         jit.declare_runtime()?;
         Ok(jit)
@@ -1205,73 +1420,45 @@ impl Translator<'_, '_> {
         r
     }
 
-    /// `lean_inc_n` (`check`: `o` may be a tagged scalar), as `lean.h`'s `lean_inc_ref_n` for a
-    /// constant `n` (at most `LEAN_RC_INC_MAX`): single-threaded counts are incremented (wrapping
-    /// into the sticky range on overflow), thread-shared counts above `LEAN_RC_STICKY`
-    /// atomically decremented, persistent and stuck ones left alone.
+    /// `lean_inc_n` (`check`: `o` may be a tagged scalar) for a constant `n` (at most
+    /// `LEAN_RC_INC_MAX`): inline, or a call of the shared helper in a large JIT batch
+    /// ([`Jit::inline_rc`]).
     fn inc(&mut self, o: ir::Value, n: u32, check: bool) {
-        let done = self.b.create_block();
-        if check {
-            let obj_blk = self.b.create_block();
-            let scalar = self.b.ins().band_imm_u(o, 1);
-            self.b.ins().brif(scalar, done, &[], obj_blk, &[]);
-            self.b.switch_to_block(obj_blk);
+        if !self.jit.inline_rc
+            && let Some(h) = rc_helpers()
+        {
+            let f = self
+                .b
+                .ins()
+                .iconst(types::I64, if check { h.inc_checked } else { h.inc } as i64);
+            let nv = self.b.ins().iconst(types::I32, n as i64);
+            let sig = self
+                .b
+                .import_signature(rc_signature(self.jit.m_ref(), true));
+            self.b.ins().call_indirect(sig, f, &[o, nv]);
+            return;
         }
-        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
-        let st = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 0);
-        let fast = self.b.create_block();
-        let slow = self.b.create_block();
-        let atomic = self.b.create_block();
-        self.b.set_cold_block(slow);
-        self.b.set_cold_block(atomic);
-        self.b.ins().brif(st, fast, &[], slow, &[]);
-        self.b.switch_to_block(fast);
-        let rc2 = self.b.ins().iadd_imm_s(rc, n as i64);
-        self.b.ins().store(NOTRAP, rc2, o, 0);
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(slow);
-        let unstuck = self.b.ins().icmp_imm_u(
-            IntCC::UnsignedGreaterThan,
-            rc,
-            abi::LEAN_RC_STICKY as u32 as i64,
-        );
-        self.b.ins().brif(unstuck, atomic, &[], done, &[]);
-        self.b.switch_to_block(atomic);
-        let nv = self.b.ins().iconst(types::I32, n as i64);
-        self.b
-            .ins()
-            .atomic_rmw(types::I32, NOTRAP, ir::AtomicRmwOp::Sub, o, nv);
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(done);
+        emit_inc(&mut self.b, o, RcAmount::Const(n), check);
     }
 
-    /// `lean_dec` (`check`: `o` may be a tagged scalar).
+    /// `lean_dec` (`check`: `o` may be a tagged scalar): inline, or a call of the shared helper
+    /// in a large JIT batch ([`Jit::inline_rc`]).
     fn dec(&mut self, o: ir::Value, check: bool) {
-        let done = self.b.create_block();
-        if check {
-            let obj_blk = self.b.create_block();
-            let scalar = self.b.ins().band_imm_u(o, 1);
-            self.b.ins().brif(scalar, done, &[], obj_blk, &[]);
-            self.b.switch_to_block(obj_blk);
+        if !self.jit.inline_rc
+            && let Some(h) = rc_helpers()
+        {
+            let f = self
+                .b
+                .ins()
+                .iconst(types::I64, if check { h.dec_checked } else { h.dec } as i64);
+            let sig = self
+                .b
+                .import_signature(rc_signature(self.jit.m_ref(), false));
+            self.b.ins().call_indirect(sig, f, &[o]);
+            return;
         }
-        let rc = self.b.ins().load(types::I32, NOTRAP, o, 0);
-        let shared = self.b.ins().icmp_imm_s(IntCC::SignedGreaterThan, rc, 1);
-        let fast = self.b.create_block();
-        let other = self.b.create_block();
-        let cold = self.b.create_block();
-        self.b.set_cold_block(cold);
-        self.b.ins().brif(shared, fast, &[], other, &[]);
-        self.b.switch_to_block(fast);
-        let rc2 = self.b.ins().iadd_imm_s(rc, -1);
-        self.b.ins().store(NOTRAP, rc2, o, 0);
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(other);
-        let persistent = self.b.ins().icmp_imm_s(IntCC::Equal, rc, 0);
-        self.b.ins().brif(persistent, done, &[], cold, &[]);
-        self.b.switch_to_block(cold);
-        self.c_call("lean_dec_ref_cold", &[types::I64], types::INVALID, &[o]);
-        self.b.ins().jump(done, &[]);
-        self.b.switch_to_block(done);
+        let cold = self.c_func("lean_dec_ref_cold", &[types::I64], types::INVALID);
+        emit_dec(&mut self.b, o, check, cold);
     }
 
     /// `lean_alloc_ctor` (mimalloc configuration of `lean.h`).
