@@ -747,3 +747,23 @@ fn get_doc_string_text_cmd(
     );
     crate::syntax::throw_error_at_cmd(m, stx, msg)
 }
+
+lean_obj::import! {
+    pap fn guard_msgs_code_action_pap() -> lean_obj::closure::Closure =
+        "l_Lean_Elab_Tactic_GuardMsgs_guardMsgsCodeAction___boxed" / 6;
+}
+
+/// `@[builtin_command_code_action guardMsgsCmd] def guardMsgsCodeAction`'s registration (the
+/// `_regBuiltin.….declare_1` entry): `CodeAction.insertBuiltin #[``guardMsgsCmd]
+/// guardMsgsCodeAction`.
+pub fn init_fn_guard_msgs_code_action() -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    let kind =
+        lean_obj::Shared::new(slean_core::rt::names::name(&["Lean", "guardMsgsCmd"])).into_inner();
+    let args = lean_obj::Shared::new(lean_obj::LArray::from_vec(vec![kind])).into_inner();
+    lean_calls::lean::server::code_actions::attr::insert_builtin(
+        &args,
+        guard_msgs_code_action_pap().into_obj(),
+    )
+    .map(drop)
+}

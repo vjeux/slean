@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a60d30bd2af98060
+//! ports.txt fingerprint: 491ec8d07c52dd60
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3192,6 +3192,17 @@ lean_obj::export! {
         fn l_Lean_instMonadResolveNameOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>) -> lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>;
         red_arg l_Lean_instMonadResolveNameOfMonadLift___redArg(x2, x3);
     }
+    port "_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.1437735408._hygCtx._hyg.2" = crate::resolve_name::init_fn_alias_extension {
+        fn l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ResolveName_0__Lean_initFn_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.1437735408._hygCtx._hyg.2" = crate::resolve_name::alias_extension_lam_0 {
+        fn l___private_Lean_ResolveName_0__Lean_initFn___lam__0_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ResolveName.0.Lean.initFn._lam_1._@.Lean.ResolveName.1437735408._hygCtx._hyg.2" = crate::resolve_name::alias_extension_lam_1 {
+        fn l___private_Lean_ResolveName_0__Lean_initFn___lam__1_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ResolveName_0__Lean_initFn___lam__1_00___x40_Lean_ResolveName_1437735408____hygCtx___hyg_2____boxed;
+    }
     port "Lean.resolveLocalName" = crate::resolve_name::local_name::resolve_local_name {
         fn l_Lean_resolveLocalName(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::log::MonadLog<lean_obj::Obj>, x6: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x7: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x8: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_resolveLocalName___redArg(x1, x2, x3, x4, x5, x6, x7, x8);
@@ -3902,6 +3913,33 @@ lean_obj::export! {
     port "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray" = crate::collect_axioms::insert_array_e {
         fn l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_insertArray(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: &lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
         boxed l___private_Lean_Util_CollectAxioms_0__Lean_CollectAxioms_insertArray___boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::init_fn_exported_axioms_ext {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::lean::util::collect_axioms::ExportedAxiomsState>;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_export_entries_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_stats_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_add_entry_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_add_imported_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_export_entries_ex_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2" = crate::collect_axioms::eae_mk_initial_l {
+        fn l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed;
     }
     global l___private_Lean_Util_CollectAxioms_0__Lean_instInhabitedExportedAxiomsState = crate::gen_constants::c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate;
 }

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3ea5e9a862bdeca3
+//! ports.txt fingerprint: 56f6e1faf2ea2a92
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -659,6 +659,10 @@ lean_obj::export! {
         boxed l___private_Lean_Linter_Extra_DupNamespace_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_DupNamespace_2308209999____hygCtx___hyg_4____boxed;
     }
     global l_Lean_Linter_Extra_DupNamespaceLinter_dupNamespace = crate::constants::dup_namespace_linter;
+    port "_private.Lean.Linter.Extra.DupNamespace.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.DupNamespace.528843787._hygCtx._hyg.2" = crate::extra_startup::init_fn_dup_namespace {
+        fn l___private_Lean_Linter_Extra_DupNamespace_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_DupNamespace_528843787____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Extra_DupNamespace_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_DupNamespace_528843787____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -700,6 +704,18 @@ lean_obj::export! {
         boxed l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_1679277753____hygCtx___hyg_4____boxed;
     }
     global l_Lean_Linter_Extra_UnnecessarySeqFocus_unnecessarySeqFocusLinter = crate::constants::unnecessary_seq_focus_linter;
+    port "_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.UnnecessarySeqFocus.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.3107221289._hygCtx._hyg.2" = crate::extra_startup::init_fn_multigoal_kinds_ref {
+        fn l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_UnnecessarySeqFocus_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_3107221289____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_UnnecessarySeqFocus_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_3107221289____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.UnnecessarySeqFocus.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.1921352623._hygCtx._hyg.2" = crate::extra_startup::init_fn_builtin_multigoal_kinds {
+        fn l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_UnnecessarySeqFocus_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_1921352623____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_UnnecessarySeqFocus_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_1921352623____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Extra.UnnecessarySeqFocus.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnnecessarySeqFocus.3917858151._hygCtx._hyg.2" = crate::extra_startup::init_fn_unnecessary_seq_focus {
+        fn l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_3917858151____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Extra_UnnecessarySeqFocus_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnnecessarySeqFocus_3917858151____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -820,6 +836,10 @@ lean_obj::export! {
         fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_collectUnnecessaryInstanceBinderIdxsWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_obj::Nat> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_collectUnnecessaryInstanceBinderIdxsWhere___boxed;
     }
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.UnusedDecidableInType.initFn._@.Lean.Linter.Extra.UnusedDecidableInType.1360886744._hygCtx._hyg.2" = crate::extra_startup::init_fn_unused_decidable_in_type {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_1360886744____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_UnusedDecidableInType_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_1360886744____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -843,6 +863,11 @@ lean_obj::export! {
         fn l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn___lam__0___boxed;
     }
+    port "_private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.initFn._@.Lean.Linter.GlobalAttributeIn.801426259._hygCtx._hyg.2" = crate::extra_startup::init_fn_global_attribute_in {
+        fn l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_initFn_00___x40_Lean_Linter_GlobalAttributeIn_801426259____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_initFn_00___x40_Lean_Linter_GlobalAttributeIn_801426259____hygCtx___hyg_2____boxed;
+    }
+    global l___private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn = crate::constants::global_attribute_in_linter;
 }
 
 lean_obj::export! {
