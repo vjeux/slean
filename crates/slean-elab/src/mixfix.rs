@@ -211,8 +211,8 @@ fn expand(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
     "Lean.Parser.Command.mixfix",
     decl = "Lean.Elab.Command.expandMixfix",
     lean_src = "Lean/Elab/Mixfix.lean:16",
-    range = "16:0-39:36",
-    selection = "16:48-16:60"
+    range = "11:44-34:36",
+    selection = "11:48-11:60"
 )]
 pub fn expand_mixfix(m: &mut MacroM, stx: Syntax) -> MResult<Syntax> {
     let attr_kind = arg(&stx, 2);
