@@ -152,6 +152,10 @@ pub mod exports;
 
 /// Every port's exported symbols, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
+    // The configuration engine for the `declare_config_elab` ports below this crate, registered
+    // here too: the binary calls this at start-up whatever `SLEAN_RUST` switches off, while
+    // `Lean.Elab.ConfigEval.Types`' initializer port (the other registration) can be off.
+    slean_core::config_elab::register(config_eval::engine::elab_config_plain);
     exports::entry_points()
 }
 
