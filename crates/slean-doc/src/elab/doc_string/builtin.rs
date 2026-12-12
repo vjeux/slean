@@ -1345,22 +1345,57 @@ pub fn given_instance(m: &mut DocM<'_>, show: u8, xs: Obj) -> R<Inl> {
     given_instance_r(m, show != 0, xs)
 }
 /// `suggestName`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestName",
+    arity = "11",
+    decl = "Lean.Doc.suggestName",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1352"
+)]
 pub fn suggest_name(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_name_r(m, code.clone()).map(suggestions)
 }
 /// `suggestTactic`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestTactic",
+    arity = "11",
+    decl = "Lean.Doc.suggestTactic",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1428"
+)]
 pub fn suggest_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_tactic_r(m, code.clone()).map(suggestions)
 }
 /// `suggestCat`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestCat",
+    arity = "11",
+    decl = "Lean.Doc.suggestCat",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1508"
+)]
 pub fn suggest_cat(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_cat_r(m, code.clone()).map(suggestions)
 }
 /// `suggestSyntax`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestSyntax",
+    arity = "11",
+    decl = "Lean.Doc.suggestSyntax",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1520"
+)]
 pub fn suggest_syntax(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_syntax_r(m, code.clone()).map(suggestions)
 }
 /// `suggestModule`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestModule",
+    arity = "11",
+    decl = "Lean.Doc.suggestModule",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1541"
+)]
 pub fn suggest_module(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     suggest_module_r(m, code.clone()).map(suggestions)
 }
@@ -1464,6 +1499,13 @@ pub fn conv(m: &mut DocM<'_>, xs: Obj) -> R<Inl> {
 }
 
 /// `suggestConvTactic code`: `conv` when the code names a conv tactic or parses as one.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestConvTactic",
+    arity = "11",
+    decl = "Lean.Doc.suggestConvTactic",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1445"
+)]
 pub fn suggest_conv_tactic(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let text = slean_parser::safe::doc_syntax::entries::get_verso_code(code);
     let ok = lean_obj::except::try_catch(
@@ -1814,6 +1856,13 @@ pub fn manual(m: &mut DocM<'_>, domain: TSyntax, name: &LString, content: Obj) -
 }
 
 /// `suggestGiven code`: `given` for the code `given` parses with a type or a value.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestGiven",
+    arity = "11",
+    decl = "Lean.Doc.suggestGiven",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1370"
+)]
 pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let stx = parse_verso_code(m, parser_fn(contents::given_contents), code)?;
     if lean_calls::init::prelude::is_missing(&at(&at(&stx, 1), 1))
@@ -1828,6 +1877,13 @@ pub fn suggest_given(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
 }
 
 /// `suggestAttr code`: `attr` for `@[...]` attributes, or for one attribute that exists.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestAttr",
+    arity = "11",
+    decl = "Lean.Doc.suggestAttr",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1463"
+)]
 pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     use lean_types::lean::parser::types::ParserApi;
     let yes = || suggestions(LArray::from_vec(vec![code_suggestion(ATTR_ROLE.get())]));
@@ -1879,6 +1935,13 @@ pub fn suggest_attr(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
 }
 
 /// `suggestOption code`: `option` for `set_option` syntax or the name of an option.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestOption",
+    arity = "11",
+    decl = "Lean.Doc.suggestOption",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1489"
+)]
 pub fn suggest_option(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     use lean_types::lean::parser::types::ParserApi;
     let ok = lean_obj::except::try_catch(
@@ -2032,6 +2095,13 @@ fn lean_term_type(m: &mut DocM<'_>, stx: &Syntax) -> R<LOption<lean_types::lean:
 }
 
 /// `suggestLean code`: `lean` for a term that parses (an identifier only when it elaborates).
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestLean",
+    arity = "11",
+    decl = "Lean.Doc.suggestLean",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1380"
+)]
 pub fn suggest_lean(m: &mut DocM<'_>, code: &TSyntax) -> R<CodeSuggestions> {
     let ok = lean_obj::except::try_catch(
         m,
@@ -2063,6 +2133,13 @@ fn code_block_suggestion(name: &Name) -> lean_types::lean::elab::doc_string::Cod
 
 /// `suggestLeanTermBlock code`: `leanTerm` for a term that parses (an identifier only when it
 /// elaborates).
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockSuggester",
+    names = "Lean.Doc.suggestLeanTermBlock",
+    arity = "11",
+    decl = "Lean.Doc.suggestLeanTermBlock",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1399"
+)]
 pub fn suggest_lean_term_block(
     m: &mut DocM<'_>,
     code: &TSyntax,
@@ -2090,6 +2167,13 @@ pub fn suggest_lean_term_block(
 }
 
 /// `suggestLeanBlock code`: `lean` for code that parses as commands.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeBlockSuggester",
+    names = "Lean.Doc.suggestLeanBlock",
+    arity = "11",
+    decl = "Lean.Doc.suggestLeanBlock",
+    lean_src = "Lean/Elab/DocString/Builtin.lean:1417"
+)]
 pub fn suggest_lean_block(
     m: &mut DocM<'_>,
     code: &TSyntax,

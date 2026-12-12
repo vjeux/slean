@@ -3244,21 +3244,69 @@ pub mod entry_exports {
             .map(|(e, ts)| lean_types::Prod::new(e, LArray::from_vec(ts)))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.induction",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInduction",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1005"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInduction",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInduction",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1005",
+        ordinal = "1"
+    )]
     pub fn eval_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_induction(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.cases",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCases",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1133"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCases",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCases",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1133",
+        ordinal = "1"
+    )]
     pub fn eval_cases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_cases(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.funInduction",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunInduction",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1091"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunInduction",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunInduction",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1091",
+        ordinal = "1"
+    )]
     pub fn eval_fun_induction(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_fun_induction(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.funCases",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunCases",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1146"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunCases",
+        decl = "_private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalFunCases",
+        lean_src = "Lean/Elab/Tactic/Induction.lean:1146",
+        ordinal = "1"
+    )]
     pub fn eval_fun_cases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_fun_cases(t, &stx)

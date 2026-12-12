@@ -101,6 +101,13 @@ pub fn eval_generalize(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.generalize",
+        decl = "Lean.Elab.Tactic.evalGeneralize",
+        lean_src = "Lean/Elab/Tactic/Generalize.lean:17",
+        range = "17:48-40:32",
+        selection = "17:52-17:66"
+    )]
     pub fn eval_generalize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_generalize(t, &stx)

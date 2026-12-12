@@ -139,6 +139,18 @@ pub fn classical(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.classical",
+        decl = "Lean.Elab.Tactic.evalClassical",
+        lean_src = "Lean/Elab/Tactic/Classical.lean:32"
+    )]
+    #[lean_obj::builtin_registrar(
+        "Lean.Elab.addBuiltinIncrementalElab",
+        names = "Lean.Elab.Tactic.evalClassical",
+        decl = "Lean.Elab.Tactic.evalClassical",
+        lean_src = "Lean/Elab/Tactic/Classical.lean:32",
+        ordinal = "1"
+    )]
     pub fn eval_classical(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_classical(t, &stx)
     }

@@ -820,6 +820,8 @@ fn fr19_call(ev: &mut Eval<'_>, body: &FnBody) -> Option<(String, Vec<CallArg>)>
             Arg::Var(x) => {
                 let global = match defs.get(x) {
                     Some(Expr::Fap(g, ys)) if ys.is_empty() => Some(g.to_string()),
+                    // A closure built in the body itself, with no fixed arguments.
+                    Some(Expr::Pap(f, ys)) if ys.is_empty() => Some(format!("pap {f}")),
                     _ => None,
                 };
                 let v = env
@@ -989,6 +991,17 @@ pub(crate) fn fr19_attribute(
     Ok(s)
 }
 
+/// Whether `p` is under a generated directory (`gen/`, `gen_pp/`, `gen_init/`, …), whose files
+/// their generators write (a file named `gen…`, like `generalize.rs`, is not).
+fn in_gen_dir(p: &Path) -> bool {
+    p.parent().is_some_and(|d| {
+        d.components().any(|c| {
+            let c = c.as_os_str().to_string_lossy();
+            c == "gen" || c.starts_with("gen_")
+        })
+    })
+}
+
 /// The module a `pub use` in `code` re-exports `f` from (`pub use a::b::f;`,
 /// `pub use a::b::{f, g};`), as a crate-relative path.
 fn reexport_path(code: &str, f: &str) -> Option<String> {
@@ -1078,6 +1091,69 @@ fn fn_line(lines: &[String], f: &str, path: &str) -> Result<usize, usize> {
     match defs.as_slice() {
         [at] => Ok(*at),
         _ => Err(defs.len()),
+    }
+}
+
+/// Whether a registration's value argument, the closed term or global `global`, is what the
+/// attributes register for `decl`: its bare closure (`pap D._boxed`, or `pap D`) or its constant
+/// (a read of `D`'s global). A value built otherwise (a wrapper such as
+/// `SimpleHandler.toHandler D`) is reported, not written.
+fn fr19_value_is_decl(
+    decls: &HashMap<Name, &Decl>,
+    global: Option<&str>,
+    decl: &str,
+) -> Result<(), String> {
+    let Some(g) = global else {
+        return Err("its value is not a closed term".into());
+    };
+    if g == decl {
+        return Ok(());
+    }
+    // `pap D._boxed` (or `pap D`) built in the registration's body.
+    if let Some(f) = g.strip_prefix("pap ") {
+        return if f == format!("{decl}._boxed") || f == decl {
+            Ok(())
+        } else {
+            Err(format!("its value is a closure of {f}, not of {decl}"))
+        };
+    }
+    // A constant whose body returns the closed term `g`: the registration passes that same object.
+    if let Some(Decl::Fdecl { params, body, .. }) = decls.get(&Name::parse_escaped(decl))
+        && params.is_empty()
+        && let [Instr::Vdecl(x, _, Expr::Fap(f, xs))] = body
+            .instrs
+            .iter()
+            .filter(|i| matches!(i, Instr::Vdecl(..)))
+            .collect::<Vec<_>>()
+            .as_slice()
+        && xs.is_empty()
+        && f.to_string() == g
+        && matches!(&body.term, Terminal::Ret(Arg::Var(r)) if r == x)
+    {
+        return Ok(());
+    }
+    let Some(Decl::Fdecl { params, body, .. }) = decls.get(&Name::parse_escaped(g)) else {
+        return Err(format!("its value {g} is not in the module's IR"));
+    };
+    let vdecls: Vec<&Expr> = body
+        .instrs
+        .iter()
+        .filter_map(|i| match i {
+            Instr::Vdecl(_, _, e) => Some(e),
+            _ => None,
+        })
+        .collect();
+    let boxed = format!("{decl}._boxed");
+    match (params.is_empty(), vdecls.as_slice()) {
+        (true, [Expr::Pap(f, xs)])
+            if xs.is_empty() && (f.to_string() == boxed || f.to_string() == decl) =>
+        {
+            Ok(())
+        }
+        (true, [Expr::Fap(f, xs)]) if xs.is_empty() && f.to_string() == decl => Ok(()),
+        _ => Err(format!(
+            "its value {g} is not {decl}'s bare closure or constant (a wrapper?)"
+        )),
     }
 }
 
@@ -1195,6 +1271,16 @@ fn run_fr19(
                                 args.iter().filter_map(|a| a.0.clone()).collect::<Vec<_>>()
                             )),
                         };
+                        // `addBuiltin attr key decl value`: the value must be decl's own.
+                        let k = match (k, table) {
+                            (Ok(v), Some((i, _))) => fr19_value_is_decl(
+                                &decls,
+                                args.get(i + 3).and_then(|a| a.0.as_deref()),
+                                decl,
+                            )
+                            .map(|()| v),
+                            (k, _) => k,
+                        };
                         if d.keyed.is_none() && ord == 0 {
                             d.keyed = Some(k);
                         } else {
@@ -1211,24 +1297,45 @@ fn run_fr19(
                             other => Err(format!("{other:?}")),
                         });
                     }
+                    // slean-linter's missing-docs port panics when its handlers are called through
+                    // their exports (runtime, Dec 12): reported, not written, until it is fixed.
+                    "Lean.Linter.MissingDocs.addBuiltinHandler" => d.other.push(format!(
+                        "{kind}: Lean.Linter.MissingDocs.addBuiltinHandler (waits on slean-linter's handler path fix)"
+                    )),
                     r if REGISTRARS.iter().any(|(n, _, _)| *n == r) => {
-                        let &(reg, names, value) =
+                        let &(reg, n_names, value) =
                             REGISTRARS.iter().find(|(n, _, _)| *n == r).expect("found");
-                        let names: Result<Vec<String>, String> = (0..names)
+                        let names: Result<Vec<String>, String> = (0..n_names)
                             .map(|i| match val(i) {
                                 Ok(V::Name(c)) => dotted(&c),
                                 Ok(o) => Err(format!("a name argument {o:?}")),
                                 Err(e) => Err(e),
                             })
                             .collect();
-                        // The value's arity: the declaration's own parameters (0: a constant).
-                        let arity = value.then(|| match decls.get(&Name::parse_escaped(decl)) {
-                            Some(Decl::Fdecl { params, .. })
-                            | Some(Decl::Extern { params, .. }) => params.len() as u32,
-                            None => 0,
-                        });
-                        d.extra
-                            .push((ord, names.map(|ns| Extra::Call(reg, ns, arity))));
+                        // The value's arity: the declaration's own parameters (0: a constant); the
+                        // value must be the declaration's bare closure or constant.
+                        let arity: Result<Option<u32>, String> = if value {
+                            fr19_value_is_decl(
+                                &decls,
+                                args.get(n_names).and_then(|a| a.0.as_deref()),
+                                decl,
+                            )
+                            .and_then(|()| {
+                                match decls.get(&Name::parse_escaped(decl)) {
+                                    Some(Decl::Fdecl { params, .. })
+                                    | Some(Decl::Extern { params, .. }) => {
+                                        Ok(Some(params.len() as u32))
+                                    }
+                                    None => Err(format!("{decl} is not in the module's IR")),
+                                }
+                            })
+                        } else {
+                            Ok(None)
+                        };
+                        d.extra.push((
+                            ord,
+                            names.and_then(|ns| arity.map(|a| Extra::Call(reg, ns, a))),
+                        ));
                     }
                     other => d.other.push(format!("{kind}: {other}")),
                 }
@@ -1236,20 +1343,21 @@ fn run_fr19(
                     ord += 1;
                 }
             }
-            // One attribute per Declare step: every one must have been read.
-            let declares = steps.iter().filter(|s| s.1 == "Declare").count();
-            let read = usize::from(d.keyed.is_some() || d.parser.is_some()) + d.extra.len();
-            if declares != read && !(declares == 0 && read == 0) {
-                problems.push(format!("{decl}: {declares} Declare steps, {read} read"));
-                continue;
-            }
             let Some(path) = ports.get(decl) else {
                 unported += 1;
                 println!("  {decl}: not ported (missing {})", missing.join(", "));
                 continue;
             };
+            // Registrations this mode does not read first (they say which), then one attribute
+            // per Declare step: every one must have been read.
             if !d.other.is_empty() {
                 problems.push(format!("{decl}: {}", d.other.join("; ")));
+                continue;
+            }
+            let declares = steps.iter().filter(|s| s.1 == "Declare").count();
+            let read = usize::from(d.keyed.is_some() || d.parser.is_some()) + d.extra.len();
+            if declares != read && !(declares == 0 && read == 0) {
+                problems.push(format!("{decl}: {declares} Declare steps, {read} read"));
                 continue;
             }
             let Some((mut file, f)) = rust_file(root, krate, path) else {
@@ -1281,9 +1389,7 @@ fn run_fr19(
                     .into_iter()
                     .filter(|p| {
                         p.extension().is_some_and(|e| e == "rs")
-                            && !p
-                                .components()
-                                .any(|c| c.as_os_str().to_string_lossy().starts_with("gen"))
+                            && !in_gen_dir(p)
                             && std::fs::read_to_string(p).is_ok_and(|c| {
                                 let ls: Vec<String> = c.lines().map(str::to_string).collect();
                                 fn_line(&ls, &f, path).is_ok_and(|at| {
@@ -1302,11 +1408,7 @@ fn run_fr19(
                 let found: Vec<PathBuf> = all
                     .into_iter()
                     .filter(|p| {
-                        p.extension().is_some_and(|e| e == "rs")
-                            && !p
-                                .components()
-                                .any(|c| c.as_os_str().to_string_lossy().starts_with("gen"))
-                            && has_def(p)
+                        p.extension().is_some_and(|e| e == "rs") && !in_gen_dir(p) && has_def(p)
                     })
                     .collect();
                 if let [one] = found.as_slice() {
@@ -1314,11 +1416,7 @@ fn run_fr19(
                 }
             }
             let code = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
-            if code.lines().take(12).any(|l| l.contains("do not edit"))
-                || file
-                    .components()
-                    .any(|c| c.as_os_str().to_string_lossy().starts_with("gen"))
-            {
+            if code.lines().take(12).any(|l| l.contains("do not edit")) || in_gen_dir(&file) {
                 problems.push(format!(
                     "{decl}: {} is generated (its generator writes the attribute)",
                     file.display()
