@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6320b38d5a8274ff
+//! ports.txt fingerprint: a1bf330abef79620
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1529,7 +1529,6 @@ lean_obj::export! {
         l_Lean_Environment_trackedGen___boxed(O) -> O; // Lean.Environment.trackedGen (boxed)
         l_Lean_Environment_unlockAsync(O) -> O; // Lean.Environment.unlockAsync def (Object) : Object
         l_Lean_Kernel_Environment_Diagnostics_isEnabled___boxed(O) -> O; // Lean.Kernel.Environment.Diagnostics.isEnabled (boxed)
-        l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(O) -> O; // List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 def (TObject) : Object
         lean_elab_environment_to_kernel_env(O) -> O; // Lean.Environment.toKernelEnv def (Object) : Object
         lean_environment_find(O, O) -> O; // Lean.Kernel.Environment.find? def (Object, TObject) : TObject
         lean_environment_quot_init(O) -> u8; // _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit def (Object) : UInt8
@@ -2331,6 +2330,9 @@ lean_obj::export! {
     port "Lean.Environment.AddConstAsyncResult.commitConst" = crate::environment::commit_const {
         fn l_Lean_Environment_AddConstAsyncResult_commitConst(x0: lean_types::lean::environment::AddConstAsyncResult, x1: lean_types::lean::environment::LeanEnvironment, x2: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, x3: lean_types::Option<lean_types::lean::declaration::ConstantInfo>, x4: void) -> eio ();
         boxed l_Lean_Environment_AddConstAsyncResult_commitConst___boxed;
+    }
+    port "List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1" = crate::environment::list_to_string_names {
+        fn l_List_toString___at___00Lean_Environment_AddConstAsyncResult_commitConst_spec__1(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_0" = crate::environment::cce_lam_0 {
         fn l_Lean_Environment_AddConstAsyncResult_commitCheckEnv___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
