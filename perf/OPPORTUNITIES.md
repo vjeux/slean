@@ -93,6 +93,7 @@ All of these keep the compiler's output byte-identical (spec 001 FR3, `cargo xta
 
 | Opportunity | Evidence | Owner, when |
 |---|---|---|
+| Mathlib tactics in a REPL session run interpreted: `nlinarith` takes 0.18 s in `slean repl` against 0.12 s in the reference REPL (stock's C++ interpreter), which makes 30 tactics on one Mathlib proof state 0.7x the reference's speed when the client waits for each response, while the core tactics (omega, simp, linarith, norm_num, ring) make 60 theorems 3.5x faster | measured Dec 12 (perf-snapshot, `cargo xtask repl bench`, box under load): request times of the tactics workload, the three slowest against the reference all `nlinarith` | AOT code for Mathlib (spec 015 FR4) or a faster interpreter |
 | Load the IR an `init!` step interprets lazily: decode a module's declarations on first lookup instead of `FileEnv::open_modules` decoding the whole import closure (spec 016 FR22). | measured: at 80124081 one interpreted startup constant cost every `lean` process 1.9 s and 1.1 GB, nearly all `open_modules` and `Decoder::name` (perf) | IR, when a startup step interprets again |
 | `ToImpure.collectUseInfo` updates its sets and maps in place | claimed: ~2% of the total | IR |
 | Specialization keys with `Core.transform` | claimed: ~0.5% | IR |
@@ -141,6 +142,7 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 
 | Opportunity | Evidence | Constraint |
 |---|---|---|
+| Shared memory of REPL pools: four `slean repl` processes holding `import Mathlib` take 7.81 GB of PSS against the reference REPL's 7.37 GB (1.95 GB against 1.84 GB a process); the olean mappings are shared on both sides, and the private part (module data read by `importModulesCore` before the image is loaded, extension states) is not smaller with the import image | measured Dec 12 (perf-snapshot, `cargo xtask repl bench --pool 4`) | images must keep `importModules`' results byte for byte |
 | Lazy declaration loading through an on-disk name index; one packed archive per package instead of ~55k .olean parts | measured: 55k file opens per `import Mathlib` | FR3 for the files Lake writes |
 | Native `lake build` for workspaces with Lake-only custom targets (ProofWidgets) | measured: a Mathlib no-op takes ~1 s natively vs 11 s through Lake | Lake's verdict wins when a Lake-only target is stale (spec 031) |
 | Lake's build store read without taking the cell (`leanprover/lean4#15712`), one store snapshot per transitive-import walk (`#15714`), library module headers parsed up front (`#16969`), done in slean-lake's ports on branch `wip/perf-corpus-lake-lake` | measured (Dec 12, `xtask corpus bench`, shared 30-core box at load ~40): no gain within noise on a 5,286-job Mathlib no-op through Lake (minimum 1.955 s before vs 1.957 s after at 8 threads, 2.28 vs 2.34 s at 30; Lean's `lake` 1.61 s) | output-neutral (tests/lake and tests/pkg 140/140, also at `LEAN_NUM_THREADS=1`); measure on a quiet or 64-thread machine before landing |

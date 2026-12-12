@@ -55,6 +55,26 @@ pub fn generated_inputs() -> Vec<(String, String)> {
             "no-trailing-newline".into(),
             r##"{"cmd": "def x := 1"}"##.into(),
         ),
+        // spec 034 FR6: requests that the candidate checks in parallel (commands on an environment
+        // recorded before, tactics on a recorded proof state) between ones that depend on the
+        // request just before them or act on the world (`#eval`), all written at once.
+        (
+            "pipelined-mixed".into(),
+            q(&[
+                r##"{"cmd": "def base := 10\ntheorem two : 1 + 1 = 2 := by sorry"}"##,
+                r##"{"cmd": "theorem a1 : base = 10 := rfl", "env": 0}"##,
+                r##"{"cmd": "theorem a2 : base + 1 = 11 := by decide", "env": 0}"##,
+                r##"{"tactic": "rfl", "proofState": 0}"##,
+                r##"{"cmd": "theorem a3 : base * 2 = 20 := by sorry", "env": 0}"##,
+                r##"{"tactic": "decide", "proofState": 2}"##,
+                r##"{"cmd": "#check a1", "env": 1}"##,
+                r##"{"cmd": "#eval base + 5", "env": 0}"##,
+                r##"{"cmd": "theorem a4 : base = 11 := rfl", "env": 0}"##,
+                r##"{"tactic": "skip", "proofState": 0}"##,
+                r##"{"cmd": "theorem a5 : 2 + 2 = 4 := by norm_num", "env": 0}"##,
+                r##"{"cmd": "#check a3", "env": 3}"##,
+            ]),
+        ),
         // A request that ends the process: the session ends there, with its exit code.
         (
             "process-exit".into(),
@@ -376,6 +396,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "sessions",
         "out",
         "timeout",
+        "mathlib",
+        "rounds",
+        "pool",
+        "json",
+        "keep",
     ];
     let a = crate::util::Args::parse(args, &with_values)?;
     a.check(&with_values)?;
@@ -394,6 +419,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(())
         }
         Some("diff") => diff(&a, &out),
+        Some("bench") => crate::repl_bench::run(&a),
         _ => Err(format!("usage:\n{USAGE}")),
     }
 }
@@ -811,6 +837,15 @@ const BATCH_COMMANDS: &[&str] = &[
     "{\"cmd\": \"#check base\", \"env\": 99}",
 ];
 
+/// A second command batch, of requests on no environment only: their imports run at once (they
+/// lost each other's modules: spec 034 FR6's import lock).
+const FRESH_COMMANDS: &[&str] = &[
+    "{\"cmd\": \"theorem fx : False := sorry\"}",
+    "{\"cmd\": \"theorem fy : True := trivial\"}",
+    "{\"cmd\": \"#check Nat.succ\"}",
+    "{\"cmd\": \"example : 2 + 2 = 4 := rfl\"}",
+];
+
 /// spec 034 FR8: a command batch from the candidate against the same commands sent one by one
 /// to the reference, and a request after the batch that must see the same ids.
 fn command_batch_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
@@ -821,9 +856,14 @@ fn command_batch_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<R
         single.push_str("\n\n");
     }
     single.push_str(after);
+    for c in FRESH_COMMANDS {
+        single.push_str(c);
+        single.push_str("\n\n");
+    }
     let batch = format!(
-        "{COMMAND_SETUP}{{\"slean\": {{\"commands\": [{}]}}}}\n\n{after}",
-        BATCH_COMMANDS.join(", ")
+        "{COMMAND_SETUP}{{\"slean\": {{\"commands\": [{}]}}}}\n\n{after}{{\"slean\": {{\"commands\": [{}]}}}}\n\n",
+        BATCH_COMMANDS.join(", "),
+        FRESH_COMMANDS.join(", ")
     );
     let (rs, rc) = &sides.reference;
     let (cs, cc) = &sides.candidate;
@@ -868,6 +908,19 @@ fn command_batch_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<R
         "after-command-batch".into(),
         r.get(1 + n).is_some() && r.get(1 + n) == c.get(2),
     );
+    let fresh = c
+        .get(3)
+        .and_then(|b| b.get("slean"))
+        .and_then(|s| s.get("results"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    for k in 0..FRESH_COMMANDS.len() {
+        row(
+            format!("command-batch-fresh-{k}"),
+            fresh.get(k).is_some() && fresh.get(k) == r.get(2 + n + k),
+        );
+    }
     Ok(rows)
 }
 

@@ -134,7 +134,7 @@ fn top_level_keys(s: &str) -> Vec<String> {
 }
 
 /// A proof state marked for other threads.
-struct SharedSnapshot {
+pub(crate) struct SharedSnapshot {
     core_state: Shared<lean_types::lean::core_m::State>,
     core_context: Shared<lean_types::lean::core_m::Context>,
     meta_state: Shared<lean_types::lean::meta::basic::State>,
@@ -145,7 +145,7 @@ struct SharedSnapshot {
 }
 
 impl SharedSnapshot {
-    fn new(p: &ProofSnapshot) -> Self {
+    pub(crate) fn new(p: &ProofSnapshot) -> Self {
         SharedSnapshot {
             core_state: Shared::new(p.core_state.clone()),
             core_context: Shared::new(p.core_context.clone()),
@@ -157,7 +157,7 @@ impl SharedSnapshot {
         }
     }
 
-    fn get(&self) -> ProofSnapshot {
+    pub(crate) fn get(&self) -> ProofSnapshot {
         ProofSnapshot {
             core_state: self.core_state.get().clone(),
             core_context: self.core_context.get().clone(),
@@ -171,7 +171,7 @@ impl SharedSnapshot {
 }
 
 /// A computed step marked for other threads.
-struct SharedStep {
+pub(crate) struct SharedStep {
     rec: Vec<SharedSnapshot>,
     result: Result<SharedStepData, String>,
 }
@@ -191,7 +191,7 @@ struct SharedStepData {
 }
 
 impl SharedStep {
-    fn new(s: Step) -> Self {
+    pub(crate) fn new(s: Step) -> Self {
         SharedStep {
             rec: s.rec.iter().map(SharedSnapshot::new).collect(),
             result: match s.result {
@@ -212,7 +212,7 @@ impl SharedStep {
         }
     }
 
-    fn get(self) -> Step {
+    pub(crate) fn get(self) -> Step {
         Step {
             rec: self.rec.iter().map(SharedSnapshot::get).collect(),
             result: match self.result {
@@ -256,34 +256,14 @@ impl Batch {
     /// core context, so that the elaborator stops when it is set) and its response computed up
     /// to the ids.
     fn drain(&self) {
-        use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         loop {
             let k = self.next.fetch_add(1, Ordering::SeqCst);
             if k >= self.tactics.len() {
                 return;
             }
             self.started.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(Instant::now());
-            let p = self.parent.get();
-            let mut run_from = p.clone();
-            if let Some(tk) = &self.tokens[k] {
-                let cold = run_from
-                    .core_context
-                    .to_cold()
-                    .clone()
-                    .with_cancel_tk_q(lean_types::Option::some(tk.get().clone()));
-                run_from.core_context = run_from.core_context.clone().with_to_cold(cold);
-            }
-            let step = match run_from.run_string(&self.tactics[k]) {
-                Ok(mut p2) => {
-                    // The new proof state keeps the parent's context, without the token.
-                    p2.core_context = p.core_context.clone();
-                    compute_step(p2, Some(&p))
-                }
-                Err(e) => Step {
-                    rec: vec![],
-                    result: Err(Uncaught(e)),
-                },
-            };
+            let tk = self.tokens[k].as_ref().map(|t| t.get().clone());
+            let step = compute_tactic(&self.parent.get(), &self.tactics[k], tk.as_ref());
             let shared = SharedStep::new(step);
             self.results.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(shared);
         }
@@ -685,4 +665,34 @@ pub fn run_command_batch(
         "slean",
         mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),
     )])
+}
+
+/// A tactic run from proof state `p` (with `tk` in the core context, so that the elaborator stops
+/// when it is set) and its response computed up to the ids.
+pub(crate) fn compute_tactic(
+    p: &ProofSnapshot,
+    tactic: &str,
+    tk: Option<&lean_types::init::system::cancel_token::CancelToken>,
+) -> Step {
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    let mut run_from = p.clone();
+    if let Some(tk) = tk {
+        let cold = run_from
+            .core_context
+            .to_cold()
+            .clone()
+            .with_cancel_tk_q(lean_types::Option::some(tk.clone()));
+        run_from.core_context = run_from.core_context.clone().with_to_cold(cold);
+    }
+    match run_from.run_string(tactic) {
+        Ok(mut p2) => {
+            // The new proof state keeps the parent's context, without the token.
+            p2.core_context = p.core_context.clone();
+            compute_step(p2, Some(p))
+        }
+        Err(e) => Step {
+            rec: vec![],
+            result: Err(Uncaught(e)),
+        },
+    }
 }

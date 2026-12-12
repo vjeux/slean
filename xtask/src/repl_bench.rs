@@ -1,0 +1,605 @@
+//! `cargo xtask repl bench` (spec 034 FR6): the reference REPL against `slean repl` on a Mathlib
+//! session, the way prover harnesses drive it: `import Mathlib`, short theorems each checked on
+//! that environment, and a tactic-mode search from one proof state. Each workload runs with the
+//! client waiting for each response and with the client writing its requests at once
+//! (pipelined), in rounds that alternate the order of the two sides (spec 005 FR9); a pool of
+//! processes per side measures the memory the processes share.
+
+use std::io::{BufRead, BufReader, Write};
+use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::sync::mpsc;
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str = "\
+  repl bench --repl DIR --mathlib DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
+             [--rounds N] [--pool K] [--json FILE] [--keep DIR]
+      spec 034 FR6: the reference REPL (DIR's .lake/build/bin/repl, built with TC, default elan's
+      v4.36.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
+      sessions over the Mathlib project DIR (its LEAN_PATH from TC's `lake env`): `import
+      Mathlib` alone, then 60 theorems on its environment, then 30 tactics on one proof state,
+      each sequential (the client waits for each response) and pipelined (the requests after
+      the import written at once). N rounds (default 3) alternate the sides' order; the best
+      round is reported with each round's pairs, the responses compared, and K processes per
+      side (default 4, 0 for none) hold the imported Mathlib at once to sum their proportional
+      memory (PSS). --keep: each workload's requests and best responses in DIR.";
+
+/// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
+pub const THEOREMS: &[&str] = &[
+    "theorem t01 (a b : ℕ) : a + b = b + a := by omega",
+    "theorem t02 (a b c : ℕ) : a * (b + c) = a * b + a * c := by ring",
+    "theorem t03 (x : ℝ) (h : 0 < x) : 0 < x ^ 2 := by positivity",
+    "theorem t04 (x y : ℝ) (h : x < y) : x < y + 1 := by linarith",
+    "theorem t05 : (2 : ℝ) + 2 = 4 := by norm_num",
+    "theorem t06 (n : ℕ) (h : n % 2 = 1) : n ≠ 0 := by omega",
+    "theorem t07 (x : ℝ) : x ^ 2 - 2 * x + 1 ≥ 0 := by nlinarith [sq_nonneg (x - 1)]",
+    "theorem t08 (s t : Set ℕ) : s ∩ t ⊆ s := Set.inter_subset_left",
+    "theorem t09 (l : List ℕ) : (l ++ []).length = l.length := by simp",
+    "theorem t10 (p q : Prop) (hp : p) (hq : q) : p ∧ q := ⟨hp, hq⟩",
+    "theorem t11 (a b : ℤ) (h : a = b) : a + 1 = b + 1 := by rw [h]",
+    "theorem t12 : Nat.Prime 97 := by norm_num",
+    "theorem t13 (x : ℝ) (hx : 2 ≤ x) : 4 ≤ x ^ 2 := by nlinarith",
+    "theorem t14 (a b : ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) : 0 ≤ a * b := mul_nonneg ha hb",
+    "theorem t15 (f : ℕ → ℕ) (hf : ∀ n, f n = n + 1) : f 3 = 4 := by simp [hf]",
+    "theorem t16 : (Finset.range 10).sum id = 45 := by decide",
+    "theorem t17 (a : ℤ) : a ^ 2 ≥ 0 := by positivity",
+    "theorem t18 (x y : ℝ) (h₁ : x + y = 10) (h₂ : x - y = 2) : x = 6 := by linarith",
+    "theorem t19 (n : ℕ) : n * 2 % 2 = 0 := by omega",
+    "theorem t20 (a b : ℚ) (h : a < b) : (a + b) / 2 < b := by linarith",
+    "theorem t21 (x : ℝ) (h : x ^ 2 = 4) (hx : 0 < x) : x = 2 := by nlinarith [sq_nonneg (x - 2), sq_nonneg (x + 2)]",
+    "theorem t22 (a b c : ℝ) : a * b * c = c * b * a := by ring",
+    "theorem t23 (z : ℂ) : z + 0 = z := by simp",
+    "theorem t24 (n : ℕ) (hn : 0 < n) : 1 ≤ n := hn",
+    "theorem t25 (x : ℝ) : Real.cos x ^ 2 + Real.sin x ^ 2 = 1 := Real.cos_sq_add_sin_sq x",
+    "theorem t26 (a b : ℕ) (h : a ≤ b) : a < b + 1 := by omega",
+    "theorem t27 (x : ℝ) (h : 0 ≤ x) : Real.sqrt (x ^ 2) = x := Real.sqrt_sq h",
+    "theorem t28 (l : List ℕ) : l.reverse.reverse = l := by simp",
+    "theorem t29 (p : Prop) : p ∨ ¬p := em p",
+    "theorem t30 (a b : ℝ) (hab : a < b) : ¬ (b < a) := by linarith",
+    "theorem t31 (x : ℝ) (hx : 0 < x) : x / x = 1 := div_self (ne_of_gt hx)",
+    "theorem t32 (m n : ℕ) (h : m ∣ n) (hn : n ∣ m) : m = n := Nat.dvd_antisymm h hn",
+    "theorem t33 (a b : ℤ) : (a + b) ^ 2 = a ^ 2 + 2 * a * b + b ^ 2 := by ring",
+    "theorem t34 (s : Finset ℕ) (h : s = {1, 2, 3}) : s.card = 3 := by subst h; rfl",
+    "theorem t35 (x y : ℝ) (hx : 0 < x) (hy : 0 < y) : 0 < x * y + x := by positivity",
+    "theorem t36 : (7 : ℤ) ∣ 49 := by norm_num",
+    "theorem t37 (n : ℕ) : (n + 1).factorial = (n + 1) * n.factorial := Nat.factorial_succ n",
+    "theorem t38 (a b : ℕ) (h₁ : a + b = 7) (h₂ : a = 3) : b = 4 := by omega",
+    "theorem t39 (x : ℝ) (h : 3 * x + 2 = 11) : x = 3 := by linarith",
+    "theorem t40 (f : ℝ → ℝ) (hf : ∀ x, f x = 2 * x) : f 5 = 10 := by rw [hf]; norm_num",
+    "theorem t41 (A B : Set ℕ) (h : A ⊆ B) (x : ℕ) (hx : x ∈ A) : x ∈ B := h hx",
+    "theorem t42 (a : ℝ) (h : a ^ 2 = 0) : a = 0 := by nlinarith [sq_nonneg a]",
+    "theorem t43 (n : ℕ) (h : 3 ≤ n) : 9 ≤ n ^ 2 := by nlinarith",
+    "theorem t44 (a b : ℝ) (h : a = 2 * b) (hb : b = 3) : a = 6 := by subst hb; linarith",
+    "theorem t45 (q : ℚ) (h : 2 * q = 1) : q = 1 / 2 := by linarith",
+    "theorem t46 : Real.sqrt 4 = 2 := by rw [show (4 : ℝ) = 2 ^ 2 by norm_num]; exact Real.sqrt_sq (by norm_num)",
+    "theorem t47 (x : ℕ) (h : x + 3 = 5) : x = 2 := by omega",
+    "theorem t48 (a b c : ℝ) (h₁ : a < b) (h₂ : b < c) : a < c := lt_trans h₁ h₂",
+    "theorem t49 (s : Set ℝ) (hs : s = Set.Icc 0 1) : (1 / 2 : ℝ) ∈ s := by subst hs; constructor <;> norm_num",
+    "theorem t50 (n : ℕ) : ∑ i ∈ Finset.range n, (2 * i + 1) = n ^ 2 := by induction n with | zero => simp | succ k ih => rw [Finset.sum_range_succ, ih]; ring",
+    "theorem t51 (x y : ℤ) (h : x - y = 3) (h' : x + y = 7) : x = 5 := by omega",
+    "theorem t52 (a : ℝ) (ha : 1 < a) : 0 < Real.log a := Real.log_pos ha",
+    "theorem t53 (x : ℝ) : |x| ≥ 0 := abs_nonneg x",
+    "theorem t54 (a b : ℝ) (h : |a - b| < 1) : a < b + 1 := by linarith [le_abs_self (a - b)]",
+    "theorem t55 (n : ℕ) (hn : n % 4 = 3) : n % 2 = 1 := by omega",
+    "theorem t56 (z : ℂ) (h : z = 1 + Complex.I) : z.re = 1 := by subst h; simp",
+    "theorem t57 (x : ℝ) (hx : 0 < x) : Real.exp (Real.log x) = x := Real.exp_log hx",
+    "theorem t58 (a b : ℕ) : Nat.gcd a b ∣ a := Nat.gcd_dvd_left a b",
+    "theorem t59 (p q r : Prop) (hpq : p → q) (hqr : q → r) : p → r := fun hp => hqr (hpq hp)",
+    "theorem t60 (x : ℝ) (h₀ : x ≠ 0) : x ^ 2 > 0 := by positivity",
+];
+
+/// The `tactics` workloads' proof state, from a theorem left to `sorry`.
+pub const SEARCH_GOAL: &str = "theorem search_goal (x y : ℝ) (h₀ : 0 < x) (h₁ : 0 < y) (h₂ : x + y = 1) : x * y ≤ 1 / 4 := by sorry";
+
+/// The tactics tried on it, the way a search's candidates come.
+pub const SEARCH_TACTICS: &[&str] = &[
+    "simp",
+    "norm_num",
+    "linarith",
+    "nlinarith",
+    "positivity",
+    "ring_nf",
+    "field_simp",
+    "nlinarith [sq_nonneg (x - y)]",
+    "nlinarith [sq_nonneg (x - y), sq_nonneg (x + y)]",
+    "nlinarith [sq_nonneg (x - y), h₀, h₁]",
+    "nlinarith [mul_pos h₀ h₁]",
+    "linarith [sq_nonneg (x - y)]",
+    "have h : y = 1 - x := by linarith",
+    "subst h₂",
+    "rw [show y = 1 - x by linarith]",
+    "norm_num [h₂]",
+    "simp [h₂]",
+    "constructor",
+    "intro h",
+    "exact le_of_lt (by nlinarith [sq_nonneg (x - y)])",
+    "apply le_of_sub_nonneg",
+    "nlinarith [sq_nonneg (x - 1 / 2)]",
+    "nlinarith [sq_nonneg (2 * x - 1)]",
+    "positivity",
+    "ring_nf; nlinarith [sq_nonneg (x - y)]",
+    "field_simp; nlinarith [sq_nonneg (x - y)]",
+    "by_contra h; nlinarith [sq_nonneg (x - y)]",
+    "nlinarith [sq_nonneg (x - y), sq_nonneg (x + y - 1)]",
+    "aesop",
+    "omega",
+];
+
+/// One workload: its requests (one JSON object each) and, when pipelined, the index from which
+/// they are written at once (the import's response is awaited first).
+struct Workload {
+    name: &'static str,
+    requests: Vec<String>,
+    pipelined_from: Option<usize>,
+}
+
+fn json_str(s: &str) -> String {
+    serde_json::Value::String(s.into()).to_string()
+}
+
+fn workloads() -> Vec<Workload> {
+    let import = "{\"cmd\": \"import Mathlib\"}".to_string();
+    let theorems: Vec<String> = std::iter::once(import.clone())
+        .chain(
+            THEOREMS
+                .iter()
+                .map(|t| format!("{{\"cmd\": {}, \"env\": 0}}", json_str(t))),
+        )
+        .collect();
+    let tactics: Vec<String> = [
+        import.clone(),
+        format!("{{\"cmd\": {}, \"env\": 0}}", json_str(SEARCH_GOAL)),
+    ]
+    .into_iter()
+    .chain(
+        SEARCH_TACTICS
+            .iter()
+            .map(|t| format!("{{\"tactic\": {}, \"proofState\": 0}}", json_str(t))),
+    )
+    .collect();
+    vec![
+        Workload {
+            name: "import",
+            requests: vec![import],
+            pipelined_from: None,
+        },
+        Workload {
+            name: "theorems",
+            requests: theorems.clone(),
+            pipelined_from: None,
+        },
+        Workload {
+            name: "theorems-pipelined",
+            requests: theorems,
+            pipelined_from: Some(1),
+        },
+        Workload {
+            name: "tactics",
+            requests: tactics.clone(),
+            pipelined_from: None,
+        },
+        Workload {
+            name: "tactics-pipelined",
+            requests: tactics,
+            pipelined_from: Some(2),
+        },
+    ]
+}
+
+/// A side: its name, command line, and the toolchain `bin` directory first on its PATH (the
+/// reference REPL finds its sysroot through `lean` on PATH).
+struct Side {
+    name: &'static str,
+    argv: Vec<String>,
+    bin: PathBuf,
+}
+
+impl Side {
+    fn path(&self) -> String {
+        format!(
+            "{}:{}",
+            self.bin.display(),
+            std::env::var("PATH").unwrap_or_default()
+        )
+    }
+}
+
+/// One session's measurements.
+#[derive(Clone, Default)]
+struct Run {
+    /// From the start to the import's response.
+    import_s: f64,
+    /// From the import's response to the last response.
+    rest_s: f64,
+    wall_s: f64,
+    cpu_s: f64,
+    rss_kb: u64,
+    responses: Vec<String>,
+    /// Each request's time to its response (sequential workloads).
+    latencies: Vec<f64>,
+    exit: String,
+}
+
+/// Spawns `side` on `lean_path` and drives it through `w`; its responses and usage.
+fn run_session(side: &Side, w: &Workload, lean_path: &str, cwd: &Path) -> Result<Run, String> {
+    let started = Instant::now();
+    let mut child = Command::new(&side.argv[0])
+        .args(&side.argv[1..])
+        .current_dir(cwd)
+        .env("LEAN_PATH", lean_path)
+        .env("PATH", side.path())
+        .env("LEAN_BACKTRACE", "0")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", side.argv[0]))?;
+    let mut stdin = child.stdin.take().ok_or("no stdin")?;
+    let stdout = child.stdout.take().ok_or("no stdout")?;
+    let (tx, rx) = mpsc::channel::<String>();
+    let reader = std::thread::spawn(move || {
+        let mut r = BufReader::new(stdout);
+        let mut acc = String::new();
+        loop {
+            let mut line = String::new();
+            match r.read_line(&mut line) {
+                Ok(0) | Err(_) => return,
+                Ok(_) => {
+                    if line == "\n" {
+                        if tx.send(std::mem::take(&mut acc)).is_err() {
+                            return;
+                        }
+                    } else {
+                        acc.push_str(&line);
+                    }
+                }
+            }
+        }
+    });
+    let timeout = Duration::from_secs(1800);
+    let mut responses = vec![];
+    let mut latencies = vec![];
+    let mut import_s = 0.0;
+    let send = |stdin: &mut std::process::ChildStdin, req: &str| -> Result<(), String> {
+        stdin
+            .write_all(format!("{req}\n\n").as_bytes())
+            .and_then(|()| stdin.flush())
+            .map_err(|e| format!("{}: writing a request: {e}", side.name))
+    };
+    let n = w.requests.len();
+    let mut k = 0;
+    while k < n {
+        if w.pipelined_from.is_some_and(|from| k >= from) {
+            let mut all = String::new();
+            for r in &w.requests[k..] {
+                all.push_str(r);
+                all.push_str("\n\n");
+            }
+            stdin
+                .write_all(all.as_bytes())
+                .and_then(|()| stdin.flush())
+                .map_err(|e| format!("{}: writing requests: {e}", side.name))?;
+            for _ in k..n {
+                responses.push(
+                    rx.recv_timeout(timeout)
+                        .map_err(|_| format!("{}: no response to request {}", side.name, k + 1))?,
+                );
+            }
+            break;
+        }
+        let sent_at = Instant::now();
+        send(&mut stdin, &w.requests[k])?;
+        responses.push(
+            rx.recv_timeout(timeout)
+                .map_err(|_| format!("{}: no response to request {}", side.name, k + 1))?,
+        );
+        latencies.push(sent_at.elapsed().as_secs_f64());
+        if k == 0 {
+            import_s = started.elapsed().as_secs_f64();
+        }
+        k += 1;
+    }
+    let wall_s = started.elapsed().as_secs_f64();
+    drop(stdin);
+    use wait4::Wait4 as _;
+    let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
+    let _ = reader.join();
+    Ok(Run {
+        import_s,
+        rest_s: wall_s - import_s,
+        wall_s,
+        cpu_s: (r.rusage.utime + r.rusage.stime).as_secs_f64(),
+        rss_kb: r.rusage.maxrss / 1024,
+        responses,
+        latencies,
+        exit: format!("{:?}", r.status.code()),
+    })
+}
+
+/// A process tree's proportional set size, in KiB: the root and its descendants (by the parent
+/// field of /proc/*/stat), each `Pss` of /proc/PID/smaps_rollup.
+fn tree_pss_kb(root: u32) -> u64 {
+    let mut parents: Vec<(u32, u32)> = vec![];
+    if let Ok(d) = std::fs::read_dir("/proc") {
+        for e in d.flatten() {
+            let Ok(pid) = e.file_name().to_string_lossy().parse::<u32>() else {
+                continue;
+            };
+            let Ok(stat) = std::fs::read_to_string(format!("/proc/{pid}/stat")) else {
+                continue;
+            };
+            let Some((_, rest)) = stat.rsplit_once(')') else {
+                continue;
+            };
+            if let Some(ppid) = rest.split_whitespace().nth(1).and_then(|p| p.parse().ok()) {
+                parents.push((pid, ppid));
+            }
+        }
+    }
+    let mut tree = vec![root];
+    let mut i = 0;
+    while i < tree.len() {
+        let p = tree[i];
+        tree.extend(parents.iter().filter(|(_, pp)| *pp == p).map(|(c, _)| *c));
+        i += 1;
+    }
+    tree.iter()
+        .filter_map(|pid| std::fs::read_to_string(format!("/proc/{pid}/smaps_rollup")).ok())
+        .filter_map(|s| {
+            s.lines()
+                .find_map(|l| l.strip_prefix("Pss:"))
+                .and_then(|v| v.trim().trim_end_matches("kB").trim().parse::<u64>().ok())
+        })
+        .sum()
+}
+
+/// K processes of `side` each answering `import Mathlib` and a theorem, alive together: the sum
+/// of their trees' PSS, and the slowest one's time to that point.
+fn pool(side: &Side, k: usize, lean_path: &str, cwd: &Path) -> Result<(u64, f64), String> {
+    let started = Instant::now();
+    let mut children = vec![];
+    for _ in 0..k {
+        let mut child = Command::new(&side.argv[0])
+            .args(&side.argv[1..])
+            .current_dir(cwd)
+            .env("LEAN_PATH", lean_path)
+            .env("PATH", side.path())
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .map_err(|e| format!("{}: {e}", side.argv[0]))?;
+        let mut stdin = child.stdin.take().ok_or("no stdin")?;
+        stdin
+            .write_all(
+                format!(
+                    "{{\"cmd\": \"import Mathlib\"}}\n\n{{\"cmd\": {}, \"env\": 0}}\n\n",
+                    json_str(THEOREMS[0])
+                )
+                .as_bytes(),
+            )
+            .map_err(|e| e.to_string())?;
+        let out = BufReader::new(child.stdout.take().ok_or("no stdout")?);
+        children.push((child, stdin, out));
+    }
+    // Both responses of every process.
+    for (_, _, out) in children.iter_mut() {
+        let mut blanks = 0;
+        while blanks < 2 {
+            let mut line = String::new();
+            if out.read_line(&mut line).map_err(|e| e.to_string())? == 0 {
+                return Err(format!("{}: a pool process ended early", side.name));
+            }
+            if line == "\n" {
+                blanks += 1;
+            }
+        }
+    }
+    let ready = started.elapsed().as_secs_f64();
+    let pss: u64 = children.iter().map(|(c, _, _)| tree_pss_kb(c.id())).sum();
+    for (mut c, stdin, _) in children {
+        drop(stdin);
+        let _ = c.wait();
+    }
+    Ok((pss, ready))
+}
+
+pub fn run(a: &crate::util::Args) -> Result<(), String> {
+    let repl = PathBuf::from(
+        a.value("repl")
+            .ok_or(format!("--repl DIR is required\n{USAGE}"))?,
+    );
+    let mathlib = PathBuf::from(
+        a.value("mathlib")
+            .ok_or(format!("--mathlib DIR is required\n{USAGE}"))?,
+    );
+    let repl = std::fs::canonicalize(&repl).map_err(|e| format!("{}: {e}", repl.display()))?;
+    let mathlib =
+        std::fs::canonicalize(&mathlib).map_err(|e| format!("{}: {e}", mathlib.display()))?;
+    let reference_tc = match a.value("reference-toolchain") {
+        Some(t) => PathBuf::from(t),
+        None => crate::gen_check::lean_sysroot()?,
+    };
+    let rounds: usize = a
+        .value("rounds")
+        .map(|r| r.parse().map_err(|_| "--rounds N".to_string()))
+        .transpose()?
+        .unwrap_or(3);
+    let pool_k: usize = a
+        .value("pool")
+        .map(|r| r.parse().map_err(|_| "--pool K".to_string()))
+        .transpose()?
+        .unwrap_or(4);
+    // Mathlib's LEAN_PATH, from the reference toolchain's Lake.
+    let out = Command::new(reference_tc.join("bin/lake"))
+        .args(["env", "printenv", "LEAN_PATH"])
+        .current_dir(&mathlib)
+        .env(
+            "PATH",
+            format!("{}:/usr/bin:/bin", reference_tc.join("bin").display()),
+        )
+        .output()
+        .map_err(|e| format!("lake env: {e}"))?;
+    let lean_path = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if lean_path.is_empty() {
+        return Err(format!(
+            "lake env gave no LEAN_PATH in {}",
+            mathlib.display()
+        ));
+    }
+    let candidate: Vec<String> = match a.value("candidate") {
+        Some(c) => c.split_whitespace().map(String::from).collect(),
+        None => vec![
+            crate::util::repo_root()
+                .join("target/slean-toolchain/bin/lean")
+                .display()
+                .to_string(),
+            "repl".into(),
+        ],
+    };
+    let sides = [
+        Side {
+            name: "reference",
+            argv: vec![repl.join(".lake/build/bin/repl").display().to_string()],
+            bin: reference_tc.join("bin"),
+        },
+        Side {
+            name: "slean",
+            bin: Path::new(&candidate[0])
+                .parent()
+                .map(Path::to_path_buf)
+                .unwrap_or_default(),
+            argv: candidate,
+        },
+    ];
+    let cwd = std::env::temp_dir();
+    // Warm-up, untimed: page caches, and slean's import images (built by the first import).
+    let warm = Workload {
+        name: "warm-up",
+        requests: vec!["{\"cmd\": \"import Mathlib\"}".into()],
+        pipelined_from: None,
+    };
+    for s in &sides {
+        run_session(s, &warm, &lean_path, &cwd)?;
+    }
+    let mut report = serde_json::Map::new();
+    println!(
+        "repl bench: {} rounds, sides in alternating order (spec 005 FR9); best round shown",
+        rounds
+    );
+    println!(
+        "{:<20} {:>10} {:>10} {:>10} {:>10} {:>10}  {}",
+        "workload", "side", "import s", "rest s", "cpu s", "rss MB", "rounds (wall s)"
+    );
+    for w in workloads() {
+        let mut runs: [Vec<Run>; 2] = [vec![], vec![]];
+        for round in 0..rounds {
+            let order: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
+            for s in order {
+                runs[s].push(run_session(&sides[s], &w, &lean_path, &cwd)?);
+            }
+        }
+        let best = |rs: &[Run]| -> Run {
+            rs.iter()
+                .min_by(|a, b| a.wall_s.total_cmp(&b.wall_s))
+                .cloned()
+                .unwrap_or_default()
+        };
+        let (rb, cb) = (best(&runs[0]), best(&runs[1]));
+        if let Some(dir) = a.value("keep") {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{dir}: {e}"))?;
+            for (s, b) in [(0, &rb), (1, &cb)] {
+                let p = Path::new(dir).join(format!("{}.{}.out", w.name, sides[s].name));
+                std::fs::write(&p, b.responses.join("\n\n")).map_err(|e| e.to_string())?;
+            }
+            let p = Path::new(dir).join(format!("{}.in", w.name));
+            std::fs::write(&p, w.requests.join("\n\n") + "\n\n").map_err(|e| e.to_string())?;
+        }
+        let identical = rb
+            .responses
+            .iter()
+            .zip(&cb.responses)
+            .filter(|(a, b)| a == b)
+            .count();
+        let mut entry = serde_json::Map::new();
+        for (s, b) in [(0, &rb), (1, &cb)] {
+            let walls: Vec<String> = runs[s].iter().map(|r| format!("{:.2}", r.wall_s)).collect();
+            println!(
+                "{:<20} {:>10} {:>10.2} {:>10.2} {:>10.2} {:>10.0}  {}",
+                w.name,
+                sides[s].name,
+                b.import_s,
+                b.rest_s,
+                b.cpu_s,
+                b.rss_kb as f64 / 1024.0,
+                walls.join(" ")
+            );
+            entry.insert(
+                sides[s].name.into(),
+                serde_json::json!({
+                    "import_s": b.import_s, "rest_s": b.rest_s, "wall_s": b.wall_s,
+                    "cpu_s": b.cpu_s, "rss_kb": b.rss_kb, "exit": b.exit,
+                    "rounds_wall_s": runs[s].iter().map(|r| r.wall_s).collect::<Vec<_>>(),
+                }),
+            );
+        }
+        println!(
+            "{:<20} after the import: {:.1}x faster; responses identical: {}/{}",
+            "",
+            rb.rest_s / cb.rest_s.max(1e-9),
+            identical,
+            rb.responses.len().max(cb.responses.len())
+        );
+        // The requests where the candidate is most behind (sequential workloads).
+        if w.pipelined_from.is_none()
+            && rb.latencies.len() == cb.latencies.len()
+            && w.requests.len() > 1
+        {
+            let mut ratios: Vec<(f64, usize)> = (1..rb.latencies.len())
+                .map(|i| (cb.latencies[i] - rb.latencies[i], i))
+                .collect();
+            ratios.sort_by(|a, b| b.0.total_cmp(&a.0));
+            for (ratio, i) in ratios.iter().take(3) {
+                println!(
+                    "{:<20} most behind the reference: request {} {:.3} s against {:.3} s (+{:.3} s): {}",
+                    "",
+                    i + 1,
+                    cb.latencies[*i],
+                    rb.latencies[*i],
+                    ratio,
+                    w.requests[*i].chars().take(70).collect::<String>()
+                );
+            }
+        }
+        entry.insert("identical".into(), serde_json::json!(identical));
+        entry.insert("requests".into(), serde_json::json!(w.requests.len()));
+        report.insert(w.name.into(), serde_json::Value::Object(entry));
+    }
+    if pool_k > 0 {
+        let mut pools = serde_json::Map::new();
+        for s in &sides {
+            let (pss, ready) = pool(s, pool_k, &lean_path, &cwd)?;
+            println!(
+                "pool of {pool_k} {:>9}: {:.2} GB PSS in all ({:.2} GB a process), ready in {:.1} s",
+                s.name,
+                pss as f64 / 1024.0 / 1024.0,
+                pss as f64 / 1024.0 / 1024.0 / pool_k as f64,
+                ready
+            );
+            pools.insert(
+                s.name.into(),
+                serde_json::json!({"pss_kb": pss, "ready_s": ready}),
+            );
+        }
+        report.insert("pool".into(), serde_json::Value::Object(pools));
+    }
+    if let Some(f) = a.value("json") {
+        std::fs::write(
+            f,
+            serde_json::to_string_pretty(&serde_json::Value::Object(report))
+                .map_err(|e| e.to_string())?,
+        )
+        .map_err(|e| format!("{f}: {e}"))?;
+    }
+    Ok(())
+}

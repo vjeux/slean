@@ -16,6 +16,7 @@ slean-snapshot-client = { path = "../crates/slean-snapshot-client" }
 slean-ir = { path = "../crates/slean-ir" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+wait4 = "0.2"
 slean-db = { path = "../crates/slean-db" }
 slean-olean = { path = "../crates/slean-olean" }
 slean-term = { path = "../crates/slean-term" }

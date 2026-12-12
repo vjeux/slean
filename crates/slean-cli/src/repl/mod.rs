@@ -15,6 +15,7 @@ mod ext;
 mod infotree;
 mod infotree_json;
 mod pickle;
+mod pipeline;
 mod share;
 mod snapshots;
 mod supervise;
@@ -552,24 +553,6 @@ pub fn error_value(msg: &str) -> Json {
     mk_obj(vec![("message", jstr(msg))])
 }
 
-/// The read-eval-print loop (`repl.loop`): until the input ends (an empty query).
-pub fn repl_loop(r: &mut impl BufRead, state: &mut State) -> Result<(), Uncaught> {
-    loop {
-        let query = get_lines(r).map_err(|e| Uncaught(e.to_string()))?;
-        if query.is_empty() {
-            return Ok(());
-        }
-        if query.starts_with('#') || query.starts_with("--") {
-            continue;
-        }
-        let j = run_input(state, parse(&query)?)?;
-        let mut out = std::io::stdout().lock();
-        let _ = writeln!(out, "{}", pretty(&j));
-        let _ = writeln!(out);
-        let _ = out.flush();
-    }
-}
-
 /// `slean repl`: Lean's runtime initialized as `lean`'s is, then the reference REPL's `main`.
 pub fn main(args: &[String]) -> i32 {
     // spec 034 FR11: the requests are checked in a worker process (`--worker`) behind a process
@@ -593,10 +576,9 @@ fn repl_main(_args: Obj) -> Result<Obj, Obj> {
         .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)).into_obj())?;
     lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
-    let stdin = std::io::stdin();
-    let mut r = stdin.lock();
     let mut state = State::default();
-    match repl_loop(&mut r, &mut state) {
+    // spec 034 FR6: requests read ahead, independent ones checked in parallel.
+    match pipeline::repl_loop(&mut state) {
         Ok(()) if ext::abandoned() => {
             // A computation stopped at its time limit that never stopped is still running; the
             // runtime would wait for it at exit (spec 034 FR9).

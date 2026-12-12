@@ -56,6 +56,7 @@ mod record_added;
 mod refscan;
 mod release;
 mod remaining;
+mod repl_bench;
 mod repl_diff;
 mod rt;
 mod rust_bisect;
@@ -127,6 +128,7 @@ fn usage() -> String {
         snapshot::USAGE,
         verify_batch::USAGE,
         repl_diff::USAGE,
+        repl_bench::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,

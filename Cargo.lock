@@ -2148,6 +2148,7 @@ dependencies = [
  "slean-snapshot-client",
  "slean-term",
  "tar",
+ "wait4",
 ]
 
 [[package]]

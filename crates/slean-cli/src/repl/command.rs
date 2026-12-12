@@ -24,6 +24,9 @@ pub struct CommandSnapshot {
     pub cmd_context: lean_types::lean::elab::command::Context,
 }
 
+/// Held while a request imports its header (`process_input`).
+static IMPORTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// A sink for the language processor's first command (`process_input`), which a time limit
 /// cancels through (spec 034 FR9).
 pub type Publish<'a> =
@@ -87,6 +90,10 @@ pub fn process_input(
     cmd_state: Option<&CommandState>,
     publish: Option<&Publish<'_>>,
 ) -> Result<Processed, IoError> {
+    // One import at a time in the process (spec 034 FR6, FR8): two imports at once (two
+    // requests on no environment checked in parallel) lose each other's modules. The search path
+    // and the initializer flag are process-wide too.
+    let guard = IMPORTS.lock().unwrap_or_else(|e| e.into_inner());
     let sysroot = super::sysroot()
         .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)))?;
     lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())?;
@@ -117,6 +124,7 @@ pub fn process_input(
                 lean_types::init::prelude::Name::anonymous(),
             )?;
             let (env, messages) = (r.fst().clone(), r.snd().clone());
+            drop(guard);
             let header_only = lean_calls::lean::elab::command::mk_state(env, messages, opts);
             let (after, messages, trees) = process_commands_with_info_trees(
                 input_ctx,
@@ -132,6 +140,7 @@ pub fn process_input(
             })
         }
         Some(before) => {
+            drop(guard);
             let parser_state = lean_types::lean::parser::module::ModuleParserState::default_value();
             let (after, messages, trees) =
                 process_commands_with_info_trees(input_ctx, parser_state, before.clone(), publish)?;
