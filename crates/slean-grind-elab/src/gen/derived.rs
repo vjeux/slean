@@ -306,3 +306,49 @@ pub fn lean_elab_tactic_grind_lift_action_core_result_ctor_elim<
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
 }
+/// `_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.legacy.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_legacy_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.sym.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_sym_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.check.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_check_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_ctor_elim<
+    A2: lean_obj::Value,
+    A3,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}

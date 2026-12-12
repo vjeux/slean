@@ -86,6 +86,11 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ),
     ("lean::setup::ImportArtifacts", &["ToJson", "FromJson"]),
     ("lean::setup::Plugin", &["FromJson"]),
+    (
+        "lean_std::time::date_time::DateTime",
+        &["ToJson", "FromJson"],
+    ),
+    ("lean::data::json_rpc::Message", &["ToJson", "FromJson"]),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -1612,6 +1617,23 @@ impl TypeDb {
 }
 
 impl TypeDb {
+    /// Whether the declaration's result (past its parameters) is a `Bool` or a `Decidable`
+    /// proposition: a `bool` to typed glue.
+    pub fn returns_bool(&self, name: &str) -> bool {
+        let Some(r) = self.record(name) else {
+            return false;
+        };
+        let t = self.db.terms();
+        let mut e = ExprId(self.db.consts()[r as usize].ty);
+        while let ExprView::Pi(_, _, body, _) = t.expr_view(e) {
+            e = body;
+        }
+        matches!(
+            self.head_args(e).0.as_deref(),
+            Some("Bool" | "Decidable" | "DecidableEq" | "DecidableRel" | "DecidablePred")
+        )
+    }
+
     /// `declare_config_elab`'s derived `EvalExpr` instances (`ensureEvalExpr`, spec 002 FR17):
     /// (configuration type, instance, its `evalExpr`), for every instance constant named
     /// `…instEvalExpr…` of type `Lean.Elab.ConfigEval.EvalExpr S` with an `evalExpr` definition.

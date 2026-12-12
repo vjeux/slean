@@ -3470,6 +3470,85 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             }
         }
     }
+    // Every other derived instance: a parametric one (taking its parameters' instances), an
+    // enumeration's `DecidableEq` and the `T.ofNat` its handler writes, and their `_redArg`
+    // and lambda forms, from their IR. A derived instance is the one whose method the handler
+    // wrote as `<instance>.<method>` (a hand-written `instance … where` has no such
+    // declaration).
+    // The module of each declaration this pass found in a module's IR (the compiler's
+    // `_redArg`, `_lam_N` and `_at_` forms have no environment record to name it).
+    let mut aux_module: std::collections::HashMap<String, String> = Default::default();
+    const METHODS: &[&str] = &[
+        "beq",
+        "hash",
+        "repr",
+        "decEq",
+        "ord",
+        "toJson",
+        "fromJson",
+        "toExpr",
+        "toTypeExpr",
+        "default",
+    ];
+    for module in owners.keys() {
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(ir) = module_ir(module) else {
+            continue;
+        };
+        let names: std::collections::BTreeSet<String> = ir
+            .decls
+            .iter()
+            .filter_map(|d| match d {
+                slean_ir::types::Decl::Fdecl { name, .. } => Some(name.to_string()),
+                _ => None,
+            })
+            .collect();
+        let mut roots: std::collections::BTreeSet<String> = Default::default();
+        for s in &names {
+            if let Some((root, m)) = s.rsplit_once('.') {
+                let last = root.rsplit('.').next().unwrap_or(root);
+                if METHODS.contains(&m) && last.starts_with("inst") {
+                    roots.insert(root.to_string());
+                }
+            }
+            // `T.ofNat` beside `instDecidableEqT`: an enumeration's derived `DecidableEq`.
+            if let Some(ty) = s.strip_suffix(".ofNat") {
+                let (ns, last) = match ty.rsplit_once('.') {
+                    Some((ns, last)) => (format!("{ns}."), last.to_string()),
+                    None => (String::new(), ty.to_string()),
+                };
+                let inst = format!("{ns}instDecidableEq{last}");
+                if names.contains(&inst) {
+                    roots.insert(inst);
+                    ir_decls.push((s.clone(), "a derived enumeration's ofNat".to_string()));
+                    aux_module.insert(s.clone(), module.clone());
+                }
+            }
+        }
+        for s in &names {
+            let under = roots.iter().any(|r| {
+                s == r
+                    || s.strip_prefix(r.as_str())
+                        .is_some_and(|rest| rest.starts_with('.'))
+            });
+            // `_boxed` forms are the exports' own.
+            if under && !s.ends_with("._boxed") {
+                // The instance object itself is a constant (an alias static to compiled code).
+                let why = if roots.contains(s) {
+                    "a derived instance object"
+                } else {
+                    "a derived instance"
+                };
+                ir_decls.push((s.clone(), why.to_string()));
+                aux_module.insert(s.clone(), module.clone());
+            }
+        }
+    }
     // Each crate's derived function names so far.
     let mut fn_names: std::collections::HashMap<String, std::collections::HashSet<String>> =
         Default::default();
@@ -3481,15 +3560,34 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             }
         }
     }
-    for (decl, _) in ir_decls {
+    let debug = std::env::var_os("SLEAN_DERIVE_DEBUG").is_some();
+    // A declaration two passes above found (a derived `Inhabited` instance is both) is written
+    // once.
+    let mut seen: std::collections::HashSet<String> = Default::default();
+    let mut own_red_arg: Vec<(String, String, String)> = Vec::new();
+    for (decl, why) in ir_decls {
+        if !seen.insert(decl.clone()) {
+            continue;
+        }
+        let aux = aux_module.get(&decl).cloned();
         if emitted.contains(&decl)
             || hand_ported.contains(&decl)
             || other_gen.contains(&decl)
-            || tdb.record(&decl).is_none()
+            || (tdb.record(&decl).is_none() && aux.is_none())
         {
+            if debug && !emitted.contains(&decl) && !hand_ported.contains(&decl) {
+                eprintln!(
+                    "derive from IR skipped: {decl}: {}",
+                    if other_gen.contains(&decl) {
+                        "generated elsewhere"
+                    } else {
+                        "no environment record"
+                    }
+                );
+            }
             continue;
         }
-        let Some(module) = tdb.module_of(&decl) else {
+        let Some(module) = aux.clone().or_else(|| tdb.module_of(&decl)) else {
             continue;
         };
         if ["Init", "Std"]
@@ -3509,11 +3607,55 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             continue;
         };
         // Functions only: a nullary default is a constant, FR46's (derived-left-out.txt).
-        let Some(d) = lookup(&slean_ir::name::Name::from_dotted(&decl)).filter(
-            |d| matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if !params.is_empty()),
-        ) else {
+        let in_module = || {
+            module_ir(&module).and_then(|ir| {
+                ir.decls
+                    .iter()
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name.to_string() == decl))
+                    .cloned()
+            })
+        };
+        let Some(d) = lookup(&slean_ir::name::Name::from_dotted(&decl)).or_else(in_module) else {
             continue;
         };
+        let nullary =
+            matches!(&d, slean_ir::types::Decl::Fdecl { params, .. } if params.is_empty());
+        // A derived instance object (a closure over its method, or a structure of them): a
+        // global built once from its IR (spec 002 FR17's alias statics).
+        if nullary && why == "a derived instance object" {
+            let names = fn_names.entry(c.to_string()).or_default();
+            let mut f = snake_of(&decl);
+            let base = f.clone();
+            let mut k = 1;
+            while names.contains(&f) {
+                f = format!("{base}_{k}");
+                k += 1;
+            }
+            let l = lams.entry(c.to_string()).or_insert_with(|| {
+                lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant)
+                    .with_ctor_sizes(&ctor_sizes)
+            });
+            match l.constant_fn(&slean_ir::name::Name::from_dotted(&decl), &f) {
+                Ok(src) => {
+                    code.get_mut(c).expect("a derived crate").push_str(&src);
+                    entries
+                        .get_mut(c)
+                        .expect("a derived crate")
+                        .push(format!("{decl} = derived::{f}"));
+                    globals.insert(format!("{decl} = derived::{f}"));
+                    names.insert(f);
+                }
+                Err(why) => {
+                    if debug {
+                        eprintln!("derive from IR left compiled: {why}");
+                    }
+                }
+            }
+            continue;
+        }
+        if nullary {
+            continue;
+        }
         // `T.ctorElim` and the constructor `ctor`'s `T.ctor.elim` are both `t_ctor_elim`:
         // numbered apart.
         let names = fn_names.entry(c.to_string()).or_default();
@@ -3527,8 +3669,25 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         let l = lams.entry(c.to_string()).or_insert_with(|| {
             lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
         });
-        match l.lambda_fn(&d, &f, true) {
+        l.bool_ret = tdb.returns_bool(&decl);
+        let r = l.lambda_fn(&d, &f, true);
+        l.bool_ret = false;
+        match r {
             Ok(src) => {
+                // A body calling its own `_redArg` through its symbol: when that `_redArg` gets
+                // no entry of its own, the glue's `red_arg` export of this entry answers the
+                // symbol with this very function, a loop; checked once every entry is known.
+                let red = slean_ir::name::Name::parse_escaped(&format!("{decl}._redArg"));
+                let words: Vec<String> = red
+                    .mangle("l_")
+                    .to_ascii_lowercase()
+                    .split('_')
+                    .filter(|w| !w.is_empty())
+                    .map(str::to_string)
+                    .collect();
+                if src.contains(&format!("call_{}(", words.join("_"))) {
+                    own_red_arg.push((c.to_string(), decl.clone(), f.clone()));
+                }
                 code.get_mut(c).expect("a derived crate").push_str(&src);
                 entries
                     .get_mut(c)
@@ -3540,6 +3699,16 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
                     eprintln!("derive from IR left compiled: {why}");
                 }
+            }
+        }
+    }
+    for (c, decl, f) in own_red_arg {
+        let es = entries.get_mut(c.as_str()).expect("a derived crate");
+        let red = format!("{decl}._redArg = ");
+        if !es.iter().any(|e| e.starts_with(&red)) {
+            es.retain(|e| *e != format!("{decl} = derived::{f}"));
+            if debug {
+                eprintln!("derive from IR left compiled: {decl}: its own _redArg stays compiled");
             }
         }
     }

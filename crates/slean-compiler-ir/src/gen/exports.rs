@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 084a6ac2c4131481
+//! ports.txt fingerprint: 817156abda208261
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -424,7 +424,6 @@ lean_obj::export! {
     port "Lean.IR.instReprCtorInfo.repr" = crate::derived::lean_ir_inst_repr_ctor_info_repr {
         fn l_Lean_IR_instReprCtorInfo_repr(x0: lean_types::lean::compiler::ir::basic::CtorInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprCtorInfo_repr___boxed;
-        red_arg l_Lean_IR_instReprCtorInfo_repr___redArg(x0);
     }
     global l_Lean_IR_instReprCtorInfo = crate::derived::lean_ir_inst_repr_ctor_info;
     global l_Lean_IR_instInhabitedDecl = crate::derived::lean_ir_inst_inhabited_decl;
@@ -460,7 +459,6 @@ lean_obj::export! {
     port "Lean.IR.instReprJoinPointId.repr" = crate::derived::lean_ir_inst_repr_join_point_id_repr {
         fn l_Lean_IR_instReprJoinPointId_repr(x0: lean_types::lean::compiler::ir::basic::JoinPointId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprJoinPointId_repr___boxed;
-        red_arg l_Lean_IR_instReprJoinPointId_repr___redArg(x0);
     }
     global l_Lean_IR_instReprJoinPointId = crate::derived::lean_ir_inst_repr_join_point_id;
     port "Lean.IR.instBEqLitVal.beq" = crate::derived::lean_ir_inst_beq_lit_val_beq {
@@ -475,7 +473,6 @@ lean_obj::export! {
     port "Lean.IR.instReprParam.repr" = crate::derived::lean_ir_inst_repr_param_repr {
         fn l_Lean_IR_instReprParam_repr(x0: lean_types::lean::compiler::ir::basic::Param, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprParam_repr___boxed;
-        red_arg l_Lean_IR_instReprParam_repr___redArg(x0);
     }
     global l_Lean_IR_instReprParam = crate::derived::lean_ir_inst_repr_param;
     port "Lean.IR.instBEqVarId.beq" = crate::derived::lean_ir_inst_beq_var_id_beq {
@@ -493,7 +490,6 @@ lean_obj::export! {
     port "Lean.IR.instReprVarId.repr" = crate::derived::lean_ir_inst_repr_var_id_repr {
         fn l_Lean_IR_instReprVarId_repr(x0: lean_types::lean::compiler::ir::basic::VarId, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_IR_instReprVarId_repr___boxed;
-        red_arg l_Lean_IR_instReprVarId_repr___redArg(x0);
     }
     global l_Lean_IR_instReprVarId = crate::derived::lean_ir_inst_repr_var_id;
     port "Lean.IR.LitVal.num.elim" = crate::derived::lean_ir_lit_val_num_elim {
@@ -512,11 +508,6 @@ lean_obj::export! {
     port "Lean.IR.IRType.uint32.elim" = crate::derived::lean_ir_irtype_uint32_elim {
         fn l_Lean_IR_IRType_uint32_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_IR_IRType_uint32_elim___redArg(x1, x3);
-    }
-    port "Lean.IR.FnBody.ctorElim" = crate::derived::lean_ir_fn_body_ctor_elim {
-        fn l_Lean_IR_FnBody_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::FnBody, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lean_IR_FnBody_ctorElim___boxed;
-        red_arg l_Lean_IR_FnBody_ctorElim___redArg(x2, x4);
     }
     port "Lean.IR.LocalContextEntry.ctorElim" = crate::derived::lean_ir_local_context_entry_ctor_elim {
         fn l_Lean_IR_LocalContextEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::LocalContextEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -735,6 +726,18 @@ lean_obj::export! {
     port "Lean.IR.IRType.erased.elim" = crate::derived::lean_ir_irtype_erased_elim {
         fn l_Lean_IR_IRType_erased_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_IR_IRType_erased_elim___redArg(x1, x3);
+    }
+    port "Lean.IR.instReprCtorInfo.repr._redArg" = crate::derived::lean_ir_inst_repr_ctor_info_repr_red_arg {
+        fn l_Lean_IR_instReprCtorInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.IR.instReprJoinPointId.repr._redArg" = crate::derived::lean_ir_inst_repr_join_point_id_repr_red_arg {
+        fn l_Lean_IR_instReprJoinPointId_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.IR.instReprParam.repr._redArg" = crate::derived::lean_ir_inst_repr_param_repr_red_arg {
+        fn l_Lean_IR_instReprParam_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.IR.instReprVarId.repr._redArg" = crate::derived::lean_ir_inst_repr_var_id_repr_red_arg {
+        fn l_Lean_IR_instReprVarId_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.IR.Index.lt" = crate::compiler::ir::basic::index_lt {
         fn l_Lean_IR_Index_lt(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
@@ -2188,6 +2191,76 @@ lean_obj::export! {
         boxed l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey_hash___boxed;
     }
     global l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_instHashableKey = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key;
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.tailCallPreservation.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_tail_call_preservation_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_tailCallPreservation_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_tailCallPreservation_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpTailCallPreservation.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_jp_tail_call_preservation_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_jpTailCallPreservation_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_jpTailCallPreservation_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.fvarCall.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_fvar_call_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_fvarCall_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_fvarCall_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.backwardProjectionProp.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_backward_projection_prop_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_backwardProjectionProp_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_backwardProjectionProp_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.ctorElim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_ctor_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::infer_borrow::Key, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_ctorElim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ctorElim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_ctor_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_ctorElim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.forwardProjectionProp.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_forward_projection_prop_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_forwardProjectionProp_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_forwardProjectionProp_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.resetReuse.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_reset_reuse_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_resetReuse_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_resetReuse_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallResult.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_function_call_result_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_functionCallResult_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_functionCallResult_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.ownedAnnotation.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_owned_annotation_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_ownedAnnotation_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_ownedAnnotation_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorResult.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_constructor_result_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_constructorResult_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_constructorResult_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.decl.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_decl_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_decl_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::Key, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_decl_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.jpArgPropagation.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_jp_arg_propagation_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_jpArgPropagation_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_jpArgPropagation_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.constructorArg.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_constructor_arg_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_constructorArg_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_constructorArg_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.partialApplication.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_partial_application_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_partialApplication_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_partialApplication_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.Key.jp.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_key_jp_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_jp_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::Key, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_Key_jp_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.functionCallArg.elim" = crate::derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_own_reason_function_call_arg_elim {
+        fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_functionCallArg_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::infer_borrow::OwnReason, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_OwnReason_functionCallArg_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert" = crate::compiler::lcnf::infer_borrow::param_map_insert {
         fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_ParamMap_insert(x0: lean_types::lean::compiler::lcnf::infer_borrow::ParamMap, x1: lean_types::lean::compiler::lcnf::infer_borrow::Key, x2: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Param>) -> lean_types::lean::compiler::lcnf::infer_borrow::ParamMap;
     }
@@ -2299,6 +2372,26 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Compiler_LCNF_insertResetReuse "Lean.Compiler.LCNF.insertResetReuse", init l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ResetReuse_2506150707____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.none.elim" = crate::derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_none_elim {
+        fn l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_none_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::reset_reuse::UseClassification, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_none_elim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_none_elim___redArg(x3 borrowed) boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_none_elim___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.other.elim" = crate::derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_other_elim {
+        fn l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_other_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::reset_reuse::UseClassification, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_other_elim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_other_elim___redArg(x3 borrowed) boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_other_elim___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.ctorElim" = crate::derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_ctor_elim {
+        fn l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::compiler::lcnf::reset_reuse::UseClassification, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ctorElim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ctorElim___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.UseClassification.ownedArg.elim" = crate::derived::_private_lean_compiler_lcnf_reset_reuse_0_lean_compiler_lcnf_use_classification_owned_arg_elim {
+        fn l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ownedArg_elim(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::reset_reuse::UseClassification, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ownedArg_elim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ownedArg_elim___redArg(x3 borrowed) boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_UseClassification_ownedArg_elim___redArg___boxed;
+    }
     port "_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse" = crate::compiler::lcnf::reset_reuse::decl_insert_reset_reuse {
         fn l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_Decl_insertResetReuse(x0: lean_types::lean::compiler::lcnf::basic::Decl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l___private_Lean_Compiler_LCNF_ResetReuse_0__Lean_Compiler_LCNF_Decl_insertResetReuse___boxed;
@@ -2337,13 +2430,29 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundArg_tagged_elim___redArg(x1, x3);
     }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint64.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint64_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint64_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint64_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint8.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint8_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint8_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint8_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_reference_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_reference_elim___redArg(x1, x3);
     }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint32.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint32_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint32_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint32_elim___redArg(x1, x3);
+    }
     port "Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_ctor_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.arg.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_arg_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_arg_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_arg_elim___redArg(x1, x3);
     }
     port "Lean.Compiler.LCNF.SimpleGroundArg.ctorElim" = crate::derived::lean_compiler_lcnf_simple_ground_arg_ctor_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundArg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -2362,6 +2471,11 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundArg_reference_elim___redArg(x1, x3);
     }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.ctorElim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_ctor_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_ctorElim___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Compiler.LCNF.SimpleGroundExpr.string.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_string_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_string_elim___redArg(x1, x3);
@@ -2369,6 +2483,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.SimpleGroundExpr.array.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_array_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_array_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.arrayBuilder.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_array_builder_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_arrayBuilder_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_arrayBuilder_elim___redArg(x1, x3);
     }
     port "Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim" = crate::derived::lean_compiler_lcnf_simple_ground_expr_byte_array_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundExpr_byteArray_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -2378,6 +2496,14 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundExpr, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___boxed;
         red_arg l_Lean_Compiler_LCNF_SimpleGroundExpr_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.uint16.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_uint16_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint16_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_uint16_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue.usize.elim" = crate::derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_simple_ground_value_usize_elim {
+        fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_usize_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_SimpleGroundValue_usize_elim___redArg(x1, x3);
     }
     port "Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim" = crate::derived::lean_compiler_lcnf_simple_ground_arg_raw_reference_elim {
         fn l_Lean_Compiler_LCNF_SimpleGroundArg_rawReference_elim(x0: _ O, x1: lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;

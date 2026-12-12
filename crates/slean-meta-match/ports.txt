@@ -433,6 +433,9 @@ _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey.beq = derived
 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey = derived::_private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key
 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey.hash = derived::_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key_hash
 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey = derived::_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key
+_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.below.elim = derived::_private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_below_elim
+_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.ctorElim = derived::_private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_ctor_elim
+_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.motive.elim = derived::_private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_motive_elim
 Lean.Meta.Match.Example.arrayLit.elim = derived::lean_meta_match_example_array_lit_elim
 Lean.Meta.Match.Pattern.val.elim = derived::lean_meta_match_pattern_val_elim
 Lean.Meta.Match.Example.val.elim = derived::lean_meta_match_example_val_elim
@@ -446,6 +449,19 @@ Lean.Meta.Match.Pattern.as.elim = derived::lean_meta_match_pattern_as_elim
 Lean.Meta.Match.Pattern.ctorElim = derived::lean_meta_match_pattern_ctor_elim_1
 Lean.Meta.Match.Pattern.var.elim = derived::lean_meta_match_pattern_var_elim
 Lean.Meta.Match.Example.underscore.elim = derived::lean_meta_match_example_underscore_elim
+_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.ctorElim = derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_ctor_elim
+_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.failed.elim = derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_failed_elim
+_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.solved.elim = derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_solved_elim
+_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.subgoal.elim = derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_subgoal_elim
+_private.Lean.Shell.0.Lean.ShellComponent.watchdog.elim = derived::_private_lean_shell_0_lean_shell_component_watchdog_elim
+_private.Lean.Shell.0.Lean.ShellComponent.worker.elim = derived::_private_lean_shell_0_lean_shell_component_worker_elim
+_private.Lean.Shell.0.Lean.ShellComponent.ctorElim = derived::_private_lean_shell_0_lean_shell_component_ctor_elim
+_private.Lean.Shell.0.Lean.ShellComponent.frontend.elim = derived::_private_lean_shell_0_lean_shell_component_frontend_elim
+Lean.Meta.Match.instReprMatchEqns.repr._redArg = derived::lean_meta_match_inst_repr_match_eqns_repr_red_arg
+Lean.Meta.Match.instReprAltParamInfo.repr._redArg = derived::lean_meta_match_inst_repr_alt_param_info_repr_red_arg
+Lean.Meta.Match.instReprDiscrInfo.repr._redArg = derived::lean_meta_match_inst_repr_discr_info_repr_red_arg
+Lean.Meta.Match.instReprMatcherInfo.repr._redArg = derived::lean_meta_match_inst_repr_matcher_info_repr_red_arg
+Lean.Meta.Match.instReprOverlaps.repr._redArg = derived::lean_meta_match_inst_repr_overlaps_repr_red_arg
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

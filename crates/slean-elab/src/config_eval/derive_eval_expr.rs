@@ -123,8 +123,12 @@ pub fn eval_meta_eval(
     lean_obj::except::try_catch(
         m,
         |m| {
-            // `withoutModifyingEnv`: the environment restored whatever the evaluation does.
+            // `withoutModifyingEnv` (`withEnv (← getEnv).unlockAsync`): MetaM's `setEnv` before
+            // and after, each resetting the meta cache too.
             let env = m.inner().env();
+            crate::port_util::meta_modify_env(m, |e| {
+                lean_calls::lean::environment::unlock_async(e)
+            });
             // `DefinitionSafety.partial` is 2.
             let r = lean_calls::lean::meta::eval::eval_expr_prime::<Obj>(
                 m,
@@ -133,7 +137,6 @@ pub fn eval_meta_eval(
                 2,
                 true,
             );
-            // `withoutModifyingEnv`'s `setEnv env` in `MetaM` (the Meta cache reset too).
             crate::port_util::meta_modify_env(m, |_| env);
             r
         },

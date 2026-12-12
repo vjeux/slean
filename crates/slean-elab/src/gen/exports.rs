@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c0e70fe13cebf50c
+//! ports.txt fingerprint: 47b7b5c15af402ae
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -109,7 +109,6 @@ lean_obj::export! {
     port "Lean.Elab.Term.instReprElabElimInfo.repr" = crate::derived::lean_elab_term_inst_repr_elab_elim_info_repr {
         fn l_Lean_Elab_Term_instReprElabElimInfo_repr(x0: lean_types::lean::elab::app::ElabElimInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed;
-        red_arg l_Lean_Elab_Term_instReprElabElimInfo_repr___redArg(x0);
     }
     global l_Lean_Elab_Term_instReprElabElimInfo = crate::derived::lean_elab_term_inst_repr_elab_elim_info;
     port "Lean.Elab.Term.LValResolution.localRec.elim" = crate::derived::lean_elab_term_lval_resolution_local_rec_elim {
@@ -132,6 +131,9 @@ lean_obj::export! {
     port "Lean.Elab.Term.LValResolution.const.elim" = crate::derived::lean_elab_term_lval_resolution_const_elim {
         fn l_Lean_Elab_Term_LValResolution_const_elim(x0: _ O, x1: lean_types::lean::elab::app::LValResolution, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Term_LValResolution_const_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.Term.instReprElabElimInfo.repr._redArg" = crate::derived::lean_elab_term_inst_repr_elab_elim_info_repr_red_arg {
+        fn l_Lean_Elab_Term_instReprElabElimInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Elab.Term.hasElabWithoutExpectedType" = crate::app::has_elab_without_expected_type {
         fn l_Lean_Elab_Term_hasElabWithoutExpectedType(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
@@ -2209,11 +2211,17 @@ lean_obj::export! {
     global l_Lean_Elab_Command_instImpl_00___x40_Lean_Elab_Command_1415735107____hygCtx___hyg_22_ = crate::derived::lean_elab_command_inst_impl_lean_elab_command_1415735107_hyg_ctx_hyg_22;
     port "Lean.Elab.Command.instInhabitedStatefulLinter" = crate::derived::lean_elab_command_inst_inhabited_stateful_linter {
         fn l_Lean_Elab_Command_instInhabitedStatefulLinter(x0: _ O, x1: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::command::StatefulLinter<lean_obj::Obj, lean_obj::Obj>>;
-        red_arg l_Lean_Elab_Command_instInhabitedStatefulLinter___redArg(void) boxed l_Lean_Elab_Command_instInhabitedStatefulLinter___redArg___boxed;
     }
     port "Lean.Elab.Command.instInhabitedStatefulLinter.default" = crate::derived::lean_elab_command_inst_inhabited_stateful_linter_default {
         fn l_Lean_Elab_Command_instInhabitedStatefulLinter_default(x0: _ O, x1: _ O) -> lean_types::lean::elab::command::StatefulLinter<lean_obj::Obj, lean_obj::Obj>;
-        red_arg l_Lean_Elab_Command_instInhabitedStatefulLinter_default___redArg(void) boxed l_Lean_Elab_Command_instInhabitedStatefulLinter_default___redArg___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedStatefulLinter._redArg" = crate::derived::lean_elab_command_inst_inhabited_stateful_linter_red_arg {
+        fn l_Lean_Elab_Command_instInhabitedStatefulLinter___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedStatefulLinter___redArg___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedStatefulLinter.default._redArg" = crate::derived::lean_elab_command_inst_inhabited_stateful_linter_default_red_arg {
+        fn l_Lean_Elab_Command_instInhabitedStatefulLinter_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedStatefulLinter_default___redArg___boxed;
     }
     port "Lean.Elab.Command.runLinters" = crate::command_linters::entries::run_linters {
         fn l_Lean_Elab_Command_runLinters(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::init::system::promise::Promise<lean_types::lean::elab::info_tree::types::InfoTree>>, x2: lean_types::Option<lean_types::init::system::promise::Promise<lean_obj::LArray<lean_types::lean::linter::persistent_lint_log::CodeQualityLogEntry>>>, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CommandM<'_>;
@@ -4305,6 +4313,52 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_instBEqBinOpKind_beq___boxed;
     }
     global l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_instBEqBinOpKind = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_inst_beq_bin_op_kind;
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.Tree.term.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_tree_term_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_term_elim(x0: _ O, x1: lean_types::lean::elab::extra::Tree, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_term_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.Tree.macroExpansion.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_tree_macro_expansion_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_macroExpansion_elim(x0: _ O, x1: lean_types::lean::elab::extra::Tree, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_macroExpansion_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.Tree.binop.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_tree_binop_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_binop_elim(x0: _ O, x1: lean_types::lean::elab::extra::Tree, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_binop_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.rightact.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_bin_op_kind_rightact_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_rightact_elim(x0: _ O, x1: u8 as lean_types::lean::elab::extra::BinOpKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_rightact_elim___boxed;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_rightact_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_rightact_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.regular.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_bin_op_kind_regular_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_regular_elim(x0: _ O, x1: u8 as lean_types::lean::elab::extra::BinOpKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_regular_elim___boxed;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_regular_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_regular_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.leftact.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_bin_op_kind_leftact_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_leftact_elim(x0: _ O, x1: u8 as lean_types::lean::elab::extra::BinOpKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_leftact_elim___boxed;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_leftact_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_leftact_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.lazy.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_bin_op_kind_lazy_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_lazy_elim(x0: _ O, x1: u8 as lean_types::lean::elab::extra::BinOpKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_lazy_elim___boxed;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_lazy_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_lazy_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.Tree.ctorElim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_tree_ctor_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::extra::Tree, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.Tree.unop.elim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_tree_unop_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_unop_elim(x0: _ O, x1: lean_types::lean::elab::extra::Tree, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_Tree_unop_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.BinOpKind.ctorElim" = crate::derived::_private_lean_elab_extra_0_lean_elab_term_op_bin_op_kind_ctor_elim {
+        fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::extra::BinOpKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_BinOpKind_ctorElim___redArg___boxed;
+    }
     port "_private.Lean.Elab.Extra.0.Lean.Elab.Term.Op.isUnknown" = crate::extra::is_unknown {
         fn l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_isUnknown(x0: &lean_types::lean::expr::Expr) -> bool;
         boxed l___private_Lean_Elab_Extra_0__Lean_Elab_Term_Op_isUnknown___boxed;
@@ -6220,12 +6274,18 @@ lean_obj::export! {
     port "Lean.Elab.Term.instInhabitedMatchAltView.default" = crate::derived::lean_elab_term_inst_inhabited_match_alt_view_default {
         fn l_Lean_Elab_Term_instInhabitedMatchAltView_default(x0: &lean_types::List<lean_types::init::prelude::Name>) -> lean_types::lean::elab::match_alt_view::MatchAltView;
         boxed l_Lean_Elab_Term_instInhabitedMatchAltView_default___boxed;
-        red_arg l_Lean_Elab_Term_instInhabitedMatchAltView_default___redArg(void) boxed l_Lean_Elab_Term_instInhabitedMatchAltView_default___redArg___boxed;
     }
     port "Lean.Elab.Term.instInhabitedMatchAltView" = crate::derived::lean_elab_term_inst_inhabited_match_alt_view {
         fn l_Lean_Elab_Term_instInhabitedMatchAltView(x0: &lean_types::List<lean_types::init::prelude::Name>) -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::match_alt_view::MatchAltView>;
         boxed l_Lean_Elab_Term_instInhabitedMatchAltView___boxed;
-        red_arg l_Lean_Elab_Term_instInhabitedMatchAltView___redArg(void) boxed l_Lean_Elab_Term_instInhabitedMatchAltView___redArg___boxed;
+    }
+    port "Lean.Elab.Term.instInhabitedMatchAltView._redArg" = crate::derived::lean_elab_term_inst_inhabited_match_alt_view_red_arg {
+        fn l_Lean_Elab_Term_instInhabitedMatchAltView___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instInhabitedMatchAltView___redArg___boxed;
+    }
+    port "Lean.Elab.Term.instInhabitedMatchAltView.default._redArg" = crate::derived::lean_elab_term_inst_inhabited_match_alt_view_default_red_arg {
+        fn l_Lean_Elab_Term_instInhabitedMatchAltView_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_instInhabitedMatchAltView_default___redArg___boxed;
     }
 }
 
@@ -7323,9 +7383,11 @@ lean_obj::export! {
     port "Lean.Elab.instReprFixedParamPerms.repr" = crate::derived::lean_elab_inst_repr_fixed_param_perms_repr {
         fn l_Lean_Elab_instReprFixedParamPerms_repr(x0: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_instReprFixedParamPerms_repr___boxed;
-        red_arg l_Lean_Elab_instReprFixedParamPerms_repr___redArg(x0);
     }
     global l_Lean_Elab_instReprFixedParamPerms = crate::derived::lean_elab_inst_repr_fixed_param_perms;
+    port "Lean.Elab.instReprFixedParamPerms.repr._redArg" = crate::derived::lean_elab_inst_repr_fixed_param_perms_repr_red_arg {
+        fn l_Lean_Elab_instReprFixedParamPerms_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Elab.FixedParams.Info.init" = crate::pre_definition::fixed_params::info_init {
         fn l_Lean_Elab_FixedParams_Info_init(x0: lean_obj::LArray<lean_obj::LArray<lean_obj::LArray<lean_obj::Nat>>>) -> lean_types::lean::elab::pre_definition::fixed_params::Info;
     }
@@ -7717,7 +7779,6 @@ lean_obj::export! {
     port "Lean.Elab.Structural.instReprIndGroupInfo.repr" = crate::derived::lean_elab_structural_inst_repr_ind_group_info_repr {
         fn l_Lean_Elab_Structural_instReprIndGroupInfo_repr(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_Structural_instReprIndGroupInfo_repr___boxed;
-        red_arg l_Lean_Elab_Structural_instReprIndGroupInfo_repr___redArg(x0);
     }
     global l_Lean_Elab_Structural_instReprIndGroupInfo = crate::derived::lean_elab_structural_inst_repr_ind_group_info;
     global l_Lean_Elab_Structural_instInhabitedIndGroupInst = crate::derived::lean_elab_structural_inst_inhabited_ind_group_inst;
@@ -7725,9 +7786,14 @@ lean_obj::export! {
     port "Lean.Elab.Structural.instReprIndGroupInst.repr" = crate::derived::lean_elab_structural_inst_repr_ind_group_inst_repr {
         fn l_Lean_Elab_Structural_instReprIndGroupInst_repr(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed;
-        red_arg l_Lean_Elab_Structural_instReprIndGroupInst_repr___redArg(x0);
     }
     global l_Lean_Elab_Structural_instReprIndGroupInst = crate::derived::lean_elab_structural_inst_repr_ind_group_inst;
+    port "Lean.Elab.Structural.instReprIndGroupInfo.repr._redArg" = crate::derived::lean_elab_structural_inst_repr_ind_group_info_repr_red_arg {
+        fn l_Lean_Elab_Structural_instReprIndGroupInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Elab.Structural.instReprIndGroupInst.repr._redArg" = crate::derived::lean_elab_structural_inst_repr_ind_group_inst_repr_red_arg {
+        fn l_Lean_Elab_Structural_instReprIndGroupInst_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Elab.Structural.IndGroupInfo.ofInductiveVal" = crate::pre_definition::structural::ind_group_info::of_inductive_val {
         fn l_Lean_Elab_Structural_IndGroupInfo_ofInductiveVal(x0: lean_types::lean::declaration::InductiveVal) -> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo;
     }
@@ -8572,6 +8638,14 @@ lean_obj::export! {
     global l_Lean_Elab_Term_StructInst_instInhabitedStructInstView_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_view_default;
     global l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_instInhabitedStructInstState = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_inst_inhabited_struct_inst_state;
     global l_Lean_Elab_Term_StructInst_instInhabitedStructInstState_default = crate::derived::lean_elab_term_struct_inst_inst_inhabited_struct_inst_state_default;
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.source.elim" = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_source_elim {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_source_elim(x0: _ O, x1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_source_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.term.elim" = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_term_elim {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_term_elim(x0: _ O, x1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_term_elim___redArg(x1, x3);
+    }
     port "Lean.Elab.Term.StructInst.FieldLHS.parentFieldName.elim" = crate::derived::lean_elab_term_struct_inst_field_lhs_parent_field_name_elim {
         fn l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim(x0: _ O, x1: lean_types::lean::elab::struct_inst::FieldLHS, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Term_StructInst_FieldLHS_parentFieldName_elim___redArg(x1, x3);
@@ -8588,10 +8662,23 @@ lean_obj::export! {
         fn l_Lean_Elab_Term_StructInst_FieldLHS_fieldIndex_elim(x0: _ O, x1: lean_types::lean::elab::struct_inst::FieldLHS, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Term_StructInst_FieldLHS_fieldIndex_elim___redArg(x1, x3);
     }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.nested.elim" = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_nested_elim {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_nested_elim(x0: _ O, x1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_nested_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.ctorElim" = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_ctor_elim {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::struct_inst::ExpandedFieldVal, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Elab.Term.StructInst.FieldLHS.ctorElim" = crate::derived::lean_elab_term_struct_inst_field_lhs_ctor_elim {
         fn l_Lean_Elab_Term_StructInst_FieldLHS_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::struct_inst::FieldLHS, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Elab_Term_StructInst_FieldLHS_ctorElim___boxed;
         red_arg l_Lean_Elab_Term_StructInst_FieldLHS_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.ExpandedFieldVal.proj.elim" = crate::derived::_private_lean_elab_struct_inst_0_lean_elab_term_struct_inst_expanded_field_val_proj_elim {
+        fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_proj_elim(x0: _ O, x1: lean_types::lean::elab::struct_inst::ExpandedFieldVal, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_ExpandedFieldVal_proj_elim___redArg(x1, x3);
     }
     port "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.saveState" = crate::struct_inst::save_state {
         fn l___private_Lean_Elab_StructInst_0__Lean_Elab_Term_StructInst_saveState(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::elab::struct_inst::SavedState via lean_types::monad::StructInstM<'_>;
@@ -10748,11 +10835,9 @@ lean_obj::export! {
     global l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3470488393____hygCtx___hyg_30_ = crate::derived::lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30;
     port "Lean.Language.instInhabitedSnapshotTask" = crate::derived::lean_language_inst_inhabited_snapshot_task {
         fn l_Lean_Language_instInhabitedSnapshotTask(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>>;
-        red_arg l_Lean_Language_instInhabitedSnapshotTask___redArg(x1);
     }
     port "Lean.Language.instInhabitedSnapshotTask.default" = crate::derived::lean_language_inst_inhabited_snapshot_task_default {
         fn l_Lean_Language_instInhabitedSnapshotTask_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>;
-        red_arg l_Lean_Language_instInhabitedSnapshotTask_default___redArg(x1);
     }
     port "Lean.Language.SnapshotTask.ReportingRange.some.elim" = crate::derived::lean_language_snapshot_task_reporting_range_some_elim {
         fn l_Lean_Language_SnapshotTask_ReportingRange_some_elim(x0: _ O, x1: lean_types::lean::language::basic::ReportingRange, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -10770,6 +10855,12 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTask.ReportingRange.inherit.elim" = crate::derived::lean_language_snapshot_task_reporting_range_inherit_elim {
         fn l_Lean_Language_SnapshotTask_ReportingRange_inherit_elim(x0: _ O, x1: lean_types::lean::language::basic::ReportingRange, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Language_SnapshotTask_ReportingRange_inherit_elim___redArg(x1, x3);
+    }
+    port "Lean.Language.instInhabitedSnapshotTask._redArg" = crate::derived::lean_language_inst_inhabited_snapshot_task_red_arg {
+        fn l_Lean_Language_instInhabitedSnapshotTask___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Language.instInhabitedSnapshotTask.default._redArg" = crate::derived::lean_language_inst_inhabited_snapshot_task_default_red_arg {
+        fn l_Lean_Language_instInhabitedSnapshotTask_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Language_Snapshot_Diagnostics_empty = crate::language::basic::diagnostics_empty;
     port "Lean.Language.SnapshotTask.ReportingRange.ofOptionInheriting" = crate::language::basic::of_option_inheriting {

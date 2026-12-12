@@ -541,12 +541,18 @@ Lean.Doc.DeferredCheckSite.moduleDoc.elim = derived::lean_doc_deferred_check_sit
 Lean.Doc.DeferredCheckSite.decl.elim = derived::lean_doc_deferred_check_site_decl_elim
 Lean.Doc.DeferredCheckSite.ctorElim = derived::lean_doc_deferred_check_site_ctor_elim
 Lean.Doc.SuggestionMode.ctorElim = derived::lean_doc_suggestion_mode_ctor_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.positional.elim = derived::_private_lean_elab_doc_string_0_lean_doc_arg_spec_positional_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.many.elim = derived::_private_lean_elab_doc_string_0_lean_doc_arg_spec_many_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.view.elim = derived::_private_lean_elab_doc_string_0_lean_doc_arg_spec_view_elim
 Lean.Doc.DocArg.ctorElim = derived::lean_doc_doc_arg_ctor_elim
 Lean.Doc.DocArg.num.elim = derived::lean_doc_doc_arg_num_elim
 Lean.Doc.SuggestionMode.interactive.elim = derived::lean_doc_suggestion_mode_interactive_elim
 Lean.Doc.DocArg.str.elim = derived::lean_doc_doc_arg_str_elim
 Lean.Doc.SuggestionMode.batch.elim = derived::lean_doc_suggestion_mode_batch_elim
 Lean.Doc.DocArg.ident.elim = derived::lean_doc_doc_arg_ident_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.ctorElim = derived::_private_lean_elab_doc_string_0_lean_doc_arg_spec_ctor_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.flag.elim = derived::_private_lean_elab_doc_string_0_lean_doc_arg_spec_flag_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.ArgSpec.named.elim = derived::_private_lean_elab_doc_string_0_lean_doc_arg_spec_named_elim
 Lean.Doc.DocHighlight.var.elim = derived::lean_doc_doc_highlight_var_elim
 Lean.Doc.DocHighlight.const.elim = derived::lean_doc_doc_highlight_const_elim
 Lean.Doc.DocHighlight.keyword.elim = derived::lean_doc_doc_highlight_keyword_elim
@@ -557,6 +563,17 @@ Lean.Doc.DocHighlight.literal.elim = derived::lean_doc_doc_highlight_literal_eli
 Lean.Doc.DocScope.ctorElim = derived::lean_doc_doc_scope_ctor_elim
 Lean.Doc.DocScope.local.elim = derived::lean_doc_doc_scope_local_elim
 Lean.Doc.DocScope.import.elim = derived::lean_doc_doc_scope_import_elim
+_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr.match_1.splitter = derived::_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr_match_1_splitter
+_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr.match_1.splitter._redArg = derived::_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr_match_1_splitter_red_arg
+Lean.Doc.Data.instReprAttribute.repr._redArg = derived::lean_doc_data_inst_repr_attribute_repr_red_arg
+Lean.Doc.Data.instReprAttributes.repr._redArg = derived::lean_doc_data_inst_repr_attributes_repr_red_arg
+Lean.Doc.Data.instReprConst.repr._redArg = derived::lean_doc_data_inst_repr_const_repr_red_arg
+Lean.Doc.Data.instReprConvTactic.repr._redArg = derived::lean_doc_data_inst_repr_conv_tactic_repr_red_arg
+Lean.Doc.Data.instReprModuleName.repr._redArg = derived::lean_doc_data_inst_repr_module_name_repr_red_arg
+Lean.Doc.Data.instReprOption.repr._redArg = derived::lean_doc_data_inst_repr_option_repr_red_arg
+Lean.Doc.Data.instReprSyntax.repr._redArg = derived::lean_doc_data_inst_repr_syntax_repr_red_arg
+Lean.Doc.Data.instReprSyntaxCat.repr._redArg = derived::lean_doc_data_inst_repr_syntax_cat_repr_red_arg
+Lean.Doc.Data.instReprTactic.repr._redArg = derived::lean_doc_data_inst_repr_tactic_repr_red_arg
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

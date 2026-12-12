@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a6e1c0a545358ce8
+//! ports.txt fingerprint: 41b57a48e7e453d6
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -1336,6 +1336,26 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [builtin l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_evalGrindNorm___regBuiltin___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_evalGrindNorm__1 "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm" Declare] meta [];
+    port "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.legacy.elim" = crate::derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_legacy_elim {
+        fn l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_legacy_elim(x0: _ O, x1: u8 as lean_types::lean::elab::tactic::grind::norm::NormMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_legacy_elim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_legacy_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_legacy_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.sym.elim" = crate::derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_sym_elim {
+        fn l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_sym_elim(x0: _ O, x1: u8 as lean_types::lean::elab::tactic::grind::norm::NormMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_sym_elim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_sym_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_sym_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.check.elim" = crate::derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_check_elim {
+        fn l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_check_elim(x0: _ O, x1: u8 as lean_types::lean::elab::tactic::grind::norm::NormMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_check_elim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_check_elim___redArg(x3 borrowed) boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_check_elim___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.ctorElim" = crate::derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_ctor_elim {
+        fn l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::tactic::grind::norm::NormMode, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_NormMode_ctorElim___redArg___boxed;
+    }
     port "_private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.evalGrindNorm" = crate::norm::eval_grind_norm {
         fn l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_evalGrindNorm(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_Grind_Norm_0__Lean_Elab_Tactic_evalGrindNorm___boxed;
