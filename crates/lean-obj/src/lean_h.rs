@@ -1,0 +1,343 @@
+//! lean.h's `static inline` primitives that compiled Lean calls with no symbol to link against, as
+//! Rust functions with lean.h's exact semantics, for code generated from Lean's IR (spec 016 FR53:
+//! lean-abi-gen's `prim_more` writes calls of them).
+
+use crate::{LArray, Nat, Obj, Value as _};
+
+// lean.h's `size_t` is 64-bit on every target slean builds for: `UInt64.toUSize` is the identity.
+const _: () = assert!(
+    usize::BITS == 64,
+    "slean assumes a 64-bit usize (lean.h's size_t)"
+);
+
+/// `lean_uint64_to_usize`: `(size_t)a`, the identity on a 64-bit target.
+#[inline]
+pub fn uint64_to_usize(a: u64) -> usize {
+    a as usize
+}
+
+/// `lean_uint64_shift_right`: `a >> (b % 64)` (the amount taken modulo the width, as Lean's
+/// `UInt64.shiftRight` is specified; Rust's `>>` would overflow on 64 and above).
+#[inline]
+pub fn uint64_shift_right(a: u64, b: u64) -> u64 {
+    a >> (b % 64)
+}
+
+/// `lean_usize_dec_lt`: `a < b` as a `Bool` (`UInt8`).
+#[inline]
+pub fn usize_dec_lt(a: usize, b: usize) -> u8 {
+    u8::from(a < b)
+}
+
+/// `lean_usize_dec_le`: `a ≤ b` as a `Bool` (`UInt8`).
+#[inline]
+pub fn usize_dec_le(a: usize, b: usize) -> u8 {
+    u8::from(a <= b)
+}
+
+/// `lean_usize_land`: the bitwise and.
+#[inline]
+pub fn usize_land(a: usize, b: usize) -> usize {
+    a & b
+}
+
+/// `lean_array_fget` (`Array.getInternal`, and `lean_array_fget_borrowed`): `a[i]`, the index in
+/// bounds by the caller's proof (lean.h reads the slot unchecked; a violation panics here).
+#[inline]
+pub fn array_fget(a: &LArray<Obj>, i: &Nat) -> Obj {
+    let i = i
+        .to_u64()
+        .and_then(|i| usize::try_from(i).ok())
+        .expect("Array.getInternal: an index in bounds is a small Nat");
+    a.get(i)
+        .expect("Array.getInternal: the index is in bounds")
+        .clone()
+}
+
+crate::import! {
+    /// `lean_panic_fn` (Lean's `panicCore`): prints the message, returns the default.
+    fn panic_fn(default: Obj, msg: crate::LString) -> Obj = "lean_panic_fn";
+}
+
+fn small_index(i: &Nat) -> Option<usize> {
+    i.to_u64().and_then(|i| usize::try_from(i).ok())
+}
+
+/// `lean_nat_add`: the runtime's addition (a sum past the small range becomes a big `Nat`).
+#[inline]
+pub fn nat_add(a: &Nat, b: &Nat) -> Nat {
+    a.add(b)
+}
+
+/// `lean_nat_mul`: the runtime's multiplication (a product past the small range becomes a big `Nat`).
+#[inline]
+pub fn nat_mul(a: &Nat, b: &Nat) -> Nat {
+    a.mul(b)
+}
+
+/// `lean_nat_div`: the runtime's division (division by zero is zero; big operands take the
+/// big-number path).
+#[inline]
+pub fn nat_div(a: &Nat, b: &Nat) -> Nat {
+    a.div(b)
+}
+
+/// `lean_nat_mod`: the runtime's remainder (`a % 0 = a`; big operands take the big-number path).
+#[inline]
+pub fn nat_mod(a: &Nat, b: &Nat) -> Nat {
+    a.modulo(b)
+}
+
+/// `lean_nat_shiftr`: the runtime's right shift (`a / 2^b`, no width).
+#[inline]
+pub fn nat_shiftr(a: &Nat, b: &Nat) -> Nat {
+    a.shiftr(b)
+}
+
+/// `lean_nat_to_int` (`Int.ofNat`): the runtime's conversion (a big `Nat` becomes a big `Int`).
+#[inline]
+pub fn nat_to_int(a: &Nat) -> crate::Int {
+    a.to_int()
+}
+
+/// `lean_string_utf8_byte_size` (`String.utf8ByteSize`): the string's size in UTF-8 bytes.
+#[inline]
+pub fn string_utf8_byte_size(s: &crate::LString) -> Nat {
+    Nat::from_u64(s.as_str().len() as u64)
+}
+
+/// `lean_uint64_xor`.
+#[inline]
+pub fn uint64_xor(a: u64, b: u64) -> u64 {
+    a ^ b
+}
+
+/// `lean_usize_shift_right`: `a >> (b % 64)` (`b % (sizeof(size_t) * 8)`).
+#[inline]
+pub fn usize_shift_right(a: usize, b: usize) -> usize {
+    a >> (b % 64)
+}
+
+/// `lean_array_uget` and `lean_array_uget_borrowed` (`Array.uget`): `a[i]`, in bounds by the
+/// caller's proof.
+#[inline]
+pub fn array_uget(a: &LArray<Obj>, i: usize) -> Obj {
+    a.get(i)
+        .expect("Array.uget: the index is in bounds")
+        .clone()
+}
+
+/// `lean_array_fset` (`Array.set`): `a` with `a[i] := v`, in place when `a` is exclusive and a copy
+/// otherwise (lean-obj's `LArray::set`); the index in bounds by the caller's proof.
+pub fn array_fset(a: Obj, i: &Nat, v: Obj) -> Obj {
+    let i = small_index(i).expect("Array.set: an index in bounds is a small Nat");
+    LArray::<Obj>::from_obj(a).set(i, v).into_obj()
+}
+
+/// `lean_array_uset` (`Array.uset`): `a` with `a[i] := v`, in place when `a` is exclusive and a copy
+/// otherwise; the index in bounds by the caller's proof.
+pub fn array_uset(a: Obj, i: usize, v: Obj) -> Obj {
+    LArray::<Obj>::from_obj(a).set(i, v).into_obj()
+}
+
+/// `lean_array_fswap` (`Array.swap`): `a` with `a[i]` and `a[j]` exchanged, in place when `a` is
+/// exclusive and a copy otherwise; both indices in bounds by the caller's proofs.
+pub fn array_fswap(a: Obj, i: &Nat, j: &Nat) -> Obj {
+    let i = small_index(i).expect("Array.swap: an index in bounds is a small Nat");
+    let j = small_index(j).expect("Array.swap: an index in bounds is a small Nat");
+    let a = LArray::<Obj>::from_obj(a);
+    let (vi, vj) = (
+        a.get(i).expect("Array.swap: in bounds").clone(),
+        a.get(j).expect("Array.swap: in bounds").clone(),
+    );
+    a.set(i, vj).set(j, vi).into_obj()
+}
+
+/// `lean_array_set` (`Array.set!`): `array_fset` in bounds, else `lean_array_set_panic`: Lean's
+/// panic `Error: index out of bounds` and `a` unchanged.
+pub fn array_set(a: Obj, i: &Nat, v: Obj) -> Obj {
+    match small_index(i) {
+        Some(j) if j < LArray::<Obj>::cast_ref(&a).len() => array_fset(a, i, v),
+        _ => panic_fn(a, crate::LString::new("Error: index out of bounds")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 016 FR53: `UInt64.shiftRight` takes the amount modulo 64 (`lean_uint64_shift_right`).
+    #[test]
+    fn shift_right_takes_the_amount_mod_64() {
+        assert_eq!(
+            uint64_shift_right(0x8000_0000_0000_0000, 0),
+            0x8000_0000_0000_0000
+        );
+        assert_eq!(uint64_shift_right(0x8000_0000_0000_0000, 63), 1);
+        assert_eq!(
+            uint64_shift_right(0x8000_0000_0000_0000, 64),
+            0x8000_0000_0000_0000
+        );
+        assert_eq!(
+            uint64_shift_right(0x8000_0000_0000_0000, 65),
+            0x4000_0000_0000_0000
+        );
+        assert_eq!(uint64_shift_right(u64::MAX, u64::MAX), 1);
+        assert_eq!(uint64_shift_right(u64::MAX, 128), u64::MAX);
+    }
+
+    /// spec 016 FR53: `UInt64.toUSize` is the identity on a 64-bit target (`lean_uint64_to_usize`),
+    /// the top values included.
+    #[test]
+    fn to_usize_is_the_identity_on_64_bits() {
+        assert_eq!(uint64_to_usize(0), 0);
+        assert_eq!(uint64_to_usize(u64::MAX), usize::MAX);
+        assert_eq!(uint64_to_usize(1 << 63), 1usize << 63);
+    }
+
+    /// spec 016 FR53: `USize.decLt`/`decLe` and `USize.land` on edge values.
+    #[test]
+    fn usize_comparisons_and_land() {
+        assert_eq!(usize_dec_lt(0, 0), 0);
+        assert_eq!(usize_dec_lt(0, usize::MAX), 1);
+        assert_eq!(usize_dec_lt(usize::MAX, 0), 0);
+        assert_eq!(usize_dec_le(usize::MAX, usize::MAX), 1);
+        assert_eq!(usize_dec_le(1, 0), 0);
+        assert_eq!(usize_land(usize::MAX, 0x1f), 0x1f);
+        assert_eq!(usize_land(0b1010, 0b0110), 0b0010);
+        assert_eq!(usize_land(usize::MAX, usize::MAX), usize::MAX);
+    }
+}
+
+#[cfg(test)]
+mod object_tests {
+    use super::*;
+    // The runtime's big-number entries the inline arithmetic calls.
+    use slean_rt_full as _;
+
+    /// spec 016 FR53: `Nat.add` promotes past the small range exactly as `lean_nat_add` does
+    /// (2^63 − 1 + 1 and 2^64 − 1 + 1 on a 64-bit target).
+    #[test]
+    fn nat_add_promotes_past_the_small_range() {
+        let max_small = Nat::from_u64((1u64 << 63) - 1);
+        let one = Nat::from_u64(1);
+        assert_eq!(nat_add(&max_small, &one).to_u64(), Some(1u64 << 63));
+        let top = Nat::from_u64(u64::MAX);
+        let s = nat_add(&top, &one);
+        assert_eq!(s.to_u64(), None);
+        assert_eq!(nat_add(&s, &Nat::from_u64(0)).to_u64(), None);
+        assert_eq!(
+            nat_add(&Nat::from_u64(2), &Nat::from_u64(3)).to_u64(),
+            Some(5)
+        );
+    }
+
+    /// spec 016 FR53: `UInt64.xor` and `USize.shiftRight` (the amount mod 64) on edge values.
+    #[test]
+    fn xor_and_usize_shift_right() {
+        assert_eq!(uint64_xor(u64::MAX, 0x0f), u64::MAX ^ 0x0f);
+        assert_eq!(usize_shift_right(1usize << 63, 63), 1);
+        assert_eq!(usize_shift_right(1usize << 63, 64), 1usize << 63);
+        assert_eq!(usize_shift_right(usize::MAX, 65), usize::MAX >> 1);
+    }
+
+    /// spec 016 FR53: `Array.set` updates an exclusive array in place and copies a shared one,
+    /// leaving the shared original as it was; `Array.uget` and `Array.getInternal` read in bounds.
+    #[test]
+    fn array_set_copies_a_shared_array_and_gets_read() {
+        let a = LArray::<Obj>::from_vec(vec![Obj::boxed(1), Obj::boxed(2)]).into_obj();
+        let shared = a.clone();
+        let b = array_fset(a, &Nat::from_u64(0), Obj::boxed(7));
+        let b = LArray::<Obj>::from_obj(b);
+        let shared = LArray::<Obj>::from_obj(shared);
+        assert_eq!(b.get(0).and_then(|o| o.unbox()), Some(7));
+        assert_eq!(shared.get(0).and_then(|o| o.unbox()), Some(1));
+        assert_eq!(array_uget(&b, 1).unbox(), Some(2));
+        assert_eq!(array_fget(&shared, &Nat::from_u64(1)).unbox(), Some(2));
+        let u = array_uset(shared.clone().into_obj(), 1, Obj::boxed(5));
+        assert_eq!(
+            LArray::<Obj>::cast_ref(&u).get(1).and_then(|o| o.unbox()),
+            Some(5)
+        );
+        assert_eq!(shared.get(1).and_then(|o| o.unbox()), Some(2));
+        let c = array_set(b.into_obj(), &Nat::from_u64(1), Obj::boxed(9));
+        assert_eq!(
+            LArray::<Obj>::cast_ref(&c).get(1).and_then(|o| o.unbox()),
+            Some(9)
+        );
+    }
+}
+
+#[cfg(test)]
+mod more_object_tests {
+    use super::*;
+    // The runtime's big-number entries the inline arithmetic calls.
+    use slean_rt_full as _;
+
+    /// spec 016 FR53: `Nat.mul` and `Nat.shiftRight` past the small range, and `Int.ofNat` of a
+    /// small and a big `Nat`, as the runtime computes them.
+    #[test]
+    fn nat_mul_shiftr_and_to_int_past_the_small_range() {
+        let two32 = Nat::from_u64(1 << 32);
+        let p = nat_mul(&two32, &two32);
+        assert_eq!(p.to_u64(), None);
+        assert_eq!(p.to_string(), "18446744073709551616");
+        assert_eq!(nat_shiftr(&p, &Nat::from_u64(32)).to_u64(), Some(1 << 32));
+        assert_eq!(nat_shiftr(&p, &Nat::from_u64(200)).to_u64(), Some(0));
+        assert_eq!(
+            nat_mul(&Nat::from_u64(6), &Nat::from_u64(7)).to_u64(),
+            Some(42)
+        );
+        assert_eq!(nat_to_int(&Nat::from_u64(5)).to_i64(), Some(5));
+        assert_eq!(nat_to_int(&p).to_i64(), None);
+    }
+
+    /// spec 016 FR53: `Nat.div` by zero is zero, `Nat.mod` by zero the dividend, and an operand at or past 2^64 takes the
+    /// big-number path.
+    #[test]
+    fn nat_div_and_mod_by_zero_and_past_2_64() {
+        assert_eq!(
+            nat_div(&Nat::from_u64(7), &Nat::from_u64(0)).to_u64(),
+            Some(0)
+        );
+        let two64 = nat_mul(&Nat::from_u64(1 << 32), &Nat::from_u64(1 << 32));
+        assert_eq!(nat_div(&two64, &Nat::from_u64(0)).to_u64(), Some(0));
+        assert_eq!(
+            nat_div(&two64, &Nat::from_u64(1 << 32)).to_u64(),
+            Some(1 << 32)
+        );
+        assert_eq!(nat_div(&Nat::from_u64(5), &two64).to_u64(), Some(0));
+        assert_eq!(nat_div(&two64, &two64).to_u64(), Some(1));
+        assert_eq!(
+            nat_div(&Nat::from_u64(17), &Nat::from_u64(5)).to_u64(),
+            Some(3)
+        );
+        assert_eq!(
+            nat_mod(&Nat::from_u64(7), &Nat::from_u64(0)).to_u64(),
+            Some(7)
+        );
+        assert_eq!(
+            nat_mod(&Nat::from_u64(17), &Nat::from_u64(5)).to_u64(),
+            Some(2)
+        );
+        assert_eq!(
+            nat_mod(&two64, &Nat::from_u64(0)).to_string(),
+            "18446744073709551616"
+        );
+        assert_eq!(nat_mod(&two64, &Nat::from_u64(3)).to_u64(), Some(1));
+        assert_eq!(nat_mod(&Nat::from_u64(5), &two64).to_u64(), Some(5));
+    }
+
+    /// spec 016 FR53: `String.utf8ByteSize` counts bytes, not characters.
+    #[test]
+    fn utf8_byte_size_counts_bytes() {
+        assert_eq!(
+            string_utf8_byte_size(&crate::LString::new("")).to_u64(),
+            Some(0)
+        );
+        assert_eq!(
+            string_utf8_byte_size(&crate::LString::new("aé∀")).to_u64(),
+            Some(6)
+        );
+    }
+}

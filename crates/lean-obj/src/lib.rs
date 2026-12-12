@@ -50,6 +50,7 @@ pub mod dynsym;
 pub mod except;
 pub mod ffi;
 pub mod graph;
+pub mod lean_h;
 pub mod lean_main;
 pub mod monad;
 pub mod num;
