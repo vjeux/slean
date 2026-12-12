@@ -334,7 +334,7 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
         if !msgs.is_empty() {
             msgs.push(m!("use `set_option diagnostics.threshold <num>` to control threshold for reporting counters"));
             let msg = trace_msg(C_DIAG.get(), false, m!("Diagnostics"), msgs);
-            lc::meta::diagnostics::log_info_at_report_diag(m, msg)?;
+            slean_core::rt::log::log_info(m, msg)?;
         }
         let empty = lc::meta::basic::INST_INHABITED_DIAGNOSTICS_DEFAULT
             .get()
