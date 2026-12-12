@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 53f188eeb053ab15
+//! ports.txt fingerprint: a5f2ddf1a31d7316
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10213,6 +10213,81 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_identifiersuggestion = "Lean.IdentifierSuggestion";
+    initializers runtime_initialize_Lean_IdentifierSuggestion, meta_initialize_Lean_IdentifierSuggestion, initialize_Lean_IdentifierSuggestion;
+    imports [
+        Lean_Elab_DeclModifiers: runtime_initialize_Lean_Elab_DeclModifiers, initialize_Lean_Elab_DeclModifiers;
+        Lean_Elab_ErrorUtils: runtime_initialize_Lean_Elab_ErrorUtils, initialize_Lean_Elab_ErrorUtils;
+        Init_Omega: runtime_initialize_Init_Omega, initialize_Init_Omega;
+    ];
+    phases runtime [runtime_initialize_Lean_Elab_DeclModifiers, runtime_initialize_Lean_Elab_ErrorUtils, runtime_initialize_Init_Omega] meta [];
+    forward [
+        l_Lean_Elab_Term_hintAutoImplicitFailure(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure def (@& Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Term_hintAutoImplicitFailure___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure (boxed)
+        l_Lean_Elab_Term_hintAutoImplicitFailure___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure._redArg def (@& Object, Object, @& Object, @& Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Elab_Term_hintAutoImplicitFailure___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Term.hintAutoImplicitFailure._redArg (boxed)
+        l_Lean_getStoredSuggestions(O, O, O, O) -> O; // Lean.getStoredSuggestions def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getStoredSuggestions___redArg(O, O, O) -> O; // Lean.getStoredSuggestions._redArg def (Object, Object, TObject) : TObject
+        l_Lean_getSuggestions(O, O, O, O) -> O; // Lean.getSuggestions def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getSuggestions___redArg(O, O, O) -> O; // Lean.getSuggestions._redArg def (Object, Object, TObject) : TObject
+        l_Lean_throwUnknownNameWithSuggestions(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions def (Erased, TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_throwUnknownNameWithSuggestions___boxed(O, O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions (boxed)
+        l_Lean_throwUnknownNameWithSuggestions___redArg(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions._redArg def (TObject, Object, TObject, TObject, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_throwUnknownNameWithSuggestions___redArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.throwUnknownNameWithSuggestions._redArg (boxed)
+    ];
+    aliases [];
+    globals [l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_IdentifierSuggestion_0__Lean_initFn_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2_ -> l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl] meta [];
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect" = crate::identifier_suggestion::mk_existing_to_incorrect {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_obj::Obj>;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_0" = crate::identifier_suggestion::existing_to_incorrect_add_entry {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_1" = crate::identifier_suggestion::export_entries_ex {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__1___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_2" = crate::identifier_suggestion::stats {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__2(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__2___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_3" = crate::identifier_suggestion::export_entries {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__3___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_4" = crate::identifier_suggestion::mk_initial {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__4(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__4___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_5" = crate::identifier_suggestion::add_imported {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__5(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkExistingToIncorrect___lam__5___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkIncorrectToExisting" = crate::identifier_suggestion::mk_incorrect_to_existing {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkIncorrectToExisting(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_obj::Obj>;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_mkIncorrectToExisting___boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.mkIncorrectToExisting._lam_0" = crate::identifier_suggestion::incorrect_to_existing_add_entry {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_mkIncorrectToExisting___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.initFn._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2" = crate::identifier_suggestion::init_fn {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_initFn_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2_(x0: void) -> eio lean_types::Prod<lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_obj::Obj>, lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::LArray<lean_types::init::prelude::Name>>, lean_obj::Obj>>;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_initFn_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_1._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2" = crate::identifier_suggestion::erase {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__1_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__1_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_2._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2" = crate::identifier_suggestion::add {
+        fn l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__2_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: u8, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_IdentifierSuggestion_0__Lean_initFn___lam__2_00___x40_Lean_IdentifierSuggestion_3030853032____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_language_basic = "Lean.Language.Basic";
     initializers runtime_initialize_Lean_Language_Basic, meta_initialize_Lean_Language_Basic, initialize_Lean_Language_Basic;
     imports [
@@ -10761,5 +10836,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab, lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_attributes, lean_elab_autobound, lean_elab_auxdef, lean_elab_binderpredicates, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_scope, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_commands, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_deprecatedarg, lean_elab_deprecatedsyntax, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_eval, lean_elab_exception, lean_elab_extra, lean_elab_frontend, lean_elab_geninjective, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_inheritdoc, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchaltview, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_open, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_partialfixpoint, lean_elab_predefinition_structural, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_print, lean_elab_quotation, lean_elab_quotation_precheck, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_recall, lean_elab_recommendedspelling, lean_elab_setoption, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_task, lean_elab_term, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic, lean_language_lean, lean_language_lean_types, lean_language_lean_util, lean_language_util];
+    entry_points [lean_elab, lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_attributes, lean_elab_autobound, lean_elab_auxdef, lean_elab_binderpredicates, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_scope, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_commands, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_deprecatedarg, lean_elab_deprecatedsyntax, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_eval, lean_elab_exception, lean_elab_extra, lean_elab_frontend, lean_elab_geninjective, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_inheritdoc, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchaltview, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_open, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_partialfixpoint, lean_elab_predefinition_structural, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_print, lean_elab_quotation, lean_elab_quotation_precheck, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_recall, lean_elab_recommendedspelling, lean_elab_setoption, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_task, lean_elab_term, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_identifiersuggestion, lean_language_basic, lean_language_lean, lean_language_lean_types, lean_language_lean_util, lean_language_util];
 }
