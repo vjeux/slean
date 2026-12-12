@@ -39,7 +39,7 @@ static OF_NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["OfNat"]));
 static OF_NAT_OF_NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["OfNat", "ofNat"]));
 static NAT: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Nat"]));
 
-/// `checkModifiers mâ mâ`: mutual definitions agree on `unsafe`, `noncomputable` and `partial`.
+/// `checkModifiers m₁ m₂`: mutual definitions agree on `unsafe`, `noncomputable` and `partial`.
 pub fn check_modifiers(m: &mut TermM<'_>, m1: &Modifiers, m2: &Modifiers) -> Result<()> {
     use crate::decl_modifiers::{modifiers_is_noncomputable, modifiers_is_partial};
     if m1.is_unsafe() != m2.is_unsafe() {
@@ -54,7 +54,7 @@ pub fn check_modifiers(m: &mut TermM<'_>, m1: &Modifiers, m2: &Modifiers) -> Res
     Ok(())
 }
 
-/// `checkKinds kâ kâ`: mutual definitions are all examples, all theorems, or neither.
+/// `checkKinds k₁ k₂`: mutual definitions are all examples, all theorems, or neither.
 pub fn check_kinds(m: &mut TermM<'_>, k1: DefKind, k2: DefKind) -> Result<()> {
     if def_kind_is_example(k1) != def_kind_is_example(k2) {
         return throw_error(m, "cannot mix examples and definitions");
@@ -1278,7 +1278,7 @@ fn elab_fun_value_in_vars(
 ) -> Result<Expr> {
     use lean_types::lean::meta::basic::ContextApi as MetaContextApi;
     let data = header.to_def_view_elab_header_data().clone();
-    // `withLCtx' ((â getLCtx).modifyLocalDecls fun decl => decl.setType decl.type.cleanupAnnotations)`
+    // `withLCtx' ((← getLCtx).modifyLocalDecls fun decl => decl.setType decl.type.cleanupAnnotations)`
     let (clean, _scope_clean) = crate::scoped::scoped_fn(1, |args| {
         let d = lean_types::lean::local_context::LocalDecl::from_obj(
             args.into_iter().next().expect("a declaration"),
@@ -1538,7 +1538,7 @@ pub fn get_body_term_q(
     LOption::some(body)
 }
 
-/// `promise.resultD dflt` (`promise.result?.map (sync := true) (Â·.getD dflt)`).
+/// `promise.resultD dflt` (`promise.result?.map (sync := true) (·.getD dflt)`).
 fn promise_result_d<T: Value>(
     promise: &lean_types::init::system::promise::Promise<T>,
     dflt: T,
@@ -1640,7 +1640,7 @@ pub fn elab_headers(
 ) -> Result<LArray<DefViewElabHeader>> {
     use lean_types::lean::elab::decl_modifiers::ExpandDeclIdResultApi;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
-    // `withAutoBoundImplicitForbiddenPred (fun n => expandedDeclIds.any (Â·.shortName == n))`
+    // `withAutoBoundImplicitForbiddenPred (fun n => expandedDeclIds.any (·.shortName == n))`
     let short_names: Vec<Name> = expanded_decl_ids
         .iter()
         .map(|e| e.short_name().clone())
@@ -2207,7 +2207,7 @@ pub fn expr_with_holes_get_holes(
             use lean_types::lean::metavar_context::MetavarDeclApi;
             indexed.push((decl.index().clone(), g));
         }
-        // `insertionSort (Â·.fst < Â·.fst)`: stable
+        // `insertionSort (·.fst < ·.fst)`: stable
         indexed.sort_by(|a, b| a.0.cmp(&b.0));
         Ok(LArray::from_vec(
             indexed.into_iter().map(|(_, g)| g).collect(),
@@ -2404,7 +2404,7 @@ pub fn command_elab_mutual_def(
         lean_calls::init::system::promise::resolve(dynamic, snap.new());
     }
     let sc = crate::command::get_scope(m)?;
-    // `hash (views.map (Â·.declId[0].getId))`: `Array`'s `Hashable` folds `mixHash` from 7
+    // `hash (views.map (·.declId[0].getId))`: `Array`'s `Hashable` folds `mixHash` from 7
     let h = views.iter().fold(7u64, |h, v| {
         let id = lean_calls::init::prelude::get_id(&arg(v.decl_id(), 0));
         mix_hash(h, lean_calls::lean::data::name::hash_ex(id))
@@ -2836,7 +2836,7 @@ fn elab_mutual_def_go_body(
             continue;
         }
         let ty = header_type(header);
-        // `(â isClass? header.type)` is evaluated before the option is read
+        // `(← isClass? header.type)` is evaluated before the option is read
         let is_class = lean_calls::lean::meta::basic::is_class_q(m.inner_mut(), ty.clone())?
             .get()
             .is_some();
@@ -3016,7 +3016,7 @@ fn finish_elab_in_funs(
     use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironmentApi};
     use slean_core::rt::CoreOps;
     let env = m.inner().inner().env();
-    // `sc.attrs.any (Â· matches `(attrInstance| expose))`
+    // `sc.attrs.any (· matches `(attrInstance| expose))`
     let in_expose_section = sc.attrs().iter().any(|a| {
         let a = lean_types::init::prelude::Syntax::from_obj(a.clone().into_obj());
         is_of_kind(&a, &name_of(&["Lean", "Parser", "Term", "attrInstance"]))
