@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8deb7fae39f899e3
+//! ports.txt fingerprint: 546971a5d96381fd
 
 lean_obj::export! {
     module lean = "Lean";
@@ -16681,6 +16681,13 @@ lean_obj::export! {
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_data_html_basic_pending;
+    port "Lean.instToExprHtml.toExpr" = crate::data::html::inst_to_expr_html_to_expr {
+        fn l_Lean_instToExprHtml_toExpr(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::expr::Expr;
     }
 }
 
