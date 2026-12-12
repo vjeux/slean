@@ -53,6 +53,7 @@ use hashbrown::HashTable;
 use rustc_hash::FxHashMap;
 use slean_term::decl::*;
 use slean_term::*;
+use smallvec::SmallVec;
 
 use crate::env::Env;
 use crate::names::Names;
@@ -409,8 +410,12 @@ pub(crate) struct Vk<'a> {
     /// Pushes that collapsed a run of nodes into a frame, by value and environment.
     collapsed: FxHashMap<(u32, u32), EnvId>,
     env_index: HashTable<(u32, u32)>,
-    subs: Vec<SubEntry>,
     sub_index: FxHashMap<SubEntry, u32>,
+    /// Each substitution's parameter names and values, so that instantiating a level reads
+    /// neither list back from the store.
+    sub_args: Vec<(SmallVec<[NameId; 4]>, SmallVec<[LevelId; 4]>)>,
+    /// Each constant's universe parameters as a list of `Param` levels.
+    lparams: FxHashMap<NameId, LevelsId>,
     // Free variables.
     lctx: Vec<LocalDecl>,
     in_scope: Vec<bool>,
@@ -540,8 +545,9 @@ impl<'a> Vk<'a> {
             frame_vals: Vec::with_capacity(INITIAL_VALUES),
             collapsed: FxHashMap::default(),
             env_index: HashTable::with_capacity(session_values() / 2),
-            subs: Vec::new(),
             sub_index: FxHashMap::default(),
+            sub_args: Vec::new(),
+            lparams: FxHashMap::default(),
             lctx: Vec::new(),
             in_scope: Vec::new(),
             scope: Vec::new(),
@@ -620,8 +626,9 @@ impl<'a> Vk<'a> {
         self.frame_vals.clear();
         self.collapsed.clear();
         self.env_index.clear();
-        self.subs.clear();
         self.sub_index.clear();
+        self.sub_args.clear();
+        self.lparams.clear();
         self.lctx.clear();
         self.in_scope.clear();
         self.scope.clear();
@@ -676,10 +683,7 @@ impl<'a> Vk<'a> {
             open: false,
             frame: false,
         });
-        self.subs.push(SubEntry {
-            params: LevelsId::EMPTY,
-            values: LevelsId::EMPTY,
-        });
+        self.sub_args.push((SmallVec::new(), SmallVec::new()));
         let n = self.names.clone();
         self.w.nat = self.mk_const(n.nat, LevelsId::EMPTY);
         self.w.nat_zero = self.mk_const(n.nat_zero, LevelsId::EMPTY);
@@ -1300,13 +1304,21 @@ impl<'a> Vk<'a> {
     // Universe levels
     // -------------------------------------------------------------------------------------
 
-    /// The substitution of `params` (names) by `values`.
-    fn mk_sub(&mut self, params: &[NameId], values: LevelsId) -> Sub {
+    /// The substitution of constant `c`'s universe parameters `params` by `values`.
+    fn mk_sub(&mut self, c: NameId, params: &[NameId], values: LevelsId) -> Sub {
         if params.is_empty() {
             return Sub::ID;
         }
-        let ps: Vec<LevelId> = params.iter().map(|&p| self.st.mk_param(p)).collect();
-        let ps = self.st.intern_levels(&ps);
+        let ps = match self.lparams.get(&c) {
+            Some(&ps) => ps,
+            None => {
+                let ps: SmallVec<[LevelId; 4]> =
+                    params.iter().map(|&p| self.st.mk_param(p)).collect();
+                let ps = self.st.intern_levels(&ps);
+                self.lparams.insert(c, ps);
+                ps
+            }
+        };
         if ps == values {
             return Sub::ID;
         }
@@ -1314,8 +1326,9 @@ impl<'a> Vk<'a> {
         if let Some(&s) = self.sub_index.get(&e) {
             return Sub(s);
         }
-        let s = self.subs.len() as u32;
-        self.subs.push(e);
+        let s = self.sub_args.len() as u32;
+        let vs = SmallVec::from_slice(self.st.levels(values));
+        self.sub_args.push((SmallVec::from_slice(params), vs));
         self.sub_index.insert(e, s);
         Sub(s)
     }
@@ -1324,20 +1337,15 @@ impl<'a> Vk<'a> {
         if sub == Sub::ID || !self.st.level(l).has_param() {
             return l;
         }
+        // A parameter (the common case): its value, without a memo.
+        if let LevelView::Param(p) = self.st.level_view(l) {
+            let (ps, vs) = &self.sub_args[sub.0 as usize];
+            return ps.iter().position(|&q| q == p).map_or(l, |i| vs[i]);
+        }
         if let Some(&r) = self.sub_level.get(&(sub.0, l)) {
             return r;
         }
-        let e = self.subs[sub.0 as usize];
-        let ps: Vec<NameId> = self
-            .st
-            .levels(e.params)
-            .iter()
-            .map(|&p| match self.st.level_view(p) {
-                LevelView::Param(n) => n,
-                _ => unreachable!("substitution parameters are parameters"),
-            })
-            .collect();
-        let vs: Vec<LevelId> = self.st.levels(e.values).to_vec();
+        let (ps, vs) = self.sub_args[sub.0 as usize].clone();
         let r = crate::level::LevelOps::instantiate_level(&mut self.st, l, &ps, &vs);
         self.sub_level.insert((sub.0, l), r);
         r
@@ -1350,8 +1358,8 @@ impl<'a> Vk<'a> {
         if let Some(&r) = self.sub_levels.get(&(sub.0, ls)) {
             return r;
         }
-        let old: Vec<LevelId> = self.st.levels(ls).to_vec();
-        let new: Vec<LevelId> = old.iter().map(|&l| self.subst_level(sub, l)).collect();
+        let old: SmallVec<[LevelId; 4]> = SmallVec::from_slice(self.st.levels(ls));
+        let new: SmallVec<[LevelId; 4]> = old.iter().map(|&l| self.subst_level(sub, l)).collect();
         let r = self.st.intern_levels(&new);
         self.sub_levels.insert((sub.0, ls), r);
         r

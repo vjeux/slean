@@ -489,7 +489,7 @@ impl Vk<'_> {
         let Some(d) = self.decl(c) else {
             return reject(format!("unknown constant '{}'", self.name_str(c)));
         };
-        let sub = self.mk_sub(&d.cval().level_params, ls);
+        let sub = self.mk_sub(c, &d.cval().level_params, ls);
         let t = self.eval(d.cval().ty, EnvId::EMPTY, sub)?;
         self.const_ty.insert((c, ls), t);
         Ok(t)
