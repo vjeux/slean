@@ -209,6 +209,7 @@ mod rpc_insts {
         pub static RPC_INTERACTIVE_GOALS: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableInteractiveGoals";
         pub static TYPE_NAME_INFO_WITH_CTX: lean_obj::Obj = "l_Lean_Widget_instTypeNameInfoWithCtx";
         pub static TYPE_NAME_LAZY_TRACE_CHILDREN: lean_obj::Obj = "l_Lean_Widget_instTypeNameLazyTraceChildren";
+        pub static RPC_MSG_TO_INTERACTIVE: lean_obj::Obj = "l_Lean_Widget_instRpcEncodableMsgToInteractive";
     }
 }
 
@@ -519,4 +520,61 @@ lean_obj::import! {
     pap fn handle_rpc_call() -> lean_obj::closure::Closure = "l_Lean_Server_handleRpcCall___boxed" / 3;
     pap fn server_rpc_method_add(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__0_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed" / 7;
     pap fn server_rpc_method_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn___lam__1_00___x40_Lean_Server_Rpc_RequestHandling_1988373275____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `WidgetRequests.lean`'s `builtin_initialize registerBuiltinRpcProcedure
+/// `Lean.Widget.InteractiveDiagnostics.msgToInteractive MsgToInteractive InteractiveMessage fun ⟨m,
+/// i⟩ => RequestM.pureTask do msgToInteractive m.val i (hasWidgets := true)`: its `initFn`, the
+/// handler the pap of its exported `_lam_1`.
+pub fn init_fn_rpc_msg_to_interactive() -> Result<Obj, IoError> {
+    register_rpc(
+        &[
+            "Lean",
+            "Widget",
+            "InteractiveDiagnostics",
+            "msgToInteractive",
+        ],
+        rpc_inst(&rpc_insts::RPC_MSG_TO_INTERACTIVE),
+        crate::widget::tagged_text::inst_rpc_encodable(rpc_inst(&rpc_insts::RPC_MSG_EMBED)),
+        msg_to_interactive_handler(),
+    )
+}
+
+/// `msgToInteractive`'s handler `fun ⟨m, i⟩ => RequestM.pureTask do msgToInteractive m.val i
+/// (hasWidgets := true)` (`initFn._lam_1`): the body the pap of `_lam_0`.
+pub fn msg_to_interactive_lam_1(x: Obj, rc: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::lean::server::file_worker::widget_requests::{
+        MsgToInteractive, MsgToInteractiveApi as _,
+    };
+    use lean_types::lean::server::rpc::basic::WithRpcRefApi as _;
+    let x = MsgToInteractive::from_obj(x);
+    let body = msg_to_interactive_body(
+        x.msg().val().clone().into_obj(),
+        Obj::boxed(1),
+        x.indent().clone().into_obj(),
+    );
+    let rc = lean_types::lean::server::requests::RequestContext::from_obj(rc.clone());
+    let r = crate::server::requests::request_m_pure_task(body.into_obj(), &rc);
+    lean_obj::closure::est_out(r.map_err(lean_obj::Value::into_obj))
+}
+
+/// `msgToInteractive m.val i (hasWidgets := true)`, its `IO` errors as `RequestError`s
+/// (`initFn._lam_0`).
+pub fn msg_to_interactive_lam_0(msg: Obj, has_widgets: u8, indent: Obj, _rc: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    let r = crate::widget::interactive_diagnostic::msg_to_interactive(
+        lean_types::lean::message::MessageData::from_obj(msg),
+        has_widgets != 0,
+        lean_obj::Nat::from_obj(indent),
+    );
+    lean_obj::closure::est_out(
+        r.map(lean_obj::Value::into_obj)
+            .map_err(|e| crate::server::requests::request_error_of_io_error(e).into_obj()),
+    )
+}
+
+lean_obj::import! {
+    pap fn msg_to_interactive_handler() -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed" / 3;
+    pap fn msg_to_interactive_body(msg: Obj, has_widgets: Obj, indent: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed" / 5;
 }
