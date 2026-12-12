@@ -19,6 +19,9 @@ Columns:
 | `lean_containers::name::quick_cmp`/`quick_cmp_aux` (the `Name.quickCmp` of every `NameMap`/`NameSet` lookup): decide more without building `NameView`s or comparing strings | measured (perf, ports on vs `SLEAN_RUST=none`, same binary): core/simp 783 samples (2.4%) + 242 in `quick_cmp_aux`, core/grind 265; `phash_map::find_entry_obj` 475 (simp) and 69 (grind) | none (the same order as `Name.quickCmp`) | runtime, after the port |
 | PGO build of slean | measured: 9–11% wall/CPU on v4.35.0 for Lean's C++ (vjeux/lean4 c5d4014); fast kernel: −1 to −3.5% instructions, cycles flat | none | build, after the port |
 | Subquadratic big-`Nat` division (Burnikel–Ziegler over the Karatsuba `mul_mag`) for long quotients | measured: lean4's tests/elab/lean_nat_gcd.lean runs 4.2× the reference's instructions, 58–71% in `slean_rt_core::nat::divrem_mag`; its Mersenne-product gcd spends about 0.27 s in one 25k-by-16.8k-limb schoolbook division, which GMP divides subquadratically | none | runtime, after the port |
+| Use `lean_free_small_object` more aggressively (`leanprover/lean4#17085`) | claimed: upstream post-v4.36 perf PR | none | runtime, any time |
+| 64-bit big-number limbs, avoiding `mpz` copies, and subquadratic big-number print/parse (`leanprover/lean4#17053`, `#16098`, `#17071`) | claimed: upstream post-v4.36 perf PRs | identical numeric values and decimal strings | runtime, any time |
+| Defunctionalized (data instead of closures) work-stealing concurrency/task scheduler (`scidonia/leanin`) | claimed (`scidonia/leanin`): up to 70× `Std.Http.Server` and 3× Node 22 on pipelined HTTP benchmarks | none (runtime task scheduler internals) | runtime, after the port |
 
 ## Overhead of ported code
 
@@ -64,6 +67,12 @@ Columns:
 | grind: `GoalM` state updates in slean-grind (`setENode`, the to-process queue, the congruence table, parents, split bookkeeping) clone `Goal.toGoalState` and the updated field inside `state().update`, so each update copies the goal state's fields and path-copies the persistent map instead of updating it in place | claimed: by construction (the clone keeps the old object alive across the `with_*`); not measured | none | kernel, grind optimization pass (take the field out with `make_mut().take`, as `with_*` sets it) |
 | grind AC: `getNext?` finds the queue's minimum (`Std.TreeSet.min?`) by folding the whole tree, because lean-containers' `tree_map::raw` has no `min` | claimed: O(n) per step instead of O(log n); not measured | none | kernel, with a `min_entry` in lean-containers |
 | Pretty printing costs 1.8x the reference's instructions: `ppExpr` on the types of 4,000 constants retires 34.9-36.8 G instructions with every port on against the reference's 19.8 G (Dec 11, gate-37 toolchain). The profile is flat: `lean_dec_ref_cold` 8.4%, `lean_del_core_other` 4.3%, `memmove` 3.0%, `lean_string_hash` 2.4%, Name-keyed hash-map lookups and `name_beq` 3%, and the formatter/parenthesizer combinators' native closures (`Closure::from_monadic_fn`/`monadic_with` for `FormatterFamily`/`ParenthesizerFamily`, slean-grammar's generated `gen_pp` closures) about 5%: each combinator call allocates and drops a closure where the compiled code calls the combinator directly | measured (Delaborator.Builtins alone is no part of it: with it compiled, the same run takes 43.2 G) | output identical (spec 001) | elab-decl (combinators) and runtime (generated formatters), after the port |
+| Memoize stuck type-class instance problems of assigned instance metavariables (`leanprover/lean4#16570`) | claimed: upstream post-v4.36 perf PR | answer order (FR7) | elaborator core, any time |
+| Free command `InfoTree`s early in the batch CLI driver (`leanprover/lean4#17088`) | claimed: upstream post-v4.36 perf PR; cuts peak memory in batch builds | none (batch driver only; LSP keeps InfoTrees) | frontend, any time |
+| Make `Meta.letToHave` linear on nested binders (`leanprover/lean4#16620`) and skip wasted matcher reduction when generating equation lemmas (`leanprover/lean4#17064`) | claimed: upstream post-v4.36 perf PRs | identical elaborated terms | elaborator core, any time |
+| `grind` post-v4.36 speedups: hash maps for order-solver distance tables (`#16983`), skip paths through numeral `0` (`#16985`), and skip `isDefEq` for distinct interpreted values in ground patterns (`#16989`) | claimed: upstream post-v4.36 perf PRs | identical outcomes | tactics / kernel-perf, any time |
+| Avoid copying `KeyedDeclsAttribute` tables on builtin registration (`leanprover/lean4#17072`) | claimed: upstream post-v4.36 perf PR | identical registration order (spec 002 FR5) | frontend, any time |
+| Prebuilt per-module `exact?`/`apply?` search index (`LazyDiscrTree`) stored alongside each module ([leanopt.pdf] §1.4 #5) | claimed ([leanopt.pdf]): first `exact?` on Mathlib drops 4.7 s (+2 GB) → 1.4 s (+0.2 GB) (−70% time, −90% RAM) | identical suggestion order (FR7) | olean/db / tactics, any time |
 
 ## Compiler (LCNF, IR)
 
@@ -93,8 +102,9 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | JIT on by default | waiting on its Mathlib run being identical (spec 015 DEC-1) | oracle, then IR |
 | AOT library must not slow the edit loop: a touched file costs 17.4 s with AOT vs 7.7 s without | measured on Mathlib | build, in progress |
 | Load the AOT library without eager relocation (lazy binding, a prelinked or mmap'd image): every process pays ~0.35 G instructions to load it | measured: mathlib/startup 13.32 G with AOT vs 12.97 G with SLEAN_AOT=0 at 15967573 (wall 4.77 s vs 5.89 s: AOT still wins overall) | build |
+| Additional ANF/IR native passes (`InlineCases`, `UnboxScalarTuple`, `PerceusReuse`, `WordPeephole` from `Th0rgal/lean-native` `LNIR0`), flattened IR data structures (`leanprover/lean4#15528`), and bytecode interpreter (`leanprover/lean4#15557`) | claimed: `Th0rgal/lean-native` and upstream post-v4.36 perf PRs | IR, any time |
 
-## Fast kernel (paused, spec 002 DEC-9)
+## Fast kernel
 
 | Opportunity | Evidence | Constraint |
 |---|---|---|
@@ -103,6 +113,7 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Export reader: intern names off the main thread | measured: the records stage (names, 1.75 s) is one of three ~2 s stages of the Mathlib export read; deferring declarations alone gave nothing | none |
 | Lazy arguments, designed in from the start | measured: never-compared arguments are 9–15% of evaluation misses; a bolt-on prototype rejected valid exports and was slower | none |
 | Keep facts about constants across sessions | measured: session resets redo work (+4% instructions after the memory-footprint change) | `-j` independence (spec 014 FR4) |
+| Post-v4.36 upstream kernel cache and parallelism wins: cache `isUnitLikeType` (`#17076`/`#16348`), cache every term and projection step in `whnf_core` (`#17068`/`#17036`), read cached `Level` data and binder infos directly (`#17084`), avoid exponential `_fix_eq` checks on mutual `partial_fixpoint` (`#17087`), and parallel per-declaration kernel checking inside `lean` (`#16343`) | claimed: upstream post-v4.36 perf PRs | identical kernel verdicts (spec 013 / spec 014) |
 | Current gap | Mathlib export 31.0 s; gruszka 28.7 s; nano-lean 42.9 s | |
 
 ## Imports, builds and the architecture
@@ -122,6 +133,12 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Memoize `slean_record::keyed::ext_fp` per extension while a build records (an extension's name never changes) | measured: hashing the extension name was 338 samples (1.06%) of core/simp in plain mode before slean-env computed it only behind `active()`; while recording, every keyed read still hashes it | none (the same fingerprints) |
 | Move the `lake`, `leanexport` and `leanchecker` binaries into bin-only packages, so their libraries' build scripts no longer read the binaries' link-argument files (`SLEAN_LAKE_LINK_ARGS`, …) | measured (Dec 11, spec 004 DEC-5): on a fresh tree the gate link's trap retries rewrite those files, and slean-lake, slean-leanexport and slean-leanchecker recompile, about 13 s per retry | none (build only) |
 | No-image `import Mathlib`'s interpreted `[init]` declarations (`runInitAttrForMod` → slean-ir's `run_init` per imported module): each declaration's native symbol mangled and `dlsym`ed (boxed, then unboxed), every callee name decoded and interned (`Decoder::name`, then `code::intern` hashing its components; persistent name objects could map to their `FnId` by address) | measured (Dec 11, `SLEAN_IMAGES=0`, instructions:u, after decoded names shared their strings; one interpreter per environment and thread since, spec 015 FR9): `Decoder::name` + `intern` 3.1%, `mangle_str` + `_dl_lookup_symbol_x` 1.3% of slean's 9.89 G; the reference interprets the same declarations in 0.87 G of its 7.25 G | none (IR) |
+| Lazy `addImportedFn` for simple environment extensions (`leanprover/lean4#17152`): compute imported extension state on first use instead of eagerly on every import | measured (`perf-db` Dec 11): `addImportedFn` is 1.31 s (41% of archived `import Mathlib` wall time); upstream PR `#17152` | identical extension state when accessed |
+| Do not import the LCNF specialization cache (`leanprover/lean4#17073`) | measured (`perf-db` Dec 11): LCNF `specCache` `addImportedFn` takes 0.118 s on every `import Mathlib`; upstream PR `#17073` | identical compiled output (FR3) |
+| Lazy `.olean` part loading: open only the public `.olean` on import and load `.olean.private`, `.olean.server`, and `.ir` on demand ([leanopt.pdf] §1.4 #4) | claimed ([leanopt.pdf]): −0.81 s and −0.93 GB RSS on warm `import Mathlib` even after layout/RC fixes | identical behavior when private/server/IR data is requested |
+| No-touch reference counts on mmap'd persistent `.olean` regions + shell-first `.olean` layout + macOS single-range upfront `mmap` reservation ([leanopt.pdf] §1.4 #1–#3) | measured (`perf-db` Dec 11, skipping no-op `lean_inc` on persistent region entries): `import Mathlib` RSS 7.05 → 4.67 GB, wall 3.66 → 3.13 s; claimed ([leanopt.pdf]): macOS single-range reservation saves ~6 s on warm `import Mathlib` | none for no-touch RC and address reservation; shell-first layout changes `.olean` byte order (opt-in vs FR3) |
+| Import/environment sharing & parallelism from post-v4.36 upstream: share merged constant trie nodes between private and public views (`#16940`), mark added decl types and final `importModules` env persistent (`#16783`/`#16709`), parse library module headers in parallel (`#16969`), and don't block elaboration on `leanir` jobs of plain imports (`#15576`) | claimed: upstream post-v4.36 perf PRs | identical environments and module order (FR7) |
+| CoW-forked zygote workers (`Command.State` preforked before starting the task pool — `Th0rgal/turbo-lean` + [leanopt.pdf] §1.6 #10 fork-safety analysis), public-vs-private early-cutoff digests, and distributed multi-node Lake builds (`Robertboy18/lev` Lakefleet) | claimed (`Th0rgal/turbo-lean`): sub-2 ms incremental theorem checks via CoW-forked zygote workers; [leanopt.pdf] shows `fork()` before task-pool startup is safe | none (additive daemon/build execution modes) |
 
 ## SAT solver (`bv_decide`)
 
@@ -148,3 +165,4 @@ Ported code mirrors Lean's code and data so compiled Lean can keep calling it (s
 | A lazy `trace!` macro instead of `if is_tracing_enabled { trace(\|_\| m!(a.clone(), …)) }` | the pattern repeats the enabled check and clones its arguments in every traced function | trace output must stay identical | elaborator core, any time |
 
 [mizchi/lean4#1]: https://github.com/mizchi/lean4/pull/1
+[leanopt.pdf]: https://danromik.com/resources/papers/leanopt.pdf
