@@ -29,7 +29,8 @@ fn name_beq(a: &Name, b: &Name) -> bool {
         }
         let (x, y) = (ca.field(1), cb.field(1));
         let same = if ca.tag() == 1 {
-            LString::cast_ref(x).as_bytes() == LString::cast_ref(y).as_bytes()
+            // the same string object first, as compiled code's `lean_string_eq`
+            x.ptr_eq(y) || LString::cast_ref(x).as_bytes() == LString::cast_ref(y).as_bytes()
         } else {
             match (x.unbox(), y.unbox()) {
                 (Some(i), Some(j)) => i == j,
