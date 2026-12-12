@@ -21,7 +21,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
-const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N]
+const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
 
 Checks many independent Lean files in one warm process per header: each header (its imports) is
 imported once, and the files' commands are elaborated on it in parallel. Input: one JSON object
@@ -30,8 +30,10 @@ JSON line per input, in input order:
   {\"id\", \"ok\", \"errors\", \"sorry\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
 where ok means no error and no declaration using `sorry`. A summary goes to stderr.
 
-  --jobs N   files elaborated at once (default: the machine's parallelism)
-  --out F    write the results to F instead of stdout";
+  --jobs N        files elaborated at once (default: the machine's parallelism)
+  --timeout-ms T  fail a file still running after T ms (its worker is stopped; the others
+                  run again), on top of the `maxHeartbeats` limit
+  --out F         write the results to F instead of stdout";
 
 /// One input file.
 struct Snippet {
@@ -61,6 +63,7 @@ pub fn main(args: &[String]) -> i32 {
 
 fn run(args: &[String]) -> Result<i32, String> {
     let (mut input, mut out, mut jobs, mut worker) = (None, None, None, false);
+    let mut timeout = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -76,6 +79,11 @@ fn run(args: &[String]) -> Result<i32, String> {
                         .map_err(|_| format!("--jobs: {n}"))?
                         .max(1),
                 );
+            }
+            "--timeout-ms" => {
+                let n = it.next().ok_or("--timeout-ms needs a number")?;
+                let ms = n.parse::<u64>().map_err(|_| format!("--timeout-ms: {n}"))?;
+                timeout = Some(std::time::Duration::from_millis(ms.max(1)));
             }
             // Internal: run one header group in this process (the parent splits the groups).
             "--worker" => worker = true,
@@ -112,7 +120,7 @@ fn run(args: &[String]) -> Result<i32, String> {
                 .iter()
                 .map(|&i| snippets[i].take().expect("once"))
                 .collect();
-            for (i, r) in idx.iter().zip(run_worker_process(&group, jobs)?) {
+            for (i, r) in idx.iter().zip(run_worker_process(&group, jobs, timeout)?) {
                 results[*i] = Some(r);
             }
         }
@@ -182,22 +190,36 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
 /// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
 /// reports each file as it starts and finishes; when it dies, the files it had not started run
 /// in a new worker, and each file it was running runs alone, failing with "the checker
-/// crashed" if its worker dies again (spec 033 FR6).
-fn run_worker_process(group: &[Snippet], jobs: usize) -> Result<Vec<Json>, String> {
+/// crashed" if its worker dies again (spec 033 FR6). With a wall-clock limit, a file running
+/// past it stops its worker and fails as a timeout; the worker's other files run again (FR7).
+fn run_worker_process(
+    group: &[Snippet],
+    jobs: usize,
+    timeout: Option<std::time::Duration>,
+) -> Result<Vec<Json>, String> {
     let n = group.len();
     let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
     let mut pending: Vec<usize> = (0..n).collect();
     while !pending.is_empty() {
         let files: Vec<&Snippet> = pending.iter().map(|&i| &group[i]).collect();
-        let run = run_worker_once(&files, jobs)?;
+        let run = run_worker_once(&files, jobs, timeout)?;
         for (k, r) in &run.done {
             results[pending[*k]] = Some(r.clone());
         }
+        for &k in &run.timed_out {
+            let i = pending[k];
+            results[i] = Some(timeout_failure(&group[i].id, timeout));
+        }
         let left: Vec<usize> = (0..pending.len())
-            .filter(|k| !run.done.iter().any(|(d, _)| d == k))
+            .filter(|k| !run.done.iter().any(|(d, _)| d == k) && !run.timed_out.contains(k))
             .collect();
         if left.is_empty() {
             break;
+        }
+        if run.killed {
+            // The worker was stopped for a timeout: its other files are not suspects.
+            pending = left.into_iter().map(|k| pending[k]).collect();
+            continue;
         }
         let suspects: Vec<usize> = left
             .iter()
@@ -214,9 +236,10 @@ fn run_worker_process(group: &[Snippet], jobs: usize) -> Result<Vec<Json>, Strin
         }
         for &k in &suspects {
             let i = pending[k];
-            let alone = run_worker_once(&[&group[i]], 1)?;
+            let alone = run_worker_once(&[&group[i]], 1, timeout)?;
             results[i] = Some(match alone.done.first() {
                 Some((_, r)) => r.clone(),
+                None if alone.killed => timeout_failure(&group[i].id, timeout),
                 None => failure(&group[i].id, &alone.crash_message(), 0.0),
             });
         }
@@ -232,10 +255,23 @@ fn run_worker_process(group: &[Snippet], jobs: usize) -> Result<Vec<Json>, Strin
         .collect())
 }
 
+fn timeout_failure(id: &Json, timeout: Option<std::time::Duration>) -> Json {
+    let ms = timeout.map_or(0, |t| t.as_millis());
+    failure(
+        id,
+        &format!("timeout: still running after {ms} ms"),
+        ms as f64,
+    )
+}
+
 /// What one worker process reported before it exited.
 struct WorkerRun {
     done: Vec<(usize, Json)>,
     started: Vec<usize>,
+    /// Files still running past the wall-clock limit when the worker was stopped.
+    timed_out: Vec<usize>,
+    /// Whether the worker was stopped (for a timeout) rather than dying on its own.
+    killed: bool,
     status: std::process::ExitStatus,
     stderr: String,
 }
@@ -256,7 +292,14 @@ impl WorkerRun {
     }
 }
 
-fn run_worker_once(files: &[&Snippet], jobs: usize) -> Result<WorkerRun, String> {
+/// One worker process on `files`: its reports read as they come, and the worker stopped when a
+/// file runs past `timeout`.
+fn run_worker_once(
+    files: &[&Snippet],
+    jobs: usize,
+    timeout: Option<std::time::Duration>,
+) -> Result<WorkerRun, String> {
+    use std::io::Read;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut child = std::process::Command::new(exe)
         .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
@@ -272,24 +315,71 @@ fn run_worker_once(files: &[&Snippet], jobs: usize) -> Result<WorkerRun, String>
     }
     let mut stdin = child.stdin.take().ok_or("worker stdin")?;
     let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
-    let out = child.wait_with_output().map_err(|e| e.to_string())?;
-    let _ = writer.join();
-    let (mut done, mut started) = (vec![], vec![]);
-    for l in String::from_utf8_lossy(&out.stdout).lines() {
-        let Ok(v) = serde_json::from_str::<Json>(l) else {
-            continue;
-        };
-        if let Some(i) = v.get("start").and_then(Json::as_u64) {
-            started.push(i as usize);
-        } else if let (Some(i), Some(r)) = (v.get("done").and_then(Json::as_u64), v.get("result")) {
-            done.push((i as usize, r.clone()));
+    let mut stderr_pipe = child.stderr.take().ok_or("worker stderr")?;
+    let stderr_reader = std::thread::spawn(move || {
+        let mut s = String::new();
+        let _ = stderr_pipe.read_to_string(&mut s);
+        s
+    });
+    let stdout = child.stdout.take().ok_or("worker stdout")?;
+    let (tx, rx) = std::sync::mpsc::channel::<String>();
+    let stdout_reader = std::thread::spawn(move || {
+        for line in std::io::BufReader::new(stdout).lines() {
+            let Ok(line) = line else { break };
+            if tx.send(line).is_err() {
+                break;
+            }
+        }
+    });
+    let (mut done, mut started, mut timed_out, mut killed) = (vec![], vec![], vec![], false);
+    let mut running: Vec<(usize, Instant)> = vec![];
+    loop {
+        match rx.recv_timeout(std::time::Duration::from_millis(20)) {
+            Ok(l) => {
+                let Ok(v) = serde_json::from_str::<Json>(&l) else {
+                    continue;
+                };
+                if let Some(i) = v.get("start").and_then(Json::as_u64) {
+                    started.push(i as usize);
+                    running.push((i as usize, Instant::now()));
+                } else if let (Some(i), Some(r)) =
+                    (v.get("done").and_then(Json::as_u64), v.get("result"))
+                {
+                    running.retain(|(k, _)| *k != i as usize);
+                    done.push((i as usize, r.clone()));
+                }
+            }
+            Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {}
+            Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => break,
+        }
+        if let Some(t) = timeout
+            && !killed
+        {
+            let late: Vec<usize> = running
+                .iter()
+                .filter(|(_, s)| s.elapsed() >= t)
+                .map(|(k, _)| *k)
+                .collect();
+            if !late.is_empty() {
+                let _ = child.kill();
+                killed = true;
+                timed_out = late;
+            }
         }
     }
+    let status = child.wait().map_err(|e| e.to_string())?;
+    let _ = writer.join();
+    let _ = stdout_reader.join();
+    let stderr = stderr_reader.join().unwrap_or_default();
+    // A file that finished as the worker was stopped is done, not late.
+    timed_out.retain(|k| !done.iter().any(|(d, _)| d == k));
     Ok(WorkerRun {
         done,
         started,
-        status: out.status,
-        stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+        timed_out,
+        killed,
+        status,
+        stderr,
     })
 }
 

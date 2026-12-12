@@ -16,6 +16,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 - **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail every file of its group with the import's error.
 - **FR5 — Agreement.** For every file of the end-to-end batch and of the Mathlib benchmark, the verdict (an error, a `sorry`, `ok`) MUST equal the reference Lean's on the file.
 - **FR6 — Crash isolation.** A file that brings its checking process down (a stack overflow, an abort) MUST NOT take any other file with it. Workers report each file as it starts and as it finishes; when one dies, the files it had not started MUST run in a new worker, and each file it was running MUST run alone, failing with "the checker crashed on this file" (and the worker's exit status) if its worker dies again. Workers write no core files.
+- **FR7 — Wall-clock limit.** With `--timeout-ms T`, a file still running T ms after it started MUST fail with a `timeout` error: its worker is stopped, and the worker's other unfinished files run again as in FR6 (a stopped worker's files are not crash suspects). Without it, files are limited by heartbeats (the `maxHeartbeats` option), as in `lean`.
 
 ## Verification plan
 
@@ -27,6 +28,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 | FR4 | `xtask verify-batch` | integration |
 | FR5 | `xtask verify-batch` | integration, corpus |
 | FR6 | `xtask verify-batch` | integration |
+| FR7 | `xtask verify-batch` | integration |
 
 ## Decision log
 
@@ -40,5 +42,4 @@ A file's commands run on tasks of one process sharing the imported environment, 
 
 ## Open questions
 
-- **OQ1 — Wall-clock limits.** A file is limited by heartbeats (the `maxHeartbeats` option, as in `lean`), not by time; `Lean.Elab.process` takes no cancellation token.
 - **OQ2 — Message order.** Messages come from the snapshots in the order Lean's language processor collects them, which can differ from `lean`'s printed order (the verdict does not depend on it).

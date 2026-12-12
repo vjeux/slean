@@ -73,7 +73,7 @@ fn run_batch(
     slean: &Path,
     dir: &Path,
     files: &[(String, String)],
-    jobs: Option<usize>,
+    extra: &[&str],
     lean_path: Option<&str>,
 ) -> Result<(Vec<Value>, slean_oracle::process::Outcome, String), String> {
     let input = dir.join("batch.jsonl");
@@ -92,8 +92,8 @@ fn run_batch(
         .timeout(std::time::Duration::from_secs(3600))
         .env_remove("LEAN_SYSROOT")
         .env_remove("LEAN_WORKER_PATH");
-    if let Some(j) = jobs {
-        spec = spec.arg("--jobs").arg(j.to_string());
+    for x in extra {
+        spec = spec.arg(x);
     }
     if let Some(p) = lean_path {
         spec = spec.env("LEAN_PATH", p);
@@ -218,7 +218,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         .into_iter()
         .map(|(i, c)| (i.to_string(), c.to_string()))
         .collect();
-    let (results, _, stderr) = run_batch(&slean, &dir, &files, None, None)?;
+    let (results, _, stderr) = run_batch(&slean, &dir, &files, &[], None)?;
     let mut failed = vec![];
     let mut passed = 0;
     let mut check = |what: String, ok: bool, detail: String| {
@@ -267,6 +267,33 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             format!("batch {got:?} {r}, reference {want:?}: {out}"),
         );
     }
+    // FR7: a wall-clock limit stops a file that runs past it, not the others.
+    let tdir = dir.join("timeout");
+    std::fs::create_dir_all(&tdir).map_err(|e| e.to_string())?;
+    let slow = vec![
+        (
+            "slow".to_string(),
+            "#eval (List.range 300000000).foldl (· + ·) 0\n".to_string(),
+        ),
+        (
+            "quick".to_string(),
+            "theorem t : 5 = 5 := rfl\n".to_string(),
+        ),
+    ];
+    let t0 = Instant::now();
+    let (tres, _, _) = run_batch(&slean, &tdir, &slow, &["--timeout-ms", "2000"], None)?;
+    let took = t0.elapsed();
+    check(
+        "--timeout-ms fails the slow file alone, in time".into(),
+        tres.len() == 2
+            && tres[0]["ok"] == false
+            && tres[0]["messages"][0]["text"]
+                .as_str()
+                .is_some_and(|t| t.starts_with("timeout"))
+            && tres[1]["ok"] == true
+            && took < std::time::Duration::from_secs(30),
+        format!("{tres:?} in {took:?}"),
+    );
     println!(
         "verify-batch test: {passed} passed, {} failed",
         failed.len()
@@ -380,12 +407,12 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     // Warm-up: slean writes an import image on the second miss of a header; two runs of each
     // kind, and the page cache for the reference.
     for _ in 0..2 {
-        let _ = run_batch(&slean, &dir, &files[..1], None, Some(&lean_path))?;
+        let _ = run_batch(&slean, &dir, &files[..1], &[], Some(&lean_path))?;
         let _ = run_cold(&slean, &paths[..1], Some(&lean_path), 1, "warm")?;
     }
     let _ = run_cold(&reference, &paths[..1], Some(&lean_path), 1, "warmref")?;
 
-    let (results, batch, _) = run_batch(&slean, &dir, &files, None, Some(&lean_path))?;
+    let (results, batch, _) = run_batch(&slean, &dir, &files, &[], Some(&lean_path))?;
     if a.has("batch-only") {
         // A soak: the batch alone, its throughput and peak RSS (no cold runs, no agreement).
         let ok = results.iter().filter(|r| r["ok"] == true).count();
