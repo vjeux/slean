@@ -353,6 +353,17 @@ pub mod entries {
         Ok(m.with_state(|s| s.subst().clone()))
     }
 
+    /// `instMonadFVarSubstStateMPure`'s `modifySubst f` (its `_lam_0`, LCNF/CSE.lean):
+    /// `modify fun s => { s with subst := f s.subst }`.
+    pub fn modify_subst_lam(m: &mut CseM<'_>, f: Obj) -> Res<Obj> {
+        let f = lean_obj::closure::Closure::from_obj(f);
+        m.state().update(|s| {
+            let subst = f.apply1(s.subst().clone());
+            s.with_subst(subst)
+        });
+        Ok(Obj::boxed(0))
+    }
+
     /// `CSE.addEntry value fvarId`.
     pub fn add_entry(m: &mut CseM<'_>, value: Expr, fvar_id: FVarId) -> Res<()> {
         with_cse(m, false, |cse, _| {

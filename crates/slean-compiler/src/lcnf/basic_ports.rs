@@ -1653,6 +1653,16 @@ pub mod entries {
     // Batch 6: Purity.ofNat, LetValue.isPersistent, attachCodeDecls.go, Alt.getParams,
     // Cases.extractAlt!, Decl.isCasesOnParam?.go, markRecDecls' go/visit and Code's equality.
 
+    /// `instToStringPurity`'s `toString` (`instToStringPurity._lam_0`, LCNF/Basic.lean): `pure` or
+    /// `impure` (constructor 0 or 1).
+    pub fn inst_to_string_purity_lam_0(p: u8) -> lean_obj::Obj {
+        lean_obj::Value::into_obj(lean_obj::LString::new(if p == 0 {
+            "pure"
+        } else {
+            "impure"
+        }))
+    }
+
     /// `Purity.ofNat n`: `pure` at 0, `impure` (the last constructor) for any other index.
     pub fn purity_of_nat(n: &Nat) -> Purity {
         if n.to_u64() == Some(0) {

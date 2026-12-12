@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f68eb2346b410830
+//! ports.txt fingerprint: e7eaabbbe734299f
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -706,6 +706,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Purity_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::compiler::lcnf::basic::Purity;
         boxed l_Lean_Compiler_LCNF_Purity_ofNat___boxed;
     }
+    port "Lean.Compiler.LCNF.instToStringPurity._lam_0" = crate::lcnf::basic_ports::entries::inst_to_string_purity_lam_0 {
+        fn l_Lean_Compiler_LCNF_instToStringPurity___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed;
+    }
     port "Lean.Compiler.LCNF.LetValue.isPersistent" = crate::lcnf::basic_ports::entries::let_value_is_persistent {
         fn l_Lean_Compiler_LCNF_LetValue_isPersistent(x0: &lean_types::lean::compiler::lcnf::basic::LetValue) -> bool;
         boxed l_Lean_Compiler_LCNF_LetValue_isPersistent___boxed;
@@ -983,6 +987,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_CSE_getSubst(x0: slot restored, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CseM<'_>;
         boxed l_Lean_Compiler_LCNF_CSE_getSubst___boxed;
         red_arg l_Lean_Compiler_LCNF_CSE_getSubst___redArg(x0 borrowed, void) boxed l_Lean_Compiler_LCNF_CSE_getSubst___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure._lam_0" = crate::lcnf::cse::entries::modify_subst_lam {
+        fn l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0(x0: lean_obj::Obj, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CseM<'_>;
+        boxed l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed;
     }
     port "Lean.Compiler.LCNF.CSE.addEntry" = crate::lcnf::cse::entries::add_entry {
         fn l_Lean_Compiler_LCNF_CSE_addEntry(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::FVarId, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CseM<'_>;
