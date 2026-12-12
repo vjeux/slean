@@ -19,3 +19,12 @@ run_meta do
   let d : DefinitionVal := { name := `strProj, levelParams := [], type := ty, value := val, hints := .opaque, safety := .safe }
   addAndCompile (.defnDecl d)
 #eval strProj "abc"
+
+-- in a `noncomputable section`, the dependency error makes the definition noncomputable silently
+noncomputable def ncA : Nat := Classical.choice ⟨0⟩
+noncomputable section
+def usesA : Nat := ncA + 1
+def usesA2 (n : Nat) : Nat := n + ncA
+end
+#print axioms usesA
+example : usesA = ncA + 1 := rfl
