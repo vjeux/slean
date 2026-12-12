@@ -17,6 +17,7 @@ pub mod lint;
 pub mod meta;
 pub mod meta_startup;
 pub mod names;
+pub mod option_startup;
 pub mod quote;
 pub mod runtime;
 pub mod selftest;

@@ -16,3 +16,16 @@ open Lean
     match decls.find? n with
     | some d => IO.println s!"{n}: {d.declName}"
     | none => IO.println s!"{n}: not registered"
+
+/-! The options of the tactics share's modules, with their defaults and descriptions (spec 002
+FR24: names and descriptions as the compiled closed terms spell them). -/
+#eval show IO Unit from do
+  let decls ← getOptionDecls
+  for n in [`experimental.module, `linter.ambiguousOpen,
+      `deriving.beq.linear_construction_threshold, `deriving.decEq.linear_construction_threshold,
+      `deriving.ord.linear_construction_threshold, `linter.unusedRCasesPattern, `tactic.hygienic,
+      `linter.unnecessaryRwa, `linter.unnecessarySimpa, `cbv.warning, `cbv.maxSteps] do
+    match decls.find? n with
+    | some d => IO.println s!"{n}: {d.declName} | {repr d.defValue} | {repr d.descr}"
+    | none => IO.println s!"{n}: not registered"
+

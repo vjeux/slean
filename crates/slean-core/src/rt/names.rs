@@ -23,6 +23,21 @@ macro_rules! static_name {
     )*};
 }
 
+/// A private declaration's name: `_private.<module>.0.<name>` (a `register_builtin_option` in a
+/// `module` file without `public`, for instance).
+pub fn private_name(module: &[&str], name: &[&str]) -> Name {
+    use lean_obj::Nat;
+    let mut n = Name::str(Name::anonymous(), LString::new("_private"));
+    for p in module {
+        n = Name::str(n, LString::new(p));
+    }
+    n = Name::num(n, Nat::from_u64(0));
+    for p in name {
+        n = Name::str(n, LString::new(p));
+    }
+    n
+}
+
 /// The name of a hygienic `initFn` (a `builtin_initialize` block's, or an option's):
 /// `_private.<module>.0.<name>._@.<module>.<ctx>._hygCtx._hyg.<hyg>`, multi-threaded, as the
 /// `decl_name%` a registration keeps in a global table every thread reads. `ctx` and `hyg` come
