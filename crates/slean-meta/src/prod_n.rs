@@ -525,6 +525,42 @@ pub fn reduce_projs(m: &mut MetaM<'_>, e: &Expr) -> R<Expr> {
 /// The compiled entries.
 pub mod exports {
 
+    /// `PProdN.unpack.go e remaining acc` (PProdN.lean:110): while `remaining` is not 0 and `e` is
+    /// `PProd a b`, `a` pushed and `b` continued; a last non-`PProd` `e` is pushed too.
+    pub fn unpack_go(
+        _m: &mut crate::basic::MetaM<'_>,
+        e: Expr,
+        remaining: lean_obj::Nat,
+        acc: lean_obj::LArray<Expr>,
+    ) -> crate::imports::MetaResult<lean_obj::LArray<Expr>> {
+        let (mut e, mut remaining, mut acc) = (e, remaining, acc);
+        loop {
+            if remaining == lean_obj::Nat::small(0) {
+                return Ok(acc);
+            }
+            let next = match e.view() {
+                ExprView::App { r#fn, arg: b } => match r#fn.view() {
+                    ExprView::App { r#fn: h, arg: a } => match h.view() {
+                        ExprView::Const { decl_name, .. } if decl_name == N_PPROD.get() => {
+                            Some((a.clone(), b.clone()))
+                        }
+                        _ => None,
+                    },
+                    _ => None,
+                },
+                _ => None,
+            };
+            match next {
+                Some((a, b)) => {
+                    acc = acc.push(a);
+                    e = b;
+                    remaining = remaining.sub(&lean_obj::Nat::small(1));
+                }
+                None => return Ok(acc.push(e)),
+            }
+        }
+    }
+
     /// `PProdN.genMk mk xs` (`[Inhabited α]` unused but by the assertion's default).
     pub fn gen_mk(
         m: &mut MetaM<'_>,
