@@ -4636,7 +4636,20 @@ pub fn elab_term_aux(
                 )?;
                 if m.ctx().check_deprecated() {
                     let ms = m.ctx().macro_stack().clone();
-                    lean_calls::lean::elab::term::term_elab_m::check_deprecated_syntax_at_elab_term_aux(m, stx.clone(), ms)?;
+                    let env = m.inner().inner().with_state(|s| s.env().clone());
+                    crate::deprecated_syntax::check_deprecated_syntax_with(
+                        env,
+                        &stx,
+                        &ms,
+                        |r, msg| {
+                            slean_core::rt::log::log_lint_if(
+                                m,
+                                lean_calls::lean::elab::deprecated_syntax::SYNTAX.get(),
+                                r,
+                                msg,
+                            )
+                        },
+                    )?;
                 }
                 let env = m.inner().inner().with_state(|s| s.env().clone());
                 let act = Closure::from_fn_with(
