@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 37d13141917ef139
+//! ports.txt fingerprint: ce30d5752cd7201a
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -721,6 +721,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Purity_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::compiler::lcnf::basic::Purity;
         boxed l_Lean_Compiler_LCNF_Purity_ofNat___boxed;
     }
+    port "Lean.Compiler.LCNF.instToStringPurity._lam_0" = crate::lcnf::basic_ports::entries::inst_to_string_purity_lam_0 {
+        fn l_Lean_Compiler_LCNF_instToStringPurity___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instToStringPurity___lam__0___boxed;
+    }
     port "Lean.Compiler.LCNF.LetValue.isPersistent" = crate::lcnf::basic_ports::entries::let_value_is_persistent {
         fn l_Lean_Compiler_LCNF_LetValue_isPersistent(x0: &lean_types::lean::compiler::lcnf::basic::LetValue) -> bool;
         boxed l_Lean_Compiler_LCNF_LetValue_isPersistent___boxed;
@@ -998,6 +1002,10 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_CSE_getSubst(x0: slot restored, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CseM<'_>;
         boxed l_Lean_Compiler_LCNF_CSE_getSubst___boxed;
         red_arg l_Lean_Compiler_LCNF_CSE_getSubst___redArg(x0 borrowed, void) boxed l_Lean_Compiler_LCNF_CSE_getSubst___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.CSE.instMonadFVarSubstStateMPure._lam_0" = crate::lcnf::cse::entries::modify_subst_lam {
+        fn l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0(x0: lean_obj::Obj, x1: slot restored, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CseM<'_>;
+        boxed l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure___lam__0___boxed;
     }
     port "Lean.Compiler.LCNF.CSE.addEntry" = crate::lcnf::cse::entries::add_entry {
         fn l_Lean_Compiler_LCNF_CSE_addEntry(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::FVarId, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::CseM<'_>;
@@ -4635,6 +4643,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_simp_config = "Lean.Compiler.LCNF.Simp.Config";
+    initializers runtime_initialize_Lean_Compiler_LCNF_Simp_Config, meta_initialize_Lean_Compiler_LCNF_Simp_Config, initialize_Lean_Compiler_LCNF_Simp_Config;
+    imports [
+        Init_Core: runtime_initialize_Init_Core, initialize_Init_Core;
+    ];
+    phases runtime [runtime_initialize_Init_Core] meta [];
+    forward [
+    ];
+    aliases [l_Lean_Compiler_LCNF_Simp_instInhabitedConfig, l_Lean_Compiler_LCNF_Simp_instInhabitedConfig_default];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_simp_constantfold = "Lean.Compiler.LCNF.Simp.ConstantFold";
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, meta_initialize_Lean_Compiler_LCNF_Simp_ConstantFold, initialize_Lean_Compiler_LCNF_Simp_ConstantFold;
     imports [
@@ -4649,7 +4672,7 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt];
     scalar_globals [];
-    init_steps runtime [constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders "Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_natPowThreshold "Lean.Compiler.LCNF.Simp.ConstantFold.natPowThreshold", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders "Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders", init l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2_ -> l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt] meta [constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__3 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__3 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3"];
+    init_steps runtime [constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt8 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt8", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt16 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt16", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt32 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt32", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_instLiteralUInt64 "Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralUInt64", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_higherOrderLiteralFolders "Lean.Compiler.LCNF.Simp.ConstantFold.higherOrderLiteralFolders", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_natPowThreshold "Lean.Compiler.LCNF.Simp.ConstantFold.natPowThreshold", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__97___boxed__const__1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_97._boxed_const_1" box u32 0, constant l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__153___boxed__const__1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_153._boxed_const_1" box u32 1, constant l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__157___boxed__const__1 "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders._closed_157._boxed_const_1" box u32 4294967295, constant l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders "Lean.Compiler.LCNF.Simp.ConstantFold.arithmeticFolders", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders "Lean.Compiler.LCNF.Simp.ConstantFold.builtinFolders", init l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2_ -> l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt] meta [constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftNeutral___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftNeutral._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightNeutral___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightNeutral._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftAnnihilator___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftAnnihilator._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_rightAnnihilator___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.rightAnnihilator._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_sameArg___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.sameArg._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_idempotent___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.idempotent._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightNeutral___auto__3 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightNeutral._auto_3", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__1 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_1", constant l_Lean_Compiler_LCNF_Simp_ConstantFold_Folder_leftRightAnnihilator___auto__3 "Lean.Compiler.LCNF.Simp.ConstantFold.Folder.leftRightAnnihilator._auto_3"];
     port "Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants" = crate::lcnf::constant_fold::entries::fold_constants {
         fn l_Lean_Compiler_LCNF_Simp_ConstantFold_foldConstants(x0: lean_types::lean::compiler::lcnf::basic::LetDecl, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::CodeDecl>> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_ConstantFold_foldConstants___boxed;
@@ -5079,6 +5102,9 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__6_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_Compiler_LCNF_Simp_ConstantFold_0__Lean_Compiler_LCNF_Simp_ConstantFold_initFn___lam__6_00___x40_Lean_Compiler_LCNF_Simp_ConstantFold_2477797731____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__97___boxed__const__1 = crate::gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1;
+    global l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__153___boxed__const__1 = crate::gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1;
+    global l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__157___boxed__const__1 = crate::gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -6683,12 +6709,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_compiler_lcnf_simp_constantfold_pending;
-    global l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__97___boxed__const__1 = crate::gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_97_boxed_const_1;
-    global l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__153___boxed__const__1 = crate::gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_153_boxed_const_1;
-    global l_Lean_Compiler_LCNF_Simp_ConstantFold_arithmeticFolders___closed__157___boxed__const__1 = crate::gen_constants::c_l_lean_compiler_lcnf_simp_constantfold_arithmeticfolders_closed_157_boxed_const_1;
-}
-
-lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monadscope, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_scopem, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_fundeclinfo, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
+    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monadscope, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_scopem, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_config, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_fundeclinfo, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
 }

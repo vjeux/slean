@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 082b753e50f9a6f3
+//! ports.txt fingerprint: f561ab915a82a753
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6567,8 +6567,9 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_TryThis_SuggestionText_tsyntax_elim___redArg(O, O) -> O; // Lean.Meta.Tactic.TryThis.SuggestionText.tsyntax.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
-    globals [l_Lean_Meta_Tactic_TryThis_format_inputWidth, l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle, l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1];
+    globals [l_Lean_Meta_Tactic_TryThis_format_inputWidth];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1 "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1", constant l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle "Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle", constant l_Lean_Meta_Tactic_TryThis_SuggestionStyle_success "Lean.Meta.Tactic.TryThis.SuggestionStyle.success", constant l_Lean_Meta_Tactic_TryThis_SuggestionStyle_asHypothesis "Lean.Meta.Tactic.TryThis.SuggestionStyle.asHypothesis", constant l_Lean_Meta_Tactic_TryThis_SuggestionStyle_asInaccessible "Lean.Meta.Tactic.TryThis.SuggestionStyle.asInaccessible", init l___private_Lean_Meta_TryThis_0__Lean_Meta_Tactic_TryThis_initFn_00___x40_Lean_Meta_TryThis_1556063926____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_TryThis_format_inputWidth] meta [];
     global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion = crate::derived::lean_meta_tactic_try_this_inst_inhabited_suggestion;
     global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestion_default = crate::derived::lean_meta_tactic_try_this_inst_inhabited_suggestion_default;
     global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionText = crate::derived::lean_meta_tactic_try_this_inst_inhabited_suggestion_text;
@@ -6634,6 +6635,8 @@ lean_obj::export! {
     global l_Lean_Meta_Tactic_TryThis_instImpl_00___x40_Lean_Meta_TryThis_3141183573____hygCtx___hyg_12_ = crate::gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12;
     global l_Lean_Meta_Tactic_TryThis_instToJsonSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle;
     global l_Lean_Meta_Tactic_TryThis_instTypeNameTryThisInfo = crate::gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo;
+    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle;
+    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1 = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1;
 }
 
 lean_obj::export! {
@@ -7125,12 +7128,6 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_synthinstance_pending;
     global l___private_Lean_Meta_SynthInstance_0__Lean_Meta_synthInstanceConfig = crate::synth_instance_startup::synth_instance_config;
-}
-
-lean_obj::export! {
-    pending lean_meta_trythis_pending;
-    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle;
-    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1 = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1;
 }
 
 lean_obj::export! {

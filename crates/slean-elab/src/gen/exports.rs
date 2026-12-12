@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fbdb0cbf8b740208
+//! ports.txt fingerprint: 0f86b63db4a7a63a
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10056,8 +10056,9 @@ lean_obj::export! {
         l_Lean_Language_instInhabitedSnapshotTask_default___redArg(O) -> O; // Lean.Language.instInhabitedSnapshotTask.default._redArg def (TObject) : Object
     ];
     aliases [l_Lean_Language_instInhabitedSnapshotTreeTransform, l_Lean_Language_instInhabitedSnapshotTreeTransform_default];
-    globals [l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos, l_Lean_Language_Snapshot_desc___autoParam];
+    globals [l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Language_Snapshot_instInhabitedDiagnostics_default "Lean.Language.Snapshot.instInhabitedDiagnostics.default", constant l_Lean_Language_Snapshot_instInhabitedDiagnostics "Lean.Language.Snapshot.instInhabitedDiagnostics", constant l_Lean_Language_Snapshot_Diagnostics_empty "Lean.Language.Snapshot.Diagnostics.empty", constant l_Lean_Language_instInhabitedSnapshot "Lean.Language.instInhabitedSnapshot", constant l_Lean_Language_SnapshotTask_instInhabitedReportingRange_default "Lean.Language.SnapshotTask.instInhabitedReportingRange.default", constant l_Lean_Language_SnapshotTask_instInhabitedReportingRange "Lean.Language.SnapshotTask.instInhabitedReportingRange", constant l_Lean_Language_instInhabitedSnapshotTree_default "Lean.Language.instInhabitedSnapshotTree.default", constant l_Lean_Language_instInhabitedSnapshotTree "Lean.Language.instInhabitedSnapshotTree", constant l_Lean_Language_instInhabitedSnapshotLeaf "Lean.Language.instInhabitedSnapshotLeaf", constant l_Lean_Language_instInhabitedDynamicSnapshot "Lean.Language.instInhabitedDynamicSnapshot", init l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_1801653074____hygCtx___hyg_4_ -> l_Lean_Language_printMessageEndPos, init l___private_Lean_Language_Basic_0__Lean_Language_initFn_00___x40_Lean_Language_Basic_709047587____hygCtx___hyg_4_ -> l_Lean_Language_maxErrors] meta [constant l_Lean_Language_Snapshot_desc___autoParam "Lean.Language.Snapshot.desc._autoParam"];
     global l_Lean_Language_Snapshot_instInhabitedDiagnostics = crate::derived::lean_language_snapshot_inst_inhabited_diagnostics;
     global l_Lean_Language_Snapshot_instInhabitedDiagnostics_default = crate::derived::lean_language_snapshot_inst_inhabited_diagnostics_default;
     global l_Lean_Language_SnapshotTask_instInhabitedReportingRange = crate::derived::lean_language_snapshot_task_inst_inhabited_reporting_range;
@@ -10284,6 +10285,7 @@ lean_obj::export! {
     global l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3093936625____hygCtx___hyg_8_ = crate::gen_constants::c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8;
     global l_Lean_Language_instTypeNameSnapshotLeaf = crate::gen_constants::c_l_lean_language_insttypenamesnapshotleaf;
     global l_Lean_Language_instTypeNameSnapshotTree = crate::gen_constants::c_l_lean_language_insttypenamesnapshottree;
+    global l_Lean_Language_Snapshot_desc___autoParam = crate::gen_constants::c_l_lean_language_snapshot_desc_autoparam;
 }
 
 lean_obj::export! {
@@ -10707,11 +10709,6 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1710170986____hygCtx___hyg_4____boxed;
     }
     global l_Lean_Elab_mkElabAttribute___auto__1 = crate::gen_constants::c_l_lean_elab_mkelabattribute_auto_1;
-}
-
-lean_obj::export! {
-    pending lean_language_basic_pending;
-    global l_Lean_Language_Snapshot_desc___autoParam = crate::gen_constants::c_l_lean_language_snapshot_desc_autoparam;
 }
 
 lean_obj::export! {

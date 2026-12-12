@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6bb6ce1464ddafa
+//! ports.txt fingerprint: 0f4c4c6b6e8cb084
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -393,8 +393,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_manualRoot, l___private_Lean_DocString_Links_0__Lean_domainMap];
+    globals [l_Lean_manualRoot];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2_ -> l_Lean_manualRoot, constant l___private_Lean_DocString_Links_0__Lean_domainMap "_private.Lean.DocString.Links.0.Lean.domainMap", constant l_Lean_manualDomains "Lean.manualDomains"] meta [];
     port "Lean.rewriteManualLinksCore" = crate::safe::links::entries::rewrite_manual_links_core {
         fn l_Lean_rewriteManualLinksCore(x0: lean_obj::LString) -> lean_obj::Obj;
     }
@@ -424,6 +425,7 @@ lean_obj::export! {
         fn l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2_(x0: void) -> eio lean_obj::LString;
         boxed l___private_Lean_DocString_Links_0__Lean_initFn_00___x40_Lean_DocString_Links_3730308748____hygCtx___hyg_2____boxed;
     }
+    global l___private_Lean_DocString_Links_0__Lean_domainMap = crate::gen_constants::c_l_private_lean_docstring_links_0_lean_domainmap;
 }
 
 lean_obj::export! {
@@ -3690,11 +3692,6 @@ lean_obj::export! {
     global l_Lean_Parser_instInhabitedInputContext = crate::gen_constants::c_l_lean_parser_instinhabitedinputcontext;
     global l_Lean_Parser_InputContext_endPos__valid___autoParam = crate::gen_constants::c_l_lean_parser_inputcontext_endpos_valid_autoparam;
     global l_Lean_Parser_InputContext_mk___auto__1 = crate::gen_constants::c_l_lean_parser_inputcontext_mk_auto_1;
-}
-
-lean_obj::export! {
-    pending lean_docstring_links_pending;
-    global l___private_Lean_DocString_Links_0__Lean_domainMap = crate::gen_constants::c_l_private_lean_docstring_links_0_lean_domainmap;
 }
 
 lean_obj::export! {
