@@ -190,6 +190,8 @@ pub struct CandidateOut {
     pub messages: Vec<MessageOut>,
     pub error: Option<String>,
     pub kernel_checked: Option<bool>,
+    /// A closed candidate's axioms beyond `propext`, `Classical.choice` and `Quot.sound`.
+    pub axioms: Option<Vec<String>>,
     pub elapsed_ms: f64,
 }
 
@@ -229,6 +231,9 @@ impl CandidateOut {
         }
         if let Some(k) = self.kernel_checked {
             m.insert("kernelChecked".into(), json!(k));
+        }
+        if let Some(a) = &self.axioms {
+            m.insert("axioms".into(), json!(a));
         }
         m.insert("elapsedMs".into(), json!(self.elapsed_ms));
         Value::Object(m)
@@ -363,6 +368,7 @@ mod tests {
             }],
             error: None,
             kernel_checked: None,
+            axioms: None,
             elapsed_ms: 1.5,
         };
         let j = c.to_json();

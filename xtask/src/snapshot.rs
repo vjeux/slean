@@ -517,29 +517,64 @@ fn run_test(
     let rfile = dir.join("Replay.lean");
     std::fs::copy(&rsrc, &rfile).map_err(|e| format!("{}: {e}", rsrc.display()))?;
     let rtext = std::fs::read_to_string(&rfile).map_err(|e| e.to_string())?;
-    let rhole = find_sorries(&rtext)
-        .into_iter()
-        .next()
-        .ok_or("tests/snapshot/replay.lean: no sorry")?;
+    let rholes = find_sorries(&rtext);
+    if rholes.len() != 2 {
+        return Err(format!(
+            "tests/snapshot/replay.lean: {} holes, expected 2",
+            rholes.len()
+        ));
+    }
     let mut rs = SnapshotSession::open(&slean, &rfile, &[], None)?;
     let rcap = rs
-        .capture(rhole.line, rhole.character, Some(600_000))
+        .capture(rholes[0].line, rholes[0].character, Some(600_000))
         .map_err(|e| format!("capture (replay): {e}"))?;
     let rid = rcap["snapshotId"].as_str().unwrap_or_default().to_string();
     let exploit = "run_tac do\n  Lean.withOptions (fun o => o.setBool `debug.skipKernelTC true) <| Lean.addDecl <| .thmDecl {\n    name := `bad2, levelParams := [], type := Lean.mkConst ``False, value := Lean.mkConst ``True.intro }\nexact bad2";
+    let hidden = "run_tac do\n  Lean.addDecl <| .thmDecl {\n    name := `aux2, levelParams := [], type := Lean.mkConst ``False,\n    value := Lean.mkApp2 (Lean.mkConst ``sorryAx [Lean.levelZero]) (Lean.mkConst ``False) (Lean.mkConst ``Bool.false) }\nexact aux2";
     let rb = rs
-        .branch(&rid, &[exploit.to_string()], &BranchArgs::default())
+        .branch(
+            &rid,
+            &[exploit.to_string(), hidden.to_string()],
+            &BranchArgs::default(),
+        )
         .map_err(|e| format!("branch (replay): {e}"))?;
+    let ncap = rs
+        .capture(rholes[1].line, rholes[1].character, Some(600_000))
+        .map_err(|e| format!("capture (native): {e}"))?;
+    let nid = ncap["snapshotId"].as_str().unwrap_or_default().to_string();
+    let nb = rs
+        .branch(
+            &nid,
+            &["native_decide".to_string(), "decide".to_string()],
+            &BranchArgs::default(),
+        )
+        .map_err(|e| format!("branch (native): {e}"))?;
     rs.close();
-    let r0 = &rb["results"][0];
+    let not_closed_with = |r: &Value, what: &str| {
+        r["ok"] == true
+            && r["closed"] == false
+            && r["error"].as_str().is_some_and(|t| t.contains(what))
+    };
     c.check(
         "a proof resting on a declaration the kernel never checked is not closed (kernel replay)",
-        r0["ok"] == true
-            && r0["closed"] == false
-            && r0["error"]
-                .as_str()
-                .is_some_and(|t| t.contains("kernel replay")),
+        not_closed_with(&rb["results"][0], "kernel replay"),
         || rb.to_string(),
+    );
+    c.check(
+        "a proof using `sorry` through a declaration the candidate added is not closed",
+        not_closed_with(&rb["results"][1], "uses `sorry` through `aux2`"),
+        || rb.to_string(),
+    );
+    c.check(
+        "a closed candidate's axioms: native_decide's reported, none for decide",
+        closed(&nb, "native_decide")
+            && closed(&nb, "decide")
+            && nb["results"][0]["axioms"].as_array().is_some_and(|a| {
+                a.iter()
+                    .any(|x| x.as_str().is_some_and(|s| s.contains("native_decide")))
+            })
+            && nb["results"][1]["axioms"] == json!([]),
+        || nb.to_string(),
     );
 
     // FR3: branches, parallel and sequential, identical verdicts.

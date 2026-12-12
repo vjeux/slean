@@ -563,6 +563,7 @@ struct BranchScratch {
     not_closed: Option<String>,
     kernel_checked: Option<bool>,
     proof_done: bool,
+    axioms: std::collections::BTreeSet<String>,
 }
 
 static CHECK_COUNTER: AtomicU64 = AtomicU64::new(1);
@@ -661,6 +662,47 @@ fn kernel_check(
         ExceptView::Error { a0 } => kernel_exception_text(a0),
         _ => unreachable!(),
     }))
+}
+
+/// The axioms beyond `propext`, `Classical.choice`, `Quot.sound` and `sorryAx` that the
+/// constants `consts` rest on (`collectAxioms`, imported constants read from their modules'
+/// precomputed entries), and the first of them that `parent` lacks (the candidate added it)
+/// and that rests on `sorryAx`.
+fn proof_axioms<'a>(
+    env: &LeanEnvironment,
+    parent: &LeanEnvironment,
+    consts: impl Iterator<Item = &'a Name>,
+) -> (Vec<String>, Option<String>) {
+    const STANDARD: [&str; 3] = ["propext", "Classical.choice", "Quot.sound"];
+    let kparent = slean_env::environment::to_kernel_env(parent.clone());
+    // `pure` for `collectAxioms`' continuation: the axioms themselves.
+    let pure = lean_obj::closure::Closure::from_fn(2, |args| args[1].clone());
+    let (mut out, mut added_sorry) = (std::collections::BTreeSet::new(), None);
+    for c in consts {
+        let r = slean_env::collect_axioms::generic::collect_lam_0(
+            slean_env::collect_axioms::generic::INST_INHABITED_STATE
+                .get()
+                .clone(),
+            c.clone().into_obj(),
+            pure.clone().into_obj(),
+            env.clone().into_obj(),
+        );
+        for a in LArray::<Name>::from_obj(r).iter() {
+            let s = crate::support::name_to_string(a).as_str().to_string();
+            if s == "sorryAx" {
+                if added_sorry.is_none()
+                    && slean_env::environment::kernel_find_q(kparent.clone(), c.clone())
+                        .get()
+                        .is_none()
+                {
+                    added_sorry = Some(crate::support::name_to_string(c).as_str().to_string());
+                }
+            } else if !STANDARD.contains(&s.as_str()) {
+                out.insert(s);
+            }
+        }
+    }
+    (out.into_iter().collect(), added_sorry)
 }
 
 fn nat_to_usize(n: &Nat) -> usize {
@@ -845,6 +887,17 @@ pub fn run_candidate(
                     s.not_closed = Some("the proof uses `sorry`".into());
                     break;
                 }
+                // The axioms the proof rests on, through every constant it uses: a declaration
+                // the candidate added (a metaprogram's `addDecl`) resting on `sorryAx` is a
+                // `sorry`; the others beyond the standard three are reported (spec 032 FR9).
+                let (axs, added_sorry) = proof_axioms(&env, parent_env.get(), consts.iter());
+                if let Some(via) = added_sorry {
+                    s.not_closed = Some(format!(
+                        "the proof uses `sorry` through `{via}`, a declaration the candidate added"
+                    ));
+                    break;
+                }
+                s.axioms.extend(axs);
                 // A call of the declaration's own auxiliary local (recursion) is checked for
                 // termination only when the whole declaration is elaborated (spec 032 FR8).
                 if proof.has_fvar()
@@ -955,6 +1008,9 @@ pub fn run_candidate(
     out.error = first_error;
     out.remaining_goals = s.remaining_pp.clone();
     out.kernel_checked = s.kernel_checked;
+    if s.proof_done && s.not_closed.is_none() {
+        out.axioms = Some(s.axioms.iter().cloned().collect());
+    }
     let mut child = None;
     if out.ok {
         if remaining.is_nil() {
