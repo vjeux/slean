@@ -213,4 +213,21 @@ pub mod exports {
         let us = List::from_vec(us.iter().cloned().collect());
         instantiate(e, ps, us)
     }
+
+    /// `getParamSubstArray ps us p' i`: the level paired with the first parameter named `p'` at
+    /// index `i` or later, while both arrays last.
+    pub fn get_param_subst_array(
+        ps: &LArray<Name>,
+        us: &LArray<Level>,
+        p: &Name,
+        i: lean_obj::Nat,
+    ) -> lean_types::Option<Level> {
+        let start = i.to_u64().map_or(usize::MAX, |i| i as usize);
+        for j in start..ps.len().min(us.len()) {
+            if ps.get(j).expect("in range") == p {
+                return lean_types::Option::some(us.get(j).expect("in range").clone());
+            }
+        }
+        lean_types::Option::none()
+    }
 }

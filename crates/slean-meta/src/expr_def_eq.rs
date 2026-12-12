@@ -3684,6 +3684,26 @@ pub mod exports {
     pub fn type_occurs_check_e(mctx: MetavarContext, id: &MVarId, v: Expr) -> bool {
         super::type_occurs_check(&mctx, id, &v)
     }
+    /// `typeOccursCheckImp mctx mvarId v` (private): the implementation `typeOccursCheck` runs.
+    pub fn type_occurs_check_imp_e(mctx: MetavarContext, id: &MVarId, v: Expr) -> bool {
+        super::type_occurs_check(&mctx, id, &v)
+    }
+    /// `CheckAssignmentQuick.checkImpl hasCtxLocals mctx lctx mvarDecl mvarId fvars e`: the unsafe
+    /// implementation `CheckAssignmentQuick.check` runs (the same function; inlined user code
+    /// calls it by name).
+    #[allow(clippy::too_many_arguments)]
+    pub fn check_assignment_quick_impl(
+        has_ctx_locals: bool,
+        mctx: &MetavarContext,
+        lctx: LocalContext,
+        mvar_decl: &MetavarDecl,
+        mvar_id: &MVarId,
+        fvars: &lean_obj::LArray<Expr>,
+        e: Expr,
+    ) -> bool {
+        let fvars: Vec<Expr> = fvars.iter().cloned().collect();
+        super::check_assignment_quick(has_ctx_locals, mctx, &lctx, mvar_decl, mvar_id, &fvars, &e)
+    }
     use super::*;
 
     fn lbool_u8(b: LBool) -> u8 {

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7c42c13a051a6826
+//! ports.txt fingerprint: 78df26c851c2a71a
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -860,6 +860,10 @@ lean_obj::export! {
         boxed l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter___lam__0___boxed;
     }
     global l_Lean_Linter_Extra_UnusedDecidableInType_unusedDecidableInTypeLinter = crate::constants::unused_decidable_in_type_linter;
+    port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Environment.findConstValOfKind?" = crate::unused_decidable_in_type::entries::find_const_val_of_kind_q {
+        fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findConstValOfKind_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_obj::Obj, x2: lean_types::init::prelude::Name, x3: bool) -> lean_types::Option<lean_types::lean::declaration::ConstantVal>;
+        boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Environment_findConstValOfKind_x3f___boxed;
+    }
     port "_private.Lean.Linter.Extra.UnusedDecidableInType.0.Lean.Linter.Extra.initFn._@.Lean.Linter.Extra.UnusedDecidableInType.3995904732._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_extra_unused_decidable_in_type {
         fn l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_3995904732____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_Extra_UnusedDecidableInType_0__Lean_Linter_Extra_initFn_00___x40_Lean_Linter_Extra_UnusedDecidableInType_3995904732____hygCtx___hyg_4____boxed;

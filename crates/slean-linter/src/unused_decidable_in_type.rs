@@ -616,6 +616,21 @@ pub mod entries {
             None => lean_types::Option::none(),
         }
     }
+    /// `findConstValOfKind? env p decl skipRealize` (private), `p` a Lean `ConstantKind → Bool`
+    /// (inlined user code of `findTheoremConstVal?` calls it by name).
+    pub fn find_const_val_of_kind_q(
+        env: LeanEnvironment,
+        p: Obj,
+        decl: Name,
+        skip_realize: bool,
+    ) -> lean_types::Option<ConstantVal> {
+        let p = Closure::from_obj(p);
+        let holds = |k: ConstantKind| p.apply1(Obj::boxed(k as usize)).unbox() == Some(1);
+        match super::find_const_val_of_kind_q(&env, &holds, decl, skip_realize) {
+            Some(v) => lean_types::Option::some(v),
+            None => lean_types::Option::none(),
+        }
+    }
     /// `getTheorems` (private).
     pub fn get_theorems(t: InfoTree, env: LeanEnvironment) -> lean_types::List<ConstantVal> {
         lean_types::List::from_vec(super::get_theorems(t, &env))
