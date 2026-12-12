@@ -6831,7 +6831,7 @@ mod identifier_suggestion_imports {
     lean_obj::global! {
         /// `identifierSuggestionsImpl` (Lean/IdentifierSuggestion.lean): the `suggest_for`
         /// extensions, existing-to-incorrect and incorrect-to-existing.
-        pub static IDENTIFIER_SUGGESTIONS_IMPL: lean_obj::Obj = "l_Lean_identifierSuggestionsImpl";
+        pub static IDENTIFIER_SUGGESTIONS_IMPL: lean_obj::Obj = "l___private_Lean_IdentifierSuggestion_0__Lean_identifierSuggestionsImpl";
     }
 }
 
