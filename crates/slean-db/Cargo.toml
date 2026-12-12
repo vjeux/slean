@@ -14,3 +14,5 @@ memmap2 = "0.9"
 rayon = "1.10"
 rustc-hash = "2"
 num-bigint = "0.5"
+# Compressed proof blocks (spec 018 FR8), pure Rust.
+ruzstd = "0.9"

@@ -1,13 +1,21 @@
 //! Development tool for slean-db: `slean-db <command> ...`.
 //!
-//! - `build --out <file> --roots=A,B <search dir>...`  build a database from .olean files
-//! - `stats <file>`                                     open (timed) and summarize
+//! - `build --out=<file> --roots=A,B [--layout=inline|companion|omit] [--compress[=BYTES]]
+//!   <search dir>...`                                build a database from .olean files (a
+//!                                                      companion proofs file next to it)
+//! - `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`
+//!                                                      the same database, proofs laid out anew
+//! - `stats <file> [--sections]`                       open (timed) and summarize
 //! - `find <file> <name>`                              constant records with that name
 //! - `verify <file> <search dir>...`                   compare every record and proof with the
 //!                                                      .olean files it was built from
+//! - `proofs <file> [--cache-mb=N] [--release]`        decode every proof (parallel), reporting
+//!                                                      time, the block cache and peak memory
+//!
+//! Commands that read proofs attach `--proofs=<file>`, or the database's companion proofs file.
 
 use rayon::prelude::*;
-use slean_db::{Db, build, format, summary};
+use slean_db::{BuildOptions, Db, ProofsMode, build_with, format, summary};
 use slean_olean::ModuleData;
 use slean_olean::closure::{SearchPath, mod_name, open_closure};
 use slean_olean::decode::Decoder;
@@ -26,6 +34,8 @@ fn main() -> ExitCode {
         Some("stats") => cmd_stats(&args[1..]),
         Some("find") => cmd_find(&args[1..]),
         Some("verify") => cmd_verify(&args[1..]),
+        Some("proofs") => cmd_proofs(&args[1..]),
+        Some("relayout") => cmd_relayout(&args[1..]),
         Some("instances") => cmd_instances(&args[1..]),
         Some("simp") => cmd_simp(&args[1..]),
         _ => {
@@ -62,17 +72,20 @@ fn cmd_build(args: &[String]) -> slean_db::Result<()> {
         .split(',')
         .map(mod_name)
         .collect();
+    let layout = layout_options(args)?;
     let t = Instant::now();
-    let (bytes, s) = build(&search_path(args), &roots)?;
-    std::fs::write(out, &bytes).map_err(|e| slean_db::Error::Io(out.into(), e))?;
+    let built = build_with(&search_path(args), &roots, layout)?;
+    let s = &built.stats;
+    write_built(out, &built)?;
     println!(
-        "{} modules, {} constant records, {} proofs: {} MB (terms {} MB, proofs {} MB) in {:.2?}",
+        "{} modules, {} constant records, {} proofs: {} MB (terms {} MB, proofs {} MB, stored {} MB) in {:.2?}",
         s.modules,
         s.constants,
         s.proofs,
         s.total_bytes / 1_000_000,
         s.term_bytes / 1_000_000,
         s.proof_bytes / 1_000_000,
+        s.proof_stored_bytes / 1_000_000,
         t.elapsed()
     );
     println!(
@@ -82,17 +95,186 @@ fn cmd_build(args: &[String]) -> slean_db::Result<()> {
     Ok(())
 }
 
+/// The proof layout of `build` and `relayout`: `--layout=inline|companion|omit` (default inline)
+/// and `--compress[=BYTES]` (zstd blocks of at least BYTES, default 256 KiB; none without it).
+fn layout_options(args: &[String]) -> slean_db::Result<BuildOptions> {
+    let proofs = match opt(args, "--layout=").unwrap_or("inline") {
+        "inline" => ProofsMode::Inline,
+        "companion" => ProofsMode::Companion,
+        "omit" => ProofsMode::Omit,
+        p => {
+            return Err(slean_db::Error::Unsupported(format!(
+                "--layout={p}: inline, companion or omit"
+            )));
+        }
+    };
+    let block_size = match (
+        args.iter().any(|a| a == "--compress"),
+        opt(args, "--compress="),
+    ) {
+        (_, Some(n)) => n
+            .parse()
+            .map_err(|_| slean_db::Error::Unsupported(format!("--compress={n}")))?,
+        (true, None) => slean_db::proofs::DEFAULT_BLOCK,
+        (false, None) => 0,
+    };
+    Ok(BuildOptions { proofs, block_size })
+}
+
+/// Write a build's database file, and its companion proofs file next to it.
+fn write_built(out: &str, built: &slean_db::Built) -> slean_db::Result<()> {
+    std::fs::write(out, &built.main).map_err(|e| slean_db::Error::Io(out.into(), e))?;
+    let path = Db::companion_path(Path::new(out));
+    match &built.proofs {
+        Some(p) => {
+            std::fs::write(&path, p).map_err(|e| slean_db::Error::Io(path.clone(), e))?;
+            println!("proofs: {} ({} bytes)", path.display(), p.len());
+        }
+        // A stale companion file would not attach anyway; don't leave one behind.
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+    Ok(())
+}
+
+/// `relayout <file> --out=<file> [--layout=...] [--compress[=BYTES]]`: the same database with its
+/// proofs laid out anew (spec 018 FR8), every other section copied.
+fn cmd_relayout(args: &[String]) -> slean_db::Result<()> {
+    let out = opt(args, "--out=").expect("--out=<file>");
+    let db = open_db(args)?;
+    let t = Instant::now();
+    let built = slean_db::relayout(&db, layout_options(args)?)?;
+    write_built(out, &built)?;
+    println!(
+        "{out}: {} bytes (proof tier {} bytes, {} proofs) in {:.2?}",
+        built.main.len(),
+        built.stats.proof_stored_bytes,
+        built.stats.proofs,
+        t.elapsed()
+    );
+    Ok(())
+}
+
+/// Open a database, attaching `--proofs=<file>` or its companion proofs file when there is one.
+fn open_db(args: &[String]) -> slean_db::Result<Db> {
+    let path = Path::new(&args[0]);
+    let mut db = Db::open(path)?;
+    if db.proof_meta.kind == slean_db::proofs::kind::COMPANION {
+        let p = opt(args, "--proofs=")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| Db::companion_path(path));
+        if p.exists() {
+            db.attach_proofs(&p)?;
+        }
+    }
+    Ok(db)
+}
+
 fn cmd_stats(args: &[String]) -> slean_db::Result<()> {
     let t = Instant::now();
-    let db = Db::open(Path::new(&args[0]))?;
+    let db = open_db(args)?;
     let opened = t.elapsed();
     println!("opened in {opened:.2?}");
     println!("{}", summary(&db));
+    let m = db.proof_meta;
+    println!(
+        "proofs: {} ({}{}), store {}",
+        m.count,
+        match m.kind {
+            slean_db::proofs::kind::INLINE => "inline",
+            slean_db::proofs::kind::COMPANION => "companion file",
+            _ => "omitted",
+        },
+        if m.compressed != 0 {
+            ", zstd blocks"
+        } else {
+            ""
+        },
+        match db.proof_store() {
+            Some(s) => format!("attached, {} bytes", s.stored_bytes()),
+            None => "not attached".into(),
+        }
+    );
+    if args.iter().any(|a| a == "--sections") {
+        for (id, r) in db.sections() {
+            println!(
+                "  section {id:>2} {:<14} {:>12} bytes at {}",
+                format::section_name(*id),
+                r.len(),
+                r.start
+            );
+        }
+    }
     if args.iter().any(|a| a == "--validate") {
         let t = Instant::now();
         db.validate()?;
         println!("validated in {:.2?}", t.elapsed());
     }
+    Ok(())
+}
+
+/// The peak resident memory of this process (`VmHWM`), in bytes.
+fn peak_rss() -> u64 {
+    std::fs::read_to_string("/proc/self/status")
+        .ok()
+        .and_then(|s| {
+            s.lines()
+                .find(|l| l.starts_with("VmHWM:"))
+                .and_then(|l| l.split_whitespace().nth(1))
+                .and_then(|kb| kb.parse::<u64>().ok())
+        })
+        .map_or(0, |kb| kb * 1024)
+}
+
+/// Decode every proof, in parallel, each into a worker's overlay that is cleared after it (as a
+/// checker drops a proof once it is checked), with the block cache bounded by `--cache-mb`;
+/// `--release` also drops the proof tier's resident pages after each module's proofs.
+fn cmd_proofs(args: &[String]) -> slean_db::Result<()> {
+    let mut db = open_db(args)?;
+    if let Some(mb) = opt(args, "--cache-mb=") {
+        let mb: usize = mb
+            .parse()
+            .map_err(|_| slean_db::Error::Unsupported(format!("--cache-mb={mb}")))?;
+        db.proof_store_mut()
+            .ok_or(slean_db::Error::NoProofs)?
+            .set_cache_budget(mb << 20);
+    }
+    let release = args.iter().any(|a| a == "--release");
+    let t = Instant::now();
+    let nodes = AtomicUsize::new(0);
+    let thms: Vec<Vec<u32>> = {
+        let mut by_module = vec![Vec::new(); db.modules().len()];
+        for (i, r) in db.consts().iter().enumerate() {
+            if r.kind == format::kind::THM {
+                by_module[r.module as usize].push(i as u32);
+            }
+        }
+        by_module
+    };
+    thms.par_iter().try_for_each_init(
+        || db.terms().local(),
+        |local, cs| -> slean_db::Result<()> {
+            for &c in cs {
+                db.load_proof(c, &mut *local)?;
+                nodes.fetch_add(local.num_local_exprs(), Ordering::Relaxed);
+                local.clear();
+            }
+            if release && let Some(s) = db.proof_store() {
+                s.release_pages();
+            }
+            Ok(())
+        },
+    )?;
+    let store = db.proof_store().ok_or(slean_db::Error::NoProofs)?;
+    println!(
+        "{} proofs ({} local expressions) decoded in {:.2?}; cache {:?}; peak RSS {} MB",
+        db.num_proofs(),
+        nodes.load(Ordering::Relaxed),
+        t.elapsed(),
+        store.cache_stats(),
+        peak_rss() >> 20
+    );
     Ok(())
 }
 
@@ -130,7 +312,7 @@ fn cmd_find(args: &[String]) -> slean_db::Result<()> {
 /// oleans are decoded into overlays on the database's own store, so equal terms have equal ids.
 fn cmd_verify(args: &[String]) -> slean_db::Result<()> {
     let t = Instant::now();
-    let db = Db::open(Path::new(&args[0]))?;
+    let db = open_db(args)?;
     let roots: Vec<_> = db
         .roots()
         .iter()

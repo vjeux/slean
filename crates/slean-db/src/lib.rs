@@ -8,19 +8,21 @@ pub mod error;
 pub mod format;
 pub mod fp;
 pub mod proof;
+pub mod proofs;
 
-pub use build::{BuildStats, build};
+pub use build::{BuildOptions, BuildStats, Built, ProofsMode, build, build_with, relayout};
 pub use error::{Error, Result};
 
 use format::{ConstRec, ModuleRec, NONE, flag, kind, sec, vis};
 use memmap2::Mmap;
+use proofs::{ProofBytes, ProofMetaRec, ProofStore};
 use rustc_hash::{FxHashMap, FxHashSet};
 use slean_olean::decode::{
     ConstantInfo, ConstantVal, DefinitionSafety, QuotKind, RecursorRule, ReducibilityHints,
 };
 use slean_term::{Backing, ExprId, ExprView, Frozen, LevelView, NameId, Terms, TermsMut};
 use std::ops::Range;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 /// The bytes of a database: a file mapping, or an owned buffer (tests).
@@ -40,6 +42,44 @@ impl AsRef<[u8]> for Bytes {
             },
         }
     }
+}
+
+impl proofs::Backing for Bytes {
+    fn release(&self, range: Range<usize>) {
+        let Bytes::Mapped(m) = self else { return };
+        const PAGE: usize = 4096;
+        let (lo, hi) = (range.start.next_multiple_of(PAGE), range.end / PAGE * PAGE);
+        if lo < hi {
+            // SAFETY: a read-only shared mapping of a file that does not change while it is open:
+            // dropping its pages only makes the next read fault them back in from the file.
+            #[allow(unsafe_code)]
+            let _ = unsafe {
+                m.unchecked_advise_range(memmap2::UncheckedAdvice::DontNeed, lo, hi - lo)
+            };
+        }
+    }
+}
+
+/// Map a file read-only.
+fn map_file(path: &Path) -> Result<Bytes> {
+    let f = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
+    // SAFETY: read-only map; the file must not change while it is open (as with .olean).
+    #[allow(unsafe_code)]
+    let m = unsafe { Mmap::map(&f) }.map_err(|e| Error::Io(path.to_path_buf(), e))?;
+    Ok(Bytes::Mapped(m))
+}
+
+/// The proof tier's descriptor of a parsed file.
+fn proof_meta(h: &format::Header, b: &[u8]) -> Result<ProofMetaRec> {
+    let r = h
+        .sections
+        .iter()
+        .find(|s| s.0 == sec::PROOF_META)
+        .ok_or_else(|| Error::Corrupt("missing proof meta section".into()))?;
+    format::records::<ProofMetaRec>(&b[r.1.clone()])?
+        .first()
+        .copied()
+        .ok_or_else(|| Error::Corrupt("empty proof meta section".into()))
 }
 
 /// A sub-range of the database bytes, keeping them alive (the backing of the term store).
@@ -64,31 +104,81 @@ pub struct Db {
     consts: Range<usize>,
     extra: Range<usize>,
     name_first: Range<usize>,
-    proof_offsets: Range<usize>,
-    proofs: Range<usize>,
+    /// The proof tier's descriptor; its store when the proofs are inline or attached.
+    pub proof_meta: ProofMetaRec,
+    proofs: Option<ProofStore>,
     roots: Range<usize>,
     inst: [Range<usize>; 9],
     simp: [Range<usize>; 9],
     fp: [Range<usize>; 5],
     ext: [Range<usize>; 4],
+    /// Every section of the file, as the header lists them.
+    sections: Vec<(u32, Range<usize>)>,
 }
 
 impl Db {
-    /// Map a database file.
+    /// Map a database file. A database whose proofs are in a companion file opens without
+    /// them: [`Db::attach_proofs`].
     pub fn open(path: &Path) -> Result<Db> {
-        let f = std::fs::File::open(path).map_err(|e| Error::Io(path.to_path_buf(), e))?;
-        // SAFETY: read-only map; the file must not change while it is open (as with .olean).
-        #[allow(unsafe_code)]
-        let m = unsafe { Mmap::map(&f) }.map_err(|e| Error::Io(path.to_path_buf(), e))?;
-        Db::from_backing(Arc::new(Bytes::Mapped(m)))
+        Db::from_backing(Arc::new(map_file(path)?))
+    }
+
+    /// Map a database file and attach its companion proofs file.
+    pub fn open_with_proofs(path: &Path, proofs: &Path) -> Result<Db> {
+        let mut db = Db::open(path)?;
+        db.attach_proofs(proofs)?;
+        Ok(db)
+    }
+
+    /// The companion proofs file a database at `path` is built with: the same path with the
+    /// extension `.proofs`.
+    pub fn companion_path(path: &Path) -> PathBuf {
+        path.with_extension("proofs")
+    }
+
+    /// Attach the companion proofs file of a database whose proofs are not inline (spec 018
+    /// FR8). The file must be the one built with this database: the same interface and the same
+    /// proof sections the database records.
+    pub fn attach_proofs(&mut self, path: &Path) -> Result<()> {
+        let bytes: Arc<Bytes> = Arc::new(map_file(path)?);
+        let h = format::parse_header((*bytes).as_ref())?;
+        let meta = proof_meta(&h, (*bytes).as_ref())?;
+        let mine = self.proof_meta;
+        if mine.kind != proofs::kind::COMPANION
+            || meta.kind != proofs::kind::COMPANION
+            || meta.interface_id != mine.interface_id
+            || meta.proofs_id != mine.proofs_id
+            || meta.count != mine.count
+            || meta.compressed != mine.compressed
+        {
+            return Err(Error::ProofsMismatch(path.to_path_buf()));
+        }
+        self.proofs = Some(ProofStore::from_sections(bytes, &h.sections, meta)?);
+        Ok(())
+    }
+
+    /// The proof store, when the proofs are inline or attached.
+    pub fn proof_store(&self) -> Option<&ProofStore> {
+        self.proofs.as_ref()
+    }
+
+    /// The proof store, to change its cache budget ([`ProofStore::set_cache_budget`]).
+    pub fn proof_store_mut(&mut self) -> Option<&mut ProofStore> {
+        self.proofs.as_mut()
     }
 
     /// A database held in memory (as written by [`build`]).
     pub fn from_vec(b: Vec<u8>) -> Result<Db> {
         let n = b.len();
-        let mut v = vec![0u64; n.div_ceil(8)];
-        // SAFETY: `v` has at least `n` bytes.
-        unsafe { std::ptr::copy_nonoverlapping(b.as_ptr(), v.as_mut_ptr() as *mut u8, n) };
+        // 8-byte aligned words, in the native byte order so that `Bytes::as_ref` gives `b` back.
+        let v: Vec<u64> = b
+            .chunks(8)
+            .map(|c| {
+                let mut w = [0u8; 8];
+                w[..c.len()].copy_from_slice(c);
+                u64::from_ne_bytes(w)
+            })
+            .collect();
         Db::from_backing(Arc::new(Bytes::Owned(v, n)))
     }
 
@@ -104,6 +194,13 @@ impl Db {
         let terms_range = find(sec::TERMS)?;
         let backing: Backing = Arc::new(Sub(bytes.clone(), terms_range));
         let terms = Frozen::open_mapped(backing).map_err(Error::Corrupt)?;
+        let proof_meta = proof_meta(&h, (*bytes).as_ref())?;
+        let proofs = if proof_meta.kind == proofs::kind::INLINE {
+            let b: Arc<dyn proofs::Backing> = bytes.clone();
+            Some(ProofStore::from_sections(b, &h.sections, proof_meta)?)
+        } else {
+            None
+        };
         let db = Db {
             terms,
             lean_version: h.lean_version.clone(),
@@ -113,8 +210,8 @@ impl Db {
             consts: find(sec::CONSTS)?,
             extra: find(sec::EXTRA)?,
             name_first: find(sec::NAME_FIRST)?,
-            proof_offsets: find(sec::PROOF_OFFSETS)?,
-            proofs: find(sec::PROOFS)?,
+            proof_meta,
+            proofs,
             roots: find(sec::ROOTS)?,
             inst: [
                 find(sec::INST_ENTRIES)?,
@@ -151,6 +248,7 @@ impl Db {
                 find(sec::EXT_ARRAYS)?,
                 find(sec::EXT_FPS)?,
             ],
+            sections: h.sections.clone(),
             bytes,
         };
         // Cheap structural checks; `validate` checks every reference.
@@ -164,6 +262,19 @@ impl Db {
 
     fn sec(&self, r: &Range<usize>) -> &[u8] {
         &(*self.bytes).as_ref()[r.clone()]
+    }
+
+    /// Every section of the file (id and byte range), in file order.
+    pub fn sections(&self) -> &[(u32, Range<usize>)] {
+        &self.sections
+    }
+
+    /// The bytes of section `id`, if the file has it.
+    pub fn section_bytes(&self, id: u32) -> Option<&[u8]> {
+        self.sections
+            .iter()
+            .find(|s| s.0 == id)
+            .map(|s| self.sec(&s.1))
     }
 
     fn u32s(&self, r: &Range<usize>) -> &[u32] {
@@ -217,27 +328,26 @@ impl Db {
         self.u32s(&self.name_first)
     }
 
+    /// The number of proofs: theorem records' `value` indices are below it, whether or not the
+    /// proof store is present.
     pub fn num_proofs(&self) -> usize {
-        format::records::<u64>(self.sec(&self.proof_offsets))
-            .map_or(0, |o| o.len().saturating_sub(1))
+        self.proof_meta.count as usize
     }
 
-    /// The blob of proof `i`.
-    pub fn proof_blob(&self, i: u32) -> Result<&[u8]> {
-        let o = format::records::<u64>(self.sec(&self.proof_offsets))?;
-        let (a, b) = (o[i as usize] as usize, o[i as usize + 1] as usize);
-        self.sec(&self.proofs)
-            .get(a..b)
-            .ok_or_else(|| Error::Corrupt("proof offsets".into()))
+    /// The blob of proof `i`. [`Error::NoProofs`] without a proof store (an interface-only
+    /// database, or a companion proofs file not attached: spec 018 FR8).
+    pub fn proof_blob(&self, i: u32) -> Result<ProofBytes<'_>> {
+        self.proofs.as_ref().ok_or(Error::NoProofs)?.blob(i)
     }
 
     /// Decode the value of theorem record `c` into `t` (an overlay on [`Db::terms`]).
+    /// [`Error::NoProofs`] without a proof store.
     pub fn load_proof<T: TermsMut>(&self, c: u32, t: &mut T) -> Result<ExprId> {
         let r = &self.consts()[c as usize];
         if r.kind != kind::THM {
             return Err(Error::Unsupported("not a theorem".into()));
         }
-        proof::decode(self.proof_blob(r.value)?, t)
+        proof::decode(&self.proof_blob(r.value)?, t)
     }
 
     /// The `NameId` of a dotted name, if the database holds that name.
