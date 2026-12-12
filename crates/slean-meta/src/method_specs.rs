@@ -440,7 +440,8 @@ pub fn rewrite_thm(
                 result.expr().clone(),
             ),
             value,
-            List::nil(),
+            // `all`'s default `[name]` (TheoremVal, Lean/Declaration.lean:135)
+            List::cons(dest_thm_name.clone(), List::nil()),
         ),
     );
     lc::add_decl::lean_add_decl(m.core_mut(), decl, false)?;
