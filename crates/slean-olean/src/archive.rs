@@ -26,12 +26,14 @@
 //! length (u32), size, base address, data offset, mtime (s, ns), ctime (s, ns), device, inode
 //! (u64 each, times as i64 seconds and u64 nanoseconds); then the names.
 
-// System calls: mapping, positioned reads and writes, `copy_file_range`.
+// System calls: the tables' mapping, regions mapped at their base addresses, `copy_file_range`,
+// `FICLONE`.
 #![allow(unsafe_code)]
 
-use std::ffi::{CString, OsStr};
+use std::ffi::OsStr;
 use std::io::Write;
 use std::os::unix::ffi::OsStrExt;
+use std::os::unix::fs::FileExt;
 use std::os::unix::io::AsRawFd;
 use std::path::{Path, PathBuf};
 
@@ -70,6 +72,8 @@ pub struct FileId {
 }
 
 impl FileId {
+    /// The identity in `st` (a `stat` the caller made: slean-olean-abi's reader keeps its file
+    /// open through C calls).
     pub fn of_stat(st: &libc::stat) -> FileId {
         FileId {
             size: st.st_size as u64,
@@ -84,15 +88,25 @@ impl FileId {
         }
     }
 
+    /// The identity in `m` (`stat`'s fields: `MetadataExt` reads them unchanged, `st_dev` widened
+    /// to `u64` as [`FileId::of_stat`] does, also where `dev_t` is `i32` (Darwin, spec 035 FR7)).
+    pub fn of_metadata(m: &std::fs::Metadata) -> FileId {
+        use std::os::unix::fs::MetadataExt;
+        FileId {
+            size: m.size(),
+            mtime: m.mtime(),
+            mtime_ns: m.mtime_nsec() as u64,
+            ctime: m.ctime(),
+            ctime_ns: m.ctime_nsec() as u64,
+            dev: m.dev(),
+            ino: m.ino(),
+        }
+    }
+
     /// `stat(path)`, or `None` if it fails.
     pub fn of_path(path: &[u8]) -> Option<FileId> {
-        let c = CString::new(path).ok()?;
-        // SAFETY: `st` is written by stat.
-        let mut st: libc::stat = unsafe { std::mem::zeroed() };
-        if unsafe { libc::stat(c.as_ptr(), &mut st) } != 0 {
-            return None;
-        }
-        Some(FileId::of_stat(&st))
+        let m = std::fs::metadata(OsStr::from_bytes(path)).ok()?;
+        Some(FileId::of_metadata(&m))
     }
 }
 
@@ -108,22 +122,10 @@ pub struct Entry {
 /// An open archive: its file (kept open for mapping) and its mapped record and name tables.
 pub struct Archive {
     file: std::fs::File,
-    tables: *const u8,
-    tables_len: usize,
+    tables: memmap2::Mmap,
     count: usize,
     records: usize,
     names: usize,
-}
-
-// SAFETY: the tables are an immutable read-only mapping owned by the archive.
-unsafe impl Send for Archive {}
-unsafe impl Sync for Archive {}
-
-impl Drop for Archive {
-    fn drop(&mut self) {
-        // SAFETY: our mapping.
-        unsafe { libc::munmap(self.tables as *mut libc::c_void, self.tables_len) };
-    }
 }
 
 fn u32_at(b: &[u8], o: usize) -> u32 {
@@ -139,16 +141,8 @@ impl Archive {
         let file = std::fs::File::open(dir.join(FILE_NAME)).ok()?;
         let len = file.metadata().ok()?.len();
         let mut header = [0u8; 48];
-        // SAFETY: reads into our buffer.
-        let n = unsafe {
-            libc::pread(
-                file.as_raw_fd(),
-                header.as_mut_ptr() as *mut libc::c_void,
-                48,
-                0,
-            )
-        };
-        if n != 48 || &header[..8] != MAGIC || u32_at(&header, 8) != VERSION {
+        file.read_exact_at(&mut header, 0).ok()?;
+        if &header[..8] != MAGIC || u32_at(&header, 8) != VERSION {
             return None;
         }
         let count = u32_at(&header, 12) as usize;
@@ -162,24 +156,19 @@ impl Archive {
             return None;
         }
         let tables_len = (rec_len + names_len) as usize;
-        // SAFETY: a read-only mapping of the tables, inside the file (checked above).
-        let p = unsafe {
-            libc::mmap(
-                std::ptr::null_mut(),
-                tables_len.max(1),
-                libc::PROT_READ,
-                libc::MAP_PRIVATE,
-                file.as_raw_fd(),
-                rec_off as libc::off_t,
-            )
-        };
-        if p == libc::MAP_FAILED {
-            return None;
+        // SAFETY: a read-only private mapping (MAP_PRIVATE, PROT_READ) of the tables, inside the
+        // file (checked above); archives are written to a temporary file and renamed into place,
+        // never modified under readers.
+        let tables = unsafe {
+            memmap2::MmapOptions::new()
+                .offset(rec_off)
+                .len(tables_len.max(1))
+                .map_copy_read_only(&file)
         }
+        .ok()?;
         Some(Archive {
             file,
-            tables: p as *const u8,
-            tables_len: tables_len.max(1),
+            tables,
             count,
             records: 0,
             names: rec_len as usize,
@@ -187,8 +176,7 @@ impl Archive {
     }
 
     fn tables(&self) -> &[u8] {
-        // SAFETY: the mapping lives as long as `self`.
-        unsafe { std::slice::from_raw_parts(self.tables, self.tables_len) }
+        &self.tables
     }
 
     fn name(&self, i: usize) -> &[u8] {
@@ -305,7 +293,6 @@ fn copy_range_buffered(
     off_out: &mut i64,
     len: usize,
 ) -> std::io::Result<usize> {
-    use std::os::unix::fs::FileExt;
     let mut buf = vec![0u8; len.min(1 << 20)];
     let n = src.read_at(&mut buf, *off_in as u64)?;
     out.write_all_at(&buf[..n], *off_out as u64)?;
@@ -421,24 +408,13 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
                 stats.skipped += 1;
                 continue;
             };
-            // SAFETY: `st` is written by fstat.
-            let mut st: libc::stat = unsafe { std::mem::zeroed() };
-            if unsafe { libc::fstat(src.as_raw_fd(), &mut st) } != 0 {
+            let Ok(meta) = src.metadata() else {
                 stats.skipped += 1;
                 continue;
-            }
-            let id = FileId::of_stat(&st);
-            let mut header = [0u8; crate::header::HEADER_SIZE];
-            // SAFETY: reads into our buffer.
-            let n = unsafe {
-                libc::pread(
-                    src.as_raw_fd(),
-                    header.as_mut_ptr() as *mut libc::c_void,
-                    header.len(),
-                    0,
-                )
             };
-            if n != header.len() as isize || &header[..5] != b"olean" {
+            let id = FileId::of_metadata(&meta);
+            let mut header = [0u8; crate::header::HEADER_SIZE];
+            if src.read_exact_at(&mut header, 0).is_err() || &header[..5] != b"olean" {
                 stats.skipped += 1;
                 continue;
             }
@@ -464,28 +440,9 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
             }
             if tail > 0 {
                 let mut block = [0u8; PAGE as usize];
-                // SAFETY: reads into and writes from our buffer, on our descriptors.
-                let ok = unsafe {
-                    libc::pread(
-                        src.as_raw_fd(),
-                        block.as_mut_ptr() as *mut libc::c_void,
-                        tail,
-                        off_in,
-                    ) == tail as isize
-                        && libc::pwrite(
-                            out.as_raw_fd(),
-                            block.as_ptr() as *const libc::c_void,
-                            block.len(),
-                            off_out,
-                        ) == block.len() as isize
-                };
-                if !ok {
-                    return Err(format!(
-                        "{}: copy failed: {}",
-                        f.display(),
-                        std::io::Error::last_os_error()
-                    ));
-                }
+                src.read_exact_at(&mut block[..tail], off_in as u64)
+                    .and_then(|()| out.write_all_at(&block, off_out as u64))
+                    .map_err(|e| format!("{}: copy failed: {e}", f.display()))?;
             }
             records.extend_from_slice(&(names.len() as u32).to_le_bytes());
             records.extend_from_slice(&(rel.len() as u32).to_le_bytes());
@@ -517,20 +474,9 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
         }
         let rec_off = pos;
         let names_off = rec_off + records.len() as u64;
-        // SAFETY: writes our buffers at the end of our file.
         let w = |b: &[u8], at: u64| -> Result<(), String> {
-            let r = unsafe {
-                libc::pwrite(
-                    out.as_raw_fd(),
-                    b.as_ptr() as *const libc::c_void,
-                    b.len(),
-                    at as i64,
-                )
-            };
-            if r != b.len() as isize {
-                return Err(format!("{}: write failed", tmp.display()));
-            }
-            Ok(())
+            out.write_all_at(b, at)
+                .map_err(|_| format!("{}: write failed", tmp.display()))
         };
         w(&records, rec_off)?;
         w(&names, names_off)?;

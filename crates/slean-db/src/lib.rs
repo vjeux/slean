@@ -29,18 +29,16 @@ use std::sync::Arc;
 /// The bytes of a database: a file mapping, or an owned buffer (tests).
 enum Bytes {
     Mapped(Mmap),
-    /// 8-byte aligned owned bytes.
-    Owned(Vec<u64>, usize),
+    /// Owned bytes in an anonymous (page-aligned) mapping, and their length: never advised away
+    /// (nothing would fault them back in).
+    Owned(Mmap, usize),
 }
 
 impl AsRef<[u8]> for Bytes {
     fn as_ref(&self) -> &[u8] {
         match self {
             Bytes::Mapped(m) => m,
-            // SAFETY: viewing initialized `u64`s as bytes.
-            Bytes::Owned(v, n) => unsafe {
-                std::slice::from_raw_parts(v.as_ptr() as *const u8, *n)
-            },
+            Bytes::Owned(m, n) => &m[..*n],
         }
     }
 }
@@ -171,16 +169,15 @@ impl Db {
     /// A database held in memory (as written by [`build`]).
     pub fn from_vec(b: Vec<u8>) -> Result<Db> {
         let n = b.len();
-        // 8-byte aligned words, in the native byte order so that `Bytes::as_ref` gives `b` back.
-        let v: Vec<u64> = b
-            .chunks(8)
-            .map(|c| {
-                let mut w = [0u8; 8];
-                w[..c.len()].copy_from_slice(c);
-                u64::from_ne_bytes(w)
-            })
-            .collect();
-        Db::from_backing(Arc::new(Bytes::Owned(v, n)))
+        // Page-aligned (the record sections are read in place, which needs 8-byte alignment).
+        let mut m = memmap2::MmapMut::map_anon(n.max(1))
+            .map_err(|e| Error::Io(PathBuf::from("<anonymous mapping>"), e))?;
+        m[..n].copy_from_slice(&b);
+        drop(b);
+        let m = m
+            .make_read_only()
+            .map_err(|e| Error::Io(PathBuf::from("<anonymous mapping>"), e))?;
+        Db::from_backing(Arc::new(Bytes::Owned(m, n)))
     }
 
     fn from_backing(bytes: Arc<Bytes>) -> Result<Db> {

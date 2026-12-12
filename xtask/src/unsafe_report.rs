@@ -278,6 +278,14 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // fingerprints, a command's syntax fingerprint, the command hooks); the dead raw state path
     // (StateFns, write_ext_state, drop_noop_writes, obj_eq) deleted for keyed's typed one.
     ("slean-record", 24),
+    // spec 003 DEC-4 (Dec 12, olean/db's OK): region archives' system calls (the tables' private
+    // read-only mapping, a region mapped at its base address, `copy_file_range`, two `FICLONE`
+    // ioctls) and image.rs's file mapping; stat/pread/pwrite went to std.
+    ("slean-olean", 6),
+    // spec 003 DEC-4 (Dec 12, olean/db's OK): the database file's mapping and its DONTNEED advice,
+    // and the record sections read and written in place (`#[repr(C)]` integer records); the owned
+    // buffer became an anonymous mapping.
+    ("slean-db", 4),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
@@ -291,9 +299,7 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
     ("slean-hooks", 46),
-    ("slean-olean", 16),
     ("slean-image", 12),
-    ("slean-db", 5),
     // `leanchecker`'s main (moved from slean-leanchecker, which no budget listed): its C `main`'s
     // entry and `lean_run_main` call.
     ("slean-leanchecker-bin", 2),
