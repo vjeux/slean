@@ -67,7 +67,7 @@ impl Vk<'_> {
     fn eval_slow(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
         let n = self.ex(e);
         if env == EnvId::EMPTY
-            && let Some(&v) = self.eval_memo.get(&(e.0, env.0, sub.0))
+            && let Some(&v) = self.eval_memo.get(&(e.0, sub.0))
         {
             self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
             return Ok(v);
@@ -77,7 +77,7 @@ impl Vk<'_> {
         self.guard()?;
         let v = self.eval_miss(e, n, env, sub)?;
         if env == EnvId::EMPTY {
-            self.eval_memo.insert((e.0, env.0, sub.0), v);
+            self.eval_memo.insert((e.0, sub.0), v);
             self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
         } else {
             self.eval_open[open_slot(e, env, sub)] = (e.0, env.0, sub.0, v.0);

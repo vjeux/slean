@@ -468,7 +468,8 @@ pub(crate) struct Vk<'a> {
     /// Free variables by type and value, for reuse by binders not in scope.
     canon: FxHashMap<(V, V), SmallVec<[u32; 2]>>,
     // Memos.
-    eval_memo: FxHashMap<MemoKey, V>,
+    /// Values of closed terms (no environment), by term and substitution.
+    eval_memo: FxHashMap<(u32, u32), V>,
     /// Open evaluations ([`eval::EVAL_OPEN`] direct-mapped entries: term, environment,
     /// substitution, value). The direct-mapped tables are fixed-size arrays: a slot masked
     /// to their length needs no bounds check.
