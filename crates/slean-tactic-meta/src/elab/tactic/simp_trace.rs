@@ -282,10 +282,8 @@ pub(crate) fn args_with_suggestions(
             lean_calls::lean::library_suggestions::basic::select(meta(t), g, ls_config)?;
         for sugg in suggestions.iter() {
             let ident = lean_calls::init::meta::defs::lean_mk_ident(sugg.name().clone());
-            let candidates = lean_calls::lean::elab::tactic::simp_trace::resolve_global_const_at_eval_simp_trace(
-                t,
-                ident.raw().clone(),
-            )?;
+            let candidates =
+                slean_meta::dicts::resolve_global_const_meta(meta(t), ident.raw().clone())?;
             for candidate in candidates.iter() {
                 let i = info(&meta(t).inner().ref_());
                 let id = lean_calls::init::meta::defs::mk_c_ident_from(

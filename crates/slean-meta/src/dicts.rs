@@ -232,6 +232,31 @@ pub fn instantiate_mvar_decl_mvars_meta(
     run_meta(m, action).map(drop)
 }
 
+/// `resolveGlobalConst stx` at `MetaM` (the generic declaration on `MetaM`'s dictionaries; Lean
+/// source: src/Lean/ResolveName.lean).
+pub fn resolve_global_const_meta(
+    m: &mut MetaM<'_>,
+    stx: lean_types::init::prelude::Syntax,
+) -> Result<lean_types::List<lean_types::init::prelude::Name>, Exception> {
+    let action = lean_calls::lean::resolve_name::resolve_global_const::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        meta_monad_resolve_name(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        meta_monad_options(),
+        meta_monad_log(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        meta_monad_error(),
+        stx,
+    );
+    run_meta(m, action).map(Value::from_obj)
+}
+
 /// `MetaM`'s `MonadFileMap` (its lifted `MonadLog`'s parent instance).
 pub fn meta_monad_file_map() -> lean_types::lean::data::position::MonadFileMap<Obj> {
     use lean_types::lean::log::MonadLogApi as _;

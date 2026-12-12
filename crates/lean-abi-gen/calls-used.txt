@@ -6954,6 +6954,7 @@ lean::resolve_name::lean_resolve_global_name
 lean::resolve_name::lean_resolve_namespace
 lean::resolve_name::preprocess_syntax_and_resolve
 lean::resolve_name::register_reserved_name_predicate
+lean::resolve_name::resolve_global_const
 lean::resolve_name::resolve_global_const_no_overload
 lean::resolve_name::resolve_local_name
 lean::resolve_name::resolve_name_resolve_global_name
