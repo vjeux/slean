@@ -985,6 +985,7 @@ dependencies = [
  "lean-containers",
  "lean-obj",
  "lean-types",
+ "nix",
  "serde_json",
  "slean-build",
  "slean-coverage",

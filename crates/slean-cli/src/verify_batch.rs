@@ -95,10 +95,16 @@ fn run(args: &[String]) -> Result<i32, String> {
     let groups = slean_snapshot_client::batch::group_by_key(&keys);
     let results: Vec<Json> = if n == 0 {
         vec![]
-    } else if worker || groups.len() == 1 {
-        run_here(snippets, jobs)?
+    } else if worker {
+        // A worker reports on stdout as it goes (`emit`); its parent assembles the results. A
+        // file that crashes the worker leaves no core file (a multi-GB process each time).
+        // 1, not 0: the kernel also skips a piped core helper (`core_pattern` starting with `|`)
+        // for a limit of 1, which a limit of 0 does not stop.
+        let _ = nix::sys::resource::setrlimit(nix::sys::resource::Resource::RLIMIT_CORE, 1, 1);
+        run_here(snippets, jobs)?;
+        return Ok(0);
     } else {
-        // One process per header group, one after another (each uses every core).
+        // One worker process per header group, one after another (each uses every core).
         let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
         let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
         for (_, idx) in &groups {
@@ -172,16 +178,95 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
 }
 
 /// Runs a header group in a child process (`slean verify-batch --worker`); its results.
+/// Runs a header group in child processes (`slean verify-batch --worker`), so that a file that
+/// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
+/// reports each file as it starts and finishes; when it dies, the files it had not started run
+/// in a new worker, and each file it was running runs alone, failing with "the checker
+/// crashed" if its worker dies again (spec 033 FR6).
 fn run_worker_process(group: &[Snippet], jobs: usize) -> Result<Vec<Json>, String> {
+    let n = group.len();
+    let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
+    let mut pending: Vec<usize> = (0..n).collect();
+    while !pending.is_empty() {
+        let files: Vec<&Snippet> = pending.iter().map(|&i| &group[i]).collect();
+        let run = run_worker_once(&files, jobs)?;
+        for (k, r) in &run.done {
+            results[pending[*k]] = Some(r.clone());
+        }
+        let left: Vec<usize> = (0..pending.len())
+            .filter(|k| !run.done.iter().any(|(d, _)| d == k))
+            .collect();
+        if left.is_empty() {
+            break;
+        }
+        let suspects: Vec<usize> = left
+            .iter()
+            .copied()
+            .filter(|k| run.started.contains(k))
+            .collect();
+        if suspects.is_empty() && run.done.is_empty() {
+            // The worker died before starting a file (the header, the runtime): every file fails.
+            for &k in &left {
+                let s = &group[pending[k]];
+                results[pending[k]] = Some(failure(&s.id, &run.crash_message(), 0.0));
+            }
+            break;
+        }
+        for &k in &suspects {
+            let i = pending[k];
+            let alone = run_worker_once(&[&group[i]], 1)?;
+            results[i] = Some(match alone.done.first() {
+                Some((_, r)) => r.clone(),
+                None => failure(&group[i].id, &alone.crash_message(), 0.0),
+            });
+        }
+        pending = left
+            .into_iter()
+            .filter(|k| !suspects.contains(k))
+            .map(|k| pending[k])
+            .collect();
+    }
+    Ok(results
+        .into_iter()
+        .map(|r| r.unwrap_or(Json::Null))
+        .collect())
+}
+
+/// What one worker process reported before it exited.
+struct WorkerRun {
+    done: Vec<(usize, Json)>,
+    started: Vec<usize>,
+    status: std::process::ExitStatus,
+    stderr: String,
+}
+
+impl WorkerRun {
+    fn crash_message(&self) -> String {
+        let tail: Vec<&str> = self.stderr.lines().rev().take(3).collect();
+        let tail: Vec<&str> = tail.into_iter().rev().collect();
+        format!(
+            "the checker crashed on this file ({}){}",
+            self.status,
+            if tail.is_empty() {
+                String::new()
+            } else {
+                format!(": {}", tail.join(" / "))
+            }
+        )
+    }
+}
+
+fn run_worker_once(files: &[&Snippet], jobs: usize) -> Result<WorkerRun, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     let mut child = std::process::Command::new(exe)
         .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
         .stdin(std::process::Stdio::piped())
         .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| format!("verify-batch worker: {e}"))?;
     let mut input = String::new();
-    for s in group {
+    for s in files {
         input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
         input.push('\n');
     }
@@ -189,20 +274,34 @@ fn run_worker_process(group: &[Snippet], jobs: usize) -> Result<Vec<Json>, Strin
     let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
     let out = child.wait_with_output().map_err(|e| e.to_string())?;
     let _ = writer.join();
-    let results: Vec<Json> = String::from_utf8_lossy(&out.stdout)
-        .lines()
-        .filter(|l| !l.trim().is_empty())
-        .map(|l| serde_json::from_str(l).unwrap_or(Json::Null))
-        .collect();
-    if results.len() != group.len() {
-        return Err(format!(
-            "verify-batch worker: {} results for {} files ({})",
-            results.len(),
-            group.len(),
-            out.status
-        ));
+    let (mut done, mut started) = (vec![], vec![]);
+    for l in String::from_utf8_lossy(&out.stdout).lines() {
+        let Ok(v) = serde_json::from_str::<Json>(l) else {
+            continue;
+        };
+        if let Some(i) = v.get("start").and_then(Json::as_u64) {
+            started.push(i as usize);
+        } else if let (Some(i), Some(r)) = (v.get("done").and_then(Json::as_u64), v.get("result")) {
+            done.push((i as usize, r.clone()));
+        }
     }
-    Ok(results)
+    Ok(WorkerRun {
+        done,
+        started,
+        status: out.status,
+        stderr: String::from_utf8_lossy(&out.stderr).to_string(),
+    })
+}
+
+/// A worker's report line on stdout, written whole and flushed (the pool's threads share it).
+fn emit(v: &Json) {
+    static OUT: Mutex<()> = Mutex::new(());
+    let _guard = OUT.lock().unwrap_or_else(|e| e.into_inner());
+    let mut line = v.to_string();
+    line.push('\n');
+    let mut out = std::io::stdout().lock();
+    let _ = out.write_all(line.as_bytes());
+    let _ = out.flush();
 }
 
 /// Runs one header group in this process: Lean starts as the `lean` executable does, imports the
@@ -332,7 +431,12 @@ fn worker_main(_args: Obj) -> Result<Obj, Obj> {
     let results: Vec<Option<Json>> = match import_header(&snippets[0].code, &opts) {
         Err(e) => snippets
             .iter()
-            .map(|s| Some(failure(&s.id, &e, 0.0)))
+            .enumerate()
+            .map(|(i, s)| {
+                let r = failure(&s.id, &e, 0.0);
+                emit(&json!({"done": i, "result": r}));
+                Some(r)
+            })
             .collect(),
         Ok(env) => {
             let work = Arc::new(Work {
@@ -431,8 +535,10 @@ impl Work {
             let Some(s) = self.snippets.get(i) else {
                 return;
             };
+            emit(&json!({"start": i}));
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.check(i, s)))
                 .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+            emit(&json!({"done": i, "result": r}));
             self.results.lock().expect("results")[i] = Some(r);
         }
     }

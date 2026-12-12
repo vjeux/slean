@@ -11,10 +11,11 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 ## Requirements
 
 - **FR1 — Command.** `slean verify-batch [IN | -] [--out OUT] [--jobs N]` MUST read one JSON object per line, `{id, code}` or `{id, path}`, and write one JSON line per input, in input order: `{id, ok, errors, sorry, messages, elapsedMs}`. `messages` are `{severity, line, column, text}`, lines counted in the whole file. A summary goes to stderr.
-- **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. Each group MUST run in one process (a child `slean verify-batch --worker` per group when there are several), because an import's initializers register environment extensions that an earlier import set's environments do not know. That process imports the group's header once (`Lean.Elab.processHeaderCore`, as `lean` does).
+- **FR2 — Header groups.** Files MUST be grouped by their header: the leading `module`, `prelude` and `import` lines, comments and blank lines skipped. Each group MUST run in one process (a child `slean verify-batch --worker`, FR6), because an import's initializers register environment extensions that an earlier import set's environments do not know. That process imports the group's header once (`Lean.Elab.processHeaderCore`, as `lean` does).
 - **FR3 — Elaboration.** Each file's commands MUST be elaborated on its group's imported environment by `Lean.Elab.process`, the command loop `lean` runs after the header, with the options `lean` runs a file with (`internal.cmdlineSnapshots` and `Elab.async` on), on up to `--jobs` (default: the machine's parallelism) tasks of Lean's thread pool. Files are independent: a declaration of one file is not visible in another.
 - **FR4 — Verdict.** `errors` MUST count the file's error messages, `sorry` MUST say whether a "declaration uses `sorry`" warning was logged, and `ok` MUST mean neither. A header that fails to import MUST fail every file of its group with the import's error.
 - **FR5 — Agreement.** For every file of the end-to-end batch and of the Mathlib benchmark, the verdict (an error, a `sorry`, `ok`) MUST equal the reference Lean's on the file.
+- **FR6 — Crash isolation.** A file that brings its checking process down (a stack overflow, an abort) MUST NOT take any other file with it. Workers report each file as it starts and as it finishes; when one dies, the files it had not started MUST run in a new worker, and each file it was running MUST run alone, failing with "the checker crashed on this file" (and the worker's exit status) if its worker dies again. Workers write no core files.
 
 ## Verification plan
 
@@ -25,6 +26,7 @@ Reinforcement learning on proofs checks thousands of independent small files: th
 | FR3 | `xtask verify-batch` | integration |
 | FR4 | `xtask verify-batch` | integration |
 | FR5 | `xtask verify-batch` | integration, corpus |
+| FR6 | `xtask verify-batch` | integration |
 
 ## Decision log
 

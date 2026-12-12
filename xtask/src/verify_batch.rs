@@ -186,8 +186,18 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
             "comment-header",
             "/- a comment -/\n-- another\ntheorem r : 3 = 3 := rfl\n",
         ),
+        // Brings its process down (a stack overflow aborts Lean): the other files of its header
+        // group must not go with it (spec 033 FR6).
+        (
+            CRASH,
+            "partial def deep (n : Nat) : Nat := if n == 0 then 0 else deep (n - 1) + 1\n#eval deep 1000000000\n",
+        ),
+        ("after-crash", "theorem s : 4 = 4 := rfl\n"),
     ]
 }
+
+/// The end-to-end file that crashes its checker.
+const CRASH: &str = "crash";
 
 fn test(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
@@ -232,11 +242,22 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         stderr.clone(),
     );
     for (k, (id, code)) in files.iter().enumerate() {
+        let r = results.get(k).cloned().unwrap_or(Value::Null);
+        if id == CRASH {
+            check(
+                format!("`{id}`: fails alone as a crash"),
+                r["ok"] == false
+                    && r["messages"][0]["text"]
+                        .as_str()
+                        .is_some_and(|t| t.contains("crashed")),
+                r.to_string(),
+            );
+            continue;
+        }
         let f = dir.join(format!("File_{k}.lean"));
         std::fs::write(&f, code).map_err(|e| e.to_string())?;
         let (out, _) = run_lean(&reference, &f, None, &dir.join(format!("File_{k}.out")))?;
         let want = Verdict::of_lean(&parse_lean_output(&out, &format!("File_{k}.lean")));
-        let r = results.get(k).cloned().unwrap_or(Value::Null);
         let got = Verdict::of_batch(&r);
         check(
             format!("`{id}`: the reference Lean's verdict"),
