@@ -18,6 +18,7 @@ pub mod closure;
 pub mod compare;
 pub mod golden;
 pub mod manifest;
+pub mod oleandiff;
 pub mod prepare;
 pub mod report;
 
@@ -260,6 +261,15 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         "run" => run_corpus(&a),
         "bisect" => run_bisect(&a),
+        "olean-diff" => {
+            let (Some(x), Some(y)) = (a.files.first(), a.files.get(1)) else {
+                return Err("usage: cargo xtask corpus olean-diff <a.olean> <b.olean>".into());
+            };
+            for l in oleandiff::run(x, y, 8)? {
+                println!("{l}");
+            }
+            Ok(())
+        }
         "import-repos" => {
             // The repositories: a page's GitHub links (--from-page) or a file of URLs.
             let urls: Vec<String> = if let Some(page) = &a.from_page {
