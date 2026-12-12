@@ -509,6 +509,30 @@ fn nat_to_usize(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
 }
 
+/// The auxiliary local of `g`'s context (a recursive declaration's own name) that `proof` uses,
+/// if any.
+fn recursive_reference(
+    m: &mut lean_types::monad::MetaM<'_>,
+    g: &MVarId,
+    proof: &Expr,
+) -> Result<Option<String>, lean_types::lean::exception::Exception> {
+    let decl = m.get_mvar_decl(g)?;
+    for d in crate::support::lctx_decls(decl.lctx()) {
+        if lean_calls::lean::local_context::is_aux_decl(&d)
+            && lean_calls::lean::expr::contains_f_var(
+                proof,
+                &lean_calls::lean::local_context::fvar_id(&d),
+            )
+        {
+            let n = lean_calls::lean::local_context::user_name(&d);
+            return Ok(Some(
+                crate::support::name_to_string(&n).as_str().to_string(),
+            ));
+        }
+    }
+    Ok(None)
+}
+
 /// Runs one candidate on `parent` (spec 032 FR3): parse, `Tactic.run` on the goals, then the
 /// closed-proof checks when no goal remains (FR8, FR9) or the child state when goals remain.
 pub fn run_candidate(
@@ -590,6 +614,17 @@ pub fn run_candidate(
                 let consts = lean_calls::lean::util::fold_consts::get_used_constants(proof.clone());
                 if consts.iter().any(|c| *c == sorry_ax) {
                     s.not_closed = Some("the proof uses `sorry`".into());
+                    break;
+                }
+                // A call of the declaration's own auxiliary local (recursion) is checked for
+                // termination only when the whole declaration is elaborated (spec 032 FR8).
+                if proof.has_fvar()
+                    && let Some(rec) = recursive_reference(m, g, &proof).map_err(Value::into_obj)?
+                {
+                    s.not_closed = Some(format!(
+                        "the proof calls `{rec}` recursively; termination is checked only when \
+                         the whole declaration is elaborated"
+                    ));
                     break;
                 }
                 if let Some(d) = &guard
