@@ -69,6 +69,10 @@ pub(crate) enum Tag {
     /// An application of a neutral head: `a` = function, `b` = argument, `c` = the head
     /// (a `Const`, `FVar` or `Proj` value), `d` = the number of arguments.
     App,
+    /// An argument not evaluated yet: `a` = its term, `b` = environment (trimmed to the
+    /// term's support), `c` = substitution. Thunks live only in spines and environments
+    /// ([`super::Vk::force`]); its value is memoized in the thunk's `unfold` memo.
+    Thunk,
 }
 
 /// A value node (20 bytes).

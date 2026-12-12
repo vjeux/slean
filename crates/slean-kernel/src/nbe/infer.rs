@@ -586,6 +586,8 @@ impl Vk<'_> {
                 let args = self.args(v);
                 self.inst_args(t, &args)?
             }
+            // The type of an argument not evaluated yet: its term's, without evaluating it.
+            Tag::Thunk => self.infer(ExprId(n.a), EnvId(n.b), Sub(n.c), true)?,
         };
         self.memo_mut(v).ty = t;
         Ok(t)
@@ -669,7 +671,7 @@ impl Vk<'_> {
                 if is_prop_type && !self.is_prop(d)? {
                     return reject("invalid projection");
                 }
-                let p = self.proj(i_name, k, x);
+                let p = self.proj(i_name, k, x)?;
                 r = self.inst(r, p)?;
             } else {
                 r = self.inst(r, self.w.dummy)?;

@@ -69,6 +69,11 @@ impl Vk<'_> {
         if t == s {
             return Ok(true);
         }
+        // Arguments may be thunks: their values are compared.
+        let (t, s) = (self.force(t)?, self.force(s)?);
+        if t == s {
+            return Ok(true);
+        }
         let key = pair(t, s);
         stat!(self.def_eqs);
         if let Some(&r) = self.deq_memo.get(&key)
@@ -405,6 +410,8 @@ impl Vk<'_> {
         let pt = self.nat_pred(t);
         let ps = self.nat_pred(s);
         if let (Some(a), Some(b)) = (pt, ps) {
+            // The predecessors are arguments of `Nat.succ`: thunks are forced.
+            let (a, b) = (self.force(a)?, self.force(b)?);
             return Ok(Some(self.def_eq_core(a, b)?));
         }
         Ok(None)
@@ -843,7 +850,7 @@ impl Vk<'_> {
         }
         let args = self.args(s);
         for (i, &a) in args.iter().enumerate().skip(np) {
-            let p = self.proj(induct, (i - np) as u32, t);
+            let p = self.proj(induct, (i - np) as u32, t)?;
             if !self.def_eq(p, a)? {
                 return Ok(false);
             }

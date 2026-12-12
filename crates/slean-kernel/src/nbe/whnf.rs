@@ -29,6 +29,10 @@ impl<'a> Vk<'a> {
         let n = self.node(v);
         match n.tag {
             Tag::App | Tag::Proj => {}
+            Tag::Thunk => {
+                let f = self.force(v)?;
+                return self.whnf_core(f);
+            }
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -84,7 +88,10 @@ impl<'a> Vk<'a> {
             let c = self.str_to_ctor(x)?;
             x = self.whnf(c)?;
         }
-        Ok(self.proj_field(s, i, x))
+        match self.proj_field(s, i, x) {
+            Some(f) => Ok(Some(self.force(f)?)),
+            None => Ok(None),
+        }
     }
 
     /// Weak head normal form.
@@ -92,6 +99,10 @@ impl<'a> Vk<'a> {
         let n = self.node(v);
         match n.tag {
             Tag::Const | Tag::App | Tag::Proj => {}
+            Tag::Thunk => {
+                let f = self.force(v)?;
+                return self.whnf(f);
+            }
             Tag::FVar => {
                 if self.lctx[n.a as usize].val.is_none() {
                     return Ok(v);
@@ -279,7 +290,9 @@ impl<'a> Vk<'a> {
         let a = self.arg(mk, 2);
         let mut rest = vec![a];
         rest.extend_from_slice(&args[mk_pos + 1..]);
-        Ok(Some(self.apply(args[arg_pos], &rest)?))
+        // The function applied is read: an argument thunk is forced.
+        let f = self.force(args[arg_pos])?;
+        Ok(Some(self.apply(f, &rest)?))
     }
 
     /// The inductive type of a recursor's major premise, read from its type.
@@ -307,7 +320,8 @@ impl<'a> Vk<'a> {
             return Ok(None);
         }
         let args = self.args(v);
-        let mut major = args[major_idx];
+        // The major premise is inspected: an argument thunk is forced.
+        let mut major = self.force(args[major_idx])?;
         if r.k {
             major = self.ctor_when_k(r, major)?;
         }
@@ -434,7 +448,7 @@ impl<'a> Vk<'a> {
         let c = self.mk_const(ctor, ls);
         let mut r = self.mk_apps(c, &targs[..(np as usize).min(targs.len())]);
         for k in 0..nf {
-            let p = self.proj(induct, k, e);
+            let p = self.proj(induct, k, e)?;
             r = self.mk_app(r, p);
         }
         Ok(r)

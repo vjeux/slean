@@ -101,6 +101,9 @@ pub(crate) struct Stats {
     /// Declarations the reference port checked, and the nanoseconds it took.
     pub ref_decls: u64,
     pub ref_ns: u64,
+    /// Thunks made, and thunks forced (lazy arguments).
+    pub thunks: u64,
+    pub forces: u64,
     /// Instantiations of closures, and those answered by the instantiation cache.
     pub insts: u64,
     pub inst_hits: u64,
@@ -113,7 +116,7 @@ pub(crate) struct Stats {
     pub trim_builds: u64,
     pub trim_pushes: u64,
     /// New values by tag (Sort, Nat, NatBig, Str, Pi, PiTyped, Lam, Const, FVar, Proj, App).
-    pub new_by_tag: [u64; 11],
+    pub new_by_tag: [u64; 12],
 }
 
 impl Stats {
@@ -135,6 +138,8 @@ impl Stats {
         self.sessions += o.sessions;
         self.ref_decls += o.ref_decls;
         self.ref_ns += o.ref_ns;
+        self.thunks += o.thunks;
+        self.forces += o.forces;
         self.insts += o.insts;
         self.inst_hits += o.inst_hits;
         for (a, b) in self.evals_by_kind.iter_mut().zip(&o.evals_by_kind) {
@@ -825,6 +830,37 @@ impl<'a> Vk<'a> {
         self.val_index
             .insert_unique(h, (id, h32), |&(_, k)| spread(k));
         V(id)
+    }
+
+    /// An argument `e` in `env`, not evaluated yet ([`Tag::Thunk`]): a thunk lives only in
+    /// spines and environments, and every reader of its value forces it.
+    pub(super) fn mk_thunk(&mut self, e: ExprId, env: EnvId, sub: Sub) -> V {
+        stat!(self.thunks);
+        let env = self.trim(env, e);
+        let open = self.env_open(env);
+        self.intern(Node::new(Tag::Thunk, open, e.0, env.0, sub.0, 0))
+    }
+
+    /// The value `v` stands for: `v` itself, or the evaluation of a thunk (memoized).
+    #[inline(always)]
+    pub(super) fn force(&mut self, v: V) -> R<V> {
+        if self.node(v).tag != Tag::Thunk {
+            return Ok(v);
+        }
+        self.force_thunk(v)
+    }
+
+    #[inline(never)]
+    fn force_thunk(&mut self, v: V) -> R<V> {
+        let m = self.memo(v).unfold;
+        if !m.is_none() {
+            return Ok(m);
+        }
+        stat!(self.forces);
+        let n = self.node(v);
+        let r = self.eval(ExprId(n.a), EnvId(n.b), Sub(n.c))?;
+        self.memo_mut(v).unfold = r;
+        Ok(r)
     }
 
     fn mk_sort(&mut self, l: LevelId) -> V {
@@ -1570,6 +1606,14 @@ impl<'a> Vk<'a> {
                 }
                 s.push(')');
                 s
+            }
+            Tag::Thunk => {
+                let m = self.memo(v).unfold;
+                if m.is_none() {
+                    format!("<thunk of term {}>", n.a)
+                } else {
+                    self.pp(m, depth)
+                }
             }
         }
     }

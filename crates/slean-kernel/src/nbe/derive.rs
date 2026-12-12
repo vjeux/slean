@@ -400,8 +400,8 @@ impl Vk<'_> {
                     stack.extend_from_slice(self.spine_of(v));
                 }
                 Tag::Proj => stack.push(V(x.c)),
-                Tag::Lam | Tag::Pi | Tag::PiTyped => {
-                    if x.tag != Tag::Lam {
+                Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Thunk => {
+                    if matches!(x.tag, Tag::Pi | Tag::PiTyped) {
                         stack.push(V(x.d));
                     }
                     let vals = self.env_values(EnvId(x.b));
@@ -572,7 +572,8 @@ impl Vk<'_> {
                     n: n.c,
                 }
             }
-            Tag::Lam | Tag::Pi | Tag::PiTyped => {
+            // A thunk is compiled as a closure is: its term over its environment's values.
+            Tag::Lam | Tag::Pi | Tag::PiTyped | Tag::Thunk => {
                 let env = EnvId(n.b);
                 let (keep, start, len) = if self.env_open(env) {
                     let vals = self.env_values(env);
@@ -586,7 +587,7 @@ impl Vk<'_> {
                 } else {
                     (Some(env), 0, 0)
                 };
-                let dom = if n.tag == Tag::Lam {
+                let dom = if matches!(n.tag, Tag::Lam | Tag::Thunk) {
                     TRef::Val(V(n.d))
                 } else {
                     self.compile_ref(V(n.d), memo)
@@ -633,7 +634,9 @@ impl Vk<'_> {
         for k in start..start + len {
             let v = match self.derived.ops[k as usize] {
                 TOp::App { head, args, n } => {
+                    // A bound argument at the head is applied: a thunk is forced.
                     let f = get(head, &res);
+                    let f = self.force(f)?;
                     let mut a: smallvec::SmallVec<[V; 16]> = smallvec::SmallVec::new();
                     for j in args..args + n {
                         a.push(get(self.derived.refs[j as usize], &res));
@@ -660,16 +663,20 @@ impl Vk<'_> {
                         }
                     };
                     let d = get(dom, &res);
-                    let open = self.env_open(env) || (tag != Tag::Lam && self.open(d));
+                    let open = self.env_open(env)
+                        || (matches!(tag, Tag::Pi | Tag::PiTyped) && self.open(d));
                     self.intern(Node::new(tag, open, e, env.0, sub, d.0))
                 }
                 TOp::Proj { s, i, x } => {
                     let xv = get(x, &res);
-                    self.proj(s, i, xv)
+                    let xv = self.force(xv)?;
+                    self.proj(s, i, xv)?
                 }
             };
             res.push(v);
         }
-        Ok(get(root, &res))
+        // The reduct is a value, not a thunk (a bound argument at the root is forced).
+        let r = get(root, &res);
+        self.force(r)
     }
 }

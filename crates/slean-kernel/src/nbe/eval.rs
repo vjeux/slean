@@ -38,7 +38,9 @@ impl Vk<'_> {
     #[inline(always)]
     pub(super) fn eval_node(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         if n.kind() == ExprKind::BVar {
-            return self.env_get(env, n.raw_a());
+            // An environment may hold a thunk: reading a variable forces it.
+            let v = self.env_get(env, n.raw_a())?;
+            return self.force(v);
         }
         let env = if n.loose_bvar_range() == 0 {
             EnvId::EMPTY
@@ -102,14 +104,51 @@ impl Vk<'_> {
         let fv = self.eval(f, env, sub)?;
         let mut vs: Vec<V> = Vec::with_capacity(args.len());
         for &a in args.iter().rev() {
-            vs.push(self.eval(a, env, sub)?);
+            vs.push(self.eval_arg(a, env, sub)?);
         }
         self.apply_head(fv, &vs)
     }
 
+    /// An argument of an application: a thunk for an application, a projection or a
+    /// `let` (evaluated where its value is read, [`Vk::force`]), the value of anything
+    /// else (a variable, a closure, a constant or a literal, which cost nothing more).
+    #[inline(always)]
+    fn eval_arg(&mut self, a: ExprId, env: EnvId, sub: Sub) -> R<V> {
+        let n = self.ex(a);
+        match n.kind() {
+            ExprKind::App | ExprKind::Proj | ExprKind::Let => {
+                // A value already computed is used; otherwise the argument waits.
+                let env = if n.loose_bvar_range() == 0 {
+                    EnvId::EMPTY
+                } else {
+                    env
+                };
+                if env == EnvId::EMPTY {
+                    let c = self.eval_closed[(a.0 as usize) & (EVAL_CLOSED - 1)];
+                    if c.0 == a.0 && c.1 == sub.0 {
+                        return Ok(V(c.2));
+                    }
+                    if let Some(&v) = self.eval_memo.get(&(a.0, env.0, sub.0)) {
+                        return Ok(v);
+                    }
+                } else {
+                    let c = self.eval_open[open_slot(a, env, sub)];
+                    if c.0 == a.0 && c.1 == env.0 && c.2 == sub.0 {
+                        return Ok(V(c.3));
+                    }
+                }
+                Ok(self.mk_thunk(a, env, sub))
+            }
+            _ => self.eval_node(a, n, env, sub),
+        }
+    }
+
     fn eval_miss(&mut self, e: ExprId, n: &ExprNode, env: EnvId, sub: Sub) -> R<V> {
         Ok(match n.view() {
-            ExprView::BVar(i) => self.env_get(env, i)?,
+            ExprView::BVar(i) => {
+                let v = self.env_get(env, i)?;
+                self.force(v)?
+            }
             ExprView::Sort(l) => {
                 let l = self.subst_level(sub, l);
                 self.mk_sort(l)
@@ -139,7 +178,7 @@ impl Vk<'_> {
                 let fv = self.eval(f, env, sub)?;
                 let mut vs = [V(0); SPINE];
                 for i in 0..k {
-                    vs[i] = self.eval(args[k - 1 - i], env, sub)?;
+                    vs[i] = self.eval_arg(args[k - 1 - i], env, sub)?;
                 }
                 self.apply_head(fv, &vs[..k])?
             }
@@ -171,7 +210,7 @@ impl Vk<'_> {
             ExprView::MData(_, x) => self.eval(x, env, sub)?,
             ExprView::Proj(s, i, x) => {
                 let xv = self.eval(x, env, sub)?;
-                self.proj(s, i, xv)
+                self.proj(s, i, xv)?
             }
             ExprView::FVar(_) => return reject("unexpected free variable in a declaration"),
             ExprView::MVar(_) => {
@@ -281,12 +320,12 @@ impl Vk<'_> {
 
     /// The projection `s.i` of `x`: the field when `x` is a constructor application
     /// (Lean's `reduce_proj_core`).
-    pub(super) fn proj(&mut self, s: NameId, i: u32, x: V) -> V {
+    pub(super) fn proj(&mut self, s: NameId, i: u32, x: V) -> R<V> {
         if let Some(f) = self.proj_field(s, i, x) {
-            return f;
+            return self.force(f);
         }
         let open = self.open(x);
-        self.intern(Node::new(Tag::Proj, open, s.0, i, x.0, 0))
+        Ok(self.intern(Node::new(Tag::Proj, open, s.0, i, x.0, 0)))
     }
 
     /// Field `i` of `x` if `x` is an application of a constructor of `s`.
