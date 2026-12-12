@@ -1,16 +1,25 @@
-//! Lean/Namespace.lean: the namespace queries over `namespacesExt` (`isNamespace`, and
-//! `registerNamespace`'s check, its entry added by Lean's code).
+//! Lean/Namespace.lean: the namespace queries over `namespacesExt` (`isNamespace`, `getNamespaces`,
+//! and `registerNamespace`'s check, its entry added by Lean's code).
 
 use lean_containers::SMapExt;
 use lean_obj::{LeanLazy, Obj, Value};
+use lean_types::init::data::iterators::basic::Iter;
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::{
     EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi, Visibility,
 };
-use lean_types::{Boxed, BoxedApi};
+use lean_types::{Boxed, BoxedApi, Prod};
 
 type State = SMap<Name, Boxed<Visibility>>;
+
+lean_obj::import! {
+    /// `SMap.iter s` as `getNamespaces` specializes it (`s.map₁.iter.append s.map₂.iter`: the
+    /// hash map's buckets, then the persistent map's trie), compiler-made
+    /// (`Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg`; spec 016 FR53 generates
+    /// it from its IR where no compiled original is linked).
+    fn smap_iter(s: State) -> Iter<Obj, Prod<Name, Boxed<Visibility>>> = "l_Lean_SMap_iter___at___00Lean_Environment_getNamespaces_spec__0___redArg";
+}
 
 /// `{}`: the state's `Inhabited` default.
 static STATE_DEFAULT: LeanLazy<Obj> = LeanLazy::new(|| State::empty().into_obj());
@@ -37,6 +46,14 @@ pub fn is_namespace(env: LeanEnvironment, n: &Name) -> bool {
 }
 pub(crate) fn is_namespace_ref(env: &LeanEnvironment, n: &Name) -> bool {
     with_state(env, |s| s.contains(n))
+}
+
+/// `Environment.getNamespaces env`: an iterator over every namespace of `env`,
+/// `namespacesExt.getState env |>.iter.map (·.1)` (the state's `SMap.iter`, whose pairs `map`
+/// projects to their names without a state of its own, so the iterator is the `SMap`'s).
+pub fn get_namespaces(env: LeanEnvironment) -> Iter<Obj, Name> {
+    let it = smap_iter(with_state(&env, |s| s.clone()));
+    Iter::from_obj(it.into_obj())
 }
 
 /// `Environment.registerNamespace env n`: unchanged when `n` is already a public namespace, else

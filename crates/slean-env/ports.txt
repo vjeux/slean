@@ -1427,7 +1427,7 @@ Lean.copyExtraModUses = extra_mod_uses::copy_extra_mod_uses
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.sanitizeSyntax
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.LoadDynlib.0.Lean.DynlibImpl
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.LoadDynlib.0.Lean.Dynlib.SymbolImpl
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.getNamespaces
+Lean.Environment.getNamespaces = namespace::get_namespaces
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.registerNamespace
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.isNamespace
 

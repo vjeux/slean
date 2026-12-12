@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d742a58db8711a52
+//! ports.txt fingerprint: f427e8f7617fb99e
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3510,7 +3510,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
     forward [
-        l_Lean_Environment_getNamespaces(O) -> O; // Lean.Environment.getNamespaces def (Object) : Object
     ];
     aliases [];
     globals [l___private_Lean_Namespace_0__Lean_namespacesExt];
@@ -3549,6 +3548,9 @@ lean_obj::export! {
     port "_private.Lean.Namespace.0.Lean.initFn._lam_5._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_mk_initial {
         fn l___private_Lean_Namespace_0__Lean_initFn___lam__5_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_Namespace_0__Lean_initFn___lam__5_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Environment.getNamespaces" = crate::namespace::get_namespaces {
+        fn l_Lean_Environment_getNamespaces(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::init::data::iterators::basic::Iter<lean_obj::Obj, lean_types::init::prelude::Name>;
     }
 }
 
