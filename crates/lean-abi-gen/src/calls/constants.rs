@@ -45,6 +45,8 @@ pub struct Generated {
     pub globals: BTreeMap<String, String>,
     /// `(Lean declaration, Rust function)`: the ports.
     pub ports: Vec<(String, String)>,
+    /// The C symbols of the targets generated, in `ports`' order.
+    pub port_symbols: Vec<String>,
     /// The constants left out, with why.
     pub skipped: Vec<(String, String)>,
     /// Each Rust name given, by its kind and C symbol (`c`, `f`, `p<n>`, `G`), so a symbol keeps
@@ -177,12 +179,15 @@ enum ArrayExtern {
     Empty,
     /// `Array.push ◾ a v`.
     Push,
+    /// `Array.replicate ◾ n v` (`lean_mk_array`): `n` copies of `v`.
+    Replicate,
 }
 
 fn array_extern(f: &Name, nargs: usize) -> Option<ArrayExtern> {
     match (f.to_string().as_str(), nargs) {
         ("Array.mkEmpty" | "Array.emptyWithCapacity", 2) => Some(ArrayExtern::Empty),
         ("Array.push", 3) => Some(ArrayExtern::Push),
+        ("Array.replicate", 3) => Some(ArrayExtern::Replicate),
         _ => None,
     }
 }
@@ -202,7 +207,7 @@ fn used_vars(b: &FnBody) -> HashSet<u32> {
             Instr::Vdecl(_, _, Expr::Ctor(_, args) | Expr::Fap(_, args) | Expr::Pap(_, args)) => {
                 args.iter().for_each(&mut read)
             }
-            Instr::Vdecl(_, _, Expr::Box(_, y)) => read(&Arg::Var(*y)),
+            Instr::Vdecl(_, _, Expr::Box(_, y) | Expr::Proj(_, y)) => read(&Arg::Var(*y)),
             Instr::SSet(_, _, _, y, _) | Instr::USet(_, _, y) => read(&Arg::Var(*y)),
             _ => {}
         }
@@ -256,13 +261,15 @@ impl Tr<'_> {
         if !params.is_empty() {
             return Err(format!("{n}: takes parameters"));
         }
-        if scalar(ty).is_some() {
-            return Err(format!("{n}: a scalar constant"));
-        }
         let code = self.body(body)?;
-        let f = format!(
-            "/// `{n}`\npub(crate) fn {fname}() -> lean_obj::Obj {{\n    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {{\n{code}    }});\n    V.get().clone()\n}}\n"
-        );
+        // A scalar constant (a `UInt64`, `USize`, `Bool` or `Float` one): its value, which the glue
+        // stores in the scalar global (spec 016 FR36, `global sym: T = …`).
+        let f = match scalar(ty) {
+            Some(t) => format!("/// `{n}`\npub fn {fname}() -> {t} {{\n{code}}}\n"),
+            None => format!(
+                "/// `{n}`\npub fn {fname}() -> lean_obj::Obj {{\n    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {{\n{code}    }});\n    V.get().clone()\n}}\n"
+            ),
+        };
         self.visiting.remove(n);
         self.fns.insert(fname.clone(), f);
         Ok(fname)
@@ -320,6 +327,13 @@ impl Tr<'_> {
                     };
                     let _ = writeln!(out, "        let {xn} = {v};");
                 }
+                Expr::Proj(i, y) => {
+                    // A field of another value (`proj[i] y`).
+                    let _ = writeln!(
+                        out,
+                        "        let {xn} = x_{y}.ctor().expect(\"a constructor object\").field({i}).clone();"
+                    );
+                }
                 Expr::Lit(LitVal::Str(s), _) => {
                     let _ = writeln!(
                         out,
@@ -337,6 +351,11 @@ impl Tr<'_> {
                             "lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new())"
                                 .to_string()
                         }
+                        Some(ArrayExtern::Replicate) => format!(
+                            "lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![{}; <lean_obj::Nat as lean_obj::Value>::cast_ref(&{}).to_u64().expect(\"a replicate count\") as usize]))",
+                            arg(&args[2], &types, false),
+                            arg(&args[1], &types, true)
+                        ),
                         _ => format!(
                             "lean_obj::Value::into_obj(<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj({}).push({}))",
                             arg(&args[1], &types, false),
@@ -581,6 +600,7 @@ pub fn translate(
                 out.imports.extend(imports);
                 out.globals.extend(globals);
                 out.ports.push((d.name().to_string_escaped(false), f));
+                out.port_symbols.push(t.clone());
             }
             Err(e) => out.skipped.push((d.name().to_string(), e)),
         }
@@ -643,6 +663,65 @@ mod tests {
         out
     }
 
+    /// spec 016 FR46: an initializer-computed constant's projection of another constant reads its
+    /// field, and a scalar constant is a function of its scalar type (the glue's scalar global).
+    #[test]
+    fn projections_and_scalar_constants() {
+        let mk = CtorInfo {
+            name: n("M.T.mk"),
+            cidx: 0,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let c = def(
+            "M.c",
+            0,
+            vec![
+                Instr::Vdecl(
+                    1,
+                    IrType::Object,
+                    Expr::Lit(LitVal::Str("a".into()), LitObj(0)),
+                ),
+                Instr::Vdecl(2, IrType::Object, Expr::Ctor(mk, vec![Arg::Var(1)])),
+            ],
+            ret(2),
+        );
+        let p = def(
+            "M.p",
+            0,
+            vec![
+                Instr::Vdecl(1, IrType::Object, Expr::Fap(n("M.c"), vec![])),
+                Instr::Vdecl(2, IrType::Object, Expr::Proj(0, 1)),
+            ],
+            ret(2),
+        );
+        let s = Decl::Fdecl {
+            name: n("M.s"),
+            params: vec![],
+            ty: IrType::UInt64,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(
+                    1,
+                    IrType::UInt64,
+                    Expr::Lit(LitVal::Num(Nat::Small(7)), LitObj(0)),
+                )],
+                term: ret(1),
+            },
+            info: Default::default(),
+        };
+        let out = run(&[c, p, s], vec![], &["M.p", "M.s"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let p = &out.fns["c_l_m_p"];
+        assert!(
+            p.contains("x_1.ctor().expect(\"a constructor object\").field(0).clone()"),
+            "{p}"
+        );
+        let s = &out.fns["c_l_m_s"];
+        assert!(s.starts_with("/// `M.s`\npub fn c_l_m_s() -> u64 {"), "{s}");
+        assert!(s.contains("7u64"), "{s}");
+    }
+
     #[test]
     fn a_constructor_with_scalar_fields_and_literals() {
         let mk = CtorInfo {
@@ -699,7 +778,7 @@ mod tests {
             "{f}"
         );
         assert!(
-            f.starts_with("/// `M.c`\npub(crate) fn c_l_m_c() -> lean_obj::Obj {"),
+            f.starts_with("/// `M.c`\npub fn c_l_m_c() -> lean_obj::Obj {"),
             "{f}"
         );
         assert!(f.contains("lean_obj::LeanLazy::new(||"), "{f}");
