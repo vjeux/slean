@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7c3abda917657321
+//! ports.txt fingerprint: d6ac14313bc34161
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -18,6 +18,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_TypeName_4279947348____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.deriveTypeNameInstance" = crate::deriving_type_name::derive_type_name_instance {
+        fn l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_deriveTypeNameInstance(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_deriveTypeNameInstance___boxed;
+    }
     port "_private.Lean.Elab.Deriving.TypeName.0.Lean.Elab.initFn._@.Lean.Elab.Deriving.TypeName.4279947348._hygCtx._hyg.2" = crate::deriving_type_name::init_fn_register_type_name_handler {
         fn l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_TypeName_4279947348____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_Deriving_TypeName_0__Lean_Elab_initFn_00___x40_Lean_Elab_Deriving_TypeName_4279947348____hygCtx___hyg_2____boxed;
