@@ -5966,7 +5966,6 @@ lean::widget::user_widget::PANEL_WIDGETS_EXT
 lean::widget::user_widget::add_builtin_module
 lean::widget::user_widget::eval_module_unsafe
 lean::widget::user_widget::eval_widget_instance_unsafe
-lean_export::parse::parse_stream
 lean_std::data::hash_map::basic::array_group_by_key
 lean_std::data::hash_map::basic::empty_with_capacity
 lean_std::data::hash_map::basic::filter

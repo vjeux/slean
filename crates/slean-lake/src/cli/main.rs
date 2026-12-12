@@ -2394,8 +2394,6 @@ fn lake_cache_clean_cmd(c: &mut Cli) -> R<()> {
 // ----- `lake check` (export)
 
 lean_obj::import! {
-    /// `LeanExport.dumpEnv env constants? cliOptions`
-    fn lean_export_dump_env(env: Obj, constants: Obj, cli_options: Obj) -> Result<Obj, IoError> = "l_LeanExport_dumpEnv";
     /// `Lean.importModules imports opts trustLevel plugins leakEnv loadExts level arts`
     fn import_modules_raw(imports: Obj, opts: Obj, trust: u32, plugins: Obj, leak_env: u8, load_exts: u8, level: u8, arts: Obj) -> Result<Obj, IoError> = "l_Lean_importModules";
     /// `Lean.initSearchPath leanSysroot sp`
@@ -2471,7 +2469,14 @@ fn lake_check_export_cmd(c: &mut Cli) -> R<()> {
         2,
         Obj::boxed(1),
     ))?;
-    io(lean_export_dump_env(env, none(), Obj::boxed(0))).map(drop)
+    // slean-leanexport's port by its Rust path (by its C symbol, the reference resolved only
+    // where another call happened to link the crate)
+    io(slean_leanexport::env::dump_env(
+        lean_types::lean::environment::LeanEnvironment::from_obj(env),
+        lean_types::Option::none(),
+        lean_types::List::nil(),
+    ))
+    .map(drop)
 }
 
 // ----- `lake lint`

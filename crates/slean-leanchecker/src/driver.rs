@@ -238,9 +238,10 @@ pub fn check_export(args: &[String], silent: bool) -> Result<u32, IoError> {
         )));
     };
     let handle = handle_mk(&path(export_file), MODE_READ)?;
-    let export_env = lean_calls::lean_export::parse::parse_stream(
-        lean_calls::init::system::io::of_handle(handle),
-    )?;
+    // slean-leanexport's port by its Rust path, so the crate is linked (by its C symbol, the
+    // reference resolved only against the compiled LeanExport object)
+    let export_env =
+        slean_leanexport::parse::parse_stream(lean_calls::init::system::io::of_handle(handle))?;
     let env = lean_calls::lean::environment::mk_empty_environment(0)?;
     let mut kernel_env = lean_calls::lean::environment::to_kernel_env(env);
     let orig_const_map: HashMap<Name, ConstantInfo> = {
