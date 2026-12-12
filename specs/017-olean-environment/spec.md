@@ -47,7 +47,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR8 | `constant_maps_never_read_persistent_constants`; `constant_maps_count_the_constants_of_counted_module_data` | integration |
 | FR9 | `xtask slean` (the new toolchain's leanchecker checks Init.Data.Nat.Basic and exits 0) | integration |
 
-`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean and unhygienic_run.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean and extra_mod_uses_generic.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
 ## Decision log
 

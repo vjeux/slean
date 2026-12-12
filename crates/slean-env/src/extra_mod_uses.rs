@@ -287,3 +287,359 @@ pub fn record_extra_mod_use_from_decl_in(
     }
     Ok(())
 }
+
+// The dictionary-passing entry points: `variable [Monad m] [MonadEnv m] [MonadTrace m]
+// [MonadOptions m] [MonadRef m] [AddMessageContext m]`, each continuation's captures starting
+// with those six instances (`I_*`) and the computations built through their `Monad m`.
+
+use lean_obj::closure::Closure;
+use lean_types::init::prelude::{Monad, MonadRef};
+use lean_types::lean::data::options::MonadOptions;
+use lean_types::lean::environment::MonadEnv;
+use lean_types::lean::extra_mod_uses::IndirectModUse;
+use lean_types::lean::message::AddMessageContext;
+use lean_types::lean::util::trace::MonadTrace;
+use slean_data::monad::Dict;
+
+const I_MONAD: usize = 0;
+const I_ENV: usize = 1;
+const I_TRACE: usize = 2;
+const I_OPTIONS: usize = 3;
+const I_REF: usize = 4;
+const I_AMC: usize = 5;
+const N_INSTS: usize = 6;
+
+/// `getEnv` of the captured `MonadEnv m`.
+fn get_env_m(c: &[Obj]) -> Obj {
+    MonadEnv::<Obj>::cast_ref(&c[I_ENV]).get_env().clone()
+}
+
+/// `modifyEnv (ext.addEntry · entry)` of the captured `MonadEnv m`: the entry added in the
+/// extension's own async mode, as `PersistentEnvExtension.addEntry` does.
+fn modify_env_add_entry(c: &[Obj], ext: Obj, entry: Obj) -> Obj {
+    let f = Closure::from_fn_with(vec![ext, entry], 1, |caps, args| {
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+        let pext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(caps[0].clone());
+        let mode = pext.to_env_extension().async_mode().clone();
+        let env = LeanEnvironment::from_obj(args.into_iter().next().expect("an environment"));
+        crate::environment::add_entry(
+            pext,
+            env,
+            caps[1].clone(),
+            &mode,
+            Name::anonymous(),
+            WriteLog::missing(),
+        )
+        .into_obj()
+    });
+    Closure::cast_ref(MonadEnv::<Obj>::cast_ref(&c[I_ENV]).modify_env()).apply1(f.into_obj())
+}
+
+/// `trace[extraModUses] msg` followed by `then` (an `m Unit`): the message is built from the
+/// captures only when the class is traced, as the `trace[…]` macro's `if` does.
+fn trace_then(c: &[Obj], then: Obj, msg: fn(&[Obj]) -> MessageData) -> Obj {
+    let d = Dict::of(&c[I_MONAD]);
+    let enabled = slean_data::util::trace::is_tracing_enabled_for(
+        Monad::from_obj(c[I_MONAD].clone()),
+        MonadTrace::from_obj(c[I_TRACE].clone()),
+        MonadOptions::from_obj(c[I_OPTIONS].clone()),
+        EXTRA_MOD_USES_CLS.get().clone(),
+    );
+    let mut caps = c.to_vec();
+    caps.push(then);
+    d.bind_with(enabled, caps, move |c, b| {
+        let then = c[c.len() - 1].clone();
+        if b.unbox() != Some(1) {
+            return then;
+        }
+        let t = slean_data::util::trace::add_trace(
+            Monad::from_obj(c[I_MONAD].clone()),
+            MonadTrace::from_obj(c[I_TRACE].clone()),
+            MonadRef::from_obj(c[I_REF].clone()),
+            AddMessageContext::from_obj(c[I_AMC].clone()),
+            EXTRA_MOD_USES_CLS.get().clone(),
+            msg(&c[..c.len() - 1]),
+        );
+        Dict::of(&c[I_MONAD]).bind_with(t, vec![then], |c, _| c[0].clone())
+    })
+}
+
+/// The six instances as continuation captures.
+fn insts(
+    inst_monad: Monad<Obj>,
+    inst_env: MonadEnv<Obj>,
+    inst_trace: MonadTrace<Obj>,
+    inst_options: MonadOptions<Obj>,
+    inst_ref: MonadRef<Obj>,
+    inst_amc: AddMessageContext<Obj>,
+) -> Vec<Obj> {
+    vec![
+        inst_monad.into_obj(),
+        inst_env.into_obj(),
+        inst_trace.into_obj(),
+        inst_options.into_obj(),
+        inst_ref.into_obj(),
+        inst_amc.into_obj(),
+    ]
+}
+
+/// `recordIndirectModUse kind declName` (Lean/ExtraModUses.lean), in any monad with the
+/// module's instances: unless the current module recorded it already (`getEntries` in
+/// `.mainOnly` mode), the use is traced and added to `indirectModUseExt`.
+pub fn record_indirect_mod_use(
+    inst_monad: Monad<Obj>,
+    inst_env: MonadEnv<Obj>,
+    inst_trace: MonadTrace<Obj>,
+    inst_options: MonadOptions<Obj>,
+    inst_ref: MonadRef<Obj>,
+    inst_amc: AddMessageContext<Obj>,
+    kind: LString,
+    decl_name: Name,
+) -> Obj {
+    let mut c = insts(
+        inst_monad,
+        inst_env,
+        inst_trace,
+        inst_options,
+        inst_ref,
+        inst_amc,
+    );
+    let d = Dict::of(&c[I_MONAD]);
+    let get = get_env_m(&c);
+    c.push(kind.into_obj());
+    c.push(decl_name.into_obj());
+    d.bind_with(get, c, |c, env| {
+        let entry = IndirectModUse::mk(
+            LString::from_obj(c[N_INSTS].clone()),
+            Name::from_obj(c[N_INSTS + 1].clone()),
+        );
+        let ext = lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT
+            .get()
+            .clone();
+        let entries = crate::env_extension::simple_get_entries(
+            lean_types::init::prelude::Inhabited::from_obj(EMPTY_MAP.get().clone()),
+            &ext,
+            LeanEnvironment::from_obj(env),
+            &AsyncMode::main_only(),
+        );
+        // `instBEqIndirectModUse` (derived): `kind` and `declName` equal
+        let recorded = entries.iter().any(|e| {
+            let e = IndirectModUse::cast_ref(e);
+            e.kind().as_str() == entry.kind().as_str()
+                && lean_types::derive::BEq::beq(e.decl_name(), entry.decl_name())
+        });
+        if recorded {
+            return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
+        }
+        let modify = modify_env_add_entry(c, ext, entry.into_obj());
+        trace_then(c, modify, |c| {
+            // m!"recording indirect mod use of `{declName}` ({kind})"
+            let parts = [
+                text("recording indirect mod use of `"),
+                lean_calls::lean::message::of_name(Name::from_obj(c[N_INSTS + 1].clone())),
+                text("` ("),
+                text(LString::cast_ref(&c[N_INSTS]).as_str()),
+                text(")"),
+            ];
+            let mut it = parts.into_iter();
+            let first = it.next().expect("parts");
+            it.fold(first, MessageData::compose)
+        })
+    })
+}
+
+/// `recordExtraModUseCore mod isMeta hint` in any monad with the module's instances (captures
+/// `c`: the instances).
+fn record_extra_mod_use_core_m(c: &[Obj], module: Name, is_meta: bool, hint: Name) -> Obj {
+    let d = Dict::of(&c[I_MONAD]);
+    let mut caps = c[..N_INSTS].to_vec();
+    caps.push(module.into_obj());
+    caps.push(Obj::boxed(usize::from(is_meta)));
+    caps.push(hint.into_obj());
+    // `let entry := { module := mod, isExported := (← getEnv).isExporting, isMeta }`
+    d.bind_with(get_env_m(c), caps, |c, env| {
+        let entry = ExtraModUse::mk(
+            Name::from_obj(c[N_INSTS].clone()),
+            LeanEnvironment::cast_ref(&env).is_exporting(),
+            c[N_INSTS + 1].unbox() == Some(1),
+        );
+        let mut caps = c.to_vec();
+        caps.push(entry.into_obj());
+        // `if !(extraModUses.getState (asyncMode := .local) (← getEnv)).contains entry`
+        Dict::of(&c[I_MONAD]).bind_with(get_env_m(c), caps, |c, env| {
+            let entry = ExtraModUse::from_obj(c[N_INSTS + 3].clone());
+            let ext = lean_calls::lean::extra_mod_uses::EXTRA_MOD_USES
+                .get()
+                .clone();
+            let state = simple_state_local(
+                &ext,
+                &LeanEnvironment::from_obj(env),
+                EMPTY_SET.get().clone(),
+            );
+            let contains = lean_calls::lean::data::persistent_hash_set::contains(
+                INST_BEQ_EXTRA_MOD_USE.get().clone(),
+                lean_calls::lean::extra_mod_uses::INST_HASHABLE_EXTRA_MOD_USE
+                    .get()
+                    .clone(),
+                lean_types::lean::data::persistent_hash_set::PersistentHashSet::from_obj(state),
+                entry.clone(),
+            );
+            if contains {
+                return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
+            }
+            let modify = modify_env_add_entry(c, ext, entry.into_obj());
+            trace_then(c, modify, |c| {
+                // m!"recording {public|private} {meta|regular} extra mod use {mod}{ of hint}"
+                let entry = ExtraModUse::cast_ref(&c[N_INSTS + 3]);
+                let hint = &c[N_INSTS + 2];
+                let of_hint = if hint.is_scalar() {
+                    text("")
+                } else {
+                    MessageData::compose(
+                        text(" of "),
+                        lean_calls::lean::message::of_name(Name::from_obj(hint.clone())),
+                    )
+                };
+                let parts = [
+                    text("recording "),
+                    text(if entry.is_exported() {
+                        "public"
+                    } else {
+                        "private"
+                    }),
+                    text(" "),
+                    text(if entry.is_meta() { "meta" } else { "regular" }),
+                    text(" extra mod use "),
+                    lean_calls::lean::message::of_name(Name::from_obj(c[N_INSTS].clone())),
+                    of_hint,
+                    text(""),
+                ];
+                let mut it = parts.into_iter();
+                let first = it.next().expect("parts");
+                it.fold(first, MessageData::compose)
+            })
+        })
+    })
+}
+
+/// `recordExtraModUseCore` for each of `modules` from `i` on, in order, regular uses with the
+/// hint `decl` (captures `c`: the instances).
+fn record_each_m(c: &[Obj], modules: LArray<Name>, i: usize, decl: Name) -> Obj {
+    let Some(m) = modules.get(i).cloned() else {
+        return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
+    };
+    let x = record_extra_mod_use_core_m(c, m, false, decl.clone());
+    let mut caps = c[..N_INSTS].to_vec();
+    caps.push(modules.into_obj());
+    caps.push(decl.into_obj());
+    Dict::of(&c[I_MONAD]).bind_with(x, caps, move |c, _| {
+        record_each_m(
+            c,
+            LArray::from_obj(c[N_INSTS].clone()),
+            i + 1,
+            Name::from_obj(c[N_INSTS + 1].clone()),
+        )
+    })
+}
+
+/// `recordExtraModUseFromDecl declName isMeta` (Lean/ExtraModUses.lean), in any monad with the
+/// module's instances: the module the declaration is imported from (a regular use when the
+/// declaration is itself `meta`), then every module recorded as an indirect use of it.
+pub fn record_extra_mod_use_from_decl_m(
+    inst_monad: Monad<Obj>,
+    inst_env: MonadEnv<Obj>,
+    inst_trace: MonadTrace<Obj>,
+    inst_options: MonadOptions<Obj>,
+    inst_ref: MonadRef<Obj>,
+    inst_amc: AddMessageContext<Obj>,
+    decl_name: Name,
+    is_meta: bool,
+) -> Obj {
+    let mut c = insts(
+        inst_monad,
+        inst_env,
+        inst_trace,
+        inst_options,
+        inst_ref,
+        inst_amc,
+    );
+    let d = Dict::of(&c[I_MONAD]);
+    let get = get_env_m(&c);
+    c.push(decl_name.into_obj());
+    c.push(Obj::boxed(usize::from(is_meta)));
+    d.bind_with(get, c, |c, env| {
+        let env = LeanEnvironment::from_obj(env);
+        let decl = Name::from_obj(c[N_INSTS].clone());
+        let header = crate::environment::header(&env);
+        let modules = header.modules().clone();
+        let found = crate::environment::get_module_idx_for_q(&env, &decl)
+            .get()
+            .cloned()
+            .and_then(|idx| idx.to_u64().and_then(|i| modules.get(i as usize).cloned()));
+        let Some(module) = found else {
+            return Dict::of(&c[I_MONAD]).pure(Obj::boxed(0));
+        };
+        // the indirect uses, read from this `env` (`env.header.modules[modIdx]!.module`)
+        use lean_containers::HashMapExt;
+        type Indirect = lean_types::lean_std::data::hash_map::basic::HashMap<Name, LArray<Nat>>;
+        let indirect = Indirect::from_obj(simple_state_local(
+            lean_calls::lean::extra_mod_uses::INDIRECT_MOD_USE_EXT.get(),
+            &env,
+            EMPTY_MAP.get().clone(),
+        ));
+        let idxs: LArray<Nat> = indirect.get(&decl).cloned().unwrap_or_else(LArray::new);
+        let others: Vec<Name> = idxs
+            .iter()
+            .map(|i| {
+                let m_idx = i.to_u64().map_or(usize::MAX, |i| i as usize);
+                match modules.get(m_idx) {
+                    Some(e) => e.to_import().module().clone(),
+                    None => {
+                        let d = lean_types::init::prelude::Inhabited::<
+                            lean_types::lean::environment::EffectiveImport,
+                        >::from_obj(
+                            lean_calls::lean::environment::INST_INHABITED_EFFECTIVE_IMPORT_DEFAULT
+                                .get()
+                                .clone()
+                                .into_obj(),
+                        );
+                        lean_calls::init::prelude::panic_core(
+                            &d,
+                            LString::new("Error: index out of bounds"),
+                        )
+                        .to_import()
+                        .module()
+                        .clone()
+                    }
+                }
+            })
+            .collect();
+        let mut caps = c.to_vec();
+        caps.push(module.to_import().module().clone().into_obj());
+        caps.push(LArray::from_vec(others).into_obj());
+        // `let isMeta := isMeta && !isMarkedMeta (← getEnv) declName`
+        Dict::of(&c[I_MONAD]).bind_with(get_env_m(c), caps, |c, env| {
+            let decl = Name::from_obj(c[N_INSTS].clone());
+            let is_meta = c[N_INSTS + 1].unbox() == Some(1)
+                && !lean_calls::lean::compiler::meta_attr::is_marked_meta(
+                    LeanEnvironment::from_obj(env),
+                    decl.clone(),
+                );
+            let first = record_extra_mod_use_core_m(
+                c,
+                Name::from_obj(c[N_INSTS + 2].clone()),
+                is_meta,
+                decl,
+            );
+            let caps = c.to_vec();
+            Dict::of(&c[I_MONAD]).bind_with(first, caps, |c, _| {
+                record_each_m(
+                    c,
+                    LArray::from_obj(c[N_INSTS + 3].clone()),
+                    0,
+                    Name::from_obj(c[N_INSTS].clone()),
+                )
+            })
+        })
+    })
+}
