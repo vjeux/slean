@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 558ba093fb2afc6c
+//! ports.txt fingerprint: da68a4b8fcf3a072
 
 lean_obj::export! {
     module std_tactic_bvdecide_lrat_internal_checker = "Std.Tactic.BVDecide.LRAT.Internal.Checker";
@@ -42,8 +42,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Tactic_BVDecide_LRAT_Checker, runtime_initialize_Std_Tactic_BVDecide_LRAT_Parser, runtime_initialize_Std_Tactic_BVDecide_Bitblast, runtime_initialize_Std_Sat_AIG_CNF, runtime_initialize_Std_Sat_AIG_RelabelNat] meta [];
     forward [
-        l_Std_Tactic_BVDecide_Reflect_verifyBVExpr(O, O) -> u8; // Std.Tactic.BVDecide.Reflect.verifyBVExpr def (Object, Object) : UInt8
-        l_Std_Tactic_BVDecide_Reflect_verifyBVExpr___boxed(O, O) -> O; // Std.Tactic.BVDecide.Reflect.verifyBVExpr (boxed)
     ];
     aliases [];
     globals [];
@@ -52,6 +50,10 @@ lean_obj::export! {
     port "Std.Tactic.BVDecide.Reflect.verifyCert" = crate::lrat::verify_cert {
         fn l_Std_Tactic_BVDecide_Reflect_verifyCert(x0: lean_types::lean_std::sat::cnf::basic::CNF<lean_obj::Nat>, x1: lean_obj::LString) -> bool;
         boxed l_Std_Tactic_BVDecide_Reflect_verifyCert___boxed;
+    }
+    port "Std.Tactic.BVDecide.Reflect.verifyBVExpr" = crate::bitblast::verify_bv_expr {
+        fn l_Std_Tactic_BVDecide_Reflect_verifyBVExpr(x0: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::BVPred>, x1: lean_obj::LString) -> bool;
+        boxed l_Std_Tactic_BVDecide_Reflect_verifyBVExpr___boxed;
     }
 }
 

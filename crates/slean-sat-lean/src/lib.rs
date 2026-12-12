@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod bitblast;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod lrat;

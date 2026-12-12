@@ -382,7 +382,7 @@ lean_obj::import! {
 /// `cnf.dimacs`'s bytes, written by slean-sat (perf-sat, spec 028 FR7): `None` for an atom beyond
 /// 64 bits or a clause whose polarities do not match its atoms, which the compiled `dimacs`
 /// writes instead.
-fn dimacs_bytes(cnf: &lean_obj::Obj) -> Option<Vec<u8>> {
+pub(crate) fn dimacs_bytes(cnf: &lean_obj::Obj) -> Option<Vec<u8>> {
     use lean_obj::Value;
     use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
     let cnf = <CNF<lean_obj::Nat> as Value>::cast_ref(cnf);
@@ -406,6 +406,13 @@ fn dimacs_bytes(cnf: &lean_obj::Obj) -> Option<Vec<u8>> {
 
 type Assignment = LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>;
 
+/// The problem `runExternal` hands the solver: Lean's `CNF Nat`, or its DIMACS text already written
+/// (perf-sat, spec 028 FR9: the flat bitblaster's CNF, which never becomes a Lean object).
+pub enum CnfInput<'a> {
+    Lean(&'a lean_obj::Obj),
+    Dimacs(Vec<u8>),
+}
+
 /// `runExternal`'s body (`IO.FS.withTempFile`'s continuation).
 ///
 /// perf-sat (spec 028 FR7; an edit in kernel-perf's port, agreed with kernel-perf): the DIMACS
@@ -415,7 +422,7 @@ type Assignment = LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat
 #[allow(clippy::too_many_arguments)]
 fn run_external_with(
     m: &mut CoreM<'_>,
-    cnf: &lean_obj::Obj,
+    cnf: CnfInput<'_>,
     handle: &lean_obj::Obj,
     cnf_path: &FilePath,
     solver: &FilePath,
@@ -435,6 +442,18 @@ fn run_external_with(
         default_trace_result,
         |_, _| Ok(of_text("Serializing SAT problem to DIMACS file")),
         |m| {
+            let cnf = match cnf {
+                CnfInput::Lean(cnf) => cnf,
+                CnfInput::Dimacs(bytes) => {
+                    if in_process {
+                        return Ok(Some(bytes));
+                    }
+                    let s = LString::new(std::str::from_utf8(&bytes).expect("ASCII"));
+                    lift_io(m, lean_calls::init::system::io::put_str(handle, &s))?;
+                    lift_io(m, lean_calls::init::system::io::flush(handle))?;
+                    return Ok(None);
+                }
+            };
             let bytes = dimacs_bytes(cnf);
             // `SLEAN_SAT_INPROCESS_LOG`: the writer's text against the compiled `cnf.dimacs`.
             if crate::bv_decide::external_in_process::logging() {
@@ -503,7 +522,7 @@ fn run_external_with(
 #[allow(clippy::too_many_arguments)]
 pub fn run_external(
     m: &mut CoreM<'_>,
-    cnf: &lean_obj::Obj,
+    cnf: CnfInput<'_>,
     solver: &FilePath,
     lrat_path: &FilePath,
     trim_proofs: bool,
@@ -545,7 +564,7 @@ pub fn entry_run_external(
     use lean_obj::Value;
     run_external(
         m,
-        cnf.as_obj(),
+        CnfInput::Lean(cnf.as_obj()),
         &solver,
         &lrat_path,
         trim_proofs,

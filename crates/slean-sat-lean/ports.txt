@@ -3,3 +3,4 @@
 # `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
 Std.Tactic.BVDecide.LRAT.Internal.check = lrat::check
 Std.Tactic.BVDecide.Reflect.verifyCert = lrat::verify_cert
+Std.Tactic.BVDecide.Reflect.verifyBVExpr = bitblast::verify_bv_expr

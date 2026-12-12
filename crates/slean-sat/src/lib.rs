@@ -9,10 +9,15 @@
 //!   flat-array architecture of FastLRAT (<https://github.com/0xekez/FastLRAT>): one word buffer
 //!   for the formula and the proof, a byte per atom for the assignment with an undo trail.
 
+//! - [`aig`] and [`bitblast`]: `bv_decide`'s bitblaster and Tseitin translation over flat vectors,
+//!   with exactly the AIG and the CNF of Lean v4.36.0's `Std.Sat.AIG` and
+//!   `Std.Tactic.BVDecide.Bitblast` (spec 028 FR9).
 //! - [`cache`]: the entries of the persistent cache of solver answers (`SLEAN_SAT_CACHE`).
 
 #![forbid(unsafe_code)]
 
+pub mod aig;
+pub mod bitblast;
 pub mod cache;
 pub mod lrat;
 pub mod rng;

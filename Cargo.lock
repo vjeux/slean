@@ -1784,6 +1784,7 @@ dependencies = [
  "slean-meta-match",
  "slean-rt",
  "slean-sat",
+ "slean-sat-lean",
 ]
 
 [[package]]

@@ -97,7 +97,7 @@ pub fn encode(proof: &LArray<IntAction>, cnf: &CNF<LNat>) -> Result<Problem, Uns
 
 /// Checks `p`, charging heartbeats (spec 001 FR5): one per proof step, fewer than Lean's checker
 /// allocates (clause objects and hash maps for every step), so a runaway proof still counts.
-fn check_charged(p: &Problem) -> bool {
+pub(crate) fn check_charged(p: &Problem) -> bool {
     lean_obj::charge(p.steps() as u64);
     slean_sat::lrat::check(p).valid
 }

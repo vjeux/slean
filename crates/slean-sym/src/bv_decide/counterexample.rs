@@ -51,20 +51,34 @@ pub fn reconstruct_counter_example(
     assignment: &LArray<Prod<Boxed<bool>, Nat>>,
     atoms: &HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>,
 ) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
+    let bits = aig
+        .decls()
+        .iter()
+        .enumerate()
+        .filter_map(|(idx, decl)| match decl.view() {
+            DeclView::Atom { idx: bit_var } => {
+                Some((idx, bit_var.var().clone(), bit_var.idx().val().clone()))
+            }
+            _ => None,
+        });
+    reconstruct_counter_example_of_bits(bits, assignment, atoms)
+}
+
+/// `reconstructCounterExample` over the AIG's atoms given as `(node index, variable, bit)` in node
+/// order (perf-sat, spec 028 FR9: the flat bitblaster's AIG feeds it; agreed with tactics).
+pub fn reconstruct_counter_example_of_bits(
+    bits: impl Iterator<Item = (usize, Nat, Nat)>,
+    assignment: &LArray<Prod<Boxed<bool>, Nat>>,
+    atoms: &HashMap<Nat, Prod<Nat, Prod<Expr, Boxed<bool>>>>,
+) -> LArray<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> {
     type BitMap = TreeMap<Nat, Boxed<bool>>;
     let cmp = |a: &Nat, b: &Nat| a.cmp(b);
     let mut sparse: HashMap<Nat, BitMap> = HashMap::empty();
-    for (idx, decl) in aig.decls().iter().enumerate() {
-        let DeclView::Atom { idx: bit_var } = decl.view() else {
-            continue;
-        };
+    for (idx, var, bit) in bits {
         let var_set = assignment.get(idx).map_or(true, |p| p.fst().get());
-        let bit_map = sparse
-            .get(bit_var.var())
-            .cloned()
-            .unwrap_or_else(BitMap::empty);
-        let bit_map = bit_map.insert(cmp, bit_var.idx().val().clone(), Boxed::new(var_set));
-        sparse = sparse.insert(bit_var.var().clone(), bit_map);
+        let bit_map = sparse.get(&var).cloned().unwrap_or_else(BitMap::empty);
+        let bit_map = bit_map.insert(cmp, bit, Boxed::new(var_set));
+        sparse = sparse.insert(var, bit_map);
     }
     let mut final_map: Vec<Prod<Expr, Prod<Boxed<bool>, PackedBitVec>>> = Vec::new();
     let entries: Vec<(Nat, BitMap)> = sparse.fold(Vec::new(), |mut v, k, m| {
