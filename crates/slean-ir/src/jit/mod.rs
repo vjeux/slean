@@ -967,7 +967,7 @@ impl Jit {
                         decl,
                     });
                 }
-                if !abi::lookup_symbol(sym).is_null() {
+                if !abi::lookup_native(sym).is_null() {
                     // A C function with the declaration's own symbol takes every parameter, as
                     // the declarations Lean compiles do and as the interpreter calls it (spec 015
                     // FR1); any other C function takes Lean's C convention, without the
@@ -983,7 +983,7 @@ impl Jit {
                 }
             }
             let bsym = mangled_boxed_name(&self.env.symbol_stem(f));
-            if !abi::lookup_symbol(&bsym).is_null() {
+            if !abi::lookup_native(&bsym).is_null() {
                 let n = decl.params().len();
                 let mut sig = self.m().make_signature();
                 if n > abi::LEAN_CLOSURE_MAX_ARGS {
@@ -999,7 +999,7 @@ impl Jit {
             return Ok(Callee::Interp(decl));
         }
         let sym = self.c_name(&decl);
-        if !abi::lookup_symbol(&sym).is_null() {
+        if !abi::lookup_native(&sym).is_null() {
             let sig = self.signature(&decl, false);
             let func = self.declare_import(&sym, &sig)?;
             return Ok(Callee::Direct {
@@ -1958,7 +1958,7 @@ impl Translator<'_, '_> {
         // raises the error when it is unknown.
         if let Some(decl) = self.jit.decl(f) {
             let sym = self.jit.c_name(&decl);
-            let p = abi::lookup_symbol(&sym);
+            let p = abi::lookup_native(&sym);
             if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
                 // A native constant: its global variable, initialized by its module.
                 let addr = self.b.ins().iconst(types::I64, p as i64);

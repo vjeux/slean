@@ -299,10 +299,75 @@ pub fn lookup_symbol(name: &str) -> *mut c_void {
     unsafe { dlsym(RTLD_DEFAULT, c.as_ptr()) }
 }
 
-/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`).
+/// Opens the shared library `path` globally (`RTLD_NOW | RTLD_GLOBAL`), noted among the objects
+/// whose functions may implement declarations ([`lookup_native`]).
 fn open_global(path: &Path) -> Result<*mut c_void, String> {
     let c = CString::new(path.to_string_lossy().as_bytes()).map_err(|e| e.to_string())?;
-    dl_open(&c, RTLD_NOW | RTLD_GLOBAL).map_err(|e| format!("cannot load {}: {e}", path.display()))
+    let h = dl_open(&c, RTLD_NOW | RTLD_GLOBAL)
+        .map_err(|e| format!("cannot load {}: {e}", path.display()))?;
+    allow_native_object(path);
+    Ok(h)
+}
+
+/// The objects besides the executable whose functions may implement declarations by name
+/// ([`lookup_native`]), by canonical path: the libraries slean-ir opened (sealed ahead-of-time
+/// libraries and shims, the toolchain's runtime library) and those the user named (`--plugin`,
+/// `--load-dynlib`, `Lean.loadDynlib`).
+fn native_objects() -> &'static std::sync::RwLock<std::collections::HashSet<PathBuf>> {
+    static S: std::sync::OnceLock<std::sync::RwLock<std::collections::HashSet<PathBuf>>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// Notes the shared library `path` (one the user named, about to be loaded) among the objects
+/// whose functions may implement declarations.
+pub fn allow_native_object(path: &Path) {
+    let p = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    native_objects().write().unwrap().insert(p);
+}
+
+/// The math functions of the C library that Lean's own `@[extern]` declarations name (`Float` and
+/// `Float32`: `Init/Data/Float.lean`, `Init/Data/Float32.lean`): functions of floating-point
+/// values only, which may implement a declaration wherever they are defined.
+pub const LIBM_NATIVES: &[&str] = &[
+    "acos", "acosf", "acosh", "acoshf", "asin", "asinf", "asinh", "asinhf", "atan", "atan2",
+    "atan2f", "atanf", "atanh", "atanhf", "cbrt", "cbrtf", "ceil", "ceilf", "cos", "cosf", "cosh",
+    "coshf", "exp", "exp2", "exp2f", "expf", "fabs", "fabsf", "floor", "floorf", "fma", "fmaf",
+    "log", "log10", "log10f", "log2", "log2f", "logf", "pow", "powf", "round", "roundf", "sin",
+    "sinf", "sinh", "sinhf", "sqrt", "sqrtf", "tan", "tanf", "tanh", "tanhf",
+];
+
+/// spec 003 FR14 (gap 6): the address of `name` as the native implementation of a declaration
+/// (an `@[extern]` C function, an `@[export]` name, a compiled declaration's symbol), all names
+/// that files on disk (`.ir`, `.olean`) choose. Null unless it is defined by slean's own
+/// executable, by a library slean-ir opened or the user named ([`allow_native_object`]), by
+/// slean-ir at run time, or is one of [`LIBM_NATIVES`]: never another function of the C library or
+/// the system's other libraries (`system`, `execve`, `memcpy`, `dlsym`, ...), which IR from a
+/// file must not reach. A refusal is noted in the probe log (`native-refused`).
+pub fn lookup_native(name: &str) -> *mut c_void {
+    let p = lookup_symbol(name);
+    if p.is_null()
+        || LIBM_NATIVES.contains(&name)
+        || registered_symbols().read().unwrap().contains_key(name)
+    {
+        return p;
+    }
+    static EXE: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
+    let exe = *EXE.get_or_init(|| object_of(lookup_symbol as *const c_void).map_or(0, |o| o.1));
+    let Some((file, base)) = object_of(p) else {
+        return std::ptr::null_mut();
+    };
+    if base == exe {
+        return p;
+    }
+    let canon = std::fs::canonicalize(&file).unwrap_or_else(|_| file.clone());
+    if native_objects().read().unwrap().contains(&canon) {
+        return p;
+    }
+    if crate::probe::enabled() {
+        crate::probe::line(&format!("native-refused\t{name}\t{}", file.display()));
+    }
+    std::ptr::null_mut()
 }
 
 /// `dlopen(name, flags)`: the handle, or `dlerror`'s message.
@@ -417,8 +482,9 @@ unsafe extern "C" {
     fn dladdr(addr: *const c_void, info: *mut DlInfo) -> std::ffi::c_int;
 }
 
-/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`).
-pub fn in_aot_library(addr: usize) -> bool {
+/// The object (its file, as the dynamic loader names it, and its load address) that defines the
+/// address `addr`.
+fn object_of(addr: *const c_void) -> Option<(PathBuf, usize)> {
     let mut info = DlInfo {
         dli_fname: std::ptr::null(),
         dli_fbase: std::ptr::null_mut(),
@@ -426,15 +492,20 @@ pub fn in_aot_library(addr: usize) -> bool {
         dli_saddr: std::ptr::null_mut(),
     };
     // SAFETY: dladdr fills `info` for an address of the process; its file name is a C string
-    // owned by the dynamic loader.
+    // owned by the dynamic loader, copied here.
     unsafe {
-        if dladdr(addr as *const c_void, &mut info) == 0 || info.dli_fname.is_null() {
-            return false;
+        if dladdr(addr, &mut info) == 0 || info.dli_fname.is_null() {
+            return None;
         }
-        std::ffi::CStr::from_ptr(info.dli_fname)
-            .to_bytes()
-            .ends_with(b".slean.so")
+        let file = std::ffi::CStr::from_ptr(info.dli_fname).to_string_lossy();
+        Some((PathBuf::from(file.as_ref()), info.dli_fbase as usize))
     }
+}
+
+/// Whether `addr` is code of an ahead-of-time library slean built (`*.slean.so`).
+pub fn in_aot_library(addr: usize) -> bool {
+    object_of(addr as *const c_void)
+        .is_some_and(|(file, _)| file.as_os_str().as_encoded_bytes().ends_with(b".slean.so"))
 }
 
 /// Binds the runtime functions from the running process (the runtime is linked in or was loaded
@@ -872,4 +943,41 @@ scalar_accessors! {
     lean_ctor_get_uint64, lean_ctor_set_uint64: u64;
     lean_ctor_get_float, lean_ctor_set_float: f64;
     lean_ctor_get_float32, lean_ctor_set_float32: f32;
+}
+
+#[cfg(test)]
+mod native_tests {
+    /// spec 003 FR14 (gap 6): a name chosen by IR reaches no function of the C library but the
+    /// math functions Lean's own `Float` externs use, nor one of the dynamic loader: the process
+    /// has `system`, `execve`, `memcpy` and `dlsym`, and `lookup_native` gives none of them.
+    #[test]
+    fn natives_from_the_system_libraries_are_refused_but_libm_math() {
+        for name in ["system", "execve", "memcpy", "dlsym", "mprotect"] {
+            assert!(
+                !super::lookup_symbol(name).is_null(),
+                "{name}: in the process"
+            );
+            assert!(super::lookup_native(name).is_null(), "{name}: refused");
+        }
+        // The C library's math functions, loaded here as slean's binary links them (and not
+        // among the libraries slean-ir opened).
+        let _ = super::dl_open(c"libm.so.6", super::RTLD_NOW | super::RTLD_GLOBAL);
+        for name in ["sqrt", "sin", "atan2f", "fma"] {
+            assert!(
+                !super::lookup_native(name).is_null(),
+                "{name}: a Float extern"
+            );
+        }
+    }
+
+    /// spec 003 FR14 (gap 6): a function slean-ir registered at run time (compiled code) is a
+    /// native implementation.
+    #[test]
+    fn registered_symbols_are_natives() {
+        super::register_symbol("slean_fr14_registered_probe", 0x1000);
+        assert_eq!(
+            super::lookup_native("slean_fr14_registered_probe") as usize,
+            0x1000
+        );
+    }
 }

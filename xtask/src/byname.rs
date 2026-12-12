@@ -66,6 +66,7 @@ const CALLS: &[(&str, usize)] = &[
     ("dynsym::lookup", 0),
     ("dynsym::find", 0),
     ("lookup_symbol", 0),
+    ("lookup_native", 0),
     ("port::original", 0),
     ("port::resolve", 0),
     ("original_addr", 0),
@@ -112,6 +113,21 @@ pub const DYNAMIC: &[(&str, &str, &str)] = &[
         "crates/slean-ir/src/jit/aot.rs",
         "lookup_symbol",
         "AOT: C symbols of the declarations a package's code calls",
+    ),
+    (
+        "crates/slean-ir/src/interp.rs",
+        "lookup_native",
+        "the IR interpreter: the C symbol of a declaration it calls natively (boxed or mangled name, or its @[export] name), found only in slean's executable or a library slean-ir opened or the user named (spec 003 FR14)",
+    ),
+    (
+        "crates/slean-ir/src/jit/mod.rs",
+        "lookup_native",
+        "the JIT: C symbols of the declarations its IR calls (extern names, boxed wrappers, mangled compiled names), found only where spec 003 FR14 allows",
+    ),
+    (
+        "crates/slean-ir/src/jit/aot.rs",
+        "lookup_native",
+        "AOT: C symbols of the declarations a package's code calls, found only where spec 003 FR14 allows",
     ),
     (
         "crates/slean-ir/src/jit/aot.rs",

@@ -321,6 +321,8 @@ fn load_soname_stubs(cache: &Path, key: &crate::jit::seal::Key) -> Result<(), St
 /// initializer run. Returns the shim's path, `None` when the process has every function the
 /// plugin imports.
 pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
+    // spec 003 FR14: the user named this library, so its functions may implement declarations.
+    crate::abi::allow_native_object(plugin);
     // The runtime functions slean-ir calls, bound to this process's (the frontend's `Dynlib.load`
     // may run before anything else of slean-ir).
     crate::abi::load_process()?;

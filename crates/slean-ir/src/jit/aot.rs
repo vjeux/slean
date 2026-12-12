@@ -120,10 +120,10 @@ impl Jit {
                     // A C function: exported by the runtime, else (a static-inline function of
                     // `lean.h` without an inline lowering in `ops`) the boxed wrapper Lean's
                     // libraries compiled for the extern.
-                    if crate::abi::lookup_symbol(sym).is_null() {
+                    if crate::abi::lookup_native(sym).is_null() {
                         let stem = self.env.symbol_stem(f);
                         let bsym = crate::name::mangled_boxed_name(&stem);
-                        if crate::abi::lookup_symbol(&bsym).is_null() {
+                        if crate::abi::lookup_native(&bsym).is_null() {
                             // Lean's C backend could not link this; the interpreter raises an
                             // error when it is called (`call` in ir_interpreter.cpp).
                             return Ok(Callee::Missing(format!(
@@ -293,8 +293,8 @@ impl Jit {
             return r;
         }
         let boxed = crate::name::mangled_boxed_name(&stem);
-        let r = !crate::abi::lookup_symbol(&boxed).is_null()
-            || !crate::abi::lookup_symbol(&self.c_name(decl)).is_null();
+        let r = !crate::abi::lookup_native(&boxed).is_null()
+            || !crate::abi::lookup_native(&self.c_name(decl)).is_null();
         self.unit().reference_native.insert(stem, r);
         r
     }

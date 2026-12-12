@@ -904,7 +904,7 @@ impl Interp {
         // its module's, compiled with the module's initializer.
         if code.is_extern || (wants_native && self.env.module_has_native_code(&code.name)) {
             let (mut mangled, boxed) = self.env.native_names(&code.name);
-            let p = abi::lookup_symbol(&boxed);
+            let p = abi::lookup_native(&boxed);
             if !p.is_null() {
                 r = Some(Native {
                     addr: p,
@@ -915,7 +915,7 @@ impl Interp {
                 if let Some(e) = self.env.export_name(&code.name) {
                     mangled = e;
                 }
-                let p = abi::lookup_symbol(&mangled);
+                let p = abi::lookup_native(&mangled);
                 if !p.is_null() {
                     r = Some(Native {
                         addr: p,
