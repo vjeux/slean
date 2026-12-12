@@ -428,8 +428,6 @@ use slean_core::rt::names::name as ad_name;
 static N_ADD_DECL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["addDecl"]));
 static N_KERNEL: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["Kernel"]));
 static N_PROFILER: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["profiler"]));
-static N_TRACE_PROFILER: lean_obj::LeanLazy<Name> =
-    lean_obj::LeanLazy::new(|| ad_name(&["trace", "profiler"]));
 static N_PRIVATE_IN_PUBLIC: lean_obj::LeanLazy<Name> =
     lean_obj::LeanLazy::new(|| ad_name(&["backward", "privateInPublic"]));
 static N_SORRY_AX: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| ad_name(&["sorryAx"]));
@@ -457,12 +455,6 @@ fn ad_set_env(m: &mut CoreM<'_>, env: LeanEnvironment) {
     crate::core_m_ops::core_modify_env(m, |_| env);
 }
 /// `isTracingEnabledFor cls` or `trace.profiler` on: `withTraceNode cls` records a node.
-fn ad_traced(m: &CoreM<'_>, opts: &Options, cls: &Name) -> bool {
-    use lean_types::lean::core_m::{ColdApi, ContextApi};
-    let inherited = m.ctx().to_cold().inherited_trace_options().clone();
-    slean_data::util::trace::check_trace_option(&inherited, opts, cls.clone())
-        || slean_data::data::options::get_bool(opts, N_TRACE_PROFILER.get(), false)
-}
 fn ad_cancel_tk(m: &CoreM<'_>) -> LOption<CancelToken> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
     m.ctx().to_cold().cancel_tk_q().clone()
@@ -482,11 +474,71 @@ pub fn add_decl(
     Ok(Obj::boxed(0))
 }
 
-/// `addDeclCore decl forceExpose`: the declaration added asynchronously when it is a theorem, a
-/// definition, an opaque or an axiom (its preliminary constant committed at once, the kernel check
-/// in a task under `Elab.async`), otherwise synchronously. With `addDecl` or `Kernel` traces, or
-/// the profiler, on, the original (which records them).
+/// `addDeclCore decl forceExpose`: under an `addDecl` trace node, the declaration added
+/// asynchronously when it is a theorem, a definition, an opaque or an axiom (its preliminary
+/// constant committed at once, the kernel check in a task under `Elab.async`), otherwise
+/// synchronously; each exporting decision traced as the original does.
 pub fn add_decl_core(
+    m: &mut CoreM<'_>,
+    decl: Declaration,
+    force_expose: bool,
+) -> Result<Obj, CoreException> {
+    let names = lean_calls::lean::declaration::get_names(decl.clone());
+    slean_core::rt::trace::with_trace_node(
+        m,
+        N_ADD_DECL.get(),
+        slean_core::rt::trace::default_trace_result::<Obj>,
+        |_, _| Ok(ad_names_msg("adding declarations ", names.clone())),
+        |m| add_decl_core_body(m, decl, force_expose),
+        true,
+        "",
+    )
+}
+
+/// `m!"{prefix}{names}"`: the prefix, then the names as a list.
+fn ad_names_msg(
+    prefix: &str,
+    names: lean_types::List<Name>,
+) -> lean_types::lean::message::MessageData {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let items: Vec<MessageData> = names
+        .iter()
+        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+        .collect();
+    MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(prefix)),
+        lean_calls::lean::message::of_list(lean_types::List::from_vec(items)),
+    )
+}
+
+/// `trace[addDecl] m!"exporting {what} {name} as axiom"`.
+fn ad_trace_exporting_as_axiom(
+    m: &mut CoreM<'_>,
+    what: &str,
+    name: &Name,
+) -> Result<(), CoreException> {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    slean_core::rt::trace::trace(m, N_ADD_DECL.get(), || {
+        MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    &format!("exporting {what} "),
+                )),
+                lean_calls::lean::message::of_name(name.clone()),
+            ),
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(" as axiom")),
+        )
+    })
+}
+
+/// `trace[addDecl] msg` of a plain message.
+fn ad_trace_text(m: &mut CoreM<'_>, msg: &str) -> Result<(), CoreException> {
+    slean_core::rt::trace::trace(m, N_ADD_DECL.get(), || {
+        lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(msg))
+    })
+}
+
+fn add_decl_core_body(
     m: &mut CoreM<'_>,
     decl: Declaration,
     force_expose: bool,
@@ -499,12 +551,6 @@ pub fn add_decl_core(
         AddConstAsyncResultApi, ConstantKind, EnvironmentHeaderApi, LeanEnvironmentApi,
     };
     let opts = ad_options(m);
-    if ad_traced(m, &opts, N_ADD_DECL.get())
-        || ad_traced(m, &opts, N_KERNEL.get())
-        || slean_data::data::options::get_bool(&opts, N_PROFILER.get(), false)
-    {
-        return crate::exports::lean_adddecl::originals::add_decl_core(m, decl, force_expose);
-    }
     let names = lean_calls::lean::declaration::get_names(decl.clone());
     crate::core_m_ops::core_modify_env(m, |env| {
         names.iter().fold(env, |e, n| {
@@ -517,25 +563,29 @@ pub fn add_decl_core(
     let axiom = |v: &ConstantVal, is_unsafe: bool| {
         LOption::some(ConstantInfo::axiom_info(AxiomVal::mk(v.clone(), is_unsafe)))
     };
+    // the case's constant, and what it is exported as (traced as `exporting <what> … as axiom`)
     let defn_case = |d: &lean_types::lean::declaration::DefinitionVal| {
         let ex = if !force_expose && is_module && !exporting {
-            axiom(d.to_constant_val(), d.safety() != DefinitionSafety::Safe)
+            Some(axiom(
+                d.to_constant_val(),
+                d.safety() != DefinitionSafety::Safe,
+            ))
         } else {
-            LOption::none()
+            None
         };
         (
             d.to_constant_val().name().clone(),
             ConstantInfo::defn_info(d.clone()),
             ConstantKind::Defn,
-            ex,
+            ex.map(|e| (e, "definition")),
         )
     };
-    let (name, info, kind, mut exported) = match decl.view() {
+    let (name, info, kind, ex) = match decl.view() {
         DeclarationView::ThmDecl { val } => {
             let ex = if !force_expose && is_module {
-                axiom(val.to_constant_val(), false)
+                Some((axiom(val.to_constant_val(), false), "theorem"))
             } else {
-                LOption::none()
+                None
             };
             (
                 val.to_constant_val().name().clone(),
@@ -550,9 +600,9 @@ pub fn add_decl_core(
         }
         DeclarationView::OpaqueDecl { val } => {
             let ex = if !force_expose && is_module && !exporting {
-                axiom(val.to_constant_val(), val.is_unsafe())
+                Some((axiom(val.to_constant_val(), val.is_unsafe()), "opaque"))
             } else {
-                LOption::none()
+                None
             };
             (
                 val.to_constant_val().name().clone(),
@@ -565,9 +615,19 @@ pub fn add_decl_core(
             val.to_constant_val().name().clone(),
             ConstantInfo::axiom_info(val.clone()),
             ConstantKind::Axiom,
-            LOption::none(),
+            None,
         ),
-        _ => return add_decl_core_do_add(m, decl),
+        _ => {
+            ad_trace_text(m, "no matching async adding rules, adding synchronously")?;
+            return add_decl_core_do_add(m, decl);
+        }
+    };
+    let mut exported = match ex {
+        Some((e, what)) => {
+            ad_trace_exporting_as_axiom(m, what, &name)?;
+            e
+        }
+        None => LOption::none(),
     };
     // Checked early, so that no extension panics before the kernel's own check.
     if crate::environment::contains_on_branch(&env, &name) {
@@ -582,8 +642,10 @@ pub fn add_decl_core(
         .all(lean_calls::lean::private_name::is_private_name);
     if all_private {
         exported = if slean_data::data::options::get_bool(&opts, N_PRIVATE_IN_PUBLIC.get(), false) {
+            ad_trace_text(m, "private decl under `privateInPublic`, exporting as is")?;
             LOption::some(info.clone())
         } else {
+            ad_trace_text(m, "not exporting private declaration at all")?;
             LOption::none()
         };
     } else if exported.get().is_some() {
@@ -607,6 +669,7 @@ pub fn add_decl_core(
             });
         }
     } else {
+        ad_trace_text(m, "no matching exporting rules, exporting as is")?;
         exported = LOption::some(info.clone());
     }
     let env = ad_get_env(m);
@@ -716,12 +779,54 @@ fn add_decl_core_do_add_and_commit(
 /// is added as an axiom (`addAsAxiom`) to avoid follow-up errors and the error rethrown. With the
 /// profiler or a `Kernel` trace on, the original (which records them).
 pub fn add_decl_core_do_add(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
+    // `profileitM Exception "type checking" (← getOptions) do withTraceNode `Kernel …`
     let opts = ad_options(m);
-    if ad_traced(m, &opts, N_KERNEL.get())
-        || slean_data::data::options::get_bool(&opts, N_PROFILER.get(), false)
-    {
-        return crate::exports::lean_adddecl::originals::add_decl_core_do_add(m, decl);
+    if !slean_data::data::options::get_bool(&opts, N_PROFILER.get(), false) {
+        return add_decl_core_do_add_traced(m, decl);
     }
+    let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![decl.into_obj()],
+        0,
+        |m, caps, _| {
+            add_decl_core_do_add_traced(m, Declaration::cast_ref(&caps[0]).clone())
+                .map_err(Value::into_obj)
+        },
+    );
+    // the action applied to the handle's arguments: an `EIO Exception Unit`
+    let n = <CoreM<'static> as lean_obj::monad::MonadHandle>::ARGS;
+    let eio =
+        lean_obj::closure::Closure::from_fn_with(vec![act.into_obj()], n + 1, |caps, mut args| {
+            args.pop();
+            lean_obj::closure::est_out(Ok(lean_obj::closure::Closure::cast_ref(&caps[0])
+                .clone()
+                .apply(args)))
+        })
+        .call(m, Vec::new())
+        .unwrap_or_else(|_| unreachable!("a partial application"));
+    lean_calls::lean::util::profile::profileit_io_unsafe::<CoreException, Obj>(
+        &lean_obj::LString::new("type checking"),
+        &opts,
+        eio,
+        Name::anonymous(),
+    )
+}
+
+/// `doAdd`'s body under its `Kernel` trace node: `warnIfUsesSorry`, then the kernel's check; when
+/// it fails, the declaration added as an axiom (`addAsAxiom`) and the error rethrown.
+fn add_decl_core_do_add_traced(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
+    let names = lean_calls::lean::declaration::get_top_level_names(decl.clone());
+    slean_core::rt::trace::with_trace_node(
+        m,
+        N_KERNEL.get(),
+        slean_core::rt::trace::default_trace_result::<Obj>,
+        |_, _| Ok(ad_names_msg("typechecking declarations ", names.clone())),
+        |m| add_decl_core_do_add_body(m, decl),
+        true,
+        "",
+    )
+}
+
+fn add_decl_core_do_add_body(m: &mut CoreM<'_>, decl: Declaration) -> Result<Obj, CoreException> {
     warn_if_uses_sorry(m, decl.clone())?;
     let d = decl.clone();
     lean_obj::except::try_catch(
