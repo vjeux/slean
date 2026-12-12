@@ -5559,9 +5559,7 @@ lean::meta::tactic::revert::revert
 lean::meta::tactic::revert::revert_all
 lean::meta::tactic::rewrite::rewrite
 lean::meta::tactic::rewrites::add_suggestion
-lean::meta::tactic::rewrites::create_module_tree_ref
 lean::meta::tactic::rewrites::rewrite_candidates
-lean::meta::tactic::rewrites::rw_find_decls
 lean::meta::tactic::rewrites::rw_lemma
 lean::meta::tactic::rfl::REFL_EXT
 lean::meta::tactic::rfl::apply_rfl

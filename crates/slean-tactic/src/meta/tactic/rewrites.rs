@@ -439,11 +439,7 @@ pub fn rewrite_candidates(
     use lean_types::BoxedApi;
     // Every lemma that could match some subexpression.
     let mut op = |m: &mut MetaM<'_>, e: &Expr| {
-        let r = lean_calls::lean::meta::tactic::rewrites::rw_find_decls(
-            m,
-            module_ref.clone(),
-            e.clone(),
-        )?;
+        let r = rw_find_decls(m, module_ref, e)?;
         Ok(r.iter()
             .map(|p| (p.fst().clone(), p.snd().fst().get(), p.snd().snd().clone()))
             .collect::<Vec<(Name, bool, Nat)>>())
@@ -856,4 +852,168 @@ pub fn backward_weight() -> lean_obj::Nat {
 /// `constantsPerImportTask` (private): 6500.
 pub fn constants_per_import_task() -> lean_obj::Nat {
     lean_obj::Nat::small(6500)
+}
+
+// ---- The imported-declaration index (`addImport`, `createModuleTreeRef`, `rwFindDecls`).
+
+use lean_obj::Value as _;
+
+lean_obj::global! {
+    /// `ext : IO.Ref (Option (LazyDiscrTree (Name × RwDirection)))` (private): the process-global
+    /// tree of imported candidates.
+    pub static RW_EXT: Obj = "l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_ext";
+}
+
+type RwEntry = Prod<Name, lean_types::Boxed<lean_types::lean::meta::tactic::rewrites::RwDirection>>;
+
+/// `addImport name c` (private): an imported equation or iff's candidate entries, its left side
+/// keyed forward and its right side backward; none for unsafe, completion-hidden, deprecated,
+/// injectivity (`injEq`, `sizeOf_spec`, `…_inj`, `…_inj'`) or metaprogramming declarations.
+fn add_import(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    c: lean_types::lean::environment::AsyncConstantInfo,
+) -> MetaResult<LArray<Obj>> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::meta::tactic::rewrites::RwDirection;
+    use slean_core::rt::core_m::CoreOps as _;
+    if lean_calls::lean::environment::is_unsafe(c.clone()) {
+        return Ok(LArray::new());
+    }
+    let env = m.inner().env();
+    if !slean_meta::completion_name::allow_completion(&env, name) {
+        return Ok(LArray::new());
+    }
+    // Don't report deprecated lemmas.
+    if slean_linter::deprecated::is_deprecated(&env, name) {
+        return Ok(LArray::new());
+    }
+    // Remove some injectivity lemmas which are not useful to rewrite by.
+    if let lean_types::init::prelude::NameView::Str { str, .. } = name.view() {
+        let n = str.as_str();
+        if n == "injEq" || n == "sizeOf_spec" || n.ends_with("_inj") || n.ends_with("_inj'") {
+            return Ok(LArray::new());
+        }
+    }
+    // Don't report lemmas from metaprogramming namespaces.
+    if crate::meta::tactic::library_search::name_is_metaprogramming(name) {
+        return Ok(LArray::new());
+    }
+    // Only the signature is needed; this avoids blocking on async theorem bodies (lean4#13705).
+    let ty = lean_calls::lean::environment::to_constant_val(c)
+        .r#type()
+        .clone();
+    let value = |d: RwDirection| RwEntry::new(name.clone(), lean_types::Boxed::new(d)).into_obj();
+    m.with_new_mctx_depth(false, |m| {
+        m.with_reducible(|m| {
+            m.forall_telescope_reducing(ty, false, false, |m, _, ty| {
+                let f = lean_calls::lean::expr::get_app_fn(&ty);
+                let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(ty.clone())
+                    .iter()
+                    .cloned()
+                    .collect();
+                let sides = match f.view() {
+                    ExprView::Const { decl_name, .. } => {
+                        if calls::name_beq(decl_name, &slean_core::rt::names::name(&["Eq"]))
+                            && args.len() == 3
+                        {
+                            Some((args[1].clone(), args[2].clone()))
+                        } else if calls::name_beq(decl_name, &slean_core::rt::names::name(&["Iff"]))
+                            && args.len() == 2
+                        {
+                            Some((args[0].clone(), args[1].clone()))
+                        } else {
+                            None
+                        }
+                    }
+                    _ => None,
+                };
+                let Some((lhs, rhs)) = sides else {
+                    return Ok(LArray::new());
+                };
+                let a = slean_meta::lazy_discr_tree::init_entry_from_expr(
+                    m,
+                    &lhs,
+                    value(RwDirection::Forward),
+                )?;
+                let b = slean_meta::lazy_discr_tree::init_entry_from_expr(
+                    m,
+                    &rhs,
+                    value(RwDirection::Backward),
+                )?;
+                Ok(LArray::from_vec(vec![a.into_obj(), b.into_obj()]))
+            })
+        })
+    })
+}
+
+fn add_import_closure() -> Obj {
+    use lean_types::monad::MetaFamily;
+    lean_obj::closure::Closure::from_monadic_fn::<MetaFamily>(2, |m, mut args| {
+        let c = lean_types::lean::environment::AsyncConstantInfo::from_obj(
+            args.pop().expect("two arguments"),
+        );
+        let name = Name::from_obj(args.pop().expect("two arguments"));
+        add_import(m, &name, c)
+            .map(|a| a.into_obj())
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj()
+}
+
+/// `droppedKeys`: `[[.star], [.const `Eq 3, .star, .star, .star]]`, the same keys as LibrarySearch's
+/// (its compiled closed term, value for value).
+fn dropped_keys() -> List<List<lean_types::lean::meta::lazy_discr_tree::Key>> {
+    List::from_obj(crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys())
+}
+
+/// `createModuleTreeRef`: the current module's declarations indexed by `addImport`.
+pub fn create_module_tree_ref(
+    m: &mut MetaM<'_>,
+) -> MetaResult<lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<RwEntry>> {
+    let r = slean_meta::lazy_discr_tree::create_module_tree_ref(
+        m,
+        &add_import_closure(),
+        &dropped_keys(),
+        &lean_types::Option::none(),
+    )?;
+    Ok(lean_obj::Value::from_obj(r.into_obj()))
+}
+
+/// `rwFindDecls moduleRef e`: the lemmas whose keys match `e`, from the module's tree and the
+/// process-global imported tree (6500 constants per task), each with its direction's priority
+/// (`incPrio`: forward lemmas count double).
+pub fn rw_find_decls(
+    m: &mut MetaM<'_>,
+    module_ref: &lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<RwEntry>,
+    e: &Expr,
+) -> MetaResult<LArray<Prod<Name, Prod<lean_types::Boxed<bool>, Nat>>>> {
+    use lean_types::lean::meta::tactic::rewrites::RwDirection;
+    let inc_prio = |q: usize, entry: &Obj| -> Obj {
+        let entry = RwEntry::cast_ref(entry);
+        let (symm, prio) = match entry.snd().get() {
+            RwDirection::Forward => (false, 2 * q),
+            RwDirection::Backward => (true, q),
+        };
+        Prod::new(
+            entry.fst().clone(),
+            Prod::new(lean_types::Boxed::new(symm), Nat::from_u64(prio as u64)),
+        )
+        .into_obj()
+    };
+    let module_ref: lean_types::lean::meta::lazy_discr_tree::ModuleDiscrTreeRef<Obj> =
+        lean_obj::Value::from_obj(module_ref.clone().into_obj());
+    let r = slean_meta::lazy_discr_tree::find_matches_ext(
+        m,
+        &module_ref,
+        RW_EXT.get(),
+        &add_import_closure(),
+        &dropped_keys(),
+        // `constantsPerImportTask`
+        &Nat::small(6500),
+        &lean_types::Option::none(),
+        &inc_prio,
+        e,
+    )?;
+    Ok(LArray::from_obj(r.into_obj()))
 }

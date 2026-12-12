@@ -103,7 +103,7 @@ pub fn eval_exact(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     } else {
         return unsupported();
     };
-    let module_ref = lean_calls::lean::meta::tactic::rewrites::create_module_tree_ref(meta(t))?;
+    let module_ref = slean_tactic::meta::tactic::rewrites::create_module_tree_ref(meta(t))?;
     let forbidden_set = {
         use lean_containers::TreeSetExt as _;
         let mut s = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty();

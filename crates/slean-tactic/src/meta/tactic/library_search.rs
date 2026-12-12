@@ -59,7 +59,7 @@ lean_obj::global! {
 
 /// `Name.isMetaprogramming n`: rooted at `Lean`, or with a `Tactic`, `Linter`, `Simproc` or
 /// `Meta` component.
-fn name_is_metaprogramming(n: &Name) -> bool {
+pub(crate) fn name_is_metaprogramming(n: &Name) -> bool {
     use lean_types::init::prelude::NameView;
     let mut comps: Vec<String> = Vec::new();
     let mut cur = n.clone();
