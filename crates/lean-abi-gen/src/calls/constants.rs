@@ -195,7 +195,14 @@ fn array_extern(f: &Name, nargs: usize) -> Option<ArrayExtern> {
 /// The variables a body reads with anything but `inc`/`dec`/`del`.
 fn used_vars(b: &FnBody) -> HashSet<u32> {
     let mut used = HashSet::new();
-    let mut read = |a: &Arg| {
+    collect_used(b, &mut used, &mut Flow::default());
+    used
+}
+
+/// [`used_vars`] along the path a translation follows ([`Flow`]): join points entered at their
+/// jumps, a `case` on a known scalar through its alternative only.
+fn collect_used(b: &FnBody, used: &mut HashSet<u32>, flow: &mut Flow) {
+    let read = |a: &Arg, used: &mut HashSet<u32>| {
         if let Arg::Var(v) = a {
             used.insert(*v);
         }
@@ -205,17 +212,62 @@ fn used_vars(b: &FnBody) -> HashSet<u32> {
             Instr::Vdecl(_, _, Expr::Fap(f, args))
                 if matches!(array_extern(f, args.len()), Some(ArrayExtern::Empty)) => {}
             Instr::Vdecl(_, _, Expr::Ctor(_, args) | Expr::Fap(_, args) | Expr::Pap(_, args)) => {
-                args.iter().for_each(&mut read)
+                args.iter().for_each(|a| read(a, used))
             }
-            Instr::Vdecl(_, _, Expr::Box(_, y) | Expr::Proj(_, y)) => read(&Arg::Var(*y)),
-            Instr::SSet(_, _, _, y, _) | Instr::USet(_, _, y) => read(&Arg::Var(*y)),
+            Instr::Vdecl(_, _, Expr::Box(_, y) | Expr::Proj(_, y)) => read(&Arg::Var(*y), used),
+            Instr::Vdecl(x, _, Expr::IsShared(_)) => {
+                flow.known.insert(*x, 1);
+            }
+            Instr::SSet(_, _, _, y, _) | Instr::USet(_, _, y) => read(&Arg::Var(*y), used),
+            Instr::Jdecl(j, ps, jb) => {
+                flow.jps.insert(*j, (ps.clone(), jb.clone()));
+            }
             _ => {}
         }
     }
-    if let Terminal::Ret(a) = &b.term {
-        read(a);
+    match &b.term {
+        Terminal::Ret(a) => read(a, used),
+        Terminal::Jmp(j, args) => {
+            let Some((ps, jb)) = flow.jps.get(j).cloned() else {
+                return;
+            };
+            for (p, a) in ps.iter().zip(args) {
+                if let Arg::Var(v) = a
+                    && let Some(&known) = flow.known.get(v)
+                {
+                    flow.known.insert(p.x, known);
+                } else {
+                    read(a, used);
+                }
+            }
+            collect_used(&jb, used, flow);
+        }
+        Terminal::Case { x, alts, .. } => match flow.known.get(x).copied() {
+            Some(v) => {
+                let alt = alts
+                    .iter()
+                    .find(|a| matches!(a, slean_ir::types::Alt::Ctor(info, _) if info.cidx as u64 == v))
+                    .or_else(|| alts.iter().find(|a| matches!(a, slean_ir::types::Alt::Default(_))));
+                if let Some(alt) = alt {
+                    collect_used(alt.body(), used, flow);
+                }
+            }
+            None => alts
+                .iter()
+                .for_each(|alt| collect_used(alt.body(), used, flow)),
+        },
+        Terminal::Unreachable => {}
     }
-    used
+}
+
+/// The control flow a translation follows statically: the join points declared so far, and the
+/// variables whose scalar value is known (`isShared x`, taken as shared: a constant's objects are
+/// built once, so the copying branch of a reset/reuse `case` builds the same value as the in-place
+/// one).
+#[derive(Default)]
+struct Flow {
+    jps: HashMap<slean_ir::types::JoinPointId, (Vec<slean_ir::types::Param>, FnBody)>,
+    known: HashMap<u32, u64>,
 }
 
 /// One translation: the constant and the closed terms it reads, committed together.
@@ -292,6 +344,22 @@ impl Tr<'_> {
         let mut out = String::new();
         let mut types: HashMap<u32, IrType> = HashMap::new();
         let used = used_vars(b);
+        let mut flow = Flow::default();
+        self.emit(b, &mut out, &mut types, &used, &mut flow)?;
+        Ok(out)
+    }
+
+    /// The statements of `b` into `out`, its terminal followed: `ret` returns, a `case` on a known
+    /// scalar takes its alternative, a `jmp` binds the join point's parameters and goes on with
+    /// its body.
+    fn emit(
+        &mut self,
+        b: &FnBody,
+        out: &mut String,
+        types: &mut HashMap<u32, IrType>,
+        used: &HashSet<u32>,
+        flow: &mut Flow,
+    ) -> Result<(), String> {
         let mut k = 0;
         while k < b.instrs.len() {
             let i = &b.instrs[k];
@@ -299,10 +367,18 @@ impl Tr<'_> {
             let Instr::Vdecl(x, ty, e) = i else {
                 match i {
                     Instr::Inc { .. } | Instr::Dec { .. } | Instr::Del(_) => continue,
+                    Instr::Jdecl(j, ps, jb) => {
+                        flow.jps.insert(*j, (ps.clone(), jb.clone()));
+                        continue;
+                    }
                     i => return Err(format!("not straight-line: {i:?}")),
                 }
             };
-            let xn = var(*x, &used);
+            if let Expr::IsShared(_) = e {
+                flow.known.insert(*x, 1);
+                continue;
+            }
+            let xn = var(*x, used);
             types.insert(*x, ty.clone());
             match e {
                 Expr::Ctor(info, args) => {
@@ -463,9 +539,38 @@ impl Tr<'_> {
             Terminal::Ret(Arg::Erased) => {
                 let _ = writeln!(out, "        lean_obj::Obj::boxed(0)");
             }
+            Terminal::Case { x, alts, .. } if flow.known.contains_key(x) => {
+                let v = flow.known[x];
+                let alt = alts
+                    .iter()
+                    .find(|a| matches!(a, slean_ir::types::Alt::Ctor(info, _) if info.cidx as u64 == v))
+                    .or_else(|| alts.iter().find(|a| matches!(a, slean_ir::types::Alt::Default(_))))
+                    .ok_or("a case with no alternative for its known value")?;
+                let alt = alt.body().clone();
+                return self.emit(&alt, out, types, used, flow);
+            }
+            Terminal::Jmp(j, args) => {
+                let (ps, jb) = flow
+                    .jps
+                    .get(j)
+                    .cloned()
+                    .ok_or("a jump to an undeclared join point")?;
+                for (p, a) in ps.iter().zip(args) {
+                    if let Arg::Var(v) = a
+                        && let Some(&known) = flow.known.get(v)
+                    {
+                        flow.known.insert(p.x, known);
+                        continue;
+                    }
+                    let pn = var(p.x, used);
+                    types.insert(p.x, p.ty.clone());
+                    let _ = writeln!(out, "        let {pn} = {};", arg(a, types, false));
+                }
+                return self.emit(&jb, out, types, used, flow);
+            }
             t => return Err(format!("not straight-line: {t:?}")),
         }
-        Ok(out)
+        Ok(())
     }
 }
 
@@ -720,6 +825,110 @@ mod tests {
         let s = &out.fns["c_l_m_s"];
         assert!(s.starts_with("/// `M.s`\npub fn c_l_m_s() -> u64 {"), "{s}");
         assert!(s.contains("7u64"), "{s}");
+    }
+
+    /// spec 016 FR46: a reset/reuse body (`isShared`, join points, a `case` on the result) is
+    /// translated along its shared branch: the copy it builds, no in-place `set`.
+    #[test]
+    fn reset_reuse_bodies_take_the_shared_branch() {
+        use slean_ir::types::Alt;
+        let mk = CtorInfo {
+            name: n("M.T.mk"),
+            cidx: 0,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let bool_ctor = |cidx: u32| CtorInfo {
+            name: n(if cidx == 0 { "Bool.false" } else { "Bool.true" }),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        // block_1 (x_3 : obj) (x_4 : u8) := case x_4 of false → set x_3[0] := x_2; ret x_3
+        //                                               | true → let x_5 := M.T.mk x_2; ret x_5
+        let block = FnBody {
+            instrs: vec![],
+            term: Terminal::Case {
+                tid: n("Bool"),
+                x: 4,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(
+                        bool_ctor(0),
+                        FnBody {
+                            instrs: vec![Instr::Set(3, 0, Arg::Var(2))],
+                            term: ret(3),
+                        },
+                    ),
+                    Alt::Ctor(
+                        bool_ctor(1),
+                        FnBody {
+                            instrs: vec![Instr::Vdecl(
+                                5,
+                                IrType::Object,
+                                Expr::Ctor(mk.clone(), vec![Arg::Var(2)]),
+                            )],
+                            term: ret(5),
+                        },
+                    ),
+                ],
+            },
+        };
+        let param = |x: u32, ty: IrType| Param {
+            x,
+            borrow: false,
+            ty,
+        };
+        let c = def(
+            "M.c",
+            0,
+            vec![
+                Instr::Vdecl(
+                    2,
+                    IrType::Object,
+                    Expr::Lit(LitVal::Str("a".into()), LitObj(0)),
+                ),
+                Instr::Vdecl(1, IrType::Object, Expr::Ctor(mk.clone(), vec![Arg::Var(2)])),
+                Instr::Jdecl(
+                    1,
+                    vec![param(3, IrType::TObject), param(4, IrType::UInt8)],
+                    block,
+                ),
+                Instr::Vdecl(6, IrType::UInt8, Expr::IsShared(1)),
+            ],
+            Terminal::Case {
+                tid: n("Bool"),
+                x: 6,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(
+                        bool_ctor(0),
+                        FnBody {
+                            instrs: vec![],
+                            term: Terminal::Jmp(1, vec![Arg::Var(1), Arg::Var(6)]),
+                        },
+                    ),
+                    Alt::Ctor(
+                        bool_ctor(1),
+                        FnBody {
+                            instrs: vec![],
+                            term: Terminal::Jmp(1, vec![Arg::Erased, Arg::Var(6)]),
+                        },
+                    ),
+                ],
+            },
+        );
+        let out = run(&[c], vec![], &["M.c"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let f = &out.fns["c_l_m_c"];
+        assert!(f.contains("let _x_3 = lean_obj::Obj::boxed(0);"), "{f}");
+        assert!(
+            f.matches("ctor_unboxed").count() + f.matches("new_ctor").count() >= 2,
+            "{f}"
+        );
+        assert!(!f.contains("set"), "{f}");
     }
 
     #[test]
