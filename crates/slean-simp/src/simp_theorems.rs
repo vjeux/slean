@@ -219,11 +219,28 @@ fn is_rfl_theorem_core(
                 decl_name.clone(),
             )));
     }
-    lc::meta::tactic::simp::simp_theorems::is_rfl_theorem_core(
+    // `let { kind := .thm, constInfo, .. } ← getAsyncConstInfo declName | return false`.
+    use lean_types::lean::declaration::{ConstantInfoView, TheoremValApi as _};
+    use lean_types::lean::environment::{AsyncConstantInfoApi as _, ConstantKind};
+    let ci = slean_core::rt::monad_env::get_async_const_info(m, decl_name.clone(), false)?;
+    if ci.kind() != ConstantKind::Thm {
+        return Ok(false);
+    }
+    // `let .thmInfo info ← traceBlock "isRflTheorem theorem body" constInfo | return false`.
+    let info = slean_env::core_m_ops::trace_block(
         m,
-        include_backward,
-        decl_name.clone(),
-    )
+        lean_obj::LString::new("isRflTheorem theorem body"),
+        lean_obj::Value::from_obj(lean_obj::Value::into_obj(ci.const_info().clone())),
+    )?;
+    let info = lean_types::lean::declaration::ConstantInfo::from_obj(info);
+    let (ty, value) = match info.view() {
+        ConstantInfoView::ThmInfo { val } => {
+            use lean_types::lean::declaration::ConstantValApi as _;
+            (val.to_constant_val().r#type().clone(), val.value().clone())
+        }
+        _ => return Ok(false),
+    };
+    is_rfl_proof_core(m, include_backward, &ty, &value)
 }
 
 /// `withoutExporting x` (`withExporting (isExporting := false)`): skips the environment updates
