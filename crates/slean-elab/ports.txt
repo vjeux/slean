@@ -2660,8 +2660,23 @@ Lean.Language.instImpl._@.Lean.Language.Basic.3470488393._hygCtx._hyg.30 = deriv
 _private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr = derived::_private_lean_elab_builtin_command_0_lean_elab_command_inst_eval_expr_reduce_config_eval_expr
 # ---- end of derived instances ----
 
+# Lean.IdentifierSuggestion (kernel perf for olean/db; the all-Rust finish line's unported modules)
+# owns: Lean.IdentifierSuggestion
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect = identifier_suggestion::mk_existing_to_incorrect
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_0 = identifier_suggestion::existing_to_incorrect_add_entry
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_1 = identifier_suggestion::export_entries_ex
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_2 = identifier_suggestion::stats
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_3 = identifier_suggestion::export_entries
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_4 = identifier_suggestion::mk_initial
+_private.Lean.IdentifierSuggestion.0.Lean.mkExistingToIncorrect._lam_5 = identifier_suggestion::add_imported
+_private.Lean.IdentifierSuggestion.0.Lean.mkIncorrectToExisting = identifier_suggestion::mk_incorrect_to_existing
+_private.Lean.IdentifierSuggestion.0.Lean.mkIncorrectToExisting._lam_0 = identifier_suggestion::incorrect_to_existing_add_entry
+_private.Lean.IdentifierSuggestion.0.Lean.initFn._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2 = identifier_suggestion::init_fn
+_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_1._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2 = identifier_suggestion::erase (via Lean.Core.CoreM)
+_private.Lean.IdentifierSuggestion.0.Lean.initFn._lam_2._@.Lean.IdentifierSuggestion.3030853032._hygCtx._hyg.2 = identifier_suggestion::add (via Lean.Core.CoreM)
 # tactics share, Left declarations nothing references (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C, the earlier rounds' lines marked dead
 # tactics share, unreferenced instances (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C found no reference
+
 
 
 Lean.Elab.Term.mkFreshBinderName._at_.Lean.Elab.Term.ElabElim.mkMotive.spec_2._redArg = app::mk_fresh_binder_name_core_spec (via Lean.Core.CoreM)
