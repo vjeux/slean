@@ -4,6 +4,7 @@ mod abi_gen;
 mod batch_check;
 mod bench_summary;
 mod builtin_attrs;
+mod byname;
 mod c_closed;
 mod c_scan;
 mod callgrind;
@@ -101,6 +102,7 @@ fn usage() -> String {
         builtin_attrs::USAGE,
         stall::USAGE,
         startup::USAGE,
+        byname::USAGE,
         closure_audit::USAGE,
         push_stats::USAGE,
         merge_lines::USAGE,
@@ -181,6 +183,7 @@ fn main() {
         Some("remaining") => remaining::run(args),
         Some("stall-check") => stall::run(args),
         Some("startup") => startup::run(args),
+        Some("byname-check") => byname::run(args),
         Some("closure-audit") => closure_audit::run(args),
         Some("push-stats") => push_stats::run(args),
         Some("merge-lines") => merge_lines::run(args),
