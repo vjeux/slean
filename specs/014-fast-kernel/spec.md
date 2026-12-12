@@ -34,7 +34,7 @@
 | FR2 | `oracle lean-bench` | integration |
 | FR3 | `oracle mathlib` | corpus |
 | FR4 | `nbe_verdict_does_not_depend_on_threads`; `nbe_rejects_a_forward_reference_at_any_number_of_threads`; `nbe_backward_steal_forgets_later_constants` | integration |
-| FR5 | `chunk_boundaries_do_not_matter`; `names_and_levels_across_chunks_do_not_matter`; `names_interned_by_parsers_do_not_matter`; `reads_a_small_export`; `bulk_matches_interning_with_and_without_a_block`; `bulk_in_ranges_matches_one_pass`; `bulk_in_ranges_rejects_a_forward_reference` | unit |
+| FR5 | `chunk_boundaries_do_not_matter`; `names_and_levels_across_chunks_do_not_matter`; `names_interned_by_parsers_do_not_matter`; `a_deferred_index_finds_the_same_expressions`; `reads_a_small_export`; `bulk_matches_interning_with_and_without_a_block`; `bulk_in_ranges_matches_one_pass`; `bulk_in_ranges_rejects_a_forward_reference` | unit |
 | FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure); `a_declaration_nested_under_65536_binders_is_declined` | corpus |
 | FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
 | FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
@@ -63,6 +63,8 @@ A worker starts a new session after 2^18 values. Its tables (values, their memos
 The reader parses chunks on the workers and interns names, levels and declarations in file order on one thread. Two fixers translate each chunk's expressions to store ids once the records before them are interned, and a builder computes the expressions' cached data in id order, so all of this happens while later chunks are still being parsed. The store's index is built at the end. On the arena Mathlib export the read takes 2.7 s instead of 4.8 s. Dec 8, 2026.
 
 The workers intern the strings of names as they parse them, and, while the thread interning records is two rounds of chunks behind theirs, the names themselves whose prefixes some thread has already interned: names are hash-consed, so which thread interns one does not change the store (FR5). That thread was busy for the whole parse (1.75–2.05 s of names); the read takes 2.07 s instead of 2.5 s at -j4, and 1.7 s instead of 2.1 s at -j8. Rejected: the workers always interning names, which makes them the slower side at -j4 (1.95 s to parse). Dec 12, 2026.
+
+`slean check` reads with the expression index deferred (`slean_export::ReadOptions::defer_index`): the read publishes the expressions unindexed, and the index is built (on twice the kernel's threads) beside the workers, which only the reference port needs (its overlays look terms up in the store); a lookup before it is done waits for it, or builds it. Dec 12, 2026.
 
 ### DEC-6 — Function types are instantiated along their Pi terms
 

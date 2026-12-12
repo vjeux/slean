@@ -147,7 +147,8 @@ fn names_and_levels_across_chunks_do_not_matter() {
         ie - 1
     ));
     let src = SliceSource(text.as_bytes());
-    let one = read_fast(&src, text.len() as u64, 1).expect("the fast path, one thread");
+    let one = read_fast(&src, text.len() as u64, 1, ReadOptions::default())
+        .expect("the fast path, one thread");
     // What `slean check --digest` compares: names, levels and literals by their content
     // hashes, not their ids (which a parallel read assigns in any order).
     let shape = |s: &slean_term::Frozen, id: u32| {
@@ -161,7 +162,8 @@ fn names_and_levels_across_chunks_do_not_matter() {
         (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
     };
     for threads in [3, 8] {
-        let many = read_fast(&src, text.len() as u64, threads).expect("the fast path");
+        let many = read_fast(&src, text.len() as u64, threads, ReadOptions::default())
+            .expect("the fast path");
         for id in 0..ie as u32 {
             assert_eq!(
                 shape(&one.store, id),
@@ -241,10 +243,12 @@ fn names_interned_by_parsers_do_not_matter() {
             .collect()
     };
     // The records thread interns every name.
-    let base = read_fast_with(&src, len, 1, usize::MAX).expect("the fast path");
+    let base =
+        read_fast_with(&src, len, 1, usize::MAX, ReadOptions::default()).expect("the fast path");
     assert_eq!(base.decls.len(), 60);
     for (threads, help_lag) in [(1, 0), (3, 0), (8, 0), (3, 1), (8, usize::MAX)] {
-        let e = read_fast_with(&src, len, threads, help_lag).expect("the fast path");
+        let e = read_fast_with(&src, len, threads, help_lag, ReadOptions::default())
+            .expect("the fast path");
         for id in 0..ie as u32 {
             assert_eq!(
                 shape(&base.store, id),
@@ -258,7 +262,7 @@ fn names_interned_by_parsers_do_not_matter() {
                  {\"in\":1,\"str\":{\"pre\":0,\"str\":\"b\"}}\n\
                  {\"ie\":0,\"sort\":0}\n";
     let src = SliceSource(twice.as_bytes());
-    assert!(read_fast_with(&src, twice.len() as u64, 1, 0).is_none());
+    assert!(read_fast_with(&src, twice.len() as u64, 1, 0, ReadOptions::default()).is_none());
     match read_bytes(twice.as_bytes(), 1) {
         Err(err) => assert!(err.to_string().contains("defined twice"), "{err}"),
         Ok(_) => panic!("a name defined twice must be rejected"),
@@ -338,6 +342,35 @@ fn fast_path_agrees_with_the_parser() {
                 assert_eq!(a.nums, b.nums, "{line}");
             }
             None => assert!(!fast, "the fast path should accept {line}"),
+        }
+    }
+}
+
+/// spec 014 FR5: a store whose expression index is built after the read (on first lookup, or
+/// ahead of it) is the same store, and its lookups find the read's expressions.
+#[test]
+fn a_deferred_index_finds_the_same_expressions() {
+    let opts = ReadOptions { defer_index: true };
+    for threads in [1, 3] {
+        let plain = read_bytes(SMALL.as_bytes(), threads).expect("read");
+        for ahead in [false, true] {
+            let src = SliceSource(SMALL.as_bytes());
+            let deferred = read_fast(&src, SMALL.len() as u64, threads, opts).expect("fast path");
+            if ahead {
+                deferred.store.build_deferred_index();
+            }
+            assert_eq!(deferred.decls.len(), plain.decls.len());
+            // Every expression of the export (`Prop`, `Nat`, `Nat → Nat` and two literals),
+            // interned again through an overlay, is the read's own id.
+            let mut local = deferred.store.local();
+            for id in 0..5 {
+                let view = deferred.store.expr(ExprId(id)).view();
+                assert_eq!(
+                    local.intern_expr(view),
+                    ExprId(id),
+                    "{threads} threads, built ahead: {ahead}"
+                );
+            }
         }
     }
 }

@@ -23,7 +23,7 @@ pub(crate) const K_SYNTAX: usize = 7;
 pub(crate) const KINDS: usize = 8;
 
 const SHARD_BITS: u32 = 8;
-const SHARDS: usize = 1 << SHARD_BITS;
+pub(crate) const SHARDS: usize = 1 << SHARD_BITS;
 
 /// Ids reserved by a builder at a time, per kind.
 const BLOCK: [u32; KINDS] = [256, 256, 64, 16, 1024, 4, 4, 4];
@@ -487,7 +487,21 @@ impl Store {
             data,
             index: FrozenIndex::Heap(index),
             backing: None,
+            deferred_exprs: None,
         }
+    }
+
+    /// [`Store::freeze`] for a store whose expressions `0..n` were published unindexed
+    /// ([`Store::bulk_publish_exprs_unindexed`]): their index is built on `threads` threads
+    /// when a lookup first needs it, or ahead of that by [`Frozen::build_deferred_index`].
+    pub fn freeze_deferring_expr_index(self, n: u32, threads: usize) -> Frozen {
+        let mut f = self.freeze();
+        f.deferred_exprs = Some(DeferredIndex {
+            n,
+            threads: threads.max(1),
+            shards: std::sync::OnceLock::new(),
+        });
+        f
     }
 
     #[inline]
@@ -797,6 +811,17 @@ pub struct Frozen {
     pub(crate) index: FrozenIndex,
     /// The mapped file the arrays point into, if any.
     pub(crate) backing: Option<crate::mapped::Backing>,
+    /// The expression index, when it is built after the store is frozen
+    /// ([`Store::freeze_deferring_expr_index`]).
+    pub(crate) deferred_exprs: Option<DeferredIndex>,
+}
+
+/// An expression index built on first use, or ahead of it by [`Frozen::build_deferred_index`].
+pub(crate) struct DeferredIndex {
+    /// The expressions `0..n` are indexed.
+    pub(crate) n: u32,
+    pub(crate) threads: usize,
+    pub(crate) shards: std::sync::OnceLock<Box<[HashTable<u32>]>>,
 }
 
 /// The expressions of a [`Frozen`] store by id, read without synchronization
@@ -900,6 +925,15 @@ impl Frozen {
             });
     }
 
+    /// Builds the deferred expression index now, if there is one and it is not built yet
+    /// ([`Store::freeze_deferring_expr_index`]); lookups that need it meanwhile wait.
+    pub fn build_deferred_index(&self) {
+        if let Some(d) = &self.deferred_exprs {
+            d.shards
+                .get_or_init(|| crate::bulk::build_expr_shards(&self.data.exprs, d.n, d.threads));
+        }
+    }
+
     #[inline]
     fn find<T: Copy>(
         &self,
@@ -908,6 +942,16 @@ impl Frozen {
         hash: u64,
         eq: impl Fn(&T) -> bool,
     ) -> Option<u32> {
+        if kind == K_EXPR
+            && let Some(d) = &self.deferred_exprs
+        {
+            let shards = d
+                .shards
+                .get_or_init(|| crate::bulk::build_expr_shards(&self.data.exprs, d.n, d.threads));
+            return shards[shard_of(hash)]
+                .find(hash, |&id| eq(table.get(id)))
+                .copied();
+        }
         match &self.index {
             FrozenIndex::Heap(index) => index[kind][shard_of(hash)]
                 .find(hash, |&id| eq(table.get(id)))
