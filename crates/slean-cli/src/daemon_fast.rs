@@ -346,6 +346,16 @@ pub fn shows_fresh_names(s: &str) -> bool {
     .any(|p| s.contains(p))
 }
 
+/// Whether report text shows names that carry source positions: a `sorry`'s unique tag
+/// (`Mod.54.21.54.73.21.73._sorry._@.Mod._hyg.32`, `sorryAx` with `pp.explicit` or `pp.raw`,
+/// `` sorry `«Mod:54:21» `` with `pp.sorrySource`) and other macro-scoped names, whose line numbers
+/// move with an edit that adds or removes lines while the message positions are moved.
+pub fn shows_positions(s: &str) -> bool {
+    ["_sorry", "._@.", "sorryAx", "sorry `\u{ab}"]
+        .iter()
+        .any(|p| s.contains(p))
+}
+
 /// A quotation context of the file (Lean's `withInitQuotContext`): `mainModule.num idx |>.str
 /// "_hygCtx"`, as (module, idx).
 pub type QuotContext = (String, u64);
