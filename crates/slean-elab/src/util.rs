@@ -326,6 +326,9 @@ mod elab_attribute_imports {
         pub fn declare_builtin_doc_string_and_ranges(m: &mut lean_types::monad::CoreM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_declareBuiltinDocStringAndRanges"(decl_name, m..2);
         pub pap fn on_added() -> lean_obj::closure::Closure = "l_Lean_Elab_mkElabAttribute___redArg___lam__0___boxed" / 6;
+        /// `evalKey` over `parserNamespace`: a closure over the exported symbol (its Rust port,
+        /// [`super::mk_elab_attribute_eval_key_entry`]), which images can compact, unlike a Rust closure.
+        pub pap fn eval_key(parser_namespace: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_mkElabAttribute___redArg___lam__1___boxed" / 6;
     }
 }
 
@@ -388,7 +391,7 @@ pub fn mk_elab_attribute(
         attr_name,
         descr,
         type_name,
-        eval_key_pap(parser_namespace).into_obj(),
+        elab_attribute_imports::eval_key(parser_namespace.into_obj()).into_obj(),
         elab_attribute_imports::on_added().into_obj(),
     );
     lean_calls::lean::keyed_decls_attribute::init(def, attr_decl_name)
@@ -1568,25 +1571,6 @@ pub fn mk_elab_attribute_eval_key(
         }
     }
     Ok(kind)
-}
-
-/// `mkElabAttribute`'s `evalKey` for `parserNamespace`, as a closure over [`mk_elab_attribute_eval_key`].
-fn eval_key_pap(parser_namespace: Name) -> lean_obj::closure::Closure {
-    lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-        vec![parser_namespace.into_obj()],
-        2,
-        |m, caps, args| {
-            let builtin = args[0].unbox().unwrap_or(0) as u8;
-            mk_elab_attribute_eval_key(
-                m,
-                Name::from_obj(caps[0].clone()),
-                builtin,
-                Syntax::from_obj(args[1].clone()),
-            )
-            .map(lean_obj::Value::into_obj)
-            .map_err(lean_obj::Value::into_obj)
-        },
-    )
 }
 
 /// The port entry of `mkElabAttribute`'s `evalKey` lambda: [`mk_elab_attribute_eval_key`].
