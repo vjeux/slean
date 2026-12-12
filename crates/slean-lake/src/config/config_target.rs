@@ -665,3 +665,376 @@ pub fn add_package(pkg: Obj, ws: Obj) -> Obj {
 pub fn add_package_prime_red_arg(pkg: Obj, ws: Obj) -> Obj {
     add_package_prime(pkg, ws)
 }
+
+// ----- `Lake.LeanExeConfig`'s `configuration` code (`src/lake/Lake/Config/LeanExeConfig.lean`):
+// each field's `ConfigProj` of get, set, modify and default closures (`<field>._proj`, also the
+// field's `instConfigField`), `instConfigFields`, `toLeanConfig.instConfigParent` and
+// `instEmptyCollection`. A `LeanExeConfig name` holds the objects `toLeanConfig` 0, `srcDir` 1,
+// `root` 2, `exeName` 3, `needs` 4, `extraDepTargets` 5, `nativeFacets` 6 and the byte
+// `supportInterpreter` 0. A field whose default does not read the executable's name has its
+// projection built without it (`._redArg`), once (spec 002 FR16: the original's closed terms);
+// `root` and `exeName` close their default over the name.
+
+/// `Name.toStringWithSep sep (escape := false) n` (`src/Init/Data/ToString/Name.lean`): the
+/// components joined by `sep`, numbers in decimal, `[anonymous]` for the anonymous name (with no
+/// escaping, `isToken` is never consulted).
+pub fn name_to_string_with_sep(sep: &str, n: &Name) -> String {
+    use lean_types::init::prelude::NameView;
+    let mut parts = Vec::new();
+    let mut cur = n;
+    loop {
+        match cur.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str } => {
+                parts.push(str.as_str().to_string());
+                cur = pre;
+            }
+            NameView::Num { pre, i } => {
+                parts.push(i.to_string());
+                cur = pre;
+            }
+            NameView::_Phantom(..) => unreachable!(),
+        }
+    }
+    parts.reverse();
+    join_name_parts(sep, &parts)
+}
+
+/// A name's components (outermost first) joined by `sep`, `[anonymous]` when there are none: the
+/// value `Name.toStringWithSep` computes with no escaping, where a root component is printed alone
+/// and every other one after its prefix and `sep`.
+fn join_name_parts(sep: &str, parts: &[String]) -> String {
+    if parts.is_empty() {
+        "[anonymous]".to_string()
+    } else {
+        parts.join(sep)
+    }
+}
+
+/// The closed terms of `LeanExeConfig`'s defaults, built once (spec 002 FR16).
+mod exe_defaults {
+    use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+
+    static SRC_DIR: LeanLazy<Obj> = LeanLazy::new(|| LString::new(".").into_obj());
+    static EMPTY: LeanLazy<Obj> = LeanLazy::new(|| LArray::<Obj>::new().into_obj());
+    static LEAN_CONFIG: LeanLazy<Obj> =
+        LeanLazy::new(crate::config::lean_config::inst_inhabited_lean_config);
+
+    lean_obj::import! {
+        /// `instInhabitedLeanExeConfig.default`'s `nativeFacets`: `fun shouldExport => #[…]`.
+        pap fn native_facets_pap() -> lean_obj::closure::Closure = "l_Lake_instInhabitedLeanExeConfig_default___lam__0___boxed" / 1;
+    }
+    static NATIVE_FACETS: LeanLazy<Obj> = LeanLazy::new(|| native_facets_pap().into_obj());
+
+    /// `srcDir`'s default, `"."`.
+    pub fn src_dir() -> Obj {
+        SRC_DIR.get().clone()
+    }
+
+    /// The empty array (the default of `needs` and `extraDepTargets`).
+    pub fn empty() -> Obj {
+        EMPTY.get().clone()
+    }
+
+    /// `toLeanConfig`'s default: the `LeanConfig` of default values.
+    pub fn lean_config() -> Obj {
+        LEAN_CONFIG.get().clone()
+    }
+
+    /// The default `nativeFacets` function.
+    pub fn native_facets() -> Obj {
+        NATIVE_FACETS.get().clone()
+    }
+}
+
+/// The closures of `LeanExeConfig`'s field projections, exported for the projections' paps
+/// (`<field>._proj._lam_N`, or `<field>._proj._redArg._lam_N` for a default that does not read
+/// the name).
+pub mod lean_exe_config_lams {
+    use lean_obj::{LArray, LString, Obj, Value};
+
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.toLeanConfig": to_lean_config_get, to_lean_config_set, to_lean_config_modify = 0);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.srcDir": src_dir_get, src_dir_set, src_dir_modify = 1);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.root": root_get, root_set, root_modify = 2);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.exeName": exe_name_get, exe_name_set, exe_name_modify = 3);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.needs": needs_get, needs_set, needs_modify = 4);
+    crate::config::lean_config::obj_field_lams!("LeanExeConfig.extraDepTargets": extra_dep_targets_get, extra_dep_targets_set, extra_dep_targets_modify = 5);
+    crate::config::lean_config::u8_field_lams!("LeanExeConfig.supportInterpreter": support_interpreter_get, support_interpreter_set, support_interpreter_modify = 0);
+
+    /// The set closure of `nativeFacets` (`_proj._redArg._lam_1`).
+    pub fn native_facets_set(v: Obj, cfg: Obj) -> Obj {
+        crate::config::lean_config::proj_set_obj(v, cfg, 6)
+    }
+
+    /// The modify closure of `nativeFacets` (`_proj._redArg._lam_2`).
+    pub fn native_facets_modify(f: Obj, cfg: Obj) -> Obj {
+        crate::config::lean_config::proj_modify_obj(f, cfg, 6)
+    }
+
+    /// The get closure of `nativeFacets` (`_proj._redArg._lam_0`), eta-expanded:
+    /// `cfg.nativeFacets shouldExport`.
+    pub fn native_facets_get(cfg: Obj, should_export: u8) -> Obj {
+        let f = crate::config::lean_config::proj_get_obj(&cfg, 6);
+        drop(cfg);
+        lean_obj::closure::Closure::cast_ref(&f).apply(vec![Obj::boxed(usize::from(should_export))])
+    }
+
+    /// `nativeFacets`'s default (`_proj._redArg._lam_3`), eta-expanded:
+    /// `#[if shouldExport then Module.oExportFacet else Module.oFacet]`.
+    pub fn native_facets_default(_cfg: &Obj, should_export: u8) -> Obj {
+        let facet = if should_export != 0 {
+            crate::build::facet_names::module_o_export_facet()
+        } else {
+            crate::build::facet_names::module_o_facet()
+        };
+        LArray::from_vec(vec![facet]).into_obj()
+    }
+
+    /// `toLeanConfig`'s default: the `LeanConfig` of default values.
+    pub fn to_lean_config_default(_cfg: &Obj) -> Obj {
+        super::exe_defaults::lean_config()
+    }
+
+    /// `srcDir`'s default (`"."`).
+    pub fn src_dir_default(_cfg: &Obj) -> Obj {
+        super::exe_defaults::src_dir()
+    }
+
+    /// `root`'s default (`_proj._lam_3`, over the executable's name): the name.
+    pub fn root_default(name: &Obj, _cfg: &Obj) -> Obj {
+        name.clone()
+    }
+
+    /// `exeName`'s default (`_proj._lam_3`, over the executable's name):
+    /// `name.toStringWithSep "-" (escape := false)`.
+    pub fn exe_name_default(name: Obj, _cfg: &Obj) -> Obj {
+        let n = lean_types::init::prelude::Name::from_obj(name);
+        LString::new(&super::name_to_string_with_sep("-", &n)).into_obj()
+    }
+
+    /// `needs`'s default (`#[]`).
+    pub fn needs_default(_cfg: &Obj) -> Obj {
+        super::exe_defaults::empty()
+    }
+
+    /// `extraDepTargets`'s default (`#[]`).
+    pub fn extra_dep_targets_default(_cfg: &Obj) -> Obj {
+        super::exe_defaults::empty()
+    }
+
+    /// `supportInterpreter`'s default (`false`).
+    pub fn support_interpreter_default(_cfg: &Obj) -> u8 {
+        0
+    }
+}
+
+/// A field's `ConfigProj` over closures of no captured values, built once.
+macro_rules! exe_config_proj {
+    ($(#[$doc:meta])* $f:ident / $st:ident: $g:ident = $gs:tt / $ga:tt, $s:ident = $ss:tt, $m:ident = $ms:tt, $d:ident = $ds:tt / $da:tt;) => {
+        lean_obj::import! {
+            pap fn $g() -> lean_obj::closure::Closure = $gs / $ga;
+            pap fn $s() -> lean_obj::closure::Closure = $ss / 2;
+            pap fn $m() -> lean_obj::closure::Closure = $ms / 2;
+            pap fn $d() -> lean_obj::closure::Closure = $ds / $da;
+        }
+        static $st: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+            crate::config::lean_config::config_proj(
+                $g().into_obj(),
+                $s().into_obj(),
+                $m().into_obj(),
+                $d().into_obj(),
+            )
+        });
+        $(#[$doc])*
+        pub fn $f() -> Obj {
+            $st.get().clone()
+        }
+    };
+}
+
+exe_config_proj! {
+    /// `Lake.LeanExeConfig.toLeanConfig._proj._redArg`, also `toLeanConfig.instConfigParent`.
+    exe_to_lean_config_proj_red_arg / EXE_TO_LEAN_CONFIG_PROJ: exe_to_lean_config_get = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__0___boxed" / 1, exe_to_lean_config_set = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__1", exe_to_lean_config_modify = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__2", exe_to_lean_config_default = "l_Lake_LeanExeConfig_toLeanConfig___proj___redArg___lam__3___boxed" / 1;
+}
+exe_config_proj! {
+    /// `Lake.LeanExeConfig.srcDir._proj._redArg`, also `srcDir.instConfigField`.
+    exe_src_dir_proj_red_arg / EXE_SRC_DIR_PROJ: exe_src_dir_get = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__0___boxed" / 1, exe_src_dir_set = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__1", exe_src_dir_modify = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__2", exe_src_dir_default = "l_Lake_LeanExeConfig_srcDir___proj___redArg___lam__3___boxed" / 1;
+}
+exe_config_proj! {
+    /// `Lake.LeanExeConfig.needs._proj._redArg`, also `needs.instConfigField`.
+    exe_needs_proj_red_arg / EXE_NEEDS_PROJ: exe_needs_get = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__0___boxed" / 1, exe_needs_set = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__1", exe_needs_modify = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__2", exe_needs_default = "l_Lake_LeanExeConfig_needs___proj___redArg___lam__3___boxed" / 1;
+}
+exe_config_proj! {
+    /// `Lake.LeanExeConfig.extraDepTargets._proj._redArg`, also `extraDepTargets.instConfigField`.
+    exe_extra_dep_targets_proj_red_arg / EXE_EXTRA_DEP_TARGETS_PROJ: exe_extra_dep_targets_get = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__0___boxed" / 1, exe_extra_dep_targets_set = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__1", exe_extra_dep_targets_modify = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__2", exe_extra_dep_targets_default = "l_Lake_LeanExeConfig_extraDepTargets___proj___redArg___lam__3___boxed" / 1;
+}
+exe_config_proj! {
+    /// `Lake.LeanExeConfig.supportInterpreter._proj._redArg`, also
+    /// `supportInterpreter.instConfigField`.
+    exe_support_interpreter_proj_red_arg / EXE_SUPPORT_INTERPRETER_PROJ: exe_support_interpreter_get = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__0___boxed" / 1, exe_support_interpreter_set = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__1___boxed", exe_support_interpreter_modify = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__2", exe_support_interpreter_default = "l_Lake_LeanExeConfig_supportInterpreter___proj___redArg___lam__3___boxed" / 1;
+}
+exe_config_proj! {
+    /// `Lake.LeanExeConfig.nativeFacets.instConfigField._redArg` (and
+    /// `nativeFacets._proj._redArg`): the function field's projection, its get and default
+    /// closures eta-expanded over the `shouldExport` flag.
+    exe_native_facets_proj_red_arg / EXE_NATIVE_FACETS_PROJ: exe_native_facets_get = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__0___boxed" / 2, exe_native_facets_set = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__1", exe_native_facets_modify = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__2", exe_native_facets_default = "l_Lake_LeanExeConfig_nativeFacets___proj___redArg___lam__3___boxed" / 2;
+}
+
+/// A closure of no captured values, built once.
+macro_rules! shared_pap {
+    ($($f:ident / $st:ident = $sym:tt / $n:tt;)*) => {$(
+        static $st: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+            lean_obj::import! {
+                pap fn pap() -> lean_obj::closure::Closure = $sym / $n;
+            }
+            pap().into_obj()
+        });
+        fn $f() -> Obj {
+            $st.get().clone()
+        }
+    )*};
+}
+
+shared_pap! {
+    exe_root_get / EXE_ROOT_GET = "l_Lake_LeanExeConfig_root___proj___lam__0___boxed" / 1;
+    exe_root_set / EXE_ROOT_SET = "l_Lake_LeanExeConfig_root___proj___lam__1" / 2;
+    exe_root_modify / EXE_ROOT_MODIFY = "l_Lake_LeanExeConfig_root___proj___lam__2" / 2;
+    exe_exe_name_get / EXE_EXE_NAME_GET = "l_Lake_LeanExeConfig_exeName___proj___lam__0___boxed" / 1;
+    exe_exe_name_set / EXE_EXE_NAME_SET = "l_Lake_LeanExeConfig_exeName___proj___lam__1" / 2;
+    exe_exe_name_modify / EXE_EXE_NAME_MODIFY = "l_Lake_LeanExeConfig_exeName___proj___lam__2" / 2;
+}
+
+lean_obj::import! {
+    pap fn exe_root_default(name: Obj) -> lean_obj::closure::Closure = "l_Lake_LeanExeConfig_root___proj___lam__3___boxed" / 2;
+    pap fn exe_exe_name_default(name: Obj) -> lean_obj::closure::Closure = "l_Lake_LeanExeConfig_exeName___proj___lam__3___boxed" / 2;
+}
+
+/// `Lake.LeanExeConfig.root._proj name`, also `root.instConfigField`: the default is the
+/// executable's name.
+pub fn exe_root_proj(name: Name) -> Obj {
+    crate::config::lean_config::config_proj(
+        exe_root_get(),
+        exe_root_set(),
+        exe_root_modify(),
+        exe_root_default(name.into_obj()).into_obj(),
+    )
+}
+
+/// `Lake.LeanExeConfig.exeName._proj name`, also `exeName.instConfigField`: the default is the
+/// name joined with `-`.
+pub fn exe_exe_name_proj(name: Name) -> Obj {
+    crate::config::lean_config::config_proj(
+        exe_exe_name_get(),
+        exe_exe_name_set(),
+        exe_exe_name_modify(),
+        exe_exe_name_default(name.into_obj()).into_obj(),
+    )
+}
+
+/// `Lake.LeanExeConfig.root.instConfigField name`: [`exe_root_proj`].
+pub fn exe_root_inst_config_field(name: Name) -> Obj {
+    exe_root_proj(name)
+}
+
+/// `Lake.LeanExeConfig.exeName.instConfigField name`: [`exe_exe_name_proj`].
+pub fn exe_exe_name_inst_config_field(name: Name) -> Obj {
+    exe_exe_name_proj(name)
+}
+
+/// The instances' `._redArg`s: the field's projection.
+macro_rules! exe_red_arg_inst {
+    ($($(#[$doc:meta])* $f:ident = $red:ident;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $f() -> Obj {
+                $red()
+            }
+        )*
+    };
+}
+
+exe_red_arg_inst! {
+    /// `Lake.LeanExeConfig.toLeanConfig.instConfigParent._redArg`.
+    exe_to_lean_config_inst_config_parent_red_arg = exe_to_lean_config_proj_red_arg;
+    /// `Lake.LeanExeConfig.srcDir.instConfigField._redArg`.
+    exe_src_dir_inst_config_field_red_arg = exe_src_dir_proj_red_arg;
+    /// `Lake.LeanExeConfig.needs.instConfigField._redArg`.
+    exe_needs_inst_config_field_red_arg = exe_needs_proj_red_arg;
+    /// `Lake.LeanExeConfig.extraDepTargets.instConfigField._redArg`.
+    exe_extra_dep_targets_inst_config_field_red_arg = exe_extra_dep_targets_proj_red_arg;
+    /// `Lake.LeanExeConfig.supportInterpreter.instConfigField._redArg`.
+    exe_support_interpreter_inst_config_field_red_arg = exe_support_interpreter_proj_red_arg;
+}
+
+/// `Lake.LeanExeConfig.<field>.instConfigField name` (and `toLeanConfig.instConfigParent`,
+/// `instConfigFields`) for the instances that do not depend on the name.
+macro_rules! exe_name_free_inst {
+    ($($(#[$doc:meta])* $f:ident = $red:ident;)*) => {
+        $(
+            $(#[$doc])*
+            pub fn $f(_name: &Name) -> Obj {
+                $red()
+            }
+        )*
+    };
+}
+
+exe_name_free_inst! {
+    /// `Lake.LeanExeConfig.toLeanConfig.instConfigParent`.
+    exe_to_lean_config_inst_config_parent = exe_to_lean_config_proj_red_arg;
+    /// `Lake.LeanExeConfig.srcDir.instConfigField`.
+    exe_src_dir_inst_config_field = exe_src_dir_proj_red_arg;
+    /// `Lake.LeanExeConfig.needs.instConfigField`.
+    exe_needs_inst_config_field = exe_needs_proj_red_arg;
+    /// `Lake.LeanExeConfig.extraDepTargets.instConfigField`.
+    exe_extra_dep_targets_inst_config_field = exe_extra_dep_targets_proj_red_arg;
+    /// `Lake.LeanExeConfig.supportInterpreter.instConfigField`.
+    exe_support_interpreter_inst_config_field = exe_support_interpreter_proj_red_arg;
+    /// `Lake.LeanExeConfig.nativeFacets.instConfigField`.
+    exe_native_facets_inst_config_field = exe_native_facets_proj_red_arg;
+    /// `Lake.LeanExeConfig.instConfigFields`: the structure's fields (`LeanExeConfig._fields`).
+    exe_inst_config_fields = exe_inst_config_fields_red_arg;
+}
+
+/// `Lake.LeanExeConfig.instConfigFields._redArg`: `LeanExeConfig._fields`.
+pub fn exe_inst_config_fields_red_arg() -> Obj {
+    crate::gen_constants::c_l_lake_leanexeconfig_fields()
+}
+
+/// `Lake.LeanExeConfig.instEmptyCollection name`: the configuration of default values, named
+/// `name` (its `root`; its `exeName` the name joined with `-`).
+pub fn exe_inst_empty_collection(name: Name) -> Obj {
+    let exe_name = name_to_string_with_sep("-", &name);
+    let fields = [
+        exe_defaults::lean_config(),
+        exe_defaults::src_dir(),
+        name.into_obj(),
+        LString::new(&exe_name).into_obj(),
+        exe_defaults::empty(),
+        exe_defaults::empty(),
+        exe_defaults::native_facets(),
+    ];
+    // `supportInterpreter := false`
+    Obj::new_ctor(0, fields, 1).u8(0, 0).finish()
+}
+
+#[cfg(test)]
+mod lean_exe_config_tests {
+    use super::join_name_parts;
+
+    fn parts(p: &[&str]) -> Vec<String> {
+        p.iter().map(|s| s.to_string()).collect()
+    }
+
+    /// spec 002 FR1: `Name.toStringWithSep "-" (escape := false)`, as Lean v4.36.0 writes an
+    /// executable's default name (`foo.baz` builds `foo-baz`): the components joined, nothing
+    /// escaped, `[anonymous]` alone.
+    #[test]
+    fn exe_names_join_the_components() {
+        assert_eq!(join_name_parts("-", &parts(&["foo"])), "foo");
+        assert_eq!(join_name_parts("-", &parts(&["foo", "baz"])), "foo-baz");
+        assert_eq!(join_name_parts("-", &parts(&["a", "12", "x"])), "a-12-x");
+        assert_eq!(join_name_parts("-", &parts(&["a b", "c"])), "a b-c");
+        assert_eq!(join_name_parts("-", &[]), "[anonymous]");
+    }
+}
