@@ -447,7 +447,7 @@ pub fn owner_symbols(func: &str) -> Vec<String> {
 /// The C symbols of the declarations a `# unreferenced (…): NAME` line marks dead: their code is
 /// dead by that claim (which `--verify` re-judges), so its references keep nothing alive in other
 /// modules (kernel, Dec 11: DenoteExpr's dead denoteIneq kept Linear.Util's getLeFn live).
-fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
+pub(crate) fn marked_symbols(root: &Path) -> std::collections::HashSet<String> {
     let mut out = std::collections::HashSet::new();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
         return out;
