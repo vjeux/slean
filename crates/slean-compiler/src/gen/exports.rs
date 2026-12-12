@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7bbf72384a945bf5
+//! ports.txt fingerprint: 09ca089844d265f3
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -773,6 +773,11 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Purity.ofNat" = crate::lcnf::basic_ports::entries::purity_of_nat {
         fn l_Lean_Compiler_LCNF_Purity_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::compiler::lcnf::basic::Purity;
         boxed l_Lean_Compiler_LCNF_Purity_ofNat___boxed;
+    }
+    port "Lean.Compiler.LCNF.findExtEntry?" = crate::lcnf::basic_ports::entries::find_ext_entry_q {
+        fn l_Lean_Compiler_LCNF_findExtEntry_x3f(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Inhabited<lean_obj::Obj>, x5: lean_types::lean::environment::LeanEnvironment, x6: &lean_types::lean::environment::PersistentEnvExtension<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>, x7: lean_types::init::prelude::Name, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
+        boxed l_Lean_Compiler_LCNF_findExtEntry_x3f___boxed;
+        red_arg l_Lean_Compiler_LCNF_findExtEntry_x3f___redArg(x4, x5, x6 borrowed, x7, x8, x9) boxed l_Lean_Compiler_LCNF_findExtEntry_x3f___redArg___boxed;
     }
     port "Lean.Compiler.LCNF.instToStringPurity._lam_0" = crate::lcnf::basic_ports::entries::inst_to_string_purity_lam_0 {
         fn l_Lean_Compiler_LCNF_instToStringPurity___lam__0(x0: u8) -> lean_obj::Obj;
@@ -3815,7 +3820,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt] meta [];
     forward [
         l_Lean_Compiler_LCNF_getImpureDeclIndices(O, O) -> O; // Lean.Compiler.LCNF.getImpureDeclIndices def (Object, @& Object) : Object
-        l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg(O) -> O; // Lean.Compiler.LCNF.getLocalImpureDecls._redArg def (@& TObject, Void) : Object
         l_Lean_Compiler_LCNF_mkDeclExt(u8, O) -> O; // Lean.Compiler.LCNF.mkDeclExt def (UInt8, TObject, Void) : Object
         l_Lean_Compiler_LCNF_mkDeclExt___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.mkDeclExt (boxed)
         l_Lean_Compiler_LCNF_mkSigDeclExt(u8, O) -> O; // Lean.Compiler.LCNF.mkSigDeclExt def (UInt8, TObject, Void) : Object
@@ -3832,6 +3836,11 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_getDeclCore_x3f(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::Obj, x3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::basic::Decl>;
         boxed l_Lean_Compiler_LCNF_getDeclCore_x3f___boxed;
         red_arg l_Lean_Compiler_LCNF_getDeclCore_x3f___redArg(x1, x2 borrowed, x3) boxed l_Lean_Compiler_LCNF_getDeclCore_x3f___redArg___boxed;
+    }
+    port "Lean.Compiler.LCNF.getLocalImpureDecls" = crate::lcnf::phase_ext::get_local_impure_decls {
+        fn l_Lean_Compiler_LCNF_getLocalImpureDecls(x0: slot, x1: slot cell, x2: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Compiler_LCNF_getLocalImpureDecls___boxed;
+        red_arg l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg(x1 borrowed, void) boxed l_Lean_Compiler_LCNF_getLocalImpureDecls___redArg___boxed;
     }
     port "Lean.Compiler.LCNF.getSigCore?" = crate::lcnf::phase_ext::get_sig_core {
         fn l_Lean_Compiler_LCNF_getSigCore_x3f(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_obj::Obj, x3: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::basic::Signature>;

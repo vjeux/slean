@@ -8,7 +8,7 @@ pub mod entries {
     use crate::lcnf::basic::same;
     use lean_calls::lean::compiler::lcnf::basic as lb;
     use lean_containers::key::Key;
-    use lean_obj::{LArray, Nat};
+    use lean_obj::{LArray, Nat, Obj};
     use lean_types::init::prelude::Name;
     use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
     use lean_types::lean::compiler::lcnf::basic::{
@@ -1661,6 +1661,58 @@ pub mod entries {
         } else {
             "impure"
         }))
+    }
+
+    /// `findExtEntry? env ext declName findAtSorted? findInState?` (Basic.lean): an imported
+    /// declaration's entry from its module's IR entries, else from its module's entries
+    /// (`getModuleEntries`' default level, `.exported`), else from the local state, which is
+    /// always read (in `leanir` the current module has a module index). Each `<|>` evaluates its
+    /// right side only when the left is `none`, as Lean's `OrElse Option` does.
+    pub fn find_ext_entry_q(
+        inst: lean_types::init::prelude::Inhabited<Obj>,
+        env: lean_types::lean::environment::LeanEnvironment,
+        ext: &lean_types::lean::environment::PersistentEnvExtension<Obj, Obj, Obj>,
+        decl_name: Name,
+        find_at_sorted: Obj,
+        find_in_state: Obj,
+    ) -> lean_types::Option<Obj> {
+        use lean_obj::Value as _;
+        use lean_types::containers::OptionApi as _;
+        use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+        let call = |f: &Obj, a: Obj| -> lean_types::Option<Obj> {
+            lean_types::Option::from_obj(
+                lean_obj::closure::Closure::from_obj(f.clone())
+                    .apply(vec![a, decl_name.clone().into_obj()]),
+            )
+        };
+        if let Some(idx) = slean_env::environment::get_module_idx_for_q(&env, &decl_name).get() {
+            let ir = slean_env::environment::get_module_ir_entries(inst.clone(), ext, &env, idx);
+            let r = call(&find_at_sorted, ir.into_obj());
+            if r.get().is_some() {
+                return r;
+            }
+            let entries = slean_env::environment::get_module_entries(
+                inst.clone(),
+                ext,
+                &env,
+                idx,
+                lean_types::lean::environment::OLeanLevel::Exported,
+            );
+            let r = call(&find_at_sorted, entries.into_obj());
+            if r.get().is_some() {
+                return r;
+            }
+        }
+        let async_mode = ext.to_env_extension().async_mode().clone();
+        let st = slean_env::environment::persistent_get_state(
+            inst,
+            ext,
+            env,
+            &async_mode,
+            Name::anonymous(),
+            false,
+        );
+        call(&find_in_state, st)
     }
 
     /// `Purity.ofNat n`: `pure` at 0, `impure` (the last constructor) for any other index.

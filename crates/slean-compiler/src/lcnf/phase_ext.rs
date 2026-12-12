@@ -422,3 +422,29 @@ pub fn find_sig_at_sorted_q(
 ) -> LOption<Signature> {
     bin_search_by_name(sigs, |s| s.name(), &name)
 }
+
+/// `getLocalImpureDecls` (PhaseExt.lean): the names in impureExt's state (`getState` with its
+/// defaults: the extension's asyncMode, no asyncDecl), in `PersistentHashMap.toArray`'s order (its
+/// `foldl`).
+pub fn get_local_impure_decls(m: &mut CoreM<'_>) -> CoreResult<lean_obj::LArray<Name>> {
+    use lean_containers::phash_map::PersistentHashMapExt as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    type DeclExtState = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
+    let e = environment::EnvExtension::<Obj>::from_obj(IMPURE_EXT.get().as_obj().clone());
+    let inst =
+        lean_types::init::prelude::Inhabited::<Obj>::from_obj(DeclExtState::empty().into_obj());
+    let st = lean_calls::lean::environment::get_state_unsafe::<Obj>(
+        &inst,
+        &e,
+        m.env(),
+        e.async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    let names = DeclExtState::from_obj(st).foldl(Vec::new(), |mut acc, k, _| {
+        acc.push(k.clone());
+        acc
+    });
+    Ok(lean_obj::LArray::from_vec(names))
+}
