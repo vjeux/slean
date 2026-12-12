@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 09994be2e88a80b4
+//! ports.txt fingerprint: b79ef6a2f6725b53
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -7145,6 +7145,17 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_583794373____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Compiler_LCNF_ConfigOptions_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_ConfigOptions_583794373____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_compiler_lcnf_simp_fundeclinfo_pending;
+    port "Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr" = crate::derived::lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr {
+        fn l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr(x0: u8 as lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed;
+    }
+    global l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo = crate::derived::lean_compiler_lcnf_simp_inst_repr_fun_decl_info;
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map;
+    global l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap_default = crate::derived::lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map_default;
 }
 
 lean_obj::export! {

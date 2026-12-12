@@ -345,6 +345,41 @@ pub fn lean_compiler_lcnf_inst_beq_signature_beq<P0>(
 ) -> bool {
     BEq::beq(a, b)
 }
+/// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
+pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
+    x: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr`.
+    pap fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info_closure() -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed" / 2;
+}
+/// `Lean.Compiler.LCNF.Simp.instReprFunDeclInfo`: the closure over its one method.
+pub fn lean_compiler_lcnf_simp_inst_repr_fun_decl_info() -> lean_types::init::data::repr::Repr<
+    lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_compiler_lcnf_simp_inst_repr_fun_decl_info_closure(),
+    ))
+}
+/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap.default`.
+pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map_default()
+-> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap {
+    <lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfoMap`: its default (a one-field class is its field).
+pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_map()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap>>::mk(<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap as Inhabited>::default_value())
+}
 /// `Lean.Compiler.LCNF.Simp.instInhabitedJpCasesInfo.default`.
 pub fn lean_compiler_lcnf_simp_inst_inhabited_jp_cases_info_default()
 -> lean_types::lean::compiler::lcnf::simp::jp_cases::JpCasesInfo {
