@@ -1062,6 +1062,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     }
                 }
                 let before = generated.ports.len();
+                let before_skipped = generated.skipped.len();
                 lean_abi_gen::calls::constants::translate(
                     &mut generated,
                     &ir.decls,
@@ -1097,6 +1098,12 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                                 .collect::<Vec<_>>()
                                 .join(" ")
                         );
+                        // Why the translator left them out (all of this module's pass).
+                        if !miss.is_empty() {
+                            for (n, why) in &generated.skipped[before_skipped..] {
+                                eprintln!("computed-skip: {module}: {n}: {why}");
+                            }
+                        }
                     }
                 }
                 continue;
