@@ -14,6 +14,11 @@ use lean_types::monad::{MetaM, TermM};
 use lean_types::{Option as LOption, OptionApi};
 
 /// `elabDoForward`: `do←` outside of a wrapper's last argument is an error.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.doForward",
+    decl = "Lean.Elab.Do.elabDoForward",
+    lean_src = "Lean/Elab/BuiltinDo/Forward.lean:21"
+)]
 pub fn elab_do_forward(m: &mut TermM<'_>, _stx: &Syntax, _ty: &LOption<Expr>) -> R<Expr> {
     crate::do_::basic::term_throw_error(
         m,

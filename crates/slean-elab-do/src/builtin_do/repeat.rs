@@ -155,6 +155,11 @@ pub fn elab_do_repeat(m: &mut DoElabM<'_>, stx: TSyntax, dec: DoElemCont) -> R<E
 }
 
 /// `expandDoWhile`: `while cond do seq` is `repeat if cond then seq else break`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doWhile",
+    decl = "Lean.Elab.Do.expandDoWhile",
+    lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:41"
+)]
 pub fn expand_do_while(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     // `(doElem| while%$tk $cond:doIfCond $[$inv?:doLoopInvariant]? $[$dec?:doLoopDecreasing]? do $seq)`
     if !is_kind(&stx, &K_DO_WHILE) {
@@ -194,6 +199,11 @@ pub fn expand_do_while(stx: Syntax, ctx: &MacroContext, st: MacroState) -> Macro
 }
 
 /// `expandDoRepeatUntil`: `repeat seq until cond` is `repeat (do seq); if cond then break`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doRepeatUntil",
+    decl = "Lean.Elab.Do.expandDoRepeatUntil",
+    lean_src = "Lean/Elab/BuiltinDo/Repeat.lean:47"
+)]
 pub fn expand_do_repeat_until(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     // `(doElem| repeat%$tk $[$inv?:doLoopInvariant]? $[$dec?:doLoopDecreasing]? $seq until $cond)`
     if !is_kind(&stx, &K_DO_REPEAT_UNTIL) {

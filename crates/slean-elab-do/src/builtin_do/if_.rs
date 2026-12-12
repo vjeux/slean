@@ -283,8 +283,14 @@ pub(crate) fn match_else(q: &Q, discr: Syntax, pat: Syntax, t: Syntax, e: Syntax
     )
 }
 
-/// `expandDoIf`: a `doIf` with `else if`s or `if let`s, as nested `if`/`match` elements that
-/// all have an `else`.
+/// If the given syntax is a `doIf`, return an equivalent `doIf` that has an `else` but no `else if`s or
+/// `if let`s.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doIf",
+    decl = "Lean.Elab.Do.expandDoIf",
+    lean_src = "Lean/Elab/BuiltinDo/If.lean:25",
+    doc
+)]
 pub fn expand_do_if(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
