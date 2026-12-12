@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Cleanup", "symbols": [
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.Meta.Tactic.Cleanup","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Cleanup"},
+{"boxed":"l___private_Lean_Meta_Tactic_Cleanup_0__Lean_Meta_cleanupCore___boxed","by_library":{"Lean":3,"Mathlib":4},"decl":"_private.Lean.Meta.Tactic.Cleanup.0.Lean.Meta.cleanupCore","form":"call","modules":5,"references":7,"symbol":"l___private_Lean_Meta_Tactic_Cleanup_0__Lean_Meta_cleanupCore"}
+]}

@@ -1,0 +1,16 @@
+{"module": "Lean.ToExpr", "symbols": [
+{"boxed":null,"by_library":{"Lake":2,"Lean":6,"Mathlib":1,"Qq":1},"decl":"Lean.ToExpr","form":"init","modules":10,"references":10,"symbol":"initialize_Lean_ToExpr"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instToExprArrayOfToLevel._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_instToExprArrayOfToLevel___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.instToExprISize.mkNat","form":"call","modules":1,"references":4,"symbol":"l_Lean_instToExprISize_mkNat"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.instToExprInt","form":"global","modules":2,"references":2,"symbol":"l_Lean_instToExprInt"},
+{"boxed":null,"by_library":{"Lean":100},"decl":"Lean.instToExprInt16.mkNat","form":"call","modules":4,"references":100,"symbol":"l_Lean_instToExprInt16_mkNat"},
+{"boxed":null,"by_library":{"Lean":100},"decl":"Lean.instToExprInt32.mkNat","form":"call","modules":4,"references":100,"symbol":"l_Lean_instToExprInt32_mkNat"},
+{"boxed":null,"by_library":{"Lean":100},"decl":"Lean.instToExprInt64.mkNat","form":"call","modules":4,"references":100,"symbol":"l_Lean_instToExprInt64_mkNat"},
+{"boxed":null,"by_library":{"Lean":100},"decl":"Lean.instToExprInt8.mkNat","form":"call","modules":4,"references":100,"symbol":"l_Lean_instToExprInt8_mkNat"},
+{"boxed":null,"by_library":{"Lean":502,"Mathlib":94,"Qq":4},"decl":"Lean.instToExprInt.mkNat","form":"call","modules":28,"references":600,"symbol":"l_Lean_instToExprInt_mkNat"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.instToExprNat","form":"global","modules":1,"references":3,"symbol":"l_Lean_instToExprNat"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instToExprProdOfToLevel._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_instToExprProdOfToLevel___redArg"},
+{"boxed":"l_Lean_instToExprRat_mkInt___boxed","by_library":{"Lean":107},"decl":"Lean.instToExprRat.mkInt","form":"call","modules":4,"references":107,"symbol":"l_Lean_instToExprRat_mkInt"},
+{"boxed":"l___private_Lean_ToExpr_0__Lean_List_toExprAux___boxed","by_library":{"Lean":8},"decl":"_private.Lean.ToExpr.0.Lean.List.toExprAux","form":"call","modules":2,"references":8,"symbol":"l___private_Lean_ToExpr_0__Lean_List_toExprAux"},
+{"boxed":null,"by_library":{"Lean":57,"Mathlib":30,"Qq":20},"decl":"_private.Lean.ToExpr.0.Lean.Name.toExprAux","form":"call","modules":30,"references":107,"symbol":"l___private_Lean_ToExpr_0__Lean_Name_toExprAux"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Order.Internalize", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.Order.Internalize","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_Order_Internalize"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Order.internalize._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Order_internalize___boxed"}
+]}

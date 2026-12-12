@@ -1,0 +1,16 @@
+{"module": "Lean.Meta.Tactic.Grind.AC.Util", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Meta.Tactic.Grind.AC.Util","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Meta_Tactic_Grind_AC_Util"},
+{"boxed":"l_Lean_Meta_Grind_AC_ACM_getStruct___boxed","by_library":{"Lean":47},"decl":"Lean.Meta.Grind.AC.ACM.getStruct","form":"call","modules":4,"references":47,"symbol":"l_Lean_Meta_Grind_AC_ACM_getStruct"},
+{"boxed":"l_Lean_Meta_Grind_AC_addTermOpId___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.addTermOpId._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_addTermOpId___redArg"},
+{"boxed":"l_Lean_Meta_Grind_AC_checkMaxSteps___redArg___boxed","by_library":{"Lean":17},"decl":"Lean.Meta.Grind.AC.checkMaxSteps._redArg","form":"call","modules":1,"references":17,"symbol":"l_Lean_Meta_Grind_AC_checkMaxSteps___redArg"},
+{"boxed":"l_Lean_Meta_Grind_AC_getOpId_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.getOpId?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_getOpId_x3f"},
+{"boxed":"l_Lean_Meta_Grind_AC_getTermOpIds___redArg___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.AC.getTermOpIds._redArg","form":"call","modules":1,"references":6,"symbol":"l_Lean_Meta_Grind_AC_getTermOpIds___redArg"},
+{"boxed":"l_Lean_Meta_Grind_AC_get_x27___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.AC.get'._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_AC_get_x27___redArg"},
+{"boxed":"l_Lean_Meta_Grind_AC_hasNeutral___boxed","by_library":{"Lean":10},"decl":"Lean.Meta.Grind.AC.hasNeutral","form":"call","modules":3,"references":10,"symbol":"l_Lean_Meta_Grind_AC_hasNeutral"},
+{"boxed":"l_Lean_Meta_Grind_AC_incSteps___redArg___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.Grind.AC.incSteps._redArg","form":"call","modules":1,"references":8,"symbol":"l_Lean_Meta_Grind_AC_incSteps___redArg"},
+{"boxed":"l_Lean_Meta_Grind_AC_isCommutative___boxed","by_library":{"Lean":11},"decl":"Lean.Meta.Grind.AC.isCommutative","form":"call","modules":3,"references":11,"symbol":"l_Lean_Meta_Grind_AC_isCommutative"},
+{"boxed":"l_Lean_Meta_Grind_AC_isIdempotent___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.AC.isIdempotent","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Grind_AC_isIdempotent"},
+{"boxed":"l_Lean_Meta_Grind_AC_isOp_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.isOp?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_isOp_x3f"},
+{"boxed":"l_Lean_Meta_Grind_AC_mkVar___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.AC.mkVar","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_AC_mkVar"},
+{"boxed":"l_Lean_Meta_Grind_AC_modifyStruct___redArg___boxed","by_library":{"Lean":13},"decl":"Lean.Meta.Grind.AC.modifyStruct._redArg","form":"call","modules":2,"references":13,"symbol":"l_Lean_Meta_Grind_AC_modifyStruct___redArg"}
+]}

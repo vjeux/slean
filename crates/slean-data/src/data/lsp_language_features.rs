@@ -1,0 +1,732 @@
+//! Port of Lean v4.36.0's `src/Lean/Data/Lsp/LanguageFeatures.lean` (Copyright Microsoft
+//! Corporation, Apache 2.0): its explicit code, the hand-written
+//! JSON instances' functions included (the derived ones are lean-derive's).
+
+use lean_obj::Nat;
+use lean_types::lean::data::lsp::language_features::{SemanticTokenModifier, SemanticTokenType};
+
+/// `Lean.Lsp.SemanticTokenType.toNat tokenType`: `tokenType.ctorIdx`.
+pub fn semantic_token_type_to_nat(token_type: SemanticTokenType) -> Nat {
+    Nat::small(token_type as usize)
+}
+
+/// `Lean.Lsp.SemanticTokenModifier.toNat modifier`: `modifier.ctorIdx`.
+pub fn semantic_token_modifier_to_nat(modifier: SemanticTokenModifier) -> Nat {
+    Nat::small(modifier as usize)
+}
+
+// ## The explicit JSON instances' functions (raw objects: the compiler's lambdas)
+
+use lean_obj::{Int, LArray, LString, Obj, Value};
+use lean_types::init::prelude::{Except, Name};
+use lean_types::lean::data::json::basic::{
+    Json, JsonApi as _, JsonNumber, JsonNumberApi as _, JsonView,
+};
+use lean_types::lean::data::lsp::language_features as lf;
+use lean_types::prelude::*;
+
+/// `(n : Json)`: `Json.num ⟨n, 0⟩`.
+fn json_nat(n: u64) -> Json {
+    Json::num(JsonNumber::mk(Int::from_i64(n as i64), Nat::small(0)))
+}
+
+/// The natural number a JSON literal pattern `| k =>` matches: `Json.num ⟨k, 0⟩` with `k ≥ 0`.
+fn json_nat_lit(j: &Json) -> Option<Nat> {
+    match j.view() {
+        JsonView::Num { n } if n.exponent().is_zero() && !int_is_neg(n.mantissa()) => {
+            Some(n.mantissa().nat_abs())
+        }
+        _ => None,
+    }
+}
+
+fn ok(v: impl Value) -> Obj {
+    Except::<LString, Obj>::ok(v.into_obj()).into_obj()
+}
+
+fn err(s: &str) -> Obj {
+    Except::<LString, Obj>::error(LString::new(s)).into_obj()
+}
+
+/// `toString j` (`Json.pretty` at width 80).
+fn json_to_string(j: &Json) -> String {
+    crate::data::json::pretty(j.clone(), &Nat::small(80))
+        .as_str()
+        .to_string()
+}
+
+/// `fromJson? v : Except String Nat` (`Json.getNat?`).
+fn nat_from_json(v: Json) -> Result<Nat, Obj> {
+    use lean_types::init::prelude::ExceptView;
+    match crate::data::json::get_nat_q(v).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(Except::<LString, Obj>::error(a0.clone()).into_obj()),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Lsp.instToJsonCompletionItemKind._lam_0`: `toJson (a.ctorIdx + 1)`.
+pub fn to_json_completion_item_kind(a: u8) -> Obj {
+    json_nat(a as u64 + 1).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonCompletionItemKind._lam_0`: `CompletionItemKind.ofNat (i - 1)`.
+pub fn from_json_completion_item_kind(v: Obj) -> Obj {
+    match nat_from_json(Json::from_obj(v)) {
+        Ok(i) => {
+            let k = lean_calls::lean::data::lsp::language_features::completion_item_kind_of_nat(
+                &i.sub(&Nat::small(1)),
+            );
+            Except::<LString, Obj>::ok(Obj::boxed(k as usize)).into_obj()
+        }
+        Err(e) => e,
+    }
+}
+
+/// `Lean.Lsp.instToJsonCompletionItemTag._lam_0`: `toJson (t.ctorIdx + 1)`.
+pub fn to_json_completion_item_tag(t: Obj) -> Obj {
+    json_nat(t.unbox().unwrap_or(0) as u64 + 1).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonCompletionItemTag._lam_0`: `CompletionItemTag.ofNat (i - 1)`.
+pub fn from_json_completion_item_tag(v: Obj) -> Obj {
+    match nat_from_json(Json::from_obj(v)) {
+        Ok(i) => ok(
+            lean_calls::lean::data::lsp::language_features::completion_item_tag_of_nat(
+                &i.sub(&Nat::small(1)),
+            ),
+        ),
+        Err(e) => e,
+    }
+}
+
+/// `Lean.Lsp.instToJsonCompletionIdentifier._lam_0`: `"c<declName>"` or `"f<fvar name>"`.
+pub fn to_json_completion_identifier(id: Obj) -> Obj {
+    let id = lf::CompletionIdentifier::from_obj(id);
+    let s = match id.view() {
+        lf::CompletionIdentifierView::Const { decl_name } => {
+            format!(
+                "c{}",
+                lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true)
+                    .as_str()
+            )
+        }
+        lf::CompletionIdentifierView::Fvar { id } => {
+            use lean_types::lean::expr::FVarIdApi as _;
+            format!(
+                "f{}",
+                lean_calls::init::data::to_string::name::to_string(id.name().clone(), true)
+                    .as_str()
+            )
+        }
+        _ => unreachable!(),
+    };
+    Json::str(LString::new(&s)).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonCompletionIdentifier._lam_0`: the inverse, by the string's prefix.
+pub fn from_json_completion_identifier(j: Obj) -> Obj {
+    use lean_types::lean::data::lsp::language_features::CompletionIdentifierApi as _;
+    let j = Json::from_obj(j);
+    match j.view() {
+        JsonView::Str { s } => {
+            // `s.front` (`'A'`, the default, for the empty string), then `s.extract ⟨1⟩ s.rawEndPos |>.toName`.
+            let c = s.as_str().chars().next().unwrap_or('A');
+            let rest = || {
+                lean_calls::init::meta::defs::string_to_name(LString::new(
+                    s.as_str().get(1..).unwrap_or(""),
+                ))
+            };
+            if c == 'c' {
+                ok(lf::CompletionIdentifier::r#const(rest()))
+            } else if c == 'f' {
+                use lean_types::lean::expr::FVarIdApi as _;
+                ok(lf::CompletionIdentifier::fvar(
+                    lean_types::lean::expr::FVarId::mk(rest()),
+                ))
+            } else {
+                err(
+                    "Expected string with prefix `c` or `f` in `FromJson` instance of `CompletionIdentifier`.",
+                )
+            }
+        }
+        _ => err("Expected string in `FromJson` instance of `CompletionIdentifier`."),
+    }
+}
+
+/// `Lean.Lsp.instToJsonResolvableCompletionItemData._lam_0`: `[uri, line, character, cPos?, id?]`,
+/// the options only when present.
+pub fn to_json_resolvable_completion_item_data(d: Obj) -> Obj {
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    use lean_types::lean::data::lsp::language_features::ResolvableCompletionItemDataApi as _;
+    let d = lf::ResolvableCompletionItemData::from_obj(d);
+    let mut arr = vec![
+        Json::str(d.uri().clone()),
+        Json::num(JsonNumber::mk(Int::of_nat(d.pos().line()), Nat::small(0))),
+        Json::num(JsonNumber::mk(
+            Int::of_nat(d.pos().character()),
+            Nat::small(0),
+        )),
+    ];
+    if let Some(c_pos) = d.c_pos_q().get() {
+        arr.push(Json::num(JsonNumber::mk(Int::of_nat(c_pos), Nat::small(0))));
+    }
+    if let Some(id) = d.id_q().get() {
+        arr.push(Json::from_obj(to_json_completion_identifier(
+            id.clone().into_obj(),
+        )));
+    }
+    Json::arr(LArray::from_vec(arr)).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonResolvableCompletionItemData._lam_0` (its first argument is
+/// `Inhabited Json`'s default, for `elems[i]!`): the inverse; the fourth and fifth elements are
+/// each tried as `cPos?` and as `id?`.
+pub fn from_json_resolvable_completion_item_data(_inhabited: &Obj, j: Obj) -> Obj {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::lsp::basic_aux::PositionApi as _;
+    use lean_types::lean::data::lsp::language_features::ResolvableCompletionItemDataApi as _;
+    let j = Json::from_obj(j);
+    let JsonView::Arr { elems } = j.view() else {
+        return err("Expected array in `FromJson` instance of `ResolvableCompletionItemData`");
+    };
+    if elems.len() < 3 {
+        return err(
+            "Expected array of size 3 in `FromJson` instance of `ResolvableCompletionItemData",
+        );
+    }
+    let uri = match crate::data::json::get_str_q(elems.get(0).unwrap().clone()).view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        ExceptView::Error { a0 } => return Except::<LString, Obj>::error(a0.clone()).into_obj(),
+        _ => unreachable!(),
+    };
+    let line = match nat_from_json(elems.get(1).unwrap().clone()) {
+        Ok(n) => n,
+        Err(e) => return e,
+    };
+    let character = match nat_from_json(elems.get(2).unwrap().clone()) {
+        Ok(n) => n,
+        Err(e) => return e,
+    };
+    let (mut c_pos_q, mut id_q) = (
+        lean_types::Option::<Nat>::none(),
+        lean_types::Option::<lf::CompletionIdentifier>::none(),
+    );
+    for i in [3usize, 4] {
+        if let Some(e) = elems.get(i) {
+            if let Ok(c_pos) = nat_from_json(e.clone()) {
+                c_pos_q = lean_types::Option::some(c_pos);
+            }
+            if let ExceptView::Ok { a0 } = Except::<LString, Obj>::from_obj(
+                from_json_completion_identifier(e.clone().into_obj()),
+            )
+            .view()
+            {
+                id_q = lean_types::Option::some(lf::CompletionIdentifier::from_obj(a0.clone()));
+            }
+        }
+    }
+    let pos = lean_types::lean::data::lsp::basic_aux::Position::mk(line, character);
+    ok(lf::ResolvableCompletionItemData::mk(
+        uri, pos, c_pos_q, id_q,
+    ))
+}
+
+/// `toJson` of the numbered enumerations (`1`, `2`, ...).
+fn enum_to_json(a: u8) -> Obj {
+    json_nat(a as u64 + 1).into_obj()
+}
+
+/// `Lean.Lsp.instToJsonDocumentHighlightKind._lam_0`: `1`, `2`, `3`.
+pub fn to_json_document_highlight_kind(a: u8) -> Obj {
+    enum_to_json(a)
+}
+
+/// `Lean.Lsp.instToJsonSymbolKind._lam_0`: `1` to `26`.
+pub fn to_json_symbol_kind(a: u8) -> Obj {
+    enum_to_json(a)
+}
+
+/// `Lean.Lsp.instFromJsonSymbolKind._lam_0`: `1` to `26`, else `invalid symbol kind <j>`.
+pub fn from_json_symbol_kind(j: Obj) -> Obj {
+    let j = Json::from_obj(j);
+    match json_nat_lit(&j).and_then(|k| k.to_u64()) {
+        Some(k @ 1..=26) => Except::<LString, Obj>::ok(Obj::boxed((k - 1) as usize)).into_obj(),
+        _ => err(&format!("invalid symbol kind {}", json_to_string(&j))),
+    }
+}
+
+/// `Lean.Lsp.instToJsonSymbolTag._lam_0`: `1`.
+pub fn to_json_symbol_tag(_t: Obj) -> Obj {
+    json_nat(1).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonSymbolTag._lam_0`: `1`, else `unknown symbol tag <j>`.
+pub fn from_json_symbol_tag(j: Obj) -> Obj {
+    let j = Json::from_obj(j);
+    match json_nat_lit(&j).and_then(|k| k.to_u64()) {
+        Some(1) => Except::<LString, Obj>::ok(Obj::boxed(0)).into_obj(),
+        _ => err(&format!("unknown symbol tag {}", json_to_string(&j))),
+    }
+}
+
+/// `Lean.Lsp.instToJsonDocumentSymbol.go`: the symbol's `DocumentSymbolAux` with `go` as the
+/// children's instance.
+pub fn to_json_document_symbol_go(sym: lf::DocumentSymbol) -> Json {
+    lean_obj::import! {
+        pap fn go_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentSymbol_go" / 1;
+    }
+    // `DocumentSymbol.mk sym`: one field.
+    let aux = lean_types::lean::data::lsp::language_features::DocumentSymbolAux::<Obj>::from_obj(
+        sym.sym().clone().into_obj(),
+    );
+    lean_calls::lean::data::lsp::language_features::inst_to_json_document_symbol_aux_to_json::<Obj>(
+        Value::from_obj(go_pap().into_obj()),
+        aux,
+    )
+}
+
+/// `Lean.Lsp.instToJsonDocumentSymbolResult._lam_0 inst dsr`: `toJson dsr.syms` (`DocumentSymbolResult`
+/// has one field), `inst` the symbols' instance.
+pub fn to_json_document_symbol_result(inst: Obj, dsr: Obj) -> Obj {
+    lean_calls::lean::data::json::from_to_json::basic::array_to_json::<Obj>(
+        Value::from_obj(inst),
+        LArray::from_obj(dsr),
+    )
+    .into_obj()
+}
+
+/// `Lean.Lsp.instToJsonFoldingRangeKind._lam_0`: `"comment"`, `"imports"`, `"region"`.
+pub fn to_json_folding_range_kind(a: u8) -> Obj {
+    Json::str(LString::new(["comment", "imports", "region"][a as usize])).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonInlayHintTooltip._lam_0`: a string as plain text, an object as markdown.
+pub fn from_json_inlay_hint_tooltip(j: Obj) -> Obj {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::lsp::language_features::InlayHintTooltipApi as _;
+    let j = Json::from_obj(j);
+    match j.view() {
+        JsonView::Str { s } => ok(lf::InlayHintTooltip::plaintext(s.clone())),
+        JsonView::Obj { .. } => {
+            let inst = lean_calls::lean::data::lsp::basic::INST_FROM_JSON_MARKUP_CONTENT
+                .get()
+                .clone();
+            let r = Except::<LString, Obj>::from_obj(
+                lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(j.clone().into_obj()),
+            );
+            match r.view() {
+                ExceptView::Ok { a0 } => {
+                    ok(lf::InlayHintTooltip::markdown(Value::from_obj(a0.clone())))
+                }
+                _ => r.into_obj(),
+            }
+        }
+        _ => err(&format!(
+            "invalid inlay hint tooltip {}",
+            json_to_string(&j)
+        )),
+    }
+}
+
+/// `Lean.Lsp.instToJsonInlayHintTooltip._lam_0`.
+pub fn to_json_inlay_hint_tooltip(t: Obj) -> Obj {
+    match lf::InlayHintTooltip::from_obj(t).view() {
+        lf::InlayHintTooltipView::Plaintext { text } => Json::str(text.clone()).into_obj(),
+        lf::InlayHintTooltipView::Markdown { markup } => {
+            let inst = lean_calls::lean::data::lsp::basic::INST_TO_JSON_MARKUP_CONTENT
+                .get()
+                .clone();
+            lean_obj::closure::Closure::from_obj(inst.into_obj()).apply1(markup.clone().into_obj())
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Lsp.instFromJsonInlayHintLabel._lam_0 inst j`: a string as a name, an array as parts
+/// (`inst` the parts' instance).
+pub fn from_json_inlay_hint_label(inst: Obj, j: Obj) -> Obj {
+    use lean_types::init::prelude::ExceptView;
+    use lean_types::lean::data::lsp::language_features::InlayHintLabelApi as _;
+    let j = Json::from_obj(j);
+    match j.view() {
+        JsonView::Str { s } => ok(lf::InlayHintLabel::name(s.clone())),
+        JsonView::Arr { .. } => {
+            let r = lean_calls::lean::data::json::from_to_json::basic::array_from_json_q::<Obj>(
+                Value::from_obj(inst),
+                j.clone(),
+            );
+            match r.view() {
+                ExceptView::Ok { a0 } => ok(lf::InlayHintLabel::parts(Value::from_obj(
+                    a0.clone().into_obj(),
+                ))),
+                _ => r.into_obj(),
+            }
+        }
+        _ => err(&format!("invalid inlay hint label {}", json_to_string(&j))),
+    }
+}
+
+/// `Lean.Lsp.instToJsonInlayHintLabel._lam_0 inst l`.
+pub fn to_json_inlay_hint_label(inst: Obj, l: Obj) -> Obj {
+    match lf::InlayHintLabel::from_obj(l).view() {
+        lf::InlayHintLabelView::Name { n } => Json::str(n.clone()).into_obj(),
+        lf::InlayHintLabelView::Parts { p } => {
+            lean_calls::lean::data::json::from_to_json::basic::array_to_json::<Obj>(
+                Value::from_obj(inst),
+                LArray::from_obj(p.clone().into_obj()),
+            )
+            .into_obj()
+        }
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Lsp.instFromJsonInlayHintKind._lam_0`: `1`, `2`, else `unknown inlay hint kind <j>`.
+pub fn from_json_inlay_hint_kind(j: Obj) -> Obj {
+    let j = Json::from_obj(j);
+    match json_nat_lit(&j).and_then(|k| k.to_u64()) {
+        Some(k @ 1..=2) => Except::<LString, Obj>::ok(Obj::boxed((k - 1) as usize)).into_obj(),
+        _ => err(&format!("unknown inlay hint kind {}", json_to_string(&j))),
+    }
+}
+
+/// `Lean.Lsp.instToJsonInlayHintKind._lam_0`: `1`, `2`.
+pub fn to_json_inlay_hint_kind(a: u8) -> Obj {
+    enum_to_json(a)
+}
+
+/// `Lean.Lsp.instFromJsonParameterInformationLabel._lam_0`: a string as a name, a pair of
+/// natural numbers as a UTF-16 range.
+pub fn from_json_parameter_information_label(j: Obj) -> Obj {
+    use lean_types::lean::data::lsp::language_features::ParameterInformationLabelApi as _;
+    let j = Json::from_obj(j);
+    match j.view() {
+        JsonView::Str { s } => ok(lf::ParameterInformationLabel::name(s.clone())),
+        JsonView::Arr { elems } if elems.len() == 2 => {
+            let start = match nat_from_json(elems.get(0).unwrap().clone()) {
+                Ok(n) => n,
+                Err(e) => return e,
+            };
+            let end = match nat_from_json(elems.get(1).unwrap().clone()) {
+                Ok(n) => n,
+                Err(e) => return e,
+            };
+            ok(lf::ParameterInformationLabel::range(start, end))
+        }
+        _ => err("unexpected JSON for `ParameterInformationLabel`"),
+    }
+}
+
+/// `Lean.Lsp.instToJsonParameterInformationLabel._lam_0`.
+pub fn to_json_parameter_information_label(l: Obj) -> Obj {
+    match lf::ParameterInformationLabel::from_obj(l).view() {
+        lf::ParameterInformationLabelView::Name { name } => Json::str(name.clone()).into_obj(),
+        lf::ParameterInformationLabelView::Range {
+            start_utf16_offset,
+            end_utf16_offset,
+        } => Json::arr(LArray::from_vec(vec![
+            Json::num(JsonNumber::mk(
+                Int::of_nat(start_utf16_offset),
+                Nat::small(0),
+            )),
+            Json::num(JsonNumber::mk(Int::of_nat(end_utf16_offset), Nat::small(0))),
+        ]))
+        .into_obj(),
+        _ => unreachable!(),
+    }
+}
+
+/// `Lean.Lsp.instFromJsonSignatureHelpTriggerKind._lam_0`: `1` to `3`.
+pub fn from_json_signature_help_trigger_kind(j: &Obj) -> Obj {
+    match json_nat_lit(Json::cast_ref(j)).and_then(|k| k.to_u64()) {
+        Some(k @ 1..=3) => Except::<LString, Obj>::ok(Obj::boxed((k - 1) as usize)).into_obj(),
+        _ => err("Unexpected JSON in `SignatureHelpTriggerKind`"),
+    }
+}
+
+/// `Lean.Lsp.instToJsonSignatureHelpTriggerKind._lam_0`: `1` to `3`.
+pub fn to_json_signature_help_trigger_kind(a: u8) -> Obj {
+    enum_to_json(a)
+}
+
+#[allow(dead_code)]
+fn _unused(_: Name) {}
+
+/// `m < 0`.
+fn int_is_neg(m: &Int) -> bool {
+    match m.to_i64() {
+        Some(v) => v < 0,
+        None => m.parts().is_some_and(|(neg, _)| neg),
+    }
+}
+
+// ### The instance constants whose value is their function's closure (spec 002 FR16): built here, so
+// nothing is copied from the compiled original.
+
+lean_obj::import! {
+    pap fn inst_from_json_completion_identifier_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionIdentifier___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCompletionIdentifier`: its function's closure.
+pub fn inst_from_json_completion_identifier() -> lean_obj::Obj {
+    inst_from_json_completion_identifier_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_completion_item_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionItemKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCompletionItemKind`: its function's closure.
+pub fn inst_from_json_completion_item_kind() -> lean_obj::Obj {
+    inst_from_json_completion_item_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_completion_item_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCompletionItemTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonCompletionItemTag`: its function's closure.
+pub fn inst_from_json_completion_item_tag() -> lean_obj::Obj {
+    inst_from_json_completion_item_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_inlay_hint_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonInlayHintKind`: its function's closure.
+pub fn inst_from_json_inlay_hint_kind() -> lean_obj::Obj {
+    inst_from_json_inlay_hint_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_inlay_hint_tooltip_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonInlayHintTooltip___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonInlayHintTooltip`: its function's closure.
+pub fn inst_from_json_inlay_hint_tooltip() -> lean_obj::Obj {
+    inst_from_json_inlay_hint_tooltip_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_parameter_information_label_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonParameterInformationLabel___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonParameterInformationLabel`: its function's closure.
+pub fn inst_from_json_parameter_information_label() -> lean_obj::Obj {
+    inst_from_json_parameter_information_label_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_signature_help_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSignatureHelpTriggerKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instFromJsonSignatureHelpTriggerKind`: its function's closure.
+pub fn inst_from_json_signature_help_trigger_kind() -> lean_obj::Obj {
+    inst_from_json_signature_help_trigger_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_symbol_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSymbolKind___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonSymbolKind`: its function's closure.
+pub fn inst_from_json_symbol_kind() -> lean_obj::Obj {
+    inst_from_json_symbol_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_from_json_symbol_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonSymbolTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instFromJsonSymbolTag`: its function's closure.
+pub fn inst_from_json_symbol_tag() -> lean_obj::Obj {
+    inst_from_json_symbol_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_completion_identifier_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionIdentifier___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonCompletionIdentifier`: its function's closure.
+pub fn inst_to_json_completion_identifier() -> lean_obj::Obj {
+    inst_to_json_completion_identifier_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_completion_item_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionItemKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonCompletionItemKind`: its function's closure.
+pub fn inst_to_json_completion_item_kind() -> lean_obj::Obj {
+    inst_to_json_completion_item_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_completion_item_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCompletionItemTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonCompletionItemTag`: its function's closure.
+pub fn inst_to_json_completion_item_tag() -> lean_obj::Obj {
+    inst_to_json_completion_item_tag_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_document_highlight_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonDocumentHighlightKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonDocumentHighlightKind`: its function's closure.
+pub fn inst_to_json_document_highlight_kind() -> lean_obj::Obj {
+    inst_to_json_document_highlight_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_folding_range_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonFoldingRangeKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonFoldingRangeKind`: its function's closure.
+pub fn inst_to_json_folding_range_kind() -> lean_obj::Obj {
+    inst_to_json_folding_range_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_inlay_hint_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonInlayHintKind`: its function's closure.
+pub fn inst_to_json_inlay_hint_kind() -> lean_obj::Obj {
+    inst_to_json_inlay_hint_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_inlay_hint_tooltip_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonInlayHintTooltip___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonInlayHintTooltip`: its function's closure.
+pub fn inst_to_json_inlay_hint_tooltip() -> lean_obj::Obj {
+    inst_to_json_inlay_hint_tooltip_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_parameter_information_label_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonParameterInformationLabel___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonParameterInformationLabel`: its function's closure.
+pub fn inst_to_json_parameter_information_label() -> lean_obj::Obj {
+    inst_to_json_parameter_information_label_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_resolvable_completion_item_data_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonResolvableCompletionItemData___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonResolvableCompletionItemData`: its function's closure.
+pub fn inst_to_json_resolvable_completion_item_data() -> lean_obj::Obj {
+    inst_to_json_resolvable_completion_item_data_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_signature_help_trigger_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSignatureHelpTriggerKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonSignatureHelpTriggerKind`: its function's closure.
+pub fn inst_to_json_signature_help_trigger_kind() -> lean_obj::Obj {
+    inst_to_json_signature_help_trigger_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_symbol_kind_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSymbolKind___lam__0___boxed" / 1;
+}
+/// `Lean.Lsp.instToJsonSymbolKind`: its function's closure.
+pub fn inst_to_json_symbol_kind() -> lean_obj::Obj {
+    inst_to_json_symbol_kind_pap().into_obj()
+}
+
+lean_obj::import! {
+    pap fn inst_to_json_symbol_tag_pap() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonSymbolTag___lam__0" / 1;
+}
+/// `Lean.Lsp.instToJsonSymbolTag`: its function's closure.
+pub fn inst_to_json_symbol_tag() -> lean_obj::Obj {
+    inst_to_json_symbol_tag_pap().into_obj()
+}
+
+// ### Instance constants closed over other values, and the token name arrays.
+
+fn closure1(f: impl Fn(Obj) -> Obj + Send + Sync + 'static) -> Obj {
+    crate::data::lsp::closure_fn(1, move |a| f(a[0].clone())).into_obj()
+}
+
+/// `Lean.Lsp.instFromJsonResolvableCompletionItemData`: its function's closure (the `Inhabited
+/// Json` default it is closed over is only for `xs[i]!`).
+pub fn inst_from_json_resolvable_completion_item_data() -> Obj {
+    closure1(|j| from_json_resolvable_completion_item_data(&Json::null().into_obj(), j))
+}
+
+/// `Lean.Lsp.instToJsonDocumentSymbol`: `⟨go⟩`.
+pub fn inst_to_json_document_symbol() -> Obj {
+    closure1(|s| to_json_document_symbol_go(Value::from_obj(s)).into_obj())
+}
+
+/// `Lean.Lsp.instToJsonDocumentSymbolResult`: its function closed over `ToJson DocumentSymbol`.
+pub fn inst_to_json_document_symbol_result() -> Obj {
+    let inst = lean_obj::Shared::new(inst_to_json_document_symbol());
+    closure1(move |dsr| to_json_document_symbol_result(inst.get().clone(), dsr))
+}
+
+/// `Lean.Lsp.instFromJsonInlayHintLabel`: its function closed over `FromJson InlayHintLabelPart`.
+pub fn inst_from_json_inlay_hint_label() -> Obj {
+    let inst = lean_calls::lean::data::lsp::language_features::INST_FROM_JSON_INLAY_HINT_LABEL_PART
+        .get()
+        .clone()
+        .into_obj();
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |j| from_json_inlay_hint_label(inst.get().clone(), j))
+}
+
+/// `Lean.Lsp.instToJsonInlayHintLabel`: its function closed over `ToJson InlayHintLabelPart`.
+pub fn inst_to_json_inlay_hint_label() -> Obj {
+    let inst = lean_calls::lean::data::lsp::language_features::INST_TO_JSON_INLAY_HINT_LABEL_PART
+        .get()
+        .clone()
+        .into_obj();
+    let inst = lean_obj::Shared::new(inst);
+    closure1(move |l| to_json_inlay_hint_label(inst.get().clone(), l))
+}
+
+/// `Lean.Lsp.SemanticTokenType.names`.
+pub fn semantic_token_type_names() -> LArray<LString> {
+    LArray::from_vec(
+        [
+            "keyword",
+            "variable",
+            "property",
+            "function",
+            "namespace",
+            "type",
+            "class",
+            "enum",
+            "interface",
+            "struct",
+            "typeParameter",
+            "parameter",
+            "enumMember",
+            "event",
+            "method",
+            "macro",
+            "modifier",
+            "comment",
+            "string",
+            "number",
+            "regexp",
+            "operator",
+            "decorator",
+            "leanSorryLike",
+        ]
+        .iter()
+        .map(|s| LString::new(s))
+        .collect(),
+    )
+}
+
+/// `Lean.Lsp.SemanticTokenModifier.names`.
+pub fn semantic_token_modifier_names() -> LArray<LString> {
+    LArray::from_vec(
+        [
+            "declaration",
+            "definition",
+            "readonly",
+            "static",
+            "deprecated",
+            "abstract",
+            "async",
+            "modification",
+            "documentation",
+            "defaultLibrary",
+        ]
+        .iter()
+        .map(|s| LString::new(s))
+        .collect(),
+    )
+}

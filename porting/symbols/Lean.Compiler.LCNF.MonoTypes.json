@@ -1,0 +1,9 @@
+{"module": "Lean.Compiler.LCNF.MonoTypes", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Compiler.LCNF.MonoTypes","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Compiler_LCNF_MonoTypes"},
+{"boxed":"l_Lean_Compiler_LCNF_getOtherDeclMonoType___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getOtherDeclMonoType","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getOtherDeclMonoType"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.getParamTypes","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_getParamTypes"},
+{"boxed":"l_Lean_Compiler_LCNF_hasTrivialStructure_x3f___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.hasTrivialStructure?","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_LCNF_hasTrivialStructure_x3f"},
+{"boxed":"l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.setHasTrivialStructure?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f"},
+{"boxed":"l_Lean_Compiler_LCNF_setOtherDeclMonoType___boxed","by_library":{"Lean":2},"decl":"Lean.Compiler.LCNF.setOtherDeclMonoType","form":"call","modules":1,"references":2,"symbol":"l_Lean_Compiler_LCNF_setOtherDeclMonoType"},
+{"boxed":"l_Lean_Compiler_LCNF_toMonoType___boxed","by_library":{"Lean":15},"decl":"Lean.Compiler.LCNF.toMonoType","form":"call","modules":3,"references":15,"symbol":"l_Lean_Compiler_LCNF_toMonoType"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.DocString", "symbols": [
+{"boxed":null,"by_library":{"Batteries":3,"Lean":5,"Mathlib":1},"decl":"Lean.DocString","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_DocString"},
+{"boxed":"l_Lean_findDocString_x3f___boxed","by_library":{"Batteries":15,"Lean":4,"Mathlib":3},"decl":"Lean.findDocString?","form":"call","modules":11,"references":22,"symbol":"l_Lean_findDocString_x3f"}
+]}

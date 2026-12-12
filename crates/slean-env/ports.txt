@@ -1,0 +1,1826 @@
+# Ported Lean declarations and their Rust functions (paths from this crate's root).
+# `cargo xtask abi-gen --exports --lean-build <dir>` generates src/gen/exports.rs from this list.
+Lean.ScopedEnvExtension.Descr.tracksScopes = scoped_env_extension::tracks_scopes
+Lean.ScopedEnvExtension.Descr.noteScopeChange = scoped_env_extension::note_scope_change
+Lean.ScopedEnvExtension.ScopedEntries.insert = scoped_env_extension::scoped_entries_insert
+Lean.ScopedEnvExtension.addEntryFn = scoped_env_extension::add_entry_fn
+Lean.ScopedEnvExtension.exportEntriesFn = scoped_env_extension::export_entries_fn
+Lean.ScopedEnvExtension.pushScope = scoped_env_extension::push_scope
+Lean.ScopedEnvExtension.popScope = scoped_env_extension::pop_scope
+Lean.ScopedEnvExtension.setDelimitsLocal = scoped_env_extension::set_delimits_local
+Lean.ScopedEnvExtension.addEntry = scoped_env_extension::add_entry
+Lean.ScopedEnvExtension.addScopedEntry = scoped_env_extension::add_scoped_entry
+Lean.stateStackModify = scoped_env_extension::state_stack_modify
+Lean.ScopedEnvExtension.addLocalEntry = scoped_env_extension::add_local_entry
+Lean.ScopedEnvExtension.addCore = scoped_env_extension::add_core
+Lean.ScopedEnvExtension.getState = scoped_env_extension::get_state
+Lean.ScopedEnvExtension.activateScoped = scoped_env_extension::activate_scoped
+Lean.ScopedEnvExtension.modifyState = scoped_env_extension::modify_state
+Lean.mkStateFromImportedEntries = env_extension::mk_state_from_imported_entries
+Lean.SimplePersistentEnvExtension.getEntries = env_extension::simple_get_entries
+Lean.SimplePersistentEnvExtension.getState = env_extension::simple_get_state
+Lean.SimplePersistentEnvExtension.setState = env_extension::simple_set_state
+Lean.SimplePersistentEnvExtension.modifyState = env_extension::simple_modify_state
+Lean.TagDeclarationExtension.tag = env_extension::tag
+Lean.TagDeclarationExtension.isTagged = env_extension::is_tagged
+Lean.MapDeclarationExtension.insert = env_extension::map_insert
+Lean.MapDeclarationExtension.find? = env_extension::map_find
+Lean.MapDeclarationExtension.contains = env_extension::map_contains
+_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe = environment::get_state_unsafe
+_private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore = environment::modify_state_core
+Lean.PersistentEnvExtension.addEntry = environment::add_entry
+Lean.Environment.registerConstAdded = environment::register_const_added
+# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.find? = environment::find_q
+# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.findAsync? = environment::find_async_q
+# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.findConstVal? = environment::find_const_val_q
+Lean.InternalExceptionId.toString = internal_exception_id::to_string
+Lean.InternalExceptionId.getName = internal_exception_id::get_name
+Lean.getSanitizeNames = hygiene::get_sanitize_names
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.find? = environment::kernel_find_q
+_private.Lean.Environment.0.Lean.Kernel.Environment.markQuotInit = environment::kernel_mark_quot_init
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit = environment::kernel_is_quot_init
+_private.Lean.Environment.0.Lean.Kernel.Environment.add = environment::kernel_add
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.Diagnostics.isEnabled = environment::diag_is_enabled
+Lean.Kernel.Environment.enableDiag = environment::enable_diag
+Lean.Kernel.Environment.isDiagnosticsEnabled = environment::is_diagnostics_enabled
+Lean.Kernel.Environment.resetDiag = environment::reset_diag
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.Diagnostics.recordUnfold = environment::record_unfold
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.getDiagnostics = environment::get_diagnostics
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.setDiagnostics = environment::set_diagnostics
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.ConstantKind.ofConstantInfo = environment::constant_kind_of
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.toConstantVal = environment::aci_to_constant_val
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.toConstantInfo = environment::aci_to_constant_info
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.ofConstantInfo = environment::aci_of_constant_info
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.isUnsafe = environment::aci_is_unsafe
+_private.Lean.Environment.0.Lean.Environment.findAsyncCore? = environment::find_async_core_q
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclChangeLog.push = environment::decl_change_log_push
+Lean.DeclChangeLog.allSince = environment::decl_change_log_all_since
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.trackedGen = environment::tracked_gen
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.header = environment::header
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.imports = environment::imports
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.allImportedModuleNames = environment::all_imported_module_names
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.toKernelEnv = environment::to_kernel_env
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.setExporting = environment::set_exporting
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.constAddedGen = environment::const_added_gen
+Lean.Environment.logDeclChange = environment::log_decl_change
+Lean.Environment.checkDeclChangeLog = environment::check_decl_change_log
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.markRecordingStart = environment::mark_recording_start
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.raiseRecordingConstGen = environment::raise_recording_const_gen
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.setRecordingDeps = environment::set_recording_deps
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.asyncPrefix? = environment::async_prefix_q
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.isRealizing = environment::is_realizing
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.importEnv? = environment::import_env_q
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.unlockAsync = environment::unlock_async
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.constants = environment::constants
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.const2ModIdx = environment::const2_mod_idx
+Lean.Environment.hasExposedBody = environment::has_exposed_body
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.getModuleIdxFor? = environment::get_module_idx_for_q
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.isImportedConst = environment::is_imported_const
+Lean.Environment.areRealizationsEnabledForConst = environment::are_realizations_enabled_for_const
+# pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.contains = environment::contains
+Lean.Environment.containsOnBranch = environment::contains_on_branch
+Lean.Environment.realizationEnvContains = environment::realization_env_contains
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.mainModule = environment::main_module
+Lean.Environment.isConstructor = environment::is_constructor
+Lean.Environment.isSafeDefinition = environment::is_safe_definition
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.getModuleIdx? = environment::get_module_idx_q
+Lean.ConstantVal.instantiateTypeLevelParams = environment::constant_val_instantiate_type_level_params
+Lean.ConstantInfo.instantiateTypeLevelParams = environment::instantiate_type_level_params
+Lean.ConstantInfo.instantiateValueLevelParams! = environment::instantiate_value_level_params_bang
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.OLeanEntries.uniform = environment::olean_entries_uniform
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.OLeanEntries.get = environment::olean_entries_get
+Lean.PersistentEnvExtension.getModuleEntries = environment::get_module_entries
+Lean.PersistentEnvExtension.getModuleIREntries = environment::get_module_ir_entries
+Lean.PersistentEnvExtension.getState = environment::persistent_get_state
+Lean.isInductiveCore = monad_env::is_inductive_core
+Lean.isRecCore = monad_env::is_rec_core
+Lean.isInductiveCore? = monad_env::is_inductive_core_q
+Lean.setEnv = monad_env::set_env
+Lean.isInductive = monad_env::is_inductive
+Lean.isRec = monad_env::is_rec
+Lean.hasConst = monad_env::has_const
+Lean.isInductive? = monad_env::is_inductive_q
+Lean.getConstInfo = monad_env::get_const_info
+Lean.getConstVal = monad_env::get_const_val
+Lean.getAsyncConstInfo = monad_env::get_async_const_info
+Lean.isDefn? = monad_env::is_defn_q
+Lean.isCtor? = monad_env::is_ctor_q
+Lean.isRec? = monad_env::is_rec_q
+Lean.mkConstWithLevelParams = monad_env::mk_const_with_level_params
+Lean.TagAttribute.hasTag = attributes::has_tag
+Lean.ParametricAttribute.getParamFromExt? = attributes::get_param_from_ext_q
+Lean.ParametricAttribute.getParam? = attributes::get_param_q
+Lean.EnumAttributes.getValue = attributes::get_value
+Lean.ReducibilityStatus.toAttrString = reducibility_attrs::to_attr_string
+Lean.getReducibilityStatusCore = reducibility_attrs::get_reducibility_status_core_ex
+Lean.isImplicitReducibleCore = reducibility_attrs::is_implicit_reducible_core
+Lean.isInstanceReducibleCore = reducibility_attrs::is_instance_reducible_core
+Lean.getReducibilityStatus = reducibility_attrs::get_reducibility_status
+Lean.isReducible = reducibility_attrs::is_reducible
+Lean.isIrreducible = reducibility_attrs::is_irreducible
+Lean.isImplicitReducible = reducibility_attrs::is_implicit_reducible
+Lean.isInstanceReducible = reducibility_attrs::is_instance_reducible
+Lean.setReducibilityStatus = reducibility_attrs::set_reducibility_status
+Lean.setReducibleAttribute = reducibility_attrs::set_reducible_attribute
+Lean.setIrreducibleAttribute = reducibility_attrs::set_irreducible_attribute
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.ClassEntry.lt = class::class_entry_lt
+Lean.ClassState.addEntry = class::class_state_add_entry
+Lean.ClassState.switch = class::class_state_switch
+_private.Lean.Class.0.Lean.initFn._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::init_fn_class_extension
+_private.Lean.Class.0.Lean.initFn._lam_0._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::class_extension_to_array
+_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.2142862903._hygCtx._hyg.2 = olean_db_startup::class_extension_add_imported
+_private.Lean.Class.0.Lean.init = olean_db_startup::class_attr_init
+_private.Lean.Class.0.Lean.init._lam_0 = olean_db_startup::class_attr_add (via Lean.Core.CoreM)
+_private.Lean.Class.0.Lean.init._lam_1 = olean_db_startup::class_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2 = olean_db_startup::init_fn_univ_out_params_attr
+List.elem._at_._private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2.spec_1 = olean_db_startup::list_elem_name
+_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.4052238930._hygCtx._hyg.2 = olean_db_startup::univ_out_params_add (via Lean.Core.CoreM)
+Lean.isClass = class::is_class
+Lean.getOutParamPositions? = class::get_out_param_positions_q
+Lean.hasOutParams = class::has_out_params
+Lean.getOutLevelParamPositions? = class::get_out_level_param_positions_q
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.StructureFieldInfo.lt = structure::field_info_lt
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.StructureInfo.lt = structure::structure_info_lt
+Lean.StructureInfo.getProjFn? = structure::get_proj_fn_q
+Lean.getStructureInfo? = structure::get_structure_info_q
+Lean.getStructureInfo = structure::get_structure_info
+Lean.getStructureCtor = structure::get_structure_ctor
+Lean.getStructureFields = structure::get_structure_fields
+Lean.getFieldInfo? = structure::get_field_info_q
+Lean.isSubobjectField? = structure::is_subobject_field_q
+Lean.getStructureParentInfo = structure::get_structure_parent_info
+Lean.getStructureSubobjects = structure::get_structure_subobjects
+Lean.findField? = structure::find_field_q
+Lean.findParentProjStruct? = structure::find_parent_proj_struct_q
+Lean.mkFlatCtorOfStructCtorName = structure::mk_flat_ctor_of_struct_ctor_name
+Lean.getStructureFieldsFlattened = structure::get_structure_fields_flattened
+Lean.isStructure = structure::is_structure
+Lean.getProjFnForField? = structure::get_proj_fn_for_field_q
+Lean.mkDefaultFnOfProjFn = structure::mk_default_fn_of_proj_fn
+Lean.mkInheritedDefaultFnOfProjFn = structure::mk_inherited_default_fn_of_proj_fn
+Lean.mkAutoParamFnOfProjFn = structure::mk_auto_param_fn_of_proj_fn
+Lean.getDefaultFnForField? = structure::get_default_fn_for_field_q
+Lean.getEffectiveDefaultFnForField? = structure::get_effective_default_fn_for_field_q
+Lean.getAutoParamFnForField? = structure::get_auto_param_fn_for_field_q
+Lean.getPathToBaseStructure? = structure::get_path_to_base_structure_q
+Lean.isNonRecStructure = structure::is_non_rec_structure
+Lean.getNonRecStructureCtor? = structure::get_non_rec_structure_ctor_q
+Lean.getNonRecStructureNumFields = structure::get_non_rec_structure_num_fields
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclNameGenerator.ofPrefix = core_m::decl_name_gen_of_prefix
+# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclNameGenerator.next = core_m::decl_name_gen_next
+_private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs = core_m::decl_name_gen_idxs
+Lean.DeclNameGenerator.mkChild = core_m::decl_name_gen_mk_child
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.getMaxHeartbeats = core_m::get_max_heartbeats
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.getDiag = core_m::get_diag
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.ofOptions = core_m::option_flags_of_options
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): _private.Lean.CoreM.0.Lean.OptionFlags.flag = core_m::option_flags_flag
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparency = core_m::option_flags_respect_transparency
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparencyTypes = core_m::option_flags_respect_transparency_types
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparencyInstanceSearchTypes = core_m::option_flags_respect_transparency_instance_search_types
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.implicitBump = core_m::option_flags_implicit_bump
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.reducibleClassField = core_m::option_flags_reducible_class_field
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.lazyProjDelta = core_m::option_flags_lazy_proj_delta
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.lazyWhnfCore = core_m::option_flags_lazy_whnf_core
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.smartUnfolding = core_m::option_flags_smart_unfolding
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.throwOnStuckAfterApp = core_m::option_flags_throw_on_stuck_after_app
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.diag = core_m::option_flags_diag
+Lean.Exception.isMaxHeartbeat = core_m::is_max_heartbeat
+Lean.Exception.isRuntime = core_m::is_runtime
+Lean.isReservedName = resolve_name::is_reserved_name
+Lean.addAliasEntry = resolve_name::add_alias_entry
+Lean.getAliasState = resolve_name::get_alias_state
+Lean.getAliases = resolve_name::get_aliases
+Lean.ResolveName.resolveGlobalName = resolve_name::resolve_global_name
+Lean.ResolveName.resolveNamespaceUsingScope? = resolve_name::resolve_namespace_using_scope_q
+Lean.ResolveName.resolveNamespaceUsingOpenDecls = resolve_name::resolve_namespace_using_open_decls
+Lean.ResolveName.resolveNamespace = resolve_name::resolve_namespace
+Lean.KeyedDeclsAttribute.getEntries = keyed_decls_attribute::get_entries
+Lean.KeyedDeclsAttribute.getValues = keyed_decls_attribute::get_values
+Lean.KeyedDeclsAttribute.ExtensionState.insert = keyed_decls_attribute::extension_state_insert
+Lean.KeyedDeclsAttribute.evalIdentKey = keyed_decls_attribute::eval_ident_key
+Lean.getMaxHeight = environment::get_max_height
+Lean.Environment.isNamespace = namespace::is_namespace
+Lean.Environment.registerNamespace = namespace::register_namespace
+_private.Lean.Namespace.0.Lean.initFn._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::init_fn_namespaces_ext
+_private.Lean.Namespace.0.Lean.initFn._lam_0._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_add_entry
+_private.Lean.Namespace.0.Lean.initFn._lam_1._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_stats
+_private.Lean.Namespace.0.Lean.initFn._lam_2._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_export
+_private.Lean.Namespace.0.Lean.initFn._lam_3._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_export_ex
+_private.Lean.Namespace.0.Lean.initFn._lam_4._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_add_imported
+_private.Lean.Namespace.0.Lean.initFn._lam_5._@.Lean.Namespace.2944694996._hygCtx._hyg.2 = olean_db_startup::namespaces_ext_mk_initial
+_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collect = collect_axioms::collect
+_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet = collect_axioms::collect_and_get
+_private.Lean.Util.CollectAxioms.0.Lean.ExportedAxiomsState.find? = collect_axioms::exported_find_q
+Lean.DeclNameGenerator.mkUniqueName = core_m_ops::mk_unique_name
+Lean.Core.Context.setOptions = core_m_ops::context_set_options
+Lean.Core.mkFreshUserName = core_m_ops::mk_fresh_user_name
+Lean.mkArrow = core_m_ops::mk_arrow
+Lean.mkArrowN = core_m_ops::mk_arrow_n
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.setMessageLog = core_m_ops::set_message_log
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.resetMessageLog = core_m_ops::reset_message_log
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.getMessageLog = core_m_ops::get_message_log
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.getAndEmptyMessageLog = core_m_ops::get_and_empty_message_log
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.saveState = core_m_ops::save_state
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.SavedState.restore = core_m_ops::saved_state_restore
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.instantiateTypeLevelParams = core_m_ops::instantiate_type_level_params
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.Core.instantiateValueLevelParams = core_m_ops::instantiate_value_level_params
+# pending (net loss while callers are compiled: +695 M core/simp, Dec 9): Lean.logMessageKind = core_m_ops::log_message_kind
+Lean.getProjFnInfoForField? = structure::get_proj_fn_info_for_field_q
+Lean.isAutoDeclOrPrivate_Internal = auto_decl::is_auto_decl_or_private_internal
+List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0 = auto_decl::list_elem_string
+_private.Lean.AddDecl.0.Lean.isNamespaceName = auto_decl::is_namespace_name
+_private.Lean.AddDecl.0.Lean.registerNamePrefixes = auto_decl::register_name_prefixes
+Lean.formatDeprecatedModuleWarning = deprecated_module::format_deprecated_module_warning
+Lean.sanitizeName = hygiene::sanitize_name
+Lean.Unhygienic.run = hygiene::unhygienic_run
+Lean.sanitizeSyntax = hygiene::sanitize_syntax
+Lean.Exception.hasSyntheticSorry = exception::has_synthetic_sorry
+Lean.isAttribute = attributes::is_attribute
+Lean.getAttributeNames = attributes::get_attribute_names
+Lean.getAttributeImpl = attributes::get_attribute_impl
+Lean.Attribute.add = attributes::attribute_add
+Lean.Attribute.erase = attributes::attribute_erase
+Lean.OLeanLevel.adjustFileName = module_data::adjust_file_name
+_private.Lean.Environment.0.Lean.computeExtEntries = module_data::compute_ext_entries
+Lean.mkModuleData = module_data::mk_module_data
+_private.Lean.Environment.0.Lean.mkIRData = module_data::mk_ir_data
+Lean.writeModule = module_data::write_module
+Lean.saveModuleDataParts = module_data::save_module_data_parts
+Lean.readModuleDataParts = module_data::read_module_data_parts
+Lean.saveModuleData = module_data::save_module_data
+Lean.readModuleData = module_data::read_module_data
+Lean.mkExtNameMap = module_data::mk_ext_name_map
+_private.Lean.Environment.0.Lean.setImportedEntries = module_data::set_imported_entries
+_private.Lean.Environment.0.Lean.setImportedIREntries = module_data::set_imported_ir_entries
+Lean.finalizeImport = module_data::finalize_import
+Lean.importModules = module_data::import_modules
+_private.Lean.Environment.0.Lean.finalizePersistentExtensions = module_data::finalize_persistent_extensions
+_private.Lean.Environment.0.Lean.finalizePersistentExtensions.loop = module_data::finalize_persistent_extensions_loop
+Lean.withImportModules = module_data::with_import_modules
+_private.Lean.Environment.0.Lean.readModuleDataPartsOfMod = module_data::read_module_data_parts_of_mod
+_private.Lean.Environment.0.Lean.readIRPartsOfMod = module_data::read_ir_parts_of_mod
+_private.Lean.Environment.0.Lean.ImportedModule.publicModule? = module_data::public_module_q
+_private.Lean.Environment.0.Lean.ImportedModule.getData? = module_data::get_data_q
+_private.Lean.Environment.0.Lean.ImportedModule.mainModule? = module_data::main_module_q
+_private.Lean.Environment.0.Lean.ImportedModule.serverData? = module_data::server_data_q
+_private.Lean.Environment.0.Lean.ImportedModule.irData? = module_data::ir_data_q
+Lean.ImportState.markAllExported = module_data::mark_all_exported
+Lean.importModulesCore = module_data::import_modules_core
+Lean.ImportState.imageKey = module_data::import_state_image_key
+_private.Lean.Environment.0.Lean.subsumesInfo = module_data::subsumes_info
+Lean.Kernel.Environment.addDecl = add_decl::kernel_environment_add_decl
+_private.Lean.AddDecl.0.Lean.Environment.addDeclAux = add_decl::add_decl_aux
+Lean.recordOriginalConstKind = add_decl::record_original_const_kind
+Lean.Kernel.Environment.replay = replay::kernel_replay
+Lean.Environment.replay = replay::environment_replay
+Lean.ImportArtifacts.olean? = setup::olean_q
+Lean.ImportArtifacts.oleanServer? = setup::olean_server_q
+Lean.ImportArtifacts.oleanPrivate? = setup::olean_private_q
+Lean.ImportArtifacts.irSig? = setup::ir_sig_q
+Lean.ImportArtifacts.ir? = setup::ir_q
+Lean.ImportArtifacts.oleanParts = setup::import_artifacts_olean_parts
+Lean.ImportArtifacts.irParts = setup::import_artifacts_ir_parts
+Lean.ModuleArtifacts.oleanParts = setup::module_artifacts_olean_parts
+Lean.ModuleArtifacts.irParts = setup::module_artifacts_ir_parts
+Lean.Plugin.ofFilePath = setup::plugin_of_file_path
+Lean.Plugin.fromJson? = setup::plugin_from_json_q
+Lean.ModuleSetup.load = setup::module_setup_load
+_private.Lean.Environment.0.Lean.AsyncContext.mayContain = environment::async_context_may_contain
+_private.Lean.Environment.0.Lean.AsyncContext.descr = environment::async_context_descr
+_private.Lean.Environment.0.Lean.AsyncConsts.add = environment::async_consts_add
+_private.Lean.Environment.0.Lean.AsyncConsts.find? = environment::async_consts_find_q
+_private.Lean.Environment.0.Lean.AsyncConsts.findPrefix? = environment::async_consts_find_prefix_q
+_private.Lean.Environment.0.Lean.AsyncConsts.findRec? = environment::async_consts_find_rec_q
+_private.Lean.Environment.0.Lean.AsyncConsts.findRecAndParent? = environment::async_consts_find_rec_and_parent_q
+Lean.Environment.getLocalConstantInfos = environment::get_local_constant_infos
+Lean.Environment.hasUnsafe = environment::has_unsafe
+Lean.EnvExtension.modifyState = environment::env_ext_modify_state
+Lean.EnvExtension.setState = environment::env_ext_set_state
+Lean.EnvExtension.isGenTracked = environment::env_ext_is_gen_tracked
+Lean.EnvExtension.getGenAt = environment::env_ext_get_gen_at
+Lean.EnvExtension.getGen = environment::env_ext_get_gen
+Lean.EnvExtension.asyncMayModify = environment::env_ext_async_may_modify
+_private.Lean.Environment.0.Lean.Environment.findAsyncConst? = environment::find_async_const_q
+Lean.PersistentEnvExtension.modifyState = environment::persistent_modify_state
+Lean.PersistentEnvExtension.setState = environment::persistent_set_state
+Lean.takeNewEntries = environment::take_new_entries
+_private.Lean.Util.PPExt.0.Lean.PPContext.unrestricted = pp_ext::pp_context_unrestricted
+# PPExt's startup code (compiler-ir, for runtime): its option initFns
+_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2520900279._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw
+_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.2448793243._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_show_info
+_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3942376209._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_max_depth
+_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.3629515885._hygCtx._hyg.4 = pp_ext_startup::init_fn_pp_raw_on_error
+_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref
+_private.Lean.Util.PPExt.0.Lean.initFn._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_ext
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_0
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_1._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_1
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_2._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_2
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_3._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_3
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_4._@.Lean.Util.PPExt.491208886._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_fns_ref_lam_4
+_private.Lean.Util.PPExt.0.Lean.initFn._lam_0._@.Lean.Util.PPExt.1764952756._hygCtx._hyg.2 = pp_ext_startup::init_fn_pp_ext_lam_0
+Lean.formatRawTerm = pp_ext::format_raw_term
+Lean.formatRawGoal = pp_ext::format_raw_goal
+Lean.ppExprWithInfos = pp_ext::pp_expr_with_infos
+Lean.ppConstNameWithInfos = pp_ext::pp_const_name_with_infos
+Lean.ppTerm = pp_ext::pp_term
+Lean.ppLevel = pp_ext::pp_level
+Lean.ppGoal = pp_ext::pp_goal
+Lean.Exception.toMessageData = exception::to_message_data
+Lean.Exception.getRef = exception::get_ref
+Lean.throwInterruptException = exception::throw_interrupt_exception
+Lean.mkUnknownIdentifierMessageCore = exception::mk_unknown_identifier_message_core
+Lean.mkUnknownIdentifierMessage = exception::mk_unknown_identifier_message
+Lean.throwMaxRecDepthAt = exception::throw_max_rec_depth_at
+Lean.throwError = exception::throw_error
+Lean.throwErrorAt = exception::throw_error_at
+Lean.throwNamedError = exception::throw_named_error
+Lean.throwNamedErrorAt = exception::throw_named_error_at
+Lean.ofExcept = exception::of_except
+Lean.throwKernelException = exception::throw_kernel_exception
+Lean.ofExceptKernelException = exception::of_except_kernel_exception
+Lean.throwUnknownIdentifierAt = exception::throw_unknown_identifier_at
+Lean.throwUnknownConstantAt = exception::throw_unknown_constant_at
+Lean.throwUnknownConstant = exception::throw_unknown_constant
+Lean.Exception.isInterrupt = exception::is_interrupt
+Lean.Exception.isMaxRecDepth = exception::is_max_rec_depth
+Lean.getIndirectModUses = extra_mod_uses::get_indirect_mod_uses
+Lean.getExtraModUses = extra_mod_uses::get_extra_mod_uses
+Lean.isExtraRevModUse = extra_mod_uses::is_extra_rev_mod_use
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::init_fn_indirect_mod_use_ext
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::indirect_mod_use_ext_to_array
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::indirect_mod_use_ext_add_entry
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2 = olean_db_startup::indirect_mod_use_ext_add_imported
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::init_fn_extra_mod_uses
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_export
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_to_array
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_add_imported
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_3._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2 = olean_db_startup::extra_mod_uses_add_entry
+Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_0._redArg = olean_db_startup::extra_mod_uses_contains
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::init_fn_is_extra_rev_mod_use_ext
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::is_extra_rev_mod_use_ext_add_entry
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::is_extra_rev_mod_use_ext_add_imported
+_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2 = olean_db_startup::is_extra_rev_mod_use_ext_to_array
+_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.4259277863._hygCtx._hyg.2 = olean_db_startup::init_fn_trace_extra_mod_uses
+Lean.addClass = class::add_class
+Lean.getErrorExplanationRaw? = error_explanation::get_error_explanation_raw_q
+Lean.getErrorExplanationsRaw = error_explanation::get_error_explanations_raw
+_private.Lean.ErrorExplanation.0.Lean.initFn._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::init_fn_error_explanation_ext
+_private.Lean.ErrorExplanation.0.Lean.initFn._lam_0._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_entry
+_private.Lean.ErrorExplanation.0.Lean.initFn._lam_1._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_imported
+_private.Lean.ErrorExplanation.0.Lean.initFn._lam_2._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_to_array
+Lean.OLeanEntries.get = module_data::olean_entries_get
+Lean.OLeanEntries.uniform = module_data::olean_entries_uniform
+_private.Lean.Environment.0.Lean.Environment.enterAsync = environment::enter_async
+_private.Lean.Environment.0.Lean.Environment.enterAsyncRealizing = environment::enter_async_realizing
+_private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo = environment::mk_fallback_const_info
+Lean.Environment.addDeclCore = environment::add_decl_core
+
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkMaxHeartbeatsCore = core_m_ops::check_max_heartbeats_core
+_private.Lean.CoreM.0.Lean.recordOptionAccess = core_m_ops::record_option_access
+Lean.recordExtGenAccess = core_m_ops::record_ext_gen_access
+Lean.compileDecl = core_m_ops::compile_decl
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkInterrupted = core_m_ops::check_interrupted
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkMaxHeartbeats = core_m_ops::check_max_heartbeats
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkSystem = core_m_ops::check_system
+# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.isDiagnosticsEnabled = core_m_ops::is_diagnostics_enabled
+Lean.Core.withFreshMacroScope = core_m_ops::with_fresh_macro_scope
+_private.Lean.CoreM.0.Lean.mapErrorImp = core_m_ops::map_error_imp
+Lean.Core.modifyCache = core_m_ops::modify_cache
+Lean.Core.modifyRecordedDeps = core_m_ops::core_modify_recorded_deps
+Lean.Core.modifyInstLevelTypeCache = core_m_ops::modify_inst_level_type_cache
+Lean.Core.modifyInstLevelValueCache = core_m_ops::modify_inst_level_value_cache
+Lean.Core.liftIOCore = core_m_ops::lift_io_core
+Lean.Core.tryCatch = core_m_ops::core_try_catch
+Lean.Core.tryCatchRuntimeEx = core_m_ops::core_try_catch_runtime_ex
+Lean.Core.instMonadOptionsCoreM.checkedOptions = core_m_ops::checked_options
+Lean.EnvExtension.ensureExtensionsArraySize = environment::env_ext_ensure_extensions_array_size
+Lean.EnvExtension.mkInitialExtStates = environment::env_ext_mk_initial_ext_states
+_private.Lean.Environment.0.Lean.mkInitialExtensionStates = environment::mk_initial_extension_states
+_private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead = environment::panic_unrecorded_read
+_private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite = environment::panic_unlogged_write
+Lean.registerEnvExtension = environment::register_env_extension
+Lean.registerPersistentEnvExtensionUnsafe = environment::register_persistent_env_extension_unsafe
+Lean.Environment.promiseChecked = environment::promise_checked
+Lean.Environment.PromiseCheckedResult.commitChecked = environment::promise_checked_result_commit_checked
+Lean.Kernel.isDiagnosticsEnabled = environment::kernel_is_diagnostics_enabled
+Lean.registerInternalExceptionId = internal_exception_id::register_internal_exception_id
+_private.Lean.InternalExceptionId.0.Lean.initFn._@.Lean.InternalExceptionId.3474817028._hygCtx._hyg.2 = internal_exception_id::init_fn_internal_exceptions_ref
+Lean.ScopedEnvExtension.addImportedFn = scoped_env_extension::add_imported_fn
+_private.Lean.Structure.0.Lean.getStructureResolutionOrder? = structure::get_structure_resolution_order_q
+Lean.SimplePersistentEnvExtension.replayOfFilter = env_extension::replay_of_filter
+Lean.getRevAliases = resolve_name::get_rev_aliases
+Lean.registerBuiltinAttribute = attributes::register_builtin_attribute
+Lean.registerAttributeImplBuilder = attributes::register_attribute_impl_builder
+Lean.registerReservedNamePredicate = resolve_name::register_reserved_name_predicate
+_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.runM = collect_axioms::run_m
+Lean.registerStructure = structure::register_structure
+Lean.addAndCompile = add_decl::add_and_compile
+Lean.Attribute.Builtin.getIdent? = attributes::get_ident_q
+Lean.Attribute.Builtin.getIdent = attributes::get_ident
+Lean.Attribute.Builtin.getId = attributes::get_id
+Lean.Attribute.Builtin.getPrio = attributes::get_prio
+Lean.addAlias = resolve_name::add_alias
+Lean.registerPersistentEnvExtensionUnsafe._redArg._lam_0 = environment::rpeu_mk_initial_lam
+Lean.registerPersistentEnvExtensionUnsafe._redArg._lam_2 = environment::rpeu_replay_lam
+Lean.registerSimplePersistentEnvExtension._redArg._lam_0 = env_extension::rspe_add_entry_lam
+Lean.registerSimplePersistentEnvExtension._redArg._lam_1 = env_extension::rspe_export_entries_lam
+Lean.registerSimplePersistentEnvExtension._redArg._lam_2 = env_extension::rspe_stats_lam
+Lean.registerSimplePersistentEnvExtension._redArg._lam_3 = env_extension::rspe_no_entries_lam
+Lean.registerSimplePersistentEnvExtension._redArg._lam_4 = env_extension::rspe_add_imported_lam
+Lean.registerSimplePersistentEnvExtension._redArg._lam_5 = env_extension::rspe_replay_lam
+Lean.registerSimplePersistentEnvExtension = env_extension::register_simple_persistent_env_extension
+Lean.mkTagDeclarationExtension._lam_0 = env_extension::mtde_add_imported_lam
+Lean.mkTagDeclarationExtension._lam_1 = env_extension::mtde_to_array_lam
+Lean.mkTagDeclarationExtension._lam_2 = env_extension::mtde_not_contains_lam
+Lean.mkTagDeclarationExtension = env_extension::mk_tag_declaration_extension
+Lean.mkMapDeclarationExtension._redArg._lam_0 = env_extension::mmde_add_entry_lam
+Lean.mkMapDeclarationExtension._redArg._lam_1 = env_extension::mmde_export_entries_lam
+Lean.mkMapDeclarationExtension._redArg._lam_2 = env_extension::mmde_no_entries_lam
+Lean.mkMapDeclarationExtension._redArg._lam_3 = env_extension::mmde_replay_lam
+Lean.mkMapDeclarationExtension._redArg._lam_4 = env_extension::mmde_mk_initial_lam
+Lean.mkMapDeclarationExtension._redArg._lam_5 = env_extension::mmde_add_imported_lam
+Lean.mkMapDeclarationExtension = env_extension::mk_map_declaration_extension
+Lean.Environment.evalConst = environment::eval_const
+_private.Lean.Environment.0.Lean.Environment.throwUnexpectedType = environment::throw_unexpected_type
+Lean.Environment.evalConstCheck = environment::eval_const_check
+Lean.evalConst = monad_env::eval_const_m
+Lean.evalConstCheck = monad_env::eval_const_check_m
+_private.Lean.Environment.0.Lean.Environment.updateBaseAfterKernelAdd = environment::update_base_after_kernel_add
+Lean.Kernel.enableDiag._lam_0 = environment::kernel_enable_diag_lam_0
+Lean.Kernel.enableDiag = environment::kernel_enable_diag
+Lean.Kernel.setDiagnostics._lam_0 = environment::kernel_set_diagnostics_lam_0
+Lean.Kernel.setDiagnostics = environment::kernel_set_diagnostics
+Lean.Kernel.getDiagnostics = environment::kernel_get_diagnostics
+_private.Lean.Environment.0.Lean.takeNewEntriesRevUnsafe = environment::take_new_entries_rev_unsafe
+Lean.Core.getAndEmptySnapshotTasks = core_m_ops::get_and_empty_snapshot_tasks
+_private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp = core_m_ops::with_curr_heartbeats_imp
+Lean.traceBlock = core_m_ops::trace_block
+Lean.Core.wrapAsync._redArg._lam_0 = core_m_ops::wa_lam_0 (via Lean.Core.CoreM)
+Lean.Core.wrapAsync._redArg._lam_1 = core_m_ops::wa_lam_1
+Lean.Core.wrapAsync = core_m_ops::wrap_async
+Lean.Core.wrapAsyncAsSnapshot._redArg._lam_0 = core_m_ops::wans_lam_0 (via Lean.Core.CoreM)
+Lean.Core.wrapAsyncAsSnapshot._redArg._lam_2 = core_m_ops::wans_lam_2 (via Lean.Core.CoreM)
+Lean.Core.wrapAsyncAsSnapshot._redArg._lam_3 = core_m_ops::wans_lam_3
+Lean.Core.wrapAsyncAsSnapshot = core_m_ops::wrap_async_as_snapshot
+_private.Lean.CoreM.0.Lean.compileDecls.doCompile._lam_0 = core_m_ops::do_compile_lam_0 (via Lean.Core.CoreM)
+_private.Lean.CoreM.0.Lean.compileDecls.doCompile = core_m_ops::do_compile
+Lean.compileDecls._lam_0 = core_m_ops::cd_lam_0 (via Lean.Core.CoreM)
+Lean.compileDecls._lam_1 = core_m_ops::cd_lam_1 (via Lean.Core.CoreM)
+Lean.compileDecls = core_m_ops::compile_decls
+Lean.Core.throwMaxHeartbeat = core_m_ops::throw_max_heartbeat
+Lean.mkAuxDeclName._redArg._lam_0 = core_m_ops::madn_lam_0
+Lean.mkAuxDeclName._redArg._lam_1 = core_m_ops::madn_lam_1
+Lean.mkAuxDeclName._redArg._lam_2 = core_m_ops::madn_lam_2
+Lean.mkAuxDeclName = core_m_ops::mk_aux_decl_name
+Lean.ImportM.runCoreM = core_m_ops::import_m_run_core_m
+Lean.Core.CoreM.toIO = core_m_ops::core_m_to_io
+Lean.Core.CoreM.toIO' = core_m_ops::core_m_to_io_prime
+Lean.Core.CoreM.run = core_m_ops::core_m_run
+Lean.Core.CoreM.run' = core_m_ops::core_m_run_prime
+_private.Lean.CoreM.0.Lean.Core.withConsistentCtx = core_m_ops::with_consistent_ctx
+Lean.getBuiltinAttributeImpl = attributes::get_builtin_attribute_impl
+Lean.ensureAttrDeclIsPublic = attributes::ensure_attr_decl_is_public
+Lean.ensureAttrDeclIsMeta = attributes::ensure_attr_decl_is_meta
+Lean.setDefHeightOverride._lam_0 = environment::sdho_lam_0
+Lean.setDefHeightOverride = environment::set_def_height_override
+Lean.Environment.promiseChecked._lam_0 = environment::pc_lam_0
+Lean.PersistentEnvExtension.addEntry._redArg._lam_0 = environment::pea_lam_0
+Lean.PersistentEnvExtension.modifyState._redArg._lam_0 = environment::pems_lam_0
+Lean.PersistentEnvExtension.setState._redArg._lam_0 = environment::pess_lam_0
+Lean.EnvExtension.setState._redArg._lam_0 = environment::ees_lam_0
+Lean.SimplePersistentEnvExtension.setState._redArg._lam_0 = env_extension::spes_lam_0
+Lean.SimplePersistentEnvExtension.modifyState._redArg._lam_0 = env_extension::spems_lam_0
+Lean.Environment.addConstAsync._lam_0 = environment::aca_lam_0
+Lean.Environment.addConstAsync._lam_1 = environment::aca_lam_1
+Lean.Environment.addConstAsync._lam_2 = environment::aca_lam_2
+Lean.Environment.addConstAsync._lam_3 = environment::aca_lam_3
+Lean.Environment.addConstAsync._lam_4 = environment::aca_lam_4
+Lean.Environment.addConstAsync._lam_5 = environment::aca_lam_5
+Lean.Environment.addConstAsync._lam_6 = environment::aca_lam_6
+Lean.Environment.addConstAsync._lam_7 = environment::aca_lam_7
+Lean.Environment.addConstAsync._lam_8 = environment::aca_lam_8
+Lean.Environment.addConstAsync = environment::add_const_async
+Lean.Environment.AddConstAsyncResult.commitSignature = environment::commit_signature
+Lean.Environment.AddConstAsyncResult.commitConst = environment::commit_const
+Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_0 = environment::cce_lam_0
+Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_1 = environment::cce_lam_1
+Lean.Environment.AddConstAsyncResult.commitCheckEnv = environment::commit_check_env
+Lean.Environment.ofKernelEnv = environment::of_kernel_env
+Lean.instInhabitedPersistentEnvExtensionState = environment::inst_inhabited_persistent_env_extension_state
+Lean.instInhabitedPersistentEnvExtension._redArg._lam_0 = environment::ipee_lam_0
+Lean.instInhabitedPersistentEnvExtension._redArg._lam_1 = environment::ipee_lam_1
+Lean.instInhabitedPersistentEnvExtension._redArg._lam_2 = environment::ipee_lam_2
+Lean.instInhabitedPersistentEnvExtension = environment::inst_inhabited_persistent_env_extension
+Lean.ScopedEnvExtension.instInhabitedDescr._redArg._lam_0 = scoped_env_extension::ied_lam_0
+Lean.ScopedEnvExtension.instInhabitedDescr._redArg._lam_1 = scoped_env_extension::ied_lam_1
+Lean.ScopedEnvExtension.instInhabitedDescr._redArg._lam_2 = scoped_env_extension::ied_lam_2
+Lean.ScopedEnvExtension.instInhabitedDescr._redArg._lam_3 = scoped_env_extension::ied_lam_3
+Lean.ScopedEnvExtension.instInhabitedDescr = scoped_env_extension::inst_inhabited_descr_inst
+Lean.mkEmptyEnvironment = environment::mk_empty_environment
+Lean.Environment.realizeValue = environment::realize_value
+Lean.Environment.realizeConst._lam_0 = environment::rc_lam_0
+Lean.Environment.realizeConst._lam_1 = environment::rc_lam_1
+Lean.Environment.realizeConst._lam_2 = environment::rc_lam_2
+Lean.Environment.realizeConst._lam_3 = environment::rc_lam_3
+Lean.Environment.realizeConst._lam_4 = environment::rc_lam_4
+Lean.Environment.realizeConst._lam_5 = environment::rc_lam_5
+Lean.Environment.realizeConst._lam_6 = environment::rc_lam_6
+Lean.Environment.realizeConst = environment::realize_const
+_private.Lean.Environment.0.Lean.Environment.replayConsts.replayKernel = environment::replay_kernel_port
+Lean.ModuleIdx.toNat = environment::module_idx_to_nat
+_private.Lean.Environment.0.Lean.VisibilityMap.const = environment::visibility_map_const
+Lean.useDefaultIfOtherFieldGiven = environment::use_default_if_other_field_given
+_private.Lean.Environment.0.Lean.Environment.setCheckedSync = environment::set_checked_sync
+Lean.getMainModule = environment::get_main_module
+Lean.throwAlreadyImported = module_data::throw_already_imported
+Lean.withExporting = environment::with_exporting
+Lean.withoutExporting = environment::without_exporting
+Lean.Kernel.isDefEqGuarded = environment::kernel_is_def_eq_guarded
+Lean.mkDefinitionValInferringUnsafe = environment::mk_definition_val_inferring_unsafe
+Lean.mkThmOrUnsafeDef = environment::mk_thm_or_unsafe_def
+Lean.Environment.replayConsts = environment::replay_consts
+Lean.Environment.replayConsts._lam_0 = environment::rcs_lam_0
+Lean.Environment.replayConsts._lam_1 = environment::rcs_lam_1
+Lean.Environment.replayConsts._lam_2 = environment::rcs_lam_2
+Lean.Environment.replayConsts._lam_3 = environment::rcs_lam_3
+Lean.instAddErrorMessageContextOfAddMessageContextOfMonad._redArg._lam_0 = exception::inst_add_error_message_context_lam_0
+Lean.instAddErrorMessageContextOfAddMessageContextOfMonad._redArg._lam_1 = exception::inst_add_error_message_context_lam_1
+Lean.instAddErrorMessageContextOfAddMessageContextOfMonad = exception::inst_add_error_message_context
+_private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync = environment::modify_checked_async
+Lean.Kernel.resetDiag = environment::kernel_reset_diag_env
+Lean.Environment.setMainModule._lam_0 = environment::set_main_module_lam_0
+Lean.Environment.setMainModule = environment::set_main_module
+Lean.Core.mkSnapshot? = core_m_ops::mk_snapshot_q
+Lean.Core.logSnapshotTask = core_m_ops::log_snapshot_task
+Lean.Environment.realizingStack = environment::realizing_stack
+Lean.Environment.enableRealizationsForConst = environment::enable_realizations_for_const
+Lean.enableRealizationsForConst = core_m_ops::core_enable_realizations_for_const
+Lean.Core.withRestoreOrSaveFull = core_m_ops::with_restore_or_save_full
+Lean.snapshotEnvLinterOptions = add_decl::snapshot_env_linter_options
+Lean.addDecl = add_decl::add_decl
+_private.Lean.AddDecl.0.Lean.addDeclCore = add_decl::add_decl_core
+_private.Lean.AddDecl.0.Lean.addDeclCore.doAdd = add_decl::add_decl_core_do_add
+_private.Lean.AddDecl.0.Lean.addDeclCore.addAsAxiom = add_decl::add_decl_core_add_as_axiom
+Lean.warnIfUsesSorry = add_decl::warn_if_uses_sorry
+Lean.KeyedDeclsAttribute.addBuiltin = keyed_decls_attribute::add_builtin
+Lean.KeyedDeclsAttribute.mkStateOfTable = keyed_decls_attribute::mk_state_of_table
+Lean.KeyedDeclsAttribute.ExtensionState.erase = keyed_decls_attribute::extension_state_erase
+Lean.KeyedDeclsAttribute.init._redArg._lam_0 = keyed_decls_attribute::kda_finalize_lam
+Lean.KeyedDeclsAttribute.init._redArg._lam_1 = keyed_decls_attribute::kda_of_olean_entry_lam
+Lean.KeyedDeclsAttribute.init._redArg._lam_2 = keyed_decls_attribute::kda_to_olean_entry_lam
+Lean.KeyedDeclsAttribute.init._redArg._lam_3 = keyed_decls_attribute::kda_export_entry_lam
+Lean.KeyedDeclsAttribute.init._redArg._lam_4 = keyed_decls_attribute::kda_mk_initial_lam
+Lean.KeyedDeclsAttribute.init._redArg._lam_5 = keyed_decls_attribute::kda_add_lam (via Lean.Core.CoreM)
+Lean.KeyedDeclsAttribute.init._redArg._lam_6 = keyed_decls_attribute::kda_const_lam
+Lean.KeyedDeclsAttribute.init._redArg._lam_7 = keyed_decls_attribute::kda_erase_lam (via Lean.Core.CoreM)
+Lean.KeyedDeclsAttribute.init._redArg._lam_8 = keyed_decls_attribute::kda_builtin_add_lam (via Lean.Core.CoreM)
+Lean.KeyedDeclsAttribute.init._redArg._lam_9 = keyed_decls_attribute::kda_builtin_erase_lam (via Lean.Core.CoreM)
+Lean.KeyedDeclsAttribute.init = keyed_decls_attribute::init
+Lean.ScopedEnvExtension.mkInitial = scoped_env_extension::mk_initial
+Lean.registerScopedEnvExtensionUnsafe._redArg._lam_0 = scoped_env_extension::rseu_no_entries_lam
+Lean.registerScopedEnvExtensionUnsafe._redArg._lam_1 = scoped_env_extension::rseu_stats_lam
+Lean.registerScopedEnvExtensionUnsafe = scoped_env_extension::register_scoped_env_extension_unsafe
+Lean.registerSimpleScopedEnvExtension._redArg._lam_0 = scoped_env_extension::rsse_id_lam
+Lean.registerSimpleScopedEnvExtension._redArg._lam_1 = scoped_env_extension::rsse_of_olean_entry_lam
+Lean.registerSimpleScopedEnvExtension._redArg._lam_2 = scoped_env_extension::rsse_mk_initial_lam
+Lean.registerSimpleScopedEnvExtension = scoped_env_extension::register_simple_scoped_env_extension
+Lean.Environment.getDeprecatedModuleByIdx? = deprecated_module::get_deprecated_module_by_idx_q
+Lean.Environment.setDeprecatedModule._lam_0 = deprecated_module::sdm_lam_0
+Lean.Environment.setDeprecatedModule = deprecated_module::set_deprecated_module
+Lean.registerTagAttribute._lam_0 = attributes::rta_no_entries_lam
+Lean.registerTagAttribute._lam_1 = attributes::rta_replay_lam
+Lean.registerTagAttribute._lam_2 = attributes::rta_stats_lam
+Lean.registerTagAttribute._lam_3 = attributes::rta_export_entries_lam
+Lean.registerTagAttribute._lam_4 = attributes::rta_erase_lam (via Lean.Core.CoreM)
+Lean.registerTagAttribute._lam_5 = attributes::rta_add_imported_lam
+Lean.registerTagAttribute._lam_6 = attributes::rta_mk_initial_lam
+Lean.registerTagAttribute._lam_8 = attributes::rta_add_lam (via Lean.Core.CoreM)
+Lean.registerTagAttribute = attributes::register_tag_attribute
+Lean.registerParametricAttributeExt._redArg._lam_0 = attributes::rpae_add_entry_lam
+Lean.registerParametricAttributeExt._redArg._lam_1 = attributes::rpae_export_entries_lam
+Lean.registerParametricAttributeExt._redArg._lam_2 = attributes::rpae_stats_lam
+Lean.registerParametricAttributeExt._redArg._lam_3 = attributes::rpae_no_entries_lam
+Lean.registerParametricAttributeExt._redArg._lam_4 = attributes::rpae_mk_initial_lam
+Lean.registerParametricAttributeExt._redArg._lam_5 = attributes::rpae_add_imported_lam
+Lean.registerParametricAttributeExt = attributes::register_parametric_attribute_ext
+Lean.registerParametricAttributeForExt._redArg._lam_1 = attributes::rpafe_add_lam (via Lean.Core.CoreM)
+Lean.registerParametricAttributeForExt._redArg._lam_2 = attributes::rpafe_erase_lam (via Lean.Core.CoreM)
+Lean.registerParametricAttributeForExt = attributes::register_parametric_attribute_for_ext
+Lean.registerParametricAttribute = attributes::register_parametric_attribute
+Lean.registerEnumAttributes._redArg._lam_0 = attributes::rea_no_entries_lam
+Lean.registerEnumAttributes._redArg._lam_1 = attributes::rea_replay_lam
+Lean.registerEnumAttributes._redArg._lam_2 = attributes::rea_stats_lam
+Lean.registerEnumAttributes._redArg._lam_3 = attributes::rea_export_entries_lam
+Lean.registerEnumAttributes._redArg._lam_4 = attributes::rea_add_entry_lam
+Lean.registerEnumAttributes._redArg._lam_6 = attributes::rea_add_imported_lam
+List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_0 = attributes::rea_erase_lam (via Lean.Core.CoreM)
+List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg._lam_2 = attributes::rea_add_lam (via Lean.Core.CoreM)
+Lean.registerEnumAttributes = attributes::register_enum_attributes
+_private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore = reducibility_attrs::set_reducibility_status_core
+Lean.Attribute.Builtin.ensureNoArgs = attributes::ensure_no_args
+Lean.getAttrParamOptPrio = attributes::get_attr_param_opt_prio
+Lean.getNumBuiltinAttributesImpl = attributes::get_num_builtin_attributes_impl
+Lean.updateEnvAttributesImpl = attributes::update_env_attributes_impl
+Lean.mkAttributeImplOfEntry = attributes::mk_attribute_impl_of_entry
+_private.Lean.Attributes.0.Lean.AttributeExtension.addImported = attributes::attribute_extension_add_imported
+_private.Lean.Attributes.0.Lean.addAttrEntry = attributes::add_attr_entry
+Lean.registerAttributeOfBuilder = attributes::register_attribute_of_builder
+Lean.EnumAttributes.setValue = attributes::enum_set_value
+Lean.ParametricAttribute.setParamFromExt = attributes::set_param_from_ext
+Lean.ParametricAttribute.setParam = attributes::set_param
+Lean.instCoeFormatFormatWithInfos._lam_0 = pp_ext::coe_format_with_infos_lam_0
+Lean.instCoeFormatFormatWithInfos = pp_ext::inst_coe_format_with_infos
+
+_private.Lean.ResolveName.0.Lean.ResolveName.containsDeclOrReserved = resolve_name::exports::contains_decl_or_reserved_e
+_private.Lean.ResolveName.0.Lean.ResolveName.resolvePrivateName = resolve_name::exports::resolve_private_name_e
+_private.Lean.ResolveName.0.Lean.ResolveName.resolveQualifiedName = resolve_name::exports::resolve_qualified_name_e
+_private.Lean.ResolveName.0.Lean.ResolveName.resolveUsingNamespace = resolve_name::exports::resolve_using_namespace_e
+_private.Lean.ResolveName.0.Lean.ResolveName.resolveExact = resolve_name::exports::resolve_exact_e
+_private.Lean.ResolveName.0.Lean.ResolveName.resolveOpenDecls = resolve_name::exports::resolve_open_decls_e
+_private.Lean.ResolveName.0.Lean.ResolveName.resolveGlobalName.loop = resolve_name::exports::resolve_global_name_loop_e
+_private.Lean.ResolveName.0.Lean.resolveLocalName.go = resolve_name::exports::resolve_local_name_go
+Lean.StructureFieldInfo.lt = structure::field_info_lt
+Lean.StructureInfo.lt = structure::structure_info_lt
+_private.Lean.Structure.0.Lean.getStructureFieldsFlattenedAux = structure::exports::get_structure_fields_flattened_aux
+_private.Lean.Structure.0.Lean.getFnForFieldUsing? = structure::exports::get_fn_for_field_using_q
+_private.Lean.Structure.0.Lean.findParentProjStruct?.go = structure::exports::find_parent_proj_struct_q_go
+_private.Lean.Structure.0.Lean.getPathToBaseStructure?.go = structure::exports::get_path_to_base_structure_q_go
+
+Lean.throwReservedNameNotAvailable = resolve_name::reserved::throw_reserved_name_not_available
+Lean.ensureReservedNameAvailable = resolve_name::reserved::ensure_reserved_name_available
+Lean.ensureReservedNameAvailable._redArg._lam_0 = resolve_name::reserved::ensure_lam_0
+Lean.getStructureResolutionOrder = structure::generic::get_structure_resolution_order
+Lean.getStructureResolutionOrder._redArg._lam_0 = structure::generic::lambdas::order_lam_0
+Lean.getAllParentStructures = structure::generic::get_all_parent_structures
+Lean.getAllParentStructures._redArg._lam_0 = structure::generic::lambdas::parents_lam_0
+_private.Lean.Structure.0.Lean.setStructureResolutionOrder = structure::generic::set_structure_resolution_order
+_private.Lean.Structure.0.Lean.setStructureResolutionOrder._redArg._lam_0 = structure::generic::lambdas::set_order_lam_0
+_private.Lean.Structure.0.Lean.setStructureResolutionOrder._redArg._lam_1 = structure::generic::lambdas::set_order_lam_1
+Lean.collectAxioms = collect_axioms::generic::collect_axioms
+Lean.collectAxioms._redArg._lam_0 = collect_axioms::generic::collect_lam_0
+Lean.resolveNamespaceCore = resolve_name::namespaces::resolve_namespace_core
+Lean.resolveNamespaceCore._redArg._lam_0 = resolve_name::namespaces::lambdas::core_lam_0
+Lean.resolveNamespaceCore._redArg._lam_1 = resolve_name::namespaces::lambdas::core_lam_1
+Lean.resolveNamespaceCore._redArg._lam_2 = resolve_name::namespaces::lambdas::core_lam_2
+Lean.resolveNamespaceCore._redArg._lam_3 = resolve_name::namespaces::lambdas::core_lam_3
+Lean.resolveNamespace = resolve_name::namespaces::resolve_namespace_m
+Lean.resolveNamespace._redArg._lam_0 = resolve_name::namespaces::lambdas::ns_lam_0
+Lean.resolveNamespace._redArg._lam_1 = resolve_name::namespaces::lambdas::ns_lam_1
+Lean.resolveUniqueNamespace = resolve_name::namespaces::resolve_unique_namespace
+Lean.resolveUniqueNamespace._redArg._lam_0 = resolve_name::namespaces::lambdas::unique_lam_0
+Lean.checkPrivateInPublic = resolve_name::global::check_private_in_public
+Lean.checkPrivateInPublic._redArg._lam_0 = resolve_name::global::lambdas::check_lam_0
+Lean.checkPrivateInPublic._redArg._lam_1 = resolve_name::global::lambdas::check_lam_1
+Lean.resolveGlobalName = resolve_name::global::resolve_global_name_m
+Lean.resolveGlobalName._redArg._lam_0 = resolve_name::global::lambdas::rgn_lam_0
+Lean.resolveGlobalName._redArg._lam_1 = resolve_name::global::lambdas::rgn_lam_1
+Lean.resolveGlobalName._redArg._lam_2 = resolve_name::global::lambdas::rgn_lam_2
+Lean.resolveGlobalName._redArg._lam_3 = resolve_name::global::lambdas::rgn_lam_3
+Lean.resolveGlobalName._redArg._lam_4 = resolve_name::global::lambdas::rgn_lam_4
+Lean.resolveGlobalName._redArg._lam_5 = resolve_name::global::lambdas::rgn_lam_5
+Lean.resolveGlobalName._redArg._lam_6 = resolve_name::global::lambdas::rgn_lam_6
+Lean.filterFieldList = resolve_name::consts::filter_field_list
+Lean.filterFieldList._redArg._lam_0 = resolve_name::consts::lambdas::ffl_lam_0
+Lean.filterFieldList._redArg._lam_1 = resolve_name::consts::lambdas::ffl_lam_1
+Lean.filterFieldList._redArg._lam_2 = resolve_name::consts::lambdas::ffl_lam_2
+Lean.filterFieldList._redArg._lam_3 = resolve_name::consts::lambdas::ffl_lam_3
+Lean.filterFieldList._redArg._lam_4 = resolve_name::consts::lambdas::ffl_lam_4
+Lean.ensureNoOverload = resolve_name::consts::ensure_no_overload
+Lean.ensureNonAmbiguous = resolve_name::consts::ensure_non_ambiguous
+_private.Lean.ResolveName.0.Lean.resolveGlobalConstCore = resolve_name::consts::resolve_global_const_core
+_private.Lean.ResolveName.0.Lean.resolveGlobalConstCore._redArg._lam_0 = resolve_name::consts::lambdas::rgcc_lam_0
+Lean.resolveGlobalConstNoOverloadCore = resolve_name::consts::resolve_global_const_no_overload_core
+Lean.resolveGlobalConstNoOverloadCore._redArg._lam_0 = resolve_name::consts::lambdas::no_overload_lam_0
+Lean.preprocessSyntaxAndResolve = resolve_name::const_stx::preprocess_syntax_and_resolve
+Lean.preprocessSyntaxAndResolve._redArg._lam_0 = resolve_name::const_stx::lambdas::pre_lam_0
+Lean.preprocessSyntaxAndResolve._redArg._lam_1 = resolve_name::const_stx::lambdas::pre_lam_1
+Lean.resolveGlobalConst = resolve_name::const_stx::resolve_global_const
+Lean.resolveGlobalConstNoOverload = resolve_name::const_stx::resolve_global_const_no_overload
+Lean.resolveGlobalConstNoOverload._redArg._lam_0 = resolve_name::const_stx::lambdas::rgcno_lam_0
+
+Lean.setStructureParents = structure::set_parents::set_structure_parents
+Lean.setStructureParents._redArg._lam_0 = structure::set_parents::lambdas::sp_lam_0
+Lean.setStructureParents._redArg._lam_1 = structure::set_parents::lambdas::sp_lam_1
+Lean.registerStructure._lam_0 = structure::set_parents::register_structure_lam_0
+_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.insertArray = collect_axioms::insert_array_e
+_private.Lean.ReducibilityAttrs.0.Lean.validate = reducibility_attrs::handler::validate
+_private.Lean.ReducibilityAttrs.0.Lean.addAttr = reducibility_attrs::handler::add_attr
+Lean.isInaccessiblePrivateName = resolve_name::inaccessible::is_inaccessible_private_name
+Lean.isInaccessiblePrivateName._redArg._lam_0 = resolve_name::inaccessible::lambdas::iipn_lam_0
+Lean.isInaccessiblePrivateName._redArg._lam_1 = resolve_name::inaccessible::lambdas::iipn_lam_1
+Lean.isInaccessiblePrivateName._redArg._lam_2 = resolve_name::inaccessible::lambdas::iipn_lam_2
+Lean.instMonadResolveNameOfMonadLift = resolve_name::inaccessible::inst_monad_resolve_name_of_monad_lift
+Lean.instMonadLiftImportMAttrM = globals::inst_monad_lift_import_m_attr_m
+Lean.instToStringAttributeKind = globals::inst_to_string_attribute_kind
+Lean.instToStringAttributeKind._lam_0 = globals::attribute_kind_to_string
+Lean.Core.instMonadLiftIOCoreM = globals::core_inst_monad_lift_io_core_m
+Lean.Core.instMonadWithOptionsCoreM = globals::core_inst_monad_with_options_core_m
+Lean.Core.instMonadWithOptionsCoreM._lam_0 = globals::core_with_options_l
+Lean.Core.withOptionsUnrestricted = core_m_ops::with_options_unrestricted
+Lean.instMonadRuntimeExceptionCoreM = globals::inst_monad_runtime_exception_core_m
+Lean.EnvExtensionEntrySpec = globals::env_extension_entry_spec
+Lean.EnvExtensionStateSpec = globals::env_extension_state_spec
+Lean.instInhabitedEnvExtensionState = globals::inst_inhabited_env_extension_state
+Lean.instInhabitedModuleIdx = globals::inst_inhabited_module_idx
+Lean.instLEOLeanLevel = globals::inst_le_olean_level
+Lean.instLTOLeanLevel = globals::inst_lt_olean_level
+Lean.TagDeclarationExtension.instInhabited = globals::tag_declaration_extension_inst_inhabited
+Lean.instInhabitedException = globals::inst_inhabited_exception
+_private.Lean.Environment.0.Lean.Environment.lakeAdd = environment::lake_add
+_private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg = globals::invalid_ext_msg
+_private.Lean.Environment.0.Lean.ensureExtensionsArraySize = environment::ensure_extensions_array_size
+_private.Lean.Environment.0.Lean.ensureExtensionsArraySize._lam_0 = environment::ensure_extensions_array_size_lam_0
+_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.337188874._hygCtx._hyg.2 = env_startup::init_fn_trace_add_decl
+_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2 = env_startup::init_fn_deprecated_module_ext
+_private.Lean.DeprecatedModule.0.Lean.initFn._lam_0._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2 = env_startup::deprecated_module_ext_mk_initial_l
+_private.Lean.Exception.0.Lean.initFn._@.Lean.Exception.2633972168._hygCtx._hyg.2 = env_startup::init_fn_interrupt_exception_id
+_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.1437735408._hygCtx._hyg.2 = resolve_name::init_fn_alias_extension
+_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.1437735408._hygCtx._hyg.2 = resolve_name::alias_extension_lam_0
+_private.Lean.ResolveName.0.Lean.initFn._lam_1._@.Lean.ResolveName.1437735408._hygCtx._hyg.2 = resolve_name::alias_extension_lam_1
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::init_fn_exported_axioms_ext
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_0._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_export_entries_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_1._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_stats_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_2._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_add_entry_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_3._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_add_imported_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_5._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_export_entries_ex_l
+_private.Lean.Util.CollectAxioms.0.Lean.initFn._lam_6._@.Lean.Util.CollectAxioms.53144371._hygCtx._hyg.2 = collect_axioms::eae_mk_initial_l
+Lean.Core.instMonadCoreM = globals::core_inst_monad_core_m
+Lean.Core.instAddMessageContextCoreM = globals::core_inst_add_message_context_core_m
+Lean.Core.instMonadCoreM._lam_0 = globals::core_monad_pure_l
+Lean.Core.instMonadCoreM._lam_1 = globals::core_monad_bind_l
+Lean.Core.instInhabitedCoreM = globals::core_inst_inhabited_core_m
+Lean.Core.instInhabitedCoreM._redArg._lam_0 = globals::core_inhabited_default_l
+Lean.Core.instMonadWithOptionsCoreM.reportViolation = globals::core_report_violation
+Lean.instMonadEnvOfMonadLift = environment::inst_monad_env_of_monad_lift
+Lean.instMonadEnvOfMonadLift._redArg._lam_0 = environment::monad_env_lift_modify_l
+Lean.unknownIdentifierMessageTag = globals::unknown_identifier_message_tag
+Lean.AttributeImplCore.ref._autoParam = globals::attribute_impl_core_ref_auto_param
+Lean.registerTagAttribute._auto_1 = globals::register_tag_attribute_auto_1
+Lean.registerEnumAttributes._auto_1 = globals::register_enum_attributes_auto_1
+Lean.Core.Context.optionFlags_eq._autoParam = globals::core_context_option_flags_eq_auto_param
+Lean.Core.mkSnapshot?._auto_1 = globals::core_mk_snapshot_q_auto_1
+Lean.Core.wrapAsyncAsSnapshot._auto_1 = globals::core_wrap_async_as_snapshot_auto_1
+Lean.SimplePersistentEnvExtensionDescr.name._autoParam = globals::simple_persistent_env_extension_descr_name_auto_param
+Lean.mkTagDeclarationExtension._auto_1 = globals::mk_tag_declaration_extension_auto_1
+Lean.mkMapDeclarationExtension._auto_3 = globals::mk_map_declaration_extension_auto_3
+Lean.PersistentEnvExtensionDescrCore.name._autoParam = globals::persistent_env_extension_descr_core_name_auto_param
+Lean.registerEnvExtension._auto_1 = globals::register_env_extension_auto_1
+Lean.KeyedDeclsAttribute.init._auto_1 = globals::keyed_decls_attribute_init_auto_1
+Lean.ScopedEnvExtension.Descr.name._autoParam = globals::scoped_env_extension_descr_name_auto_param
+Lean.SimpleScopedEnvExtension.Descr.name._autoParam = globals::simple_scoped_env_extension_descr_name_auto_param
+Lean.Core.instMonadRefCoreM = globals::core_inst_monad_ref_core_m
+Lean.Core.instMonadRefCoreM._lam_0 = globals::core_ref_get_ref_l
+Lean.Core.instMonadRefCoreM._lam_1 = globals::core_ref_with_ref_l
+Lean.Core.instMonadEnvCoreM = globals::core_inst_monad_env_core_m
+Lean.Core.instMonadEnvCoreM._lam_0 = globals::core_env_get_env
+Lean.Core.instMonadEnvCoreM._lam_1 = globals::core_env_modify_env
+Lean.Core.instMonadOptionsCoreM = globals::core_inst_monad_options_core_m
+Lean.Core.instMonadOptionsCoreM._lam_0 = globals::core_options_get_options_l
+Lean.Core.instMonadOptionsCoreM._lam_1 = globals::core_options_get_options_unrestricted_l
+Lean.Core.instMonadNameGeneratorCoreM = globals::core_inst_monad_name_generator_core_m
+Lean.Core.instMonadNameGeneratorCoreM._lam_0 = globals::core_ngen_get_l
+Lean.Core.instMonadNameGeneratorCoreM._lam_1 = globals::core_ngen_set_l
+Lean.Core.instMonadDeclNameGeneratorCoreM = globals::core_inst_monad_decl_name_generator_core_m
+Lean.Core.instMonadDeclNameGeneratorCoreM._lam_0 = globals::core_decl_ngen_get_l
+Lean.Core.instMonadDeclNameGeneratorCoreM._lam_1 = globals::core_decl_ngen_set_l
+Lean.Core.instMonadRecDepthCoreM = globals::core_inst_monad_rec_depth_core_m
+Lean.Core.instMonadRecDepthCoreM._lam_0 = globals::core_rec_depth_with_l
+Lean.Core.instMonadRecDepthCoreM._lam_1 = globals::core_rec_depth_get_l
+Lean.Core.instMonadRecDepthCoreM._lam_2 = globals::core_rec_depth_get_max_l
+Lean.Core.instMonadResolveNameCoreM = globals::core_inst_monad_resolve_name_core_m
+Lean.Core.instMonadResolveNameCoreM._lam_0 = globals::core_resolve_get_curr_namespace_l
+Lean.Core.instMonadResolveNameCoreM._lam_1 = globals::core_resolve_get_open_decls_l
+Lean.Core.instMonadQuotationCoreM = globals::core_inst_monad_quotation_core_m
+Lean.Core.instMonadQuotationCoreM._lam_0 = globals::core_quot_get_curr_macro_scope_l
+Lean.Core.instMonadQuotationCoreM._lam_1 = globals::core_quot_get_context_l
+Lean.Core.instMonadInfoTreeCoreM = globals::core_inst_monad_info_tree_core_m
+Lean.Core.instMonadInfoTreeCoreM._lam_0 = globals::core_info_get_info_state_l
+Lean.Core.instMonadInfoTreeCoreM._lam_1 = globals::core_info_modify_info_state_l
+Lean.Core.instMonadTraceCoreM = globals::core_inst_monad_trace_core_m
+Lean.Core.instMonadTraceCoreM._lam_0 = globals::core_trace_modify_l
+Lean.Core.instMonadTraceCoreM._lam_1 = globals::core_trace_get_l
+Lean.Core.instMonadTraceCoreM._lam_2 = globals::core_trace_get_inherited_l
+Lean.Core.instMonadLogCoreM = globals::core_inst_monad_log_core_m
+Lean.Core.instMonadLogCoreM._lam_0 = globals::core_log_get_file_map_l
+Lean.Core.instMonadLogCoreM._lam_1 = globals::core_log_has_errors_l
+Lean.Core.instMonadLogCoreM._lam_2 = globals::core_log_get_file_name_l
+Lean.Core.instMonadLogCoreM._lam_4 = globals::core_log_log_message_l
+Lean.instMonadExceptOfExceptionCoreM = globals::inst_monad_except_of_exception_core_m
+Lean.instMonadExceptOfExceptionCoreM._lam_0 = globals::core_except_throw_l
+Lean.useDiagnosticMsg = globals::use_diagnostic_msg
+Lean.useDiagnosticMsg._lam_0 = globals::use_diagnostic_msg_lam_0
+Lean.useDiagnosticMsg._lam_1 = globals::use_diagnostic_msg_lam_1
+Lean.useDiagnosticMsg._lam_2 = globals::use_diagnostic_msg_lam_2
+
+Lean.resolveLocalName = resolve_name::local_name::resolve_local_name
+_private.Lean.ResolveName.0.Lean.resolveLocalName.loop = resolve_name::local_name::resolve_local_name_loop
+Lean.resolveLocalName._redArg._lam_0 = resolve_name::local_name::lambdas::rln_lam_0
+Lean.resolveLocalName._redArg._lam_1 = resolve_name::local_name::lambdas::rln_lam_1
+Lean.resolveLocalName._redArg._lam_2 = resolve_name::local_name::lambdas::rln_lam_2
+Lean.resolveLocalName._redArg._lam_3 = resolve_name::local_name::lambdas::rln_lam_3
+Lean.resolveLocalName._redArg._lam_4 = resolve_name::local_name::lambdas::rln_lam_4
+Lean.resolveLocalName._redArg._lam_5 = resolve_name::local_name::lambdas::rln_lam_5
+Lean.resolveLocalName._redArg._lam_6 = resolve_name::local_name::lambdas::rln_lam_6
+_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_0 = resolve_name::local_name::lambdas::rln_loop_lam_0
+_private.Lean.ResolveName.0.Lean.resolveLocalName.loop._redArg._lam_1 = resolve_name::local_name::lambdas::rln_loop_lam_1
+
+# ResolveName's startup code (compiler-ir, for meta-match): its option initFns
+_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.3045884420._hygCtx._hyg.4 = resolve_name_startup::init_fn_backward_private_in_public
+_private.Lean.ResolveName.0.Lean.ResolveName.initFn._@.Lean.ResolveName.2661638853._hygCtx._hyg.4 = resolve_name_startup::init_fn_backward_private_in_public_warn
+Lean.computeStructureResolutionOrder = structure::resolution_order::compute_structure_resolution_order
+Lean.computeStructureResolutionOrder._redArg._lam_0 = structure::resolution_order::lambdas::csro_lam_0
+Lean.computeStructureResolutionOrder._redArg._lam_1 = structure::resolution_order::lambdas::csro_lam_1
+Lean.computeStructureResolutionOrder._redArg._lam_2 = structure::resolution_order::lambdas::csro_lam_2
+Lean.computeStructureResolutionOrder._redArg._lam_3 = structure::resolution_order::lambdas::csro_lam_3
+Lean.unresolveNameGlobal? = resolve_name::unresolve::unresolve_name_global_q
+_private.Lean.ResolveName.0.Lean.unresolveNameGlobal?.tryResolve = resolve_name::unresolve::try_resolve
+_private.Lean.ResolveName.0.Lean.unresolveNameGlobal?.unresolveNameCore = resolve_name::unresolve::unresolve_name_core
+Lean.unresolveNameGlobal = resolve_name::unresolve::unresolve_name_global
+Lean.unresolveNameGlobalAvoidingLocals? = resolve_name::unresolve::unresolve_name_global_avoiding_locals_q
+Lean.unresolveNameGlobalAvoidingLocals = resolve_name::unresolve::unresolve_name_global_avoiding_locals
+Lean.mergeStructureResolutionOrders = structure::resolution_order::merge_structure_resolution_orders
+_private.Lean.Structure.0.Lean.mergeStructureResolutionOrders.selectParent = structure::resolution_order::select_parent
+Lean.matchConst = monad_env::match_const
+Lean.matchConstInduct = monad_env::match_const_induct
+Lean.matchConstCtor = monad_env::match_const_ctor
+Lean.matchConstRec = monad_env::match_const_rec
+Lean.getConstInfoDefn = monad_env::get_const_info_defn
+Lean.getConstInfoInduct = monad_env::get_const_info_induct
+Lean.getConstInfoCtor = monad_env::get_const_info_ctor
+Lean.getConstInfoRec = monad_env::get_const_info_rec
+Lean.isLargeEliminating = monad_env::is_large_eliminating
+Lean.findModuleOf? = monad_env::find_module_of_q
+Lean.isEnumType = monad_env::is_enum_type
+Lean.withEnv = monad_env::with_env_entry
+Lean.withoutModifyingEnv = monad_env::without_modifying_env
+Lean.withoutModifyingEnv' = monad_env::without_modifying_env_prime
+Lean.getRefPos = log::get_ref_pos
+Lean.getRefPosition = log::get_ref_position
+Lean.logInfoAt = log::log_info_at
+Lean.logUnknownDecl = log::log_unknown_decl
+Lean.ScopedEnvExtension.add = scoped_env_extension::add
+Lean.logWarning = log::log_warning
+Lean.logError = log::log_error
+Lean.logInfo = log::log_info
+Lean.logWarningAt = log::log_warning_at
+Lean.logErrorAt = log::log_error_at
+_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.2351709485._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ref
+_private.Lean.ResolveName.0.Lean.initFn._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext
+_private.Lean.ResolveName.0.Lean.initFn._lam_0._@.Lean.ResolveName.3876355841._hygCtx._hyg.2 = resolve_name_startup::init_fn_reserved_name_predicates_ext_lam_0
+Lean.throwAttrMustBeGlobal = attributes::rest_entries::throw_attr_must_be_global
+Lean.throwAttrDeclInImportedModule = attributes::rest_entries::throw_attr_decl_in_imported_module
+Lean.throwAttrNotInAsyncCtx = attributes::rest_entries::throw_attr_not_in_async_ctx
+Lean.throwAttrDeclNotOfExpectedType = attributes::rest_entries::throw_attr_decl_not_of_expected_type
+Lean.isBuiltinAttribute = attributes::rest_entries::is_builtin_attribute
+Lean.getBuiltinAttributeNames = attributes::rest_entries::get_builtin_attribute_names
+Lean.Attribute.Builtin.getId? = attributes::rest_entries::get_id_q
+Lean.matchConstStructure = monad_env::match_const_structure
+Lean.matchConstNonRecStructure = monad_env::match_const_non_rec_structure
+Lean.logNamedErrorAt = log::log_named_error_at
+Lean.logNamedWarningAt = log::log_named_warning_at
+Lean.logNamedError = log::log_named_error
+Lean.logNamedWarning = log::log_named_warning
+Lean.pushScope = scoped_env_extension::push_scope_m
+Lean.popScope = scoped_env_extension::pop_scope_m
+Lean.setDelimitsLocal = scoped_env_extension::set_delimits_local_m
+Lean.activateScoped = scoped_env_extension::activate_scoped_m
+Lean.checkExponent = safe_exponentiation::check_exponent
+_private.Lean.Util.SafeExponentiation.0.Lean.initFn._@.Lean.Util.SafeExponentiation.3025597618._hygCtx._hyg.4 = safe_exponentiation::init_fn_exponentiation_threshold
+Lean.hasPPUsingAnonymousConstructorAttribute = pp_attributes::has_pp_using_anonymous_constructor_attribute
+Lean.hasPPNoDotAttribute = pp_attributes::has_pp_no_dot_attribute
+_private.Lean.Log.0.Lean.initFn._@.Lean.Log.3265821404._hygCtx._hyg.4 = log::init_fn_warning_as_error
+Lean.instMonadLiftImportMAttrM._lam_0 = attributes::instance_lams::monad_lift_import_m_attr_m_lam_0 (via Lean.Core.CoreM)
+Lean.logAt = log::log_at
+_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed = log::append_description_widget_if_named
+_private.Lean.Log.0.Lean.MessageData.appendDescriptionWidgetIfNamed._lam_0 = log::append_description_widget_if_named_lam_0
+Lean.instMonadLogOfMonadLift = log::inst_monad_log_of_monad_lift
+Lean.instMonadLogOfMonadLift._redArg._lam_0 = log::inst_monad_log_of_monad_lift_lam_0
+Lean.log = log::log
+
+# register_builtin_option initFns (compiler-ir, for the modules' owners, agreed per module)
+_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.1069955831._hygCtx._hyg.4 = options_startup::init_fn_warn_sorry
+_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.2653774227._hygCtx._hyg.4 = options_startup::init_fn_linter_deprecated_module
+_private.Lean.Hygiene.0.Lean.initFn._@.Lean.Hygiene.3990390237._hygCtx._hyg.4 = options_startup::init_fn_pp_sanitize_names
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3530019704._hygCtx._hyg.4 = options_startup::init_fn_allow_unsafe_reducibility
+
+# Lean.DeclarationRange, Lean.LoadDynlib and Environment.freeRegions (olean/db; the all-Rust link's finish line).
+Lean.addBuiltinDeclarationRanges = declaration_range::add_builtin_declaration_ranges
+Lean.addDeclarationRanges = declaration_range::add_declaration_ranges
+Lean.findDeclarationRangesCore? = declaration_range::find_declaration_ranges_core_q
+Lean.findDeclarationRanges? = declaration_range::find_declaration_ranges_q
+_private.Lean.DeclarationRange.0.Lean.initFn._@.Lean.DeclarationRange.3757377111._hygCtx._hyg.2 = olean_db_startup::init_fn_builtin_decl_ranges
+_private.Lean.DeclarationRange.0.Lean.initFn._@.Lean.DeclarationRange.1764327334._hygCtx._hyg.2 = olean_db_startup::init_fn_decl_range_ext
+_private.Lean.DeclarationRange.0.Lean.initFn._lam_0._@.Lean.DeclarationRange.1764327334._hygCtx._hyg.2 = olean_db_startup::decl_range_ext_export
+Lean.loadDynlib = load_dynlib::load_dynlib
+Lean.loadPlugin = load_dynlib::load_plugin
+Lean.Environment.freeRegions = free_regions::free_regions
+
+# Lean.LabelAttribute (olean/db; the all-Rust link's finish line).
+Lean.mkLabelExt._lam_0 = label_attribute::mk_label_ext_lam_0
+Lean.mkLabelExt._lam_1 = label_attribute::mk_label_ext_lam_1
+Lean.mkLabelExt._lam_2 = label_attribute::mk_label_ext_lam_2
+Lean.mkLabelExt = label_attribute::mk_label_ext
+Lean.mkLabelAttr._lam_0 = label_attribute::mk_label_attr_lam_0 (via Lean.Core.CoreM)
+Lean.mkLabelAttr._lam_1 = label_attribute::mk_label_attr_lam_1
+Lean.mkLabelAttr._lam_2 = label_attribute::mk_label_attr_lam_2 (via Lean.Core.CoreM)
+Lean.mkLabelAttr = label_attribute::mk_label_attr
+Lean.registerLabelAttr = label_attribute::register_label_attr
+Lean.labelled = label_attribute::labelled
+_private.Lean.LabelAttribute.0.Lean.initFn._@.Lean.LabelAttribute.897315755._hygCtx._hyg.2 = label_attribute_startup::init_fn_label_extension_map_ref
+
+# Lean.Setup's and Lean.Hygiene's hand-written instances' lambdas (kernel perf for olean/db; the all-Rust finish line's unresolved symbols)
+Lean.instCoeNameImport._lam_0 = setup_hygiene_instances::inst_coe_name_import_lam_0
+Lean.instToStringImport._lam_0 = setup_hygiene_instances::inst_to_string_import_lam_0
+Lean.instToJsonImportArtifacts._lam_0 = setup_hygiene_instances::inst_to_json_import_artifacts_lam_0
+Lean.instFromJsonImportArtifacts._lam_0 = setup_hygiene_instances::inst_from_json_import_artifacts_lam_0
+Lean.Unhygienic.instMonadQuotation._lam_0 = setup_hygiene_instances::unhygienic_get_ref
+Lean.Unhygienic.instMonadQuotation._lam_1 = setup_hygiene_instances::unhygienic_with_ref
+Lean.Unhygienic.instMonadQuotation._lam_2 = setup_hygiene_instances::unhygienic_get_curr_macro_scope
+Lean.Unhygienic.instMonadQuotation._lam_3 = setup_hygiene_instances::unhygienic_with_fresh_macro_scope
+
+# Lean.BuiltinDocAttr (kernel perf for olean/db; the all-Rust finish line's unported modules)
+Lean.declareBuiltinDocStringAndRanges = builtin_doc_attr::declare_builtin_doc_string_and_ranges
+_private.Lean.BuiltinDocAttr.0.Lean.initFn._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2 = builtin_doc_attr::init_fn
+_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_0._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2 = builtin_doc_attr::add (via Lean.Core.CoreM)
+_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2 = builtin_doc_attr::erase (via Lean.Core.CoreM)
+_private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocAttr.0.Lean.initFn.docString_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2 = builtin_doc_attr::init_fn_doc_string
+# runtime's remaining declarations with no live reference (refscan --module --all --mathlib, Dec 11)
+# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.TagAttribute.setTag
+# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkAttributeImplOfConstantUnsafe
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.error.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.error.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.internal.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.internal.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthMonadCacheTOfMonad
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthMonadCacheTOfMonad._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthOptionTOfMonad
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthOptionTOfMonad._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthReaderT
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthReaderT._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthStateRefT'OfMonad
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRecDepthStateRefT'OfMonad._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withIncRecDepth
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withIncRecDepth._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.instInhabited
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.instInhabited._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedMapDeclarationExtension
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedMapDeclarationExtension._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.SavedState.restore
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.SavedState.restore._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.mapError
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.mapError._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.prependError
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.prependError._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withCurrHeartbeats
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withCurrHeartbeats._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withIncRecDepth
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Core.withIncRecDepth._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.DeclNameGenerator.next
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalId
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalId._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalIds
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.catchInternalIds._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getOptionFlags
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getOptionFlags._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getRecordedOption
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.getRecordedOption._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadDeclNameGeneratorOfMonadLift
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadDeclNameGeneratorOfMonadLift._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionReaderT
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionReaderT._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionStateRefT'
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionStateRefT'._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.logMessageKind
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.logMessageKind._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.mapCoreM
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.mapCoreM._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withAtLeastMaxRecDepth
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withAtLeastMaxRecDepth._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withDeclNameForAuxNaming
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withDeclNameForAuxNaming._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOption
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOption._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOptionByName
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.withSetOptionByName._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.asyncEnv.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.asyncEnv.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.mainEnv.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.AsyncBranch.mainEnv.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.axiom.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.axiom.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctor.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctor.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.defn.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.defn.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.induct.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.induct.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.opaque.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.opaque.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.quot.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.quot.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.recursor.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.recursor.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.thm.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ConstantKind.thm.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.DeclChangeLog.push
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.async.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.async.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.local.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.local.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.mainOnly.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.mainOnly.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.sync.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.AsyncMode.sync.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.decl.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.decl.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.missing.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.missing.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.unlogged.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.WriteLog.unlogged.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.private.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.private.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.public.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.Visibility.public.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.constAddedGen
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatAsyncState
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatCheckedSyncState
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.displayStats
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.findTask
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.importEnv?
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.isRealizing
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.markRecordingStart
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.raiseRecordingConstGen
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.toKernelEnv
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.Diagnostics.recordUnfold
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.getDiagnostics
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.setDiagnostics
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.alreadyDeclared.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.alreadyDeclared.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.appTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.appTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasFVars.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasFVars.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasMVars.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declHasMVars.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.declTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deepRecursion.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deepRecursion.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deterministicTimeout.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.deterministicTimeout.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.excessiveMemory.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.excessiveMemory.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.exprTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.exprTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.funExpected.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.funExpected.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.interrupted.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.interrupted.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.invalidProj.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.invalidProj.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.letTypeMismatch.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.letTypeMismatch.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.other.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.other.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.thmTypeIsNotProp.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.thmTypeIsNotProp.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.typeExpected.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.typeExpected.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.unknownConstant.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.unknownConstant.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.ctorElim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.ctorElim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.exported.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.exported.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.ofNat
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.private.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.private.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.server.elim
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.server.elim._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instDecidableEqOLeanLevel
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElem?ArrayModuleIdxLtNatToNatSize
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElem?ArrayModuleIdxLtNatToNatSize._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElemArrayModuleIdxLtNatToNatSize
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instGetElemArrayModuleIdxLtNatToNatSize._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedEnvExtension
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedEnvExtension._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries.default
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries.default._redArg
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedVisibilityMap.default
+# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedVisibilityMap.default._redArg
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.useDiagnosticMsg
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.DeclNameGenerator.mkUniqueName
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.DeclNameGenerator.mkChild
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkAuxDeclName
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.OptionFlags.flag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.respectTransparency
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.respectTransparencyTypes
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.respectTransparencyInstanceSearchTypes
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.implicitBump
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.reducibleClassField
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.lazyProjDelta
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.lazyWhnfCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.smartUnfolding
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.throwOnStuckAfterApp
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.diag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.ofOptions
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.getMaxHeartbeats
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.Context.setOptions
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instInhabitedCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadRefCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadEnvCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadOptionsCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.withOptionsUnrestricted
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadWithOptionsCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.Core.withConsistentCtx
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadNameGeneratorCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadDeclNameGeneratorCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadRecDepthCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadResolveNameCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.withFreshMacroScope
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadQuotationCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadInfoTreeCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.modifyCache
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.modifyRecordedDeps
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.modifyInstLevelTypeCache
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.modifyInstLevelValueCache
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.liftIOCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadLiftIOCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadTraceCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.withRestoreOrSaveFull
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.Core.mkFreshNameImp
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.mkFreshUserName
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.CoreM.run
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.CoreM.run'
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.CoreM.toIO
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.CoreM.toIO'
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkInterrupted
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.throwMaxHeartbeat
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkMaxHeartbeatsCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkMaxHeartbeats
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkSystem
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.getAndEmptySnapshotTasks
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadLogCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.logSnapshotTask
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.wrapAsync
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.mkSnapshot?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.wrapAsyncAsSnapshot
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.isMaxHeartbeat
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkArrow
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkArrowN
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.supportedRecursors
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.checkUnsupported
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.traceBlock
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.compileDeclsImpl
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.compileDecls
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.compileDecl
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.recordOptionAccess
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.recordExtGenAccess
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.getDiag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.isDiagnosticsEnabled
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ImportM.runCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.isRuntime
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.tryCatch
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.tryCatchRuntimeEx
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instMonadExceptOfExceptionCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instMonadRuntimeExceptionCoreM
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.enableRealizationsForConst
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.mapErrorImp
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instInhabitedEnvExtensionState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ModuleIdx.toNat
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instInhabitedModuleIdx
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtensionEntrySpec
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.enableDiag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.isDiagnosticsEnabled
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.resetDiag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncContext.mayContain
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncContext.descr
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConst.aconsts
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.add
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.find?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.findPrefix?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.findRec?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.findRecTask
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.AsyncConsts.findRecAndParent?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.DeclChangeLog.allSince
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.VisibilityMap.get
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.VisibilityMap.map
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.VisibilityMap.const
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.asyncConsts
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.ofKernelEnv
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.registerConstAdded
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.logDeclChange
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.checkDeclChangeLog
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.modifyCheckedAsync
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.setCheckedSync
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.addDeclCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.findAsyncConst?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.findAsyncCore?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.findTaskCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.hasExposedBody
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.enableRealizationsForConst
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.areRealizationsEnabledForConst
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.realizingStack
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.enterAsync
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.enterAsyncRealizing
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.promiseChecked
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.PromiseCheckedResult.commitChecked
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.mkFallbackConstInfo
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.addConstAsync
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.AddConstAsyncResult.commitSignature
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.AddConstAsyncResult.commitConst
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.AddConstAsyncResult.commitCheckEnv
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.containsOnBranch
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.realizationEnvContains
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.getLocalConstantInfos
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.setMainModule
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.isConstructor
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.isSafeDefinition
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ConstantVal.instantiateTypeLevelParams
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ConstantInfo.instantiateTypeLevelParams
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ConstantInfo.instantiateValueLevelParams!
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.takeNewEntriesRevUnsafe
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.takeNewEntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.isGenTracked
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.ensureGensArraySize
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.setStateImpl
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.panicUnrecordedRead
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.mkInitialExtStates
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.asyncMayModify
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.panicUnloggedWrite
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.modifyState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.setState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.getGenAt
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.getGen
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.registerEnvExtension
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.mkInitialExtensionStates
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkEmptyEnvironment
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instLEOLeanLevel
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instLTOLeanLevel
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OLeanEntries.uniform
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OLeanEntries.get
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instInhabitedPersistentEnvExtensionState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instInhabitedPersistentEnvExtension
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.PersistentEnvExtension.getModuleEntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.PersistentEnvExtension.getModuleIREntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.PersistentEnvExtension.addEntry
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.PersistentEnvExtension.getState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.PersistentEnvExtension.setState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.PersistentEnvExtension.modifyState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.useDefaultIfOtherFieldGiven
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.registerPersistentEnvExtensionUnsafe
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.saveModuleDataParts
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.readModuleDataParts
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.saveModuleData
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.readModuleData
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.adjustFileName
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.computeExtEntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkModuleData
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.mkIRData
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.writeModule
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkExtNameMap
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.setImportedEntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.setImportedIREntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.finalizePersistentExtensions
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.publicModule?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.getData?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.mainModule?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.serverData?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.irData?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ImportState.markAllExported
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwAlreadyImported
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.readModuleDataPartsOfMod
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.readIRPartsOfMod
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.importModulesCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.subsumesInfo
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.checkImportConstMapsUnsafe
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.finalizeImport
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ImportState.imageKey
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.importModules
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.withImportModules
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.enableDiag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.isDiagnosticsEnabled
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.resetDiag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.getDiagnostics
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.setDiagnostics
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.evalConst
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.throwUnexpectedType
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.replayConsts
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.evalConstCheck
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.hasUnsafe
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.realizeValue
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.realizeConst
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Kernel.isDefEqGuarded
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.getMainModule
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.withExporting
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.withoutExporting
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkDefinitionValInferringUnsafe
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkThmOrUnsafeDef
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.setDefHeightOverride
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.getMaxHeight
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.toMessageData
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.hasSyntheticSorry
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.getRef
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instInhabitedException
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.instAddErrorMessageContextOfAddMessageContextOfMonad
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwError
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.unknownIdentifierMessageTag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwErrorAt
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.«throwNamedError»
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.«throwNamedErrorAt»
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkUnknownIdentifierMessageCore
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkUnknownIdentifierMessage
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwUnknownIdentifierAt
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwUnknownConstantAt
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwUnknownConstant
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ofExcept
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwInterruptException
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.isInterrupt
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwKernelException
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ofExceptKernelException
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.throwMaxRecDepthAt
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.isMaxRecDepth
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkStateFromImportedEntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.replayOfFilter
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.registerSimplePersistentEnvExtension
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.getEntries
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.getState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.setState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.SimplePersistentEnvExtension.modifyState
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkTagDeclarationExtension
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.TagDeclarationExtension.instInhabited
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.TagDeclarationExtension.tag
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.TagDeclarationExtension.isTagged
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkMapDeclarationExtension
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.MapDeclarationExtension.insert
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.MapDeclarationExtension.find?
+# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.MapDeclarationExtension.contains
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.copyExtraModUses
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.recordExtraModUse
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.recordExtraModUse._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.recordExtraRevUseOfCurrentModule
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.recordExtraRevUseOfCurrentModule._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getIndirectModUses
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getExtraModUses
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.isExtraRevModUse
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.isTodo
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.throwKernelException
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.addDecl
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.replayConstant
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.replayConstants
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.checkPostponedConstructors
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Replay.0.Lean.Kernel.Environment.Replay.checkPostponedRecursors
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.replay
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.replay
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.ErrorExplanation.summaryWithSeverity
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanation?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanation?._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanations
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanations._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanationsSorted
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanationsSorted._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.hasErrorExplanation
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.hasErrorExplanation._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanationRaw?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getErrorExplanationsRaw
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.ClassEntry.lt
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.ClassState.addEntry
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.ClassState.switch
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.isClass
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getOutParamPositions?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.hasOutParams
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getOutLevelParamPositions?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Class.0.Lean.checkOutParam
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Class.0.Lean.computeOutLevelParams
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.addClass
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Unhygienic.run._redArg
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Unhygienic.instMonadQuotation
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Hygiene.0.Lean.mkInaccessibleUserNameAux
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Hygiene.0.Lean.mkInaccessibleUserName
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getSanitizeNames
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Hygiene.0.Lean.mkFreshInaccessibleUserName
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.sanitizeName
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.Hygiene.0.Lean.sanitizeSyntaxAux
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.sanitizeSyntax
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.LoadDynlib.0.Lean.DynlibImpl
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.LoadDynlib.0.Lean.Dynlib.SymbolImpl
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.getNamespaces
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.registerNamespace
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.isNamespace
+
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.elabPostprocessTraces
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.containsString
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.countNodes
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.errored
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.exposeSubtrees
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.failed
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.filterSubtrees
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.hoist
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.minSelfTimeMs
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.minTimeMs
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.ofClass
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.selfTime
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.succeeded
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.unsuccessful
+# Lean.CompactedRegion (olean/db; the all-Rust link's finish line): its opaque `CompactorSpec` and the boxed forms of its externs.
+_private.Lean.CompactedRegion.0.Lean.CompactorSpec = compacted_region::compactor_spec
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.containsSubstr
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.formatMs
+_private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2 = pp_attributes::init_fn_pp_using_anonymous_constructor_attr
+_private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.2550701167._hygCtx._hyg.2 = pp_attributes::init_fn_pp_no_dot_attr
+_private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2 = pp_attributes::init_fn_validate_lam_0
+_private.Lean.ScopedEnvExtension.0.Lean.initFn._@.Lean.ScopedEnvExtension.3284267871._hygCtx._hyg.2 = scoped_env_extension::init_fn_scoped_env_extensions_ref
+# elab-do: Lean.Environment's startup (the coordinator's FL10 startup chain, #4)
+_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2748517946._hygCtx._hyg.2 = environment_startup::init_fn_env_extensions_ref
+_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2640339748._hygCtx._hyg.2 = environment_startup::init_fn_num_tracked_exts_ref
+_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.948872833._hygCtx._hyg.2 = environment_startup::init_fn_persistent_env_extensions_ref
+_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.2925065011._hygCtx._hyg.2 = environment_startup::init_fn_def_height_override_ext
+_private.Lean.Environment.0.Lean.initFn._lam_0._@.Lean.Environment.2925065011._hygCtx._hyg.2 = environment_startup::dho_mk_initial_l
+_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.811641457._hygCtx._hyg.4 = environment_startup::init_fn_skip_kernel_tc
+Lean.Kernel.Environment._private_1 = environment_startup::kernel_environment_header_default
+# elab-do: the link-check's elab-do symbols (Lean.EnvExtension): TagDeclarationExtension's Inhabited lambdas, which its generated constant paps
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_0 = env_extension::tde_inhabited_lam_0
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_1 = env_extension::tde_inhabited_lam_1
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_2 = env_extension::tde_inhabited_lam_2
+Lean.TagDeclarationExtension.instInhabited._aux_1._lam_3 = env_extension::tde_inhabited_lam_3
+# elab-do (Lean.ReducibilityAttrs' and Lean.Structure's startup, elaborator core's Dec 11 handoff)
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.ctorElim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.implicitReducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.instanceReducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.irreducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.reducible.elim
+# unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.semireducible.elim
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_reducibility_core_ext
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_add_entry_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_export_entries_ex_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_stats_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_3._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_replay_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_4._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_export_entries_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_5._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_mk_initial_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_6._@.Lean.ReducibilityAttrs.599401733._hygCtx._hyg.2 = reducibility_attrs_startup::rce_add_imported_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_reducibility_extra_ext
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_entry_decl_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_1._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_export_entry_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_2._@.Lean.ReducibilityAttrs.3383261721._hygCtx._hyg.2 = reducibility_attrs_startup::rxe_add_entry_l
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_irreducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.4118757939._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_reducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2994861043._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_semireducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.82891871._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_implicit_reducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._@.Lean.ReducibilityAttrs.2104212786._hygCtx._hyg.2 = reducibility_attrs_startup::init_fn_instance_reducible_attr
+_private.Lean.ReducibilityAttrs.0.Lean.initFn._lam_0._@.Lean.ReducibilityAttrs.562565324._hygCtx._hyg.2 = reducibility_attrs_startup::attr_erase_l (via Lean.Core.CoreM)
+_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::init_fn_structure_ext
+_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_stats_l
+_private.Lean.Structure.0.Lean.initFn._lam_1._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_export_entries_ex_l
+_private.Lean.Structure.0.Lean.initFn._lam_2._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_export_entries_l
+_private.Lean.Structure.0.Lean.initFn._lam_3._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_add_entry_l
+_private.Lean.Structure.0.Lean.initFn._lam_4._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_mk_initial_l
+_private.Lean.Structure.0.Lean.initFn._lam_5._@.Lean.Structure.1029248034._hygCtx._hyg.2 = structure_startup::se_add_imported_l
+_private.Lean.Structure.0.Lean.initFn._@.Lean.Structure.2045624844._hygCtx._hyg.2 = structure_startup::init_fn_structure_resolution_ext
+_private.Lean.Structure.0.Lean.initFn._lam_0._@.Lean.Structure.2045624844._hygCtx._hyg.2 = structure_startup::sre_mk_initial_l
+_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.285812513._hygCtx._hyg.2 = attributes_startup::init_fn_attribute_map_ref
+_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.2990505691._hygCtx._hyg.2 = attributes_startup::init_fn_attribute_impl_builder_table_ref
+_private.Lean.Attributes.0.Lean.initFn._@.Lean.Attributes.3560353829._hygCtx._hyg.2 = attributes_startup::init_fn_attribute_extension
+_private.Lean.Attributes.0.Lean.AttributeExtension.mkInitial = attributes_startup::attribute_extension_mk_initial
+_private.Lean.Attributes.0.Lean.initFn._lam_0._@.Lean.Attributes.3560353829._hygCtx._hyg.2 = attributes_startup::attribute_extension_export_entries_ex
+_private.Lean.Attributes.0.Lean.initFn._lam_1._@.Lean.Attributes.3560353829._hygCtx._hyg.2 = attributes_startup::attribute_extension_stats
+_private.Lean.Attributes.0.Lean.initFn._lam_2._@.Lean.Attributes.3560353829._hygCtx._hyg.2 = attributes_startup::attribute_extension_export_entries
+
+# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
+Lean.instBEqAsyncBranch.beq = derived::lean_inst_beq_async_branch_beq
+Lean.instBEqAsyncBranch = derived::lean_inst_beq_async_branch
+Lean.instInhabitedAsyncConstantInfo = derived::lean_inst_inhabited_async_constant_info
+Lean.instInhabitedAsyncConstantInfo.default = derived::lean_inst_inhabited_async_constant_info_default
+Lean.instBEqAttributeApplicationTime.beq = derived::lean_inst_beq_attribute_application_time_beq
+Lean.instBEqAttributeApplicationTime = derived::lean_inst_beq_attribute_application_time
+Lean.instInhabitedAttributeApplicationTime = derived::lean_inst_inhabited_attribute_application_time
+Lean.instInhabitedAttributeApplicationTime.default = derived::lean_inst_inhabited_attribute_application_time_default
+Lean.instInhabitedAttributeExtensionState = derived::lean_inst_inhabited_attribute_extension_state
+Lean.instInhabitedAttributeExtensionState.default = derived::lean_inst_inhabited_attribute_extension_state_default
+Lean.instInhabitedAttributeImplCore = derived::lean_inst_inhabited_attribute_impl_core
+Lean.instInhabitedAttributeImplCore.default = derived::lean_inst_inhabited_attribute_impl_core_default
+Lean.instBEqAttributeKind.beq = derived::lean_inst_beq_attribute_kind_beq
+Lean.instBEqAttributeKind = derived::lean_inst_beq_attribute_kind
+Lean.instInhabitedAttributeKind = derived::lean_inst_inhabited_attribute_kind
+Lean.instInhabitedAttributeKind.default = derived::lean_inst_inhabited_attribute_kind_default
+Lean.instInhabitedClassState = derived::lean_inst_inhabited_class_state
+Lean.instInhabitedClassState.default = derived::lean_inst_inhabited_class_state_default
+Lean.instBEqConstantKind.beq = derived::lean_inst_beq_constant_kind_beq
+Lean.instBEqConstantKind = derived::lean_inst_beq_constant_kind
+Lean.instInhabitedConstantKind = derived::lean_inst_inhabited_constant_kind
+Lean.instInhabitedConstantKind.default = derived::lean_inst_inhabited_constant_kind_default
+Lean.instReprConstantKind.repr = derived::lean_inst_repr_constant_kind_repr
+Lean.instReprConstantKind = derived::lean_inst_repr_constant_kind
+Lean.Core.instInhabitedCache = derived::lean_core_inst_inhabited_cache
+Lean.Core.instInhabitedCache.default = derived::lean_core_inst_inhabited_cache_default
+Lean.instInhabitedDeclChangeLog = derived::lean_inst_inhabited_decl_change_log
+Lean.instInhabitedDeclChangeLog.default = derived::lean_inst_inhabited_decl_change_log_default
+Lean.instInhabitedDeclNameGenerator = derived::lean_inst_inhabited_decl_name_generator
+Lean.instInhabitedDeclNameGenerator.default = derived::lean_inst_inhabited_decl_name_generator_default
+Lean.instInhabitedDeprecatedModuleEntry = derived::lean_inst_inhabited_deprecated_module_entry
+Lean.instInhabitedDeprecatedModuleEntry.default = derived::lean_inst_inhabited_deprecated_module_entry_default
+Lean.instInhabitedEffectiveImport = derived::lean_inst_inhabited_effective_import
+Lean.instInhabitedEffectiveImport.default = derived::lean_inst_inhabited_effective_import_default
+Lean.EnvExtension.instInhabitedAsyncMode = derived::lean_env_extension_inst_inhabited_async_mode
+Lean.EnvExtension.instInhabitedAsyncMode.default = derived::lean_env_extension_inst_inhabited_async_mode_default
+Lean.Environment.instBEqVisibility.beq = derived::lean_environment_inst_beq_visibility_beq
+Lean.Environment.instBEqVisibility = derived::lean_environment_inst_beq_visibility
+Lean.Environment.instInhabitedVisibility = derived::lean_environment_inst_inhabited_visibility
+Lean.Environment.instInhabitedVisibility.default = derived::lean_environment_inst_inhabited_visibility_default
+Lean.ErrorExplanation.instFromJsonMetadata.fromJson = derived::lean_error_explanation_inst_from_json_metadata_from_json
+Lean.ErrorExplanation.instFromJsonMetadata = derived::lean_error_explanation_inst_from_json_metadata
+Lean.ErrorExplanation.instToJsonMetadata.toJson = derived::lean_error_explanation_inst_to_json_metadata_to_json
+Lean.ErrorExplanation.instToJsonMetadata = derived::lean_error_explanation_inst_to_json_metadata
+Lean.instBEqExtraModUse.beq = derived::lean_inst_beq_extra_mod_use_beq
+Lean.instBEqExtraModUse = derived::lean_inst_beq_extra_mod_use
+Lean.instHashableExtraModUse.hash = derived::lean_inst_hashable_extra_mod_use_hash
+Lean.instHashableExtraModUse = derived::lean_inst_hashable_extra_mod_use
+Lean.instReprExtraModUse.repr = derived::lean_inst_repr_extra_mod_use_repr
+Lean.instReprExtraModUse = derived::lean_inst_repr_extra_mod_use
+Lean.instBEqIRPhases.beq = derived::lean_inst_beq_irphases_beq
+Lean.instBEqIRPhases = derived::lean_inst_beq_irphases
+Lean.instInhabitedIRPhases = derived::lean_inst_inhabited_irphases
+Lean.instInhabitedIRPhases.default = derived::lean_inst_inhabited_irphases_default
+Lean.instReprIRPhases.repr = derived::lean_inst_repr_irphases_repr
+Lean.instReprIRPhases = derived::lean_inst_repr_irphases
+Lean.instBEqImport.beq = derived::lean_inst_beq_import_beq
+Lean.instBEqImport = derived::lean_inst_beq_import
+Lean.instFromJsonImport.fromJson = derived::lean_inst_from_json_import_from_json
+Lean.instFromJsonImport = derived::lean_inst_from_json_import
+Lean.instHashableImport.hash = derived::lean_inst_hashable_import_hash
+Lean.instHashableImport = derived::lean_inst_hashable_import
+Lean.instInhabitedImport = derived::lean_inst_inhabited_import
+Lean.instInhabitedImport.default = derived::lean_inst_inhabited_import_default
+Lean.instReprImport.repr = derived::lean_inst_repr_import_repr
+Lean.instReprImport = derived::lean_inst_repr_import
+Lean.instToJsonImport.toJson = derived::lean_inst_to_json_import_to_json
+Lean.instToJsonImport = derived::lean_inst_to_json_import
+Lean.instInhabitedImportArtifacts = derived::lean_inst_inhabited_import_artifacts
+Lean.instInhabitedImportArtifacts.default = derived::lean_inst_inhabited_import_artifacts_default
+Lean.instReprImportArtifacts.repr = derived::lean_inst_repr_import_artifacts_repr
+Lean.instReprImportArtifacts = derived::lean_inst_repr_import_artifacts
+Lean.instInhabitedImportState = derived::lean_inst_inhabited_import_state
+Lean.instInhabitedImportState.default = derived::lean_inst_inhabited_import_state_default
+Lean.instBEqIndirectModUse.beq = derived::lean_inst_beq_indirect_mod_use_beq
+Lean.instBEqIndirectModUse = derived::lean_inst_beq_indirect_mod_use
+Lean.instBEqInternalExceptionId.beq = derived::lean_inst_beq_internal_exception_id_beq
+Lean.instBEqInternalExceptionId = derived::lean_inst_beq_internal_exception_id
+Lean.instInhabitedInternalExceptionId = derived::lean_inst_inhabited_internal_exception_id
+Lean.instInhabitedInternalExceptionId.default = derived::lean_inst_inhabited_internal_exception_id_default
+Lean.Kernel.instInhabitedDiagnostics = derived::lean_kernel_inst_inhabited_diagnostics
+Lean.Kernel.instInhabitedDiagnostics.default = derived::lean_kernel_inst_inhabited_diagnostics_default
+Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry = derived::lean_keyed_decls_attribute_inst_inhabited_olean_entry
+Lean.KeyedDeclsAttribute.instInhabitedOLeanEntry.default = derived::lean_keyed_decls_attribute_inst_inhabited_olean_entry_default
+Lean.instFromJsonModuleArtifacts.fromJson = derived::lean_inst_from_json_module_artifacts_from_json
+Lean.instFromJsonModuleArtifacts = derived::lean_inst_from_json_module_artifacts
+Lean.instInhabitedModuleArtifacts = derived::lean_inst_inhabited_module_artifacts
+Lean.instInhabitedModuleArtifacts.default = derived::lean_inst_inhabited_module_artifacts_default
+Lean.instReprModuleArtifacts.repr = derived::lean_inst_repr_module_artifacts_repr
+Lean.instReprModuleArtifacts = derived::lean_inst_repr_module_artifacts
+Lean.instToJsonModuleArtifacts.toJson = derived::lean_inst_to_json_module_artifacts_to_json
+Lean.instToJsonModuleArtifacts = derived::lean_inst_to_json_module_artifacts
+Lean.instInhabitedModuleData = derived::lean_inst_inhabited_module_data
+Lean.instInhabitedModuleData.default = derived::lean_inst_inhabited_module_data_default
+Lean.instFromJsonModuleHeader.fromJson = derived::lean_inst_from_json_module_header_from_json
+Lean.instFromJsonModuleHeader = derived::lean_inst_from_json_module_header
+Lean.instInhabitedModuleHeader = derived::lean_inst_inhabited_module_header
+Lean.instInhabitedModuleHeader.default = derived::lean_inst_inhabited_module_header_default
+Lean.instReprModuleHeader.repr = derived::lean_inst_repr_module_header_repr
+Lean.instReprModuleHeader = derived::lean_inst_repr_module_header
+Lean.instToJsonModuleHeader.toJson = derived::lean_inst_to_json_module_header_to_json
+Lean.instToJsonModuleHeader = derived::lean_inst_to_json_module_header
+Lean.instFromJsonModuleSetup.fromJson = derived::lean_inst_from_json_module_setup_from_json
+Lean.instFromJsonModuleSetup = derived::lean_inst_from_json_module_setup
+Lean.instInhabitedModuleSetup = derived::lean_inst_inhabited_module_setup
+Lean.instInhabitedModuleSetup.default = derived::lean_inst_inhabited_module_setup_default
+Lean.instReprModuleSetup.repr = derived::lean_inst_repr_module_setup_repr
+Lean.instReprModuleSetup = derived::lean_inst_repr_module_setup
+Lean.instToJsonModuleSetup.toJson = derived::lean_inst_to_json_module_setup_to_json
+Lean.instToJsonModuleSetup = derived::lean_inst_to_json_module_setup
+Lean.instOrdOLeanLevel.ord = derived::lean_inst_ord_olean_level_ord
+Lean.instOrdOLeanLevel = derived::lean_inst_ord_olean_level
+Lean.instReprOLeanLevel.repr = derived::lean_inst_repr_olean_level_repr
+Lean.instReprOLeanLevel = derived::lean_inst_repr_olean_level
+Lean.instInhabitedOptionFlags = derived::lean_inst_inhabited_option_flags
+Lean.instInhabitedOptionFlags.default = derived::lean_inst_inhabited_option_flags_default
+Lean.instBEqOptionFlags.beq = derived::lean_inst_beq_option_flags_beq
+Lean.instBEqOptionFlags = derived::lean_inst_beq_option_flags
+Lean.instHashableOptionFlags.hash = derived::lean_inst_hashable_option_flags_hash
+Lean.instHashableOptionFlags = derived::lean_inst_hashable_option_flags
+Lean.instReprPlugin.repr = derived::lean_inst_repr_plugin_repr
+Lean.instReprPlugin = derived::lean_inst_repr_plugin
+Lean.instToJsonPlugin.toJson = derived::lean_inst_to_json_plugin_to_json
+Lean.instToJsonPlugin = derived::lean_inst_to_json_plugin
+Lean.instInhabitedRecordedDeps = derived::lean_inst_inhabited_recorded_deps
+Lean.instInhabitedRecordedDeps.default = derived::lean_inst_inhabited_recorded_deps_default
+Lean.instBEqReducibilityStatus.beq = derived::lean_inst_beq_reducibility_status_beq
+Lean.instBEqReducibilityStatus = derived::lean_inst_beq_reducibility_status
+Lean.instInhabitedReducibilityStatus = derived::lean_inst_inhabited_reducibility_status
+Lean.instInhabitedReducibilityStatus.default = derived::lean_inst_inhabited_reducibility_status_default
+Lean.instReprReducibilityStatus.repr = derived::lean_inst_repr_reducibility_status_repr
+Lean.instReprReducibilityStatus = derived::lean_inst_repr_reducibility_status
+Lean.instInhabitedStructureDescr = derived::lean_inst_inhabited_structure_descr
+Lean.instInhabitedStructureDescr.default = derived::lean_inst_inhabited_structure_descr_default
+Lean.instInhabitedStructureFieldInfo = derived::lean_inst_inhabited_structure_field_info
+Lean.instInhabitedStructureFieldInfo.default = derived::lean_inst_inhabited_structure_field_info_default
+Lean.instReprStructureFieldInfo.repr = derived::lean_inst_repr_structure_field_info_repr
+Lean.instReprStructureFieldInfo = derived::lean_inst_repr_structure_field_info
+Lean.instInhabitedStructureInfo = derived::lean_inst_inhabited_structure_info
+Lean.instInhabitedStructureInfo.default = derived::lean_inst_inhabited_structure_info_default
+Lean.instInhabitedStructureParentInfo = derived::lean_inst_inhabited_structure_parent_info
+Lean.instInhabitedStructureParentInfo.default = derived::lean_inst_inhabited_structure_parent_info_default
+Lean.instInhabitedStructureResolutionOrderConflict = derived::lean_inst_inhabited_structure_resolution_order_conflict
+Lean.instInhabitedStructureResolutionOrderConflict.default = derived::lean_inst_inhabited_structure_resolution_order_conflict_default
+Lean.instInhabitedStructureResolutionOrderResult = derived::lean_inst_inhabited_structure_resolution_order_result
+Lean.instInhabitedStructureResolutionOrderResult.default = derived::lean_inst_inhabited_structure_resolution_order_result_default
+Lean.instInhabitedStructureResolutionState = derived::lean_inst_inhabited_structure_resolution_state
+Lean.instInhabitedStructureResolutionState.default = derived::lean_inst_inhabited_structure_resolution_state_default
+_private.Lean.Environment.0.Lean.instInhabitedAsyncConsts = derived::_private_lean_environment_0_lean_inst_inhabited_async_consts
+Lean.instInhabitedAsyncConsts.default = derived::lean_inst_inhabited_async_consts_default
+_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey.beq = derived::_private_lean_environment_0_lean_environment_inst_beq_realize_const_key_beq
+_private.Lean.Environment.0.Lean.Environment.instBEqRealizeConstKey = derived::_private_lean_environment_0_lean_environment_inst_beq_realize_const_key
+_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey.hash = derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key_hash
+_private.Lean.Environment.0.Lean.Environment.instHashableRealizeConstKey = derived::_private_lean_environment_0_lean_environment_inst_hashable_realize_const_key
+_private.Lean.Structure.0.Lean.instInhabitedStructureState = derived::_private_lean_structure_0_lean_inst_inhabited_structure_state
+Lean.instInhabitedStructureState.default = derived::lean_inst_inhabited_structure_state_default
+_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2375967707._hygCtx._hyg.33 = derived::_private_lean_environment_0_lean_environment_inst_impl_lean_environment_2375967707_hyg_ctx_hyg_33
+_private.Lean.Environment.0.Lean.Environment.instImpl._@.Lean.Environment.2952203382._hygCtx._hyg.53 = derived::_private_lean_environment_0_lean_environment_inst_impl_lean_environment_2952203382_hyg_ctx_hyg_53
+_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstKey = derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_key
+_private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult = derived::_private_lean_environment_0_lean_environment_inst_type_name_realize_const_result
+_private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23 = derived::_private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23
+_private.Lean.Environment.0.Lean.instTypeNameAsyncConsts = derived::_private_lean_environment_0_lean_inst_type_name_async_consts
+Lean.instInhabitedAttributeImpl.default._lam_0 = derived::lean_inst_inhabited_attribute_impl_default_lam_0
+Lean.instInhabitedEnumAttributes = derived::lean_inst_inhabited_enum_attributes
+Lean.instInhabitedEnumAttributes.default = derived::lean_inst_inhabited_enum_attributes_default
+Lean.instInhabitedEnumAttributes.default._redArg._lam_0 = derived::lean_inst_inhabited_enum_attributes_default_red_arg_lam_0
+Lean.instInhabitedEnumAttributes.default._redArg._lam_1 = derived::lean_inst_inhabited_enum_attributes_default_red_arg_lam_1
+Lean.instInhabitedEnumAttributes.default._redArg._lam_2 = derived::lean_inst_inhabited_enum_attributes_default_red_arg_lam_2
+Lean.instInhabitedEnvExtension = derived::lean_inst_inhabited_env_extension
+Lean.instInhabitedEnvExtension.default = derived::lean_inst_inhabited_env_extension_default
+Lean.instInhabitedEnvExtension.default._redArg._lam_0 = derived::lean_inst_inhabited_env_extension_default_red_arg_lam_0
+Lean.KeyedDeclsAttribute.instInhabitedDef = derived::lean_keyed_decls_attribute_inst_inhabited_def
+Lean.KeyedDeclsAttribute.instInhabitedDef.default = derived::lean_keyed_decls_attribute_inst_inhabited_def_default
+Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1 = derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_1
+Lean.KeyedDeclsAttribute.instInhabitedExtensionState = derived::lean_keyed_decls_attribute_inst_inhabited_extension_state
+Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default = derived::lean_keyed_decls_attribute_inst_inhabited_extension_state_default
+Lean.instInhabitedOLeanEntries = derived::lean_inst_inhabited_olean_entries
+Lean.instInhabitedOLeanEntries.default = derived::lean_inst_inhabited_olean_entries_default
+Lean.instInhabitedPPFns.default._lam_3 = derived::lean_inst_inhabited_ppfns_default_lam_3
+Lean.instInhabitedPPFns.default._lam_1 = derived::lean_inst_inhabited_ppfns_default_lam_1
+Lean.instInhabitedPPFns.default._lam_4 = derived::lean_inst_inhabited_ppfns_default_lam_4
+Lean.instInhabitedPPFns.default._lam_2 = derived::lean_inst_inhabited_ppfns_default_lam_2
+Lean.instInhabitedPPFns.default._lam_0 = derived::lean_inst_inhabited_ppfns_default_lam_0
+Lean.instInhabitedParametricAttribute = derived::lean_inst_inhabited_parametric_attribute
+Lean.instInhabitedParametricAttribute.default = derived::lean_inst_inhabited_parametric_attribute_default
+Lean.instInhabitedParametricAttribute.default._redArg._lam_2 = derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_2
+Lean.instInhabitedParametricAttribute.default._redArg._lam_0 = derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_0
+Lean.instInhabitedParametricAttribute.default._redArg._lam_1 = derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_1
+Lean.instInhabitedParametricAttribute.default._redArg._lam_3 = derived::lean_inst_inhabited_parametric_attribute_default_red_arg_lam_3
+Lean.instInhabitedScopedEnvExtension = derived::lean_inst_inhabited_scoped_env_extension
+Lean.instInhabitedScopedEnvExtension.default = derived::lean_inst_inhabited_scoped_env_extension_default
+Lean.instInhabitedScopedEnvExtension.default._redArg._lam_1 = derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_1
+Lean.instInhabitedScopedEnvExtension.default._redArg._lam_2 = derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_2
+Lean.instInhabitedScopedEnvExtension.default._redArg._lam_4 = derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_4
+Lean.instInhabitedScopedEnvExtension.default._redArg._lam_0 = derived::lean_inst_inhabited_scoped_env_extension_default_red_arg_lam_0
+Lean.ScopedEnvExtension.instInhabitedStateStack = derived::lean_scoped_env_extension_inst_inhabited_state_stack
+Lean.ScopedEnvExtension.instInhabitedStateStack.default = derived::lean_scoped_env_extension_inst_inhabited_state_stack_default
+Lean.instInhabitedTagAttribute.default._lam_0 = derived::lean_inst_inhabited_tag_attribute_default_lam_0
+Lean.instInhabitedTagAttribute.default._lam_3 = derived::lean_inst_inhabited_tag_attribute_default_lam_3
+Lean.instInhabitedTagAttribute.default._lam_2 = derived::lean_inst_inhabited_tag_attribute_default_lam_2
+Lean.instInhabitedTagAttribute.default._lam_1 = derived::lean_inst_inhabited_tag_attribute_default_lam_1
+Lean.instInhabitedVisibilityMap.default = derived::lean_inst_inhabited_visibility_map_default
+Lean.ScopedEnvExtension.instInhabitedScopedEntries = derived::lean_scoped_env_extension_inst_inhabited_scoped_entries
+Lean.ScopedEnvExtension.instInhabitedScopedEntries.default = derived::lean_scoped_env_extension_inst_inhabited_scoped_entries_default
+Lean.instInhabitedMapDeclarationExtension = derived::lean_inst_inhabited_map_declaration_extension
+Lean.instInhabitedMapDeclarationExtension.default = derived::lean_inst_inhabited_map_declaration_extension_default
+Lean.AttributeKind.local.elim = derived::lean_attribute_kind_local_elim
+Lean.AttributeKind.global.elim = derived::lean_attribute_kind_global_elim
+Lean.AttributeKind.scoped.elim = derived::lean_attribute_kind_scoped_elim
+Lean.AttributeKind.ctorElim = derived::lean_attribute_kind_ctor_elim
+Lean.AttributeApplicationTime.beforeElaboration.elim = derived::lean_attribute_application_time_before_elaboration_elim
+Lean.AttributeApplicationTime.afterTypeChecking.elim = derived::lean_attribute_application_time_after_type_checking_elim
+Lean.AttributeApplicationTime.afterCompilation.elim = derived::lean_attribute_application_time_after_compilation_elim
+Lean.AttributeApplicationTime.ctorElim = derived::lean_attribute_application_time_ctor_elim
+Lean.Environment.Visibility.private.elim = derived::lean_environment_visibility_private_elim
+Lean.ConstantKind.recursor.elim = derived::lean_constant_kind_recursor_elim
+Lean.EnvExtension.WriteLog.decl.elim = derived::lean_env_extension_write_log_decl_elim
+Lean.AsyncBranch.mainEnv.elim = derived::lean_async_branch_main_env_elim
+Lean.Kernel.Exception.interrupted.elim = derived::lean_kernel_exception_interrupted_elim
+Lean.ConstantKind.induct.elim = derived::lean_constant_kind_induct_elim
+Lean.Kernel.Exception.invalidProj.elim = derived::lean_kernel_exception_invalid_proj_elim
+Lean.ConstantKind.ctorElim = derived::lean_constant_kind_ctor_elim
+Lean.OLeanLevel.exported.elim = derived::lean_olean_level_exported_elim
+Lean.ConstantKind.opaque.elim = derived::lean_constant_kind_opaque_elim
+Lean.AsyncBranch.asyncEnv.elim = derived::lean_async_branch_async_env_elim
+Lean.Kernel.Exception.exprTypeMismatch.elim = derived::lean_kernel_exception_expr_type_mismatch_elim
+Lean.Kernel.Exception.unknownConstant.elim = derived::lean_kernel_exception_unknown_constant_elim
+Lean.Kernel.Exception.appTypeMismatch.elim = derived::lean_kernel_exception_app_type_mismatch_elim
+Lean.AsyncBranch.ctorElim = derived::lean_async_branch_ctor_elim
+Lean.ConstantKind.quot.elim = derived::lean_constant_kind_quot_elim
+Lean.Kernel.Exception.thmTypeIsNotProp.elim = derived::lean_kernel_exception_thm_type_is_not_prop_elim
+Lean.Kernel.Exception.typeExpected.elim = derived::lean_kernel_exception_type_expected_elim
+Lean.EnvExtension.AsyncMode.sync.elim = derived::lean_env_extension_async_mode_sync_elim
+Lean.Environment.Visibility.public.elim = derived::lean_environment_visibility_public_elim
+Lean.EnvExtension.AsyncMode.ctorElim = derived::lean_env_extension_async_mode_ctor_elim
+Lean.EnvExtension.AsyncMode.async.elim = derived::lean_env_extension_async_mode_async_elim
+Lean.OLeanLevel.ctorElim = derived::lean_olean_level_ctor_elim
+Lean.Kernel.Exception.alreadyDeclared.elim = derived::lean_kernel_exception_already_declared_elim
+Lean.Kernel.Exception.declHasMVars.elim = derived::lean_kernel_exception_decl_has_mvars_elim
+Lean.ConstantKind.thm.elim = derived::lean_constant_kind_thm_elim
+Lean.Kernel.Exception.letTypeMismatch.elim = derived::lean_kernel_exception_let_type_mismatch_elim
+Lean.Environment.Visibility.ctorElim = derived::lean_environment_visibility_ctor_elim
+Lean.ConstantKind.axiom.elim = derived::lean_constant_kind_axiom_elim
+Lean.Kernel.Exception.declTypeMismatch.elim = derived::lean_kernel_exception_decl_type_mismatch_elim
+Lean.OLeanLevel.private.elim = derived::lean_olean_level_private_elim
+Lean.Kernel.Exception.deterministicTimeout.elim = derived::lean_kernel_exception_deterministic_timeout_elim
+Lean.EnvExtension.WriteLog.unlogged.elim = derived::lean_env_extension_write_log_unlogged_elim
+Lean.EnvExtension.WriteLog.missing.elim = derived::lean_env_extension_write_log_missing_elim
+Lean.Kernel.Exception.excessiveMemory.elim = derived::lean_kernel_exception_excessive_memory_elim
+Lean.EnvExtension.AsyncMode.local.elim = derived::lean_env_extension_async_mode_local_elim
+Lean.OLeanLevel.server.elim = derived::lean_olean_level_server_elim
+Lean.Kernel.Exception.deepRecursion.elim = derived::lean_kernel_exception_deep_recursion_elim
+Lean.EnvExtension.WriteLog.ctorElim = derived::lean_env_extension_write_log_ctor_elim
+Lean.Kernel.Exception.other.elim = derived::lean_kernel_exception_other_elim
+Lean.Kernel.Exception.funExpected.elim = derived::lean_kernel_exception_fun_expected_elim
+Lean.Kernel.Exception.declHasFVars.elim = derived::lean_kernel_exception_decl_has_fvars_elim
+Lean.ConstantKind.defn.elim = derived::lean_constant_kind_defn_elim
+Lean.EnvExtension.AsyncMode.mainOnly.elim = derived::lean_env_extension_async_mode_main_only_elim
+Lean.ConstantKind.ctor.elim = derived::lean_constant_kind_ctor_elim_1
+Lean.Kernel.Exception.ctorElim = derived::lean_kernel_exception_ctor_elim
+Lean.Exception.internal.elim = derived::lean_exception_internal_elim
+Lean.Exception.error.elim = derived::lean_exception_error_elim
+Lean.Exception.ctorElim = derived::lean_exception_ctor_elim
+Lean.ReducibilityStatus.implicitReducible.elim = derived::lean_reducibility_status_implicit_reducible_elim
+Lean.ReducibilityStatus.instanceReducible.elim = derived::lean_reducibility_status_instance_reducible_elim
+Lean.ReducibilityStatus.reducible.elim = derived::lean_reducibility_status_reducible_elim
+Lean.ReducibilityStatus.ctorElim = derived::lean_reducibility_status_ctor_elim
+Lean.ReducibilityStatus.irreducible.elim = derived::lean_reducibility_status_irreducible_elim
+Lean.ReducibilityStatus.semireducible.elim = derived::lean_reducibility_status_semireducible_elim
+Lean.ScopedEnvExtension.Entry.global.elim = derived::lean_scoped_env_extension_entry_global_elim
+Lean.ScopedEnvExtension.Entry.ctorElim = derived::lean_scoped_env_extension_entry_ctor_elim
+Lean.ScopedEnvExtension.Entry.scoped.elim = derived::lean_scoped_env_extension_entry_scoped_elim
+Lean.IRPhases.ctorElim = derived::lean_irphases_ctor_elim
+Lean.IRPhases.runtime.elim = derived::lean_irphases_runtime_elim
+Lean.IRPhases.comptime.elim = derived::lean_irphases_comptime_elim
+Lean.IRPhases.all.elim = derived::lean_irphases_all_elim
+# ---- end of derived instances ----
+
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.runAndCollectMessages
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.instInhabitedTracePostprocessor
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.instInhabitedTraceTree
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.TraceTree.cls?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.TraceTree.headText
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.TraceTree.result?
+# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+# pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
+# pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default
+Lean.instInhabitedTagAttribute = gen_constants::c_l_lean_instinhabitedtagattribute
+Lean.instInhabitedTagAttribute.default = gen_constants::c_l_lean_instinhabitedtagattribute_default
+Lean.TagDeclarationExtension.instInhabited._aux_1 = gen_constants::c_l_lean_tagdeclarationextension_instinhabited_aux_1
+Lean.instBEqModuleIdx = gen_constants::c_l_lean_instbeqmoduleidx
+Lean.instHashableModuleIdx = gen_constants::c_l_lean_insthashablemoduleidx
+Lean.instToStringModuleIdx = gen_constants::c_l_lean_insttostringmoduleidx
+Lean.getMaxHeight._boxed_const_1 = gen_constants::c_l_lean_getmaxheight_boxed_const_1
+Lean.Unhygienic.instMonadQuotation = gen_constants::c_l_lean_unhygienic_instmonadquotation
+Lean.Parser.Command.registerLabelAttr = gen_constants::c_l_lean_parser_command_registerlabelattr
+Lean.mkLabelAttr._auto_1 = gen_constants::c_l_lean_mklabelattr_auto_1
+Lean.mkLabelExt._auto_1 = gen_constants::c_l_lean_mklabelext_auto_1
+Lean.registerLabelAttr._auto_1 = gen_constants::c_l_lean_registerlabelattr_auto_1
+_private.Lean.LoadDynlib.0.Lean.DynlibImpl = gen_constants::c_l_private_lean_loaddynlib_0_lean_dynlibimpl
+Lean.errorDescriptionWidget = gen_constants::c_l_lean_errordescriptionwidget
+Lean.Plugin.instCoeFilePath = gen_constants::c_l_lean_plugin_instcoefilepath
+Lean.Plugin.instFromJson = gen_constants::c_l_lean_plugin_instfromjson
+Lean.instCoeNameImport = gen_constants::c_l_lean_instcoenameimport
+Lean.instFromJsonImportArtifacts = gen_constants::c_l_lean_instfromjsonimportartifacts
+Lean.instToJsonImportArtifacts = gen_constants::c_l_lean_insttojsonimportartifacts
+Lean.instToStringImport = gen_constants::c_l_lean_insttostringimport
+_private.Lean.Util.CollectAxioms.0.Lean.instInhabitedExportedAxiomsState = gen_constants::c_l_private_lean_util_collectaxioms_0_lean_instinhabitedexportedaxiomsstate
+# pending (generated constants, off until their landing gate): Lean.instInhabitedPPFns = gen_constants::c_l_lean_instinhabitedppfns
+# pending (generated constants, off until their landing gate): Lean.instInhabitedPPFns.default = gen_constants::c_l_lean_instinhabitedppfns_default
+# ---- end of generated constants ----

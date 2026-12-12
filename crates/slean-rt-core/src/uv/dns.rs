@@ -1,0 +1,216 @@
+//! `Std.Internal.IO.Async.DNS`: name resolution on worker threads, completed on the loop thread.
+//! Ported from `src/runtime/uv/dns.cpp` (Lean 4, Apache 2.0) and libuv's `getaddrinfo.c`,
+//! `getnameinfo.c`, `idna.c` (ASCII path) and its work queue (libuv 1.48.0, MIT license, see
+//! `LICENSE-libuv`).
+
+use super::event_loop::{Guard, loop_ptr};
+use super::net_addr::{bytes_to_ip_addr, socket_address_to_sockaddr};
+use super::{
+    UV_EINVAL, io_result_mk_uv_error, mk_except_ok, mk_mt_promise, promise_resolve,
+    resolve_with_code,
+};
+use crate::abi;
+use crate::lean::*;
+use core::ffi::{c_char, c_int};
+use std::sync::Mutex;
+
+/// Work done on a worker thread whose completion runs on the loop thread.
+type Done = Box<dyn FnOnce() + Send>;
+
+static COMPLETED: Mutex<Vec<Done>> = Mutex::new(Vec::new());
+
+/// Runs `work` on a worker thread, then `done` with its result on the loop thread. The request
+/// keeps the loop alive meanwhile (`uv__work_submit`).
+pub(crate) fn work_submit<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+    done: impl FnOnce(T) + Send + 'static,
+) {
+    unsafe { (*loop_ptr()).req_register() };
+    let fd = unsafe { (*loop_ptr()).async_fd() };
+    std::thread::Builder::new()
+        .name("lean-uv-work".into())
+        .spawn(move || {
+            let r = work();
+            COMPLETED.lock().unwrap().push(Box::new(move || done(r)));
+            unsafe { super::ev::Loop::async_send_fd(fd) };
+        })
+        .expect("failed to start a worker thread");
+}
+
+/// Completions of finished work (on the loop thread, from the async wakeup).
+pub(crate) fn run_completed() {
+    let batch: Vec<Done> = core::mem::take(&mut *COMPLETED.lock().unwrap());
+    for f in batch {
+        unsafe { (*loop_ptr()).req_unregister() };
+        f();
+    }
+}
+
+/// `uv__getaddrinfo_translate_error`: glibc's `EAI_*` (`netdb.h`) to libuv's `UV_EAI_*` codes.
+fn translate_eai(err: c_int) -> c_int {
+    match err {
+        0 => 0,
+        -9 => -3000,              // EAI_ADDRFAMILY
+        -3 => -3001,              // EAI_AGAIN
+        -1 => -3002,              // EAI_BADFLAGS
+        -101 => -3003,            // EAI_CANCELED
+        -4 => -3004,              // EAI_FAIL
+        -6 => -3005,              // EAI_FAMILY
+        -10 => -3006,             // EAI_MEMORY
+        -5 => -3007,              // EAI_NODATA
+        -2 => -3008,              // EAI_NONAME
+        -12 => -3009,             // EAI_OVERFLOW
+        -8 => -3010,              // EAI_SERVICE
+        -7 => -3011,              // EAI_SOCKTYPE
+        -11 => super::uv_errno(), // EAI_SYSTEM
+        // libuv aborts on unknown codes
+        _ => std::process::abort(),
+    }
+}
+
+fn is_safe_ascii(s: &[u8]) -> bool {
+    s.iter()
+        .all(|&c| c.is_ascii_alphanumeric() || b"-_.:/+~@=,%".contains(&c))
+}
+
+/// Pointers sent to a worker thread (the request owns them).
+struct SendPtr<T>(T);
+unsafe impl<T> Send for SendPtr<T> {}
+
+/// `Std.Internal.IO.Async.DNS.getAddrInfo (host service : @& String) (family : UInt8) : IO (IO.Promise (Except IO.Error (Array IPAddr)))`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_dns_get_info(
+    name: b_lean_obj_arg,
+    service: b_lean_obj_arg,
+    family: u8,
+) -> lean_obj_res {
+    unsafe {
+        let host = core::ffi::CStr::from_ptr(lean_string_cstr(name) as *const c_char)
+            .to_bytes()
+            .to_vec();
+        let serv = core::ffi::CStr::from_ptr(lean_string_cstr(service) as *const c_char)
+            .to_bytes()
+            .to_vec();
+        if !is_safe_ascii(&lean_string_bytes(name)[..lean_string_size(name) - 1]) {
+            return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
+                libc::EINVAL as u32,
+                crate::string::mk_string("name is not ASCII"),
+            ));
+        }
+        if !is_safe_ascii(&lean_string_bytes(service)[..lean_string_size(service) - 1]) {
+            return lean_io_result_mk_error(crate::io::lean_mk_io_error_invalid_argument(
+                libc::EINVAL as u32,
+                crate::string::mk_string("service is not ASCII"),
+            ));
+        }
+        // IDNA of an ASCII name (`uv__idna_toascii`): empty or 256 bytes and more is invalid
+        if host.is_empty() || host.len() >= 256 {
+            return io_result_mk_uv_error(UV_EINVAL);
+        }
+        let ai_family = match family {
+            1 => libc::AF_INET,
+            2 => libc::AF_INET6,
+            _ => libc::AF_UNSPEC,
+        };
+        let promise = mk_mt_promise();
+        lean_inc(promise);
+        let p = SendPtr(promise);
+        let _g = Guard::new();
+        work_submit(
+            move || {
+                let host = std::ffi::CString::new(host).unwrap();
+                let serv = std::ffi::CString::new(serv).unwrap();
+                let mut hints: libc::addrinfo = core::mem::zeroed();
+                hints.ai_family = ai_family;
+                let mut res: *mut libc::addrinfo = core::ptr::null_mut();
+                let err = libc::getaddrinfo(host.as_ptr(), serv.as_ptr(), &hints, &mut res);
+                (translate_eai(err), SendPtr(res))
+            },
+            move |(status, res)| {
+                let p = p;
+                let promise = p.0;
+                if status != 0 {
+                    resolve_with_code(status, promise);
+                    lean_dec(promise);
+                    return;
+                }
+                let mut arr = lean_alloc_array(0, 1);
+                let mut ai = res.0;
+                while !ai.is_null() {
+                    let sa = (*ai).ai_addr;
+                    match (*sa).sa_family as c_int {
+                        libc::AF_INET => {
+                            let a = &*(sa as *const libc::sockaddr_in);
+                            arr = lean_array_push(
+                                arr,
+                                bytes_to_ip_addr(libc::AF_INET, &a.sin_addr.s_addr.to_ne_bytes()),
+                            );
+                        }
+                        libc::AF_INET6 => {
+                            let a = &*(sa as *const libc::sockaddr_in6);
+                            arr = lean_array_push(
+                                arr,
+                                bytes_to_ip_addr(libc::AF_INET6, &a.sin6_addr.s6_addr),
+                            );
+                        }
+                        _ => {}
+                    }
+                    ai = (*ai).ai_next;
+                }
+                promise_resolve(mk_except_ok(arr), promise);
+                if !res.0.is_null() {
+                    libc::freeaddrinfo(res.0);
+                }
+                lean_dec(promise);
+            },
+        );
+        lean_io_result_mk_ok(promise)
+    }
+}
+
+/// `Std.Internal.IO.Async.DNS.getNameInfo (host : @& SocketAddress) : IO (IO.Promise (Except IO.Error (String × String)))`
+#[abi]
+pub unsafe extern "C-unwind" fn lean_uv_dns_get_name(addr: b_lean_obj_arg) -> lean_obj_res {
+    unsafe {
+        let (ss, len) = socket_address_to_sockaddr(addr);
+        let promise = mk_mt_promise();
+        lean_inc(promise);
+        let p = SendPtr(promise);
+        let ss = SendPtr(ss);
+        let _g = Guard::new();
+        work_submit(
+            move || {
+                let ss = ss;
+                let mut host = [0 as c_char; 1025];
+                let mut serv = [0 as c_char; 32];
+                let err = libc::getnameinfo(
+                    &ss.0 as *const _ as *const libc::sockaddr,
+                    len,
+                    host.as_mut_ptr(),
+                    host.len() as u32,
+                    serv.as_mut_ptr(),
+                    serv.len() as u32,
+                    0,
+                );
+                let h = core::ffi::CStr::from_ptr(host.as_ptr()).to_bytes().to_vec();
+                let s = core::ffi::CStr::from_ptr(serv.as_ptr()).to_bytes().to_vec();
+                (translate_eai(err), h, s)
+            },
+            move |(status, h, s)| {
+                let p = p;
+                let promise = p.0;
+                if status != 0 {
+                    resolve_with_code(status, promise);
+                    lean_dec(promise);
+                    return;
+                }
+                let r = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(r, 0, crate::string::mk_string_from_bytes(&h));
+                lean_ctor_set(r, 1, crate::string::mk_string_from_bytes(&s));
+                promise_resolve(mk_except_ok(r), promise);
+                lean_dec(promise);
+            },
+        );
+        lean_io_result_mk_ok(promise)
+    }
+}

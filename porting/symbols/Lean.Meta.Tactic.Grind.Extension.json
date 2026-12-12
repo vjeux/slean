@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.Tactic.Grind.Extension", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Extension","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Extension"},
+{"boxed":"l_Lean_Meta_Grind_CasesTypes_insert___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.CasesTypes.insert","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_CasesTypes_insert"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Grind.SymbolPriorities.insert","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_SymbolPriorities_insert"},
+{"boxed":"l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint_beq"},
+{"boxed":"l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.instBEqEMatchTheoremKind.beq","form":"call","modules":4,"references":4,"symbol":"l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq"},
+{"boxed":"l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.instHashableEMatchTheoremKind.hash","form":"call","modules":2,"references":6,"symbol":"l_Lean_Meta_Grind_instHashableEMatchTheoremKind_hash"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Grind.instInhabitedEMatchTheorem.default","form":"global","modules":3,"references":3,"symbol":"l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default"},
+{"boxed":null,"by_library":{"Lean":17},"decl":"Lean.Meta.Grind.instInhabitedExtensionState.default","form":"global","modules":6,"references":17,"symbol":"l_Lean_Meta_Grind_instInhabitedExtensionState_default"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.instInhabitedSymbolPriorities.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default"},
+{"boxed":"l_Lean_Meta_Grind_mkExtension___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.mkExtension","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_mkExtension"},
+{"boxed":"l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___redArg___boxed","by_library":{"Lean":9},"decl":"Lean.Meta.Grind.throwNotMarkedWithGrindAttribute._redArg","form":"call","modules":4,"references":9,"symbol":"l_Lean_Meta_Grind_throwNotMarkedWithGrindAttribute___redArg"}
+]}

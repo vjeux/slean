@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.ACLt", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.ACLt","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_ACLt"},
+{"boxed":"l_Lean_Meta_acLt___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.acLt","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_acLt"}
+]}

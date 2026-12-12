@@ -1,0 +1,1236 @@
+# Ported Lean declarations of the compiler backend (compiler-ir track) and their Rust functions
+# (paths from this crate's root). `cargo xtask abi-gen --exports --lean-build <dir>` generates
+# src/gen/exports.rs from this list. A batch stays `# pending` (off) until its landing gate
+# (spec 004 FR3).
+# Lean.Compiler (the aggregate module of imports; spec 016 FR31):
+Lean.Compiler = module
+# Lean.Compiler.NameMangling:
+String.Internal.mangle = compiler::name_mangling::string_internal_mangle
+Lean.Name.mangle = compiler::name_mangling::name_mangle
+Lean.mkMangledBoxedName = compiler::name_mangling::mk_mangled_boxed_name
+Lean.mkModuleInitializationStem = compiler::name_mangling::mk_module_initialization_stem
+Lean.mkModuleInitializationPrefix = compiler::name_mangling::mk_module_initialization_prefix
+Lean.mkModuleInitializationFunctionName = compiler::name_mangling::mk_module_initialization_function_name
+Lean.mkPackageSymbolPrefix = compiler::name_mangling::mk_package_symbol_prefix
+Lean.Name.demangle = compiler::name_mangling::name_demangle
+Lean.Name.demangle? = compiler::name_mangling::name_demangle_q
+# Lean.Compiler.ExportAttr:
+Lean.getExportNameFor? = compiler::export_attr::get_export_name_for_q
+Lean.isExport = compiler::export_attr::is_export
+_private.Lean.Compiler.ExportAttr.0.Lean.initFn._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn
+_private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+_private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+_private.Lean.Compiler.ExportAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExportAttr.1307678936._hygCtx._hyg.2 = compiler::export_attr::init_fn_lam_2
+# Lean.Compiler.ExternAttr:
+_private.Lean.Compiler.ExternAttr.0.Lean.syntaxToExternAttrData = compiler::extern_attr::syntax_to_extern_attr_data
+Lean.getExternAttrData? = compiler::extern_attr::get_extern_attr_data_q
+Lean.expandExternPatternAux = compiler::extern_attr::expand_extern_pattern_aux_entry
+Lean.expandExternPattern = compiler::extern_attr::expand_extern_pattern
+Lean.mkSimpleFnCall = compiler::extern_attr::mk_simple_fn_call
+Lean.ExternEntry.backend = compiler::extern_attr::extern_entry_backend
+Lean.getExternEntryForAux = compiler::extern_attr::get_extern_entry_for_aux
+Lean.getExternEntryFor = compiler::extern_attr::get_extern_entry_for
+Lean.isExtern = compiler::extern_attr::is_extern
+Lean.isExternC = compiler::extern_attr::is_extern_c
+Lean.getExternNameFor = compiler::extern_attr::get_extern_name_for
+_private.Lean.Compiler.ExternAttr.0.Lean.initFn._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2 = compiler::extern_attr::init_fn
+_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2 = compiler::extern_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2 = compiler::extern_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+_private.Lean.Compiler.ExternAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.ExternAttr.2498400062._hygCtx._hyg.2 = compiler::extern_attr::init_fn_lam_2
+# Lean.Compiler.ImplementedByAttr:
+Lean.Compiler.getImplementedBy? = compiler::implemented_by_attr::get_implemented_by_q
+_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn
+_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_1._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_2._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_2 (via Lean.Core.CoreM)
+_private.Lean.Compiler.ImplementedByAttr.0.Lean.Compiler.initFn._lam_3._@.Lean.Compiler.ImplementedByAttr.2873759278._hygCtx._hyg.2 = compiler::implemented_by_attr::init_fn_lam_3
+Lean.Compiler.setImplementedBy = compiler::implemented_by_attr::set_implemented_by
+# Lean.Compiler.InitAttr:
+_private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg = compiler::init_attr::get_io_type_arg_entry
+_private.Lean.Compiler.InitAttr.0.Lean.isUnitType = compiler::init_attr::is_unit_type
+_private.Lean.Compiler.InitAttr.0.Lean.isIOUnit = compiler::init_attr::is_io_unit
+_private.Lean.Compiler.InitAttr.0.Lean.runModInit = compiler::init_attr::run_mod_init
+Lean.getInitFnNameForCore? = compiler::init_attr::get_init_fn_name_for_core_q
+Lean.getBuiltinInitFnNameFor? = compiler::init_attr::get_builtin_init_fn_name_for_q
+Lean.getRegularInitFnNameFor? = compiler::init_attr::get_regular_init_fn_name_for_q
+Lean.getInitFnNameFor? = compiler::init_attr::get_init_fn_name_for_q
+Lean.isIOUnitInitFnCore = compiler::init_attr::is_io_unit_init_fn_core
+Lean.isIOUnitRegularInitFn = compiler::init_attr::is_io_unit_regular_init_fn
+Lean.isIOUnitBuiltinInitFn = compiler::init_attr::is_io_unit_builtin_init_fn
+Lean.isIOUnitInitFn = compiler::init_attr::is_io_unit_init_fn
+Lean.hasInitAttr = compiler::init_attr::has_init_attr
+Lean.setBuiltinInitAttr = compiler::init_attr::set_builtin_init_attr
+Lean.declareBuiltin = compiler::init_attr::declare_builtin
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrForMod = compiler::init_attr::run_init_attr_for_mod
+Lean.runInitAttrsForModules = compiler::init_attr::run_init_attrs_for_modules
+_private.Lean.Compiler.InitAttr.0.Lean.runInitAttrs = compiler::init_attr::run_init_attrs
+Lean.getRegularInitAttrModIdxs = compiler::init_attr::get_regular_init_attr_mod_idxs
+Lean.registerInitAttrUnsafe = compiler::init_attr::register_init_attr_unsafe
+Lean.registerInitAttrUnsafe._lam_0 = compiler::init_attr::register_init_attr_unsafe_lam_0 (via Lean.Core.CoreM)
+Lean.registerInitAttrUnsafe._lam_1 = compiler::init_attr::register_init_attr_unsafe_lam_1 (via Lean.Core.CoreM)
+Lean.registerInitAttrUnsafe._lam_2 = compiler::init_attr::register_init_attr_unsafe_lam_2 (via Lean.Core.CoreM)
+Lean.registerInitAttrUnsafe._lam_3 = compiler::init_attr::register_init_attr_unsafe_lam_3
+_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.3590725331._hygCtx._hyg.2 = compiler::init_attr::init_fn_interpreted_mod_inits
+_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.3980671908._hygCtx._hyg.2 = compiler::init_attr::init_fn_regular_init_attr
+_private.Lean.Compiler.InitAttr.0.Lean.initFn._@.Lean.Compiler.InitAttr.1632222590._hygCtx._hyg.2 = compiler::init_attr::init_fn_builtin_init_attr
+Lean.registerInitAttr._auto_1 = compiler::init_attr::register_init_attr_auto_1
+# Lean.Compiler.InlineAttrs:
+Lean.Compiler.setInlineAttribute = compiler::inline_attrs::set_inline_attribute
+Lean.Compiler.getInlineAttribute? = compiler::inline_attrs::get_inline_attribute_q
+_private.Lean.Compiler.InlineAttrs.0.Lean.Compiler.hasInlineAttrCore = compiler::inline_attrs::has_inline_attr_core
+Lean.Compiler.hasInlineAttribute = compiler::inline_attrs::has_inline_attribute
+Lean.Compiler.hasInlineIfReduceAttribute = compiler::inline_attrs::has_inline_if_reduce_attribute
+Lean.Compiler.hasNoInlineAttribute = compiler::inline_attrs::has_no_inline_attribute
+Lean.Compiler.hasMacroInlineAttribute = compiler::inline_attrs::has_macro_inline_attribute
+Lean.Compiler.hasAlwaysInlineAttribute = compiler::inline_attrs::has_always_inline_attribute
+# Lean.Compiler.CSimpAttr:
+Lean.Compiler.CSimp.State.switch = compiler::c_simp_attr::state_switch
+Lean.Compiler.hasCSimpAttribute = compiler::c_simp_attr::has_c_simp_attribute
+Lean.Compiler.CSimp.add = compiler::c_simp_attr::add
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.isConstantReplacement? = compiler::c_simp_attr::is_constant_replacement
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn = compiler::c_simp_attr::init_fn
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0 = compiler::c_simp_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1 = compiler::c_simp_attr::init_fn_lam_1 (via Lean.Core.CoreM)
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2 = compiler::c_simp_attr::ext_init_fn
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_0._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2 = compiler::c_simp_attr::ext_init_fn_lam_0
+_private.Lean.Compiler.CSimpAttr.0.Lean.Compiler.CSimp.initFn._lam_1._@.Lean.Compiler.CSimpAttr.309491121._hygCtx._hyg.2 = compiler::c_simp_attr::ext_init_fn_lam_1
+# Lean.Compiler.Main:
+_private.Lean.Compiler.Main.0.Lean.Compiler.initFn._@.Lean.Compiler.Main.509999922._hygCtx._hyg.2 = compiler::main_startup::init_fn
+# Lean.Compiler.ModPkgExt:
+Lean.Environment.getModulePackageByIdx? = compiler::mod_pkg_ext::environment_get_module_package_by_idx_q
+Lean.Environment.getModulePackage? = compiler::mod_pkg_ext::environment_get_module_package_q
+Lean.getSymbolStem = compiler::mod_pkg_ext::get_symbol_stem
+Lean.registerModuleEnvExtension = compiler::mod_pkg_ext::register_module_env_extension
+Lean.registerModuleEnvExtension._redArg = compiler::mod_pkg_ext::register_module_env_extension_red_arg_entry
+Lean.registerModuleEnvExtension._redArg._lam_0 = compiler::mod_pkg_ext::register_module_env_extension_lam_0
+Lean.registerModuleEnvExtension._redArg._lam_1 = compiler::mod_pkg_ext::register_module_env_extension_lam_1
+Lean.registerModuleEnvExtension._redArg._lam_2 = compiler::mod_pkg_ext::register_module_env_extension_lam_2
+Lean.registerModuleEnvExtension._redArg._lam_3 = compiler::mod_pkg_ext::register_module_env_extension_lam_3
+Lean.registerModuleEnvExtension._redArg._lam_4 = compiler::mod_pkg_ext::register_module_env_extension_lam_4
+_private.Lean.Compiler.ModPkgExt.0.Lean.initFn._@.Lean.Compiler.ModPkgExt.2096304058._hygCtx._hyg.2 = compiler::mod_pkg_ext::init_fn
+_private.Lean.Compiler.ModPkgExt.0.Lean.initFn._lam_0._@.Lean.Compiler.ModPkgExt.2096304058._hygCtx._hyg.2 = compiler::mod_pkg_ext::init_fn_lam_0
+Lean.registerModuleEnvExtension._auto_1 = compiler::mod_pkg_ext::register_module_env_extension_auto_1
+# Lean.Compiler.ClosedTermCache:
+Lean.cacheClosedTermName = compiler::closed_term_cache::cache_closed_term_name
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_0._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_0
+_private.Lean.Compiler.ClosedTermCache.0.Lean.initFn._lam_1._@.Lean.Compiler.ClosedTermCache.3797750415._hygCtx._hyg.2 = compiler::closed_term_cache::init_fn_lam_1
+Lean.cacheClosedTermName._lam_0 = compiler::closed_term_cache::cache_closed_term_name_lam_0
+Lean.getClosedTermName? = compiler::closed_term_cache::get_closed_term_name_q
+Lean.isClosedTermName = compiler::closed_term_cache::is_closed_term_name
+# Lean.Compiler.Specialize:
+Lean.Compiler.getSpecializationArgs? = compiler::specialize::get_specialization_args_q
+Lean.Compiler.hasSpecializeAttribute = compiler::specialize::has_specialize_attribute
+Lean.Compiler.hasNospecializeAttribute = compiler::specialize::has_nospecialize_attribute
+Lean.Compiler.hasWeakSpecializeAttribute = compiler::specialize::has_weak_specialize_attribute
+# Lean.Compiler.MetaAttr:
+_private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.246726276._hygCtx._hyg.2 = compiler::meta_attr::init_fn_meta_ext
+_private.Lean.Compiler.MetaAttr.0.Lean.initFn._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_decl_meta_ext
+_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_0
+_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_1._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_1
+_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_2._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_2
+_private.Lean.Compiler.MetaAttr.0.Lean.initFn._lam_3._@.Lean.Compiler.MetaAttr.358778973._hygCtx._hyg.2 = compiler::meta_attr::init_fn_lam_3
+Lean.markMeta = compiler::meta_attr::mark_meta
+Lean.isMarkedMeta = compiler::meta_attr::is_marked_meta
+Lean.isDeclMeta = compiler::meta_attr::is_decl_meta
+Lean.setDeclMeta = compiler::meta_attr::set_decl_meta
+Lean.getIRPhases = compiler::meta_attr::get_ir_phases
+# Lean.Compiler.FFI:
+Lean.Compiler.FFI.getCFlags = compiler::ffi::get_c_flags
+Lean.Compiler.FFI.getInternalCFlags = compiler::ffi::get_internal_c_flags
+Lean.Compiler.FFI.getLinkerFlags' = compiler::ffi::get_linker_flags_prime
+Lean.Compiler.FFI.getCFlags' = compiler::ffi::get_c_flags_prime
+Lean.Compiler.FFI.getLinkerFlags = compiler::ffi::get_linker_flags
+Lean.Compiler.FFI.getInternalLinkerFlags = compiler::ffi::get_internal_linker_flags
+# Lean.Compiler.BorrowedAnnotation:
+Lean.markBorrowed = compiler::borrowed_annotation::mark_borrowed
+Lean.isMarkedBorrowed = compiler::borrowed_annotation::is_marked_borrowed
+# Lean.Compiler.NeverExtractAttr:
+Lean.hasNeverExtractAttribute = compiler::never_extract_attr::has_never_extract_attribute
+# Lean.Compiler.Options:
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.1849413889._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3304370316._hygCtx._hyg.4 = compiler::options::init_fn_compiler_trace_unnormalized
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3249429079._hygCtx._hyg.4 = compiler::options::init_fn_compiler_check_meta
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.4218354360._hygCtx._hyg.4 = compiler::options::init_fn_compiler_relaxed_meta_check
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.17255182._hygCtx._hyg.4 = compiler::options::init_fn_compiler_ignore_borrow_annotation
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.222989792._hygCtx._hyg.4 = compiler::options::init_fn_compiler_postpone_compile
+_private.Lean.Compiler.Options.0.Lean.Compiler.initFn._@.Lean.Compiler.Options.3877235242._hygCtx._hyg.4 = compiler::options::init_fn_compiler_in_lean_ir
+_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn
+_private.Lean.Compiler.NeverExtractAttr.0.Lean.initFn._lam_0._@.Lean.Compiler.NeverExtractAttr.1636298006._hygCtx._hyg.2 = compiler::never_extract_attr::init_fn_lam_0 (via Lean.Core.CoreM)
+# Lean.Compiler.NoncomputableAttr:
+_private.Lean.Compiler.NoncomputableAttr.0.Lean.initFn._@.Lean.Compiler.NoncomputableAttr.174063325._hygCtx._hyg.2 = compiler::noncomputable_attr::init_fn
+Lean.addNoncomputable = compiler::noncomputable_attr::add_noncomputable
+Lean.isNoncomputable = compiler::noncomputable_attr::is_noncomputable
+# Lean.Compiler.Old:
+Lean.Compiler.mkEagerLambdaLiftingName = compiler::old::mk_eager_lambda_lifting_name
+Lean.Compiler.isEagerLambdaLiftingName = compiler::old::is_eager_lambda_lifting_name
+Lean.Compiler.getDeclNamesForCodeGen = compiler::old::get_decl_names_for_code_gen
+Lean.Compiler.checkIsDefinition = compiler::old::check_is_definition
+Lean.Compiler.mkUnsafeRecName = compiler::old::mk_unsafe_rec_name
+Lean.Compiler.isUnsafeRecName? = compiler::old::is_unsafe_rec_name_q
+# Lean.Compiler.IR.Basic:
+Lean.IR.Index.lt = compiler::ir::basic::index_lt
+Lean.IR.IRType.isScalar = compiler::ir::basic::ir_type_is_scalar
+Lean.IR.IRType.isObj = compiler::ir::basic::ir_type_is_obj
+Lean.IR.IRType.isPossibleRef = compiler::ir::basic::ir_type_is_possible_ref
+Lean.IR.IRType.isDefiniteRef = compiler::ir::basic::ir_type_is_definite_ref
+Lean.IR.IRType.isErased = compiler::ir::basic::ir_type_is_erased
+Lean.IR.IRType.isVoid = compiler::ir::basic::ir_type_is_void
+Lean.IR.IRType.boxed = compiler::ir::basic::ir_type_boxed
+Lean.IR.Arg.beq = compiler::ir::basic::arg_beq
+Lean.IR.CtorInfo.isRef = compiler::ir::basic::ctor_info_is_ref
+Lean.IR.CtorInfo.isScalar = compiler::ir::basic::ctor_info_is_scalar
+Lean.IR.CtorInfo.type = compiler::ir::basic::ctor_info_type
+Lean.IR.FnBody.isTerminal = compiler::ir::basic::fn_body_is_terminal
+Lean.IR.FnBody.body = compiler::ir::basic::fn_body_body
+Lean.IR.FnBody.setBody = compiler::ir::basic::fn_body_set_body
+Lean.IR.FnBody.resetBody = compiler::ir::basic::fn_body_reset_body
+Lean.IR.FnBody.split = compiler::ir::basic::fn_body_split
+Lean.IR.Alt.body = compiler::ir::basic::alt_body
+Lean.IR.Alt.setBody = compiler::ir::basic::alt_set_body
+Lean.IR.Alt.modifyBody = compiler::ir::basic::alt_modify_body
+Lean.IR.Alt.isDefault = compiler::ir::basic::alt_is_default
+Lean.IR.push = compiler::ir::basic::push
+Lean.IR.flattenAux = compiler::ir::basic::flatten_aux
+Lean.IR.FnBody.flatten = compiler::ir::basic::fn_body_flatten
+Lean.IR.reshapeAux = compiler::ir::basic::reshape_aux
+Lean.IR.reshape = compiler::ir::basic::reshape
+Lean.IR.modifyJPs = compiler::ir::basic::modify_jps
+Lean.IR.Decl.name = compiler::ir::basic::decl_name
+Lean.IR.Decl.params = compiler::ir::basic::decl_params
+Lean.IR.Decl.resultType = compiler::ir::basic::decl_result_type
+Lean.IR.Decl.isExtern = compiler::ir::basic::decl_is_extern
+Lean.IR.Decl.getInfo = compiler::ir::basic::decl_get_info
+Lean.IR.Decl.updateBody! = compiler::ir::basic::decl_update_body_bang
+Lean.IR.mkDummyExternDecl = compiler::ir::basic::mk_dummy_extern_decl
+Lean.IR.mkIndexSet = compiler::ir::basic::mk_index_set
+Lean.IR.LocalContext.addLocal = compiler::ir::basic::local_context_add_local
+Lean.IR.LocalContext.addJP = compiler::ir::basic::local_context_add_jp
+Lean.IR.LocalContext.addParam = compiler::ir::basic::local_context_add_param_entry
+Lean.IR.LocalContext.addParams = compiler::ir::basic::local_context_add_params
+Lean.IR.LocalContext.isJP = compiler::ir::basic::local_context_is_jp
+Lean.IR.LocalContext.getJPBody = compiler::ir::basic::local_context_get_jp_body
+Lean.IR.LocalContext.getJPParams = compiler::ir::basic::local_context_get_jp_params
+Lean.IR.LocalContext.isParam = compiler::ir::basic::local_context_is_param
+Lean.IR.LocalContext.isLocalVar = compiler::ir::basic::local_context_is_local_var
+Lean.IR.LocalContext.eraseJoinPointDecl = compiler::ir::basic::local_context_erase_join_point_decl
+Lean.IR.LocalContext.getType = compiler::ir::basic::local_context_get_type
+Lean.IR.LocalContext.getValue = compiler::ir::basic::local_context_get_value
+Lean.IR.VarId.alphaEqv = compiler::ir::basic::var_id_alpha_eqv
+Lean.IR.Arg.alphaEqv = compiler::ir::basic::arg_alpha_eqv
+Lean.IR.args.alphaEqv = compiler::ir::basic::args_alpha_eqv
+Lean.IR.Expr.alphaEqv = compiler::ir::basic::expr_alpha_eqv
+Lean.IR.addVarRename = compiler::ir::basic::add_var_rename
+Lean.IR.addParamRename = compiler::ir::basic::add_param_rename_entry
+Lean.IR.addParamsRename = compiler::ir::basic::add_params_rename_entry
+Lean.IR.FnBody.alphaEqv = compiler::ir::basic::fn_body_alpha_eqv
+Lean.IR.FnBody.beq = compiler::ir::basic::fn_body_beq
+Lean.IR.instToStringVarId._lam_0 = compiler::ir::basic::inst_to_string_var_id_lam_0
+Lean.IR.instToStringJoinPointId._lam_0 = compiler::ir::basic::inst_to_string_join_point_id_lam_0
+Lean.IR.instToStringVarId = compiler::ir::basic::inst_to_string_var_id
+Lean.IR.instToStringJoinPointId = compiler::ir::basic::inst_to_string_join_point_id
+Lean.IR.instAlphaEqvVarId = compiler::ir::basic::inst_alpha_eqv_var_id
+Lean.IR.instAlphaEqvArg = compiler::ir::basic::inst_alpha_eqv_arg
+Lean.IR.instAlphaEqvArrayArg = compiler::ir::basic::inst_alpha_eqv_array_arg
+Lean.IR.instAlphaEqvExpr = compiler::ir::basic::inst_alpha_eqv_expr
+Lean.IR.instBEqFnBody = compiler::ir::basic::inst_beq_fn_body
+Lean.IR.FnBody.nil = compiler::ir::basic::fn_body_nil
+Lean.IR.mkIf = compiler::ir::basic::mk_if
+Lean.IR.getUnboxOpName = compiler::ir::basic::get_unbox_op_name
+# Lean.Compiler.IR.Format:
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg = compiler::ir::format::format_arg_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal = compiler::ir::format::format_lit_val_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo = compiler::ir::format::format_ctor_info_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr = compiler::ir::format::format_expr_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType = compiler::ir::format::format_ir_type_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam = compiler::ir::format::format_param_entry
+Lean.IR.formatAlt = compiler::ir::format::format_alt
+Lean.IR.formatParams = compiler::ir::format::format_params
+Lean.IR.formatFnBodyHead = compiler::ir::format::format_fn_body_head_entry
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBodyHead' = compiler::ir::format::format_fn_body_head_prime
+Lean.IR.formatFnBody = compiler::ir::format::format_fn_body
+_private.Lean.Compiler.IR.Format.0.Lean.IR.formatFnBody.loop = compiler::ir::format::format_fn_body_loop_entry
+Lean.IR.formatDecl = compiler::ir::format::format_decl
+Lean.IR.declToString = compiler::ir::format::decl_to_string
+Lean.IR.instToFormatArg._private_1 = compiler::ir::format::inst_to_format_arg_private_1
+Lean.IR.instToFormatLitVal._private_1 = compiler::ir::format::inst_to_format_lit_val_private_1
+Lean.IR.instToFormatCtorInfo._private_1 = compiler::ir::format::inst_to_format_ctor_info_private_1
+Lean.IR.instToFormatExpr._private_1 = compiler::ir::format::inst_to_format_expr_private_1
+Lean.IR.instToFormatIRType._private_1 = compiler::ir::format::inst_to_format_ir_type_private_1
+Lean.IR.instToFormatParam._private_1 = compiler::ir::format::inst_to_format_param_private_1
+Lean.IR.instToStringExpr._lam_0 = compiler::ir::format::inst_to_string_expr_lam_0
+Lean.IR.instToStringIRType._lam_0 = compiler::ir::format::inst_to_string_ir_type_lam_0
+Lean.IR.instToFormatFnBody._lam_0 = compiler::ir::format::inst_to_format_fn_body_lam_0
+Lean.IR.instToStringFnBody._lam_0 = compiler::ir::format::inst_to_string_fn_body_lam_0
+Lean.IR.instToFormatDecl._lam_0 = compiler::ir::format::inst_to_format_decl_lam_0
+Lean.IR.instToFormatArg = compiler::ir::format::inst_to_format_arg
+Lean.IR.instToFormatLitVal = compiler::ir::format::inst_to_format_lit_val
+Lean.IR.instToFormatCtorInfo = compiler::ir::format::inst_to_format_ctor_info
+Lean.IR.instToFormatExpr = compiler::ir::format::inst_to_format_expr
+Lean.IR.instToFormatIRType = compiler::ir::format::inst_to_format_ir_type
+Lean.IR.instToFormatParam = compiler::ir::format::inst_to_format_param
+Lean.IR.instToStringExpr = compiler::ir::format::inst_to_string_expr
+Lean.IR.instToStringIRType = compiler::ir::format::inst_to_string_ir_type
+Lean.IR.instToFormatFnBody = compiler::ir::format::inst_to_format_fn_body
+Lean.IR.instToStringFnBody = compiler::ir::format::inst_to_string_fn_body
+Lean.IR.instToFormatDecl = compiler::ir::format::inst_to_format_decl
+Lean.IR.instToStringDecl = compiler::ir::format::inst_to_string_decl
+# Lean.Compiler.IR.CompilerM:
+Lean.IR.LogEntry.fmt = compiler::ir::compiler_m::log_entry_fmt
+Lean.IR.tracePrefixOptionName = compiler::ir::compiler_m::trace_prefix_option_name
+Lean.IR.LogEntry.instToFormat = compiler::ir::compiler_m::log_entry_inst_to_format
+Lean.IR.Log.format = compiler::ir::compiler_m::log_format
+Lean.IR.Log.toString = compiler::ir::compiler_m::log_to_string
+Lean.IR.log = compiler::ir::compiler_m::log
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor = compiler::ir::compiler_m::is_log_enabled_for
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux = compiler::ir::compiler_m::log_decls_aux
+Lean.IR.logDecls = compiler::ir::compiler_m::log_decls
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt = compiler::ir::compiler_m::decl_lt
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls = compiler::ir::compiler_m::sort_decls
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted? = compiler::ir::compiler_m::find_at_sorted_q
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.exportIREntries = compiler::ir::compiler_m::export_ir_entries
+Lean.IR.findEnvDecl = compiler::ir::compiler_m::find_env_decl
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDecl = compiler::ir::compiler_m::find_interp_decl
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findInterpDeclBoxed = compiler::ir::compiler_m::find_interp_decl_boxed
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.hasCompileError = compiler::ir::compiler_m::has_compile_error
+Lean.IR.findDecl = compiler::ir::compiler_m::find_decl
+Lean.IR.containsDecl = compiler::ir::compiler_m::contains_decl
+Lean.IR.getDecl = compiler::ir::compiler_m::get_decl
+Lean.IR.findLocalDecl = compiler::ir::compiler_m::find_local_decl
+Lean.IR.getDecls = compiler::ir::compiler_m::get_decls
+Lean.IR.addDecl = compiler::ir::compiler_m::add_decl
+Lean.IR.addDecls = compiler::ir::compiler_m::add_decls
+Lean.IR.findEnvDecl' = compiler::ir::compiler_m::find_env_decl_prime
+Lean.IR.findDecl' = compiler::ir::compiler_m::find_decl_prime
+Lean.IR.containsDecl' = compiler::ir::compiler_m::contains_decl_prime
+Lean.IR.getDecl' = compiler::ir::compiler_m::get_decl_prime
+Lean.IR.getSorryDep = compiler::ir::compiler_m::get_sorry_dep
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.getIRExtraConstNames = compiler::ir::compiler_m::get_ir_extra_const_names
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_0._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_0
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_1._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_1
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_2._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_2
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_3._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_3
+_private.Lean.Compiler.IR.CompilerM.0.Lean.IR.initFn._lam_4._@.Lean.Compiler.IR.CompilerM.3612076334._hygCtx._hyg.2 = compiler::ir::compiler_m::init_fn_lam_4
+# Lean.Compiler.IR.NormIds:
+Lean.IR.Decl.uniqueIds = compiler::ir::norm_ids::decl_unique_ids
+Lean.IR.NormalizeIds.normIndex = compiler::ir::norm_ids::normalize_ids_norm_index
+Lean.IR.NormalizeIds.normVar = compiler::ir::norm_ids::normalize_ids_norm_var
+Lean.IR.NormalizeIds.normJP = compiler::ir::norm_ids::normalize_ids_norm_jp
+Lean.IR.NormalizeIds.instMonadLiftMN._lam_0 = compiler::ir::norm_ids::inst_monad_lift_mn_lam_0
+Lean.IR.NormalizeIds.instMonadLiftMN = compiler::ir::norm_ids::inst_monad_lift_mn
+Lean.IR.NormalizeIds.normArg = compiler::ir::norm_ids::normalize_ids_norm_arg_entry
+Lean.IR.NormalizeIds.normArgs = compiler::ir::norm_ids::normalize_ids_norm_args_entry
+Lean.IR.NormalizeIds.normExpr = compiler::ir::norm_ids::normalize_ids_norm_expr
+Lean.IR.Decl.normalizeIds = compiler::ir::norm_ids::decl_normalize_ids
+Lean.IR.MapVars.mapArg = compiler::ir::norm_ids::map_vars_map_arg
+Lean.IR.MapVars.mapArgs = compiler::ir::norm_ids::map_vars_map_args
+Lean.IR.MapVars.mapExpr = compiler::ir::norm_ids::map_vars_map_expr
+Lean.IR.MapVars.mapFnBody = compiler::ir::norm_ids::map_vars_map_fn_body
+Lean.IR.FnBody.mapVars = compiler::ir::norm_ids::fn_body_map_vars
+Lean.IR.FnBody.replaceVar = compiler::ir::norm_ids::fn_body_replace_var
+# Lean.Compiler.IR.Checker, UnboxResult, Sorry, ToIRType, ToIR, Meta, EmitUtil and Lean.Compiler.IR:
+Lean.IR.checkDecl = compiler::ir::checker::check_decl_entry
+Lean.IR.checkDecls = compiler::ir::checker::check_decls
+Lean.IR.UnboxResult.hasUnboxAttr = compiler::ir::unbox_result::has_unbox_attr
+_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2 = compiler::ir::unbox_result::init_fn
+_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.UnboxResult.initFn._lam_0._@.Lean.Compiler.IR.UnboxResult.1925234477._hygCtx._hyg.2 = compiler::ir::unbox_result::init_fn_lam_0 (via Lean.Core.CoreM)
+Lean.IR.updateSorryDep = compiler::ir::sorry::update_sorry_dep
+Lean.IR.nameToIRType = compiler::ir::to_ir_type::name_to_ir_type
+Lean.IR.toIRType = compiler::ir::to_ir_type::to_ir_type
+Lean.IR.ToIR.lowerLitValue = compiler::ir::to_ir::lower_lit_value
+Lean.IR.ToIR.lowerCtorInfo = compiler::ir::to_ir::lower_ctor_info_entry
+Lean.IR.toIR = compiler::ir::to_ir::to_ir
+Lean.IR.inferMeta = compiler::ir::meta::infer_meta
+_private.Lean.Compiler.IR.Meta.0.Lean.IR.setClosureMeta = compiler::ir::meta::set_closure_meta_entry
+_private.Lean.Compiler.IR.Meta.0.Lean.IR.evalCheckMeta = compiler::ir::meta::eval_check_meta
+_private.Lean.Compiler.IR.Meta.0.Lean.IR.initFn._@.Lean.Compiler.IR.Meta.3167601923._hygCtx._hyg.2 = compiler::ir::meta::init_fn
+Lean.IR.isTailCallTo = compiler::ir::emit_util::is_tail_call_to
+Lean.IR.usesModuleFrom = compiler::ir::emit_util::uses_module_from
+Lean.IR.collectUsedDecls = compiler::ir::emit_util::collect_used_decls
+Lean.IR.compile = compiler::ir_root::compile
+_private.Lean.Compiler.IR.0.Lean.IR.initFn._@.Lean.Compiler.IR.640659120._hygCtx._hyg.2 = compiler::ir_root::init_fn
+# Lean.Compiler.NameDemangling:
+Lean.Name.Demangle.demangleSymbol = compiler::name_demangling::demangle_symbol
+Lean.Name.Demangle.demangleBtLine = compiler::name_demangling::demangle_bt_line
+_private.Lean.Compiler.NameDemangling.0.Lean.Name.Demangle.demangleBtLineCStr = compiler::name_demangling::demangle_bt_line_c_str
+# Lean.Compiler.LCNF.SimpleGroundExpr:
+Lean.Compiler.LCNF.addSimpleGroundDecl = compiler::lcnf::simple_ground_expr::add_simple_ground_decl
+Lean.Compiler.LCNF.addSimpleGroundDecl._lam_0 = compiler::lcnf::simple_ground_expr::add_simple_ground_decl_lam_0
+Lean.Compiler.LCNF.getSimpleGroundExpr = compiler::lcnf::simple_ground_expr::get_simple_ground_expr
+Lean.Compiler.LCNF.getSimpleGroundExprWithResolvedRefs = compiler::lcnf::simple_ground_expr::get_simple_ground_expr_with_resolved_refs_entry
+Lean.Compiler.LCNF.isSimpleGroundDecl = compiler::lcnf::simple_ground_expr::is_simple_ground_decl
+Lean.Compiler.LCNF.uint64ToByteArrayLE = compiler::lcnf::simple_ground_expr::uint64_to_byte_array_le
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.Decl.detectSimpleGround = compiler::lcnf::simple_ground_expr::decl_detect_simple_ground_entry
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.1728217338._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_trace
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_ext
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_ext_lam_0
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.initFn._lam_1._@.Lean.Compiler.LCNF.SimpleGroundExpr.4094625352._hygCtx._hyg.2 = compiler::lcnf::simple_ground_expr::init_fn_ext_lam_1
+# Lean.Compiler.LCNF.EmitUtil:
+Lean.Compiler.LCNF.collectUsedDecls = compiler::lcnf::emit_util::collect_used_decls
+Lean.Compiler.LCNF.usesModuleFrom = compiler::lcnf::emit_util::uses_module_from
+# Lean.Compiler.LCNF.EmitC:
+_private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString = compiler::lcnf::emit_c::quote_string_entry
+Lean.Compiler.LCNF.emitCForDecls = compiler::lcnf::emit_c::emit_c_for_decls
+Lean.Compiler.LCNF.emitC = compiler::lcnf::emit_c::emit_c
+# Lean.Compiler.LCNF.ToImpureType:
+Lean.Compiler.LCNF.spillLinkIdx = compiler::lcnf::to_impure_type::spill_link_idx
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum = compiler::lcnf::to_impure_type::impure_type_for_enum
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType? = compiler::lcnf::to_impure_type::builtin_impure_type_q_entry
+Lean.Compiler.LCNF.setImpureType = compiler::lcnf::to_impure_type::set_impure_type
+Lean.Compiler.LCNF.hasTrivialImpureStructure? = compiler::lcnf::to_impure_type::has_trivial_impure_structure_q
+Lean.Compiler.LCNF.nameToImpureType = compiler::lcnf::to_impure_type::name_to_impure_type_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType = compiler::lcnf::to_impure_type::is_any_producing_type
+Lean.Compiler.LCNF.toImpureType = compiler::lcnf::to_impure_type::to_impure_type_entry
+Lean.Compiler.LCNF.CtorFieldInfo.spillDepth = compiler::lcnf::to_impure_type::ctor_field_info_spill_depth
+Lean.Compiler.LCNF.numSpillObjs = compiler::lcnf::to_impure_type::num_spill_objs
+Lean.Compiler.LCNF.spillCtorInfo = compiler::lcnf::to_impure_type::spill_ctor_info_entry
+Lean.Compiler.LCNF.getCtorLayout = compiler::lcnf::to_impure_type::get_ctor_layout_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType = compiler::lcnf::to_impure_type::compute_impure_type_entry
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_impure_type_ext
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.809789689._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::impure_type_ext_export
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_impure_trivial_structure_info_ext
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1487298532._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::impure_trivial_structure_info_ext_export
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::init_fn_ctor_layout_ext
+_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpureType.1917064764._hygCtx._hyg.2 = compiler::lcnf::to_impure_type::ctor_layout_ext_export
+# Lean.Compiler.LCNF.ToImpure:
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType = compiler::lcnf::to_impure::lit_value_impure_type
+Lean.Compiler.LCNF.lowerResultType = compiler::lcnf::to_impure::lower_result_type_entry
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure = compiler::lcnf::to_impure::decl_to_impure
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.6355896._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_trace
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_tagged_return_attr
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2 = compiler::lcnf::to_impure::init_fn_tagged_return_attr_lam_0 (via Lean.Core.CoreM)
+# Lean.Compiler.LCNF.ExplicitBoxing:
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitBoxing.654907530._hygCtx._hyg.2 = compiler::lcnf::explicit_boxing::init_fn
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion = compiler::lcnf::explicit_boxing::requires_boxed_version_entry
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion = compiler::lcnf::explicit_boxing::mk_boxed_version_entry
+Lean.Compiler.LCNF.addBoxedVersions = compiler::lcnf::explicit_boxing::add_boxed_versions
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing = compiler::lcnf::explicit_boxing::types_eqv_for_boxing
+_private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run = compiler::lcnf::explicit_boxing::run_entry
+Lean.Compiler.LCNF.explicitBoxing = compiler::lcnf::explicit_boxing::explicit_boxing_pass
+# Lean.Compiler.LCNF.CoalesceRC:
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Code.coalesceRC = compiler::lcnf::coalesce_rc::code_coalesce_rc_entry
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.Decl.coalesceRC = compiler::lcnf::coalesce_rc::decl_coalesce_rc
+Lean.Compiler.LCNF.coalesceRC = compiler::lcnf::coalesce_rc::coalesce_rc_pass
+_private.Lean.Compiler.LCNF.CoalesceRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.CoalesceRC.3124848603._hygCtx._hyg.2 = compiler::lcnf::coalesce_rc::init_fn
+# Lean.Compiler.LCNF.PropagateBorrow:
+Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows = compiler::lcnf::propagate_borrow::decl_analyze_propagated_borrows_entry
+Lean.Compiler.LCNF.Decl.applyOwnedness = compiler::lcnf::propagate_borrow::decl_apply_ownedness
+# Lean.Compiler.LCNF.ResetReuse:
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.Decl.insertResetReuse = compiler::lcnf::reset_reuse::decl_insert_reset_reuse
+Lean.Compiler.LCNF.insertResetReuse = compiler::lcnf::reset_reuse::insert_reset_reuse_pass
+_private.Lean.Compiler.LCNF.ResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ResetReuse.2506150707._hygCtx._hyg.2 = compiler::lcnf::reset_reuse::init_fn
+# Lean.Compiler.LCNF.ExpandResetReuse:
+_private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.Decl.expandResetReuse = compiler::lcnf::expand_reset_reuse::decl_expand_reset_reuse
+Lean.Compiler.LCNF.expandResetReuse = compiler::lcnf::expand_reset_reuse::expand_reset_reuse_pass
+_private.Lean.Compiler.LCNF.ExpandResetReuse.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExpandResetReuse.2743268278._hygCtx._hyg.2 = compiler::lcnf::expand_reset_reuse::init_fn
+# Lean.Compiler.LCNF.InferBorrow:
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert = compiler::lcnf::infer_borrow::param_map_insert
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.erase = compiler::lcnf::infer_borrow::param_map_erase
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer = compiler::lcnf::infer_borrow::infer
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply = compiler::lcnf::infer_borrow::apply
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.InferBorrow.419080822._hygCtx._hyg.2 = compiler::lcnf::infer_borrow::init_fn
+
+# Lean.Compiler.LCNF.ExplicitRC (kernel):
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.ExplicitRC.3791338971._hygCtx._hyg.2 = compiler::lcnf::explicit_rc::init_fn
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.Decl.explicitRc = compiler::lcnf::explicit_rc::decl_explicit_rc
+Lean.Compiler.LCNF.runExplicitRc = compiler::lcnf::explicit_rc::run_explicit_rc
+Lean.Compiler.LCNF.explicitRc = compiler::lcnf::explicit_rc::explicit_rc_pass
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isFirstOcc = compiler::lcnf::explicit_rc::is_first_occ
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.isBorrowParam = compiler::lcnf::explicit_rc::is_borrow_param
+# Lean.Compiler.IR.LLVMBindings (kernel):
+Lean.LLVM.Value.isNull = compiler::ir::llvm_bindings::value_is_null
+Lean.LLVM.i1Type = compiler::ir::llvm_bindings::i1_type
+Lean.LLVM.i8Type = compiler::ir::llvm_bindings::i8_type
+Lean.LLVM.i16Type = compiler::ir::llvm_bindings::i16_type
+Lean.LLVM.i32Type = compiler::ir::llvm_bindings::i32_type
+Lean.LLVM.i64Type = compiler::ir::llvm_bindings::i64_type
+Lean.LLVM.voidPtrType = compiler::ir::llvm_bindings::void_ptr_type
+Lean.LLVM.i8PtrType = compiler::ir::llvm_bindings::i8_ptr_type
+Lean.LLVM.constTrue = compiler::ir::llvm_bindings::const_true
+Lean.LLVM.constFalse = compiler::ir::llvm_bindings::const_false
+Lean.LLVM.constInt' = compiler::ir::llvm_bindings::const_int_prime
+Lean.LLVM.constInt1 = compiler::ir::llvm_bindings::const_int1
+Lean.LLVM.constInt8 = compiler::ir::llvm_bindings::const_int8
+Lean.LLVM.constInt32 = compiler::ir::llvm_bindings::const_int32
+Lean.LLVM.constInt64 = compiler::ir::llvm_bindings::const_int64
+Lean.LLVM.constIntSizeT = compiler::ir::llvm_bindings::const_int_size_t
+Lean.LLVM.constIntUnsigned = compiler::ir::llvm_bindings::const_int_unsigned
+
+# kernel: compiled declarations nothing references (spec 040 FR33)
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.erase
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.insertBorrow
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars.insertLive
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.getJpLiveVars
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.modifyLive
+# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.withCollectLiveVars
+Lean.LLVM.Visibility.default = compiler::ir::llvm_bindings::visibility_default
+Lean.LLVM.Visibility.hidden = compiler::ir::llvm_bindings::visibility_hidden
+Lean.LLVM.Visibility.protected = compiler::ir::llvm_bindings::visibility_protected
+Lean.LLVM.DLLStorageClass.default = compiler::ir::llvm_bindings::dll_storage_class_default
+Lean.LLVM.DLLStorageClass.import = compiler::ir::llvm_bindings::dll_storage_class_import
+Lean.LLVM.DLLStorageClass.export = compiler::ir::llvm_bindings::dll_storage_class_export
+Lean.LLVM.Linkage.external = compiler::ir::llvm_bindings::linkage_external
+Lean.LLVM.Linkage.availableExternally = compiler::ir::llvm_bindings::linkage_available_externally
+Lean.LLVM.Linkage.linkOnceAny = compiler::ir::llvm_bindings::linkage_link_once_any
+Lean.LLVM.Linkage.linkOnceODR = compiler::ir::llvm_bindings::linkage_link_once_odr
+Lean.LLVM.Linkage.linkOnceODRAutoHide = compiler::ir::llvm_bindings::linkage_link_once_odr_auto_hide
+Lean.LLVM.Linkage.weakAny = compiler::ir::llvm_bindings::linkage_weak_any
+Lean.LLVM.Linkage.weakODR = compiler::ir::llvm_bindings::linkage_weak_odr
+Lean.LLVM.Linkage.appending = compiler::ir::llvm_bindings::linkage_appending
+Lean.LLVM.Linkage.internal = compiler::ir::llvm_bindings::linkage_internal
+Lean.LLVM.Linkage.private = compiler::ir::llvm_bindings::linkage_private
+Lean.LLVM.Linkage.dllImport = compiler::ir::llvm_bindings::linkage_dll_import
+Lean.LLVM.Linkage.dllExport = compiler::ir::llvm_bindings::linkage_dll_export
+Lean.LLVM.Linkage.externalWeak = compiler::ir::llvm_bindings::linkage_external_weak
+Lean.LLVM.Linkage.ghost = compiler::ir::llvm_bindings::linkage_ghost
+Lean.LLVM.Linkage.common = compiler::ir::llvm_bindings::linkage_common
+Lean.LLVM.Linkage.linkerPrivate = compiler::ir::llvm_bindings::linkage_linker_private
+Lean.LLVM.Linkage.linkerPrivateWeak = compiler::ir::llvm_bindings::linkage_linker_private_weak
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkEqTypes
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkFullApp
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkObjType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkObjVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkPartialApp
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkScalarType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkScalarVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.checkVarType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.getDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.getType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.markJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.markVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.throwCheckerError
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.throwCheckerError._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Checker.withParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.checkDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.checkDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.M.run
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.M.run._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.addDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.addDecl._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindErased
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindErased._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindJoinPoint
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindJoinPoint._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.bindVar._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getFVarValue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getFVarValue._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getJoinPointValue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.getJoinPointValue._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerAlt
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerArg._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerLet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerParam
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerParam._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerLitValue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerCtorInfo
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.toIR
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.erased.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.erased.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.object.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.object.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.usize.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.usize.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.void.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.void.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.compileInductives
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.setCtorLayout
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.setHasTrivialImpureStructure?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureTypeForEnum
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.impureIrrelevantType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.builtinImpureType?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.setImpureType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.nameToImpureType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.isAnyProducingType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.toImpureType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.CtorFieldInfo.format
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CtorFieldInfo.spillDepth
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.CtorFieldInfo.instToFormat
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.spillLinkIdx
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.numSpillObjs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.spillCtorInfo
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.getCtorLayout
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.leanMainFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.toCType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.unboxOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.boxOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.sprojOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.ssetOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ImpureType.Lean.Expr.closedTermReadOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getModName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getModInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getCurrFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getCurrParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getLocalDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.getOtherModuleDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringOfToString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringFVarId
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.Arg.toCString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.instEmitToStringArgImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCApp1
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCApp2
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCApp3
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toStringArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLns
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.withEmitBlock
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toDigit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.quoteString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.throwInvalidExportName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toCName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toCInitName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCInitName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFileHeader
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.ctorScalarSizeExpression
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitGroundDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.toOnceTokenName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.paramsWithoutVoid
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.paramsWithoutErased
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFnDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.offsetExpression
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.isTailCall
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.declareVars
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLetDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitTailCall
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitBasicBlock
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitJoinPoints
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitCode
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFns
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.withErrRet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitMarkPersistent
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitDeclInit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitLegacyInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitMainFnIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.emitFileFooter
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.EmitC.0.Lean.Compiler.LCNF.main
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.emitCForDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.emitC
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.withJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.withJP._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.withParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.withParams._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.withVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.withVar._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.UniqueIds.checkDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.UniqueIds.checkFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.UniqueIds.checkId
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.UniqueIds.checkParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.uniqueIds
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normIndex
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.normExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.NormalizeIds.instMonadLiftMN
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.normalizeIds
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.MapVars.mapArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.MapVars.mapArgs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.MapVars.mapExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.MapVars.mapFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.mapVars
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.replaceVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Sorry.collect
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Sorry.visitDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Sorry.visitExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Sorry.visitExpr._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Sorry.visitFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.updateSorryDep
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectMaps.collectDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectMaps.collectFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectMaps.collectJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectMaps.collectParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectMaps.collectVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collect
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collect._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectDeclLoop
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CollectUsedDecls.collectInitDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.mkVarJPMaps
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.isTailCallTo
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.usesModuleFrom
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.collectUsedDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.CSimp.replaceConstant
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.CSimp.replaceConstant?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.CSimp.State.switch
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.hasCSimpAttribute
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.registerInitAttr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.getIOTypeArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.isUnitType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.isIOUnit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.InitAttr.0.Lean.runModInit
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.registerInitAttrUnsafe
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.getInitFnNameForCore?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.getBuiltinInitFnNameFor?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.isIOUnitInitFnCore
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.isIOUnitRegularInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.isIOUnitBuiltinInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.isIOUnitInitFn
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.hasInitAttr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.setBuiltinInitAttr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.getRegularInitAttrModIdxs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Environment.setModulePackage
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.getStateByIdx?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.getStateByIdx?._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.instInhabited
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.ModuleEnvExtension.instInhabited._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Environment.getModulePackageByIdx?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Environment.getModulePackage?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.requiresBoxedVersion
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkBoxedVersion
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.addBoxedVersions
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.getResultType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.typesEqvForBoxing
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.isExpensiveConstantValueBoxing
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.mkCast
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castVarIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castArgIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castArgsIfNeededAux
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castArgsIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.boxArgsIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.unboxResultIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.castResultIfNeeded
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.Code.explicitBoxing
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ExplicitBoxing.0.Lean.Compiler.LCNF.run
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.explicitBoxing
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.ctor.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.ctor.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.default.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.default.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.modifyBodyM
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.modifyBodyM._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.erased.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.erased.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.var.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.var.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.extern.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.extern.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.fdecl.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.fdecl.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.ap.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.ap.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.box.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.box.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.ctor.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.ctor.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.fap.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.fap.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.isShared.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.isShared.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.lit.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.lit.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.pap.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.pap.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.proj.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.proj.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.reset.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.reset.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.reuse.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.reuse.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.sproj.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.sproj.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.unbox.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.unbox.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.uproj.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.uproj.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.case.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.case.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.dec.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.dec.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.del.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.del.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.inc.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.inc.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.jdecl.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.jdecl.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.jmp.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.jmp.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.ret.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.ret.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.set.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.set.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.setTag.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.setTag.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.sset.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.sset.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.unreachable.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.unreachable.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.uset.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.uset.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.vdecl.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.vdecl.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.erased.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.erased.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.float.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.float.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.float32.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.float32.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.object.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.object.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.struct.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.struct.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.tagged.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.tagged.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.tobject.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.tobject.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint16.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint16.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint32.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint32.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint64.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint64.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint8.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.uint8.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.union.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.union.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.usize.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.usize.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.void.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.void.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LitVal.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LitVal.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LitVal.num.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LitVal.num.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LitVal.str.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LitVal.str.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContextEntry.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContextEntry.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContextEntry.localVar.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContextEntry.localVar.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContextEntry.param.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContextEntry.param.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instBEqArg.beq
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprArg.repr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprJoinPointId.repr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprJoinPointId.repr._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprParam.repr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprParam.repr._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprVarId.repr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instReprVarId.repr._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.modifyJPsM
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.modifyJPsM._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Index.lt
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToStringVarId
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToStringJoinPointId
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.isScalar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.isObj
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.isPossibleRef
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.isDefiniteRef
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.isErased
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.isVoid
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.IRType.boxed
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.beq
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CtorInfo.isRef
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CtorInfo.isScalar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.CtorInfo.type
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.nil
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.isTerminal
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.body
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.setBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.resetBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.split
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.body
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.setBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.modifyBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Alt.isDefault
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.push
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.flattenAux
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.flatten
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.reshapeAux
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.reshape
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.modifyJPs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.name
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.params
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.resultType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.isExtern
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.getInfo
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Decl.updateBody!
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.mkDummyExternDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.mkIndexSet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.addLocal
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.addJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.addParam
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.addParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.isJP
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.getJPBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.getJPParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.isParam
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.isLocalVar
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.eraseJoinPointDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.getType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LocalContext.getValue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.VarId.alphaEqv
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instAlphaEqvVarId
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Arg.alphaEqv
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instAlphaEqvArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.args.alphaEqv
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Expr.alphaEqv
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instAlphaEqvExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.addVarRename
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.addParamRename
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.addParamsRename
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.alphaEqv
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.FnBody.beq
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instBEqFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.mkIf
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.getUnboxOpName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.ctorElim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.ctorElim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.message.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.message.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.step.elim
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.step.elim._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.logMessage
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.logMessage._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.logMessageIf
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.logMessageIf._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.fmt
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.LogEntry.instToFormat
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Log.format
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.Log.toString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.log
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.tracePrefixOptionName
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.isLogEnabledFor
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logDeclsAux
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.logDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.logMessageIfAux
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.declLt
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.sortDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.CompilerM.0.Lean.IR.findAtSorted?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findEnvDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.containsDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.getDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findLocalDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.getDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.addDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.addDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findEnvDecl'
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.findDecl'
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.containsDecl'
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.getDecl'
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.setImplementedBy
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.setImplementedBy._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.getImplementedBy?
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.setImplementedBy
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstStateToImpureMPure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Param.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerSpillObjs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.mkSpillObjs
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.attachLetDecls
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerProj
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Arg.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.lowerResultType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.litValueImpureType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.lowerLet
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Code.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Alt.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.Decl.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.toImpure
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.insert
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.erase
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.mkInitParamMap
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.apply
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.toString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.OwnReason.isForced
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.infer
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.inferBorrow
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatArray
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatArray._redArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.Format.0.Lean.IR.formatArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatArg
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.Format.0.Lean.IR.formatLitVal
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatLitVal
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.Format.0.Lean.IR.formatCtorInfo
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatCtorInfo
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToStringExpr
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatIRType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToStringIRType
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.IR.Format.0.Lean.IR.formatParam
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatParam
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatAlt
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatParams
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatFnBodyHead
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToStringFnBody
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.formatDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToFormatDecl
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.declToString
+# unreferenced (oracle refscan cd1e34ee: no reference in slean or Mathlib's compiled code): Lean.IR.instToStringDecl
+# unreferenced (oracle refscan 8cc031fc: no reference in slean or Mathlib's compiled code): Lean.Compiler.compile
+# unreferenced (oracle refscan 033df8c6: no reference in slean or Mathlib's compiled code): Lean.IR.ToIR.lowerCode
+
+Lean.Compiler.LCNF.inferBorrow._lam_0 = compiler::lcnf::infer_borrow::infer_borrow_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM = compiler::lcnf::infer_borrow::inst_monad_scope_infer_m
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._lam_0 = compiler::lcnf::infer_borrow::inst_monad_scope_infer_m_lam_0
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.instMonadScopeInferM._lam_1 = compiler::lcnf::infer_borrow::inst_monad_scope_infer_m_lam_1
+Lean.Compiler.LCNF.detectSimpleGround._lam_0 = compiler::lcnf::simple_ground_expr::detect_simple_ground_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+Lean.Compiler.LCNF.toImpure._lam_0 = compiler::lcnf::to_impure::to_impure_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue = compiler::lcnf::to_impure::inst_monad_fvar_subst_to_impure_m_pure_true
+_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.instMonadFVarSubstToImpureMPureTrue._lam_0 = compiler::lcnf::to_impure::inst_monad_fvar_subst_to_impure_m_pure_true_lam_0
+# ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
+Lean.instInhabitedClosedTermCache = derived::lean_inst_inhabited_closed_term_cache
+Lean.instInhabitedClosedTermCache.default = derived::lean_inst_inhabited_closed_term_cache_default
+Lean.Compiler.CSimp.instInhabitedEntry = derived::lean_compiler_csimp_inst_inhabited_entry
+Lean.Compiler.CSimp.instInhabitedEntry.default = derived::lean_compiler_csimp_inst_inhabited_entry_default
+Lean.Compiler.CSimp.instInhabitedState = derived::lean_compiler_csimp_inst_inhabited_state
+Lean.Compiler.CSimp.instInhabitedState.default = derived::lean_compiler_csimp_inst_inhabited_state_default
+Lean.Compiler.instBEqInlineAttributeKind.beq = derived::lean_compiler_inst_beq_inline_attribute_kind_beq
+Lean.Compiler.instBEqInlineAttributeKind = derived::lean_compiler_inst_beq_inline_attribute_kind
+Lean.Compiler.instHashableInlineAttributeKind.hash = derived::lean_compiler_inst_hashable_inline_attribute_kind_hash
+Lean.Compiler.instHashableInlineAttributeKind = derived::lean_compiler_inst_hashable_inline_attribute_kind
+Lean.Compiler.instInhabitedInlineAttributeKind = derived::lean_compiler_inst_inhabited_inline_attribute_kind
+Lean.Compiler.instInhabitedInlineAttributeKind.default = derived::lean_compiler_inst_inhabited_inline_attribute_kind_default
+Lean.Compiler.LCNF.instInhabitedCtorFieldInfo = derived::lean_compiler_lcnf_inst_inhabited_ctor_field_info
+Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default = derived::lean_compiler_lcnf_inst_inhabited_ctor_field_info_default
+Lean.Compiler.LCNF.instInhabitedCtorLayout = derived::lean_compiler_lcnf_inst_inhabited_ctor_layout
+Lean.Compiler.LCNF.instInhabitedCtorLayout.default = derived::lean_compiler_lcnf_inst_inhabited_ctor_layout_default
+Lean.Compiler.LCNF.instBEqOwnedness.beq = derived::lean_compiler_lcnf_inst_beq_ownedness_beq
+Lean.Compiler.LCNF.instBEqOwnedness = derived::lean_compiler_lcnf_inst_beq_ownedness
+Lean.Compiler.LCNF.instInhabitedOwnedness = derived::lean_compiler_lcnf_inst_inhabited_ownedness
+Lean.Compiler.LCNF.instInhabitedOwnedness.default = derived::lean_compiler_lcnf_inst_inhabited_ownedness_default
+Lean.Compiler.LCNF.instInhabitedSimpleGroundArg = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_arg
+Lean.Compiler.LCNF.instInhabitedSimpleGroundArg.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_arg_default
+Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_expr
+Lean.Compiler.LCNF.instInhabitedSimpleGroundExpr.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_expr_default
+Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state
+Lean.Compiler.LCNF.instInhabitedSimpleGroundExtState.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_ext_state_default
+Lean.Compiler.instBEqSpecializeAttributeKind.beq = derived::lean_compiler_inst_beq_specialize_attribute_kind_beq
+Lean.Compiler.instBEqSpecializeAttributeKind = derived::lean_compiler_inst_beq_specialize_attribute_kind
+Lean.Compiler.instInhabitedSpecializeAttributeKind = derived::lean_compiler_inst_inhabited_specialize_attribute_kind
+Lean.Compiler.instInhabitedSpecializeAttributeKind.default = derived::lean_compiler_inst_inhabited_specialize_attribute_kind_default
+Lean.instBEqExternAttrData.beq = derived::lean_inst_beq_extern_attr_data_beq
+Lean.instBEqExternAttrData = derived::lean_inst_beq_extern_attr_data
+Lean.instHashableExternAttrData.hash = derived::lean_inst_hashable_extern_attr_data_hash
+Lean.instHashableExternAttrData = derived::lean_inst_hashable_extern_attr_data
+Lean.instInhabitedExternAttrData = derived::lean_inst_inhabited_extern_attr_data
+Lean.instInhabitedExternAttrData.default = derived::lean_inst_inhabited_extern_attr_data_default
+Lean.instBEqExternEntry.beq = derived::lean_inst_beq_extern_entry_beq
+Lean.instBEqExternEntry = derived::lean_inst_beq_extern_entry
+Lean.instHashableExternEntry.hash = derived::lean_inst_hashable_extern_entry_hash
+Lean.instHashableExternEntry = derived::lean_inst_hashable_extern_entry
+Lean.IR.instInhabitedAlt = derived::lean_ir_inst_inhabited_alt
+Lean.IR.instInhabitedAlt.default_1 = derived::lean_ir_inst_inhabited_alt_default_1
+Lean.IR.instBEqArg.beq = derived::lean_ir_inst_beq_arg_beq
+Lean.IR.instBEqArg = derived::lean_ir_inst_beq_arg
+Lean.IR.instInhabitedArg = derived::lean_ir_inst_inhabited_arg
+Lean.IR.instInhabitedArg.default = derived::lean_ir_inst_inhabited_arg_default
+Lean.IR.instReprArg.repr = derived::lean_ir_inst_repr_arg_repr
+Lean.IR.instReprArg = derived::lean_ir_inst_repr_arg
+Lean.IR.instBEqCtorInfo.beq = derived::lean_ir_inst_beq_ctor_info_beq
+Lean.IR.instBEqCtorInfo = derived::lean_ir_inst_beq_ctor_info
+Lean.IR.instInhabitedCtorInfo = derived::lean_ir_inst_inhabited_ctor_info
+Lean.IR.instInhabitedCtorInfo.default = derived::lean_ir_inst_inhabited_ctor_info_default
+Lean.IR.instReprCtorInfo.repr = derived::lean_ir_inst_repr_ctor_info_repr
+Lean.IR.instReprCtorInfo = derived::lean_ir_inst_repr_ctor_info
+Lean.IR.instInhabitedDecl = derived::lean_ir_inst_inhabited_decl
+Lean.IR.instInhabitedDecl.default = derived::lean_ir_inst_inhabited_decl_default
+Lean.IR.instInhabitedExpr = derived::lean_ir_inst_inhabited_expr
+Lean.IR.instInhabitedExpr.default = derived::lean_ir_inst_inhabited_expr_default
+Lean.IR.instInhabitedFnBody = derived::lean_ir_inst_inhabited_fn_body
+Lean.IR.instInhabitedFnBody.default_1 = derived::lean_ir_inst_inhabited_fn_body_default_1
+Lean.IR.instBEqIRType.beq = derived::lean_ir_inst_beq_irtype_beq
+Lean.IR.instBEqIRType = derived::lean_ir_inst_beq_irtype
+Lean.IR.instInhabitedIRType = derived::lean_ir_inst_inhabited_irtype
+Lean.IR.instInhabitedIRType.default = derived::lean_ir_inst_inhabited_irtype_default
+Lean.IR.instReprIRType.repr = derived::lean_ir_inst_repr_irtype_repr
+Lean.IR.instReprIRType = derived::lean_ir_inst_repr_irtype
+Lean.IR.instBEqJoinPointId.beq = derived::lean_ir_inst_beq_join_point_id_beq
+Lean.IR.instBEqJoinPointId = derived::lean_ir_inst_beq_join_point_id
+Lean.IR.instHashableJoinPointId.hash = derived::lean_ir_inst_hashable_join_point_id_hash
+Lean.IR.instHashableJoinPointId = derived::lean_ir_inst_hashable_join_point_id
+Lean.IR.instInhabitedJoinPointId = derived::lean_ir_inst_inhabited_join_point_id
+Lean.IR.instInhabitedJoinPointId.default = derived::lean_ir_inst_inhabited_join_point_id_default
+Lean.IR.instReprJoinPointId.repr = derived::lean_ir_inst_repr_join_point_id_repr
+Lean.IR.instReprJoinPointId = derived::lean_ir_inst_repr_join_point_id
+Lean.IR.instBEqLitVal.beq = derived::lean_ir_inst_beq_lit_val_beq
+Lean.IR.instBEqLitVal = derived::lean_ir_inst_beq_lit_val
+Lean.IR.instInhabitedLitVal = derived::lean_ir_inst_inhabited_lit_val
+Lean.IR.instInhabitedLitVal.default = derived::lean_ir_inst_inhabited_lit_val_default
+Lean.IR.instInhabitedParam = derived::lean_ir_inst_inhabited_param
+Lean.IR.instInhabitedParam.default = derived::lean_ir_inst_inhabited_param_default
+Lean.IR.instReprParam.repr = derived::lean_ir_inst_repr_param_repr
+Lean.IR.instReprParam = derived::lean_ir_inst_repr_param
+Lean.IR.instBEqVarId.beq = derived::lean_ir_inst_beq_var_id_beq
+Lean.IR.instBEqVarId = derived::lean_ir_inst_beq_var_id
+Lean.IR.instHashableVarId.hash = derived::lean_ir_inst_hashable_var_id_hash
+Lean.IR.instHashableVarId = derived::lean_ir_inst_hashable_var_id
+Lean.IR.instInhabitedVarId = derived::lean_ir_inst_inhabited_var_id
+Lean.IR.instInhabitedVarId.default = derived::lean_ir_inst_inhabited_var_id_default
+Lean.IR.instReprVarId.repr = derived::lean_ir_inst_repr_var_id_repr
+Lean.IR.instReprVarId = derived::lean_ir_inst_repr_var_id
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedDerivedValInfo = derived::_private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_derived_val_info
+Lean.Compiler.LCNF.instInhabitedDerivedValInfo.default = derived::lean_compiler_lcnf_inst_inhabited_derived_val_info_default
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedLiveVars = derived::_private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_live_vars
+Lean.Compiler.LCNF.instInhabitedLiveVars.default = derived::lean_compiler_lcnf_inst_inhabited_live_vars_default
+_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedVarInfo = derived::_private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_var_info
+Lean.Compiler.LCNF.instInhabitedVarInfo.default = derived::lean_compiler_lcnf_inst_inhabited_var_info_default
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey.hash = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_hash
+_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instHashableKey = derived::_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key
+_private.Lean.Compiler.LCNF.PropagateBorrow.0.Lean.Compiler.LCNF.instInhabitedState = derived::_private_lean_compiler_lcnf_propagate_borrow_0_lean_compiler_lcnf_inst_inhabited_state
+Lean.Compiler.LCNF.instInhabitedState.default = derived::lean_compiler_lcnf_inst_inhabited_state_default
+_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.instInhabitedSimpleGroundValue = derived::_private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_inst_inhabited_simple_ground_value
+Lean.Compiler.LCNF.instInhabitedSimpleGroundValue.default = derived::lean_compiler_lcnf_inst_inhabited_simple_ground_value_default
+Lean.ExternEntry.opaque.elim = derived::lean_extern_entry_opaque_elim
+Lean.ExternEntry.standard.elim = derived::lean_extern_entry_standard_elim
+Lean.ExternEntry.ctorElim = derived::lean_extern_entry_ctor_elim
+Lean.ExternEntry.inline.elim = derived::lean_extern_entry_inline_elim
+Lean.ExternEntry.adhoc.elim = derived::lean_extern_entry_adhoc_elim
+Lean.IR.LitVal.num.elim = derived::lean_ir_lit_val_num_elim
+Lean.IR.Expr.ctorElim = derived::lean_ir_expr_ctor_elim
+Lean.IR.FnBody.setTag.elim = derived::lean_ir_fn_body_set_tag_elim
+Lean.IR.IRType.uint32.elim = derived::lean_ir_irtype_uint32_elim
+Lean.IR.FnBody.ctorElim = derived::lean_ir_fn_body_ctor_elim
+Lean.IR.LocalContextEntry.ctorElim = derived::lean_ir_local_context_entry_ctor_elim
+Lean.IR.IRType.tobject.elim = derived::lean_ir_irtype_tobject_elim
+Lean.IR.FnBody.jmp.elim = derived::lean_ir_fn_body_jmp_elim
+Lean.IR.LocalContextEntry.localVar.elim = derived::lean_ir_local_context_entry_local_var_elim
+Lean.IR.FnBody.unreachable.elim = derived::lean_ir_fn_body_unreachable_elim
+Lean.IR.Expr.lit.elim = derived::lean_ir_expr_lit_elim
+Lean.IR.LocalContextEntry.param.elim = derived::lean_ir_local_context_entry_param_elim
+Lean.IR.IRType.uint64.elim = derived::lean_ir_irtype_uint64_elim
+Lean.IR.IRType.usize.elim = derived::lean_ir_irtype_usize_elim
+Lean.IR.IRType.float.elim = derived::lean_ir_irtype_float_elim
+Lean.IR.Expr.proj.elim = derived::lean_ir_expr_proj_elim
+Lean.IR.Alt.default.elim = derived::lean_ir_alt_default_elim
+Lean.IR.IRType.object.elim = derived::lean_ir_irtype_object_elim
+Lean.IR.Arg.erased.elim = derived::lean_ir_arg_erased_elim
+Lean.IR.IRType.union.elim = derived::lean_ir_irtype_union_elim
+Lean.IR.FnBody.set.elim = derived::lean_ir_fn_body_set_elim
+Lean.IR.IRType.void.elim = derived::lean_ir_irtype_void_elim
+Lean.IR.Decl.extern.elim = derived::lean_ir_decl_extern_elim
+Lean.IR.Expr.isShared.elim = derived::lean_ir_expr_is_shared_elim
+Lean.IR.IRType.struct.elim = derived::lean_ir_irtype_struct_elim
+Lean.IR.Expr.pap.elim = derived::lean_ir_expr_pap_elim
+Lean.IR.Expr.unbox.elim = derived::lean_ir_expr_unbox_elim
+Lean.IR.IRType.uint8.elim = derived::lean_ir_irtype_uint8_elim
+Lean.IR.Arg.var.elim = derived::lean_ir_arg_var_elim
+Lean.IR.IRType.uint16.elim = derived::lean_ir_irtype_uint16_elim
+Lean.IR.Expr.reset.elim = derived::lean_ir_expr_reset_elim
+Lean.IR.Expr.reuse.elim = derived::lean_ir_expr_reuse_elim
+Lean.IR.Expr.fap.elim = derived::lean_ir_expr_fap_elim
+Lean.IR.Expr.box.elim = derived::lean_ir_expr_box_elim
+Lean.IR.Alt.ctorElim = derived::lean_ir_alt_ctor_elim
+Lean.IR.Expr.ctor.elim = derived::lean_ir_expr_ctor_elim_1
+Lean.IR.Expr.sproj.elim = derived::lean_ir_expr_sproj_elim
+Lean.IR.FnBody.case.elim = derived::lean_ir_fn_body_case_elim
+Lean.IR.LitVal.ctorElim = derived::lean_ir_lit_val_ctor_elim
+Lean.IR.FnBody.jdecl.elim = derived::lean_ir_fn_body_jdecl_elim
+Lean.IR.Arg.ctorElim = derived::lean_ir_arg_ctor_elim
+Lean.IR.FnBody.uset.elim = derived::lean_ir_fn_body_uset_elim
+Lean.IR.Decl.ctorElim = derived::lean_ir_decl_ctor_elim
+Lean.IR.IRType.tagged.elim = derived::lean_ir_irtype_tagged_elim
+Lean.IR.IRType.ctorElim = derived::lean_ir_irtype_ctor_elim
+Lean.IR.Alt.ctor.elim = derived::lean_ir_alt_ctor_elim_1
+Lean.IR.LitVal.str.elim = derived::lean_ir_lit_val_str_elim
+Lean.IR.Expr.uproj.elim = derived::lean_ir_expr_uproj_elim
+Lean.IR.FnBody.del.elim = derived::lean_ir_fn_body_del_elim
+Lean.IR.Decl.fdecl.elim = derived::lean_ir_decl_fdecl_elim
+Lean.IR.FnBody.vdecl.elim = derived::lean_ir_fn_body_vdecl_elim
+Lean.IR.FnBody.ret.elim = derived::lean_ir_fn_body_ret_elim
+Lean.IR.FnBody.inc.elim = derived::lean_ir_fn_body_inc_elim
+Lean.IR.FnBody.dec.elim = derived::lean_ir_fn_body_dec_elim
+Lean.IR.Expr.ap.elim = derived::lean_ir_expr_ap_elim
+Lean.IR.FnBody.sset.elim = derived::lean_ir_fn_body_sset_elim
+Lean.IR.IRType.float32.elim = derived::lean_ir_irtype_float32_elim
+Lean.IR.IRType.erased.elim = derived::lean_ir_irtype_erased_elim
+Lean.IR.LogEntry.message.elim = derived::lean_ir_log_entry_message_elim
+Lean.IR.LogEntry.step.elim = derived::lean_ir_log_entry_step_elim
+Lean.IR.LogEntry.ctorElim = derived::lean_ir_log_entry_ctor_elim
+Lean.Compiler.InlineAttributeKind.inline.elim = derived::lean_compiler_inline_attribute_kind_inline_elim
+Lean.Compiler.InlineAttributeKind.inlineIfReduce.elim = derived::lean_compiler_inline_attribute_kind_inline_if_reduce_elim
+Lean.Compiler.InlineAttributeKind.macroInline.elim = derived::lean_compiler_inline_attribute_kind_macro_inline_elim
+Lean.Compiler.InlineAttributeKind.alwaysInline.elim = derived::lean_compiler_inline_attribute_kind_always_inline_elim
+Lean.Compiler.InlineAttributeKind.noinline.elim = derived::lean_compiler_inline_attribute_kind_noinline_elim
+Lean.Compiler.InlineAttributeKind.ctorElim = derived::lean_compiler_inline_attribute_kind_ctor_elim
+Lean.Compiler.LCNF.Ownedness.own.elim = derived::lean_compiler_lcnf_ownedness_own_elim
+Lean.Compiler.LCNF.Ownedness.bot.elim = derived::lean_compiler_lcnf_ownedness_bot_elim
+Lean.Compiler.LCNF.Ownedness.ctorElim = derived::lean_compiler_lcnf_ownedness_ctor_elim
+Lean.Compiler.LCNF.Ownedness.top.elim = derived::lean_compiler_lcnf_ownedness_top_elim
+Lean.Compiler.LCNF.Ownedness.borrow.elim = derived::lean_compiler_lcnf_ownedness_borrow_elim
+Lean.Compiler.LCNF.SimpleGroundArg.tagged.elim = derived::lean_compiler_lcnf_simple_ground_arg_tagged_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.reference.elim = derived::lean_compiler_lcnf_simple_ground_expr_reference_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.ctor.elim = derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim
+Lean.Compiler.LCNF.SimpleGroundArg.ctorElim = derived::lean_compiler_lcnf_simple_ground_arg_ctor_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.nameMkStr.elim = derived::lean_compiler_lcnf_simple_ground_expr_name_mk_str_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.pap.elim = derived::lean_compiler_lcnf_simple_ground_expr_pap_elim
+Lean.Compiler.LCNF.SimpleGroundArg.reference.elim = derived::lean_compiler_lcnf_simple_ground_arg_reference_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.string.elim = derived::lean_compiler_lcnf_simple_ground_expr_string_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.array.elim = derived::lean_compiler_lcnf_simple_ground_expr_array_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.byteArray.elim = derived::lean_compiler_lcnf_simple_ground_expr_byte_array_elim
+Lean.Compiler.LCNF.SimpleGroundExpr.ctorElim = derived::lean_compiler_lcnf_simple_ground_expr_ctor_elim_1
+Lean.Compiler.LCNF.SimpleGroundArg.rawReference.elim = derived::lean_compiler_lcnf_simple_ground_arg_raw_reference_elim
+Lean.Compiler.LCNF.CtorFieldInfo.erased.elim = derived::lean_compiler_lcnf_ctor_field_info_erased_elim
+Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim = derived::lean_compiler_lcnf_ctor_field_info_scalar_elim
+Lean.Compiler.LCNF.CtorFieldInfo.usize.elim = derived::lean_compiler_lcnf_ctor_field_info_usize_elim
+Lean.Compiler.LCNF.CtorFieldInfo.object.elim = derived::lean_compiler_lcnf_ctor_field_info_object_elim
+Lean.Compiler.LCNF.CtorFieldInfo.void.elim = derived::lean_compiler_lcnf_ctor_field_info_void_elim
+Lean.Compiler.LCNF.CtorFieldInfo.ctorElim = derived::lean_compiler_lcnf_ctor_field_info_ctor_elim
+Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim = derived::lean_compiler_lcnf_ctor_field_info_spilled_elim
+Lean.Compiler.SpecializeAttributeKind.specialize.elim = derived::lean_compiler_specialize_attribute_kind_specialize_elim
+Lean.Compiler.SpecializeAttributeKind.nospecialize.elim = derived::lean_compiler_specialize_attribute_kind_nospecialize_elim
+Lean.Compiler.SpecializeAttributeKind.ctorElim = derived::lean_compiler_specialize_attribute_kind_ctor_elim
+# ---- end of derived instances ----
+
+# import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.LLVM.AttributeIndex.AttributeFunctionIndex = gen_constants::c_l_lean_llvm_attributeindex_attributefunctionindex
+Lean.LLVM.AttributeIndex.AttributeReturnIndex = gen_constants::c_l_lean_llvm_attributeindex_attributereturnindex
+Lean.LLVM.CodegenFileType.AssemblyFile = gen_constants::c_l_lean_llvm_codegenfiletype_assemblyfile
+Lean.LLVM.CodegenFileType.ObjectFile = gen_constants::c_l_lean_llvm_codegenfiletype_objectfile
+Lean.LLVM.IntPredicate.EQ = gen_constants::c_l_lean_llvm_intpredicate_eq
+Lean.LLVM.IntPredicate.NE = gen_constants::c_l_lean_llvm_intpredicate_ne
+Lean.LLVM.IntPredicate.UGT = gen_constants::c_l_lean_llvm_intpredicate_ugt
+Lean.Compiler.LCNF.inferBorrow = gen_constants::c_l_lean_compiler_lcnf_inferborrow
+Lean.Compiler.LCNF.detectSimpleGround = gen_constants::c_l_lean_compiler_lcnf_detectsimpleground
+Lean.Compiler.LCNF.toImpure = gen_constants::c_l_lean_compiler_lcnf_toimpure
+_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_1.splitter._redArg._boxed_const_1 = gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_1_splitter_redarg_boxed_const_1
+_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_4.splitter._redArg._boxed_const_1 = gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_4_splitter_redarg_boxed_const_1
+_private.Lean.Compiler.NameMangling.0.Lean.Name.demangleAux.match_6.splitter._redArg._boxed_const_1 = gen_constants::c_l_private_lean_compiler_namemangling_0_lean_name_demangleaux_match_6_splitter_redarg_boxed_const_1
+# ---- end of generated constants ----

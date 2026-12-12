@@ -1,0 +1,20 @@
+{"module": "Lean.ScopedEnvExtension", "symbols": [
+{"boxed":null,"by_library":{"Lean":10,"Mathlib":1},"decl":"Lean.ScopedEnvExtension","form":"init","modules":11,"references":11,"symbol":"initialize_Lean_ScopedEnvExtension"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.ScopedEnvExtension.activateScoped._redArg","form":"call","modules":5,"references":6,"symbol":"l_Lean_ScopedEnvExtension_activateScoped___redArg"},
+{"boxed":"l_Lean_ScopedEnvExtension_addCore___redArg___boxed","by_library":{"Aesop":2,"Batteries":1,"Lean":29,"Mathlib":10},"decl":"Lean.ScopedEnvExtension.addCore._redArg","form":"call","modules":42,"references":42,"symbol":"l_Lean_ScopedEnvExtension_addCore___redArg"},
+{"boxed":null,"by_library":{"Lean":6,"Mathlib":2},"decl":"Lean.ScopedEnvExtension.addEntry._redArg","form":"call","modules":7,"references":8,"symbol":"l_Lean_ScopedEnvExtension_addEntry___redArg"},
+{"boxed":"l_Lean_ScopedEnvExtension_add___redArg___boxed","by_library":{"Aesop":2,"Lean":2},"decl":"Lean.ScopedEnvExtension.add._redArg","form":"call","modules":2,"references":4,"symbol":"l_Lean_ScopedEnvExtension_add___redArg"},
+{"boxed":"l_Lean_ScopedEnvExtension_getState___redArg___boxed","by_library":{"Aesop":24,"Batteries":5,"Lean":106,"Mathlib":38},"decl":"Lean.ScopedEnvExtension.getState._redArg","form":"call","modules":68,"references":173,"symbol":"l_Lean_ScopedEnvExtension_getState___redArg"},
+{"boxed":"l_Lean_ScopedEnvExtension_instInhabitedStateStack_default___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.ScopedEnvExtension.instInhabitedStateStack.default._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_ScopedEnvExtension_instInhabitedStateStack_default___redArg"},
+{"boxed":null,"by_library":{"Aesop":23,"Lean":19,"Mathlib":8},"decl":"Lean.ScopedEnvExtension.modifyState._redArg","form":"call","modules":20,"references":50,"symbol":"l_Lean_ScopedEnvExtension_modifyState___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ScopedEnvExtension.popScope","form":"closure","modules":1,"references":1,"symbol":"l_Lean_ScopedEnvExtension_popScope"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.ScopedEnvExtension.popScope._redArg","form":"call","modules":5,"references":5,"symbol":"l_Lean_ScopedEnvExtension_popScope___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ScopedEnvExtension.pushScope","form":"closure","modules":1,"references":1,"symbol":"l_Lean_ScopedEnvExtension_pushScope"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.ScopedEnvExtension.pushScope._redArg","form":"call","modules":5,"references":5,"symbol":"l_Lean_ScopedEnvExtension_pushScope___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.ScopedEnvExtension.setDelimitsLocal._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_ScopedEnvExtension_setDelimitsLocal___redArg"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.activateScoped._redArg","form":"call","modules":1,"references":3,"symbol":"l_Lean_activateScoped___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.instInhabitedScopedEnvExtension.default._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_instInhabitedScopedEnvExtension_default___redArg"},
+{"boxed":"l_Lean_registerScopedEnvExtensionUnsafe___redArg___boxed","by_library":{"Lean":5,"Mathlib":4},"decl":"Lean.registerScopedEnvExtensionUnsafe._redArg","form":"call","modules":9,"references":9,"symbol":"l_Lean_registerScopedEnvExtensionUnsafe___redArg"},
+{"boxed":"l_Lean_registerSimpleScopedEnvExtension___redArg___boxed","by_library":{"Aesop":1,"Batteries":1,"Lean":32,"Mathlib":11},"decl":"Lean.registerSimpleScopedEnvExtension._redArg","form":"call","modules":33,"references":45,"symbol":"l_Lean_registerSimpleScopedEnvExtension___redArg"},
+{"boxed":null,"by_library":{"Lean":12},"decl":"Lean.scopedEnvExtensionsRef","form":"global","modules":4,"references":12,"symbol":"l_Lean_scopedEnvExtensionsRef"}
+]}
