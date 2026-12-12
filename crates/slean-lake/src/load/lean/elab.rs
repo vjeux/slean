@@ -130,6 +130,17 @@ lean_obj::global! {
     pub static PERSISTENT_ENV_EXTENSIONS_REF: Obj = "l_Lean_persistentEnvExtensionsRef";
 }
 
+lean_obj::import! {
+    fn st_mk_ref_cache(a: Obj) -> Obj = "lean_st_mk_ref";
+}
+
+/// `builtin_initialize importEnvCache : IO.Ref (Std.HashMap (Array Import) Environment) ←
+/// IO.mkRef {}` (`Lake/Load/Lean/Elab.lean`): its `initFn`, an empty map (`emptyWithCapacity 8`)
+/// in a new reference. The all-Rust binary has no compiled initializer to resolve it from.
+pub fn init_fn_import_env_cache() -> Result<Obj, IoError> {
+    Ok(st_mk_ref_cache(lean_containers::hash_map::raw::empty(8)))
+}
+
 /// `Lake.processHeader header opts inputCtx` on `messages`: the header's imports through the
 /// cache; when importing fails, an empty environment and the error as a message at the header.
 fn process_header(
