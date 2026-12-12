@@ -10,8 +10,9 @@ lean_obj::import! {
 
 /// `Lean.Meta.Grind.instAndThenVarCollector`
 pub(crate) fn c_l_lean_meta_grind_instandthenvarcollector() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_meta_grind_instandthenvarcollector_closed_0());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_meta_grind_instandthenvarcollector_closed_0()
+    });
     V.get().clone()
 }
 
@@ -25,15 +26,17 @@ pub(crate) fn c_l_lean_meta_grind_instandthenvarcollector_closed_0() -> lean_obj
 
 /// `Lean.Meta.Grind.instCoeFunVarRenameForallVar`
 pub(crate) fn c_l_lean_meta_grind_instcoefunvarrenameforallvar() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_1());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_1()
+    });
     V.get().clone()
 }
 
 /// `Lean.Meta.Grind.instCoeFunVarRenameForallVar._closed_0`
 pub(crate) fn c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_0() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_uint64_ofnat_boxed_0()));
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_uint64_ofnat_boxed_0())
+    });
     V.get().clone()
 }
 
@@ -41,17 +44,16 @@ pub(crate) fn c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_0() -> lea
 pub(crate) fn c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_meta_grind_instcoefunvarrenameforallvar_closed_0();
-        lean_obj::Value::into_obj(
-            p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(x_1.clone()),
-        )
+        lean_obj::Value::into_obj(p_l_lean_meta_grind_instcoefunvarrenameforallvar_lam_0_boxed_1(x_1.clone()))
     });
     V.get().clone()
 }
 
 /// `Lean.Meta.Grind.SolverExtensionStateSpec`
 pub(crate) fn c_l_lean_meta_grind_solverextensionstatespec() -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| c_l_lean_meta_grind_solverextensionstatespec_closed_0());
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_lean_meta_grind_solverextensionstatespec_closed_0()
+    });
     V.get().clone()
 }
 
@@ -63,3 +65,4 @@ pub(crate) fn c_l_lean_meta_grind_solverextensionstatespec_closed_0() -> lean_ob
     });
     V.get().clone()
 }
+
