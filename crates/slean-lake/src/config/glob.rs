@@ -7,7 +7,7 @@
 #![forbid(unsafe_code)]
 
 use lean_obj::{LString, Obj, Value};
-use lean_types::init::prelude::{Name, NameView};
+use lean_types::init::prelude::Name;
 
 /// A glob's constructor index and name.
 fn parts(g: &Obj) -> (u8, &Name) {
@@ -30,29 +30,25 @@ pub fn to_string_port(g: Obj) -> LString {
     ))
 }
 
-/// `Name`'s `==`: the same components.
+/// `Name`'s `==` (`Name.beq`, C's `lean_name_eq`): the same object, else the cached hashes,
+/// then the components (lean-types' `BEq for Name`). Lake asks it for every import against every
+/// glob of every library (`findModule?`), mostly of names that differ, which the hashes settle.
 pub fn name_eq(a: &Name, b: &Name) -> bool {
-    if a.ptr_eq(b) {
-        return true;
-    }
-    match (a.view(), b.view()) {
-        (NameView::Anonymous, NameView::Anonymous) => true,
-        (NameView::Str { pre: pa, str: x }, NameView::Str { pre: pb, str: y }) => {
-            x.as_bytes() == y.as_bytes() && name_eq(pa, pb)
-        }
-        (NameView::Num { pre: pa, i: x }, NameView::Num { pre: pb, i: y }) => {
-            x == y && name_eq(pa, pb)
-        }
-        _ => false,
-    }
+    lean_types::derive::BEq::beq(a, b)
 }
 
-/// `Name.isPrefixOf p n`: `p` is `n` or one of its prefixes.
+/// `Name.isPrefixOf p n`: `p` is `n` or one of its prefixes, walking `n`'s prefixes through
+/// the constructor's field (no view).
 pub fn is_prefix_of(p: &Name, n: &Name) -> bool {
-    match n.view() {
-        NameView::Anonymous => matches!(p.view(), NameView::Anonymous),
-        NameView::Str { pre, .. } | NameView::Num { pre, .. } => {
-            name_eq(p, n) || is_prefix_of(p, pre)
+    let mut n = n.obj();
+    loop {
+        if name_eq(p, Name::cast_ref(n)) {
+            return true;
+        }
+        match n.ctor() {
+            Some(c) => n = c.field(0),
+            // `anonymous`, which `p` is not.
+            None => return false,
         }
     }
 }
