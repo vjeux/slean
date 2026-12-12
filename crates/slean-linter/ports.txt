@@ -276,6 +276,13 @@ Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findCodeQualitySource?._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Linter.findMatchingDecl?._redArg
 
+# The linters' addLinter initFns (kernel perf, the all-Rust finish line's init steps)
+_private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1774244096._hygCtx._hyg.2 = linter_startup::init_fn_add_suspicious_unexpander_patterns
+_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.88313950._hygCtx._hyg.2 = linter_startup::init_fn_add_index_linter
+_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.4228040398._hygCtx._hyg.2 = linter_startup::init_fn_add_list_variables_linter
+_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3756037646._hygCtx._hyg.2 = linter_startup::init_fn_add_omit
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.initFn._@.Lean.Linter.UnusedVariables.1044370963._hygCtx._hyg.2 = linter_startup::init_fn_add_unused_variables
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
 # ---- end of generated constants ----
