@@ -879,6 +879,15 @@ pub trait MessageLogApi: Sized {
         self,
         v: crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
     ) -> Self;
+    /// `{ self with loggedKinds := f self.loggedKinds }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_logged_kinds(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
+        )
+            -> crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
+    ) -> Self;
 }
 
 impl MessageLogApi for MessageLog {
@@ -1009,6 +1018,19 @@ impl MessageLogApi for MessageLog {
             let mut m = o.make_mut().expect("a constructor");
             m.set(2, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_logged_kinds(
+        self,
+        f: impl FnOnce(
+            crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
+        )
+            -> crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(2);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(2, v);
         lean_obj::Lean::from_obj(o)
     }
 }

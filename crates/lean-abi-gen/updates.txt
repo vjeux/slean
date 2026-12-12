@@ -14,3 +14,9 @@ Lean.MessageLog.reported
 Lean.MessageLog.unreported
 Lean.PersistentEnvExtensionState.importedEntries
 _private.Lean.Environment.0.Lean.VisibilityMap.private
+Lean.Core.State.env
+Lean.Core.State.infoState
+Lean.Core.State.traceState
+Lean.MessageLog.loggedKinds
+Lean.Kernel.Environment.extGens
+Lean.Kernel.Environment.trackedGen
