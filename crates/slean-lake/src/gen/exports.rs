@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc7dbfbf07b60925
+//! ports.txt fingerprint: f044b288bde3844e
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -9627,6 +9627,10 @@ lean_obj::export! {
     port "Lake.importModulesUsingCache" = crate::load::lean::elab::import_modules_using_cache {
         fn l_Lake_importModulesUsingCache(x0: lean_obj::LArray<lean_types::lean::setup::Import>, x1: lean_types::lean::data::options::Options, x2: u32, x3: void) -> eio lean_types::lean::environment::LeanEnvironment;
         boxed l_Lake_importModulesUsingCache___boxed;
+    }
+    port "_private.Lake.Load.Lean.Elab.0.Lake.initFn._@.Lake.Load.Lean.Elab.851604885._hygCtx._hyg.2" = crate::load::lean::elab::init_fn_import_env_cache {
+        fn l___private_Lake_Load_Lean_Elab_0__Lake_initFn_00___x40_Lake_Load_Lean_Elab_851604885____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lake_Load_Lean_Elab_0__Lake_initFn_00___x40_Lake_Load_Lean_Elab_851604885____hygCtx___hyg_2____boxed;
     }
     port "Lake.importConfigFile" = crate::load::lean::elab::import_config_file {
         fn l_Lake_importConfigFile(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: void) -> lean_obj::Obj;
