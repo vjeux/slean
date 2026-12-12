@@ -348,15 +348,23 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             names,
             boxed,
             arity,
+            wrap,
+            wrap_arity,
         } => {
             use lean_obj::Value as _;
             let n = |i: usize| shared(name(names[i]));
-            // The declaration's value: its constant (arity 0) or its closure.
+            // The declaration's value: its constant (arity 0) or its closure, in its wrapper's
+            // closure when it has one (`SimpleHandler.toHandler D`).
             let value = || {
-                if *arity == 0 {
+                let v = if *arity == 0 {
                     shared(lean_obj::builtin::decl_global(boxed))
                 } else {
                     shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
+                };
+                if wrap.is_empty() {
+                    v
+                } else {
+                    shared(lean_obj::builtin::decl_pap(wrap, *wrap_arity, vec![v])).into_obj()
                 }
             };
             match *registrar {
