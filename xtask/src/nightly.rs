@@ -17,7 +17,8 @@ use crate::util::repo_root;
 use std::time::Instant;
 
 pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-j N]
-      The nightly run: lean-build, slean, the AOT library, oracle mathlib, mathlib-modules
+      The nightly run: lean-build, slean (the profile-guided toolchain, xtask slean --pgo), the AOT
+      library, oracle mathlib, mathlib-modules
       (default with AOT, interpreter variant, images passes), ASan smoke, the full memcheck suite;
       each step timed,
       its summary lines kept, and the whole compared with the previous night
@@ -28,7 +29,8 @@ pub const USAGE: &str = "  nightly [--skip STEP]... [--only STEP]... [--list] [-
 /// -j bound, `{mathlib}` the oracle's Mathlib checkout).
 const STEPS: &[(&str, &[&str])] = &[
     ("lean-build", &["lean-build"]),
-    ("slean", &["slean", "--lto"]),
+    // the release and benchmark toolchain (spec 004 FR21): profile-guided
+    ("slean", &["slean", "--pgo"]),
     (
         "mathlib",
         &["oracle", "mathlib", "--slean", "{lean}", "--strict"],
@@ -115,7 +117,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let (skip, only) = (values("--skip"), values("--only"));
     let jobs = values("-j").pop().unwrap_or_else(|| "20".to_string());
     let root = repo_root();
-    let lean = root.join("target/slean-toolchain/bin/lean");
+    let lean = root.join("target/slean-pgo-toolchain/bin/lean");
     let commit = std::process::Command::new("git")
         .args(["rev-parse", "--short=12", "HEAD"])
         .current_dir(&root)
