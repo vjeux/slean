@@ -1534,6 +1534,9 @@ Lean.Meta.Sym.Arith.instMonadRingNormM._lam_3 = arith::norm::norm_ring_modify (v
 Lean.Meta.Sym.Arith.instMonadSemiringNormM._lam_0 = arith::norm::norm_semiring_get (via Lean.Meta.Sym.Arith.NormM)
 Lean.Meta.Sym.Arith.instMonadSemiringNormM._lam_3 = arith::norm::norm_semiring_modify (via Lean.Meta.Sym.Arith.NormM)
 Lean.Meta.Sym.Arith.instMonadGetVarNormM._lam_0 = arith::norm::norm_get_var (via Lean.Meta.Sym.Arith.NormM)
+Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_0 = arith::norm::norm_canon_expr (via Lean.Meta.Sym.Arith.NormM)
+Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_1 = arith::norm::norm_synth_instance_q (via Lean.Meta.Sym.Arith.NormM)
+Lean.Meta.Sym.Arith.instMonadMkVarNormM._lam_0 = arith::norm::norm_mk_var (via Lean.Meta.Sym.Arith.NormM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Cadical.State.adding = gen_constants::c_l_lean_cadical_state_adding
 Lean.Cadical.State.configuring = gen_constants::c_l_lean_cadical_state_configuring

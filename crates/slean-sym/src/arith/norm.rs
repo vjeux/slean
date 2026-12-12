@@ -4053,3 +4053,28 @@ pub fn norm_get_var(
 ) -> Res<lean_obj::Obj> {
     Ok(get_var(d, &Nat::from_obj(x.clone())).into_obj())
 }
+
+/// `instMonadCanonNormM`'s `canonExpr e` (`_lam_0`): `shareCommon (← Sym.canon e)`.
+pub fn norm_canon_expr(d: &mut NormM<'_>, e: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    canon_expr(d, Expr::from_obj(e)).map(|e| e.into_obj())
+}
+
+/// `instMonadCanonNormM`'s `synthInstance? e` (`_lam_1`): `Sym.synthInstance? e`.
+pub fn norm_synth_instance_q(d: &mut NormM<'_>, e: lean_obj::Obj) -> Res<lean_obj::Obj> {
+    use lean_types::OptionApi as _;
+    Ok(match synth_instance_q(d, Expr::from_obj(e))? {
+        Some(i) => lean_types::Option::<Expr>::some(i),
+        None => lean_types::Option::<Expr>::none(),
+    }
+    .into_obj())
+}
+
+/// `instMonadMkVarNormM`'s `mkVar e` (`_lam_0`; `ExprPtr`'s captured `BEq`/`Hashable` unused).
+pub fn norm_mk_var(
+    d: &mut NormM<'_>,
+    _beq: lean_obj::Obj,
+    _hashable: lean_obj::Obj,
+    e: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    Ok(mk_var(d, &Expr::from_obj(e)).into_obj())
+}
