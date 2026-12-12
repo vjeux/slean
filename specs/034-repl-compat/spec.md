@@ -40,6 +40,8 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 
 *Pipelining (FR6, no opt-in):* requests are read as they come; a reference command on no environment or on one already recorded, and a reference tactic on a proof state already recorded, run in parallel with the requests around them, and the responses come out in input order with the ids sequential processing gives. Any other request (pickles, batches, requests with extensions, input that does not parse, and commands or tactics whose text may act on the world: `#eval`, `run_cmd`, `IO`, …) runs once every earlier request is answered, and nothing after it starts before it is done. Imports run one at a time in the process (two at once lose each other's modules: the end of one resets the global flags that let the other run its initializers).
 
+*Header cache (FR6, no opt-in):* a request on no environment whose header (its text, up to the end of the imports) was imported before, without a message, reuses that import's environment instead of importing again, with a fresh, empty map of realized constants in its import realization context, the one mutable part a new import makes (`finalizeImport`). Everything else an import builds comes from files that cannot change during a session, and each module's initializers run once a process either way (`interpretedModInits`). AI-prover harnesses that send the whole file, `import Mathlib` included, with every request get the import's seconds back on every request after the first. `SLEAN_REPL_HEADER_CACHE=0` imports every time.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -49,7 +51,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR3 | `xtask repl diff --suites pickles` (each side reads both sides' pickles) | integration |
 | FR4 | `xtask repl diff` (no reference input carries `slean`; the extension requests in `--suites extensions`) | integration |
 | FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
-| FR6 | `xtask repl bench` (reference REPL against `slean repl` on a Mathlib session: the import, 60 theorems on its environment, 30 tactics on one proof state, sequential and pipelined, alternating order, responses compared; a pool of 4 processes for memory); `xtask repl diff --suites generated` (`pipelined-mixed`, and every suite written at once) | integration |
+| FR6 | `xtask repl bench` (reference REPL against `slean repl` on a Mathlib session: the import, 60 theorems on its environment, 30 tactics on one proof state, sequential and pipelined, alternating order, responses compared; a pool of 4 processes for memory); `xtask repl diff --suites generated` (`pipelined-mixed`, `header-repeat`, and every suite written at once) | integration |
 | FR7 | `xtask repl diff --suites extensions` (each batch result against its tactic sent alone to the reference, and the ids after the batch) | integration |
 | FR8 | `xtask repl diff --suites extensions` (each batch result against its command sent alone to the reference, an item on an environment of the batch, and the ids after the batch) | integration |
 | FR9 | `xtask repl diff --suites extensions` (a tactic and a command of seconds given 300 ms, alone and in a batch, the ids after them, the session time) | integration |

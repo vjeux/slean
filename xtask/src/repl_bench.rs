@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 
 pub const USAGE: &str = "\
   repl bench --repl DIR --mathlib DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
-             [--rounds N] [--pool K] [--json FILE] [--keep DIR]
+             [--rounds N] [--pool K] [--workloads W,…] [--prover N] [--verify-batch]
+             [--json FILE] [--keep DIR]
       spec 034 FR6: the reference REPL (DIR's .lake/build/bin/repl, built with TC, default elan's
       v4.36.0) against the candidate (default `<repo>/target/slean-toolchain/bin/lean repl`) on
       sessions over the Mathlib project DIR (its LEAN_PATH from TC's `lake env`): `import
@@ -22,7 +23,13 @@ pub const USAGE: &str = "\
       the import written at once). N rounds (default 3) alternate the sides' order; the best
       round is reported with each round's pairs, the responses compared, and K processes per
       side (default 4, 0 for none) hold the imported Mathlib at once to sum their proportional
-      memory (PSS). --keep: each workload's requests and best responses in DIR.";
+      memory (PSS). --workloads: only those (import, theorems, theorems-pipelined, tactics,
+      tactics-pipelined, tactics-twice, prover, prover-pipelined, prover-checked, search-batch):
+      the prover workloads send N (default 6) of the theorems as AI-prover harnesses do, the
+      whole file with `import Mathlib` in every request: the reference imports each time and
+      keeps every import (about 2 GB more a request), slean imports once.
+      --verify-batch: the prover files through the candidate's `verify-batch` too (spec 033),
+      plain and --strict. --keep: each workload's requests and best responses in DIR.";
 
 /// The theorems of the `theorems` workloads: short goals across Mathlib's usual tactics.
 pub const THEOREMS: &[&str] = &[
@@ -130,6 +137,9 @@ pub const SEARCH_TACTICS: &[&str] = &[
 struct Workload {
     name: &'static str,
     requests: Vec<String>,
+    /// The candidate's requests when they differ (slean's extensions: a batch for the reference's
+    /// requests one by one, cheat checks added).
+    candidate: Option<Vec<String>>,
     pipelined_from: Option<usize>,
 }
 
@@ -137,8 +147,13 @@ fn json_str(s: &str) -> String {
     serde_json::Value::String(s.into()).to_string()
 }
 
-fn workloads() -> Vec<Workload> {
+fn workloads(prover_n: usize) -> Vec<Workload> {
     let import = "{\"cmd\": \"import Mathlib\"}".to_string();
+    let prover: Vec<String> = THEOREMS
+        .iter()
+        .take(prover_n)
+        .map(|t| format!("{{\"cmd\": {}}}", json_str(&format!("{PROVER_HEADER}{t}"))))
+        .collect();
     let theorems: Vec<String> = std::iter::once(import.clone())
         .chain(
             THEOREMS
@@ -161,29 +176,125 @@ fn workloads() -> Vec<Workload> {
         Workload {
             name: "import",
             requests: vec![import],
+            candidate: None,
             pipelined_from: None,
         },
         Workload {
             name: "theorems",
             requests: theorems.clone(),
+            candidate: None,
             pipelined_from: None,
         },
         Workload {
             name: "theorems-pipelined",
             requests: theorems,
+            candidate: None,
             pipelined_from: Some(1),
         },
         Workload {
             name: "tactics",
             requests: tactics.clone(),
+            candidate: None,
             pipelined_from: None,
         },
         Workload {
             name: "tactics-pipelined",
-            requests: tactics,
+            requests: tactics.clone(),
+            candidate: None,
             pipelined_from: Some(2),
         },
+        // The tactics twice, sequential: the second pass shows the cost of the first use of each
+        // function (loading, decoding and compiling the code the tactics run).
+        Workload {
+            name: "tactics-twice",
+            requests: tactics
+                .iter()
+                .cloned()
+                .chain(tactics[2..].iter().cloned())
+                .collect(),
+            candidate: None,
+            pipelined_from: None,
+        },
+        // AI-prover harnesses (Kimina, DeepSeek-Prover, Goedel-Prover): every request carries the
+        // whole file, header and preamble included, on no environment.
+        Workload {
+            name: "prover",
+            requests: prover.clone(),
+            candidate: None,
+            pipelined_from: None,
+        },
+        Workload {
+            name: "prover-pipelined",
+            requests: prover.clone(),
+            candidate: None,
+            pipelined_from: Some(1),
+        },
+        // The same with slean's cheat checks (spec 034 FR10) on every request; compared without
+        // their `slean` key.
+        Workload {
+            name: "prover-checked",
+            requests: prover.clone(),
+            candidate: Some(
+                prover
+                    .iter()
+                    .map(|r| {
+                        format!(
+                            "{}, \"slean\": {{\"cheatCheck\": true}}}}",
+                            r.trim_end_matches('}')
+                        )
+                    })
+                    .collect(),
+            ),
+            pipelined_from: Some(1),
+        },
+        // A search's candidates as one tactic batch (spec 034 FR7) against the reference's
+        // requests one by one.
+        Workload {
+            name: "search-batch",
+            requests: tactics.clone(),
+            candidate: Some(vec![
+                tactics[0].clone(),
+                tactics[1].clone(),
+                format!(
+                    "{{\"proofState\": 0, \"slean\": {{\"tactics\": [{}]}}}}",
+                    SEARCH_TACTICS
+                        .iter()
+                        .map(|t| json_str(t))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            ]),
+            pipelined_from: None,
+        },
     ]
+}
+
+/// The header and preamble of an AI-prover request (Kimina's and DeepSeek-Prover's).
+pub const PROVER_HEADER: &str = "import Mathlib\nimport Aesop\n\nset_option maxHeartbeats 400000\n\nopen BigOperators Real Nat Topology Rat\n\n";
+
+/// A candidate's responses as the reference's would read: a batch's results one by one, and
+/// each response without slean's `slean` key.
+fn as_reference(responses: &[String]) -> Vec<serde_json::Value> {
+    let mut out = vec![];
+    for r in responses {
+        let Ok(mut v) = serde_json::from_str::<serde_json::Value>(r.trim()) else {
+            out.push(serde_json::Value::String(r.clone()));
+            continue;
+        };
+        if let Some(results) = v
+            .get("slean")
+            .and_then(|s| s.get("results"))
+            .and_then(|r| r.as_array())
+        {
+            out.extend(results.iter().cloned());
+            continue;
+        }
+        if let Some(o) = v.as_object_mut() {
+            o.remove("slean");
+        }
+        out.push(v);
+    }
+    out
 }
 
 /// A side: its name, command line, and the toolchain `bin` directory first on its PATH (the
@@ -221,7 +332,13 @@ struct Run {
 }
 
 /// Spawns `side` on `lean_path` and drives it through `w`; its responses and usage.
-fn run_session(side: &Side, w: &Workload, lean_path: &str, cwd: &Path) -> Result<Run, String> {
+fn run_session(
+    side: &Side,
+    requests: &[String],
+    pipelined_from: Option<usize>,
+    lean_path: &str,
+    cwd: &Path,
+) -> Result<Run, String> {
     let started = Instant::now();
     let mut child = Command::new(&side.argv[0])
         .args(&side.argv[1..])
@@ -266,12 +383,12 @@ fn run_session(side: &Side, w: &Workload, lean_path: &str, cwd: &Path) -> Result
             .and_then(|()| stdin.flush())
             .map_err(|e| format!("{}: writing a request: {e}", side.name))
     };
-    let n = w.requests.len();
+    let n = requests.len();
     let mut k = 0;
     while k < n {
-        if w.pipelined_from.is_some_and(|from| k >= from) {
+        if pipelined_from.is_some_and(|from| k >= from) {
             let mut all = String::new();
-            for r in &w.requests[k..] {
+            for r in &requests[k..] {
                 all.push_str(r);
                 all.push_str("\n\n");
             }
@@ -288,7 +405,7 @@ fn run_session(side: &Side, w: &Workload, lean_path: &str, cwd: &Path) -> Result
             break;
         }
         let sent_at = Instant::now();
-        send(&mut stdin, &w.requests[k])?;
+        send(&mut stdin, &requests[k])?;
         responses.push(
             rx.recv_timeout(timeout)
                 .map_err(|_| format!("{}: no response to request {}", side.name, k + 1))?,
@@ -477,10 +594,11 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
     let warm = Workload {
         name: "warm-up",
         requests: vec!["{\"cmd\": \"import Mathlib\"}".into()],
+        candidate: None,
         pipelined_from: None,
     };
     for s in &sides {
-        run_session(s, &warm, &lean_path, &cwd)?;
+        run_session(s, &warm.requests, None, &lean_path, &cwd)?;
     }
     let mut report = serde_json::Map::new();
     println!(
@@ -491,12 +609,36 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         "{:<20} {:>10} {:>10} {:>10} {:>10} {:>10}  {}",
         "workload", "side", "import s", "rest s", "cpu s", "rss MB", "rounds (wall s)"
     );
-    for w in workloads() {
+    let only: Option<Vec<String>> = a
+        .value("workloads")
+        .map(|w| w.split(',').map(String::from).collect());
+    let prover_n: usize = a
+        .value("prover")
+        .map(|r| r.parse().map_err(|_| "--prover N".to_string()))
+        .transpose()?
+        .unwrap_or(6);
+    for w in workloads(prover_n) {
+        if only
+            .as_ref()
+            .is_some_and(|o| !o.iter().any(|n| n == w.name))
+        {
+            continue;
+        }
         let mut runs: [Vec<Run>; 2] = [vec![], vec![]];
         for round in 0..rounds {
             let order: [usize; 2] = if round % 2 == 0 { [0, 1] } else { [1, 0] };
             for s in order {
-                runs[s].push(run_session(&sides[s], &w, &lean_path, &cwd)?);
+                let reqs = match (s, &w.candidate) {
+                    (1, Some(c)) => c,
+                    _ => &w.requests,
+                };
+                runs[s].push(run_session(
+                    &sides[s],
+                    reqs,
+                    w.pipelined_from,
+                    &lean_path,
+                    &cwd,
+                )?);
             }
         }
         let best = |rs: &[Run]| -> Run {
@@ -515,10 +657,15 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             let p = Path::new(dir).join(format!("{}.in", w.name));
             std::fs::write(&p, w.requests.join("\n\n") + "\n\n").map_err(|e| e.to_string())?;
         }
-        let identical = rb
+        let reference: Vec<serde_json::Value> = rb
             .responses
             .iter()
-            .zip(&cb.responses)
+            .map(|r| serde_json::from_str(r.trim()).unwrap_or(serde_json::Value::String(r.clone())))
+            .collect();
+        let candidate = as_reference(&cb.responses);
+        let identical = reference
+            .iter()
+            .zip(&candidate)
             .filter(|(a, b)| a == b)
             .count();
         let mut entry = serde_json::Map::new();
@@ -548,7 +695,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
             "",
             rb.rest_s / cb.rest_s.max(1e-9),
             identical,
-            rb.responses.len().max(cb.responses.len())
+            reference.len().max(candidate.len())
         );
         // The requests where the candidate is most behind (sequential workloads).
         if w.pipelined_from.is_none()
@@ -559,7 +706,7 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 .map(|i| (cb.latencies[i] - rb.latencies[i], i))
                 .collect();
             ratios.sort_by(|a, b| b.0.total_cmp(&a.0));
-            for (ratio, i) in ratios.iter().take(3) {
+            for (ratio, i) in ratios.iter().filter(|(d, _)| *d > 0.0).take(3) {
                 println!(
                     "{:<20} most behind the reference: request {} {:.3} s against {:.3} s (+{:.3} s): {}",
                     "",
@@ -571,9 +718,52 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
                 );
             }
         }
+        if w.name == "tactics-twice" {
+            let n = SEARCH_TACTICS.len();
+            for (s, b) in [(0, &rb), (1, &cb)] {
+                if b.latencies.len() == 2 + 2 * n {
+                    let first: f64 = b.latencies[2..2 + n].iter().sum();
+                    let second: f64 = b.latencies[2 + n..].iter().sum();
+                    println!(
+                        "{:<20} {:>10}: first pass {:.3} s, second pass {:.3} s",
+                        "", sides[s].name, first, second
+                    );
+                }
+            }
+        }
         entry.insert("identical".into(), serde_json::json!(identical));
         entry.insert("requests".into(), serde_json::json!(w.requests.len()));
         report.insert(w.name.into(), serde_json::Value::Object(entry));
+    }
+    if a.has("verify-batch") {
+        // spec 033: the prover workload's files through `slean verify-batch` (one warm process per
+        // header, the files in parallel), plain and with every check of `--strict`.
+        let files: Vec<String> = THEOREMS
+            .iter()
+            .take(prover_n.max(1))
+            .map(|t| format!("{PROVER_HEADER}{t}"))
+            .collect();
+        let mut vb = serde_json::Map::new();
+        for strict in [false, true] {
+            let (wall, cpu, rss, ok) =
+                verify_batch_run(&sides[1], &files, &lean_path, &cwd, strict)?;
+            let label = if strict {
+                "verify-batch --strict"
+            } else {
+                "verify-batch"
+            };
+            println!(
+                "{label:<24} {} files: {wall:.2} s wall, {cpu:.1} s cpu, {:.0} MB; {ok}/{} ok",
+                files.len(),
+                rss as f64 / 1024.0,
+                files.len()
+            );
+            vb.insert(
+                label.into(),
+                serde_json::json!({"wall_s": wall, "cpu_s": cpu, "rss_kb": rss, "ok": ok, "files": files.len()}),
+            );
+        }
+        report.insert("verify-batch".into(), serde_json::Value::Object(vb));
     }
     if pool_k > 0 {
         let mut pools = serde_json::Map::new();
@@ -602,4 +792,57 @@ pub fn run(a: &crate::util::Args) -> Result<(), String> {
         .map_err(|e| format!("{f}: {e}"))?;
     }
     Ok(())
+}
+
+/// `slean verify-batch` (the candidate's binary) on `files`: wall and CPU seconds, peak RSS in
+/// KiB, and how many files are ok.
+fn verify_batch_run(
+    side: &Side,
+    files: &[String],
+    lean_path: &str,
+    cwd: &Path,
+    strict: bool,
+) -> Result<(f64, f64, u64, usize), String> {
+    let dir = std::env::temp_dir().join(format!("slean-repl-bench-vb-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let input = dir.join("in.jsonl");
+    let output = dir.join("out.jsonl");
+    let lines: Vec<String> = files
+        .iter()
+        .enumerate()
+        .map(|(k, code)| serde_json::json!({"id": k, "code": code}).to_string())
+        .collect();
+    std::fs::write(&input, lines.join("\n") + "\n").map_err(|e| e.to_string())?;
+    let started = Instant::now();
+    let mut cmd = Command::new(&side.argv[0]);
+    cmd.arg("verify-batch")
+        .arg(&input)
+        .arg("--out")
+        .arg(&output)
+        .current_dir(cwd)
+        .env("LEAN_PATH", lean_path)
+        .env("PATH", side.path())
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
+    if strict {
+        cmd.arg("--strict");
+    }
+    let child = cmd.spawn().map_err(|e| format!("verify-batch: {e}"))?;
+    use wait4::Wait4 as _;
+    let r = child.wait4().map_err(|e| format!("wait4: {e}"))?;
+    let wall = started.elapsed().as_secs_f64();
+    let out = std::fs::read_to_string(&output).unwrap_or_default();
+    let ok = out
+        .lines()
+        .filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter(|v| v.get("ok").and_then(|o| o.as_bool()) == Some(true))
+        .count();
+    let _ = std::fs::remove_dir_all(&dir);
+    Ok((
+        wall,
+        (r.rusage.utime + r.rusage.stime).as_secs_f64(),
+        r.rusage.maxrss / 1024,
+        ok,
+    ))
 }

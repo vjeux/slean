@@ -75,6 +75,23 @@ pub fn generated_inputs() -> Vec<(String, String)> {
                 r##"{"cmd": "#check a3", "env": 3}"##,
             ]),
         ),
+        // spec 034 FR6: requests that import the same header again (the candidate's header
+        // cache), with constants realized from imported definitions, an unknown module, and
+        // another header.
+        (
+            "header-repeat".into(),
+            q(&[
+                r##"{"cmd": "import Lean\ntheorem r1 (n : Nat) : List.replicate (n + 1) 0 = 0 :: List.replicate n 0 := by simp [List.replicate]"}"##,
+                r##"{"cmd": "import Lean\n#check @Nat.lcm.eq_1\nopen Lean in\n#eval show CoreM Bool from do return (← getEnv).contains ``Nat.lcm.eq_1"}"##,
+                r##"{"cmd": "import Lean\nopen Lean in\n#eval show CoreM Bool from do return (← getEnv).contains ``Nat.lcm.eq_1"}"##,
+                r##"{"cmd": "import Lean\ntheorem r2 (n : Nat) : List.replicate (n + 1) 0 = 0 :: List.replicate n 0 := by simp [List.replicate]\n#check @Nat.lcm.eq_1"}"##,
+                r##"{"cmd": "import Lean.NoSuchModule\ntheorem bad : True := trivial"}"##,
+                r##"{"cmd": "import Lean.NoSuchModule\ntheorem bad : True := trivial"}"##,
+                r##"{"cmd": "import Lean.Elab.Command\ntheorem r3 : True := trivial"}"##,
+                r##"{"cmd": "import Lean\nopen Lean in\n#eval show CoreM Bool from do return (← getEnv).contains ``List.replicate.eq_2"}"##,
+                r##"{"cmd": "theorem r4 : (2 : Nat) + 2 = 4 := rfl", "env": 2}"##,
+            ]),
+        ),
         // A request that ends the process: the session ends there, with its exit code.
         (
             "process-exit".into(),
@@ -401,9 +418,11 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "pool",
         "json",
         "keep",
+        "workloads",
+        "prover",
     ];
     let a = crate::util::Args::parse(args, &with_values)?;
-    a.check(&with_values)?;
+    a.check(&[&with_values[..], &["verify-batch"]].concat())?;
     let out = a
         .value("out")
         .map(PathBuf::from)
