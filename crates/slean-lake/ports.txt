@@ -1614,6 +1614,7 @@ Lake.Package.lint = cli::actions::package_lint
 Lake.Workspace.evalLeanFile = cli::actions::workspace_eval_lean_file
 _private.Lake.CLI.Translate.0.Lake.descopeSyntax = cli::translate::descope_syntax
 _private.Lake.CLI.Translate.0.Lake.descopeTSyntax = cli::translate::descope_t_syntax
+Lake.Package.mkConfigString = cli::translate::package_mk_config_string
 Lake.invalidConfigEnvVar = cli::serve::invalid_config_env_var
 Lake.sleanDescribe = cli::serve::slean_describe
 Lake.setupFile = cli::serve::setup_file
