@@ -393,7 +393,11 @@ impl Closure {
     pub fn call<M: MonadHandle>(&self, m: &mut M, args: Vec<Obj>) -> Result<Obj, Obj> {
         let mut a = AbiArgs::new();
         m.push_args(&mut a);
-        let mut all: Vec<*mut lean_object> = args.into_iter().map(Obj::into_raw).collect();
+        // Sized up front: collecting `args` in place and then pushing the context arguments and
+        // the world token reallocated (and copied) the vector on most calls.
+        let mut all: Vec<*mut lean_object> =
+            Vec::with_capacity(args.len() + a.as_slice().len() + 1);
+        all.extend(args.into_iter().map(Obj::into_raw));
         for (i, &p) in a.as_slice().iter().enumerate() {
             if M::SCALARS >> i & 1 == 1 {
                 // Closure application takes a scalar context argument boxed.
