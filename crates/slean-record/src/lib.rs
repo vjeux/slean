@@ -600,7 +600,23 @@ fn mix(a: Fp, b: Fp, c: Fp) -> Fp {
 /// Records a read of the extension `ext`'s state (INCREMENTAL.md 11) in the current frame.
 pub fn record_ext(ext: Fp) {
     if active() {
+        trace_whole_read(ext);
         record(Read::Ext { ext }, ext_version(ext));
+    }
+}
+
+/// `SLEAN_RECORD_TRACE_EXT=<extension name>` (with `SLEAN_RECORD_NAMES=1`): prints where each
+/// recorded whole read of that extension comes from, to find reads a key would make precise.
+fn trace_whole_read(ext: Fp) {
+    static TRACED: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    let Some(name) = TRACED.get_or_init(|| std::env::var("SLEAN_RECORD_TRACE_EXT").ok()) else {
+        return;
+    };
+    if hint_of(&Read::Ext { ext }).as_deref() == Some(name.as_str()) {
+        eprintln!(
+            "slean-record: whole read of {name}\n{}",
+            std::backtrace::Backtrace::force_capture()
+        );
     }
 }
 
