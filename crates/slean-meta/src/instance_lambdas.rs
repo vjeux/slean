@@ -55,3 +55,75 @@ pub fn inst_beq_instance_entry(a: &Obj, b: &Obj) -> u8 {
     use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
     (InstanceEntry::cast_ref(a).val() == InstanceEntry::cast_ref(b).val()) as u8
 }
+
+lean_obj::import! {
+    /// Init's `List.toString` without its erased type (`_redArg`): the element instance and the
+    /// list, both owned.
+    fn list_to_string_red_arg(inst: Obj, l: Obj) -> lean_obj::LString = "l_List_toString___redArg";
+}
+
+/// `RecursorInfo.instToString._lam_0` (RecursorInfo.lean:53), the instance's closed term giving
+/// it the element `ToString` instances of `paramsPos` (`Option Nat`), `indicesPos` (`Nat`),
+/// `produceMotive` (`Bool`) and `univLevelPos` (`RecursorUnivLevelPos`): one field per line
+/// between braces, `motive` being `numParams`.
+pub fn recursor_info_to_string(
+    params_inst: Obj,
+    indices_inst: Obj,
+    produce_inst: Obj,
+    univs_inst: Obj,
+    info: Obj,
+) -> Obj {
+    let c = info.ctor().expect("a RecursorInfo");
+    let name = |i: usize| {
+        lean_calls::init::data::to_string::name::to_string(
+            lean_types::init::prelude::Name::cast_ref(c.field(i)).clone(),
+            true,
+        )
+        .as_str()
+        .to_owned()
+    };
+    let nat = |i: usize| lean_obj::Nat::cast_ref(c.field(i)).to_string();
+    let len = |i: usize| {
+        let mut n = 0usize;
+        let mut l = c.field(i).clone();
+        while let Some(cell) = l.ctor().map(|cc| cc.field(1).clone()) {
+            n += 1;
+            l = cell;
+        }
+        n
+    };
+    let list = |inst: Obj, i: usize| {
+        list_to_string_red_arg(inst, c.field(i).clone())
+            .as_str()
+            .to_owned()
+    };
+    let bool_s = |b: u8| if b != 0 { "true" } else { "false" };
+    let num_params = len(5);
+    let mut s = String::new();
+    s.push_str("{\n  name           := ");
+    s.push_str(&name(0));
+    s.push_str("\n  type           := ");
+    s.push_str(&name(1));
+    s.push_str("\n  univs          := ");
+    s.push_str(&list(univs_inst, 2));
+    s.push_str("\n  depElim        := ");
+    s.push_str(bool_s(c.u8(0)));
+    s.push_str("\n  recursive      := ");
+    s.push_str(bool_s(c.u8(1)));
+    s.push_str("\n  numArgs        := ");
+    s.push_str(&nat(3));
+    s.push_str(&format!("\n  numParams      := {num_params}"));
+    s.push_str(&format!("\n  numIndices     := {}", len(6)));
+    s.push_str(&format!("\n  numMinors      := {}", len(7)));
+    s.push_str("\n  major          := ");
+    s.push_str(&nat(4));
+    s.push_str(&format!("\n  motive         := {num_params}"));
+    s.push_str("\n  paramsAtMajor  := ");
+    s.push_str(&list(params_inst, 5));
+    s.push_str("\n  indicesAtMajor := ");
+    s.push_str(&list(indices_inst, 6));
+    s.push_str("\n  produceMotive  := ");
+    s.push_str(&list(produce_inst, 7));
+    s.push_str("\n}");
+    lean_obj::LString::new(&s).into_obj()
+}

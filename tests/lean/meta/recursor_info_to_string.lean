@@ -1,9 +1,13 @@
 import Lean
 open Lean Meta
 
-/-! ToString RecursorInfo, which the module holds as a global (spec 002 FR16), against Lean. -/
+/-! `ToString RecursorInfo` (RecursorInfo.lean:53) through its compiled lambda, against Lean:
+the info of a plain recursor, an indexed family's, Eq's and a dependent eliminator's. -/
+
+inductive Vec (α : Type) : Nat → Type where
+  | nil : Vec α 0
+  | cons : α → Vec α n → Vec α (n + 1)
 
 #eval show MetaM Unit from do
-  IO.println (toString (← mkRecursorInfo ``Nat.rec))
-  IO.println (toString (← mkRecursorInfo ``Eq.rec))
-  IO.println (toString (← mkRecursorInfo ``List.rec))
+  for n in [``Nat.rec, ``Vec.rec, ``Eq.rec, ``List.recOn, ``Nat.casesOn] do
+    IO.println (toString (← mkRecursorInfo n))
