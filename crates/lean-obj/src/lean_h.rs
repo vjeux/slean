@@ -153,6 +153,65 @@ pub fn array_fswap(a: Obj, i: &Nat, j: &Nat) -> Obj {
     a.set(i, vj).set(j, vi).into_obj()
 }
 
+/// `lean_array_propagate_mark` (`Array.propagateMark xs ys`, which is `ys` in the logic): `ys`, given
+/// `xs`'s linear mark (in place when `ys` is exclusive, else on a copy) when `xs` carries one.
+pub fn array_propagate_mark(src: &Obj, dst: Obj) -> Obj {
+    if LArray::<Obj>::cast_ref(src).is_marked_linear() {
+        LArray::<Obj>::from_obj(dst).mark_linear().into_obj()
+    } else {
+        dst
+    }
+}
+
+#[cfg(test)]
+mod propagate_mark_tests {
+    use super::*;
+    use slean_rt_full as _;
+
+    fn marked(a: &Obj) -> bool {
+        LArray::<Obj>::cast_ref(a).is_marked_linear()
+    }
+
+    fn array(v: usize) -> Obj {
+        LArray::<Obj>::from_vec(vec![Obj::boxed(v)]).into_obj()
+    }
+
+    /// spec 016 FR53: `Array.propagateMark xs ys` is `ys` itself when `xs` has no linear mark.
+    #[test]
+    fn propagate_mark_from_an_unmarked_source_is_the_destination() {
+        let ys = array(2);
+        let p = ys.as_raw();
+        let r = array_propagate_mark(&array(1), ys);
+        assert_eq!(r.as_raw(), p);
+        assert!(!marked(&r));
+    }
+
+    /// spec 016 FR53: from a marked source, an exclusive destination is marked in place and a
+    /// shared one on a copy, the other references keeping the unmarked original.
+    #[test]
+    fn propagate_mark_marks_an_exclusive_destination_in_place_and_a_shared_one_on_a_copy() {
+        let xs = LArray::<Obj>::from_vec(vec![Obj::boxed(1)])
+            .mark_linear()
+            .into_obj();
+        assert!(marked(&xs));
+        let ys = array(2);
+        let p = ys.as_raw();
+        let r = array_propagate_mark(&xs, ys);
+        assert_eq!(r.as_raw(), p);
+        assert!(marked(&r));
+        let zs = array(3);
+        let shared = zs.clone();
+        let r = array_propagate_mark(&xs, zs);
+        assert_ne!(r.as_raw(), shared.as_raw());
+        assert!(marked(&r));
+        assert!(!marked(&shared));
+        assert_eq!(
+            LArray::<Obj>::cast_ref(&r).get(0).and_then(|o| o.unbox()),
+            Some(3)
+        );
+    }
+}
+
 /// `lean_array_set` (`Array.set!`): `array_fset` in bounds, else `lean_array_set_panic`: Lean's
 /// panic `Error: index out of bounds` and `a` unchanged.
 pub fn array_set(a: Obj, i: &Nat, v: Obj) -> Obj {

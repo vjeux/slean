@@ -6386,8 +6386,7 @@ pub fn d_l_lake_packageconfig_allowimportall_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_34 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -6628,8 +6627,7 @@ pub fn d_l_lake_packageconfig_bindir_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_13.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_13.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -6873,8 +6871,7 @@ pub fn d_l_lake_packageconfig_bootstrap_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_5 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -7148,8 +7145,7 @@ pub fn d_l_lake_packageconfig_buildarchive_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_16.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_16.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -7379,8 +7375,7 @@ pub fn d_l_lake_packageconfig_builddir_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_10.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_10.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -7620,8 +7615,7 @@ pub fn d_l_lake_packageconfig_builtinlint_x3f_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_35.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_35.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -7851,8 +7845,7 @@ pub fn d_l_lake_packageconfig_checks_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_36.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_36.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -8082,8 +8075,7 @@ pub fn d_l_lake_packageconfig_description_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_24.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_24.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -8315,8 +8307,7 @@ pub fn d_l_lake_packageconfig_enableartifactcache_x3f_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_31.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_31.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -8558,8 +8549,7 @@ pub fn d_l_lake_packageconfig_extradeptargets_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_6.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_6.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -8805,8 +8795,7 @@ pub fn d_l_lake_packageconfig_fixedtoolchain_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_37 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -9042,8 +9031,7 @@ pub fn d_l_lake_packageconfig_homepage_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_26.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_26.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -9273,8 +9261,7 @@ pub fn d_l_lake_packageconfig_irdir_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_14.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_14.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -9512,8 +9499,7 @@ pub fn d_l_lake_packageconfig_keywords_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_25.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_25.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -9743,8 +9729,7 @@ pub fn d_l_lake_packageconfig_leanlibdir_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_11.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_11.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -9988,8 +9973,7 @@ pub fn d_l_lake_packageconfig_libprefixonwindows_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_33 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -10235,8 +10219,7 @@ pub fn d_l_lake_packageconfig_license_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_27.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_27.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -10466,8 +10449,7 @@ pub fn d_l_lake_packageconfig_licensefiles_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_28.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_28.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -10707,8 +10689,7 @@ pub fn d_l_lake_packageconfig_lintdriver_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_20.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_20.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -10940,8 +10921,7 @@ pub fn d_l_lake_packageconfig_lintdriverargs_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_21.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_21.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -11173,8 +11153,7 @@ pub fn d_l_lake_packageconfig_moreglobalserverargs_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_8.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_8.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -11414,8 +11393,7 @@ pub fn d_l_lake_packageconfig_nativelibdir_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_12.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_12.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -11659,8 +11637,7 @@ pub fn d_l_lake_packageconfig_precompilemodules_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_7 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -11927,8 +11904,7 @@ pub fn d_l_lake_packageconfig_preferreleasebuild_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_17 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -12184,8 +12160,7 @@ pub fn d_l_lake_packageconfig_readmefile_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_29.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_29.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -12423,8 +12398,7 @@ pub fn d_l_lake_packageconfig_releaserepo_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_15.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_15.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -12668,8 +12642,7 @@ pub fn d_l_lake_packageconfig_reservoir_proj_redarg_lam_2(
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
     let x_40 = lean_obj::Obj::boxed(x_30 as usize);
-    let x_41 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_40.clone()]);
+    let x_41 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_40.clone());
     let mut x_44 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -12930,8 +12903,7 @@ pub fn d_l_lake_packageconfig_restoreallartifacts_x3f_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_32.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_32.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -13161,8 +13133,7 @@ pub fn d_l_lake_packageconfig_srcdir_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_9.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_9.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -13400,8 +13371,7 @@ pub fn d_l_lake_packageconfig_testdriver_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_18.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_18.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -13641,8 +13611,7 @@ pub fn d_l_lake_packageconfig_testdriverargs_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_19.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_19.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -13872,8 +13841,7 @@ pub fn d_l_lake_packageconfig_toleanconfig_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_4.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_4.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -14113,8 +14081,7 @@ pub fn d_l_lake_packageconfig_toworkspaceconfig_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_3.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_3.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -14354,8 +14321,7 @@ pub fn d_l_lake_packageconfig_version_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_22.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_22.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
@@ -14593,8 +14559,7 @@ pub fn d_l_lake_packageconfig_versiontags_proj_redarg_lam_2(
         c.u8(8 * (28 - c.num_objs()) + 6)
     };
     let mut _x_38 = lean_obj::Obj::boxed(0);
-    let x_40 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_23.clone()]);
+    let x_40 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_23.clone());
     let mut x_42 = lean_obj::Obj::new_ctor(
         0,
         [
