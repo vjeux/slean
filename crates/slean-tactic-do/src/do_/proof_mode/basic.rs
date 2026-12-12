@@ -155,11 +155,21 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, b))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mstart",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMStart",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Basic.lean:56"
+    )]
     pub fn elab_m_start(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_start(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mstop",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMStop",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Basic.lean:59"
+    )]
     pub fn elab_m_stop(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_stop(t, stx)

@@ -65,6 +65,11 @@ pub mod exports {
         super::false_prop(&u, &σs)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mexfalso",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMExfalso",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Exfalso.lean:24"
+    )]
     pub fn elab_m_exfalso(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_exfalso(t, stx)
     }

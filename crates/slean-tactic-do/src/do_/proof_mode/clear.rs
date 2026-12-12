@@ -67,6 +67,11 @@ pub fn elab_m_clear(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mclear",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMClear",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Clear.lean:19"
+    )]
     pub fn elab_m_clear(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::elab_m_clear(t, &stx)
     }
