@@ -4859,6 +4859,11 @@ lean_obj::import! {
 /// `elabStructureCommand` (`@[builtin_inductive_elab Lean.Parser.Command.«structure»]`), built
 /// here (spec 002 FR16) as an `import!` pap of its ported `mkInductiveView` (a closure stored in
 /// an attribute, PORTING.md); its registration (startup code) is compiler-ir's.
+#[lean_obj::builtin_inductive_elab(
+    "Lean.Parser.Command.structure",
+    decl = "Lean.Elab.Command.Structure.elabStructureCommand",
+    lean_src = "Lean/Elab/Structure.lean:1520"
+)]
 pub fn elab_structure_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     use lean_types::lean::elab::mutual_inductive::{InductiveElabDescr, InductiveElabDescrApi};
     InductiveElabDescr::mk(struct_descr_mk_inductive_view_pap().into_obj())

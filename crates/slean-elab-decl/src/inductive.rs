@@ -1001,11 +1001,27 @@ pub fn mk_inductive_elab_descr(
 }
 
 /// `elabInductiveCommand := mkInductiveElabDescr` (`inductive`, `class inductive`).
+#[lean_obj::builtin_inductive_elab(
+    "Lean.Parser.Command.inductive",
+    decl = "Lean.Elab.Command.elabInductiveCommand",
+    lean_src = "Lean/Elab/Inductive.lean:346"
+)]
+#[lean_obj::builtin_inductive_elab(
+    "Lean.Parser.Command.classInductive",
+    decl = "Lean.Elab.Command.elabInductiveCommand",
+    lean_src = "Lean/Elab/Inductive.lean:346",
+    ordinal = "1"
+)]
 pub fn elab_inductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     mk_inductive_elab_descr(false)
 }
 
 /// `elabCoinductiveCommand := mkInductiveElabDescr (isCoinductive := true)`.
+#[lean_obj::builtin_inductive_elab(
+    "Lean.Parser.Command.coinductive",
+    decl = "Lean.Elab.Command.elabCoinductiveCommand",
+    lean_src = "Lean/Elab/Inductive.lean:349"
+)]
 pub fn elab_coinductive_command() -> lean_types::lean::elab::mutual_inductive::InductiveElabDescr {
     mk_inductive_elab_descr(true)
 }

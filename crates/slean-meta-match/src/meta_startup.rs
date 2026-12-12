@@ -351,8 +351,29 @@ pub fn match_pattern_attr_validate(
     r
 }
 
-/// MatchPatternAttr's `builtin_initialize matchPatternAttr : TagAttribute ← registerTagAttribute
-/// (logWrites := true) `match_pattern … (validate := …)`: its `initFn`.
+/// Instructs the pattern matcher to unfold occurrences of this definition.
+///
+/// By default, only constructors and literals can be used for pattern matching. Using
+/// `@[match_pattern]` allows using other definitions, as long as they eventually reduce to
+/// constructors and literals.
+///
+/// Example:
+/// ```
+/// @[match_pattern]
+/// def yellowString : String := "yellow"
+///
+/// def isYellow (color : String) : Bool :=
+///   match color with
+///   | yellowString => true
+///   | _ => false
+/// ```
+#[lean_obj::builtin_doc(
+    decl = "Lean.matchPatternAttr",
+    lean_src = "Lean/Meta/Match/MatchPatternAttr.lean:15",
+    doc,
+    range = "15:0-40:116",
+    selection = "34:19-34:35"
+)]
 pub fn init_fn_match_pattern_attr()
 -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
     use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};

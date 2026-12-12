@@ -49,8 +49,32 @@ pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
     )
 }
 
-/// `src/Lean/Elab/ComputedFields.lean`'s `builtin_initialize computedFieldAttr : TagAttribute ←
-/// registerTagAttribute `computed_field "…" fun _ => …`: its `initFn`.
+/// Marks a function as a computed field of an inductive.
+///
+/// Computed fields are specified in the with-block of an inductive type declaration. They can be used
+/// to allow certain values to be computed only once at the time of construction and then later be
+/// accessed immediately.
+///
+/// Example:
+/// ```
+/// inductive NatList where
+///   | nil
+///   | cons : Nat → NatList → NatList
+/// with
+///   @[computed_field] sum : NatList → Nat
+///   | .nil => 0
+///   | .cons x l => x + l.sum
+///   @[computed_field] length : NatList → Nat
+///   | .nil => 0
+///   | .cons _ l => l.length + 1
+/// ```
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.ComputedFields.computedFieldAttr",
+    lean_src = "Lean/Elab/ComputedFields.lean:41",
+    doc,
+    range = "41:0-66:102",
+    selection = "63:19-63:36"
+)]
 pub fn init_fn_computed_field_attr() -> Result<Obj, IoError> {
     slean_elab::trace_startup::register_tag_attribute(
         "computed_field",
