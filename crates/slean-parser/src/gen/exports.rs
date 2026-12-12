@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f8a2934e5e936821
+//! ports.txt fingerprint: 504e7730a87d2faa
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -3267,21 +3267,6 @@ lean_obj::export! {
     }
     global l_Lean_Parser_instInhabitedPrattParsingTables = crate::gen_constants::c_l_lean_parser_instinhabitedprattparsingtables;
     global l_Lean_Parser_withForbiddens___auto__1 = crate::gen_constants::c_l_lean_parser_withforbiddens_auto_1;
-    port "Lean.Parser.andthenInfo._lam_1" = crate::gen_constants::d_l_lean_parser_andtheninfo_lam_1 {
-        fn l_Lean_Parser_andthenInfo___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Parser.andthenInfo._lam_0" = crate::gen_constants::d_l_lean_parser_andtheninfo_lam_0 {
-        fn l_Lean_Parser_andthenInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Parser.nodeInfo._lam_0" = crate::gen_constants::d_l_lean_parser_nodeinfo_lam_0 {
-        fn l_Lean_Parser_nodeInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Parser.unicodeSymbolInfo._lam_0" = crate::gen_constants::d_l_lean_parser_unicodesymbolinfo_lam_0 {
-        fn l_Lean_Parser_unicodeSymbolInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
-    }
-    port "Lean.Parser.symbolInfo._lam_0" = crate::gen_constants::d_l_lean_parser_symbolinfo_lam_0 {
-        fn l_Lean_Parser_symbolInfo___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
-    }
 }
 
 lean_obj::export! {
