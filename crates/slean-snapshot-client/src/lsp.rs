@@ -95,6 +95,10 @@ impl LspClient {
         let mut child = Command::new(program)
             .args(args)
             .current_dir(cwd)
+            // The watchdog starts its file workers from `LEAN_SYSROOT`/`LEAN_WORKER_PATH` when
+            // set (`findWorkerPath`): unset, the worker is the server's own binary.
+            .env_remove("LEAN_SYSROOT")
+            .env_remove("LEAN_WORKER_PATH")
             .envs(envs.iter().map(|(k, v)| (k, v)))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
