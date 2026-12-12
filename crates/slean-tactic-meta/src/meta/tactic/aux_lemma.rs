@@ -59,9 +59,14 @@ fn names_beq(a: &List<Name>, b: &List<Name>) -> bool {
 
 /// The cached lemma for `key`, when its universe parameters are `level_params`.
 fn cached(s: &AuxLemmas, key: &AuxLemmaKey, level_params: &List<Name>) -> Option<Name> {
-    let found =
-        lean_calls::lean::meta::tactic::aux_lemma::phash_map_find_at_mk_aux_lemma(s.lemmas(), key);
-    let (name, lps) = found.get().map(|p| (p.fst().clone(), p.snd().clone()))?;
+    use lean_containers::PersistentHashMapExt as _;
+    let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+        AuxLemmaKey,
+        Prod<Name, List<Name>>,
+    >::cast_ref(s.lemmas());
+    let (name, lps) = lemmas
+        .find(key)
+        .map(|p| (p.fst().clone(), p.snd().clone()))?;
     names_beq(&lps, level_params).then_some(name)
 }
 
@@ -96,8 +101,7 @@ pub fn mk_aux_lemma(
         .get()
         .cloned()
         .unwrap_or_else(|| N_PROOF.get().clone());
-    let aux_name =
-        lean_calls::lean::meta::tactic::aux_lemma::mk_aux_decl_name_at_mk_aux_lemma(m, kind)?;
+    let aux_name = slean_meta_match::ind_pred_below::mk_aux_decl_name(m, &kind)?;
     let all = List::from_vec(vec![aux_name.clone()]);
     let cval = ConstantVal::mk(aux_name.clone(), level_params.clone(), ty.clone());
     let decl = if lean_calls::lean::environment::has_unsafe(env.clone(), &ty)
@@ -115,11 +119,12 @@ pub fn mk_aux_lemma(
     };
     lean_calls::lean::add_decl::lean_add_decl(m.inner_mut(), decl, force_expose)?;
     if defeq {
-        lean_calls::lean::meta::tactic::aux_lemma::tag_attribute_set_tag_at_mk_aux_lemma(
-            m,
-            lean_calls::lean::def_eq_attrib::DEFEQ_ATTR.get().clone(),
-            aux_name.clone(),
-        )?;
+        // `defeqAttr.setTag auxName` (MetaM's `modifyEnv`: the Meta cache reset).
+        let attr = lean_calls::lean::def_eq_attrib::DEFEQ_ATTR.get().clone();
+        slean_env::attributes::tag_attribute_set_tag_check(m.inner_mut(), &attr, &aux_name)?;
+        slean_meta::imports::meta_modify_env(m, |env| {
+            slean_env::attributes::tag_attribute_set_tag_entry(&attr, env, &aux_name)
+        });
     }
     if infer_rfl {
         lean_calls::lean::def_eq_attrib::infer_def_eq_attr(m, aux_name.clone())?;
@@ -137,12 +142,13 @@ pub fn mk_aux_lemma(
     let f = lean_obj::closure::Closure::from_fn(1, move |mut args| {
         let s = AuxLemmas::from_obj(args.pop().expect("one argument"));
         let p = Prod::<AuxLemmaKey, Prod<Name, List<Name>>>::from_obj(captured.get().clone());
-        let lemmas = lean_calls::lean::meta::tactic::aux_lemma::phash_map_insert_at_mk_aux_lemma(
-            s.lemmas().clone(),
-            p.fst().clone(),
-            p.snd().clone(),
-        );
-        AuxLemmas::mk(lemmas).into_obj()
+        use lean_containers::PersistentHashMapExt as _;
+        let lemmas = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+            AuxLemmaKey,
+            Prod<Name, List<Name>>,
+        >::from_obj(s.lemmas().clone())
+        .insert(p.fst().clone(), p.snd().clone());
+        AuxLemmas::mk(lemmas.into_obj()).into_obj()
     });
     let ext = lean_calls::lean::meta::tactic::aux_lemma::AUX_LEMMAS_EXT
         .get()

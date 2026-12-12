@@ -774,6 +774,58 @@ fn throw_attr_not_in_async_ctx<T>(
     core_throw_error(m, md_compose(msg, p))
 }
 
+/// `TagAttribute.setTag attr decl`'s checks: the error when `decl` is imported or not in the present
+/// async context.
+pub fn tag_attribute_set_tag_check(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: &TagAttribute,
+    decl: &Name,
+) -> CoreResult<()> {
+    use lean_types::lean::attributes::AttributeImplApi as _;
+    use lean_types::lean::attributes::AttributeImplCoreApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+    let env = m.with_state(|s| s.env().clone());
+    let name = attr.attr().to_attribute_impl_core().name().clone();
+    if get_module_idx_for_q(&env, decl).get().is_some() {
+        return throw_attr_decl_in_imported_module(m, &name, decl);
+    }
+    let ext = attr.ext();
+    let mode = ext.to_env_extension().async_mode().clone();
+    let ee = lean_types::lean::environment::EnvExtension::<Obj>::from_obj(
+        ext.to_env_extension().clone().into_obj(),
+    );
+    if !crate::environment::env_ext_async_may_modify(&ee, env.clone(), decl.clone(), &mode) {
+        let p = crate::environment::async_prefix_q(env);
+        return throw_attr_not_in_async_ctx(m, &name, decl, &p);
+    }
+    Ok(())
+}
+
+/// `TagAttribute.setTag attr decl`'s `modifyEnv` function: `attr.ext.addEntry (asyncDecl := decl)
+/// env decl` (the caller's `modifyEnv`, so that a `MetaM` caller resets its cache).
+pub fn tag_attribute_set_tag_entry(
+    attr: &TagAttribute,
+    env: LeanEnvironment,
+    decl: &Name,
+) -> LeanEnvironment {
+    use lean_types::lean::environment::{
+        EnvExtensionApi, PersistentEnvExtensionApi, WriteLog, WriteLogApi,
+    };
+    let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(
+        attr.ext().clone().into_obj(),
+    );
+    let mode = ext.to_env_extension().async_mode().clone();
+    crate::environment::add_entry(
+        ext,
+        env,
+        decl.clone().into_obj(),
+        &mode,
+        decl.clone(),
+        WriteLog::decl(decl.clone()),
+    )
+}
+
 /// The default `erase` of an attribute: ``throwError "Attribute `[{name}]` cannot be erased"``.
 pub fn throw_cannot_be_erased<T>(
     m: &mut lean_types::monad::CoreM<'_>,
