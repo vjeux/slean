@@ -3877,7 +3877,6 @@ Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec
 
 _private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop = vocab::syntax::choose_nice_trail_stop
 
-Lean.instToExprHtml.toExpr = data::html::inst_to_expr_html_to_expr
 
 # pending (runtime batch 47): _private.Lean.Syntax.0.Lean.Syntax.updateInfo = vocab::syntax::update_info
 
