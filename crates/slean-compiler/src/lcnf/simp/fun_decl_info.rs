@@ -1,7 +1,7 @@
 //! Port of `Lean.Compiler.LCNF.Simp.FunDeclInfo` (`src/Lean/Compiler/LCNF/Simp/FunDeclInfo.lean`):
 //! the local function declarations' occurrence statistics that decide whether the simplifier
 //! inlines them. A `FunDeclInfoMap` has one field, its `Std.HashMap FVarId FunDeclInfo`.
-//! `FunDeclInfoMap.format` (trace output, through the derived `Repr FunDeclInfo`) stays Lean's.
+//! `FunDeclInfoMap.format` prints through lean-derive's `Repr FunDeclInfo`.
 
 use crate::lcnf::simp::find_fun_decl_follow;
 use lean_containers::hash_map::HashMapExt;
@@ -155,5 +155,38 @@ pub mod entries {
             &code,
             must_inline,
         )?))
+    }
+
+    /// `FunDeclInfoMap.format s`: `\n<binder name> ↦ <repr info>` per entry, in the order of
+    /// `s.map.toList` (the hash map's fold order); the `Repr` is lean-derive's.
+    pub fn format(
+        m: &mut CompilerM<'_>,
+        s: &FunDeclInfoMap,
+    ) -> Result<lean_types::init::data::format::basic::Format, Exception> {
+        use lean_types::init::data::format::basic::{Format, FormatApi};
+        let entries = s.map().fold(Vec::new(), |mut acc, f, info| {
+            acc.push((f.clone(), info.get()));
+            acc
+        });
+        let mut result = Format::nil();
+        for (f, info) in entries {
+            let name = crate::lcnf::compiler_m_ports::get_binder_name(m, &f)?;
+            let name = Format::text(lean_calls::init::data::to_string::name::to_string(
+                name, true,
+            ));
+            let repr = crate::derived::lean_compiler_lcnf_simp_inst_repr_fun_decl_info_repr(
+                info,
+                &lean_obj::Nat::from_u64(0),
+            );
+            let line = Format::append(
+                Format::append(name, Format::text(lean_obj::LString::new(" ↦ "))),
+                repr,
+            );
+            result = Format::append(
+                Format::append(result, Format::text(lean_obj::LString::new("\n"))),
+                line,
+            );
+        }
+        Ok(result)
     }
 }
