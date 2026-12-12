@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9f79a45a44a144fd
+//! ports.txt fingerprint: f342c067dbc23f20
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -2419,6 +2419,22 @@ lean_obj::export! {
         fn l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Hygiene_0__Lean_initFn_00___x40_Lean_Hygiene_3990390237____hygCtx___hyg_4____boxed;
     }
+    port "Lean.Unhygienic.instMonadQuotation._lam_0" = crate::setup_hygiene_instances::unhygienic_get_ref {
+        fn l_Lean_Unhygienic_instMonadQuotation___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Unhygienic_instMonadQuotation___lam__0___boxed;
+    }
+    port "Lean.Unhygienic.instMonadQuotation._lam_1" = crate::setup_hygiene_instances::unhygienic_with_ref {
+        fn l_Lean_Unhygienic_instMonadQuotation___lam__1(x0: _ O, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Unhygienic_instMonadQuotation___lam__1___boxed;
+    }
+    port "Lean.Unhygienic.instMonadQuotation._lam_2" = crate::setup_hygiene_instances::unhygienic_get_curr_macro_scope {
+        fn l_Lean_Unhygienic_instMonadQuotation___lam__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Unhygienic_instMonadQuotation___lam__2___boxed;
+    }
+    port "Lean.Unhygienic.instMonadQuotation._lam_3" = crate::setup_hygiene_instances::unhygienic_with_fresh_macro_scope {
+        fn l_Lean_Unhygienic_instMonadQuotation___lam__3(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Unhygienic_instMonadQuotation___lam__3___boxed;
+    }
     global l_Lean_Unhygienic_instMonadQuotation = crate::gen_constants::c_l_lean_unhygienic_instmonadquotation;
 }
 
@@ -3918,6 +3934,18 @@ lean_obj::export! {
     port "Lean.ModuleSetup.load" = crate::setup::module_setup_load {
         fn l_Lean_ModuleSetup_load(x0: &lean_types::init::system::file_path::FilePath, x1: void) -> eio lean_types::lean::setup::ModuleSetup;
         boxed l_Lean_ModuleSetup_load___boxed;
+    }
+    port "Lean.instCoeNameImport._lam_0" = crate::setup_hygiene_instances::inst_coe_name_import_lam_0 {
+        fn l_Lean_instCoeNameImport___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToStringImport._lam_0" = crate::setup_hygiene_instances::inst_to_string_import_lam_0 {
+        fn l_Lean_instToStringImport___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instToJsonImportArtifacts._lam_0" = crate::setup_hygiene_instances::inst_to_json_import_artifacts_lam_0 {
+        fn l_Lean_instToJsonImportArtifacts___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.instFromJsonImportArtifacts._lam_0" = crate::setup_hygiene_instances::inst_from_json_import_artifacts_lam_0 {
+        fn l_Lean_instFromJsonImportArtifacts___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Plugin_instCoeFilePath = crate::gen_constants::c_l_lean_plugin_instcoefilepath;
     global l_Lean_Plugin_instFromJson = crate::gen_constants::c_l_lean_plugin_instfromjson;

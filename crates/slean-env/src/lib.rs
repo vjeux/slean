@@ -45,6 +45,7 @@ pub mod resolve_name;
 pub mod safe_exponentiation;
 pub mod scoped_env_extension;
 pub mod setup;
+pub mod setup_hygiene_instances;
 pub mod structure;
 pub mod structure_startup;
 

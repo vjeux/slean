@@ -3,7 +3,7 @@
 //! Ported by kernel perf for olean/db (the all-Rust finish line's init steps); the module's
 //! `by exact decl_name%` defaults are its generated constants.
 
-use lean_obj::{Obj, Value as _};
+use lean_obj::Obj;
 
 /// `builtin_initialize labelExtensionMapRef : IO.Ref LabelExtensionMap ← IO.mkRef {}`: its
 /// `initFn` (`{}` the empty `Std.HashMap Name LabelExtension`).

@@ -925,6 +925,16 @@ Lean.registerLabelAttr = label_attribute::register_label_attr
 Lean.labelled = label_attribute::labelled
 _private.Lean.LabelAttribute.0.Lean.initFn._@.Lean.LabelAttribute.897315755._hygCtx._hyg.2 = label_attribute_startup::init_fn_label_extension_map_ref
 
+# Lean.Setup's and Lean.Hygiene's hand-written instances' lambdas (kernel perf for olean/db; the all-Rust finish line's unresolved symbols)
+Lean.instCoeNameImport._lam_0 = setup_hygiene_instances::inst_coe_name_import_lam_0
+Lean.instToStringImport._lam_0 = setup_hygiene_instances::inst_to_string_import_lam_0
+Lean.instToJsonImportArtifacts._lam_0 = setup_hygiene_instances::inst_to_json_import_artifacts_lam_0
+Lean.instFromJsonImportArtifacts._lam_0 = setup_hygiene_instances::inst_from_json_import_artifacts_lam_0
+Lean.Unhygienic.instMonadQuotation._lam_0 = setup_hygiene_instances::unhygienic_get_ref
+Lean.Unhygienic.instMonadQuotation._lam_1 = setup_hygiene_instances::unhygienic_with_ref
+Lean.Unhygienic.instMonadQuotation._lam_2 = setup_hygiene_instances::unhygienic_get_curr_macro_scope
+Lean.Unhygienic.instMonadQuotation._lam_3 = setup_hygiene_instances::unhygienic_with_fresh_macro_scope
+
 # runtime's remaining declarations with no live reference (refscan --module --all --mathlib, Dec 11)
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.TagAttribute.setTag
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkAttributeImplOfConstantUnsafe

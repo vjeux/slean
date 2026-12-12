@@ -1435,6 +1435,11 @@ Lean.SubExpr.Pos.foldr = vocab::sub_expr::pos_foldr
 Lean.SubExpr.Pos.all = vocab::sub_expr::pos_all
 _private.Lean.SubExpr.0.Lean.SubExpr.Pos.ofStringCoord = vocab::sub_expr::of_string_coord
 Lean.SubExpr.Pos.fromString? = vocab::sub_expr::from_string_q
+Lean.SubExpr.Pos.instRepr._lam_0 = vocab::sub_expr_instances::pos_inst_repr_lam_0
+Lean.SubExpr.Pos.instToJson._lam_0 = vocab::sub_expr_instances::pos_inst_to_json_lam_0
+Lean.SubExpr.Pos.instFromJson._lam_0 = vocab::sub_expr_instances::pos_inst_from_json_lam_0
+Lean.SubExpr.instToJsonFVarId._lam_0 = vocab::sub_expr_instances::inst_to_json_fvar_id_lam_0
+Lean.SubExpr.instFromJsonFVarId._lam_0 = vocab::sub_expr_instances::inst_from_json_fvar_id_lam_0
 # pending (perf, off until the optimization pass: Lean.Data.PersistentHashMap costs +6.07 G on core/grind against its compiled original, oracle Dec 10): _private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.foldlNewEntriesUnsafe = data::persistent_hash_map::foldl_new_entries_unsafe
 Lean.Lsp.Ipc.stdin = data::lsp_ipc::stdin
 Lean.Lsp.Ipc.stdout = data::lsp_ipc::stdout
@@ -3121,6 +3126,9 @@ Lean.Parser.Category.json = data::json_elab::category_json
 Lean.Util = module
 Lean.Data.Lsp = module
 Lean.PostprocessTraces = module
+Lean.PostprocessTraces.Basic = module
+Lean.PostprocessTraces.Postprocessors = module
+Lean.PostprocessTraces.PostprocessTracesCommand = module
 
 # startup (olean/db): Lean.PostprocessTraces.StoredTraces's storedTracesExt.
 _private.Lean.PostprocessTraces.StoredTraces.0.Lean.PostprocessTraces.initFn._@.Lean.PostprocessTraces.StoredTraces.3838848863._hygCtx._hyg.2 = stored_traces_startup::init_fn_stored_traces_ext
