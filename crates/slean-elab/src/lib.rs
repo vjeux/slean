@@ -124,6 +124,7 @@ pub mod quotation {
     pub mod elab;
     pub mod match_syntax;
     pub mod precheck;
+    pub mod startup;
     pub mod util;
 }
 pub mod attributes;
