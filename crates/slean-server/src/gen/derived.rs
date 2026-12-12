@@ -30,6 +30,31 @@ pub fn lean_code_action_inst_inhabited_command_code_actions()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActions>>::mk(<lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value())
 }
+/// `Lean.Lsp.instBEqRpcRef.beq`.
+pub fn lean_lsp_inst_beq_rpc_ref_beq(a: usize, b: usize) -> bool {
+    BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instBEqRpcRef.beq`.
+    pap fn lean_lsp_inst_beq_rpc_ref_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instBEqRpcRef_beq___boxed" / 2;
+}
+/// `Lean.Lsp.instBEqRpcRef`: the closure over its one method.
+pub fn lean_lsp_inst_beq_rpc_ref() -> lean_types::init::prelude::BEq<lean_types::Boxed<usize>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<usize>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<usize>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_beq_rpc_ref_closure()))
+}
+/// `Lean.Lsp.instHashableRpcRef.hash`: its one field's hash mixed into 0.
+pub fn lean_lsp_inst_hashable_rpc_ref_hash(x: usize) -> u64 {
+    lean_types::derive::mix_hash(0, Hashable::hash(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instHashableRpcRef.hash`.
+    pap fn lean_lsp_inst_hashable_rpc_ref_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instHashableRpcRef_hash___boxed" / 1;
+}
+/// `Lean.Lsp.instHashableRpcRef`: the closure over its one method.
+pub fn lean_lsp_inst_hashable_rpc_ref()
+-> lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<usize>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<usize>>>::mk(lean_obj::Value::into_obj(lean_lsp_inst_hashable_rpc_ref_closure()))
+}
 /// `Lean.Lsp.instFromJsonRpcWireFormat.fromJson`.
 pub fn lean_lsp_inst_from_json_rpc_wire_format_from_json(
     x: lean_types::lean::data::json::basic::Json,

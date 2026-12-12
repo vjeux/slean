@@ -682,6 +682,35 @@ pub fn lean_inst_repr_olean_level()
 {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(lean_obj::Value::into_obj(lean_inst_repr_olean_level_closure()))
 }
+/// `Lean.instBEqOptionFlags.beq`.
+pub fn lean_inst_beq_option_flags_beq(a: u16, b: u16) -> bool {
+    BEq::beq(&a, &b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instBEqOptionFlags.beq`.
+    pap fn lean_inst_beq_option_flags_closure() -> lean_obj::closure::Closure = "l_Lean_instBEqOptionFlags_beq___boxed" / 2;
+}
+/// `Lean.instBEqOptionFlags`: the closure over its one method.
+pub fn lean_inst_beq_option_flags() -> lean_types::init::prelude::BEq<lean_types::Boxed<u16>> {
+    <lean_types::init::prelude::BEq<lean_types::Boxed<u16>> as lean_types::init::prelude::BEqApi<
+        lean_types::Boxed<u16>,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_inst_beq_option_flags_closure(),
+    ))
+}
+/// `Lean.instHashableOptionFlags.hash`: its one field's hash mixed into 0.
+pub fn lean_inst_hashable_option_flags_hash(x: u16) -> u64 {
+    lean_types::derive::mix_hash(0, Hashable::hash(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instHashableOptionFlags.hash`.
+    pap fn lean_inst_hashable_option_flags_closure() -> lean_obj::closure::Closure = "l_Lean_instHashableOptionFlags_hash___boxed" / 1;
+}
+/// `Lean.instHashableOptionFlags`: the closure over its one method.
+pub fn lean_inst_hashable_option_flags()
+-> lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_option_flags_closure()))
+}
 /// `Lean.instToJsonPlugin.toJson`.
 pub fn lean_inst_to_json_plugin_to_json(
     x: lean_types::lean::setup::Plugin,

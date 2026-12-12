@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 73d66f882d2087fc
+//! ports.txt fingerprint: 7fee7141d5621254
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -138,6 +138,50 @@ lean_obj::export! {
         fn l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_initFn_00___x40_Lean_Linter_CheckUnivs_1878690737____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_CheckUnivs_0__Lean_Linter_initFn_00___x40_Lean_Linter_CheckUnivs_1878690737____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_linter_codequality_basic = "Lean.Linter.CodeQuality.Basic";
+    initializers runtime_initialize_Lean_Linter_CodeQuality_Basic, meta_initialize_Lean_Linter_CodeQuality_Basic, initialize_Lean_Linter_CodeQuality_Basic;
+    imports [
+        Init_Data_Float: runtime_initialize_Init_Data_Float, initialize_Init_Data_Float;
+        Std_Data_TreeMap_Basic: runtime_initialize_Std_Data_TreeMap_Basic, initialize_Std_Data_TreeMap_Basic;
+        Init_Data_Ord: runtime_initialize_Init_Data_Ord, initialize_Init_Data_Ord;
+        Lean_Data_Json: runtime_initialize_Lean_Data_Json, initialize_Lean_Data_Json;
+    ];
+    phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_Ord, runtime_initialize_Lean_Data_Json] meta [];
+    forward [
+        l_Lean_Linter_CodeQuality_Source_ctorElim(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Source_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim (boxed)
+        l_Lean_Linter_CodeQuality_Source_ctorElim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Source_declaration_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.declaration.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Source_declaration_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.declaration.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Source_module_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.module.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Source_module_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.module.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Value_ctorElim(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Value_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim (boxed)
+        l_Lean_Linter_CodeQuality_Value_ctorElim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Value_dict_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.dict.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Value_dict_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.dict.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Value_scalar_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.scalar.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Linter_CodeQuality_Value_scalar_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.scalar.elim._redArg def (Object, TObject) : TObject
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
+    port "Lean.Linter.CodeQuality.instToJsonEntry.toJson" = crate::derived::lean_linter_code_quality_inst_to_json_entry_to_json {
+        fn l_Lean_Linter_CodeQuality_instToJsonEntry_toJson(x0: lean_types::lean::linter::code_quality::basic::Entry) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Linter_CodeQuality_instToJsonEntry = crate::derived::lean_linter_code_quality_inst_to_json_entry;
+    port "Lean.Linter.CodeQuality.instToJsonSource.toJson" = crate::derived::lean_linter_code_quality_inst_to_json_source_to_json {
+        fn l_Lean_Linter_CodeQuality_instToJsonSource_toJson(x0: lean_types::lean::linter::code_quality::basic::Source) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Linter_CodeQuality_instToJsonSource = crate::derived::lean_linter_code_quality_inst_to_json_source;
+    port "Lean.Linter.CodeQuality.instToJsonValue.toJson" = crate::derived::lean_linter_code_quality_inst_to_json_value_to_json {
+        fn l_Lean_Linter_CodeQuality_instToJsonValue_toJson(x0: lean_types::lean::linter::code_quality::basic::Value) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Linter_CodeQuality_instToJsonValue = crate::derived::lean_linter_code_quality_inst_to_json_value;
 }
 
 lean_obj::export! {
@@ -1368,5 +1412,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_linter, lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter, lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_basic, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }

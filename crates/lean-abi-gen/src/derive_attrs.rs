@@ -368,6 +368,13 @@ impl TypeDb {
             "Int" => "lean_obj::Int",
             "String" => "lean_obj::LString",
             "Lean.Name" => "lean_types::init::prelude::Name",
+            // A structure over a scalar: compiled code passes the scalar (OptionFlags, RpcRef).
+            "Bool" => "bool",
+            "UInt8" => "u8",
+            "UInt16" => "u16",
+            "UInt32" => "u32",
+            "UInt64" => "u64",
+            "USize" => "usize",
             _ => return None,
         })
     }

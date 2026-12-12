@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10d991ee0f704b52
+//! ports.txt fingerprint: 5bbe59ccb1ff1768
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -555,10 +555,6 @@ lean_obj::export! {
         l_Lean_getRecordedOption___boxed(O, O, O, O, O, O) -> O; // Lean.getRecordedOption (boxed)
         l_Lean_getRecordedOption___redArg(O, O, O, O) -> O; // Lean.getRecordedOption._redArg def (Object, Object, @& Object, @& TObject, Void) : Object
         l_Lean_getRecordedOption___redArg___boxed(O, O, O, O, O) -> O; // Lean.getRecordedOption._redArg (boxed)
-        l_Lean_instBEqOptionFlags_beq(u16, u16) -> u8; // Lean.instBEqOptionFlags.beq def (UInt16, UInt16) : UInt8
-        l_Lean_instBEqOptionFlags_beq___boxed(O, O) -> O; // Lean.instBEqOptionFlags.beq (boxed)
-        l_Lean_instHashableOptionFlags_hash(u16) -> u64; // Lean.instHashableOptionFlags.hash def (UInt16) : UInt64
-        l_Lean_instHashableOptionFlags_hash___boxed(O) -> O; // Lean.instHashableOptionFlags.hash (boxed)
         l_Lean_instMonadDeclNameGeneratorOfMonadLift(O, O, O, O) -> O; // Lean.instMonadDeclNameGeneratorOfMonadLift def (Erased, Erased, TObject, Object) : Object
         l_Lean_instMonadDeclNameGeneratorOfMonadLift___redArg(O, O) -> O; // Lean.instMonadDeclNameGeneratorOfMonadLift._redArg def (TObject, Object) : Object
         l_Lean_instMonadRuntimeExceptionReaderT(O, O, O) -> O; // Lean.instMonadRuntimeExceptionReaderT def (Erased, Erased, TObject) : TObject
@@ -580,13 +576,23 @@ lean_obj::export! {
         l_Lean_withSetOptionByName___redArg(O, O, O, O, O) -> O; // Lean.withSetOptionByName._redArg def (TObject, Object, TObject, TObject, TObject) : TObject
         l_Lean_withSetOption___redArg(O, O, O, O, O) -> O; // Lean.withSetOption._redArg def (TObject, Object, Object, TObject, TObject) : TObject
     ];
-    aliases [l_Lean_instBEqOptionFlags, l_Lean_instHashableOptionFlags];
+    aliases [];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats];
     scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
     global l_Lean_Core_instInhabitedCache = crate::derived::lean_core_inst_inhabited_cache;
     global l_Lean_Core_instInhabitedCache_default = crate::derived::lean_core_inst_inhabited_cache_default;
     global l_Lean_instInhabitedDeclNameGenerator = crate::derived::lean_inst_inhabited_decl_name_generator;
     global l_Lean_instInhabitedDeclNameGenerator_default = crate::derived::lean_inst_inhabited_decl_name_generator_default;
+    port "Lean.instBEqOptionFlags.beq" = crate::derived::lean_inst_beq_option_flags_beq {
+        fn l_Lean_instBEqOptionFlags_beq(x0: u16, x1: u16) -> bool;
+        boxed l_Lean_instBEqOptionFlags_beq___boxed;
+    }
+    global l_Lean_instBEqOptionFlags = crate::derived::lean_inst_beq_option_flags;
+    port "Lean.instHashableOptionFlags.hash" = crate::derived::lean_inst_hashable_option_flags_hash {
+        fn l_Lean_instHashableOptionFlags_hash(x0: u16) -> u64;
+        boxed l_Lean_instHashableOptionFlags_hash___boxed;
+    }
+    global l_Lean_instHashableOptionFlags = crate::derived::lean_inst_hashable_option_flags;
     global l_Lean_instInhabitedRecordedDeps = crate::derived::lean_inst_inhabited_recorded_deps;
     global l_Lean_instInhabitedRecordedDeps_default = crate::derived::lean_inst_inhabited_recorded_deps_default;
     port "_private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs" = crate::core_m::decl_name_gen_idxs {
