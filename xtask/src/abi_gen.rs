@@ -1466,7 +1466,29 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     forced.len()
                 );
             }
-            write_constants(&dir, &text, &generated, constants_on, &forced, &auto_on)?;
+            let krate = dir
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            // The registrations are the init steps of the crate's glue (from the IR's init entries,
+            // the same before and after this run regenerates it).
+            let glue = std::fs::read_to_string(dir.join("src").join("gen").join("exports.rs"))
+                .unwrap_or_default();
+            let attrs = crate::builtin_attrs::fr19_constant_attributes(
+                &search,
+                &glue,
+                &krate,
+                &generated.ports,
+            );
+            write_constants(
+                &dir,
+                &text,
+                &generated,
+                constants_on,
+                &forced,
+                &auto_on,
+                &attrs,
+            )?;
             stamp(&dir.display().to_string(), tc);
             continue;
         }
@@ -1935,7 +1957,10 @@ fn write_lake_gen(
 
 /// spec 016 FR46: a crate's generated constants written: `src/gen/constants.rs` (declared by its
 /// `src/lib.rs`) and their entries in ports.txt's generated section, new ones pending until their
-/// landing gate (`on`: every one switched on). A crate with none has neither.
+/// landing gate (`on`: every one switched on). A crate with none has neither. A constant whose
+/// declaration Lean registers (a parser, a doc string: init steps in the crate's glue `exports`)
+/// carries the attributes `builtin-attrs --fr19` writes on a port (spec 002 FR19): `attrs`, by its
+/// function (`builtin_attrs::fr19_constant_attributes`).
 fn write_constants(
     dir: &std::path::Path,
     text: &str,
@@ -1943,6 +1968,7 @@ fn write_constants(
     on: bool,
     forced: &std::collections::BTreeSet<String>,
     auto_on: &std::collections::BTreeSet<String>,
+    attrs: &std::collections::HashMap<String, (String, bool)>,
 ) -> Result<(), String> {
     let entries: Vec<String> = g
         .ports
@@ -1971,7 +1997,7 @@ fn write_constants(
         }
     } else {
         std::fs::create_dir_all(file.parent().unwrap()).map_err(|e| e.to_string())?;
-        std::fs::write(&file, g.file()).map_err(|e| e.to_string())?;
+        std::fs::write(&file, with_fr19_attributes(&g.file(), attrs)).map_err(|e| e.to_string())?;
         if !lib_text.contains(CONSTANTS_MOD) {
             std::fs::write(&lib, format!("{}\n\n{CONSTANTS_MOD}", lib_text.trim_end()))
                 .map_err(|e| e.to_string())?;
@@ -1989,6 +2015,46 @@ fn write_constants(
         }
     }
     Ok(())
+}
+
+/// spec 002 FR19 on spec 016 FR46's file: each registered constant's attribute block (by its
+/// function's name) above its `pub fn`, in place of its doc comment when the block carries Lean's
+/// doc string (as `builtin-attrs --fr19` writes it on a port).
+fn with_fr19_attributes(
+    text: &str,
+    attrs: &std::collections::HashMap<String, (String, bool)>,
+) -> String {
+    if attrs.is_empty() {
+        return text.to_string();
+    }
+    let mut lines: Vec<String> = text.lines().map(str::to_string).collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let name = lines[i]
+            .strip_prefix("pub fn ")
+            .and_then(|r| r.split('(').next())
+            .map(str::to_string);
+        match name.and_then(|n| attrs.get(&n)) {
+            Some((block, doc)) => {
+                let mut top = i;
+                if *doc {
+                    while top > 0 && lines[top - 1].starts_with("///") {
+                        top -= 1;
+                    }
+                }
+                let new: Vec<String> = block.lines().map(str::to_string).collect();
+                let n = new.len();
+                lines.splice(top..i, new);
+                i = top + n + 1;
+            }
+            None => i += 1,
+        }
+    }
+    let mut out = lines.join("\n");
+    if text.ends_with('\n') {
+        out.push('\n');
+    }
+    out
 }
 
 /// `--check-init-order`: [`lean_abi_gen::calls::init_order`] against Lean's generated C.
