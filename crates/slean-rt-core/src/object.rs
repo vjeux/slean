@@ -438,18 +438,28 @@ impl Todo {
     }
 }
 
-/// Pushes the children of `o` (any object kind) on `todo`; `on_external` handles external objects.
+/// Pushes the children of `o` (any object kind) that `visit` accepts on `todo`; `on_external`
+/// handles external objects. The marks filter children before pushing them: one already marked or
+/// scalar (most children of a freshly imported environment are .olean objects, persistent already)
+/// costs one header read instead of a push and a pop.
+#[inline(always)]
 unsafe fn push_children(
     o: *mut lean_object,
     todo: &mut Todo,
+    visit: impl Fn(*mut lean_object) -> bool,
     on_external: unsafe extern "C-unwind" fn(lean_obj_arg) -> lean_obj_res,
 ) {
+    let mut push = |c: *mut lean_object| {
+        if visit(c) {
+            todo.push(c);
+        }
+    };
     unsafe {
         let tag = lean_ptr_tag(o);
         if tag <= LeanMaxCtorTag {
             let it = lean_ctor_obj_cptr(o);
             for i in 0..lean_ctor_num_objs(o) as usize {
-                todo.push(*it.add(i));
+                push(*it.add(i));
             }
             return;
         }
@@ -463,35 +473,35 @@ unsafe fn push_children(
                 }
                 lean_dec(f);
             }
-            LeanTask => todo.push(lean_task_get(o)),
-            LeanPromise => todo.push((*lean_to_promise(o)).m_result as *mut lean_object),
+            LeanTask => push(lean_task_get(o)),
+            LeanPromise => push((*lean_to_promise(o)).m_result as *mut lean_object),
             LeanClosure => {
                 let it = lean_closure_arg_cptr(o);
                 for i in 0..lean_closure_num_fixed(o) as usize {
-                    todo.push(*it.add(i));
+                    push(*it.add(i));
                 }
             }
             LeanArray => {
                 let it = lean_array_cptr(o);
                 for i in 0..lean_array_size(o) {
-                    todo.push(*it.add(i));
+                    push(*it.add(i));
                 }
             }
             LeanThunk => {
                 let t = lean_to_thunk(o);
                 let c = (*t).m_closure.load(Ordering::Relaxed);
                 if !c.is_null() {
-                    todo.push(c);
+                    push(c);
                 }
                 let v = (*t).m_value.load(Ordering::Relaxed);
                 if !v.is_null() {
-                    todo.push(v);
+                    push(v);
                 }
             }
             LeanRef => {
                 let v = (*lean_to_ref(o)).m_value;
                 if !v.is_null() {
-                    todo.push(v);
+                    push(v);
                 }
             }
             _ => lean_internal_panic_unreachable(),
@@ -511,7 +521,8 @@ pub unsafe extern "C-unwind" fn lean_mark_persistent(o: *mut lean_object) {
         unsafe {
             if !lean_is_scalar(o) && lean_has_rc(o) {
                 lean_internal_set_rc(o, 0);
-                push_children(o, &mut todo, mark_persistent_fn);
+                let visit = |c: *mut lean_object| !lean_is_scalar(c) && lean_has_rc(c);
+                push_children(o, &mut todo, visit, mark_persistent_fn);
             }
         }
     }
@@ -549,7 +560,8 @@ pub unsafe extern "C-unwind" fn lean_mark_mt(o: *mut lean_object) {
                         -rc
                     },
                 );
-                push_children(o, &mut todo, mark_mt_fn);
+                let visit = |c: *mut lean_object| !lean_is_scalar(c) && is_unshared(c);
+                push_children(o, &mut todo, visit, mark_mt_fn);
             }
         }
     }
