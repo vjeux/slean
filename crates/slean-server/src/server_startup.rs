@@ -578,3 +578,325 @@ lean_obj::import! {
     pap fn msg_to_interactive_handler() -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__1_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed" / 3;
     pap fn msg_to_interactive_body(msg: Obj, has_widgets: Obj, indent: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Server_FileWorker_WidgetRequests_0__Lean_Widget_initFn___lam__0_00___x40_Lean_Server_FileWorker_WidgetRequests_1264552272____hygCtx___hyg_2____boxed" / 5;
 }
+
+// ----- `RequestHandling.lean`'s `builtin_initialize` of its LSP request handlers -----
+
+mod lsp_rh_insts {
+    lean_obj::global! {
+        pub static FJ_WAIT_FOR_DIAGNOSTICS_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonWaitForDiagnosticsParams";
+        pub static FS_WAIT_FOR_DIAGNOSTICS_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceWaitForDiagnosticsParams";
+        pub static TJ_WAIT_FOR_DIAGNOSTICS: lean_obj::Obj = "l_Lean_Lsp_instToJsonWaitForDiagnostics";
+        pub static FJ_COMPLETION_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonCompletionParams";
+        pub static FS_COMPLETION_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceCompletionParams";
+        pub static TJ_RESOLVABLE_COMPLETION_LIST: lean_obj::Obj = "l_Lean_Lsp_instToJsonResolvableCompletionList";
+        pub static FJ_COMPLETION_ITEM: lean_obj::Obj = "l_Lean_Lsp_instFromJsonCompletionItem";
+        pub static FS_COMPLETION_ITEM: lean_obj::Obj = "l_Lean_Lsp_instFileSourceCompletionItem";
+        pub static TJ_COMPLETION_ITEM: lean_obj::Obj = "l_Lean_Lsp_instToJsonCompletionItem";
+        pub static FJ_HOVER_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonHoverParams";
+        pub static FS_HOVER_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceHoverParams";
+        pub static TJ_HOVER: lean_obj::Obj = "l_Lean_Lsp_instToJsonHover";
+        pub static FJ_TEXT_DOCUMENT_POSITION_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonTextDocumentPositionParams";
+        pub static FS_TEXT_DOCUMENT_POSITION_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceTextDocumentPositionParams";
+        pub static TJ_LEAN_LOCATION_LINK: lean_obj::Obj = "l_Lean_Lsp_instToJsonLeanLocationLink";
+        pub static FJ_DOCUMENT_HIGHLIGHT_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonDocumentHighlightParams";
+        pub static FS_DOCUMENT_HIGHLIGHT_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceDocumentHighlightParams";
+        pub static TJ_DOCUMENT_HIGHLIGHT: lean_obj::Obj = "l_Lean_Lsp_instToJsonDocumentHighlight";
+        pub static FJ_DOCUMENT_SYMBOL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonDocumentSymbolParams";
+        pub static FS_DOCUMENT_SYMBOL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceDocumentSymbolParams";
+        pub static TJ_DOCUMENT_SYMBOL_RESULT: lean_obj::Obj = "l_Lean_Lsp_instToJsonDocumentSymbolResult";
+        pub static FJ_FOLDING_RANGE_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonFoldingRangeParams";
+        pub static FS_FOLDING_RANGE_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceFoldingRangeParams";
+        pub static TJ_FOLDING_RANGE: lean_obj::Obj = "l_Lean_Lsp_instToJsonFoldingRange";
+        pub static FJ_SIGNATURE_HELP_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonSignatureHelpParams";
+        pub static FS_SIGNATURE_HELP_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceSignatureHelpParams";
+        pub static TJ_SIGNATURE_HELP: lean_obj::Obj = "l_Lean_Lsp_instToJsonSignatureHelp";
+        pub static FJ_DOCUMENT_COLOR_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonDocumentColorParams";
+        pub static FS_DOCUMENT_COLOR_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceDocumentColorParams";
+        pub static TJ_COLOR_INFORMATION: lean_obj::Obj = "l_Lean_Lsp_instToJsonColorInformation";
+        pub static FJ_PLAIN_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonPlainGoalParams";
+        pub static FS_PLAIN_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourcePlainGoalParams";
+        pub static TJ_PLAIN_GOAL: lean_obj::Obj = "l_Lean_Lsp_instToJsonPlainGoal";
+        pub static FJ_PLAIN_TERM_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonPlainTermGoalParams";
+        pub static FS_PLAIN_TERM_GOAL_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourcePlainTermGoalParams";
+        pub static TJ_PLAIN_TERM_GOAL: lean_obj::Obj = "l_Lean_Lsp_instToJsonPlainTermGoal";
+    }
+}
+
+type ToJsonInst = lean_types::lean::data::json::from_to_json::basic::ToJson<Obj>;
+
+fn to_json_of(g: &'static lean_obj::ffi::Global<Obj>) -> ToJsonInst {
+    lean_obj::Value::from_obj(g.get().clone())
+}
+
+/// `ToJson (Option α)` at `α`'s instance (`instToJsonOption`).
+fn to_json_option(inst: ToJsonInst) -> ToJsonInst {
+    lean_obj::Value::from_obj(slean_data::data::json_from_to::inst_to_json_option(inst).into_obj())
+}
+
+/// `ToJson (Array α)` at `α`'s instance (`instToJsonArray`).
+fn to_json_array(inst: ToJsonInst) -> ToJsonInst {
+    lean_obj::Value::from_obj(slean_data::data::json_from_to::inst_to_json_array(inst).into_obj())
+}
+
+/// `registerLspRequestHandler method paramType respType handler serialize?` at the param type's
+/// `FromJson`/`FileSource` instances and the response type's `ToJson`.
+fn register_lsp(
+    method: &str,
+    from_json: &'static lean_obj::ffi::Global<Obj>,
+    file_source: &'static lean_obj::ffi::Global<Obj>,
+    to_json: ToJsonInst,
+    handler: lean_obj::closure::Closure,
+    serialize: Option<lean_obj::closure::Closure>,
+) -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
+    let sh = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    crate::server::requests::register_lsp_request_handler(
+        lean_obj::Shared::new(lean_obj::LString::new(method)).into_inner(),
+        lean_obj::Value::from_obj(sh(from_json.get().clone())),
+        lean_obj::Value::from_obj(sh(file_source.get().clone())),
+        lean_obj::Value::from_obj(sh(to_json.into_obj())),
+        sh(handler.into_obj()),
+        match serialize {
+            Some(f) => lean_types::Option::some(sh(f.into_obj())),
+            None => lean_types::Option::none(),
+        },
+    )
+}
+
+/// `src/Lean/Server/FileWorker/RequestHandling.lean`'s `builtin_initialize` registering its
+/// fourteen LSP request handlers (RequestHandling.lean:496): its `initFn`, each registration at
+/// the instances the compiled code specializes it at.
+pub fn init_fn_request_handling_handlers() -> Result<Obj, IoError> {
+    use lsp_rh_insts::*;
+    register_lsp(
+        "textDocument/waitForDiagnostics",
+        &FJ_WAIT_FOR_DIAGNOSTICS_PARAMS,
+        &FS_WAIT_FOR_DIAGNOSTICS_PARAMS,
+        to_json_of(&TJ_WAIT_FOR_DIAGNOSTICS),
+        rh_handlers::handle_wait_for_diagnostics(),
+        None,
+    )?;
+    register_lsp(
+        "textDocument/completion",
+        &FJ_COMPLETION_PARAMS,
+        &FS_COMPLETION_PARAMS,
+        to_json_of(&TJ_RESOLVABLE_COMPLETION_LIST),
+        rh_handlers::handle_completion(),
+        Some(rh_handlers::compress_fast()),
+    )?;
+    register_lsp(
+        "completionItem/resolve",
+        &FJ_COMPLETION_ITEM,
+        &FS_COMPLETION_ITEM,
+        to_json_of(&TJ_COMPLETION_ITEM),
+        rh_handlers::handle_completion_item_resolve(),
+        None,
+    )?;
+    register_lsp(
+        "textDocument/hover",
+        &FJ_HOVER_PARAMS,
+        &FS_HOVER_PARAMS,
+        to_json_option(to_json_of(&TJ_HOVER)),
+        rh_handlers::handle_hover(),
+        None,
+    )?;
+    // `handleDefinition GoToKind.declaration/definition/type`.
+    for (method, kind) in [
+        ("textDocument/declaration", 0),
+        ("textDocument/definition", 1),
+        ("textDocument/typeDefinition", 2),
+    ] {
+        register_lsp(
+            method,
+            &FJ_TEXT_DOCUMENT_POSITION_PARAMS,
+            &FS_TEXT_DOCUMENT_POSITION_PARAMS,
+            to_json_array(to_json_of(&TJ_LEAN_LOCATION_LINK)),
+            rh_handlers::handle_definition(Obj::boxed(kind)),
+            None,
+        )?;
+    }
+    register_lsp(
+        "textDocument/documentHighlight",
+        &FJ_DOCUMENT_HIGHLIGHT_PARAMS,
+        &FS_DOCUMENT_HIGHLIGHT_PARAMS,
+        to_json_array(to_json_of(&TJ_DOCUMENT_HIGHLIGHT)),
+        rh_handlers::handle_document_highlight(),
+        None,
+    )?;
+    register_lsp(
+        "textDocument/documentSymbol",
+        &FJ_DOCUMENT_SYMBOL_PARAMS,
+        &FS_DOCUMENT_SYMBOL_PARAMS,
+        to_json_of(&TJ_DOCUMENT_SYMBOL_RESULT),
+        rh_handlers::handle_document_symbol(),
+        None,
+    )?;
+    register_lsp(
+        "textDocument/foldingRange",
+        &FJ_FOLDING_RANGE_PARAMS,
+        &FS_FOLDING_RANGE_PARAMS,
+        to_json_array(to_json_of(&TJ_FOLDING_RANGE)),
+        rh_handlers::handle_folding_range(),
+        None,
+    )?;
+    register_lsp(
+        "textDocument/signatureHelp",
+        &FJ_SIGNATURE_HELP_PARAMS,
+        &FS_SIGNATURE_HELP_PARAMS,
+        to_json_option(to_json_of(&TJ_SIGNATURE_HELP)),
+        rh_handlers::handle_signature_help(),
+        None,
+    )?;
+    register_lsp(
+        "textDocument/documentColor",
+        &FJ_DOCUMENT_COLOR_PARAMS,
+        &FS_DOCUMENT_COLOR_PARAMS,
+        to_json_array(to_json_of(&TJ_COLOR_INFORMATION)),
+        rh_handlers::handle_document_color(),
+        None,
+    )?;
+    register_lsp(
+        "$/lean/plainGoal",
+        &FJ_PLAIN_GOAL_PARAMS,
+        &FS_PLAIN_GOAL_PARAMS,
+        to_json_option(to_json_of(&TJ_PLAIN_GOAL)),
+        rh_handlers::handle_plain_goal(),
+        None,
+    )?;
+    register_lsp(
+        "$/lean/plainTermGoal",
+        &FJ_PLAIN_TERM_GOAL_PARAMS,
+        &FS_PLAIN_TERM_GOAL_PARAMS,
+        to_json_option(to_json_of(&TJ_PLAIN_TERM_GOAL)),
+        rh_handlers::handle_plain_term_goal(),
+        None,
+    )
+}
+
+mod rh_handlers {
+    lean_obj::import! {
+        pub pap fn handle_wait_for_diagnostics() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleWaitForDiagnostics___boxed" / 3;
+        pub pap fn handle_completion() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleCompletion___boxed" / 3;
+        pub pap fn compress_fast() -> lean_obj::closure::Closure = "l_Lean_Lsp_ResolvableCompletionList_compressFast___boxed" / 1;
+        pub pap fn handle_completion_item_resolve() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleCompletionItemResolve___boxed" / 3;
+        pub pap fn handle_hover() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleHover___boxed" / 3;
+        pub pap fn handle_definition(kind: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleDefinition___boxed" / 4;
+        pub pap fn handle_document_highlight() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleDocumentHighlight___boxed" / 3;
+        pub pap fn handle_document_symbol() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleDocumentSymbol___boxed" / 3;
+        pub pap fn handle_folding_range() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleFoldingRange___boxed" / 3;
+        pub pap fn handle_signature_help() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleSignatureHelp___boxed" / 3;
+        pub pap fn handle_document_color() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleDocumentColor___boxed" / 3;
+        pub pap fn handle_plain_goal() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handlePlainGoal___boxed" / 3;
+        pub pap fn handle_plain_term_goal() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handlePlainTermGoal___boxed" / 3;
+    }
+}
+
+mod lsp_stateful_insts {
+    lean_obj::global! {
+        pub static FJ_INLAY_HINT_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonInlayHintParams";
+        pub static FS_INLAY_HINT_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceInlayHintParams";
+        pub static TJ_INLAY_HINT: lean_obj::Obj = "l_Lean_Lsp_instToJsonInlayHint";
+        pub static TN_INLAY_HINT_STATE: lean_obj::Obj = "l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_InlayHints_3310298766____hygCtx___hyg_16_";
+        pub static INLAY_HINT_STATE_INIT: lean_obj::Obj = "l_Lean_Server_FileWorker_InlayHintState_init";
+        pub static FJ_SEMANTIC_TOKENS_RANGE_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonSemanticTokensRangeParams";
+        pub static FS_SEMANTIC_TOKENS_RANGE_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceSemanticTokensRangeParams";
+        pub static FJ_SEMANTIC_TOKENS_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFromJsonSemanticTokensParams";
+        pub static FS_SEMANTIC_TOKENS_PARAMS: lean_obj::Obj = "l_Lean_Lsp_instFileSourceSemanticTokensParams";
+        pub static TJ_SEMANTIC_TOKENS: lean_obj::Obj = "l_Lean_Lsp_instToJsonSemanticTokens";
+        pub static TN_SEMANTIC_TOKENS_STATE: lean_obj::Obj = "l_Lean_Server_FileWorker_instImpl_00___x40_Lean_Server_FileWorker_SemanticHighlighting_607881837____hygCtx___hyg_7_";
+    }
+}
+
+/// `registerPartialStatefulLspRequestHandler method refreshMethod refreshIntervalMs paramType
+/// respType stateType initState handler onDidChange` at the param type's `FromJson`/`FileSource`
+/// instances, the response type's `ToJson` and the state type's `TypeName`.
+#[allow(clippy::too_many_arguments)]
+fn register_partial_stateful_lsp(
+    method: &str,
+    refresh_method: &str,
+    refresh_interval_ms: u64,
+    from_json: &'static lean_obj::ffi::Global<Obj>,
+    file_source: &'static lean_obj::ffi::Global<Obj>,
+    to_json: ToJsonInst,
+    type_name: &'static lean_obj::ffi::Global<Obj>,
+    init_state: Obj,
+    handler: lean_obj::closure::Closure,
+    on_did_change: lean_obj::closure::Closure,
+) -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    let sh = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    crate::server::requests::register_partial_stateful_lsp_request_handler(
+        lean_obj::Shared::new(lean_obj::LString::new(method)).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(refresh_method)).into_inner(),
+        lean_obj::Nat::from_u64(refresh_interval_ms),
+        lean_obj::Value::from_obj(sh(from_json.get().clone())),
+        lean_obj::Value::from_obj(sh(file_source.get().clone())),
+        lean_obj::Value::from_obj(sh(to_json.into_obj())),
+        lean_obj::Value::from_obj(sh(type_name.get().clone())),
+        sh(init_state),
+        sh(handler.into_obj()),
+        sh(on_did_change.into_obj()),
+    )
+}
+
+/// `src/Lean/Server/FileWorker/InlayHints.lean`'s `builtin_initialize
+/// registerPartialStatefulLspRequestHandler "textDocument/inlayHint" "workspace/inlayHint/refresh"
+/// 500 InlayHintParams (Array InlayHint) InlayHintState .init handleInlayHints
+/// handleInlayHintsDidChange` (InlayHints.lean:244): its `initFn`.
+pub fn init_fn_inlay_hints_handler() -> Result<Obj, IoError> {
+    use lsp_stateful_insts::*;
+    register_partial_stateful_lsp(
+        "textDocument/inlayHint",
+        "workspace/inlayHint/refresh",
+        500,
+        &FJ_INLAY_HINT_PARAMS,
+        &FS_INLAY_HINT_PARAMS,
+        to_json_array(to_json_of(&TJ_INLAY_HINT)),
+        &TN_INLAY_HINT_STATE,
+        INLAY_HINT_STATE_INIT.get().clone(),
+        stateful_handlers::handle_inlay_hints(),
+        stateful_handlers::handle_inlay_hints_did_change(),
+    )
+}
+
+/// `src/Lean/Server/FileWorker/SemanticHighlighting.lean`'s `builtin_initialize
+/// registerLspRequestHandler "textDocument/semanticTokens/range" … handleSemanticTokensRange;
+/// registerPartialStatefulLspRequestHandler "textDocument/semanticTokens/full"
+/// "workspace/semanticTokens/refresh" 2000 SemanticTokensParams SemanticTokens SemanticTokensState
+/// ⟨⟩ handleSemanticTokensFull handleSemanticTokensDidChange` (SemanticHighlighting.lean:573): its
+/// `initFn`.
+pub fn init_fn_semantic_highlighting_handlers() -> Result<Obj, IoError> {
+    use lsp_stateful_insts::*;
+    register_lsp(
+        "textDocument/semanticTokens/range",
+        &FJ_SEMANTIC_TOKENS_RANGE_PARAMS,
+        &FS_SEMANTIC_TOKENS_RANGE_PARAMS,
+        to_json_of(&TJ_SEMANTIC_TOKENS),
+        stateful_handlers::handle_semantic_tokens_range(),
+        None,
+    )?;
+    register_partial_stateful_lsp(
+        "textDocument/semanticTokens/full",
+        "workspace/semanticTokens/refresh",
+        2000,
+        &FJ_SEMANTIC_TOKENS_PARAMS,
+        &FS_SEMANTIC_TOKENS_PARAMS,
+        to_json_of(&TJ_SEMANTIC_TOKENS),
+        &TN_SEMANTIC_TOKENS_STATE,
+        // `⟨⟩ : SemanticTokensState`.
+        Obj::boxed(0),
+        stateful_handlers::handle_semantic_tokens_full(),
+        stateful_handlers::handle_semantic_tokens_did_change(),
+    )
+}
+
+mod stateful_handlers {
+    lean_obj::import! {
+        pub pap fn handle_inlay_hints() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleInlayHints___boxed" / 4;
+        pub pap fn handle_inlay_hints_did_change() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleInlayHintsDidChange___boxed" / 4;
+        pub pap fn handle_semantic_tokens_range() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleSemanticTokensRange___boxed" / 3;
+        pub pap fn handle_semantic_tokens_full() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleSemanticTokensFull___boxed" / 4;
+        pub pap fn handle_semantic_tokens_did_change() -> lean_obj::closure::Closure = "l_Lean_Server_FileWorker_handleSemanticTokensDidChange___boxed" / 4;
+    }
+}

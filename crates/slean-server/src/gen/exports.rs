@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f3e6d081a0ff4c58
+//! ports.txt fingerprint: 13faaa1bc5bcc61a
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -1674,6 +1674,10 @@ lean_obj::export! {
     }
     global l_Lean_Server_FileWorker_InlayHintState_init = crate::server::file_worker::inlay_hints::consts::inlay_hint_state_init;
     global l_Lean_Server_FileWorker_instTypeNameInlayHintState = crate::server::file_worker::inlay_hints::inst_type_name_inlay_hint_state;
+    port "_private.Lean.Server.FileWorker.InlayHints.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.InlayHints.453813542._hygCtx._hyg.2" = crate::server_startup::init_fn_inlay_hints_handler {
+        fn l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_InlayHints_453813542____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_InlayHints_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_InlayHints_453813542____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1813,6 +1817,10 @@ lean_obj::export! {
         fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleDocumentHighlight_highlightReturn_x3f(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: lean_types::Option<lean_types::lean::data::lsp::basic_aux::Range>, x3: lean_types::init::prelude::Syntax) -> lean_types::Option<lean_types::lean::data::lsp::language_features::DocumentHighlight>;
         boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_handleDocumentHighlight_highlightReturn_x3f___boxed;
     }
+    port "_private.Lean.Server.FileWorker.RequestHandling.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.RequestHandling.1490364749._hygCtx._hyg.2" = crate::server_startup::init_fn_request_handling_handlers {
+        fn l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_RequestHandling_1490364749____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_RequestHandling_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_RequestHandling_1490364749____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -1943,6 +1951,10 @@ lean_obj::export! {
     }
     port "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.collectVersoTokens.goDesc" = crate::server::file_worker::semantic_highlighting::verso::go_desc {
         fn l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_collectVersoTokens_goDesc(x0: lean_obj::Obj, x1: lean_types::lean::doc_string::view::DescItemView, x2: lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.SemanticHighlighting.3469202329._hygCtx._hyg.2" = crate::server_startup::init_fn_semantic_highlighting_handlers {
+        fn l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_SemanticHighlighting_3469202329____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_SemanticHighlighting_3469202329____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Server_FileWorker_instTypeNameSemanticTokensState = crate::gen_constants::c_l_lean_server_fileworker_insttypenamesemantictokensstate;
 }
