@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6c79fbe279484dd9
+//! ports.txt fingerprint: 82a22185ccf91922
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -635,6 +635,10 @@ lean_obj::export! {
         fn l_Lean_LibrarySuggestions_mepoSelector(x0: bool, x1: f64, x2: f64, x3: lean_types::lean::expr::MVarId, x4: lean_types::lean::library_suggestions::basic::Config, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::LArray<lean_types::lean::library_suggestions::basic::Suggestion> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_LibrarySuggestions_mepoSelector___boxed;
     }
+    port "_private.Lean.LibrarySuggestions.MePo.0.Lean.LibrarySuggestions.MePo.initFn._@.Lean.LibrarySuggestions.MePo.1610293474._hygCtx._hyg.2" = crate::options_startup::init_fn_trace_class_mepo {
+        fn l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_initFn_00___x40_Lean_LibrarySuggestions_MePo_1610293474____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_LibrarySuggestions_MePo_0__Lean_LibrarySuggestions_MePo_initFn_00___x40_Lean_LibrarySuggestions_MePo_1610293474____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -729,6 +733,14 @@ lean_obj::export! {
     port "Lean.LibrarySuggestions.symbolFrequency" = crate::library_suggestions::symbol_frequency::symbol_frequency {
         fn l_Lean_LibrarySuggestions_symbolFrequency(x0: &lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Nat via lean_types::monad::CoreM<'_>;
         boxed l_Lean_LibrarySuggestions_symbolFrequency___boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.1417651138._hygCtx._hyg.2" = crate::options_startup::init_fn_imported_relevant_constants_ref {
+        fn l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_SymbolFrequency_1417651138____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_SymbolFrequency_1417651138____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.initFn._@.Lean.LibrarySuggestions.SymbolFrequency.2647866048._hygCtx._hyg.2" = crate::options_startup::init_fn_symbol_frequency_map_ref {
+        fn l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_SymbolFrequency_2647866048____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_initFn_00___x40_Lean_LibrarySuggestions_SymbolFrequency_2647866048____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1921,6 +1933,10 @@ lean_obj::export! {
     port "Lean.Server.FileWorker.setupImports" = crate::server::file_worker::setup::setup_imports {
         fn l_Lean_Server_FileWorker_setupImports(x0: lean_types::lean::server::utils::DocumentMeta, x1: lean_types::lean::data::options::Options, x2: lean_types::lean_std::sync::channel::Channel<lean_types::lean::server::file_worker::OutputMessage>, x3: lean_types::init::prelude::TSyntax, x4: &lean_types::lean::language::basic::ProcessingContext, x5: void) -> eio lean_types::init::prelude::Except<lean_types::lean::language::lean::types::HeaderProcessedSnapshot, lean_types::lean::language::lean::SetupImportsResult>;
         boxed l_Lean_Server_FileWorker_setupImports___boxed;
+    }
+    port "_private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.1535841126._hygCtx._hyg.2" = crate::options_startup::init_fn_imports_loaded_ref {
+        fn l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Server_FileWorker_instTypeNameMemorizedInteractiveDiagnostics = crate::gen_constants::c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics;
 }
@@ -3399,6 +3415,14 @@ lean_obj::export! {
         fn l_Lean_Server_RequestM_readDoc(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::init::prelude::MonadReaderOf<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_Server_RequestM_readDoc___redArg(x1, x2);
     }
+    port "_private.Lean.Server.Requests.0.Lean.Server.initFn._@.Lean.Server.Requests.3846811639._hygCtx._hyg.2" = crate::options_startup::init_fn_request_handlers {
+        fn l___private_Lean_Server_Requests_0__Lean_Server_initFn_00___x40_Lean_Server_Requests_3846811639____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Requests_0__Lean_Server_initFn_00___x40_Lean_Server_Requests_3846811639____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Server.Requests.0.Lean.Server.initFn._@.Lean.Server.Requests.2517033524._hygCtx._hyg.2" = crate::options_startup::init_fn_stateful_request_handlers {
+        fn l___private_Lean_Server_Requests_0__Lean_Server_initFn_00___x40_Lean_Server_Requests_2517033524____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Requests_0__Lean_Server_initFn_00___x40_Lean_Server_Requests_2517033524____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3583,6 +3607,10 @@ lean_obj::export! {
     port "Lean.Server.registerRpcProcedure" = crate::server::rpc::request_handling::register_rpc_procedure {
         fn l_Lean_Server_registerRpcProcedure(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Server_registerRpcProcedure___boxed;
+    }
+    port "_private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.475519820._hygCtx._hyg.2" = crate::options_startup::init_fn_builtin_rpc_procedures {
+        fn l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_475519820____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Rpc_RequestHandling_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_RequestHandling_475519820____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -5441,6 +5469,10 @@ lean_obj::export! {
     port "_private.Lean.Widget.UserWidget.0.Lean.Widget.evalWidgetInstanceUnsafe" = crate::widget::user_widget::exports::eval_widget_instance_unsafe {
         fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::widget::types::WidgetInstance via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_evalWidgetInstanceUnsafe___boxed;
+    }
+    port "_private.Lean.Widget.UserWidget.0.Lean.Widget.initFn._@.Lean.Widget.UserWidget.2402277489._hygCtx._hyg.2" = crate::options_startup::init_fn_builtin_modules_ref {
+        fn l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2402277489____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Widget_UserWidget_0__Lean_Widget_initFn_00___x40_Lean_Widget_UserWidget_2402277489____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
     global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;
