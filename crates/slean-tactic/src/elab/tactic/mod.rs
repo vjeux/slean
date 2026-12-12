@@ -6,6 +6,7 @@ pub mod builtin_tactic;
 pub mod bv_decide;
 pub mod cbv;
 pub mod change;
+pub mod config_elabs;
 pub mod congr;
 pub mod conv;
 pub mod decide;

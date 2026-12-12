@@ -3213,8 +3213,6 @@ lean::elab::tactic::grind::param::warn_redundant_e_match_arg
 lean::elab::tactic::grind::simproc_dsl::SYM_DISCHARGER_ELAB_ATTRIBUTE
 lean::elab::tactic::grind::simproc_dsl::SYM_SIMPROC_ELAB_ATTRIBUTE
 lean::elab::tactic::induction::mk_target_view
-lean::elab::tactic::lets::elab_lift_lets_config
-lean::elab::tactic::library_search::elab_library_search_config
 lean::elab::tactic::location::expand_location
 lean::elab::tactic::monotonicity::MONOTONE_EXT
 lean::elab::tactic::monotonicity::solve_mono
@@ -3357,7 +3355,6 @@ lean::elab::tactic::r#try::wrap_suggestion_with_by
 lean::elab::tactic::r_cases::UNUSED_R_CASES_PATTERN
 lean::elab::tactic::r_cases::expand_r_intro_pats
 lean::elab::tactic::rename_inaccessibles::rename_inaccessibles
-lean::elab::tactic::rewrite::elab_rewrite_config
 lean::elab::tactic::rewrite::fold_rw_rules_seq
 lean::elab::tactic::rewrite::with_rw_rules_seq
 lean::elab::tactic::rwa::UNNECESSARY_RWA

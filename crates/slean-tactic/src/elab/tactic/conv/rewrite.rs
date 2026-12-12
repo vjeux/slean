@@ -18,7 +18,7 @@ use lean_types::prelude::*;
 
 /// `evalRewrite`: `rewrite [rules]` on the left-hand side.
 pub fn eval_rewrite(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let config = lean_calls::lean::elab::tactic::rewrite::elab_rewrite_config(
+    let config = crate::elab::tactic::config_elabs::elab_rewrite_config(
         t,
         syntax::arg(stx, 1),
         default_rewrite_config(),

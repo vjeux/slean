@@ -466,7 +466,7 @@ pub fn with_rw_rules_seq(
 /// `evalRewriteSeq`: `rw [rules] at loc` / `rewrite [rules] at loc`, each rule through the
 /// compiled `withRWRulesSeq`.
 pub fn eval_rewrite_seq(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
-    let cfg = lean_calls::lean::elab::tactic::rewrite::elab_rewrite_config(
+    let cfg = crate::elab::tactic::config_elabs::elab_rewrite_config(
         t,
         syntax::arg(stx, 1),
         default_rewrite_config(),

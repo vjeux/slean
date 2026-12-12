@@ -70,7 +70,7 @@ pub fn eval_lift_lets(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_node_of(stx, KIND_LIFT_LETS.get(), 3) {
         return throw_unsupported_syntax();
     }
-    let config = lean_calls::lean::elab::tactic::lets::elab_lift_lets_config(
+    let config = crate::elab::tactic::config_elabs::elab_lift_lets_config(
         t,
         syntax::arg(stx, 1),
         crate::elab::tactic::conv::lets::default_lift_lets_config(),

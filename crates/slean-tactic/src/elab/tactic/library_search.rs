@@ -262,7 +262,7 @@ fn eval(t: &mut TacticM<'_>, stx: &Syntax, kind: &Name, require_close: bool) -> 
     if !syntax::is_node_of(stx, kind, 3) {
         return throw_unsupported_syntax();
     }
-    let config = lean_calls::lean::elab::tactic::library_search::elab_library_search_config(
+    let config = crate::elab::tactic::config_elabs::elab_library_search_config(
         t,
         syntax::arg(stx, 1),
         default_config(),

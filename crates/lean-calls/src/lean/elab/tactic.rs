@@ -9,8 +9,6 @@ pub mod doc;
 pub mod elab_term;
 pub mod grind;
 pub mod induction;
-pub mod lets;
-pub mod library_search;
 pub mod location;
 pub mod meta;
 pub mod monotonicity;

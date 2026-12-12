@@ -2051,7 +2051,7 @@ pub fn eval_omega(
         1,
         move |t, caps, _| {
             unit((|| {
-                let c = lean_calls::lean::elab::tactic::omega::frontend::elab_omega_config(
+                let c = crate::elab::tactic::config_elabs::elab_omega_config(
                     t,
                     lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone(),
                     default_omega_config(),
