@@ -195,6 +195,10 @@ pub mod cxx {
     }
 }
 
+/// The functions an interpreter resolved, by id: their code and whether it calls native code
+/// for them ([`Env::jit_compile`]).
+pub type KnownCodes = crate::code::FxMap<FnId, (Arc<Code>, bool)>;
+
 /// What the interpreter needs from Lean's environment (`ir_interpreter.cpp` calls these Lean
 /// functions through `@[export]`s). For heartbeat parity with Lean, an environment over Lean
 /// objects answers each query by calling Lean exactly when `ir_interpreter.cpp` does: what Lean
@@ -262,7 +266,8 @@ pub trait Env: Send + Sync {
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
     /// to native code (setting their [`Code::jit`]), if this environment can (`SLEAN_JIT=1`).
-    fn jit_compile(&self, _code: &Code) {}
+    /// `known`: the functions the interpreter resolved, the only ones the compiler looks up.
+    fn jit_compile(&self, _code: &Code, _known: &KnownCodes) {}
 
     /// A copy of this environment holding references to the objects it reads, for an
     /// interpreter kept past the call that made it ([`with_interpreter`]); `None` when this one
@@ -1258,7 +1263,16 @@ impl Interp {
                 + 1
                 == jit_threshold()
         {
-            self.env.jit_compile(code);
+            // The functions this interpreter resolved, the only ones the compiler may look up:
+            // looking another up can wait for environment state that the running code itself
+            // has yet to produce (spec 015 FR10).
+            let known: KnownCodes = self
+                .st()
+                .slots
+                .iter()
+                .map(|s| (s.code.id, (s.code.clone(), s.native.is_some())))
+                .collect();
+            self.env.jit_compile(code, &known);
             // Calls from now on, in this interpreter, go to the native code compiled.
             for s in self.st().slots.iter_mut() {
                 if s.native.is_none()

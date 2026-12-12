@@ -438,9 +438,9 @@ impl Env for FileEnv {
         self.exports.get(f).cloned()
     }
 
-    fn jit_compile(&self, code: &Code) {
+    fn jit_compile(&self, code: &Code, known: &crate::interp::KnownCodes) {
         if let Some(me) = self.me.get().and_then(|w| w.upgrade()) {
-            crate::jit::compile_hot(me, code);
+            crate::jit::compile_hot(me, code, known);
         }
     }
 

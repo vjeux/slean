@@ -102,15 +102,26 @@ fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
 /// them: compiled code calls it through its entry slot, in the interpreter until it is compiled
 /// in turn (spec 015 FR10). The code is never compiled twice, even on failure.
 /// `SLEAN_JIT_VERBOSE=1` reports each batch on stderr, `SLEAN_JIT_LOG=<file>` appends it to a file.
-pub fn compile_hot(env: Arc<dyn JitEnv>, code: &crate::code::Code) {
+pub fn compile_hot(
+    env: Arc<dyn JitEnv>,
+    code: &crate::code::Code,
+    known: &crate::interp::KnownCodes,
+) {
     let start = std::time::Instant::now();
-    let r = hot_batch(&env, code);
+    let r = hot_batch(&env, code, known);
+    // Its declaration not given now (the module being elaborated, spec 015 FR10): counted
+    // again from zero, compiled once the environment gives it.
+    if matches!(r, Ok(None)) {
+        code.calls.store(0, std::sync::atomic::Ordering::Relaxed);
+        return;
+    }
     let ms = start.elapsed().as_secs_f64() * 1e3;
     let line = match &r {
-        Ok((n, size)) => format!(
+        Ok(Some((n, size))) => format!(
             "slean-ir jit: {} ({ms:.2} ms, {size} instructions, {n} functions)",
             code.name
         ),
+        Ok(None) => unreachable!(),
         Err(e) => format!("slean-ir jit: {}: {e}", code.name),
     };
     if std::env::var_os("SLEAN_JIT_VERBOSE").is_some_and(|v| v == "1") {
@@ -144,8 +155,13 @@ fn ir_size(b: &FnBody) -> usize {
     n
 }
 
-/// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size.
-fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, usize), String> {
+/// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size, or
+/// `None` when the environment does not give the declaration of `code` now.
+fn hot_batch(
+    env: &Arc<dyn JitEnv>,
+    code: &crate::code::Code,
+    known: &crate::interp::KnownCodes,
+) -> Result<Option<(usize, usize)>, String> {
     let mut names: Vec<Name> = Vec::new();
     let mut size = 0;
     let mut seen = std::collections::HashSet::new();
@@ -154,38 +170,47 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, 
         if names.len() >= HOT_BATCH_MAX || !seen.insert(n.clone()) {
             continue;
         }
+        // Only functions the interpreter resolved (spec 015 FR10): one it never resolved is
+        // reached through the interpreter, so that no lookup here waits for environment state
+        // the running code has yet to produce. A callee it never ran (resolved for a closure,
+        // say) is reached through its entry slot.
+        let id = intern(&n);
+        if id != code.id {
+            let Some((c, native)) = known.get(&id) else {
+                continue;
+            };
+            // Native code already (Lean's libraries, an ahead-of-time library): called directly.
+            if *native || c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0 {
+                continue;
+            }
+            if c.jit.get().is_some() {
+                continue;
+            }
+        }
         let Some(d) = env.decl(&n) else {
+            if id == code.id {
+                return Ok(None);
+            }
             continue;
         };
         let Decl::Fdecl { params, body, .. } = &*d else {
             continue;
         };
-        if params.is_empty() || env.jitted(&n).is_some() {
-            continue;
-        }
-        // A callee the interpreter never ran: compiled callers reach it through its entry slot.
-        if n != code.name
-            && env
-                .code(intern(&n))
-                .is_none_or(|c| c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0)
-        {
-            continue;
-        }
-        // Native code already (Lean's libraries, an ahead-of-time library): called directly.
-        let (stem, boxed) = env.native_names(&n);
-        if !abi::lookup_symbol(&boxed).is_null() || !abi::lookup_symbol(&stem).is_null() {
+        if params.is_empty() {
             continue;
         }
         names.push(n.clone());
         size += ir_size(body);
+        // Its boxed wrapper, which the interpreter's calls of native code enter (all arguments
+        // boxed): declared with it, so looked up safely once it is.
         let b = n.str("_boxed");
-        if env.decl(&b).is_some() && seen.insert(b.clone()) {
+        if seen.insert(b.clone()) && env.decl(&b).is_some() {
             names.push(b);
         }
         body.callees(&mut work);
     }
     if names.is_empty() {
-        return Ok((0, 0));
+        return Ok(Some((0, 0)));
     }
     let compiled = Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
         jit.inline_rc = rc_inline_for(size);
@@ -228,7 +253,7 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, 
     // The compiled code lives as long as the process.
     static LIVE: std::sync::Mutex<Vec<Jit>> = std::sync::Mutex::new(Vec::new());
     LIVE.lock().unwrap().push(jit);
-    Ok((n_compiled, size))
+    Ok(Some((n_compiled, size)))
 }
 
 /// Runtime entry points of compiled code that slean-ir implements.
@@ -408,6 +433,9 @@ enum Callee {
     /// A function no environment declares, in object code: a call or partial application raises
     /// the interpreter's error with this message (`get_decl` in `lookup_symbol`).
     Unknown(String),
+    /// In a batch of hot code, a function the interpreter has not resolved: called through the
+    /// interpreter, by id, without looking its declaration up (spec 015 FR10).
+    Unresolved,
     /// In object code, a function of another module of the library (spec 015 FR13): called
     /// through this object's lazy slot for its C symbol, resolved at its first use.
     Lazy { sym: String, decl: Arc<Decl> },
@@ -794,8 +822,18 @@ impl Jit {
     }
 
     /// How to call `f`, declaring it in the module if needed.
+    /// The IR declaration of `f`, if the environment gives it.
+    fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
+        self.env.decl(f)
+    }
+
     fn callee(&mut self, f: &Name) -> Result<Callee, String> {
         let Some(decl) = self.env.decl(f) else {
+            // Just in time, a declaration the environment does not give now (spec 015 FR10) is
+            // called through the interpreter, which raises the error when it is unknown.
+            if !self.is_aot() {
+                return Ok(Callee::Unresolved);
+            }
             // Raised when the call runs, as the interpreter does.
             return Ok(Callee::Unknown(format!(
                 "(interpreter) unknown declaration '{f}'"
@@ -914,7 +952,7 @@ impl Jit {
     ) -> Result<Vec<(Name, usize)>, String> {
         let mut todo = Vec::new();
         for n in names {
-            let Some(d) = self.env.decl(n) else {
+            let Some(d) = self.decl(n) else {
                 return Err(format!("(interpreter) unknown declaration '{n}'"));
             };
             if !matches!(&*d, Decl::Fdecl { .. }) || d.params().is_empty() {
@@ -924,10 +962,7 @@ impl Jit {
             // wrapper compiled with the extern's implementation, if any. Compiling it here would
             // make it the extern's implementation (and call itself).
             if n.last_str() == Some("_boxed")
-                && matches!(
-                    self.env.decl(&n.prefix()).as_deref(),
-                    Some(Decl::Extern { .. })
-                )
+                && matches!(self.decl(&n.prefix()).as_deref(), Some(Decl::Extern { .. }))
             {
                 continue;
             }
@@ -1744,6 +1779,21 @@ impl Translator<'_, '_> {
                     None => r,
                 })
             }
+            Callee::Unresolved => {
+                // Through the interpreter, which resolves the function when the call runs: the
+                // arguments as the slot bits of their own types (those of the parameters).
+                let mut slots = Vec::new();
+                for a in ys {
+                    let v = self.arg(a);
+                    let ty = self.b.func.dfg.value_type(v);
+                    slots.push(self.slot_bits(v, ty));
+                }
+                let arr = self.spill(&slots);
+                let h = self.handle();
+                let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
+                let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
+                Ok(self.of_slot_bits(r, cl_ty(t)))
+            }
             Callee::Missing(msg) | Callee::Unknown(msg) => {
                 self.throw_in_object(&msg)?;
                 // Not reached: the error unwinds.
@@ -1777,22 +1827,17 @@ impl Translator<'_, '_> {
             return self.aot_constant(f, t);
         }
         let ty = cl_ty(t);
-        let Some(decl) = self.jit.env.decl(f) else {
-            // `load` in ir_interpreter.cpp: `lookup_symbol` raises the error.
-            self.throw_in_object(&format!("(interpreter) unknown declaration '{f}'"))?;
-            // Not reached: the error unwinds.
-            return Ok(match ty {
-                types::F64 => self.b.ins().f64const(0.0),
-                types::F32 => self.b.ins().f32const(0.0),
-                _ => self.b.ins().iconst(ty, 0),
-            });
-        };
-        let sym = self.jit.c_name(&decl);
-        let p = abi::lookup_symbol(&sym);
-        if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
-            // A native constant: its global variable, initialized by its module.
-            let addr = self.b.ins().iconst(types::I64, p as i64);
-            return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));
+        // A constant whose declaration the environment does not give now (spec 015 FR10) is
+        // computed by the interpreter, below, which finds its native variable if it has one and
+        // raises the error when it is unknown.
+        if let Some(decl) = self.jit.decl(f) {
+            let sym = self.jit.c_name(&decl);
+            let p = abi::lookup_symbol(&sym);
+            if !p.is_null() && !self.jit.defined.contains_key(&intern(f)) {
+                // A native constant: its global variable, initialized by its module.
+                let addr = self.b.ins().iconst(types::I64, p as i64);
+                return Ok(self.b.ins().load(ty, NOTRAP, addr, 0));
+            }
         }
         // Otherwise its value is computed once, by the interpreter, into a cell of this code:
         // `[initialized, value]`.
@@ -1898,7 +1943,7 @@ impl Translator<'_, '_> {
                 // declarations are loaded as the interpreter loads them (`load`, `[init]` globals
                 // first), including `[init]`/`meta` declarations, which IR stores as opaque externs.
                 let is_extern = ys.is_empty()
-                    && matches!(self.jit.env.decl(c).as_deref(),
+                    && matches!(self.jit.decl(c).as_deref(),
                         Some(Decl::Extern { ext, .. }) if c_extern_entry(ext).is_some());
                 if ys.is_empty() && !is_extern {
                     self.constant(c, t)?
@@ -1917,7 +1962,10 @@ impl Translator<'_, '_> {
                         let (sym, n) = (sym.clone(), decl.params().len());
                         (self.lazy_addr(&sym)?, n)
                     }
-                    Callee::Interp(_) | Callee::Inline { .. } | Callee::Absolute { .. }
+                    Callee::Interp(_)
+                    | Callee::Inline { .. }
+                    | Callee::Absolute { .. }
+                    | Callee::Unresolved
                         if !self.jit.is_aot() =>
                     {
                         // A closure over an interpreter stub.
