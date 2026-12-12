@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.LeCnstr", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.LeCnstr","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_LeCnstr"},
+{"boxed":"l_Int_Internal_Linear_Poly_isNegEq___boxed","by_library":{"Lean":4},"decl":"Int.Internal.Linear.Poly.isNegEq","form":"call","modules":1,"references":4,"symbol":"l_Int_Internal_Linear_Poly_isNegEq"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_applyEq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.LeCnstr.applyEq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_applyEq"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_erase___redArg___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.Cutsat.LeCnstr.erase._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_erase___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.LeCnstr.norm","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_LeCnstr_norm"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_propagateLe___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.Cutsat.propagateLe","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_propagateLe"}
+]}

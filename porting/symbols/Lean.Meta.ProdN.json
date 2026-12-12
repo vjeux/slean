@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.ProdN", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.ProdN","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_ProdN"},
+{"boxed":"l_Lean_Meta_getProdFields___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.getProdFields","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_getProdFields"},
+{"boxed":"l_Lean_Meta_mkProdMkN___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.mkProdMkN","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_mkProdMkN"},
+{"boxed":"l_Lean_Meta_mkProdN___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.mkProdN","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_mkProdN"}
+]}

@@ -1,0 +1,20 @@
+{"module": "Lean.Meta.Tactic.Simp.Main", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"Lean":18,"Mathlib":1},"decl":"Lean.Meta.Tactic.Simp.Main","form":"init","modules":21,"references":21,"symbol":"initialize_Lean_Meta_Tactic_Simp_Main"},
+{"boxed":"l_Lean_Meta_Simp_dsimpMainCore___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.dsimpMainCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_dsimpMainCore"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.Simp.instInhabitedSimpM._redArg._lam_0._boxed","form":"closure","modules":2,"references":2,"symbol":"l_Lean_Meta_Simp_instInhabitedSimpM___redArg___lam__0___boxed"},
+{"boxed":"l_Lean_Meta_Simp_isCharLit___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.isCharLit","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_isCharLit"},
+{"boxed":"l_Lean_Meta_Simp_isOfNatNatLit___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.isOfNatNatLit","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_isOfNatNatLit"},
+{"boxed":"l_Lean_Meta_Simp_isOfScientificLit___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.isOfScientificLit","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_isOfScientificLit"},
+{"boxed":"l_Lean_Meta_Simp_main___boxed","by_library":{"Aesop":4,"Lean":10,"Mathlib":18},"decl":"Lean.Meta.Simp.main","form":"call","modules":18,"references":32,"symbol":"l_Lean_Meta_Simp_main"},
+{"boxed":"l_Lean_Meta_Simp_mainCore___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Simp.mainCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Simp_mainCore"},
+{"boxed":"l_Lean_Meta_applySimpResultToLocalDecl___boxed","by_library":{"Aesop":1,"Lean":3,"Mathlib":1},"decl":"Lean.Meta.applySimpResultToLocalDecl","form":"call","modules":5,"references":5,"symbol":"l_Lean_Meta_applySimpResultToLocalDecl"},
+{"boxed":"l_Lean_Meta_dsimp___boxed","by_library":{"Batteries":2,"Lean":2,"Mathlib":5},"decl":"Lean.Meta.dsimp","form":"call","modules":6,"references":9,"symbol":"l_Lean_Meta_dsimp"},
+{"boxed":"l_Lean_Meta_dsimpGoal___boxed","by_library":{"Lean":2,"Mathlib":3},"decl":"Lean.Meta.dsimpGoal","form":"call","modules":3,"references":5,"symbol":"l_Lean_Meta_dsimpGoal"},
+{"boxed":"l_Lean_Meta_simp___boxed","by_library":{"Batteries":2,"Lean":10,"Mathlib":9},"decl":"Lean.Meta.simp","form":"call","modules":16,"references":21,"symbol":"l_Lean_Meta_simp"},
+{"boxed":"l_Lean_Meta_simpGoal___boxed","by_library":{"Aesop":1,"Lean":4,"Mathlib":6},"decl":"Lean.Meta.simpGoal","form":"call","modules":6,"references":11,"symbol":"l_Lean_Meta_simpGoal"},
+{"boxed":"l_Lean_Meta_simpLocalDecl___boxed","by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Meta.simpLocalDecl","form":"call","modules":2,"references":3,"symbol":"l_Lean_Meta_simpLocalDecl"},
+{"boxed":"l_Lean_Meta_simpStep___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.simpStep","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_simpStep"},
+{"boxed":"l_Lean_Meta_simpTarget___boxed","by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.Meta.simpTarget","form":"call","modules":5,"references":6,"symbol":"l_Lean_Meta_simpTarget"},
+{"boxed":"l_Lean_Meta_simpTargetCore___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.simpTargetCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_simpTargetCore"},
+{"boxed":"l_Lean_Meta_simpTargetStar___boxed","by_library":{"Lean":8},"decl":"Lean.Meta.simpTargetStar","form":"call","modules":2,"references":8,"symbol":"l_Lean_Meta_simpTargetStar"}
+]}

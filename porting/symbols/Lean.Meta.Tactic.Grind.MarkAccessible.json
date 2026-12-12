@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.MarkAccessible", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.MarkAccessible","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_MarkAccessible"},
+{"boxed":"l_Lean_MVarId_markAccessible___boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.markAccessible","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_markAccessible"},
+{"boxed":"l_Lean_Meta_Grind_getOriginalName_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.getOriginalName?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_getOriginalName_x3f"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Grind.markGrindName","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_markGrindName"}
+]}

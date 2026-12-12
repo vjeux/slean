@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.ExtAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.ExtAttr","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_ExtAttr"},
+{"boxed":"l_Lean_Meta_Grind_ExtTheorems_eraseDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.ExtTheorems.eraseDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_ExtTheorems_eraseDecl"},
+{"boxed":"l_Lean_Meta_Grind_validateExtAttr___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.validateExtAttr","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_validateExtAttr"}
+]}
