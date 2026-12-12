@@ -4233,3 +4233,18 @@ pub fn ensure_extensions_array_size_lam_0(exts: Obj, ext_gens: Obj, k: Obj) -> O
         .with_ext_gens(LArray::from_obj(ext_gens))
         .into_obj()
 }
+
+/// `toString levelParams` in `AddConstAsyncResult.commitConst`'s error message (its `List.toString`
+/// specialization at `Name`): `[a, b, c]`, each name as `Name.toString`.
+pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
+    let xs = lean_types::List::<Name>::from_obj(xs);
+    let mut s = String::from("[");
+    for (i, n) in xs.iter().enumerate() {
+        if i > 0 {
+            s.push_str(", ");
+        }
+        s.push_str(lean_calls::init::data::to_string::name::to_string(n.clone(), true).as_str());
+    }
+    s.push(']');
+    lean_obj::LString::new(&s)
+}
