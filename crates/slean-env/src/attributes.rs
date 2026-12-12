@@ -238,17 +238,24 @@ pub fn get_attribute_impl(
     use lean_types::init::prelude::{Except, ExceptApi};
     match attribute_map(&env).get(&attr_name) {
         Some(a) => Except::ok(a.clone()),
-        None => {
-            let n = lean_calls::init::data::to_string::name::to_string(attr_name, true);
-            Except::error(lean_obj::LString::new(&format!(
-                "Unknown attribute `{}`",
-                n.as_str()
-            )))
-        }
+        None => Except::error(unknown_attribute_msg(attr_name)),
     }
 }
-/// `Attribute.add declName attrName stx kind` (`AttrM` is `CoreM`): the attribute's own `add`. An
-/// unknown attribute is reported by the original (`ofExcept`'s error at the current reference).
+/// `getAttributeImpl`'s error for an attribute the environment does not know.
+fn unknown_attribute_msg(attr_name: Name) -> lean_obj::LString {
+    let n = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+    lean_obj::LString::new(&format!("Unknown attribute `{}`", n.as_str()))
+}
+/// `ofExcept (getAttributeImpl env attrName)`'s error at `AttrM`: `throwError` of the message.
+fn throw_unknown_attribute(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr_name: Name,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    let msg = lean_calls::lean::message::string_to_message_data(unknown_attribute_msg(attr_name));
+    slean_core::rt::monad_env::throw_error(m, msg)
+}
+/// `Attribute.add declName attrName stx kind` (`AttrM` is `CoreM`): the attribute's own `add`, an
+/// unknown attribute's error thrown at the current reference.
 pub fn attribute_add(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
@@ -266,9 +273,7 @@ pub fn attribute_add(
         attribute_map(&env).get(&attr_name).map(|a| a.add().clone())
     };
     let Some(add) = add else {
-        return crate::exports::lean_attributes::originals::attribute_add(
-            m, decl_name, attr_name, stx, kind as u8,
-        );
+        return throw_unknown_attribute(m, attr_name);
     };
     lean_obj::closure::Closure::from_obj(add)
         .call(
@@ -299,9 +304,7 @@ pub fn attribute_erase(
             .map(|a| a.erase().clone())
     };
     let Some(erase) = erase else {
-        return crate::exports::lean_attributes::originals::attribute_erase(
-            m, decl_name, attr_name,
-        );
+        return throw_unknown_attribute(m, attr_name);
     };
     lean_obj::closure::Closure::from_obj(erase)
         .call(m, vec![decl_name.into_obj()])
