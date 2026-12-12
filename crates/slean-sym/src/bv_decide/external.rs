@@ -135,18 +135,60 @@ pub fn sat_query(
     binary_proofs: bool,
     mode: SolverMode,
 ) -> Res<SolverResult> {
+    sat_query_dimacs(
+        m,
+        solver_path,
+        problem_path,
+        proof_output,
+        timeout,
+        binary_proofs,
+        mode,
+        None,
+    )
+}
+
+/// `satQuery`, with the DIMACS problem in memory (`dimacs`) when `runExternal` kept it there for
+/// in-process solving instead of writing `problemPath` (perf-sat, spec 028 FR7): the file is
+/// written before the binary runs.
+#[allow(clippy::too_many_arguments)]
+pub fn sat_query_dimacs(
+    m: &mut CoreM<'_>,
+    solver_path: &lean_types::init::system::file_path::FilePath,
+    problem_path: &lean_types::init::system::file_path::FilePath,
+    proof_output: &lean_types::init::system::file_path::FilePath,
+    timeout: &Nat,
+    binary_proofs: bool,
+    mode: SolverMode,
+    dimacs: Option<&[u8]>,
+) -> Res<SolverResult> {
     let options = sat_options_add_lrat(sat_options_of_mode(mode), binary_proofs);
+    // The problem file the binary reads, when `runExternal` kept the problem in memory.
+    let write_problem = |m: &mut CoreM<'_>| -> Res<()> {
+        match dimacs {
+            Some(d) => lift_io(
+                m,
+                std::fs::write(problem_path.to_string().as_str(), d).map_err(|e| {
+                    lean_types::init::system::io_error::Error::user_error(LString::new(
+                        &e.to_string(),
+                    ))
+                }),
+            ),
+            None => Ok(()),
+        }
+    };
     // perf-sat (spec 028 FR5): the bundled CaDiCaL in process, opt-in (external_in_process).
     if super::external_in_process::enabled()
         && super::external_in_process::is_bundled(solver_path.to_string().as_str())
     {
         let mut external = |m: &mut CoreM<'_>, proof: &str| {
+            write_problem(m)?;
             let proof = lean_types::init::system::file_path::FilePath::mk(LString::new(proof));
             sat_query_external(m, solver_path, problem_path, &proof, timeout, &options)
         };
         if let Some(r) = super::external_in_process::sat_query(
             m,
             problem_path.to_string().as_str(),
+            dimacs,
             proof_output.to_string().as_str(),
             timeout,
             &options,
@@ -155,6 +197,7 @@ pub fn sat_query(
             return Ok(r);
         }
     }
+    write_problem(m)?;
     sat_query_external(
         m,
         solver_path,

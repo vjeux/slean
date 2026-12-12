@@ -275,13 +275,23 @@ fn verdict(m: &mut CoreM<'_>, outcome: Outcome) -> Res<SolverResult> {
 pub fn sat_query(
     m: &mut CoreM<'_>,
     problem_path: &str,
+    dimacs: Option<&[u8]>,
     proof_output: &str,
     timeout: &Nat,
     options: &SatOptions,
     external: &mut dyn FnMut(&mut CoreM<'_>, &str) -> Res<SolverResult>,
 ) -> Res<Option<SolverResult>> {
-    let Ok(dimacs) = std::fs::read(problem_path) else {
-        return Ok(None);
+    // The problem in memory (spec 028 FR7), or the file `runExternal` wrote.
+    let read;
+    let dimacs = match dimacs {
+        Some(d) => d,
+        None => match std::fs::read(problem_path) {
+            Ok(d) => {
+                read = d;
+                &read[..]
+            }
+            Err(_) => return Ok(None),
+        },
     };
     let args = sat_options_to_args(options);
     let budget_ms = timeout
@@ -299,7 +309,7 @@ pub fn sat_query(
     };
     let portfolio = config().portfolio;
     let Some((outcome, proof, _instance)) =
-        run(&args, portfolio, &dimacs, budget_ms, &mut cancelled)
+        run(&args, portfolio, dimacs, budget_ms, &mut cancelled)
     else {
         return Ok(None);
     };
@@ -308,8 +318,8 @@ pub fn sat_query(
         return Ok(None);
     }
     // The identity log compares the binary's run with its in-process twin, not with a portfolio.
-    if let (Some(log), 1) = (&config().log, portfolio) {
-        log_both(m, log, &outcome, &proof, proof_output, external);
+    if logging() && portfolio == 1 {
+        log_both(m, &outcome, &proof, proof_output, external);
     }
     verdict(m, outcome).map(Some)
 }
@@ -318,14 +328,12 @@ pub fn sat_query(
 /// identical, as one JSON line.
 fn log_both(
     m: &mut CoreM<'_>,
-    log: &std::path::Path,
     outcome: &Outcome,
     proof: &[u8],
     proof_output: &str,
     external: &mut dyn FnMut(&mut CoreM<'_>, &str) -> Res<SolverResult>,
 ) {
     use lean_types::lean::meta::tactic::bv_decide::external::SolverResultView;
-    use std::io::Write as _;
     let cli_proof_path = format!("{proof_output}.cli");
     let cli = external(m, &cli_proof_path);
     let cli_proof = std::fs::read(&cli_proof_path).unwrap_or_default();
@@ -356,11 +364,23 @@ fn log_both(
         cli_proof.len(),
         proof == cli_proof.as_slice()
     );
-    if let Ok(mut f) = std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(log)
+    log_line(&line);
+}
+
+/// Appends `line` (a JSON object and a newline) to the `SLEAN_SAT_INPROCESS_LOG` file, if any.
+pub fn log_line(line: &str) {
+    use std::io::Write as _;
+    if let Some(log) = &config().log
+        && let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
     {
         let _ = f.write_all(line.as_bytes());
     }
+}
+
+/// Whether `SLEAN_SAT_INPROCESS_LOG` asks for the identity evidence.
+pub fn logging() -> bool {
+    config().log.is_some()
 }

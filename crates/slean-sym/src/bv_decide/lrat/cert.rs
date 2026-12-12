@@ -379,9 +379,39 @@ lean_obj::import! {
     fn cnf_dimacs(cnf: &lean_obj::Obj) -> LString = "l_Std_Sat_CNF_dimacs"(cnf);
 }
 
+/// `cnf.dimacs`'s bytes, written by slean-sat (perf-sat, spec 028 FR7): `None` for an atom beyond
+/// 64 bits or a clause whose polarities do not match its atoms, which the compiled `dimacs`
+/// writes instead.
+fn dimacs_bytes(cnf: &lean_obj::Obj) -> Option<Vec<u8>> {
+    use lean_obj::Value;
+    use lean_types::lean_std::sat::cnf::basic::{CNF, CNFApi};
+    let cnf = <CNF<lean_obj::Nat> as Value>::cast_ref(cnf);
+    let mut w = slean_sat::lrat::DimacsWriter::new();
+    for c in cnf.clauses().iter() {
+        let view = c.view();
+        let pols = <lean_obj::LByteArray as Value>::cast_ref(view.polarities.as_obj()).as_slice();
+        if pols.len() != view.atoms.len() {
+            return None;
+        }
+        let mut lits = Vec::with_capacity(pols.len());
+        for (a, &p) in view.atoms.iter().zip(pols) {
+            lits.push((a.to_u64()?, p == 1));
+        }
+        if !w.clause(lits) {
+            return None;
+        }
+    }
+    Some(w.finish())
+}
+
 type Assignment = LArray<lean_types::Prod<lean_types::Boxed<bool>, lean_obj::Nat>>;
 
 /// `runExternal`'s body (`IO.FS.withTempFile`'s continuation).
+///
+/// perf-sat (spec 028 FR7; an edit in kernel-perf's port, agreed with kernel-perf): the DIMACS
+/// text is slean-sat's `DimacsWriter` (the compiled `cnf.dimacs` for what it refuses), and when the
+/// bundled solver runs in process (spec 028 FR5) the text stays in memory: the temporary file is
+/// written only if the solver's binary has to run after all.
 #[allow(clippy::too_many_arguments)]
 fn run_external_with(
     m: &mut CoreM<'_>,
@@ -397,16 +427,37 @@ fn run_external_with(
 ) -> Res<lean_types::init::prelude::Except<Assignment, LString>> {
     use lean_types::init::prelude::{Except, ExceptApi};
     use lean_types::lean::meta::tactic::bv_decide::external::SolverResultView;
-    with_trace_node(
+    let in_process = crate::bv_decide::external_in_process::enabled()
+        && crate::bv_decide::external_in_process::is_bundled(solver.to_string().as_str());
+    let dimacs = with_trace_node(
         m,
         META_TACTIC_SAT.get(),
         default_trace_result,
         |_, _| Ok(of_text("Serializing SAT problem to DIMACS file")),
         |m| {
-            let s = cnf_dimacs(cnf);
+            let bytes = dimacs_bytes(cnf);
+            // `SLEAN_SAT_INPROCESS_LOG`: the writer's text against the compiled `cnf.dimacs`.
+            if crate::bv_decide::external_in_process::logging() {
+                let same = bytes
+                    .as_deref()
+                    .map(|b| b == cnf_dimacs(cnf).as_str().as_bytes());
+                crate::bv_decide::external_in_process::log_line(&format!(
+                    "{{\"dimacs_bytes\":{},\"same_dimacs\":{}}}\n",
+                    bytes.as_ref().map_or(0, |b| b.len()),
+                    same.map_or("null".into(), |s| s.to_string())
+                ));
+            }
+            if in_process && bytes.is_some() {
+                return Ok(bytes);
+            }
+            let s = match bytes {
+                // ASCII: the writer's digits, signs, spaces and newlines.
+                Some(b) => LString::new(std::str::from_utf8(&b).expect("ASCII")),
+                None => cnf_dimacs(cnf),
+            };
             lift_io(m, lean_calls::init::system::io::put_str(handle, &s))?;
             lift_io(m, lean_calls::init::system::io::flush(handle))?;
-            Ok(())
+            Ok(None)
         },
         true,
         "",
@@ -417,7 +468,7 @@ fn run_external_with(
         default_trace_result,
         |_, _| Ok(of_text("Running SAT solver")),
         |m| {
-            crate::bv_decide::external::sat_query(
+            crate::bv_decide::external::sat_query_dimacs(
                 m,
                 solver,
                 cnf_path,
@@ -425,6 +476,7 @@ fn run_external_with(
                 timeout,
                 binary_proofs,
                 solver_mode,
+                dimacs.as_deref(),
             )
         },
         true,

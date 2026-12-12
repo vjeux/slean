@@ -678,3 +678,50 @@ fn lrat_check_dimacs() {
     assert_eq!(check_dimacs(b"p cnf 2 1\n1 2\n", proof), None);
     assert_eq!(check_dimacs(b"p cnf 2 1\n1 x 0\n", proof), None);
 }
+
+/// spec 028 FR7: `CNF.dimacs`'s text, as Lean v4.36.0 writes it: atoms shifted by one, a space
+/// after each literal, the header's variable count one past the largest atom (`1` for no
+/// literal), empty clauses kept.
+#[test]
+fn dimacs_writer_cases() {
+    use super::DimacsWriter;
+    let mut w = DimacsWriter::new();
+    assert!(w.clause([(0, true), (2, false)]));
+    assert!(w.clause([]));
+    assert!(w.clause([(9, false)]));
+    assert_eq!(w.finish(), b"p cnf 10 3\n1 -3 0\n0\n-10 0\n");
+    assert_eq!(DimacsWriter::new().finish(), b"p cnf 1 0\n");
+    let mut w = DimacsWriter::new();
+    assert!(w.clause([(0, false)]));
+    assert_eq!(w.finish(), b"p cnf 1 1\n-1 0\n");
+    // What the writer writes, the checker's reader reads back.
+    let mut w = DimacsWriter::new();
+    for c in [
+        [(0, true), (1, true)],
+        [(0, true), (1, false)],
+        [(0, false), (1, true)],
+        [(0, false), (1, false)],
+    ] {
+        assert!(w.clause(c));
+    }
+    assert_eq!(
+        super::check_dimacs(&w.finish(), b"5 1 0 1 2 0\n6 0 5 3 4 0\n"),
+        Some(true)
+    );
+}
+
+/// spec 028 FR7: the writer's bound, on both sides: the largest atom whose `atom + 1` fits 64 bits
+/// is written, `u64::MAX` is refused (the compiled `dimacs` writes such a problem; atoms beyond 64
+/// bits never reach the writer).
+#[test]
+fn dimacs_writer_atom_bound() {
+    use super::DimacsWriter;
+    let mut w = DimacsWriter::new();
+    assert!(w.clause([(u64::MAX - 1, false)]));
+    assert_eq!(
+        w.finish(),
+        b"p cnf 18446744073709551615 1\n-18446744073709551615 0\n"
+    );
+    let mut w = DimacsWriter::new();
+    assert!(!w.clause([(1, true), (u64::MAX, true)]));
+}

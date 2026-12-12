@@ -12,7 +12,7 @@ fn main() {
     let rounds: usize = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(5);
     for _ in 0..rounds {
         let t0 = Instant::now();
-        let mut p = IdProof::default();
+        let mut p = IdProof::with_capacity(bytes.len() / 3);
         parse(&bytes, &mut p).expect("Lean accepts the proof");
         let t1 = Instant::now();
         let t = p.trim().expect("a solver's proof");

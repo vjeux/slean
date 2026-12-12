@@ -48,6 +48,14 @@ fn lit32(i: Int) -> Result<u32, Unsupported> {
 }
 
 impl IdProof {
+    /// An empty proof with room for `words` words.
+    pub fn with_capacity(words: usize) -> IdProof {
+        IdProof {
+            w: Vec::with_capacity(words),
+            starts: Vec::with_capacity(words / 8),
+        }
+    }
+
     /// The number of actions (`proof.size`, deletions included).
     pub fn len(&self) -> usize {
         self.starts.len()
@@ -252,7 +260,7 @@ impl IdProof {
                 mapped[(x - initial) as usize]
             }
         };
-        let mut out = IdProof::default();
+        let mut out = IdProof::with_capacity(self.w.len());
         let mut next = initial;
         let mut dels: Vec<u32> = Vec::new();
         for id in initial..=empty {
@@ -373,7 +381,8 @@ pub struct Cert {
 /// 32 bits and (when trimming) [`IdProof::trim`] takes the proof; `None` otherwise, and the caller
 /// runs Lean's code (which then also reports Lean's errors).
 pub fn cert_of_lrat(bytes: &[u8], trim: bool) -> Option<Cert> {
-    let mut p = IdProof::default();
+    // A solver's binary proof takes about 3.4 bytes per word, the text format more.
+    let mut p = IdProof::with_capacity(bytes.len() / 3);
     super::parse(bytes, &mut p).ok()?;
     let before = p.len();
     let p = if trim { p.trim()? } else { p };
