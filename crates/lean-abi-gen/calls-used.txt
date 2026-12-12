@@ -1054,7 +1054,6 @@ lean::compiler::lcnf::to_lcnf::count_proof_over_app
 lean::compiler::lcnf::to_lcnf::eta_expand_n
 lean::compiler::lcnf::to_lcnf::expand_no_confusion_major
 lean::compiler::lcnf::to_lcnf::hash
-lean::compiler::lcnf::to_lcnf::inline_matcher
 lean::compiler::lcnf::to_lcnf::let_value_to_arg
 lean::compiler::lcnf::to_lcnf::lit_to_value
 lean::compiler::lcnf::to_lcnf::mk_aux_let_decl

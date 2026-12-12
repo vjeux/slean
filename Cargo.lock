@@ -993,6 +993,7 @@ dependencies = [
  "slean-env",
  "slean-leanobj",
  "slean-meta",
+ "slean-meta-match",
  "slean-record",
  "slean-rt",
 ]
