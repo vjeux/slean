@@ -1,6 +1,6 @@
 # The lean-calls items the workspace's Rust reaches, one `<module path>::<item>` per line:
-# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by
 # `cargo xtask abi-gen --calls --prune`; add a line (or rerun it) for a new call.
+# `cargo xtask abi-gen --calls` generates only these (spec 016 FR47). Rewritten by
 init::control::basic::control_at
 init::control::basic::inst_monad_control_t_of_pure
 init::control::id::INST_MONAD
@@ -2358,6 +2358,7 @@ lean::elab::deriving::basic::get_class_name
 lean::elab::deriving::basic::get_opt_deriving_classes
 lean::elab::deriving::basic::of_syntax
 lean::elab::deriving::basic::process_def_deriving
+lean::elab::deriving::basic::register_deriving_handler
 lean::elab::doc_string::BUILTIN_CODE_BLOCK_SUGGESTIONS
 lean::elab::doc_string::BUILTIN_CODE_SUGGESTIONS
 lean::elab::doc_string::BUILTIN_DOC_CODE_BLOCKS
