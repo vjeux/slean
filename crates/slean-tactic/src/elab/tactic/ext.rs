@@ -948,15 +948,20 @@ fn with_empty_lctx<R>(t: &mut TermM<'_>, x: impl FnOnce(&mut TermM<'_>) -> R) ->
     t.with_meta_ctx(&mctx, x)
 }
 
-/// `withDeclName n x` at `TermElabM`.
-fn with_decl_name<R>(t: &mut TermM<'_>, n: &Name, x: impl FnOnce(&mut TermM<'_>) -> R) -> R {
-    use lean_types::lean::elab::term::term_elab_m::ContextApi as _;
-    use slean_meta::term::TermOps as _;
-    let ctx = t
-        .context()
-        .clone()
-        .with_decl_name_q(lean_types::Option::some(n.clone()));
-    t.with_term_ctx(&ctx, x)
+/// `withDeclName n x` at `TermElabM` through slean-elab's port (the declaration name, the info
+/// context's parent and the auxiliary-name prefix, so `match` auxiliaries are `n.match_<i>`).
+fn with_decl_name(
+    t: &mut TermM<'_>,
+    n: &Name,
+    x: impl Fn(&mut TermM<'_>) -> TermRes<()> + 'static,
+) -> TermRes<()> {
+    let (k, _scope) =
+        slean_elab::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |t, _| {
+            x(t).map(|()| lean_obj::Obj::boxed(0))
+                .map_err(|e| e.into_obj())
+        });
+    slean_elab::term::term_elab_m::with_decl_name(t, n.clone(), k.into_obj())?;
+    Ok(())
 }
 
 /// `withoutExporting x` at `TermElabM` (src/Lean/Environment.lean): `x` with the environment's
@@ -1073,7 +1078,9 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
         let r = with_empty_lctx(t, |t| {
             use slean_meta::term::TermOps as _;
             t.without_err_to_sorry(|t| {
-                with_decl_name(t, &ext_name, |t| -> TermRes<()> {
+                let (sn, en) = (struct_name.clone(), ext_name.clone());
+                with_decl_name(t, &ext_name, move |t| -> TermRes<()> {
+                    let (struct_name, ext_name) = (&sn, &en);
                     let ty = mk_ext_type(t.inner_mut(), struct_name, flat)?;
                     let pf = elab_realized_proof(t, &ty, false, "ext", |t| {
                         let ind_val = slean_elab::term::term_elab_m::get_const_info_induct(
@@ -1090,7 +1097,7 @@ pub fn realize_ext_theorem(t: &mut TermM<'_>, struct_name: &Name, flat: bool) ->
                     let info = slean_core::rt::monad_env::get_const_info(t, struct_name.clone())?;
                     add_theorem(
                         t,
-                        &ext_name,
+                        ext_name,
                         ty,
                         pf,
                         lean_calls::lean::declaration::level_params(&info),
@@ -1145,22 +1152,22 @@ pub fn realize_ext_iff_theorem(t: &mut TermM<'_>, ext_name: &Name) -> TermRes<Na
             with_empty_lctx(t, |t| {
                 use slean_meta::term::TermOps as _;
                 t.without_err_to_sorry(|t| {
-                    with_decl_name(t, &ext_iff_name, |t| -> TermRes<()> {
+                    let (en, ein, lps) = (
+                        ext_name.clone(),
+                        ext_iff_name.clone(),
+                        lean_calls::lean::declaration::level_params(&info),
+                    );
+                    with_decl_name(t, &ext_iff_name, move |t| -> TermRes<()> {
+                        let (ext_name, ext_iff_name) = (&en, &ein);
                         let ty = mk_ext_iff_type(t.inner_mut(), ext_name)?;
                         let pf = elab_realized_proof(t, &ty, true, "ext_iff", |t| {
                             let core = t.inner().inner().ctx().clone();
                             let q = crate::quote::Q::new(&core);
                             Ok(ext_iff_proof_stx(&q, ext_name))
                         })?;
-                        add_theorem(
-                            t,
-                            &ext_iff_name,
-                            ty,
-                            pf,
-                            lean_calls::lean::declaration::level_params(&info),
-                        )?;
+                        add_theorem(t, ext_iff_name, ty, pf, lps.clone())?;
                         // Only declarations in a namespace can be protected.
-                        if !name_is_atomic(&ext_iff_name) {
+                        if !name_is_atomic(ext_iff_name) {
                             let n = ext_iff_name.clone();
                             slean_meta::imports::meta_modify_env(t.inner_mut(), move |env| {
                                 lean_calls::lean::modifiers::add_protected(env, n)
