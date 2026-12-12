@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e3b3e07c254f97c2
+//! ports.txt fingerprint: 83fe5080abb211ea
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3421,10 +3421,6 @@ lean_obj::export! {
         l_Lean_Meta_SimpEntry_toUnfoldThms_elim___redArg(O, O) -> O; // Lean.Meta.SimpEntry.toUnfoldThms.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_SimpEntry_toUnfold_elim(O, O, O, O) -> O; // Lean.Meta.SimpEntry.toUnfold.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_SimpEntry_toUnfold_elim___redArg(O, O) -> O; // Lean.Meta.SimpEntry.toUnfold.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(O, O) -> O; // Lean.Meta.SimpTheorems.addDeclToUnfoldCore def (Object, TObject) : Object
-        l_Lean_Meta_SimpTheorems_addSimpEntry(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpEntry def (Object, Object) : Object
-        l_Lean_Meta_SimpTheorems_addSimpTheorem(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpTheorem def (Object, Object) : Object
-        l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(O, O, O) -> O; // Lean.Meta.SimpTheorems.registerDeclToUnfoldThms def (Object, TObject, Object) : Object
         l_Lean_Meta_instDecidableLtOrigin(O, O) -> u8; // Lean.Meta.instDecidableLtOrigin def (@& Object, @& Object) : UInt8
         l_Lean_Meta_instDecidableLtOrigin___boxed(O, O) -> O; // Lean.Meta.instDecidableLtOrigin (boxed)
     ];
@@ -3519,6 +3515,12 @@ lean_obj::export! {
         fn l_Lean_Meta_SimpTheorems_unerase(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
         boxed l_Lean_Meta_SimpTheorems_unerase___boxed;
     }
+    port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
+        fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
+    port "Lean.Meta.SimpTheorems.addDeclToUnfoldCore" = crate::simp_theorems::exports::add_decl_to_unfold_core {
+        fn l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
     port "Lean.Meta.SimpTheorems.addLetDeclToUnfold" = crate::simp_theorems::exports::add_let_decl_to_unfold {
         fn l_Lean_Meta_SimpTheorems_addLetDeclToUnfold(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }
@@ -3533,6 +3535,12 @@ lean_obj::export! {
     port "Lean.Meta.SimpTheorems.isLemma" = crate::simp_theorems::exports::is_lemma {
         fn l_Lean_Meta_SimpTheorems_isLemma(x0: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: &lean_types::lean::meta::tactic::simp::simp_theorems::Origin) -> bool;
         boxed l_Lean_Meta_SimpTheorems_isLemma___boxed;
+    }
+    port "Lean.Meta.SimpTheorems.registerDeclToUnfoldThms" = crate::simp_theorems::exports::register_decl_to_unfold_thms {
+        fn l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
+    }
+    port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
+        fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }
     port "Lean.Meta.SimpTheorems.uneraseSimpEntry" = crate::simp_theorems::exports::unerase_simp_entry {
         fn l_Lean_Meta_SimpTheorems_uneraseSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
@@ -4356,18 +4364,6 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn._@.Lean.Meta.Tactic.Simp.SimpTheorems.2970893097._hygCtx._hyg.2" = crate::simp_theorems_startup::init_fn_simp_extension_map_ref {
         fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_2970893097____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_2970893097____hygCtx___hyg_2____boxed;
-    }
-    port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
-        fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.SimpTheorems.addDeclToUnfoldCore" = crate::simp_theorems::exports::add_decl_to_unfold_core {
-        fn l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.SimpTheorems.registerDeclToUnfoldThms" = crate::simp_theorems::exports::register_decl_to_unfold_thms {
-        fn l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::init::prelude::Name, x2: lean_obj::LArray<lean_types::init::prelude::Name>) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
-    }
-    port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
-        fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }
 }
 
