@@ -102,10 +102,11 @@ pub const USAGE: &str =
       `stdlib`, then one `cargo build -p slean-cli -p slean-lake -p slean-leanexport -p
       slean-leanir -p slean-leanchecker` per binary (the `gate` profile, or `release` with
       --lto), linked with its output; the Rust crates' symbols come first from `--lib` of the
-      same packages, profile and features (no link). Then a toolchain directory
+      same packages, profile and features (no link); and `cargo build -p slean-leanc` (pure
+      Rust, no link arguments). Then a toolchain directory
       target/slean-toolchain (bin/lean = slean, bin/lake = slean's lake, bin/leanexport =
-      slean's leanexport, bin/leanir = slean's leanir, bin/leanchecker = slean's leanchecker;
-      the rest from
+      slean's leanexport, bin/leanir = slean's leanir, bin/leanchecker = slean's leanchecker,
+      bin/leanc = slean's leanc; the rest from
       --toolchain-base, default elan's v4.36.0 release if installed, else the Lean build)
       for `elan toolchain link slean target/slean-toolchain`.
       Thin-LTO builds (--lto, PGO) compile the binaries with -C relocation-model=static, for
@@ -540,10 +541,33 @@ pub fn build_slean(args: impl Iterator<Item = String>) -> Result<(), String> {
             }
         }
     }
-    let built: Vec<(PathBuf, &str)> = binaries
+    let mut built: Vec<(PathBuf, &str)> = binaries
         .iter()
         .map(|(bin, name)| (bin_dir.join(bin), *name))
         .collect();
+    // `leanc` (`src/Leanc.lean`'s port) is pure Rust, without Lean's library, the binaries'
+    // features or link arguments: a build of its own. The instrumented PGO build has `lean` only.
+    if pgo != Pgo::Generate {
+        let st = Command::new(&cargo)
+            .current_dir(&root)
+            .args([
+                "build",
+                "--profile",
+                profile,
+                "-p",
+                "slean-leanc",
+                "--bin",
+                "leanc",
+            ])
+            .envs(wrapper.iter().map(|(k, v)| (*k, v.as_str())))
+            .env("CARGO_TARGET_DIR", &target)
+            .status()
+            .map_err(|e| e.to_string())?;
+        if !st.success() {
+            return Err(format!("cargo build of leanc ({profile}) failed"));
+        }
+        built.push((target.join(profile).join("leanc"), "leanc"));
+    }
     for (path, name) in &built {
         eprintln!("{name}: {}", path.display());
     }
@@ -739,11 +763,12 @@ pub(crate) fn official_toolchain() -> Option<PathBuf> {
 
 /// A Lean toolchain directory around `slean`: `bin/lean` is a copy of slean (Lean finds its
 /// library relative to the real path of its executable), `bin/lake` a copy of slean's `lake` and
-/// `bin/leanexport` of slean's `leanexport`, `bin/leanir` of slean's `leanir` and `bin/leanchecker` of
-/// slean's `leanchecker` (the binaries `built` names; the instrumented PGO build has `lean` only);
-/// the other executables (the bundled C compiler, ...) are hard links to those of `base`, and
-/// `lib` and `include` link to `base`'s. `base` is the official release when elan has it
-/// (self-contained, with its own C toolchain), else the Lean build.
+/// `bin/leanexport` of slean's `leanexport`, `bin/leanir` of slean's `leanir`, `bin/leanchecker`
+/// of slean's `leanchecker` and `bin/leanc` of slean's `leanc` (the binaries `built` names; the
+/// instrumented PGO build has `lean` only); the other executables (the bundled C compiler, ...)
+/// are hard links to those of `base`, and `lib` and `include` link to `base`'s. `base` is the
+/// official release when elan has it (self-contained, with its own C toolchain), else the Lean
+/// build.
 fn assemble_toolchain(
     built: &[(PathBuf, &str)],
     base: &Path,
@@ -767,6 +792,7 @@ fn assemble_toolchain(
             || name == "leanexport"
             || name == "leanir"
             || name == "leanchecker"
+            || name == "leanc"
         {
             continue;
         }

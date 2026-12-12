@@ -1,0 +1,15 @@
+[package]
+name = "slean-leanc"
+description = "leanc, Lean's C compiler wrapper, on slean"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "leanc"
+path = "src/main.rs"
+
+[dev-dependencies]
+# Its flag constants are the ones slean-build's Lake executable builds use.
+slean-build = { path = "../slean-build" }
