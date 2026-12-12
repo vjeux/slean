@@ -3120,6 +3120,9 @@ Lean.Util = module
 Lean.Data.Lsp = module
 Lean.PostprocessTraces = module
 
+# startup (olean/db): Lean.PostprocessTraces.StoredTraces's storedTracesExt.
+_private.Lean.PostprocessTraces.StoredTraces.0.Lean.PostprocessTraces.initFn._@.Lean.PostprocessTraces.StoredTraces.3838848863._hygCtx._hyg.2 = stored_traces_startup::init_fn_stored_traces_ext
+_private.Lean.PostprocessTraces.StoredTraces.0.Lean.PostprocessTraces.initFn._lam_0._@.Lean.PostprocessTraces.StoredTraces.3838848863._hygCtx._hyg.2 = stored_traces_startup::stored_traces_ext_mk_initial
 # startup (tactics, ported from source for the all-Rust link; on with its gate under load)
 _private.Lean.Util.RecDepth.0.Lean.initFn._@.Lean.Util.RecDepth.797063591._hygCtx._hyg.4 = rec_depth_profile_startup::init_fn_max_rec_depth
 _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.2256275618._hygCtx._hyg.4 = rec_depth_profile_startup::init_fn_profiler
@@ -3788,6 +3791,7 @@ Lean.instReprData_1._lam_0 = inst_lambdas::inst_repr_data_1_lam_0
 Lean.OpenDecl.instToString._lam_0 = inst_lambdas::open_decl_inst_to_string_lam_0
 
 _private.Lean.Expr.0.Lean.Expr.updateLet!Impl = vocab::expr_odb::update_let_bang_impl
+
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange

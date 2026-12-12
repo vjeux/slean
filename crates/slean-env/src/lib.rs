@@ -10,6 +10,7 @@ pub mod attributes;
 pub mod auto_decl;
 pub mod class;
 pub mod collect_axioms;
+pub mod compacted_region;
 pub mod core_m;
 pub mod core_m_ops;
 pub mod declaration_range;

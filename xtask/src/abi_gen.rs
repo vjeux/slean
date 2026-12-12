@@ -622,6 +622,29 @@ fn boxed_literal(d: &slean_ir::types::Decl) -> Option<(&'static str, u64)> {
 /// exports it generates (spec 016 FR28).
 /// The declaration a specialization `f._at_.g.spec_N…` (its `_redArg`, `_lam_N`, … included) was
 /// made in, `g`: LCNF's Specialize names it `f._at_.g.spec_N` in `g`'s module.
+/// spec 016 FR38: the name a `ports.txt` line's declaration is looked up under, and the hygienic
+/// macro scopes it carries (`X._lam_N._@.M._hyg.N`, looked up as `X._lam_N` then `X` with them).
+/// A specialization is made in the declaration it specializes in; one made in a hygienic
+/// declaration (`f._at_.g._@.M._hyg.2.spec_0._redArg`) has its own components after the scopes'
+/// `_hyg.N`.
+fn made_in(lean: &str) -> (&str, Option<&str>) {
+    let (base, scopes) = match lean.split_once("._@.") {
+        Some((base, scopes)) => (base, Some(scopes)),
+        None => (lean, None),
+    };
+    let scopes = scopes.map(|s| match s.find("._hyg.") {
+        Some(i) => {
+            let end = i + "._hyg.".len();
+            &s[..end + s[end..].chars().take_while(char::is_ascii_digit).count()]
+        }
+        None => s,
+    });
+    let name = specialization_owner(base)
+        .or_else(|| scopes.and(base.split_once("._at_.").map(|(_, g)| g)))
+        .unwrap_or(base);
+    (name, scopes)
+}
+
 fn specialization_owner(name: &str) -> Option<&str> {
     let (_, rest) = name.split_once("._at_.")?;
     let end = rest.rfind(".spec_")?;
@@ -909,11 +932,7 @@ fn write_exports(args: &[String]) -> Result<(), String> {
             // nearest constant it is named under (a hygienic name's macro scopes, `X._lam_N._@.M._hyg.N`,
             // kept after its stripped components). A specialization `f._at_.g.spec_N…` is made in
             // `g`'s module (LCNF's Specialize names it after the declaration it specializes in).
-            let (base, scopes) = match p.lean.split_once("._@.") {
-                Some((base, scopes)) => (base, Some(scopes)),
-                None => (p.lean.as_str(), None),
-            };
-            let mut name = specialization_owner(base).unwrap_or(base);
+            let (mut name, scopes) = made_in(&p.lean);
             let rec = loop {
                 let full = match scopes {
                     Some(s) => format!("{name}._@.{s}"),
@@ -3367,6 +3386,30 @@ mod tests {
                 "Lean.throwError._at_.Lean.throwErrorAt._at_.Lean.Elab.liftMacroM._at_._private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux.spec_0.spec_3.spec_9"
             ),
             Some("_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.elabTermAux")
+        );
+        // A lambda: looked up under its own name with its macro scopes.
+        assert_eq!(
+            super::made_in(
+                "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2949225815._hygCtx._hyg.2"
+            ),
+            (
+                "_private.Lean.ProjFns.0.Lean.initFn._lam_0",
+                Some("Lean.ProjFns.2949225815._hygCtx._hyg.2")
+            )
+        );
+        // A specialization made in a hygienic declaration: its `.spec_N._redArg` follows the scopes.
+        assert_eq!(
+            super::made_in(
+                "Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_0._redArg"
+            ),
+            (
+                "_private.Lean.ExtraModUses.0.Lean.initFn",
+                Some("Lean.ExtraModUses.231983239._hygCtx._hyg.2")
+            )
+        );
+        assert_eq!(
+            super::made_in("List.mapTR.loop._at_.Lean.registerEnumAttributes.spec_2._redArg"),
+            ("Lean.registerEnumAttributes", None)
         );
     }
 
