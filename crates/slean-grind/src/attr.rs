@@ -3,8 +3,9 @@
 //! compiled match checks them: the modifier's node kind, then its optional arguments' null nodes)
 //! and `getAttrKindFromOpt`. The tactic-meta track adds the extension queries and updates
 //! (`Extension.is*`/`add*`/`erase*Attr`, `isGlobalSplit`, `getExtension?`,
-//! `throwInvalidUsrModifier`) and `mkGrindAttr`'s `add` handler (`_lam_2`); `mkGrindAttr`'s
-//! registration, its `erase` handler and `registerAttr` stay Lean's.
+//! `throwInvalidUsrModifier`) and `mkGrindAttr`'s `add` handler (`_lam_2`); kernel perf adds
+//! `mkGrindAttr`'s registration with its handlers' `AttrM` wrappers and `erase` body, and
+//! `registerAttr`.
 //!
 //! Safe code over the `CoreM` handle and lean-types views; entries from export!.
 
@@ -748,4 +749,236 @@ pub fn entry_lam_add(
             unit()
         }
     }
+}
+
+// ----- `mkGrindAttr`'s registration, its handlers' wrappers, and `registerAttr` -----
+
+use lean_obj::Value as _;
+
+lean_obj::import! {
+    /// `mkGrindAttr`'s `erase` handler (`_lam_1`, exported below) over its captures.
+    pap fn erase_handler(ext: lean_obj::Obj, empty: lean_obj::Obj, show_info: lean_obj::Obj, attr_name: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__1___boxed" / 8;
+    /// `mkGrindAttr`'s `add` handler (`_lam_3`, exported below) over its captures.
+    pap fn add_handler(ext: lean_obj::Obj, show_info: lean_obj::Obj, min_indexable: lean_obj::Obj, attr_name: lean_obj::Obj, empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___lam__3___boxed" / 11;
+}
+
+/// `MetaM.run' x` from an attribute handler's `AttrM` (Lean's default `Meta.Context` and
+/// `Meta.State`), the result's state dropped.
+fn meta_run_prime<T>(
+    c: &mut CoreM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, c.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        let m: &mut lean_types::monad::MetaM<'_> = &mut m3;
+        x(m)
+    });
+    r
+}
+
+/// `mkGrindAttr`'s `erase` body (`_lam_0`, `MetaM`): `declName`'s entry erased from the store
+/// it belongs to (cases types, extensionality theorems, injectivity theorems, function
+/// congruence, or E-matching theorems).
+pub fn mk_grind_attr_lam_0(
+    m: &mut lean_types::monad::MetaM<'_>,
+    decl_name: lean_obj::Obj,
+    ext: lean_obj::Obj,
+    _unit: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let decl_name = Name::from_obj(decl_name);
+    if crate::cases::is_cases_attr_candidate(m.inner_mut(), decl_name.clone(), false)? {
+        extension_erase_cases_attr(m.inner_mut(), ext, decl_name)?;
+    } else if extension_is_ext_theorem(m.inner_mut(), &ext, &decl_name)? {
+        extension_erase_ext_attr(m.inner_mut(), ext, decl_name)?;
+    } else if extension_is_injective_theorem(m.inner_mut(), &ext, decl_name.clone())? {
+        extension_erase_injective_attr(m, ext, decl_name)?;
+    } else if extension_has_fun_cc_attr(m.inner_mut(), &ext, &decl_name)? {
+        extension_erase_fun_cc_attr(m.inner_mut(), ext, decl_name)?;
+    } else {
+        extension_erase_e_match_attr(m, ext, decl_name)?;
+    }
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `mkGrindAttr`'s `erase` handler (`_lam_1`, `AttrM`): `MetaM.run'` of the body, after the
+/// `[attr?]` attributes' refusal. `_empty` is the empty set the compiled code passes for the
+/// default meta context's.
+pub fn mk_grind_attr_lam_1(
+    c: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    _empty: lean_obj::Obj,
+    show_info: u8,
+    attr_name: lean_obj::Obj,
+    decl_name: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    meta_run_prime(c, |m| {
+        if show_info != 0 {
+            let n = lean_calls::lean::message::of_name(Name::from_obj(attr_name));
+            return slean_meta::synth_instance::throw_error(
+                m,
+                m!(
+                    "`[",
+                    n.clone(),
+                    "?]` is a helper attribute for displaying inferred patterns, if you want to remove the attribute, consider using `[",
+                    n,
+                    "]` instead"
+                ),
+            );
+        }
+        mk_grind_attr_lam_0(m, decl_name, ext, lean_obj::Obj::boxed(0))
+    })
+}
+
+/// `mkGrindAttr`'s `add` handler (`_lam_3`, `AttrM`): `MetaM.run'` of the declaration's
+/// non-meta use recorded, then the body (`_lam_2`) without exporting.
+#[allow(clippy::too_many_arguments)]
+pub fn mk_grind_attr_lam_3(
+    c: &mut CoreM<'_>,
+    ext: lean_obj::Obj,
+    show_info: u8,
+    min_indexable: u8,
+    attr_name: lean_obj::Obj,
+    _empty: lean_obj::Obj,
+    decl_name: lean_obj::Obj,
+    stx: lean_obj::Obj,
+    attr_kind: u8,
+) -> Res<lean_obj::Obj> {
+    meta_run_prime(c, |m| {
+        slean_env::extra_mod_uses::record_extra_mod_use_from_decl(
+            m,
+            Name::cast_ref(&decl_name),
+            false,
+        )?;
+        slean_meta::imports::without_exporting(m, |m| {
+            entry_lam_add(
+                m,
+                decl_name,
+                0,
+                attr_kind,
+                stx,
+                ext,
+                show_info,
+                min_indexable,
+                attr_name,
+            )
+        })
+    })
+}
+
+/// `mkGrindAttr attrName minIndexable showInfo ext ref` (private): the builtin attribute
+/// `attrName` (`?`, `!` or `!?` appended for `showInfo` and `minIndexable`), its description
+/// built as Lean's string interpolation builds it, applied after compilation.
+pub fn mk_grind_attr(
+    attr_name: Name,
+    min_indexable: bool,
+    show_info: bool,
+    ext: lean_obj::Obj,
+    r#ref: Name,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::lean::attributes::{
+        AttributeApplicationTime, AttributeImpl, AttributeImplApi as _, AttributeImplCore,
+        AttributeImplCoreApi as _,
+    };
+    // `{}` (an empty tree) for the default meta context, as the compiled handlers take it
+    let empty = || lean_obj::Obj::boxed(1);
+    let b = |v: bool| lean_obj::Obj::boxed(v as usize);
+    let erase = erase_handler(
+        ext.clone(),
+        empty(),
+        b(show_info),
+        attr_name.clone().into_obj(),
+    );
+    let add = add_handler(
+        ext,
+        b(show_info),
+        b(min_indexable),
+        attr_name.clone().into_obj(),
+        empty(),
+    );
+    let name = match (min_indexable, show_info) {
+        (false, false) => attr_name.clone(),
+        (false, true) => lean_calls::init::meta::defs::append_after(
+            attr_name.clone(),
+            lean_obj::LString::new("?"),
+        ),
+        (true, false) => lean_calls::init::meta::defs::append_after(
+            attr_name.clone(),
+            lean_obj::LString::new("!"),
+        ),
+        (true, true) => lean_calls::init::meta::defs::append_after(
+            attr_name.clone(),
+            lean_obj::LString::new("!?"),
+        ),
+    };
+    let s = lean_calls::init::data::to_string::name::to_string(attr_name, true);
+    let s = s.as_str();
+    let header = match (min_indexable, show_info) {
+        (false, false) => format!("The `[{s}]` attribute is used to annotate declarations."),
+        (false, true) => format!(
+            "The `[{s}?]` attribute is identical to the `[{s}]` attribute, but displays inferred pattern information."
+        ),
+        (true, false) => format!(
+            "The `[{s}!]` attribute is used to annotate declarations, but selecting minimal indexable subterms."
+        ),
+        (true, true) => format!(
+            "The `[{s}!?]` attribute is identical to the `[{s}!]` attribute, but displays inferred pattern information."
+        ),
+    };
+    let descr = format!(
+        "{header}When applied to an equational theorem, `[{s} =]`, `[{s} =_]`, or `[{s} _=_]`\
+will mark the theorem for use in heuristic instantiations by the `{s}` tactic,\n      \
+using respectively the left-hand side, the right-hand side, or both sides of the theorem.\
+When applied to a function, `[{s} =]` automatically annotates the equational theorems associated with that function.\
+When applied to a theorem `[{s} ←]` will instantiate the theorem whenever it encounters the conclusion of the theorem\n      \
+(that is, it will use the theorem for backwards reasoning).\
+When applied to a theorem `[{s} →]` will instantiate the theorem whenever it encounters sufficiently many of the propositional hypotheses\n      \
+(that is, it will use the theorem for forwards reasoning).\
+The attribute `[{s}]` by itself will effectively try `[{s} ←]` (if the conclusion is sufficient for instantiation) and then `[{s} →]`.\
+The `grind` tactic utilizes annotated theorems to add instances of matching patterns into the local context during proof search.\
+For example, if a theorem `@[{s} =] theorem foo_idempotent : foo (foo x) = foo x` is annotated,\
+`grind` will add an instance of this theorem to the local context whenever it encounters the pattern `foo (foo x)`."
+    );
+    let core = AttributeImplCore::mk(
+        r#ref,
+        name,
+        lean_obj::LString::new(&descr),
+        AttributeApplicationTime::AfterCompilation,
+    );
+    let attr = AttributeImpl::mk(core, add.into_obj(), erase.into_obj());
+    lean_calls::lean::attributes::register_builtin_attribute(attr).map(drop)
+}
+
+/// `registerAttr attrName ref`: the extension `ref` names, its four attributes (`attr?`, `attr`,
+/// `attr!?`, `attr!`, in Lean's order), and its entry in `extensionMapRef`.
+pub fn register_attr(
+    attr_name: Name,
+    r#ref: Name,
+) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_containers::hash_map::HashMapExt as _;
+    let ext = crate::extension::mk_extension(r#ref.clone())?;
+    for (min_indexable, show_info) in [(false, true), (false, false), (true, true), (true, false)] {
+        mk_grind_attr(
+            attr_name.clone(),
+            min_indexable,
+            show_info,
+            ext.clone(),
+            r#ref.clone(),
+        )?;
+    }
+    type Map = lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Obj>;
+    let r = lean_obj::monad::LeanRef::<Map>::new(
+        lean_calls::lean::meta::tactic::grind::attr::EXTENSION_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("extensionMapRef is an IO.Ref");
+    r.modify(|map| map.insert(attr_name, ext.clone()));
+    Ok(ext)
 }
