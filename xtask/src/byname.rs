@@ -85,6 +85,16 @@ const CALLS: &[(&str, usize)] = &[
 /// file and API; `--check` fails on any other computed-name site.
 pub const DYNAMIC: &[(&str, &str, &str)] = &[
     (
+        "crates/slean-image/src/lib.rs",
+        "dynsym::lookup",
+        "an import image's closure code (spec 003 FR14, spec 011 FR11): the names of its authenticated code table, each an exported Lean function (`l_…`, `verify::is_code_name`), resolved to check its closures",
+    ),
+    (
+        "crates/slean-image/src/lib.rs",
+        "dlsym_addr",
+        "an import image's closure code (spec 003 FR14): the same `l_…` names as `dynsym::lookup` there, for a function a loaded library exports",
+    ),
+    (
         "crates/slean-leanobj/src/port.rs",
         "*",
         "the port machinery's own wrappers: the name is their caller's (export! glue, macros), enumerated at the call sites",
