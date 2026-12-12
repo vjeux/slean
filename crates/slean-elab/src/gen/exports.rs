@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b285dafe3be1e9ac
+//! ports.txt fingerprint: 2a6a5c2783c866fc
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -3838,6 +3838,18 @@ lean_obj::export! {
     port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.817751715._hygCtx._hyg.4" = crate::frontend_startup::init_fn_linter_deprecated_arg {
         fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_817751715____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_817751715____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2" = crate::frontend_startup::init_fn_deprecated_arg_attr {
+        fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_2._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2" = crate::frontend_startup::deprecated_arg_add {
+        fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: u8, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_3._@.Lean.Elab.DeprecatedArg.3307094584._hygCtx._hyg.2" = crate::frontend_startup::deprecated_arg_erase {
+        fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.2070725456._hygCtx._hyg.2" = crate::trace_startup::init_fn_deprecated_arg_ext {
         fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;

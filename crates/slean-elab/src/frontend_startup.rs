@@ -171,3 +171,208 @@ pub fn elab_as_elim_validate(m: &mut CoreM<'_>, _c0: Obj, decl: Obj) -> CoreResu
         Ok(Obj::boxed(0))
     })
 }
+
+/// `deprecated_arg`'s `initFn` name (the attribute's `ref`).
+fn deprecated_arg_init_fn_name() -> Name {
+    slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Elab", "DeprecatedArg"],
+        &["Lean", "Elab", "initFn"],
+        3307094584,
+        2,
+    )
+}
+
+lean_obj::import! {
+    pap fn deprecated_arg_add_pap(c0: lean_obj::Obj, c1: lean_obj::Obj, c2: lean_obj::Obj, c3: lean_obj::Obj, c4: lean_obj::Obj, c5: lean_obj::Obj, c6: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__2_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 13;
+    pap fn deprecated_arg_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__3_00___x40_Lean_Elab_DeprecatedArg_3307094584____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `builtin_initialize registerBuiltinAttribute { name := `deprecated_arg, descr := "mark a
+/// parameter as deprecated", add }`: its `initFn`.
+pub fn init_fn_deprecated_arg_attr() -> Result<Obj, IoError> {
+    let attr = name(&["deprecated_arg"]);
+    // The compiled closure's captures (its closed terms); the port reads none of them.
+    let add = deprecated_arg_add_pap(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+        Obj::boxed(0),
+    );
+    let erase = deprecated_arg_erase_pap(attr.clone().into_obj());
+    slean_meta::startup::register_builtin_attribute(
+        deprecated_arg_init_fn_name(),
+        attr,
+        "mark a parameter as deprecated",
+        AttributeApplicationTime::AfterTypeChecking,
+        add,
+        erase,
+    )
+}
+
+/// `deprecated_arg`'s default `erase` (the `initFn`'s `_lam_3`).
+pub fn deprecated_arg_erase(m: &mut CoreM<'_>, attr: Obj, _decl: &Obj) -> CoreResult<Obj> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+/// `deprecated_arg`'s `add declName stx kind` (the `initFn`'s `_lam_2`; its seven leading
+/// arguments are the compiled closure's closed terms): `deprecated_arg old new? text? (since :=
+/// s)?`, where `new` must be a parameter of the declaration and `old` must not be one any more; a
+/// missing `since` is a warning with a hint; the entry goes to `deprecatedArgExt`.
+#[allow(clippy::too_many_arguments)]
+pub fn deprecated_arg_add(
+    m: &mut CoreM<'_>,
+    _c0: Obj,
+    _c1: Obj,
+    _c2: Obj,
+    _c3: Obj,
+    _c4: Obj,
+    _c5: Obj,
+    _c6: &Obj,
+    decl: Obj,
+    stx: Obj,
+    _kind: u8,
+) -> CoreResult<Obj> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::TSyntax;
+    use lean_types::lean::elab::deprecated_arg::{DeprecatedArgEntry, DeprecatedArgEntryApi as _};
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let decl = Name::from_obj(decl);
+    let stx = Syntax::from_obj(stx);
+    let text = |s: &str| lean_calls::lean::message::string_to_message_data(LString::new(s));
+    let syntax_error = |m: &mut CoreM<'_>| -> CoreResult<Obj> {
+        slean_core::rt::monad_env::throw_error(
+            m,
+            text("Invalid `[deprecated_arg]` attribute syntax"),
+        )
+    };
+    let arg =
+        |s: &Syntax, i: u64| lean_calls::init::prelude::get_arg(s, &lean_obj::Nat::from_u64(i));
+    if !lean_calls::init::prelude::is_of_kind(stx.clone(), &name(&["Lean", "deprecated_arg"])) {
+        return syntax_error(m);
+    }
+    let old_id = arg(&stx, 1);
+    // An optional group: none, or its `i`th of `n` arguments.
+    let optional = |g: Syntax, n: u64, i: u64| -> Result<Option<Syntax>, ()> {
+        if lean_calls::init::meta::defs::is_none(&g) {
+            Ok(None)
+        } else if !lean_calls::init::prelude::matches_null(g.clone(), &lean_obj::Nat::from_u64(n)) {
+            Err(())
+        } else {
+            Ok(Some(arg(&g, i)))
+        }
+    };
+    let (Ok(new_id), Ok(text_stx), Ok(since_stx)) = (
+        optional(arg(&stx, 2), 1, 0),
+        optional(arg(&stx, 3), 1, 0),
+        optional(arg(&stx, 4), 5, 3),
+    ) else {
+        return syntax_error(m);
+    };
+    let tsyntax = |s: Syntax| TSyntax::from_obj(s.into_obj());
+    let old_arg = lean_calls::init::meta::defs::get_id(&tsyntax(old_id));
+    let new_arg = new_id.map(|s| lean_calls::init::meta::defs::get_id(&tsyntax(s)));
+    let text_q = text_stx
+        .map(|s| lean_calls::init::meta::defs::get_string(&tsyntax(s)))
+        .filter(|s| !s.as_str().is_empty());
+    let since_q = since_stx.map(|s| lean_calls::init::meta::defs::get_string(&tsyntax(s)));
+    let info = slean_core::rt::monad_env::get_const_info(m, decl.clone())?;
+    let ty = lean_calls::lean::declaration::r_type(&info);
+    let params: Vec<Name> = slean_meta::startup::run_meta(m, |meta| {
+        use slean_meta::basic::MetaOps as _;
+        meta.forall_telescope_reducing(ty, false, false, |meta, xs, _| {
+            let mut v = Vec::with_capacity(xs.len());
+            for x in xs {
+                let d = lean_calls::lean::meta::basic::f_var_id_get_decl(
+                    meta,
+                    lean_calls::lean::expr::fvar_id_bang(x),
+                )?;
+                v.push(slean_data::vocab::local_context::user_name(&d));
+            }
+            Ok(v)
+        })
+    })?;
+    let is_param = |n: &Name| params.iter().any(|p| p == n);
+    let tick = || text("`");
+    let of_name = |n: &Name| lean_calls::lean::message::of_name(n.clone());
+    let compose_all = |parts: Vec<MessageData>| {
+        parts
+            .into_iter()
+            .reduce(MessageData::compose)
+            .expect("nonempty")
+    };
+    if let Some(new) = &new_arg {
+        if !is_param(new) {
+            let msg = compose_all(vec![
+                tick(),
+                of_name(new),
+                text("` is not a parameter of `"),
+                of_name(&decl),
+                tick(),
+            ]);
+            return slean_core::rt::monad_env::throw_error(m, msg);
+        }
+        if is_param(&old_arg) {
+            let msg = compose_all(vec![
+                tick(),
+                of_name(&old_arg),
+                text("` is still a parameter of `"),
+                of_name(&decl),
+                text("`; rename it to `"),
+                of_name(new),
+                text("` before adding `@[deprecated_arg]`"),
+            ]);
+            return slean_core::rt::monad_env::throw_error(m, msg);
+        }
+    } else if is_param(&old_arg) {
+        let msg = compose_all(vec![
+            tick(),
+            of_name(&old_arg),
+            text("` is still a parameter of `"),
+            of_name(&decl),
+            text("`; remove it before adding `@[deprecated_arg]`"),
+        ]);
+        return slean_core::rt::monad_env::throw_error(m, msg);
+    }
+    if since_q.is_none() {
+        let hint = lean_calls::lean::linter::deprecated::mk_since_hint(m, stx.clone())?;
+        let msg = MessageData::compose(
+            text(
+                "`[deprecated_arg]` attribute should specify the date or library version at which the deprecation was introduced, using `(since := \"...\")`",
+            ),
+            hint,
+        );
+        slean_core::rt::log::log_warning(m, msg)?;
+    }
+    let entry = DeprecatedArgEntry::mk(
+        decl,
+        old_arg,
+        lean_types::Option::from_option(new_arg),
+        lean_types::Option::from_option(text_q),
+        lean_types::Option::from_option(since_q),
+    );
+    slean_core::rt::CoreOps::modify_env(m, |env| {
+        use lean_types::lean::environment::{
+            EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _, WriteLog,
+            WriteLogApi as _,
+        };
+        let ext: PersistentEnvExtension<DeprecatedArgEntry, DeprecatedArgEntry, Obj> =
+            lean_obj::Value::from_obj(
+                lean_calls::lean::elab::deprecated_arg::DEPRECATED_ARG_EXT
+                    .get()
+                    .clone(),
+            );
+        let mode = ext.to_env_extension().async_mode().clone();
+        lean_calls::lean::environment::add_entry(
+            ext,
+            env,
+            entry,
+            &mode,
+            Name::anonymous(),
+            WriteLog::missing(),
+        )
+    });
+    Ok(Obj::boxed(0))
+}
