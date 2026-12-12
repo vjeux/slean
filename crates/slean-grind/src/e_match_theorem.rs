@@ -527,7 +527,7 @@ pub fn add_symbol_priority_attr(
     };
     let entry = SymbolPriorityEntry::mk(decl_name, prio);
     crate::handles::scoped_env_extension_add(
-        m.inner_mut(),
+        m,
         lean_calls::lean::meta::tactic::grind::e_match_theorem::SYMBOL_PRIO_EXT.get(),
         entry.into_obj(),
         attr_kind,
@@ -555,7 +555,7 @@ fn ext_add_meta(
     entry: lean_types::lean::meta::tactic::grind::extension::Entry,
     attr_kind: lean_types::lean::attributes::AttributeKind,
 ) -> crate::handles::Res<()> {
-    crate::handles::scoped_env_extension_add(m.inner_mut(), ext, entry.into_obj(), attr_kind)
+    crate::handles::scoped_env_extension_add(m, ext, entry.into_obj(), attr_kind)
 }
 
 /// `ext.addEMatchAttr declName attrKind thmKind prios showInfo minIndexable` (tactic-meta
@@ -773,7 +773,7 @@ pub fn add_grind_eq_attr(
             show_info,
         )?;
         return crate::handles::scoped_env_extension_add(
-            m.inner_mut(),
+            m,
             &ext,
             Entry::ematch(thm).into_obj(),
             attr_kind,
@@ -796,7 +796,7 @@ pub fn add_grind_eq_attr(
         }
         for thm in thms.iter() {
             crate::handles::scoped_env_extension_add(
-                m.inner_mut(),
+                m,
                 &ext,
                 Entry::ematch(thm.clone()).into_obj(),
                 attr_kind,

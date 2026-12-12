@@ -360,22 +360,26 @@ pub fn profileit_grind<T: lean_obj::Value>(
     r
 }
 
-/// `ext.add b kind` (`ScopedEnvExtension.add`, `Lean/ScopedEnvExtension.lean`) at `CoreM`:
-/// `modifyEnv (ext.addCore · b kind (← getCurrNamespace))`.
-pub fn scoped_env_extension_add(
-    m: &mut lean_types::monad::CoreM<'_>,
+/// `ext.add b kind` (`ScopedEnvExtension.add`, `Lean/ScopedEnvExtension.lean`) in the caller's
+/// monad: `modifyEnv (ext.addCore · b kind (← getCurrNamespace))`, through that monad's
+/// `MonadEnv`. At `CoreM` it clears `Core.Cache`; at and above `MetaM` it also clears
+/// `Meta.Cache`, as `MetaM`'s instance does (spec 021 FR19). A later step of the same `MetaM`
+/// run (the right-hand side of a `grind _=_` theorem after its left-hand side's entry) then
+/// recomputes what the reference recomputes, fresh names included.
+pub fn scoped_env_extension_add<'a>(
+    m: &mut impl slean_core::rt::trace::TraceM<'a>,
     ext: &lean_obj::Obj,
     b: lean_obj::Obj,
     kind: lean_types::lean::attributes::AttributeKind,
 ) -> Res<()> {
     use lean_types::lean::core_m::{ColdApi, ContextApi};
-    let ns = m.ctx().to_cold().curr_namespace().clone();
+    let ns = m.trace_core().ctx().to_cold().curr_namespace().clone();
     let ext = lean_types::lean::scoped_env_extension::ScopedEnvExtension::<
         lean_obj::Obj,
         lean_obj::Obj,
         lean_obj::Obj,
     >::from_obj(ext.clone());
-    slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
+    m.modify_env_m(|env| {
         lean_calls::lean::scoped_env_extension::add_core::<
             lean_obj::Obj,
             lean_obj::Obj,
