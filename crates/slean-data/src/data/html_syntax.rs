@@ -1510,3 +1510,224 @@ pub mod formatters {
         lean_calls::lean::pretty_printer::formatter::visit_atom(m, html_kind("comment"))
     }
 }
+
+/// The formatters and parenthesizers `run_parser_attribute_hooks` builds from the parsers'
+/// combinators (Html/Syntax.lean: `interpWith` and its `interp`/`interpMany`, `attrVal`, `attr`,
+/// `elementWith`), as the compiled closed terms compose them: each combinator its formatter's
+/// (parenthesizer's) boxed closure, the node through `node.formatter` (`node.parenthesizer`).
+/// The compiled code's own lambdas are the closures of what they call: `elementWith.formatter`'s
+/// is `pushLine` (`ppSpace.formatter`'s body), `attr.parenthesizer`'s is `visitToken`
+/// (`attrName`'s parenthesizer) and `interpWith.parenthesizer`'s are `symbolNoAntiquot.parenthesizer
+/// sym`.
+/// Ported by elaborator core.
+pub mod combinator_formatters {
+    use lean_obj::closure::Closure;
+    use lean_obj::{LString, Obj, Value};
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::{FormatterM, ParenthesizerM};
+
+    type R = Result<Obj, Exception>;
+
+    fn html_kind(last: &str) -> lean_types::init::prelude::Name {
+        crate::data::options::name(&format!("Lean.Html.Syntax.{last}"))
+    }
+
+    fn s(x: &str) -> Obj {
+        LString::new(x).into_obj()
+    }
+
+    /// A list of strings (`rawSymbol`'s `expected`).
+    fn strs(xs: &[&str]) -> Obj {
+        xs.iter().rev().fold(Obj::boxed(0), |tl, x| {
+            Obj::new_ctor(1, [s(x), tl], 0).finish()
+        })
+    }
+
+    lean_obj::import! {
+        pap fn andthen_f(p: Obj, q: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_andthen_formatter___boxed" / 7;
+        pap fn orelse_f(p: Obj, q: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_orelse_formatter___boxed" / 7;
+        pap fn raw_symbol_f(sym: Obj, trailing_ws: Obj, expected: Obj) -> Closure = "l_Lean_Html_Syntax_rawSymbol_formatter___boxed" / 8;
+        pap fn term_parser_f(prec: Obj) -> Closure = "l_Lean_Parser_termParser_formatter___boxed" / 6;
+        pap fn many_f(p: Obj) -> Closure = "l_Lean_Parser_many_formatter___boxed" / 6;
+        pap fn optional_f(p: Obj) -> Closure = "l_Lean_Parser_optional_formatter___boxed" / 6;
+        pap fn str_lit_f() -> Closure = "l_Lean_Parser_strLit_formatter___boxed" / 5;
+        /// `pushLine`, `ppSpace.formatter`'s body (the compiled `elementWith.formatter._lam_0`).
+        pap fn push_line_f() -> Closure = "l_Lean_PrettyPrinter_Formatter_pushLine___boxed" / 5;
+        pap fn interp_f(trailing_ws: Obj) -> Closure = "l_Lean_Html_Syntax_interp_formatter___boxed" / 6;
+        pap fn interp_many_f(trailing_ws: Obj) -> Closure = "l_Lean_Html_Syntax_interpMany_formatter___boxed" / 6;
+        pap fn tag_name_f() -> Closure = "l_Lean_Html_Syntax_tagName_formatter___boxed" / 5;
+        pap fn attr_name_f() -> Closure = "l_Lean_Html_Syntax_attrName_formatter___boxed" / 5;
+        pap fn attr_val_f() -> Closure = "l_Lean_Html_Syntax_attrVal_formatter___boxed" / 5;
+        pap fn attr_f() -> Closure = "l_Lean_Html_Syntax_attr_formatter___boxed" / 5;
+
+        pap fn andthen_p(p: Obj, q: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_andthen_parenthesizer___boxed" / 7;
+        pap fn orelse_p(p: Obj, q: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_orelse_parenthesizer___boxed" / 7;
+        pap fn symbol_p(sym: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_symbolNoAntiquot_parenthesizer___boxed" / 6;
+        pap fn visit_token_p() -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_visitToken___boxed" / 5;
+        pap fn term_parser_p(prec: Obj) -> Closure = "l_Lean_Parser_termParser_parenthesizer___boxed" / 6;
+        pap fn many_p(p: Obj) -> Closure = "l_Lean_Parser_many_parenthesizer___boxed" / 6;
+        pap fn optional_p(p: Obj) -> Closure = "l_Lean_Parser_optional_parenthesizer___boxed" / 6;
+        pap fn str_lit_p() -> Closure = "l_Lean_Parser_strLit_parenthesizer___boxed" / 5;
+        pap fn pp_space_p() -> Closure = "l_Lean_Parser_ppSpace_parenthesizer___boxed" / 5;
+        pap fn interp_p(trailing_ws: Obj) -> Closure = "l_Lean_Html_Syntax_interp_parenthesizer___boxed" / 6;
+        pap fn interp_many_p(trailing_ws: Obj) -> Closure = "l_Lean_Html_Syntax_interpMany_parenthesizer___boxed" / 6;
+        pap fn attr_val_p() -> Closure = "l_Lean_Html_Syntax_attrVal_parenthesizer___boxed" / 5;
+        pap fn attr_p() -> Closure = "l_Lean_Html_Syntax_attr_parenthesizer___boxed" / 5;
+    }
+
+    fn o(c: Closure) -> Obj {
+        c.into_obj()
+    }
+
+    fn node_f(m: &mut FormatterM<'_>, k: &str, p: Obj) -> R {
+        lean_calls::lean::pretty_printer::formatter::node_formatter(m, html_kind(k), p)
+    }
+
+    fn node_p(m: &mut ParenthesizerM<'_>, k: &str, p: Obj) -> R {
+        lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, html_kind(k), p)
+    }
+
+    /// `interpWith.formatter kind openSym trailingWs`: `node kind (rawSymbol openSym true
+    /// ["'openSym'"] >> termParser 0 >> rawSymbol "}" trailingWs ["'}'"])`.
+    pub fn interp_with_formatter(
+        m: &mut FormatterM<'_>,
+        kind: lean_types::init::prelude::Name,
+        open_sym: LString,
+        trailing_ws: bool,
+    ) -> R {
+        let open = open_sym.as_str().to_owned();
+        let p_open = raw_symbol_f(s(&open), Obj::boxed(1), strs(&[&format!("'{open}'")]));
+        let p_close = raw_symbol_f(s("}"), Obj::boxed(trailing_ws as usize), strs(&["'}'"]));
+        let body = andthen_f(
+            o(p_open),
+            o(andthen_f(o(term_parser_f(Obj::boxed(0))), o(p_close))),
+        );
+        lean_calls::lean::pretty_printer::formatter::node_formatter(m, kind, o(body))
+    }
+
+    /// `interp.formatter trailingWs`: `interpWith.formatter interpKind "{" trailingWs`.
+    pub fn interp_formatter(m: &mut FormatterM<'_>, trailing_ws: bool) -> R {
+        interp_with_formatter(m, html_kind("interp"), LString::new("{"), trailing_ws)
+    }
+
+    /// `interpMany.formatter trailingWs`: `interpWith.formatter interpManyKind "{..." trailingWs`.
+    pub fn interp_many_formatter(m: &mut FormatterM<'_>, trailing_ws: bool) -> R {
+        interp_with_formatter(
+            m,
+            html_kind("interpMany"),
+            LString::new("{..."),
+            trailing_ws,
+        )
+    }
+
+    /// `interpWith.parenthesizer kind openSym` (`_redArg`, `trailingWs` unused):
+    /// `node kind (symbolNoAntiquot openSym >> termParser 0 >> symbolNoAntiquot "}")`.
+    pub fn interp_with_parenthesizer(
+        m: &mut ParenthesizerM<'_>,
+        kind: lean_types::init::prelude::Name,
+        open_sym: LString,
+        _trailing_ws: bool,
+    ) -> R {
+        let body = andthen_p(
+            o(symbol_p(open_sym.into_obj())),
+            o(andthen_p(
+                o(term_parser_p(Obj::boxed(0))),
+                o(symbol_p(s("}"))),
+            )),
+        );
+        lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, kind, o(body))
+    }
+
+    /// `interp.parenthesizer trailingWs` (unused).
+    pub fn interp_parenthesizer(m: &mut ParenthesizerM<'_>, trailing_ws: bool) -> R {
+        interp_with_parenthesizer(m, html_kind("interp"), LString::new("{"), trailing_ws)
+    }
+
+    /// `interpMany.parenthesizer trailingWs` (unused).
+    pub fn interp_many_parenthesizer(m: &mut ParenthesizerM<'_>, trailing_ws: bool) -> R {
+        interp_with_parenthesizer(
+            m,
+            html_kind("interpMany"),
+            LString::new("{..."),
+            trailing_ws,
+        )
+    }
+
+    /// `attrVal.formatter`: `node attrValKind (strLit <|> interp (trailingWs := true))`.
+    pub fn attr_val_formatter(m: &mut FormatterM<'_>) -> R {
+        let body = orelse_f(o(str_lit_f()), o(interp_f(Obj::boxed(1))));
+        node_f(m, "attrVal", o(body))
+    }
+
+    /// `attrVal.parenthesizer`.
+    pub fn attr_val_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
+        let body = orelse_p(o(str_lit_p()), o(interp_p(Obj::boxed(1))));
+        node_p(m, "attrVal", o(body))
+    }
+
+    /// `attr.formatter`: `node attrKind ((attrName >> optional (rawSymbol "=" true ["'='"] >>
+    /// attrVal)) <|> interpMany true <|> interp true)`.
+    pub fn attr_formatter(m: &mut FormatterM<'_>) -> R {
+        let eq = raw_symbol_f(s("="), Obj::boxed(1), strs(&["'='"]));
+        let named = andthen_f(
+            o(attr_name_f()),
+            o(optional_f(o(andthen_f(o(eq), o(attr_val_f()))))),
+        );
+        let interps = orelse_f(o(interp_many_f(Obj::boxed(1))), o(interp_f(Obj::boxed(1))));
+        node_f(m, "attr", o(orelse_f(o(named), o(interps))))
+    }
+
+    /// `attr.parenthesizer`.
+    pub fn attr_parenthesizer(m: &mut ParenthesizerM<'_>) -> R {
+        let named = andthen_p(
+            o(visit_token_p()),
+            o(optional_p(o(andthen_p(
+                o(symbol_p(s("="))),
+                o(attr_val_p()),
+            )))),
+        );
+        let interps = orelse_p(o(interp_many_p(Obj::boxed(1))), o(interp_p(Obj::boxed(1))));
+        node_p(m, "attr", o(orelse_p(o(named), o(interps))))
+    }
+
+    /// `elementWith.formatter content`: `node elementKind (rawSymbol "<" >> tagName >> many
+    /// (ppSpace >> attr) >> (rawSymbol "/>" expected <|> (rawSymbol ">" expected >> content >>
+    /// rawSymbol "</" >> tagName >> rawSymbol ">")))`, `expected` = `["attribute", "'/>'",
+    /// "'>'"]`.
+    pub fn element_with_formatter(m: &mut FormatterM<'_>, content: Obj) -> R {
+        let expected = || strs(&["attribute", "'/>'", "'>'"]);
+        let lt = raw_symbol_f(s("<"), Obj::boxed(0), strs(&["'<'"]));
+        let attrs = many_f(o(andthen_f(o(push_line_f()), o(attr_f()))));
+        let self_close = raw_symbol_f(s("/>"), Obj::boxed(0), expected());
+        let gt = raw_symbol_f(s(">"), Obj::boxed(0), expected());
+        let end_lt = raw_symbol_f(s("</"), Obj::boxed(0), strs(&["'</'"]));
+        let end_gt = raw_symbol_f(s(">"), Obj::boxed(0), strs(&["'>'"]));
+        let end_tag = andthen_f(o(end_lt), o(andthen_f(o(tag_name_f()), o(end_gt))));
+        let open_close = andthen_f(o(gt), o(andthen_f(content, o(end_tag))));
+        let rest = orelse_f(o(self_close), o(open_close));
+        let body = andthen_f(
+            o(lt),
+            o(andthen_f(o(tag_name_f()), o(andthen_f(o(attrs), o(rest))))),
+        );
+        node_f(m, "element", o(body))
+    }
+
+    /// `elementWith.parenthesizer content`.
+    pub fn element_with_parenthesizer(m: &mut ParenthesizerM<'_>, content: Obj) -> R {
+        let attrs = many_p(o(andthen_p(o(pp_space_p()), o(attr_p()))));
+        let end_tag = andthen_p(
+            o(symbol_p(s("</"))),
+            o(andthen_p(o(visit_token_p()), o(symbol_p(s(">"))))),
+        );
+        let open_close = andthen_p(o(symbol_p(s(">"))), o(andthen_p(content, o(end_tag))));
+        let rest = orelse_p(o(symbol_p(s("/>"))), o(open_close));
+        let body = andthen_p(
+            o(symbol_p(s("<"))),
+            o(andthen_p(
+                o(visit_token_p()),
+                o(andthen_p(o(attrs), o(rest))),
+            )),
+        );
+        node_p(m, "element", o(body))
+    }
+}
