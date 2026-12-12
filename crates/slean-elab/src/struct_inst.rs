@@ -4504,20 +4504,23 @@ fn with_existing_local_decls<T>(
     m.with_inner(|term| term.map_inner(|meta| meta.rebind(&ctx)), k)
 }
 
-/// `getStructureResolutionOrder structName` (Lean/Structure.lean) at `CoreM`'s instances: the
-/// structure's relaxed C3 resolution order, read from and cached in the environment only.
+/// `getStructureResolutionOrder structName` (Lean/Structure.lean) at `MetaM`'s instances: the
+/// structure's relaxed C3 resolution order, read from and cached in the environment through
+/// `MetaM`'s `modifyEnv`, which clears `Meta.Cache` as `StructInstM`'s does (spec 021 FR19).
 fn get_structure_resolution_order(
     m: &mut StructInstM<'_>,
     struct_name: Name,
 ) -> Result<lean_obj::LArray<Name>> {
     let action = slean_env::structure::generic::get_structure_resolution_order(
-        lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
-        lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
             .get()
             .clone(),
         struct_name,
     );
-    let r = slean_meta::dicts::run_core(m.inner_mut().inner_mut().inner_mut(), action)?;
+    let r = slean_meta::dicts::run_meta(m.inner_mut().inner_mut(), action)?;
     Ok(lean_obj::LArray::from_obj(r))
 }
 
