@@ -387,6 +387,23 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             }),
         format!("{rres:?}"),
     );
+    // FR6: a file that writes to the worker's stdout without a final newline (around `#eval`'s
+    // isolation) does not swallow the worker's next report: one worker, no rerun.
+    let pdir = dir.join("partial");
+    std::fs::create_dir_all(&pdir).map_err(|e| e.to_string())?;
+    let partial = vec![
+        (
+            "partial".to_string(),
+            "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"/dev/stdout\" .write\n  h.putStr \"no newline at the end\"\n  h.flush\ntheorem p1 : 1 = 1 := rfl\n".to_string(),
+        ),
+        ("plain".to_string(), "theorem p2 : 2 = 2 := rfl\n".to_string()),
+    ];
+    let (pres, _, perr) = run_batch(&slean, &pdir, &partial, &["--jobs", "1"], None)?;
+    check(
+        "output without a final newline on the worker's stdout costs no report (one worker)".into(),
+        pres.len() == 2 && pres.iter().all(|r| r["ok"] == true) && perr.contains("1 worker(s)"),
+        format!("{pres:?} {perr}"),
+    );
     // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
     // others run again.
     let mdir = dir.join("memory");
