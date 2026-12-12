@@ -9,6 +9,7 @@ pub mod html;
 pub mod html_elab;
 pub mod html_syntax;
 pub mod json;
+pub mod json_elab;
 pub mod json_from_to;
 pub mod json_parse;
 pub mod json_rpc;

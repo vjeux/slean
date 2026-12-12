@@ -2135,7 +2135,6 @@ lean::elab::pre_definition::wf::pack_mutual::pack_mutual
 lean::elab::pre_definition::wf::pack_mutual::pre_defs_from_unary_non_rec
 lean::elab::pre_definition::wf::pack_mutual::varying_var_names
 lean::elab::pre_definition::wf::preprocess::WF_PREPROCESS_SIMP_EXTENSION
-lean::elab::pre_definition::wf::preprocess::non_prop_have_to_let
 lean::elab::pre_definition::wf::preprocess::wf_preprocess
 lean::elab::pre_definition::wf::rel::elab_wf_rel
 lean::elab::pre_definition::wf::unfold::mk_binary_unfold_eq
@@ -5559,6 +5558,7 @@ lean::resolve_name::resolve_local_name
 lean::resolve_name::resolve_name_resolve_global_name
 lean::resolve_name::resolve_name_resolve_namespace
 lean::resolve_name::unresolve_name_global_avoiding_locals
+lean::resolve_name::unresolve_name_global_avoiding_locals_q
 lean::runtime::CLOSURE_MAX_ARGS
 lean::runtime::MAX_CTOR_NUM_OBJS
 lean::runtime::MAX_CTOR_SCALARS_SIZE

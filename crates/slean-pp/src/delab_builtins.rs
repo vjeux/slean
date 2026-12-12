@@ -2779,15 +2779,36 @@ pub mod entries18 {
 // ---------------------------------------------------------------------------------------------
 // Constants (Builtins.lean: delabConst)
 
-lean_obj::import! {
-    /// `unresolveNameGlobalAvoidingLocals? n₀ (fullNames)` at `DelabM`, the specialization compiled
-    /// code calls from `delabConst` (`Lean.ResolveName`'s monadic front end stays compiled).
-    fn unresolve_name_global_avoiding_locals_q(
-        m: &mut DelabM<'_>,
-        n: Name,
-        full_names: bool,
-    ) -> Result<lean_types::Option<Name>, Exception> =
-        "l_Lean_unresolveNameGlobalAvoidingLocals_x3f___at___00Lean_PrettyPrinter_Delaborator_delabConst_spec__1"(n, full_names, m..6);
+/// `unresolveNameGlobalAvoidingLocals? n₀ (fullNames)` at `DelabM` (src/Lean/ResolveName.lean;
+/// the compiled `delabConst`'s specialization): slean-env's port of the generic declaration over
+/// `MetaM`'s dictionaries, run at the inner `MetaM` (`DelabM` lifts every class it uses from
+/// `MetaM`).
+fn unresolve_name_global_avoiding_locals_q(
+    m: &mut DelabM<'_>,
+    n: Name,
+    full_names: bool,
+) -> Result<lean_types::Option<Name>, Exception> {
+    let action = lean_calls::lean::resolve_name::unresolve_name_global_avoiding_locals_q::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::meta_monad_resolve_name(),
+        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
+            .get()
+            .clone(),
+        slean_meta::dicts::meta_monad_options(),
+        slean_meta::dicts::meta_monad_log(),
+        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
+            .get()
+            .clone(),
+        // `MonadLCtx` is its one field.
+        lean_types::lean::local_context::MonadLCtx::from_obj(
+            slean_meta::inst_globals::inst_monad_lctx_meta_m().into_obj(),
+        ),
+        n,
+        full_names,
+    );
+    slean_meta::dicts::run_meta(m.inner_mut(), action).map(Value::from_obj)
 }
 
 /// `Name.modifyBase n privateToUserName`.
@@ -3593,17 +3614,122 @@ pub mod entries21 {
 // ---------------------------------------------------------------------------------------------
 // Structure instances (Builtins.lean: collectStructFields, delabStructureInstance)
 
-lean_obj::import! {
-    /// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?` at `DelabM`, the
-    /// specialization compiled code calls from `collectStructFields`.
-    fn instantiate_struct_default_value_fn_q(
-        m: &mut DelabM<'_>,
-        default_fn: Name,
-        levels: lean_types::Option<lean_types::List<Level>>,
-        params: &LArray<Expr>,
-        field_val: Obj,
-    ) -> Result<Obj, Exception> =
-        "l_Lean_Meta_instantiateStructDefaultValueFn_x3f___at___00__private_Lean_PrettyPrinter_Delaborator_Builtins_0__Lean_PrettyPrinter_Delaborator_collectStructFields_spec__2"(default_fn, levels, params, field_val, m..6);
+static N_ID_FN: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
+    lean_obj::Shared::new(slean_core::rt::names::name(&["id"])).into_inner()
+});
+
+/// `instantiateStructDefaultValueFn? defaultFn levels? params fieldVal?` at `DelabM`
+/// (src/Lean/Meta/Structure.lean; the compiled `collectStructFields`' specialization): the
+/// default-value function instantiated at `levels?` (fresh universe metavariables when none, the
+/// parameters' types then unified), applied to `params`, then to each field value `fieldVal?`
+/// (a `DelabM` action) gives (`none` when one is missing or ill-typed), its `id` marker dropped;
+/// `some (usedFields, value)` as a Lean object.
+fn instantiate_struct_default_value_fn_q(
+    m: &mut DelabM<'_>,
+    default_fn: Name,
+    levels: lean_types::Option<lean_types::List<Level>>,
+    params: &LArray<Expr>,
+    field_val: Obj,
+) -> Result<Obj, Exception> {
+    use lean_containers::TreeSetExt as _;
+    use lean_types::lean::expr::ExprView;
+    let none = || Ok(lean_types::Option::<Obj>::none().into_obj());
+    let cinfo = slean_core::rt::monad_env::get_const_info(m.inner_mut(), default_fn)?;
+    let us = match levels.get() {
+        Some(us) => us.clone(),
+        None => lean_calls::lean::meta::basic::mk_fresh_level_m_vars_for(m.inner_mut(), &cinfo)?,
+    };
+    let n_params = lean_calls::lean::declaration::level_params(&cinfo)
+        .iter()
+        .count();
+    if us.iter().count() != n_params {
+        let msg = lean_calls::init::util::mk_panic_message_with_decl(
+            &LString::new("Lean.Meta.Structure"),
+            &LString::new("Lean.Meta.instantiateStructDefaultValueFn?"),
+            lean_obj::Nat::from_u64(202),
+            lean_obj::Nat::from_u64(2),
+            &LString::new("assertion violation: us.length == cinfo.levelParams.length\n  "),
+        );
+        // `assert!`'s `panic!` returns `DelabM`'s default: `throw default`
+        lean_calls::init::prelude::panic_core::<Obj>(
+            &lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(0)),
+            msg,
+        );
+        // `Inhabited` is a one-field structure: its default
+        return Err(Exception::from_obj(
+            lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                .get()
+                .clone()
+                .into_obj(),
+        ));
+    }
+    let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
+        m.inner_mut().inner_mut(),
+        &cinfo,
+        us,
+        false,
+    )?;
+    for param in params.iter() {
+        let ExprView::Lam {
+            binder_type, body, ..
+        } = val.view()
+        else {
+            return none();
+        };
+        let (t, b) = (binder_type.clone(), body.clone());
+        // without levels, unification solves the universe metavariables
+        if levels.get().is_none() {
+            let pty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), param.clone())?;
+            if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), pty, t)? {
+                return none();
+            }
+        }
+        val = lean_calls::lean::expr::instantiate1(&b, param);
+    }
+    // `go? {} val`
+    let mut used = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty();
+    loop {
+        match val.view() {
+            ExprView::Lam {
+                binder_name,
+                binder_type,
+                body,
+                ..
+            } => {
+                let (n, d, b) = (binder_name.clone(), binder_type.clone(), body.clone());
+                let r = lean_obj::closure::Closure::cast_ref(&field_val)
+                    .call(m, vec![n.clone().into_obj()])
+                    .map_err(Exception::from_obj)?;
+                let Some(v) = lean_types::Option::<Expr>::from_obj(r).get().cloned() else {
+                    return none();
+                };
+                let vty = lean_calls::lean::meta::basic::infer_type(m.inner_mut(), v.clone())?;
+                if !lean_calls::lean::meta::basic::is_expr_def_eq(m.inner_mut(), vty, d)? {
+                    return none();
+                }
+                used = used.insert(lean_containers::name::quick_cmp, n);
+                val = lean_calls::lean::expr::instantiate1(&b, &v);
+            }
+            _ => {
+                // `let_expr id _ a := e | return some (usedFields, e)`
+                let c = lean_calls::lean::expr::cleanup_annotations(val.clone());
+                let mut result = val.clone();
+                if let ExprView::App { arg, .. } = c.view() {
+                    let f = lean_calls::lean::expr::app_fn_cleanup(c.clone());
+                    if matches!(f.view(), ExprView::App { .. })
+                        && lean_calls::lean::expr::is_const_of(
+                            &lean_calls::lean::expr::app_fn_cleanup(f.clone()),
+                            N_ID_FN.get(),
+                        )
+                    {
+                        result = arg.clone();
+                    }
+                }
+                let pair = lean_types::Prod::<Obj, Expr>::new(used.into_obj(), result);
+                return Ok(lean_types::Option::some(pair.into_obj()).into_obj());
+            }
+        }
+    }
 }
 
 /// `withNewMCtxDepth x` at `DelabM` (`withNewMCtxDepthImp false`): the metavariable context one

@@ -197,6 +197,84 @@ crate::name! {
 /// `preprocess e` (with `wf.preprocess` on): `e`'s `let`s made `have`s, its parameters marked
 /// `wfParam`, simplified with the `wf_preprocess` set and the `paramProj`, `paramMatcher` and
 /// `paramLet` simprocs, the markers left over removed and the non-propositional `have`s made
+/// `nonPropHaveToLet e` (private): every `have` (a nondependent `let`) whose type is not a
+/// proposition turned back into a `let`, proofs left alone; `Meta.transform` hands each `let`
+/// telescope over whole, rebuilt from its declarations with their flags cleared (`mkLetFVars
+/// (usedLetOnly := false) (generalizeNondepLet := false)` under `withLCtx'`).
+fn non_prop_have_to_let(m: &mut MetaM<'_>, e: &Expr) -> Res<Expr> {
+    use lean_types::lean::local_context::{LocalDecl, LocalDeclView};
+    use slean_meta::basic::MetaOps as _;
+    use slean_meta::transform::Step;
+    slean_meta::transform::transform(
+        m,
+        e,
+        &mut |m, e| {
+            if slean_meta::infer_type::is_proof(m, e)? {
+                return Ok(Step::Done(e.clone()));
+            }
+            if !matches!(e.view(), ExprView::LetE { .. }) {
+                return Ok(Step::Continue(None));
+            }
+            let lctx = m.lctx().clone();
+            let e2 = slean_meta::imports::lambda_telescope_imp(
+                m,
+                e.clone(),
+                false,
+                true,
+                true,
+                false,
+                None,
+                false,
+                |m, xs, b| {
+                    let mut lctx2 = lctx;
+                    for x in xs {
+                        let decl = m.get_fvar_local_decl(x)?;
+                        // `decl.setNondep <| ← pure decl.isNondep <&&> Meta.isProp decl.type`
+                        let decl2 = match decl.view() {
+                            LocalDeclView::Ldecl {
+                                index,
+                                fvar_id,
+                                user_name,
+                                r#type,
+                                value,
+                                nondep,
+                                kind,
+                            } => {
+                                let keep = nondep && slean_meta::infer_type::is_prop(m, r#type)?;
+                                LocalDecl::ldecl(
+                                    index.clone(),
+                                    fvar_id.clone(),
+                                    user_name.clone(),
+                                    r#type.clone(),
+                                    value.clone(),
+                                    keep,
+                                    kind,
+                                )
+                            }
+                            _ => decl.clone(),
+                        };
+                        lctx2 = lean_calls::lean::local_context::add_decl(lctx2, decl2);
+                    }
+                    m.with_lctx(lctx2, |m| {
+                        slean_meta::binding::exports::mk_let_fvars(
+                            m,
+                            &LArray::from_vec(xs.to_vec()),
+                            b,
+                            false,
+                            false,
+                            lean_types::lean::expr::BinderInfo::Implicit,
+                        )
+                    })
+                },
+            )?;
+            Ok(Step::Continue(Some(e2)))
+        },
+        &mut slean_meta::transform::meta_done,
+        false,
+        false,
+    )
+}
+
 /// `let`s again, with the proof abstracted over the parameters.
 pub fn preprocess(
     m: &mut MetaM<'_>,
@@ -266,9 +344,7 @@ pub fn preprocess(
                 },
                 &mut slean_meta::transform::core_done,
             )?;
-            let e3 = lean_calls::lean::elab::pre_definition::wf::preprocess::non_prop_have_to_let(
-                m, e2,
-            )?;
+            let e3 = non_prop_have_to_let(m, &e2)?;
             let (t1, t2, t3) = (e1.clone(), r_expr.clone(), e3.clone());
             slean_core::rt::trace::trace(m, ELAB_DEFINITION_WF.get(), || {
                 c(
