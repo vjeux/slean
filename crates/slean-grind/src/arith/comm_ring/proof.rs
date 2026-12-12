@@ -230,9 +230,20 @@ fn caching(pm: &mut PM<'_>, c: &Obj, k: impl FnOnce(&mut PM<'_>) -> Res<Expr>) -
     }
     let h = k(pm)?;
     let h2 = h.clone();
+    // In place: the cache (a `Std.HashMap`) taken out of the exclusive state, not cloned.
     pm.inner_mut().state().update(move |s| {
-        let cache = s.cache().clone().insert(addr, h2);
-        s.with_cache(cache)
+        slean_core::rt::fields::modify_field(
+            s,
+            0,
+            |s| lean_obj::Value::as_obj(s.cache()),
+            |c| {
+                let c = <lean_types::lean_std::data::hash_map::basic::HashMap<
+                    lean_types::Boxed<u64>,
+                    Expr,
+                > as lean_obj::Value>::from_obj(c);
+                lean_obj::Value::into_obj(c.insert(addr, h2))
+            },
+        )
     });
     Ok(h)
 }

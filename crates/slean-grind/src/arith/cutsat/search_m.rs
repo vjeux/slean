@@ -101,10 +101,21 @@ pub fn mk_case(m: &mut SearchM<'_>, kind: CaseKind) -> Res<FVarId> {
     let fvar_id = slean_meta::basic::MetaOps::mk_fresh_fvar_id(crate::handles::meta(g));
     let saved = get(g)?;
     let (f, f2) = (fvar_id.clone(), fvar_id.clone());
+    // In place: `cases` (field 0) and `decVars` (field 1) taken out of the exclusive state.
     m.inner_mut().state().update(move |s| {
-        let cases = Cases::from_obj(s.cases().clone()).push(Case::mk(kind, f, saved));
-        let dec = s.dec_vars().clone().insert(fvar_cmp, f2);
-        s.with_cases(cases.into_obj()).with_dec_vars(dec)
+        use slean_core::rt::fields::modify_field;
+        let s = modify_field(s, 0, |s| s.cases(), |c| {
+            Cases::from_obj(c).push(Case::mk(kind, f, saved)).into_obj()
+        });
+        modify_field(
+            s,
+            1,
+            |s| lean_obj::Value::as_obj(s.dec_vars()),
+            |d| {
+                let d = <lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId> as lean_obj::Value>::from_obj(d);
+                lean_obj::Value::into_obj(d.insert(fvar_cmp, f2))
+            },
+        )
     });
     modify(goal(m), |s| s.with_case_splits(true));
     Ok(fvar_id)

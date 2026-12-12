@@ -1714,8 +1714,23 @@ impl DecVarsSink for LeanDecVars {
         if self.0.visited().contains(&addr) {
             return true;
         }
-        let visited = self.0.visited().clone().insert(addr);
-        self.0 = self.0.clone().with_visited(visited);
+        // In place: the state moved out of `self` and `visited` out of it (a `Std.HashSet`), not
+        // cloned.
+        let s = std::mem::replace(
+            &mut self.0,
+            lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)),
+        );
+        self.0 = slean_core::rt::fields::modify_field(
+            s,
+            0,
+            |s| lean_obj::Value::as_obj(s.visited()),
+            |v| {
+                let v = <lean_types::lean_std::data::hash_set::basic::HashSet<
+                    lean_types::Boxed<u64>,
+                > as lean_obj::Value>::from_obj(v);
+                lean_obj::Value::into_obj(v.insert(addr))
+            },
+        );
         false
     }
     fn mark_as_found(&mut self, h: &lean_types::lean::expr::FVarId) {

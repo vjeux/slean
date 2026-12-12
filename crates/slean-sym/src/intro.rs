@@ -142,9 +142,20 @@ fn mk_value_and_assign(
     };
     let aux_id = aux_id.clone();
     let assignment = DelayedMetavarAssignment::mk(LArray::from_vec(fvars.to_vec()), new_mvar_id);
+    // In place: `dAssignment` (field 9) taken out of the metavariable context, not cloned.
     m.modify_mctx(|mctx| {
-        let d = mctx.d_assignment().clone().insert(aux_id, assignment);
-        mctx.with_d_assignment(d)
+        slean_core::rt::fields::modify_field(
+            mctx,
+            9,
+            |c| lean_obj::Value::as_obj(c.d_assignment()),
+            |d| {
+                let d = <lean_types::lean::data::persistent_hash_map::PersistentHashMap<
+                    lean_types::lean::expr::MVarId,
+                    DelayedMetavarAssignment,
+                > as lean_obj::Value>::from_obj(d);
+                lean_obj::Value::into_obj(d.insert(aux_id, assignment))
+            },
+        )
     });
     let id = mvar_id.clone();
     m.modify_mctx(|mctx| assign_exp(mctx, id, val));

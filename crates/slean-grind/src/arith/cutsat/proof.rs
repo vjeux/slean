@@ -171,9 +171,15 @@ fn caching(
     }
     let h = k(m)?;
     let h2 = h.clone();
+    // In place: the cache (a `Std.HashMap`) taken out of the exclusive state, not cloned (a
+    // shared `Std.HashMap` insert copies the whole map).
     m.inner_mut().state().update(move |s| {
-        let cache: Cache = s.cache().clone().insert(addr, h2);
-        s.with_cache(cache)
+        slean_core::rt::fields::modify_field(
+            s,
+            0,
+            |s| lean_obj::Value::as_obj(s.cache()),
+            |c| lean_obj::Value::into_obj(Cache::from_obj(c).insert(addr, h2)),
+        )
     });
     Ok(h)
 }

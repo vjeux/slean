@@ -441,10 +441,23 @@ pub fn mk_case(m: &mut LinearSearchM<'_>, c: DiseqCnstr) -> Res<FVarId> {
     let fvar_id = mk_fresh_fvar_id(m);
     let saved = get_struct(m.inner_mut())?;
     let f = fvar_id.clone();
+    // In place: `cases` (field 0) and `decVars` (field 1) taken out of the exclusive state.
     m.state().update(move |s| {
-        let cases = cases_pa(&s).clone().push(Case::mk(c, f.clone(), saved));
-        let dec_vars = s.dec_vars().clone().insert(fvar_cmp, f);
-        SearchState::mk(cases.into_obj(), dec_vars)
+        use slean_core::rt::fields::modify_field;
+        let s = modify_field(s, 0, |s| s.cases(), |cs| {
+            PersistentArray::<Case>::from_obj(cs)
+                .push(Case::mk(c, f.clone(), saved))
+                .into_obj()
+        });
+        modify_field(
+            s,
+            1,
+            |s| lean_obj::Value::as_obj(s.dec_vars()),
+            |d| {
+                let d = <lean_types::lean_std::data::tree_set::basic::TreeSet<FVarId> as lean_obj::Value>::from_obj(d);
+                lean_obj::Value::into_obj(d.insert(fvar_cmp, f))
+            },
+        )
     });
     modify_struct_with(m.inner_mut(), |s: Struct| s.with_case_splits(true));
     Ok(fvar_id)
