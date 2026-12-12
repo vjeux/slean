@@ -1125,6 +1125,7 @@ Lake.parseTargetSpecs = cli::build::parse_target_specs
 Lake.Package.uploadRelease = cli::actions::upload_release
 Lake.serve = cli::serve::serve
 Lake.importModulesUsingCache = load::lean::elab::import_modules_using_cache
+_private.Lake.Load.Lean.Elab.0.Lake.initFn._@.Lake.Load.Lean.Elab.851604885._hygCtx._hyg.2 = load::lean::elab::init_fn_import_env_cache
 Lake.importConfigFile = load::lean::elab::import_config_file
 Lake.Toml.ensureDecode = toml::decode::ensure_decode
 Lake.Toml.ensureDecode._redArg = toml::decode::ensure_decode_red_arg
