@@ -432,3 +432,124 @@ pub fn infer_visibility_lam_entry(
     use lean_obj::Value as _;
     infer_visibility_run(m, phase, LArray::from_obj(decls)).map(|d| d.into_obj())
 }
+
+/// `checkTemplateVisibility`'s `run decls` (src/Lean/Compiler/LCNF/Visibility.lean:131): in a
+/// `module` file, every public template-like declaration checked (`go decl decl |>.run' {}`).
+pub fn check_template_visibility_run(
+    m: &mut CompilerM<'_>,
+    decls: LArray<Decl>,
+) -> Res<LArray<Decl>> {
+    if lean_calls::lean::environment::header(&m.inner().env().clone()).is_module() {
+        for decl in decls.iter() {
+            let dn = decl.to_signature().name().clone();
+            if !lean_calls::lean::private_name::is_private_name(&dn)
+                && lean_calls::lean::compiler::lcnf::basic::is_template_like(
+                    m.inner_mut(),
+                    Purity::Pure as u8,
+                    decl.clone(),
+                )?
+            {
+                let mut visited: Vec<Name> = Vec::new();
+                check_template_visibility_go(m, decl, decl, &mut visited)?;
+            }
+        }
+    }
+    Ok(decls)
+}
+
+/// `checkTemplateVisibility.go origDecl decl` (the `NameSet` state `visited`): each constant the
+/// code uses, once: a local private template-like declaration checked transitively; one from a
+/// module not imported publicly an error (unless `compiler.inLeanIR`); any other recorded as an
+/// extra module use from the exporting view.
+fn check_template_visibility_go(
+    m: &mut CompilerM<'_>,
+    orig_decl: &Decl,
+    decl: &Decl,
+    visited: &mut Vec<Name>,
+) -> Res<()> {
+    let Some(code) = decl_code(decl) else {
+        return Ok(());
+    };
+    let orig = orig_decl.to_signature().name().clone();
+    for r in collect_used_decls(&code) {
+        if visited.contains(&r) {
+            continue;
+        }
+        visited.push(r.clone());
+        let local = lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_at_q(m, &r, 0)?;
+        if let Some(local_decl) = local.get().cloned() {
+            if lean_calls::lean::private_name::is_private_name(local_decl.to_signature().name())
+                && lean_calls::lean::compiler::lcnf::basic::is_template_like(
+                    m.inner_mut(),
+                    Purity::Pure as u8,
+                    local_decl.clone(),
+                )?
+            {
+                check_template_visibility_go(m, orig_decl, &local_decl, visited)?;
+            }
+            continue;
+        }
+        let env = m.inner().env().clone();
+        let Some(mod_idx) = lean_calls::lean::environment::get_module_idx_for_q(&env, &r)
+            .get()
+            .cloned()
+        else {
+            continue;
+        };
+        if module_not_exported(&env, &mod_idx) {
+            let opts = m.inner().options().clone();
+            if !slean_core::rt::options::get_bool(&opts, &name(&["compiler", "inLeanIR"]), false) {
+                let msg = slean_core::m!(
+                    "Cannot compile inline/specializing declaration `",
+                    of_const_name(&orig),
+                    "` as it uses `",
+                    of_const_name(&r),
+                    "` of module `",
+                    module_name(&env, &mod_idx),
+                    "` which must be imported publicly. This limitation may be lifted in the future."
+                );
+                return throw(m, msg);
+            }
+        } else {
+            // `withExporting <| recordExtraModUseFromDecl (isMeta := getIRPhases env ref == .comptime) ref`
+            let is_meta =
+                lean_calls::lean::compiler::meta_attr::get_ir_phases(env.clone(), r.clone()) == 1;
+            with_exporting_core(m.inner_mut(), true, |core| {
+                slean_env::extra_mod_uses::record_extra_mod_use_from_decl(core, &r, is_meta)
+            })?;
+        }
+    }
+    Ok(())
+}
+
+/// `withExporting (isExporting := e) x` at `CoreM` (src/Lean/Environment.lean).
+fn with_exporting_core<T>(
+    m: &mut lean_types::monad::CoreM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut lean_types::monad::CoreM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    let (is_module, old) = {
+        let env = m.env();
+        (
+            lean_calls::lean::environment::header(&env).is_module(),
+            env.is_exporting(),
+        )
+    };
+    if !is_module || old == is_exporting {
+        return x(m);
+    }
+    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    let r = x(m);
+    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    r
+}
+
+/// `checkTemplateVisibility._lam_0`, the pass function its constant's closure runs (untyped).
+pub fn check_template_visibility_lam_entry(
+    m: &mut CompilerM<'_>,
+    decls: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    check_template_visibility_run(m, LArray::from_obj(decls)).map(|d| d.into_obj())
+}

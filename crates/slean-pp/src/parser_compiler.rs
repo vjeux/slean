@@ -737,3 +737,157 @@ fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> {
         |m| slean_meta::reduce_eval::eval_name(m, &e),
     )
 }
+
+/// `registerCombinatorAttribute`'s `add := fun decl stx _ => do …`
+/// (src/Lean/ParserCompiler/Attribute.lean:34): the parser the attribute names, resolved with
+/// info and recorded as an extra module use (`isMeta`, its first argument, closed over), then
+/// `(parserDeclName, decl)` added to the extension of the environment read first (as Lean's code
+/// does, so changes the resolution made to the environment are not kept).
+pub fn register_combinator_attribute_lam_4(
+    m: &mut lean_types::monad::CoreM<'_>,
+    is_meta: u8,
+    ext: Obj,
+    decl: Obj,
+    stx: Obj,
+    _kind: u8,
+) -> Result<Obj, Exception> {
+    let decl = Name::from_obj(decl);
+    let stx = lean_types::init::prelude::Syntax::from_obj(stx);
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, PersistentEnvExtension, PersistentEnvExtensionApi as _,
+    };
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.env().clone();
+    let id = lean_calls::lean::attributes::get_ident(m, stx)?;
+    let parser_decl_name =
+        lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+            m,
+            id,
+            lean_types::Option::none(),
+        )?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &parser_decl_name, is_meta != 0)?;
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext);
+    let async_mode = ext.to_env_extension().async_mode().clone();
+    let entry = lean_types::Prod::<Name, Name>::new(parser_decl_name, decl).into_obj();
+    let env = lean_calls::lean::environment::add_entry(
+        ext,
+        env,
+        entry,
+        &async_mode,
+        Name::anonymous(),
+        lean_types::lean::environment::WriteLog::missing(),
+    );
+    m.modify_env(|_| env);
+    Ok(Obj::boxed(0))
+}
+
+/// `withExporting (isExporting := e) x` at `CoreM` (src/Lean/Environment.lean): outside a `module`
+/// file, or when the flag already has the value, just `x`; otherwise `x` with the flag set,
+/// restored afterwards, error or not.
+fn with_exporting_core<T>(
+    m: &mut lean_types::monad::CoreM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut lean_types::monad::CoreM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let (is_module, old) = {
+        let env = m.env();
+        (
+            lean_calls::lean::environment::header(&env).is_module(),
+            env.is_exporting(),
+        )
+    };
+    if !is_module || old == is_exporting {
+        return x(m);
+    }
+    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    let r = x(m);
+    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    r
+}
+
+/// `MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+fn run_meta_default<T>(
+    core: &mut lean_types::monad::CoreM<'_>,
+    f: impl FnOnce(&mut MetaM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `evalConstCheck α typeName constName` at `CoreM`: `ofExcept` of the environment's.
+fn eval_const_check_core(
+    m: &mut lean_types::monad::CoreM<'_>,
+    type_name: Name,
+    const_name: Name,
+) -> Result<Obj, Exception> {
+    use lean_types::init::prelude::{Except, ExceptView};
+    use slean_core::rt::core_m::CoreOps as _;
+    let env = m.env().clone();
+    let opts = m.options().clone();
+    let r = slean_env::environment::eval_const_check(env, &opts, type_name, const_name);
+    match Except::<LString, Obj>::cast_ref(&r).view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => slean_core::rt::monad_env::throw_error(
+            m,
+            lean_calls::lean::message::string_to_message_data(a0.clone()),
+        ),
+    }
+}
+
+/// `registerParserCompiler ctx`'s `postAdd := fun catName constName builtin => withoutExporting do
+/// …` (src/Lean/ParserCompiler.lean:153): a `ParserDescr`/`TrailingParserDescr` constant's value
+/// evaluated and its embedded parsers compiled; any other parser compiled from its constant (forced
+/// for `[run_builtin_parser_attribute_hooks]`, the anonymous category). Its first argument is
+/// unused.
+pub fn register_parser_compiler_lam_1(
+    m: &mut lean_types::monad::CoreM<'_>,
+    _x: Obj,
+    ctx: Obj,
+    cat_name: Obj,
+    const_name: Obj,
+    builtin: u8,
+) -> Result<Obj, Exception> {
+    use lean_obj::except::LeanException as _;
+    let ctx = Ctx::from_obj(ctx);
+    let cat_name = Name::from_obj(cat_name);
+    let const_name = Name::from_obj(const_name);
+    let builtin = builtin != 0;
+    with_exporting_core(m, false, |m| {
+        let info = slean_core::rt::monad_env::get_const_info(m, const_name.clone())?;
+        let ty = lean_calls::lean::declaration::r_type(&info);
+        let descr = name(&["Lean", "ParserDescr"]);
+        let trailing = name(&["Lean", "TrailingParserDescr"]);
+        let is_const_of =
+            |n: &Name| matches!(ty.view(), ExprView::Const { decl_name, .. } if decl_name == n);
+        if is_const_of(&descr) || is_const_of(&trailing) {
+            // `evalConstCheck ParserDescr … <|> evalConstCheck TrailingParserDescr …`
+            let d = match eval_const_check_core(m, descr, const_name.clone()) {
+                Ok(d) => d,
+                Err(e) if e.is_interrupt() || e.is_runtime() => return Err(e),
+                Err(_) => eval_const_check_core(m, trailing, const_name.clone())?,
+            };
+            let d = lean_types::init::prelude::ParserDescr::from_obj(d);
+            run_meta_default(m, |mm| compile_embedded_parsers(mm, &ctx, builtin, &d))?;
+        } else {
+            let force = matches!(
+                cat_name.view(),
+                lean_types::init::prelude::NameView::Anonymous
+            );
+            let e = Expr::r#const(const_name.clone(), lean_types::List::nil());
+            run_meta_default(m, |mm| compile_parser_expr(mm, &ctx, builtin, force, e))?;
+        }
+        Ok(Obj::boxed(0))
+    })
+}
