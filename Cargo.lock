@@ -1197,6 +1197,9 @@ dependencies = [
 name = "slean-frontend"
 version = "0.0.0"
 dependencies = [
+ "lean-calls",
+ "lean-obj",
+ "lean-types",
  "slean-compiler",
  "slean-compiler-ir",
  "slean-core",
@@ -1512,7 +1515,9 @@ dependencies = [
 name = "slean-leanobj"
 version = "0.0.0"
 dependencies = [
+ "lean-calls",
  "lean-obj",
+ "lean-types",
  "slean-db",
  "slean-record",
  "slean-rt",

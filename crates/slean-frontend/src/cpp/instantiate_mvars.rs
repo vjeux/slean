@@ -6,44 +6,27 @@
 //! C++ file for the design; this port keeps its traversal order, caches and reference
 //! counts, which decide what is cached and what Lean's allocator counts as heartbeats.
 
+use lean_obj::{LArray, Nat, Obj, Value};
 use slean_leanobj::crosscheck;
 use slean_leanobj::fx::{FxHashMap, FxHashSet};
 use slean_leanobj::instantiate::apply_beta;
 use slean_leanobj::level::{update_max, update_succ};
 use slean_leanobj::obj::*;
-use slean_rt::lean::*;
 use std::hash::{Hash, Hasher};
 
-unsafe extern "C-unwind" {
+lean_obj::import! {
     // `src/Lean/MetavarContext.lean` exports; arguments owned.
-    fn lean_get_lmvar_assignment(mctx: *mut lean_object, mid: *mut lean_object)
-    -> *mut lean_object;
-    fn lean_assign_lmvar(
-        mctx: *mut lean_object,
-        mid: *mut lean_object,
-        val: *mut lean_object,
-    ) -> *mut lean_object;
-    fn lean_get_mvar_assignment(mctx: *mut lean_object, mid: *mut lean_object) -> *mut lean_object;
-    fn lean_get_delayed_mvar_assignment(
-        mctx: *mut lean_object,
-        mid: *mut lean_object,
-    ) -> *mut lean_object;
-    fn lean_delayed_mvar_assignment_fvars(d: *mut lean_object) -> *mut lean_object;
-    fn lean_delayed_mvar_assignment_mvar_id_pending(d: *mut lean_object) -> *mut lean_object;
-    fn lean_assign_mvar(
-        mctx: *mut lean_object,
-        mid: *mut lean_object,
-        val: *mut lean_object,
-    ) -> *mut lean_object;
-}
-
-fn owned(o: *mut lean_object) -> ObjRef {
-    // SAFETY: an owned object returned by Lean.
-    unsafe { ObjRef::from_owned(o) }
+    fn lean_get_lmvar_assignment(mctx: ObjRef, mid: ObjRef) -> ObjRef = "lean_get_lmvar_assignment";
+    fn lean_assign_lmvar(mctx: ObjRef, mid: ObjRef, val: Level) -> ObjRef = "lean_assign_lmvar";
+    fn lean_get_mvar_assignment(mctx: ObjRef, mid: ObjRef) -> ObjRef = "lean_get_mvar_assignment";
+    fn lean_get_delayed_mvar_assignment(mctx: ObjRef, mid: ObjRef) -> ObjRef = "lean_get_delayed_mvar_assignment";
+    fn lean_delayed_mvar_assignment_fvars(d: ObjRef) -> ObjRef = "lean_delayed_mvar_assignment_fvars";
+    fn lean_delayed_mvar_assignment_mvar_id_pending(d: ObjRef) -> ObjRef = "lean_delayed_mvar_assignment_mvar_id_pending";
+    fn lean_assign_mvar(mctx: ObjRef, mid: ObjRef, val: Expr) -> ObjRef = "lean_assign_mvar";
 }
 
 fn boxed_zero() -> ObjRef {
-    owned(lean_box(0))
+    ObjRef::boxed(0)
 }
 
 /// C++ `metavar_ctx` (an `object_ref` to a `MetavarContext`), passed by reference to both
@@ -53,29 +36,29 @@ struct Mctx(ObjRef);
 impl Mctx {
     /// C++ `assign_lmvar`: steals the context, which Lean may then update in place.
     fn assign_lmvar(&mut self, mid: &ObjRef, l: &Level) {
-        let m = std::mem::replace(&mut self.0, boxed_zero()).into_raw();
-        self.0 = owned(unsafe { lean_assign_lmvar(m, mid.to_obj_arg(), l.0.to_obj_arg()) });
+        let m = std::mem::replace(&mut self.0, boxed_zero());
+        self.0 = lean_assign_lmvar(m, mid.clone(), l.clone());
     }
 
     /// C++ `get_lmvar_assignment`: an `Option Level`.
     fn get_lmvar_assignment(&self, mid: &ObjRef) -> ObjRef {
-        owned(unsafe { lean_get_lmvar_assignment(self.0.to_obj_arg(), mid.to_obj_arg()) })
+        lean_get_lmvar_assignment(self.0.clone(), mid.clone())
     }
 
     /// C++ `assign_mvar`.
     fn assign_mvar(&mut self, mid: &ObjRef, e: &Expr) {
-        let m = std::mem::replace(&mut self.0, boxed_zero()).into_raw();
-        self.0 = owned(unsafe { lean_assign_mvar(m, mid.to_obj_arg(), e.0.to_obj_arg()) });
+        let m = std::mem::replace(&mut self.0, boxed_zero());
+        self.0 = lean_assign_mvar(m, mid.clone(), e.clone());
     }
 
     /// C++ `get_mvar_assignment`: an `Option Expr`.
     fn get_mvar_assignment(&self, mid: &ObjRef) -> ObjRef {
-        owned(unsafe { lean_get_mvar_assignment(self.0.to_obj_arg(), mid.to_obj_arg()) })
+        lean_get_mvar_assignment(self.0.clone(), mid.clone())
     }
 
     /// C++ `get_delayed_mvar_assignment`: an `Option DelayedMetavarAssignment`.
     fn get_delayed_mvar_assignment(&self, mid: &ObjRef) -> ObjRef {
-        owned(unsafe { lean_get_delayed_mvar_assignment(self.0.to_obj_arg(), mid.to_obj_arg()) })
+        lean_get_delayed_mvar_assignment(self.0.clone(), mid.clone())
     }
 }
 
@@ -90,21 +73,20 @@ fn option_val(o: &ObjRef) -> Option<ObjRef> {
 
 /// C++ `delayed_assignment_fvars`: an `Array Expr`.
 fn delayed_assignment_fvars(d: &ObjRef) -> ObjRef {
-    owned(unsafe { lean_delayed_mvar_assignment_fvars(d.to_obj_arg()) })
+    lean_delayed_mvar_assignment_fvars(d.clone())
 }
 
 /// C++ `delayed_assignment_mvar_id_pending`.
 fn delayed_assignment_mvar_id_pending(d: &ObjRef) -> ObjRef {
-    owned(unsafe { lean_delayed_mvar_assignment_mvar_id_pending(d.to_obj_arg()) })
+    lean_delayed_mvar_assignment_mvar_id_pending(d.clone())
 }
 
 fn array_size(a: &ObjRef) -> usize {
-    unsafe { lean_array_size(a.raw()) }
+    LArray::<Expr>::cast_ref(a).len()
 }
 
 fn array_get(a: &ObjRef, i: usize) -> &Expr {
-    // SAFETY: element `i < size` of an `Array Expr`, borrowed from the array.
-    unsafe { &*(lean_array_cptr(a.raw()).add(i) as *const Expr) }
+    &LArray::<Expr>::cast_ref(a).as_slice()[i]
 }
 
 /// A `Name` as a hash-map key (C++ `name_hash_fn`, `name_eq_fn`).
@@ -113,7 +95,8 @@ struct NameKey(ObjRef);
 
 impl Hash for NameKey {
     fn hash<H: Hasher>(&self, state: &mut H) {
-        state.write_u64(unsafe { lean_name_hash(self.0.raw()) });
+        // `lean_name_hash`: the stored hash of a `str`/`num`, 1723 for `anonymous`.
+        state.write_u64(self.0.ctor().map_or(1723, |c| c.u64(0)));
     }
 }
 
@@ -126,7 +109,7 @@ impl PartialEq for NameKey {
 impl Eq for NameKey {}
 
 fn key(e: &Expr) -> usize {
-    e.raw() as usize
+    e.obj().addr()
 }
 
 /// C++ `instantiate_lmvars_all_fn`.
@@ -140,7 +123,7 @@ impl LevelFn {
     fn cache(&mut self, l: &Level, r: Level, shared: bool) -> Level {
         if shared {
             self.cache
-                .entry(l.raw() as usize)
+                .entry(l.obj().addr())
                 .or_insert_with(|| r.clone());
         }
         r
@@ -151,8 +134,8 @@ impl LevelFn {
             return l.clone();
         }
         let mut shared = false;
-        if l.0.is_shared() {
-            if let Some(r) = self.cache.get(&(l.raw() as usize)) {
+        if l.obj().is_shared() {
+            if let Some(r) = self.cache.get(&l.obj().addr()) {
                 return r.clone();
             }
             shared = true;
@@ -175,7 +158,7 @@ impl LevelFn {
                 match option_val(&r) {
                     None => l.clone(),
                     Some(a) => {
-                        let a = Level(a);
+                        let a = Level::from_obj(a);
                         if !a.has_mvar() {
                             a
                         } else {
@@ -213,11 +196,11 @@ fn map_reuse_levels(l: &ObjRef, mut f: impl FnMut(&Level) -> Level) -> ObjRef {
         let new_h = f(h);
         if !new_h.ptr_eq(h) {
             // `new_h` stays alive until the end, like the C++ local.
-            let mut r = cons(new_h.0.clone(), curr.field(1).clone());
+            let mut r = cons(new_h.obj().clone(), curr.field(1).clone());
             while i > 0 {
                 i -= 1;
                 let h = Level::of(cells[i].field(0));
-                r = cons(f(h).0, r);
+                r = cons(f(h).into_obj(), r);
             }
             return r;
         }
@@ -227,12 +210,7 @@ fn map_reuse_levels(l: &ObjRef, mut f: impl FnMut(&Level) -> Level) -> ObjRef {
 
 /// `List.cons h t` (C++ `list_ref(h, t)`): consumes both.
 fn cons(h: ObjRef, t: ObjRef) -> ObjRef {
-    unsafe {
-        let c = lean_alloc_ctor(1, 2, 0);
-        lean_ctor_set(c, 0, h.into_raw());
-        lean_ctor_set(c, 1, t.into_raw());
-        ObjRef::from_owned(c)
-    }
+    Obj::new_ctor(1, [h, t], 0).finish()
 }
 
 /// Pass 1, C++ `instantiate_direct_fn`.
@@ -276,7 +254,7 @@ impl DirectFn {
     /// normalized value.
     fn get_assignment(&mut self, mid: &ObjRef) -> Option<Expr> {
         let r = self.mctx.get_mvar_assignment(mid);
-        let a = Expr(option_val(&r)?);
+        let a = Expr::from_obj(option_val(&r)?);
         let mid_key = NameKey(mid.clone());
         if !a.has_mvar() || self.already_normalized.contains(&mid_key) {
             return Some(a);
@@ -424,22 +402,21 @@ impl LiftFn {
         }
         if e.kind() == ExprKind::BVar {
             // The range check guarantees `bvar_idx(e) >= cutoff`.
-            let idx = unsafe {
-                let a = lean_unsigned_to_nat(amount);
-                let r = lean_nat_add(e.bvar_idx().raw(), a);
-                lean_dec(a);
-                ObjRef::from_owned(r)
-            };
-            return mk_bvar(&idx);
+            let idx = Nat::add(
+                Nat::cast_ref(e.bvar_idx()),
+                &Nat::from_u64(u64::from(amount)),
+            );
+            return mk_bvar(idx.as_obj());
         }
-        if !e.is_likely_unshared()
-            && let Some((origin, s)) = self.origin.get(&key(e))
-            && cutoff <= *s
-        {
-            // Borrow the origin without a new reference, like the C++ (the map keeps it alive).
-            let (o, s) = (origin.raw(), *s);
-            // SAFETY: entries of `origin` are never removed during the pass.
-            return self.apply(unsafe { Expr::borrow(&o) }, 0, s + amount);
+        if !e.is_likely_unshared() && self.origin.get(&key(e)).is_some_and(|(_, s)| cutoff <= *s) {
+            // The origin is used without a new reference, like the C++ (whose map keeps it alive):
+            // its entry is taken out for the call and put back. Nothing the call visits or
+            // builds is keyed by `e`, which was built from the origin after it.
+            let k = key(e);
+            let (origin, s) = self.origin.remove(&k).expect("checked above");
+            let r = self.apply(&origin, 0, s + amount);
+            self.origin.entry(k).or_insert((origin, s));
+            return r;
         }
         let k = (key(e), cutoff, amount);
         // Whole values are looked up once per occurrence of their free variable, so they are
@@ -674,7 +651,7 @@ impl DelayedFn {
             self.resolvable_pending_cache.insert(k, 2);
             return false;
         };
-        let ok = self.is_resolvable_expr(&Expr(v));
+        let ok = self.is_resolvable_expr(&Expr::from_obj(v));
         self.resolvable_pending_cache
             .insert(k, if ok { 1 } else { 2 });
         ok
@@ -764,7 +741,7 @@ impl DelayedFn {
     /// substitution; in outer mode, normalized and written back.
     fn get_assignment(&mut self, mid: &ObjRef) -> Option<Expr> {
         let r = self.mctx.get_mvar_assignment(mid);
-        let a = Expr(option_val(&r)?);
+        let a = Expr::from_obj(option_val(&r)?);
         if self.in_outer_mode() {
             let mid_key = NameKey(mid.clone());
             if self.already_normalized.contains(&mid_key) {
@@ -811,7 +788,8 @@ impl DelayedFn {
         // write-back.
         let pending_val = self.mctx.get_mvar_assignment(mid_pending);
         let val_new = {
-            let v = Expr(option_val(&pending_val).expect("pending metavariable is assigned"));
+            let v =
+                Expr::from_obj(option_val(&pending_val).expect("pending metavariable is assigned"));
             self.visit(&v)
         };
 
@@ -948,19 +926,30 @@ impl DelayedFn {
 }
 
 /// `(mctx, value)`, C++ `alloc_cnstr(0, 2, 0)`.
-fn mk_pair(a: ObjRef, b: ObjRef) -> *mut lean_object {
-    unsafe {
-        let r = lean_alloc_ctor(0, 2, 0);
-        lean_ctor_set(r, 0, a.into_raw());
-        lean_ctor_set(r, 1, b.into_raw());
-        r
-    }
+fn mk_pair(a: ObjRef, b: ObjRef) -> ObjRef {
+    Obj::new_ctor(0, [a, b], 0).finish()
 }
 
-/// C++ `run_instantiate_all`: both arguments owned.
-fn run_instantiate_all(m: *mut lean_object, e: *mut lean_object) -> *mut lean_object {
-    let mctx = Mctx(owned(m));
-    let e = Expr(owned(e));
+lean_obj::export! {
+    native fn lean_instantiate_expr_mvars(m: ObjRef, e: Expr) -> ObjRef = crate::cpp::instantiate_mvars::instantiate_expr_mvars;
+    native fn lean_instantiate_level_mvars(m: ObjRef, l: Level) -> ObjRef = crate::cpp::instantiate_mvars::instantiate_level_mvars;
+}
+
+/// `lean_instantiate_expr_mvars`, cross-checked against the C++ original under `SLEAN_CROSSCHECK`
+/// (the result `(mctx', e')` compared by its differences from `(m, e)`).
+pub fn instantiate_expr_mvars(m: ObjRef, e: Expr) -> ObjRef {
+    crosscheck::owned_pair_call("lean_instantiate_expr_mvars", m, e, run_instantiate_all)
+}
+
+/// `lean_instantiate_level_mvars`, cross-checked like [`instantiate_expr_mvars`].
+pub fn instantiate_level_mvars(m: ObjRef, l: Level) -> ObjRef {
+    crosscheck::owned_pair_call("lean_instantiate_level_mvars", m, l, run_instantiate_level)
+}
+
+/// `instantiateExprMVars`'s kernel (`lean_instantiate_expr_mvars`, C++ `run_instantiate_all`):
+/// `(mctx, e)` with the assigned metavariables of `e` instantiated.
+pub fn run_instantiate_all(m: ObjRef, e: Expr) -> ObjRef {
+    let mctx = Mctx(m);
     let mut pass1 = DirectFn::new(mctx);
     let e1 = pass1.visit(&e);
     drop(e);
@@ -976,73 +965,14 @@ fn run_instantiate_all(m: *mut lean_object, e: *mut lean_object) -> *mut lean_ob
         e2
     };
     let mctx = std::mem::replace(&mut pass1.mctx, Mctx(boxed_zero()));
-    mk_pair(mctx.0, e2.0)
+    mk_pair(mctx.0, e2.into_obj())
 }
 
-type F2 = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> *mut lean_object;
-
-/// Runs `run` (consuming both arguments), cross-checked against the C++ `symbol`: every run
-/// gets its own references, so none of them may update the context in place, and the result
-/// `(mctx', x')` is compared by its differences from `(m, x)`.
-fn owned_args_call(
-    symbol: &str,
-    m: *mut lean_object,
-    x: *mut lean_object,
-    run: fn(*mut lean_object, *mut lean_object) -> *mut lean_object,
-) -> *mut lean_object {
-    if !crosscheck::enabled() {
-        return run(m, x);
-    }
-    let inc_both = || unsafe {
-        lean_inc(m);
-        lean_inc(x);
-    };
-    let r = crosscheck::object_call_diff(
-        symbol,
-        &[m, x],
-        || {
-            inc_both();
-            run(m, x)
-        },
-        // SAFETY: `F2` is the C++ signature; both arguments owned.
-        || unsafe {
-            crosscheck::original::<F2>(symbol).map(|f| {
-                inc_both();
-                f(m, x)
-            })
-        },
-    );
-    unsafe {
-        lean_dec(m);
-        lean_dec(x);
-    }
-    r
-}
-
-/// `instantiateExprMVars`'s kernel (`lean_instantiate_expr_mvars`): `(mctx, e)` with the
-/// assigned metavariables of `e` instantiated; both arguments owned.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_instantiate_expr_mvars(
-    m: *mut lean_object,
-    e: *mut lean_object,
-) -> *mut lean_object {
-    owned_args_call("lean_instantiate_expr_mvars", m, e, run_instantiate_all)
-}
-
-fn run_instantiate_level(m: *mut lean_object, l: *mut lean_object) -> *mut lean_object {
-    let mut mctx = Mctx(owned(m));
-    let l_new = {
-        let l = Level(owned(l));
-        LevelFn::default().visit(&mut mctx, &l)
-    };
-    mk_pair(mctx.0, l_new.0)
-}
-
-/// `instantiateLevelMVars`'s kernel (`lean_instantiate_level_mvars`): both arguments owned.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_instantiate_level_mvars(
-    m: *mut lean_object,
-    l: *mut lean_object,
-) -> *mut lean_object {
-    owned_args_call("lean_instantiate_level_mvars", m, l, run_instantiate_level)
+/// `instantiateLevelMVars`'s kernel (`lean_instantiate_level_mvars`): `(mctx, l)` with the
+/// assigned level metavariables of `l` instantiated.
+pub fn run_instantiate_level(m: ObjRef, l: Level) -> ObjRef {
+    let mut mctx = Mctx(m);
+    let l_new = LevelFn::default().visit(&mut mctx, &l);
+    drop(l);
+    mk_pair(mctx.0, l_new.into_obj())
 }

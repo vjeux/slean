@@ -4,7 +4,6 @@
 
 use crate::fx::FxHashSet;
 use crate::obj::*;
-use slean_rt::lean::*;
 use std::cell::RefCell;
 use std::thread::LocalKey;
 
@@ -67,7 +66,7 @@ impl<F: FnMut(&Expr) -> bool, const PARTIAL_APPS: bool> ForEach<F, PARTIAL_APPS>
         if e.is_likely_unshared() {
             return false;
         }
-        !self.cache.insert(e.raw() as usize)
+        !self.cache.insert(e.obj().addr())
     }
 
     fn apply_fn(&mut self, e: &Expr) {
@@ -145,7 +144,7 @@ impl<F: FnMut(&Expr, u32) -> bool> ForEachOffset<F> {
         if e.is_likely_unshared() {
             return false;
         }
-        !self.cache.insert((e.raw() as usize, offset))
+        !self.cache.insert((e.obj().addr(), offset))
     }
 
     pub fn apply(&mut self, e: &Expr, offset: u32) {
@@ -191,26 +190,14 @@ pub fn for_each_offset(e: &Expr, f: impl FnMut(&Expr, u32) -> bool) {
 }
 
 /// `some found` (a new `Option.some` holding a new reference) or `none`.
-pub unsafe fn mk_option(found: *mut lean_object) -> *mut lean_object {
-    if found.is_null() {
-        return lean_box(0);
-    }
-    // SAFETY: `found` is a live object of the borrowed input.
-    unsafe {
-        lean_inc(found);
-        let r = lean_alloc_ctor(1, 1, 0);
-        lean_ctor_set(r, 0, found);
-        r
-    }
+pub fn mk_option(found: Option<&Expr>) -> lean_types::Option<Expr> {
+    use lean_types::OptionApi as _;
+    lean_types::Option::from_option(found.cloned())
 }
 
-/// Calls the Lean closure `p` (borrowed) on `e`, returning the unboxed result.
-pub unsafe fn call(p: *mut lean_object, e: &Expr) -> usize {
-    // SAFETY: `lean_apply_1` consumes a reference to `p` and to `e`; the result is a boxed
-    // `Bool` or `FindStep`.
-    unsafe {
-        lean_inc(p);
-        lean_inc(e.raw());
-        lean_unbox(lean_apply_1(p, e.raw()))
-    }
+/// Calls the Lean closure `p` on `e`, returning the unboxed result (a `Bool` or `FindStep`).
+pub fn call(p: &lean_obj::closure::Closure, e: &Expr) -> usize {
+    p.apply1(e.clone().into_obj())
+        .unbox()
+        .expect("a boxed Bool or FindStep")
 }

@@ -3,7 +3,7 @@
 //! expression's hash, loose bound variable range, approximate depth and has-fvar/mvar/param
 //! flags into the `Expr.Data` word stored in every `Expr` object.
 
-use crate::abi::{lean_is_scalar, lean_object, lean_unbox};
+use crate::obj::ObjRef;
 use std::ffi::CStr;
 
 /// `lean::hash(uint64, uint64)` from `src/runtime/hash.h` (MurmurHash2-style mix).
@@ -32,7 +32,7 @@ fn bvar_range(data: u64) -> u32 {
 /// `lean_expr_mk_data` without its panics: `Err` carries the panic message.
 pub fn mk_data(
     hash: u64,
-    bvar_range: *mut lean_object,
+    bvar_range: &ObjRef,
     approx_depth: u32,
     has_fvar: u8,
     has_expr_mvar: u8,
@@ -40,13 +40,10 @@ pub fn mk_data(
     has_level_param: u8,
 ) -> Result<u64, &'static CStr> {
     let approx_depth = approx_depth.min(255);
-    if !lean_is_scalar(bvar_range) {
-        return Err(c"too many bound variables");
-    }
-    let range = lean_unbox(bvar_range);
-    if range > 1048575 {
-        return Err(c"too many bound variables");
-    }
+    let range = match bvar_range.unbox() {
+        Some(r) if r <= 1048575 => r,
+        _ => return Err(c"too many bound variables"),
+    };
     let r = range as u32;
     let h = hash as u32;
     // `+` as in the C++; the fields do not overlap.
@@ -74,24 +71,24 @@ pub fn mk_app_data(f_data: u64, a_data: u64) -> u64 {
 mod tests {
     use super::*;
 
-    fn boxed(n: usize) -> *mut lean_object {
-        ((n << 1) | 1) as *mut lean_object
+    fn boxed(n: usize) -> ObjRef {
+        ObjRef::boxed(n)
     }
 
     #[test]
     fn mk_data_packs_fields() {
-        let d = mk_data(0x1234_5678_9abc_def0, boxed(3), 300, 1, 0, 1, 0).unwrap();
+        let d = mk_data(0x1234_5678_9abc_def0, &boxed(3), 300, 1, 0, 1, 0).unwrap();
         assert_eq!(d as u32, 0x9abc_def0);
         assert_eq!(approx_depth(d), 255);
         assert_eq!(bvar_range(d), 3);
         assert_eq!((d >> 40) & 15, 0b0101);
-        assert!(mk_data(0, boxed(1048576), 0, 0, 0, 0, 0).is_err());
+        assert!(mk_data(0, &boxed(1048576), 0, 0, 0, 0, 0).is_err());
     }
 
     #[test]
     fn mk_app_data_combines() {
-        let f = mk_data(1, boxed(2), 4, 1, 0, 0, 0).unwrap();
-        let a = mk_data(2, boxed(5), 9, 0, 1, 0, 0).unwrap();
+        let f = mk_data(1, &boxed(2), 4, 1, 0, 0, 0).unwrap();
+        let a = mk_data(2, &boxed(5), 9, 0, 1, 0, 0).unwrap();
         let d = mk_app_data(f, a);
         assert_eq!(approx_depth(d), 10);
         assert_eq!(bvar_range(d), 5);

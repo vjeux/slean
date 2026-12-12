@@ -1,113 +1,46 @@
 //! Typed views of Lean objects for the C++ replacements, mirroring Lean's C++ `object_ref`,
 //! `expr`, `level` and `name` (`src/runtime/object_ref.h`, `src/kernel/expr.h`,
-//! `src/kernel/level.h`, `src/util/name.h`).
+//! `src/kernel/level.h`, `src/util/name.h`), on lean-obj's safe API (spec 003 DEC-4).
 //!
 //! Reference counts are observable: `is_shared`/`is_likely_unshared` decide what Lean's C++
 //! caches, and so how many objects it allocates, which `maxHeartbeats` counts. Ports keep the
 //! C++ code's reference operations: an [`ObjRef`] value is a C++ value (`expr`), `&ObjRef` a
 //! C++ `expr const &` (no count change), `clone()` a C++ copy.
 
-#![allow(clippy::missing_safety_doc)]
-
-use slean_rt::lean::*;
+use lean_obj::{Nat, Value};
 
 /// An owned reference to a Lean object (C++ `object_ref`): `clone` increments the reference
 /// count, `drop` decrements it.
-#[repr(transparent)]
-pub struct ObjRef(*mut lean_object);
+pub type ObjRef = lean_obj::Obj;
 
-impl ObjRef {
-    /// Takes ownership of `o` (an owned argument or result).
-    #[inline]
-    pub unsafe fn from_owned(o: *mut lean_object) -> ObjRef {
-        ObjRef(o)
-    }
+/// A `Lean.Expr` (C++ `expr`).
+pub type Expr = lean_types::lean::expr::Expr;
 
-    /// A new reference to the borrowed `o`.
-    #[inline]
-    pub unsafe fn from_borrowed(o: *mut lean_object) -> ObjRef {
-        unsafe { lean_inc(o) };
-        ObjRef(o)
-    }
+/// A `Lean.Level` (C++ `level`).
+pub type Level = lean_types::lean::level::Level;
 
-    /// Views a borrowed object pointer, stored somewhere that outlives `'a`, as a reference
-    /// (C++ `TO_REF`).
-    #[inline]
-    pub unsafe fn borrow(o: &*mut lean_object) -> &ObjRef {
-        // SAFETY: `ObjRef` is a transparent wrapper of the pointer.
-        unsafe { &*(o as *const *mut lean_object as *const ObjRef) }
-    }
-
-    #[inline]
-    pub fn raw(&self) -> *mut lean_object {
-        self.0
-    }
-
-    /// Gives up ownership (C++ `steal`).
-    #[inline]
-    pub fn into_raw(self) -> *mut lean_object {
-        let o = self.0;
-        std::mem::forget(self);
-        o
-    }
-
-    /// A new owned reference to pass as an owned argument (C++ `to_obj_arg`).
-    #[inline]
-    pub fn to_obj_arg(&self) -> *mut lean_object {
-        unsafe { lean_inc(self.0) };
-        self.0
-    }
-
+/// C++ `object_ref`'s queries on an object.
+pub trait ObjRefExt {
     /// Field `i` of a constructor object, borrowed (C++ `cnstr_get_ref`).
-    #[inline]
-    pub fn field(&self, i: u32) -> &ObjRef {
-        // SAFETY: the field lives as long as `self` keeps the object alive.
-        unsafe { &*(lean_ctor_obj_cptr(self.0).add(i as usize) as *const ObjRef) }
-    }
-
-    #[inline]
-    pub fn is_scalar(&self) -> bool {
-        lean_is_scalar(self.0)
-    }
-
+    fn field(&self, i: u32) -> &ObjRef;
+    /// The constructor tag.
+    fn ctor_tag(&self) -> u8;
     /// `!lean_is_exclusive`.
-    #[inline]
-    pub fn is_shared(&self) -> bool {
-        !unsafe { lean_is_exclusive(self.0) }
-    }
-
-    /// C++ `is_likely_unshared`: reference count 1, or a unique multi-threaded reference.
-    #[inline]
-    pub fn is_likely_unshared(&self) -> bool {
-        let rc = unsafe { lean_internal_get_rc(self.0) };
-        rc == 1 || rc == -1
-    }
-
-    /// Pointer equality (C++ `is_eqp`).
-    #[inline]
-    pub fn ptr_eq(&self, other: &ObjRef) -> bool {
-        self.0 == other.0
-    }
-
-    /// Constructor tag.
-    #[inline]
-    pub fn tag(&self) -> u8 {
-        unsafe { lean_ptr_tag(self.0) }
-    }
+    fn is_shared(&self) -> bool;
 }
 
-impl Clone for ObjRef {
+impl ObjRefExt for ObjRef {
     #[inline]
-    fn clone(&self) -> ObjRef {
-        unsafe { lean_inc(self.0) };
-        ObjRef(self.0)
+    fn field(&self, i: u32) -> &ObjRef {
+        self.ctor().expect("a constructor object").field(i as usize)
     }
-}
-
-impl Drop for ObjRef {
     #[inline]
-    fn drop(&mut self) {
-        unsafe { lean_dec(self.0) }
+    fn ctor_tag(&self) -> u8 {
+        self.tag().expect("an object")
+    }
+    #[inline]
+    fn is_shared(&self) -> bool {
+        !self.is_exclusive()
     }
 }
 
@@ -129,335 +62,218 @@ pub enum ExprKind {
     Proj,
 }
 
-/// A `Lean.Expr` (C++ `expr`).
-#[repr(transparent)]
-#[derive(Clone)]
-pub struct Expr(pub ObjRef);
+const EXPR_KINDS: [ExprKind; 12] = [
+    ExprKind::BVar,
+    ExprKind::FVar,
+    ExprKind::MVar,
+    ExprKind::Sort,
+    ExprKind::Const,
+    ExprKind::App,
+    ExprKind::Lambda,
+    ExprKind::Pi,
+    ExprKind::Let,
+    ExprKind::Lit,
+    ExprKind::MData,
+    ExprKind::Proj,
+];
 
-impl Expr {
-    #[inline]
-    pub unsafe fn from_owned(o: *mut lean_object) -> Expr {
-        Expr(unsafe { ObjRef::from_owned(o) })
-    }
-
-    #[inline]
-    pub unsafe fn borrow(o: &*mut lean_object) -> &Expr {
-        // SAFETY: `Expr` is a transparent wrapper of `ObjRef`.
-        unsafe { &*(ObjRef::borrow(o) as *const ObjRef as *const Expr) }
-    }
-
-    #[inline]
-    fn field_expr(&self, i: u32) -> &Expr {
-        // SAFETY: `Expr` is a transparent wrapper of `ObjRef`.
-        unsafe { &*(self.0.field(i) as *const ObjRef as *const Expr) }
-    }
-
-    #[inline]
-    pub fn raw(&self) -> *mut lean_object {
-        self.0.raw()
-    }
-
-    #[inline]
-    pub fn into_raw(self) -> *mut lean_object {
-        self.0.into_raw()
-    }
-
-    #[inline]
-    pub fn kind(&self) -> ExprKind {
-        let t = self.0.tag();
-        debug_assert!(t <= ExprKind::Proj as u8);
-        // SAFETY: `Expr` objects have tags 0..=11.
-        unsafe { std::mem::transmute::<u8, ExprKind>(t) }
-    }
-
+/// C++ `expr`'s accessors (fields borrowed from the expression).
+pub trait ExprExt {
+    fn kind(&self) -> ExprKind;
     /// The cached `Expr.Data` word (C++ `get_data`).
-    #[inline]
-    pub fn data(&self) -> u64 {
-        unsafe {
-            let o = self.raw();
-            lean_ctor_get_uint64(
-                o,
-                lean_ctor_num_objs(o) * size_of::<*mut lean_object>() as u32,
-            )
-        }
-    }
-
-    #[inline]
-    pub fn hash(&self) -> u32 {
+    fn data(&self) -> u64;
+    fn hash(&self) -> u32 {
         self.data() as u32
     }
-
-    #[inline]
-    pub fn has_fvar(&self) -> bool {
+    fn has_fvar(&self) -> bool {
         (self.data() >> 40) & 1 == 1
     }
-
-    #[inline]
-    pub fn has_expr_mvar(&self) -> bool {
+    fn has_expr_mvar(&self) -> bool {
         (self.data() >> 41) & 1 == 1
     }
-
-    #[inline]
-    pub fn has_univ_mvar(&self) -> bool {
+    fn has_univ_mvar(&self) -> bool {
         (self.data() >> 42) & 1 == 1
     }
-
-    #[inline]
-    pub fn has_univ_param(&self) -> bool {
+    fn has_univ_param(&self) -> bool {
         (self.data() >> 43) & 1 == 1
     }
-
-    #[inline]
-    pub fn has_mvar(&self) -> bool {
+    fn has_mvar(&self) -> bool {
         self.has_expr_mvar() || self.has_univ_mvar()
     }
-
     /// C++ `get_loose_bvar_range` (`Expr.looseBVarRange`).
-    #[inline]
-    pub fn loose_bvar_range(&self) -> u32 {
+    fn loose_bvar_range(&self) -> u32 {
         (self.data() >> 44) as u32
     }
-
-    #[inline]
-    pub fn has_loose_bvars(&self) -> bool {
+    fn has_loose_bvars(&self) -> bool {
         self.loose_bvar_range() > 0
     }
-
-    #[inline]
-    pub fn is_shared(&self) -> bool {
-        self.0.is_shared()
+    fn is_shared(&self) -> bool;
+    fn is_likely_unshared(&self) -> bool;
+    fn obj_field(&self, i: u32) -> &ObjRef;
+    fn expr_field(&self, i: u32) -> &Expr {
+        Expr::cast_ref(self.obj_field(i))
     }
-
-    #[inline]
-    pub fn is_likely_unshared(&self) -> bool {
-        self.0.is_likely_unshared()
-    }
-
-    #[inline]
-    pub fn ptr_eq(&self, other: &Expr) -> bool {
-        self.0.ptr_eq(&other.0)
-    }
-
-    // Accessors (C++ `bvar_idx`, `app_fn`, ...). Fields are borrowed from `self`.
-
     /// The de Bruijn index (a `Nat`) of a `bvar`.
-    #[inline]
-    pub fn bvar_idx(&self) -> &ObjRef {
+    fn bvar_idx(&self) -> &ObjRef {
         debug_assert_eq!(self.kind(), ExprKind::BVar);
-        self.0.field(0)
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn fvar_name(&self) -> &ObjRef {
-        self.0.field(0)
+    fn fvar_name(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn mvar_name(&self) -> &ObjRef {
-        self.0.field(0)
+    fn mvar_name(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn sort_level(&self) -> &ObjRef {
-        self.0.field(0)
+    fn sort_level(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn const_name(&self) -> &ObjRef {
-        self.0.field(0)
+    fn const_name(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn const_levels(&self) -> &ObjRef {
-        self.0.field(1)
+    fn const_levels(&self) -> &ObjRef {
+        self.obj_field(1)
     }
-
-    #[inline]
-    pub fn app_fn(&self) -> &Expr {
+    fn app_fn(&self) -> &Expr {
         debug_assert_eq!(self.kind(), ExprKind::App);
-        self.field_expr(0)
+        self.expr_field(0)
     }
-
-    #[inline]
-    pub fn app_arg(&self) -> &Expr {
+    fn app_arg(&self) -> &Expr {
         debug_assert_eq!(self.kind(), ExprKind::App);
-        self.field_expr(1)
+        self.expr_field(1)
     }
-
-    #[inline]
-    pub fn binding_name(&self) -> &ObjRef {
-        self.0.field(0)
+    fn binding_name(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn binding_domain(&self) -> &Expr {
-        self.field_expr(1)
+    fn binding_domain(&self) -> &Expr {
+        self.expr_field(1)
     }
-
-    #[inline]
-    pub fn binding_body(&self) -> &Expr {
-        self.field_expr(2)
+    fn binding_body(&self) -> &Expr {
+        self.expr_field(2)
     }
-
-    /// The binder info byte of a `lam`/`forallE`, stored after the three fields and the data.
-    #[inline]
-    pub fn binding_info(&self) -> u8 {
-        unsafe { lean_ctor_get_uint8(self.raw(), 3 * size_of::<*mut lean_object>() as u32 + 8) }
+    /// The binder info byte of a `lam`/`forallE`, stored after the data word.
+    fn binding_info(&self) -> u8;
+    fn let_name(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn let_name(&self) -> &ObjRef {
-        self.0.field(0)
+    fn let_type(&self) -> &Expr {
+        self.expr_field(1)
     }
-
-    #[inline]
-    pub fn let_type(&self) -> &Expr {
-        self.field_expr(1)
+    fn let_value(&self) -> &Expr {
+        self.expr_field(2)
     }
-
-    #[inline]
-    pub fn let_value(&self) -> &Expr {
-        self.field_expr(2)
+    fn let_body(&self) -> &Expr {
+        self.expr_field(3)
     }
-
-    #[inline]
-    pub fn let_body(&self) -> &Expr {
-        self.field_expr(3)
+    /// The `nondep` flag of a `letE`, stored after the data word.
+    fn let_nondep(&self) -> bool;
+    fn lit_value(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    /// The `nondep` flag of a `letE`.
-    #[inline]
-    pub fn let_nondep(&self) -> bool {
-        unsafe {
-            lean_ctor_get_uint8(self.raw(), 4 * size_of::<*mut lean_object>() as u32 + 8) != 0
-        }
+    fn mdata_data(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn lit_value(&self) -> &ObjRef {
-        self.0.field(0)
+    fn mdata_expr(&self) -> &Expr {
+        self.expr_field(1)
     }
-
-    #[inline]
-    pub fn mdata_data(&self) -> &ObjRef {
-        self.0.field(0)
+    fn proj_sname(&self) -> &ObjRef {
+        self.obj_field(0)
     }
-
-    #[inline]
-    pub fn mdata_expr(&self) -> &Expr {
-        self.field_expr(1)
+    fn proj_idx(&self) -> &ObjRef {
+        self.obj_field(1)
     }
-
-    #[inline]
-    pub fn proj_sname(&self) -> &ObjRef {
-        self.0.field(0)
+    fn proj_expr(&self) -> &Expr {
+        self.expr_field(2)
     }
+}
 
+impl ExprExt for Expr {
     #[inline]
-    pub fn proj_idx(&self) -> &ObjRef {
-        self.0.field(1)
+    fn kind(&self) -> ExprKind {
+        EXPR_KINDS[self.obj().ctor_tag() as usize]
     }
-
     #[inline]
-    pub fn proj_expr(&self) -> &Expr {
-        self.field_expr(2)
+    fn data(&self) -> u64 {
+        self.obj().ctor().expect("an expression").u64(0)
+    }
+    #[inline]
+    fn is_shared(&self) -> bool {
+        self.obj().is_shared()
+    }
+    #[inline]
+    fn is_likely_unshared(&self) -> bool {
+        self.obj().is_likely_unshared()
+    }
+    #[inline]
+    fn obj_field(&self, i: u32) -> &ObjRef {
+        self.obj().field(i)
+    }
+    #[inline]
+    fn binding_info(&self) -> u8 {
+        self.obj().ctor().expect("a binder").u8(8)
+    }
+    #[inline]
+    fn let_nondep(&self) -> bool {
+        self.obj().ctor().expect("a let").u8(8) != 0
     }
 }
 
 // Lean's exported constructors (`src/Lean/Expr.lean`, `@[export lean_expr_mk_*]`): owned
 // arguments, owned result. The C++ `mk_*` functions call them; so do the ports, which keeps
 // allocations identical.
-unsafe extern "C-unwind" {
-    fn lean_expr_mk_bvar(idx: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_sort(l: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_const(n: *mut lean_object, ls: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_app(f: *mut lean_object, a: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_lambda(
-        n: *mut lean_object,
-        t: *mut lean_object,
-        b: *mut lean_object,
-        bi: u8,
-    ) -> *mut lean_object;
-    fn lean_expr_mk_forall(
-        n: *mut lean_object,
-        t: *mut lean_object,
-        b: *mut lean_object,
-        bi: u8,
-    ) -> *mut lean_object;
-    fn lean_expr_mk_let(
-        n: *mut lean_object,
-        t: *mut lean_object,
-        v: *mut lean_object,
-        b: *mut lean_object,
-        nondep: u8,
-    ) -> *mut lean_object;
-    fn lean_expr_mk_mdata(d: *mut lean_object, e: *mut lean_object) -> *mut lean_object;
-    fn lean_expr_mk_proj(
-        s: *mut lean_object,
-        idx: *mut lean_object,
-        e: *mut lean_object,
-    ) -> *mut lean_object;
+lean_obj::import! {
+    fn lean_expr_mk_bvar(idx: ObjRef) -> Expr = "lean_expr_mk_bvar";
+    fn lean_expr_mk_sort(l: ObjRef) -> Expr = "lean_expr_mk_sort";
+    fn lean_expr_mk_const(n: ObjRef, ls: ObjRef) -> Expr = "lean_expr_mk_const";
+    fn lean_expr_mk_app(f: Expr, a: Expr) -> Expr = "lean_expr_mk_app";
+    fn lean_expr_mk_lambda(n: ObjRef, t: Expr, b: Expr, bi: u8) -> Expr = "lean_expr_mk_lambda";
+    fn lean_expr_mk_forall(n: ObjRef, t: Expr, b: Expr, bi: u8) -> Expr = "lean_expr_mk_forall";
+    fn lean_expr_mk_let(n: ObjRef, t: Expr, v: Expr, b: Expr, nondep: u8) -> Expr = "lean_expr_mk_let";
+    fn lean_expr_mk_mdata(d: ObjRef, e: Expr) -> Expr = "lean_expr_mk_mdata";
+    fn lean_expr_mk_proj(s: ObjRef, idx: ObjRef, e: Expr) -> Expr = "lean_expr_mk_proj";
 }
 
 /// C++ `mk_bvar(nat const &)`.
 pub fn mk_bvar(idx: &ObjRef) -> Expr {
-    unsafe { Expr::from_owned(lean_expr_mk_bvar(idx.to_obj_arg())) }
+    lean_expr_mk_bvar(idx.clone())
 }
 
 /// C++ `mk_sort`.
 pub fn mk_sort(l: &ObjRef) -> Expr {
-    unsafe { Expr::from_owned(lean_expr_mk_sort(l.to_obj_arg())) }
+    lean_expr_mk_sort(l.clone())
 }
 
 /// C++ `mk_const`.
 pub fn mk_const(n: &ObjRef, ls: &ObjRef) -> Expr {
-    unsafe { Expr::from_owned(lean_expr_mk_const(n.to_obj_arg(), ls.to_obj_arg())) }
+    lean_expr_mk_const(n.clone(), ls.clone())
 }
 
 /// C++ `mk_app(expr const &, expr const &)`.
 pub fn mk_app(f: &Expr, a: &Expr) -> Expr {
-    unsafe { Expr::from_owned(lean_expr_mk_app(f.0.to_obj_arg(), a.0.to_obj_arg())) }
+    lean_expr_mk_app(f.clone(), a.clone())
 }
 
 /// C++ `mk_binding`: a `forallE` for `ExprKind::Pi`, else a `lam`.
 pub fn mk_binding(kind: ExprKind, n: &ObjRef, t: &Expr, b: &Expr, bi: u8) -> Expr {
-    unsafe {
-        let r = if kind == ExprKind::Pi {
-            lean_expr_mk_forall(n.to_obj_arg(), t.0.to_obj_arg(), b.0.to_obj_arg(), bi)
-        } else {
-            lean_expr_mk_lambda(n.to_obj_arg(), t.0.to_obj_arg(), b.0.to_obj_arg(), bi)
-        };
-        Expr::from_owned(r)
+    if kind == ExprKind::Pi {
+        lean_expr_mk_forall(n.clone(), t.clone(), b.clone(), bi)
+    } else {
+        lean_expr_mk_lambda(n.clone(), t.clone(), b.clone(), bi)
     }
 }
 
 /// C++ `mk_let`.
 pub fn mk_let(n: &ObjRef, t: &Expr, v: &Expr, b: &Expr, nondep: bool) -> Expr {
-    unsafe {
-        Expr::from_owned(lean_expr_mk_let(
-            n.to_obj_arg(),
-            t.0.to_obj_arg(),
-            v.0.to_obj_arg(),
-            b.0.to_obj_arg(),
-            nondep as u8,
-        ))
-    }
+    lean_expr_mk_let(n.clone(), t.clone(), v.clone(), b.clone(), nondep as u8)
 }
 
 /// C++ `mk_mdata`.
 pub fn mk_mdata(d: &ObjRef, e: &Expr) -> Expr {
-    unsafe { Expr::from_owned(lean_expr_mk_mdata(d.to_obj_arg(), e.0.to_obj_arg())) }
+    lean_expr_mk_mdata(d.clone(), e.clone())
 }
 
 /// C++ `mk_proj`.
 pub fn mk_proj(s: &ObjRef, idx: &ObjRef, e: &Expr) -> Expr {
-    unsafe {
-        Expr::from_owned(lean_expr_mk_proj(
-            s.to_obj_arg(),
-            idx.to_obj_arg(),
-            e.0.to_obj_arg(),
-        ))
-    }
+    lean_expr_mk_proj(s.clone(), idx.clone(), e.clone())
 }
 
 // Updates (C++ `update_*`, `src/kernel/expr.cpp`): rebuild only when a child changed.
@@ -512,8 +328,8 @@ pub fn update_let(e: &Expr, new_type: &Expr, new_value: &Expr, new_body: &Expr) 
 }
 
 pub fn update_sort(e: &Expr, new_level: &Level) -> Expr {
-    if !e.sort_level().ptr_eq(&new_level.0) {
-        mk_sort(&new_level.0)
+    if !e.sort_level().ptr_eq(new_level.obj()) {
+        mk_sort(new_level.obj())
     } else {
         e.clone()
     }
@@ -568,126 +384,119 @@ pub enum LevelKind {
     MVar,
 }
 
-/// A `Lean.Level` (C++ `level`).
-#[repr(transparent)]
-#[derive(Clone)]
-pub struct Level(pub ObjRef);
+const LEVEL_KINDS: [LevelKind; 6] = [
+    LevelKind::Zero,
+    LevelKind::Succ,
+    LevelKind::Max,
+    LevelKind::IMax,
+    LevelKind::Param,
+    LevelKind::MVar,
+];
 
-impl Level {
-    #[inline]
-    pub unsafe fn borrow(o: &*mut lean_object) -> &Level {
-        // SAFETY: `Level` is a transparent wrapper of `ObjRef`.
-        unsafe { &*(ObjRef::borrow(o) as *const ObjRef as *const Level) }
-    }
+// Lean's exported `Level` accessors (`src/Lean/Level.lean`), for `Level.zero`, which is a
+// boxed scalar without a stored data word.
+lean_obj::import! {
+    fn lean_level_hash(l: &Level) -> u32 = "lean_level_hash";
+    fn lean_level_depth(l: &Level) -> u32 = "lean_level_depth";
+    fn lean_level_has_mvar(l: &Level) -> bool = "lean_level_has_mvar";
+    fn lean_level_has_param(l: &Level) -> bool = "lean_level_has_param";
+}
 
+/// C++ `level`'s accessors.
+pub trait LevelExt {
     /// Views a borrowed field holding a level.
-    #[inline]
-    pub fn of(o: &ObjRef) -> &Level {
-        // SAFETY: `Level` is a transparent wrapper of `ObjRef`.
-        unsafe { &*(o as *const ObjRef as *const Level) }
+    fn of(o: &ObjRef) -> &Level {
+        Level::cast_ref(o)
     }
-
-    #[inline]
-    pub fn raw(&self) -> *mut lean_object {
-        self.0.raw()
-    }
-
-    #[inline]
     /// `Level.zero` is a boxed scalar; other levels are constructor objects.
-    pub fn kind(&self) -> LevelKind {
-        if self.0.is_scalar() {
+    fn kind(&self) -> LevelKind;
+    /// C++ `level::hash` (`Level.hashEx`).
+    fn hash(&self) -> u32;
+    /// C++ `get_depth` (`Level.depthEx`).
+    fn depth(&self) -> u32;
+    fn has_mvar(&self) -> bool;
+    fn has_param(&self) -> bool;
+    fn succ_of(&self) -> &Level;
+    fn lhs(&self) -> &Level;
+    fn rhs(&self) -> &Level;
+    /// The name of a `param` or the id of an `mvar` (C++ `level_id`).
+    fn id(&self) -> &ObjRef;
+}
+
+/// The cached `Level.Data` word of a level object (not `Level.zero`, a scalar whose data Lean
+/// computes on the fly).
+#[inline]
+fn level_object_data(l: &Level) -> u64 {
+    l.obj().ctor().expect("a level object").u64(0)
+}
+
+impl LevelExt for Level {
+    #[inline]
+    fn kind(&self) -> LevelKind {
+        if self.obj().is_scalar() {
             return LevelKind::Zero;
         }
-        let t = self.0.tag();
-        debug_assert!(t <= LevelKind::MVar as u8);
-        // SAFETY: `Level` objects have tags 0..=5.
-        unsafe { std::mem::transmute::<u8, LevelKind>(t) }
+        LEVEL_KINDS[self.obj().ctor_tag() as usize]
     }
-
-    /// The cached `Level.Data` word of a level object (not `Level.zero`, a scalar whose data
-    /// Lean computes on the fly; [`Level::hash`] and friends handle it).
     #[inline]
-    fn object_data(&self) -> u64 {
-        unsafe {
-            let o = self.raw();
-            lean_ctor_get_uint64(
-                o,
-                lean_ctor_num_objs(o) * size_of::<*mut lean_object>() as u32,
-            )
+    fn hash(&self) -> u32 {
+        if self.obj().is_scalar() {
+            return lean_level_hash(self);
         }
+        level_object_data(self) as u32
     }
-
-    /// C++ `level::hash` (`Level.hashEx`).
     #[inline]
-    pub fn hash(&self) -> u32 {
-        if self.0.is_scalar() {
-            return unsafe { lean_level_hash(self.raw()) };
+    fn depth(&self) -> u32 {
+        if self.obj().is_scalar() {
+            return lean_level_depth(self);
         }
-        self.object_data() as u32
+        (level_object_data(self) >> 40) as u32
     }
-
-    /// C++ `get_depth` (`Level.depthEx`).
     #[inline]
-    pub fn depth(&self) -> u32 {
-        if self.0.is_scalar() {
-            return unsafe { lean_level_depth(self.raw()) };
+    fn has_mvar(&self) -> bool {
+        if self.obj().is_scalar() {
+            return lean_level_has_mvar(self);
         }
-        (self.object_data() >> 40) as u32
+        (level_object_data(self) >> 32) & 1 == 1
     }
-
     #[inline]
-    pub fn has_mvar(&self) -> bool {
-        if self.0.is_scalar() {
-            return unsafe { lean_level_has_mvar(self.raw()) != 0 };
+    fn has_param(&self) -> bool {
+        if self.obj().is_scalar() {
+            return lean_level_has_param(self);
         }
-        (self.object_data() >> 32) & 1 == 1
+        (level_object_data(self) >> 33) & 1 == 1
     }
-
     #[inline]
-    pub fn has_param(&self) -> bool {
-        if self.0.is_scalar() {
-            return unsafe { lean_level_has_param(self.raw()) != 0 };
-        }
-        (self.object_data() >> 33) & 1 == 1
+    fn succ_of(&self) -> &Level {
+        Level::cast_ref(self.obj().field(0))
     }
-
     #[inline]
-    pub fn ptr_eq(&self, other: &Level) -> bool {
-        self.0.ptr_eq(&other.0)
+    fn lhs(&self) -> &Level {
+        Level::cast_ref(self.obj().field(0))
     }
-
     #[inline]
-    pub fn succ_of(&self) -> &Level {
-        Level::of(self.0.field(0))
+    fn rhs(&self) -> &Level {
+        Level::cast_ref(self.obj().field(1))
     }
-
     #[inline]
-    pub fn lhs(&self) -> &Level {
-        Level::of(self.0.field(0))
-    }
-
-    #[inline]
-    pub fn rhs(&self) -> &Level {
-        Level::of(self.0.field(1))
-    }
-
-    /// The name of a `param` or the id of an `mvar` (C++ `level_id`).
-    #[inline]
-    pub fn id(&self) -> &ObjRef {
-        self.0.field(0)
+    fn id(&self) -> &ObjRef {
+        self.obj().field(0)
     }
 }
 
 /// C++ `name == name` (`lean_name_eq`).
 #[inline]
 pub fn name_eq(a: &ObjRef, b: &ObjRef) -> bool {
-    unsafe { lean_name_eq(a.raw(), b.raw()) != 0 }
+    lean_calls::init::prelude::name_beq(
+        lean_types::init::prelude::Name::cast_ref(a),
+        lean_types::init::prelude::Name::cast_ref(b),
+    )
 }
 
 /// C++ `nat == nat`.
 #[inline]
 pub fn nat_eq(a: &ObjRef, b: &ObjRef) -> bool {
-    unsafe { lean_nat_dec_eq(a.raw(), b.raw()) != 0 }
+    Nat::cast_ref(a) == Nat::cast_ref(b)
 }
 
 /// The elements of a Lean `List`, borrowed.
@@ -702,13 +511,4 @@ pub fn list_iter(l: &ObjRef) -> impl Iterator<Item = &ObjRef> {
             Some(head)
         }
     })
-}
-
-// Lean's exported `Level` accessors (`src/Lean/Level.lean`), for `Level.zero`, which is a
-// boxed scalar without a stored data word.
-unsafe extern "C-unwind" {
-    fn lean_level_hash(l: *mut lean_object) -> u32;
-    fn lean_level_depth(l: *mut lean_object) -> u32;
-    fn lean_level_has_mvar(l: *mut lean_object) -> u8;
-    fn lean_level_has_param(l: *mut lean_object) -> u8;
 }

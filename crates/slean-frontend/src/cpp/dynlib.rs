@@ -23,6 +23,8 @@ const RTLD_GLOBAL: c_int = 0x100;
 
 unsafe extern "C-unwind" fn dynlib_finalizer(h: *mut c_void) {
     // There is no sensible way to handle errors here (the same decision as Rust's libloading).
+    // SAFETY: `h` is the handle `dlopen` returned for this external object, closed once, when
+    // Lean frees the object.
     unsafe { dlclose(h) };
 }
 
@@ -43,6 +45,8 @@ fn classes() -> (*mut lean_external_class, *mut lean_external_class) {
 }
 
 fn io_error(msg: &str) -> *mut lean_object {
+    // SAFETY: `msg` is valid UTF-8 of `msg.len()` bytes; `lean_mk_io_user_error` consumes the
+    // new string and the result wraps the new error.
     unsafe {
         let s = lean_mk_string_from_bytes(msg.as_ptr() as *const c_char, msg.len());
         lean_io_result_mk_error(lean_mk_io_user_error(s))
@@ -50,10 +54,13 @@ fn io_error(msg: &str) -> *mut lean_object {
 }
 
 fn last_dl_error() -> String {
+    // SAFETY: `dlerror` returns null or a NUL-terminated message valid until the next dl call on
+    // this thread, which is copied before any.
     let e = unsafe { dlerror() };
     if e.is_null() {
         String::new()
     } else {
+        // SAFETY: as above.
         unsafe { CStr::from_ptr(e) }.to_string_lossy().into_owned()
     }
 }
@@ -87,6 +94,7 @@ pub unsafe extern "C" fn lean_dynlib_load(path: *mut lean_object) -> *mut lean_o
     }
     // its modules' native initializers run when an import runs them, also after an image hit
     slean_image::note_native_library();
+    // SAFETY: a new external object of the library class owning the handle `h`.
     unsafe { lean_io_result_mk_ok(lean_alloc_external(classes().0, h)) }
 }
 
@@ -96,6 +104,8 @@ pub unsafe extern "C" fn lean_dynlib_get(
     dynlib: *mut lean_object,
     name: *mut lean_object,
 ) -> *mut lean_object {
+    // SAFETY: `dynlib` is a borrowed external object of the library class (its data is the
+    // handle), `name` a borrowed NUL-terminated Lean string; the result is a new `Option`.
     unsafe {
         // A valid symbol's address can be NULL: `dlerror` tells failures apart.
         dlerror();
@@ -119,6 +129,9 @@ pub unsafe extern "C" fn lean_dynlib_symbol_run_as_init(
     _dynlib: *mut lean_object,
     sym: *mut lean_object,
 ) -> *mut lean_object {
+    // SAFETY: `sym` is a borrowed external object of the symbol class whose data is the address
+    // of a module initializer (`Symbol.runAsInit`'s contract), of type
+    // `lean_object* (uint8_t builtin)`.
     unsafe {
         let init_fn: unsafe extern "C" fn(u8) -> *mut lean_object =
             std::mem::transmute(lean_get_external_data(sym));

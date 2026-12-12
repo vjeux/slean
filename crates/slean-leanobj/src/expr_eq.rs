@@ -6,20 +6,20 @@ use crate::abi::add_heartbeats;
 use crate::fx::FxHashSet;
 use crate::level::level_eq;
 use crate::obj::*;
-use slean_rt::lean::*;
+use lean_obj::{LString, Value};
 
-unsafe extern "C-unwind" {
+lean_obj::import! {
     /// `DataValue.beqExp` (`src/Lean/Data/KVMap.lean`): owned arguments.
-    fn lean_data_value_beq(a: *mut lean_object, b: *mut lean_object) -> u8;
+    fn lean_data_value_beq(a: ObjRef, b: ObjRef) -> bool = "lean_data_value_beq";
 }
 
 /// C++ `literal == literal`: `natVal` (tag 0) or `strVal` (tag 1), by value.
 fn lit_eq(a: &ObjRef, b: &ObjRef) -> bool {
-    if a.tag() != b.tag() {
+    if a.ctor_tag() != b.ctor_tag() {
         return false;
     }
-    if a.tag() == 1 {
-        unsafe { lean_string_eq(a.field(0).raw(), b.field(0).raw()) }
+    if a.ctor_tag() == 1 {
+        LString::cast_ref(a.field(0)).as_bytes() == LString::cast_ref(b.field(0)).as_bytes()
     } else {
         nat_eq(a.field(0), b.field(0))
     }
@@ -30,7 +30,7 @@ fn data_value_eq(a: &ObjRef, b: &ObjRef) -> bool {
     if a.ptr_eq(b) {
         return true;
     }
-    unsafe { lean_data_value_beq(a.to_obj_arg(), b.to_obj_arg()) != 0 }
+    lean_data_value_beq(a.clone(), b.clone())
 }
 
 /// C++ `kvmap == kvmap`: `list_ref` equality of `(Name × DataValue)` pairs.
@@ -85,7 +85,7 @@ impl<const COMPARE_BINDER_INFO: bool> ExprEq<COMPARE_BINDER_INFO> {
             return false;
         }
         let cache = self.cache.get_or_insert_with(FxHashSet::default);
-        !cache.insert((a.raw() as usize, b.raw() as usize))
+        !cache.insert((a.obj().addr(), b.obj().addr()))
     }
 
     fn apply(&mut self, a: &Expr, b: &Expr, root: bool) -> bool {

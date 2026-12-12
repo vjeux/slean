@@ -4,7 +4,8 @@
 
 use crate::fx::FxHashMap;
 use crate::obj::*;
-use slean_rt::lean::*;
+use lean_obj::Value;
+use lean_obj::closure::Closure;
 use std::cell::RefCell;
 
 thread_local! {
@@ -66,7 +67,7 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
         if shared {
             // `unordered_map::insert` keeps an existing entry.
             self.cache
-                .entry((e.raw() as usize, offset))
+                .entry((e.obj().addr(), offset))
                 .or_insert_with(|| r.clone());
         }
         r
@@ -75,7 +76,7 @@ impl<F: FnMut(&Expr, u32) -> Option<Expr>> ReplaceRec<F> {
     pub fn apply(&mut self, e: &Expr, offset: u32) -> Expr {
         let mut shared = false;
         if self.use_cache && !e.is_likely_unshared() {
-            if let Some(r) = self.cache.get(&(e.raw() as usize, offset)) {
+            if let Some(r) = self.cache.get(&(e.obj().addr(), offset)) {
                 return r.clone();
             }
             shared = true;
@@ -130,16 +131,16 @@ pub fn replace(e: &Expr, f: impl FnMut(&Expr, u32) -> Option<Expr>) -> Expr {
 
 /// C++ `replace_fn`: like [`ReplaceRec`] without offsets, with a Lean closure
 /// `Expr → Option Expr` as callback and caching on `is_shared`.
-struct ReplaceLean {
+struct ReplaceLean<'f> {
     cache: FxHashMap<usize, Expr>,
-    f: *mut lean_object,
+    f: &'f Closure,
 }
 
-impl ReplaceLean {
+impl ReplaceLean<'_> {
     fn save_result(&mut self, e: &Expr, r: &Expr, shared: bool) -> Expr {
         if shared {
             self.cache
-                .entry(e.raw() as usize)
+                .entry(e.obj().addr())
                 .or_insert_with(|| r.clone());
         }
         r.clone()
@@ -148,22 +149,16 @@ impl ReplaceLean {
     fn apply(&mut self, e: &Expr) -> Expr {
         let mut shared = false;
         if e.is_shared() {
-            if let Some(r) = self.cache.get(&(e.raw() as usize)) {
+            if let Some(r) = self.cache.get(&e.obj().addr()) {
                 return r.clone();
             }
             shared = true;
         }
-        // SAFETY: `f` is a live closure; `lean_apply_1` consumes one reference to it and to `e`.
-        let r = unsafe {
-            lean_inc(e.raw());
-            lean_inc_ref(self.f);
-            lean_apply_1(self.f, e.raw())
-        };
-        if !lean_is_scalar(r) {
+        let r = self.f.apply1(e.clone().into_obj());
+        if !r.is_scalar() {
             // `some e_new`: take a reference to the field, release the option.
-            // SAFETY: `r` is an `Option Expr` constructor object we own.
-            let e_new = unsafe { Expr(ObjRef::from_borrowed(lean_ctor_get(r, 0))) };
-            unsafe { lean_dec_ref(r) };
+            let e_new = Expr::cast_ref(r.field(0)).clone();
+            drop(r);
             return self.save_result(e, &e_new, shared);
         }
         match e.kind() {
@@ -201,8 +196,8 @@ impl ReplaceLean {
     }
 }
 
-/// C++ `replace_fn` with a Lean closure (`Expr.replaceImpl`): `f` is borrowed.
-pub fn replace_lean(f: *mut lean_object, e: &Expr) -> Expr {
+/// C++ `replace_fn` with a Lean closure (`Expr.replaceImpl`).
+pub fn replace_lean(f: &Closure, e: &Expr) -> Expr {
     ReplaceLean {
         cache: FxHashMap::default(),
         f,

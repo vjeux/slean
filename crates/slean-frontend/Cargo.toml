@@ -37,6 +37,10 @@ slean-compiler = { path = "../slean-compiler" }
 slean-server = { path = "../slean-server" }
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 slean-rt = { path = "../slean-rt" }
+# The C exports of the expression utilities (spec 003 DEC-4: export!'s native form).
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+lean-calls = { path = "../lean-calls" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).

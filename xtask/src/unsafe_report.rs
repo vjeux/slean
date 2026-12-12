@@ -244,7 +244,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // exclusive cell reused for a constructor of its own layout (checked).
     // +1 (Dec 12, IR, the coordinator's FR19 registration assignment): `builtin::decl_global`,
     // a parser constant's global read by its symbol for `#[builtin_parser]`'s registration.
-    ("lean-obj", 139),
+    // -2 (Dec 12, spec 003 DEC-4): `LArray::as_slice` reads an array's slots once (`len`, `get`
+    // and `iter` on it), and `Obj::rc` replaces two test-only reads.
+    ("lean-obj", 137),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
@@ -260,16 +262,16 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
     ("slean-rt-core", 938),
     ("slean-ir", 87),
-    ("slean-kernel-lean", 175),
+    ("slean-kernel-lean", 173),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
-    ("slean-leanobj", 151),
+    ("slean-leanobj", 100),
     ("slean-hooks", 46),
     ("slean-record", 30),
     ("slean-olean", 16),
     ("slean-image", 12),
     ("slean-db", 5),
-    ("slean-frontend", 94),
+    ("slean-frontend", 9),
     ("slean-cli", 4),
     // `leanchecker`'s main (moved from slean-leanchecker, which no budget listed): its C `main`'s
     // entry and `lean_run_main` call.

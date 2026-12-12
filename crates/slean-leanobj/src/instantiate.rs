@@ -6,27 +6,17 @@ use crate::abi::internal_panic;
 use crate::loose_bvars::lift_loose_bvars;
 use crate::obj::*;
 use crate::replace::replace;
-use slean_rt::lean::*;
+use lean_obj::{Nat, Value};
 
 /// `bvar_idx(m) - n` as a `Nat` (C++ `vidx - nat(n)`).
 fn nat_sub(idx: &ObjRef, n: usize) -> ObjRef {
-    // SAFETY: `idx` is a `Nat`; `lean_nat_sub` borrows both arguments.
-    unsafe {
-        let n = lean_usize_to_nat(n);
-        let r = lean_nat_sub(idx.raw(), n);
-        lean_dec(n);
-        ObjRef::from_owned(r)
-    }
+    Nat::sub(Nat::cast_ref(idx), &Nat::from_u64(n as u64)).into_obj()
 }
 
 /// The small value of a `Nat`, if it is one (C++ `nat::is_small`, `get_small_value`).
 #[inline]
 fn small_nat(n: &ObjRef) -> Option<usize> {
-    if n.is_scalar() {
-        Some(lean_unbox(n.raw()))
-    } else {
-        None
-    }
+    n.unbox()
 }
 
 /// C++ `instantiate(a, s, n, subst)` (used by `instantiate1`): `subst` has `n` entries,
@@ -65,19 +55,13 @@ pub fn instantiate(a: &Expr, s: u32, subst: &[&Expr]) -> Expr {
 
 /// C++ `lean_expr_instantiate_core`: `subst[0..n]` replaces loose bound variables `0..n`
 /// (`bvar i` at depth `d` gets `subst[i - d]`); `rev` reverses the order (`instantiateRev`).
-pub fn instantiate_core(
-    a0: *mut lean_object,
-    subst: &[*mut lean_object],
-    rev: bool,
-) -> *mut lean_object {
-    // SAFETY: `a0` is a borrowed `Expr`; the substitution entries are borrowed `Expr`s.
-    let a = unsafe { Expr::borrow(&a0) };
+pub fn instantiate_core(a: &Expr, subst: &[Expr], rev: bool) -> Expr {
     let n = subst.len();
     // `instantiate` also returns early on an empty substitution; `instantiateRev` does not.
     if !a.has_loose_bvars() || (!rev && n == 0) {
-        return a.clone().into_raw();
+        return a.clone();
     }
-    let r = replace(a, |m, offset| {
+    replace(a, |m, offset| {
         if offset >= m.loose_bvar_range() {
             return Some(m.clone()); // m has no loose bound variables with idx >= offset
         }
@@ -94,39 +78,21 @@ pub fn instantiate_core(
                     } else {
                         v - offset as usize
                     };
-                    // SAFETY: a borrowed entry of the substitution array.
-                    let s = unsafe { Expr::borrow(&subst[i]) };
-                    return Some(lift_loose_bvars(s, 0, offset));
+                    return Some(lift_loose_bvars(&subst[i], 0, offset));
                 } else {
                     return Some(mk_bvar(&nat_sub(vidx, n)));
                 }
             }
         }
         None
-    });
-    r.into_raw()
-}
-
-/// The entries `begin..end` of a Lean `Array`, as a slice of borrowed pointers.
-pub unsafe fn array_slice<'a>(
-    arr: *mut lean_object,
-    begin: usize,
-    end: usize,
-) -> &'a [*mut lean_object] {
-    unsafe { std::slice::from_raw_parts(lean_array_cptr(arr).add(begin), end - begin) }
+    })
 }
 
 /// The range checks of `lean_expr_instantiate_range`/`_rev_range`.
-pub fn check_range(
-    begin: *mut lean_object,
-    end: *mut lean_object,
-    size: usize,
-    msg: &std::ffi::CStr,
-) -> (usize, usize) {
-    if !lean_is_scalar(begin) || !lean_is_scalar(end) {
+pub fn check_range(begin: &Nat, end: &Nat, size: usize, msg: &std::ffi::CStr) -> (usize, usize) {
+    let (Some(b), Some(e)) = (begin.as_obj().unbox(), end.as_obj().unbox()) else {
         internal_panic(msg);
-    }
-    let (b, e) = (lean_unbox(begin), lean_unbox(end));
+    };
     if b > e || e > size {
         internal_panic(msg);
     }

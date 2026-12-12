@@ -1,66 +1,58 @@
-//! C exports of the functions of Lean v4.36.0's `src/kernel/for_each_fn.cpp` ported in [`slean_leanobj::for_each`],
-//! cross-checked against the C++ originals under `SLEAN_CROSSCHECK`.
+//! C exports of Lean v4.36.0's `src/kernel/for_each_fn.cpp` finders, `lean_find_expr`
+//! (`Expr.findImpl?`) and `lean_find_ext_expr` (`Expr.findExtImpl?`), ported in
+//! [`slean_leanobj::for_each`] (arguments borrowed), cross-checked against the C++ originals
+//! under `SLEAN_CROSSCHECK`.
 
-use slean_leanobj::crosscheck;
-use slean_leanobj::for_each::*;
-use slean_leanobj::obj::*;
-use slean_rt::lean::*;
+use lean_obj::Value;
+use lean_obj::closure::Closure;
+use slean_leanobj::crosscheck::{self, ExportShape};
+use slean_leanobj::for_each::{ForEach, call, mk_option};
+use slean_leanobj::obj::Expr;
 
-type F2 = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> *mut lean_object;
+lean_obj::export! {
+    native fn lean_find_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> = crate::cpp::for_each::find_expr;
+    native fn lean_find_ext_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> = crate::cpp::for_each::find_ext_expr;
+}
 
-/// `Expr.findImpl?` (`lean_find_expr`): the first subterm satisfying `p`, partial
-/// applications included. Arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_find_expr(
-    p: *mut lean_object,
-    e_: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.findImpl? p e`: the first subterm (partial applications included) satisfying `p`.
+pub fn find_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {
+    crosscheck::borrowed_object_call(
         "lean_find_expr",
-        crosscheck::Shape::OptionByAddress,
+        ExportShape::OptionByAddress,
+        &[p.as_obj(), e.obj()],
         || {
-            // SAFETY: a borrowed `Expr`.
-            let e = unsafe { Expr::borrow(&e_) };
-            let mut found: *mut lean_object = std::ptr::null_mut();
+            let mut found: Option<Expr> = None;
             ForEach::<_, true>::new(|e: &Expr| {
-                if !found.is_null() {
+                if found.is_some() {
                     return false;
                 }
-                if unsafe { call(p, e) } != 0 {
-                    found = e.raw();
+                if call(p, e) != 0 {
+                    found = Some(e.clone());
                     return false;
                 }
                 true
             })
             .apply(e);
-            unsafe { mk_option(found) }
+            mk_option(found.as_ref())
         },
-        // SAFETY: `F2` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F2>("lean_find_expr").map(|f| f(p, e_)) },
     )
 }
 
-/// `Expr.findExtImpl?` (`lean_find_ext_expr`): like `lean_find_expr` with a `FindStep`
-/// predicate (found, visit, done), skipping partial applications. Arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_find_ext_expr(
-    p: *mut lean_object,
-    e_: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.findExtImpl? p e`: like [`find_expr`] with a `FindStep` (`found`, `visit`, `done`).
+pub fn find_ext_expr(p: &Closure, e: &Expr) -> lean_types::Option<Expr> {
+    crosscheck::borrowed_object_call(
         "lean_find_ext_expr",
-        crosscheck::Shape::OptionByAddress,
+        ExportShape::OptionByAddress,
+        &[p.as_obj(), e.obj()],
         || {
-            // SAFETY: a borrowed `Expr`.
-            let e = unsafe { Expr::borrow(&e_) };
-            let mut found: *mut lean_object = std::ptr::null_mut();
+            let mut found: Option<Expr> = None;
             ForEach::<_, false>::new(|e: &Expr| {
-                if !found.is_null() {
+                if found.is_some() {
                     return false;
                 }
-                match unsafe { call(p, e) } {
+                match call(p, e) {
                     0 => {
-                        found = e.raw();
+                        found = Some(e.clone());
                         false
                     }
                     1 => true,
@@ -69,9 +61,7 @@ pub unsafe extern "C" fn lean_find_ext_expr(
                 }
             })
             .apply(e);
-            unsafe { mk_option(found) }
+            mk_option(found.as_ref())
         },
-        // SAFETY: `F2` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F2>("lean_find_ext_expr").map(|f| f(p, e_)) },
     )
 }

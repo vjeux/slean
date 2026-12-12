@@ -5,27 +5,23 @@
 use crate::for_each::for_each_offset;
 use crate::obj::*;
 use crate::replace::replace;
-use slean_rt::lean::*;
+use lean_obj::{Nat, Value};
 
 /// `bvar_idx(e) >= k` for a `Nat` index (a big number is larger).
 #[inline]
 fn idx_ge(idx: &ObjRef, k: u32) -> bool {
-    !idx.is_scalar() || lean_unbox(idx.raw()) >= k as usize
+    idx.unbox().is_none_or(|v| v >= k as usize)
 }
 
 /// `bvar_idx(e) + d` or `- d` as a new `Nat`.
 fn idx_offset(idx: &ObjRef, d: u32, add: bool) -> ObjRef {
-    // SAFETY: `idx` is a `Nat`; the arithmetic borrows its arguments.
-    unsafe {
-        let d = lean_unsigned_to_nat(d);
-        let r = if add {
-            lean_nat_add(idx.raw(), d)
-        } else {
-            lean_nat_sub(idx.raw(), d)
-        };
-        lean_dec(d);
-        ObjRef::from_owned(r)
+    let (i, d) = (Nat::cast_ref(idx), Nat::from_u64(u64::from(d)));
+    if add {
+        Nat::add(i, &d)
+    } else {
+        Nat::sub(i, &d)
     }
+    .into_obj()
 }
 
 /// C++ `has_loose_bvar(e, i)`.
@@ -47,7 +43,7 @@ pub fn has_loose_bvar(e: &Expr, i: u32) -> bool {
         }
         if e.kind() == ExprKind::BVar {
             let vidx = e.bvar_idx();
-            if vidx.is_scalar() && lean_unbox(vidx.raw()) == n_i as usize {
+            if vidx.unbox() == Some(n_i as usize) {
                 found = true;
             }
         }

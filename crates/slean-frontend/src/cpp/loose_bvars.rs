@@ -1,82 +1,49 @@
-//! C exports of the functions of Lean v4.36.0's `src/kernel/expr.cpp` ported in [`slean_leanobj::loose_bvars`],
-//! cross-checked against the C++ originals under `SLEAN_CROSSCHECK`.
+//! C exports of the loose bound variable functions of Lean v4.36.0's `src/kernel/expr.cpp`
+//! ported in [`slean_leanobj::loose_bvars`] (arguments borrowed), cross-checked against the C++
+//! originals under `SLEAN_CROSSCHECK`.
 
-use slean_leanobj::crosscheck;
-use slean_leanobj::loose_bvars::*;
-use slean_leanobj::obj::*;
-use slean_rt::lean::*;
+use lean_obj::{Nat, Value};
+use slean_leanobj::crosscheck::{self, ExportShape};
+use slean_leanobj::loose_bvars::{has_loose_bvar, lift_loose_bvars, lower_loose_bvars};
+use slean_leanobj::obj::Expr;
 
-type F3 =
-    unsafe extern "C" fn(*mut lean_object, *mut lean_object, *mut lean_object) -> *mut lean_object;
-
-/// `Expr.hasLooseBVar` (`lean_expr_has_loose_bvar`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_has_loose_bvar(e: *mut lean_object, i: *mut lean_object) -> u8 {
-    let r = if !lean_is_scalar(i) {
-        0
-    } else {
-        // SAFETY: a borrowed `Expr`. C++ passes the index as `unsigned`.
-        has_loose_bvar(unsafe { Expr::borrow(&e) }, lean_unbox(i) as u32) as u8
-    };
-    if crosscheck::enabled() {
-        type F = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> u8;
-        if let Some(f) = unsafe { crosscheck::original::<F>("lean_expr_has_loose_bvar") } {
-            let c = unsafe { f(e, i) };
-            crosscheck::check(
-                "lean_expr_has_loose_bvar",
-                format_args!("{e:p}, {i:p}"),
-                r,
-                c,
-            );
-        }
-    }
-    r
+lean_obj::export! {
+    native fn lean_expr_has_loose_bvar(e: &Expr, i: &Nat) -> bool = crate::cpp::loose_bvars::has_loose_bvar_at;
+    native fn lean_expr_lower_loose_bvars(e: &Expr, s: &Nat, d: &Nat) -> Expr = crate::cpp::loose_bvars::lower;
+    native fn lean_expr_lift_loose_bvars(e: &Expr, s: &Nat, d: &Nat) -> Expr = crate::cpp::loose_bvars::lift;
 }
 
-/// `Expr.lowerLooseBVars` (`lean_expr_lower_loose_bvars`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_lower_loose_bvars(
-    e: *mut lean_object,
-    s: *mut lean_object,
-    d: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.hasLooseBVar e i` (false for a big `i`).
+pub fn has_loose_bvar_at(e: &Expr, i: &Nat) -> bool {
+    crosscheck::borrowed_bool_call("lean_expr_has_loose_bvar", e.obj(), i.as_obj(), || {
+        i.as_obj()
+            .unbox()
+            .is_some_and(|i| has_loose_bvar(e, i as u32))
+    })
+}
+
+/// `Expr.lowerLooseBVars e s d` (`e` itself for big arguments or `s < d`).
+pub fn lower(e: &Expr, s: &Nat, d: &Nat) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_lower_loose_bvars",
-        crosscheck::Shape::DiffFrom(e),
-        || {
-            // SAFETY: a borrowed `Expr`.
-            let e_ref = unsafe { Expr::borrow(&e) };
-            if !lean_is_scalar(s) || !lean_is_scalar(d) || lean_unbox(s) < lean_unbox(d) {
-                e_ref.clone().into_raw()
-            } else {
-                lower_loose_bvars(e_ref, lean_unbox(s) as u32, lean_unbox(d) as u32).into_raw()
-            }
+        ExportShape::DiffFrom(e.obj()),
+        &[e.obj(), s.as_obj(), d.as_obj()],
+        || match (s.as_obj().unbox(), d.as_obj().unbox()) {
+            (Some(s), Some(d)) if s >= d => lower_loose_bvars(e, s as u32, d as u32),
+            _ => e.clone(),
         },
-        // SAFETY: `F3` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F3>("lean_expr_lower_loose_bvars").map(|f| f(e, s, d)) },
     )
 }
 
-/// `Expr.liftLooseBVars` (`lean_expr_lift_loose_bvars`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_lift_loose_bvars(
-    e: *mut lean_object,
-    s: *mut lean_object,
-    d: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.liftLooseBVars e s d` (`e` itself for big arguments).
+pub fn lift(e: &Expr, s: &Nat, d: &Nat) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_lift_loose_bvars",
-        crosscheck::Shape::DiffFrom(e),
-        || {
-            // SAFETY: a borrowed `Expr`.
-            let e_ref = unsafe { Expr::borrow(&e) };
-            if !lean_is_scalar(s) || !lean_is_scalar(d) {
-                e_ref.clone().into_raw()
-            } else {
-                lift_loose_bvars(e_ref, lean_unbox(s) as u32, lean_unbox(d) as u32).into_raw()
-            }
+        ExportShape::DiffFrom(e.obj()),
+        &[e.obj(), s.as_obj(), d.as_obj()],
+        || match (s.as_obj().unbox(), d.as_obj().unbox()) {
+            (Some(s), Some(d)) => lift_loose_bvars(e, s as u32, d as u32),
+            _ => e.clone(),
         },
-        // SAFETY: `F3` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F3>("lean_expr_lift_loose_bvars").map(|f| f(e, s, d)) },
     )
 }

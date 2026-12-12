@@ -1,139 +1,90 @@
-//! C exports of the functions of Lean v4.36.0's `src/kernel/instantiate.cpp` ported in [`slean_leanobj::instantiate`],
-//! cross-checked against the C++ originals under `SLEAN_CROSSCHECK`.
+//! C exports of the functions of Lean v4.36.0's `src/kernel/instantiate.cpp` ported in
+//! [`slean_leanobj::instantiate`] (arguments borrowed), cross-checked against the C++ originals
+//! under `SLEAN_CROSSCHECK`.
 
-use slean_leanobj::crosscheck;
-use slean_leanobj::instantiate::*;
-use slean_leanobj::obj::*;
-use slean_rt::lean::*;
+use lean_obj::{LArray, Nat, Value};
+use slean_leanobj::crosscheck::{self, ExportShape};
+use slean_leanobj::instantiate::{check_range, instantiate, instantiate_core};
+use slean_leanobj::obj::{Expr, ExprExt};
 
-type F2 = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> *mut lean_object;
+lean_obj::export! {
+    native fn lean_expr_instantiate1(a: &Expr, e: &Expr) -> Expr = crate::cpp::instantiate::instantiate1;
+    native fn lean_expr_instantiate(a: &Expr, subst: &LArray<Expr>) -> Expr = crate::cpp::instantiate::instantiate_all;
+    native fn lean_expr_instantiate_range(a: &Expr, begin: &Nat, end: &Nat, subst: &LArray<Expr>) -> Expr = crate::cpp::instantiate::instantiate_range;
+    native fn lean_expr_instantiate_rev(a: &Expr, subst: &LArray<Expr>) -> Expr = crate::cpp::instantiate::instantiate_rev;
+    native fn lean_expr_instantiate_rev_range(a: &Expr, begin: &Nat, end: &Nat, subst: &LArray<Expr>) -> Expr = crate::cpp::instantiate::instantiate_rev_range;
+}
 
-type F4 = unsafe extern "C" fn(
-    *mut lean_object,
-    *mut lean_object,
-    *mut lean_object,
-    *mut lean_object,
-) -> *mut lean_object;
-
-/// `Expr.instantiate1` (`lean_expr_instantiate1`): `a` and `e` borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_instantiate1(
-    a0: *mut lean_object,
-    e0: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.instantiate1 a e`.
+pub fn instantiate1(a: &Expr, e: &Expr) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_instantiate1",
-        crosscheck::Shape::DiffFrom(a0),
+        ExportShape::DiffFrom(a.obj()),
+        &[a.obj(), e.obj()],
         || {
-            // SAFETY: borrowed `Expr`s.
-            let a = unsafe { Expr::borrow(&a0) };
             if !a.has_loose_bvars() {
-                a.clone().into_raw()
+                a.clone()
             } else {
-                let e = unsafe { Expr::borrow(&e0) };
-                instantiate(a, 0, &[e]).into_raw()
+                instantiate(a, 0, &[e])
             }
         },
-        // SAFETY: `F2` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F2>("lean_expr_instantiate1").map(|f| f(a0, e0)) },
     )
 }
 
-/// `Expr.instantiate` (`lean_expr_instantiate`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_instantiate(
-    a: *mut lean_object,
-    subst: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.instantiate a subst`.
+pub fn instantiate_all(a: &Expr, subst: &LArray<Expr>) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_instantiate",
-        crosscheck::Shape::DiffFrom(a),
-        // SAFETY: `subst` is a borrowed `Array Expr`.
-        || {
-            instantiate_core(
-                a,
-                unsafe { array_slice(subst, 0, lean_array_size(subst)) },
-                false,
-            )
-        },
-        // SAFETY: `F2` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F2>("lean_expr_instantiate").map(|f| f(a, subst)) },
+        ExportShape::DiffFrom(a.obj()),
+        &[a.obj(), subst.as_obj()],
+        || instantiate_core(a, subst.as_slice(), false),
     )
 }
 
-/// `Expr.instantiateRange` (`lean_expr_instantiate_range`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_instantiate_range(
-    a: *mut lean_object,
-    begin: *mut lean_object,
-    end: *mut lean_object,
-    subst: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.instantiateRange a begin end subst`.
+pub fn instantiate_range(a: &Expr, begin: &Nat, end: &Nat, subst: &LArray<Expr>) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_instantiate_range",
-        crosscheck::Shape::DiffFrom(a),
+        ExportShape::DiffFrom(a.obj()),
+        &[a.obj(), begin.as_obj(), end.as_obj(), subst.as_obj()],
         || {
-            // SAFETY: `subst` is a borrowed `Array Expr`.
-            let size = unsafe { lean_array_size(subst) };
-            let (b, e) = check_range(begin, end, size, c"invalid range for Expr.instantiateRange");
-            instantiate_core(a, unsafe { array_slice(subst, b, e) }, false)
-        },
-        // SAFETY: `F4` is the C++ signature; arguments borrowed.
-        || unsafe {
-            crosscheck::original::<F4>("lean_expr_instantiate_range")
-                .map(|f| f(a, begin, end, subst))
-        },
-    )
-}
-
-/// `Expr.instantiateRev` (`lean_expr_instantiate_rev`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_instantiate_rev(
-    a: *mut lean_object,
-    subst: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
-        "lean_expr_instantiate_rev",
-        crosscheck::Shape::DiffFrom(a),
-        // SAFETY: `subst` is a borrowed `Array Expr`.
-        || {
-            instantiate_core(
-                a,
-                unsafe { array_slice(subst, 0, lean_array_size(subst)) },
-                true,
-            )
-        },
-        // SAFETY: `F2` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F2>("lean_expr_instantiate_rev").map(|f| f(a, subst)) },
-    )
-}
-
-/// `Expr.instantiateRevRange` (`lean_expr_instantiate_rev_range`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_instantiate_rev_range(
-    a: *mut lean_object,
-    begin: *mut lean_object,
-    end: *mut lean_object,
-    subst: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
-        "lean_expr_instantiate_rev_range",
-        crosscheck::Shape::DiffFrom(a),
-        || {
-            // SAFETY: `subst` is a borrowed `Array Expr`.
-            let size = unsafe { lean_array_size(subst) };
+            let s = subst.as_slice();
             let (b, e) = check_range(
                 begin,
                 end,
-                size,
+                s.len(),
+                c"invalid range for Expr.instantiateRange",
+            );
+            instantiate_core(a, &s[b..e], false)
+        },
+    )
+}
+
+/// `Expr.instantiateRev a subst`.
+pub fn instantiate_rev(a: &Expr, subst: &LArray<Expr>) -> Expr {
+    crosscheck::borrowed_object_call(
+        "lean_expr_instantiate_rev",
+        ExportShape::DiffFrom(a.obj()),
+        &[a.obj(), subst.as_obj()],
+        || instantiate_core(a, subst.as_slice(), true),
+    )
+}
+
+/// `Expr.instantiateRevRange a begin end subst`.
+pub fn instantiate_rev_range(a: &Expr, begin: &Nat, end: &Nat, subst: &LArray<Expr>) -> Expr {
+    crosscheck::borrowed_object_call(
+        "lean_expr_instantiate_rev_range",
+        ExportShape::DiffFrom(a.obj()),
+        &[a.obj(), begin.as_obj(), end.as_obj(), subst.as_obj()],
+        || {
+            let s = subst.as_slice();
+            let (b, e) = check_range(
+                begin,
+                end,
+                s.len(),
                 c"invalid range for Expr.instantiateRevRange",
             );
-            instantiate_core(a, unsafe { array_slice(subst, b, e) }, true)
-        },
-        // SAFETY: `F4` is the C++ signature; arguments borrowed.
-        || unsafe {
-            crosscheck::original::<F4>("lean_expr_instantiate_rev_range")
-                .map(|f| f(a, begin, end, subst))
+            instantiate_core(a, &s[b..e], true)
         },
     )
 }

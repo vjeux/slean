@@ -4,13 +4,11 @@
 
 use crate::obj::*;
 use crate::replace::replace;
-use slean_rt::lean::*;
+use lean_obj::{Nat, Value};
 
-/// C++ `lean_expr_abstract_core`: the first `n` entries of the array `subst` (fvars or mvars,
-/// outermost first) become loose bound variables. `e0` and `subst` borrowed.
-pub unsafe fn abstract_core(e0: *mut lean_object, n: usize, subst: *mut lean_object) -> Expr {
-    // SAFETY: a borrowed `Expr`.
-    let e = unsafe { Expr::borrow(&e0) };
+/// C++ `lean_expr_abstract_core`: the first `n` entries of `subst` (fvars or mvars, outermost
+/// first) become loose bound variables.
+pub fn abstract_core(e: &Expr, n: usize, subst: &[Expr]) -> Expr {
     if !e.has_fvar() && !e.has_mvar() {
         return e.clone();
     }
@@ -24,16 +22,12 @@ pub unsafe fn abstract_core(e0: *mut lean_object, n: usize, subst: *mut lean_obj
             let mut i = n;
             while i > 0 {
                 i -= 1;
-                // SAFETY: `i < n <= size(subst)`; entries are borrowed `Expr`s.
-                let v = unsafe { Expr::borrow(&*lean_array_cptr(subst).add(i)) };
-                let same = |a: &ObjRef, b: &ObjRef| unsafe { lean_name_eq(a.raw(), b.raw()) != 0 };
+                let v = &subst[i];
+                let same = name_eq;
                 if (fv && v.kind() == ExprKind::FVar && same(v.fvar_name(), m.fvar_name()))
                     || (mv && v.kind() == ExprKind::MVar && same(v.mvar_name(), m.mvar_name()))
                 {
-                    // SAFETY: a small natural number.
-                    let idx = unsafe {
-                        ObjRef::from_owned(lean_usize_to_nat(offset as usize + n - i - 1))
-                    };
+                    let idx = Nat::from_u64((offset as usize + n - i - 1) as u64).into_obj();
                     return Some(mk_bvar(&idx));
                 }
             }

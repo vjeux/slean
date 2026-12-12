@@ -1,54 +1,40 @@
-//! C exports of the functions of Lean v4.36.0's `src/kernel/abstract.cpp` ported in [`slean_leanobj::abstract_`],
-//! cross-checked against the C++ originals under `SLEAN_CROSSCHECK`.
+//! C exports of the functions of Lean v4.36.0's `src/kernel/abstract.cpp` ported in
+//! [`slean_leanobj::abstract_`] (arguments borrowed), cross-checked against the C++ originals
+//! under `SLEAN_CROSSCHECK`.
 
-use slean_leanobj::abstract_::*;
-use slean_leanobj::crosscheck;
-use slean_rt::lean::*;
+use lean_obj::{LArray, Nat, Value};
+use slean_leanobj::abstract_::abstract_core;
+use slean_leanobj::crosscheck::{self, ExportShape};
+use slean_leanobj::obj::Expr;
 
-type F2 = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> *mut lean_object;
+lean_obj::export! {
+    native fn lean_expr_abstract_range(e: &Expr, n: &Nat, subst: &LArray<Expr>) -> Expr = crate::cpp::abstract_::abstract_range;
+    native fn lean_expr_abstract(e: &Expr, subst: &LArray<Expr>) -> Expr = crate::cpp::abstract_::abstract_;
+}
 
-type F3 =
-    unsafe extern "C" fn(*mut lean_object, *mut lean_object, *mut lean_object) -> *mut lean_object;
-
-/// `Expr.abstractRange` (`lean_expr_abstract_range`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_abstract_range(
-    e: *mut lean_object,
-    n: *mut lean_object,
-    subst: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.abstractRange e n subst`: the first `n` entries of `subst` (all of them for a big `n`).
+pub fn abstract_range(e: &Expr, n: &Nat, subst: &LArray<Expr>) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_abstract_range",
-        crosscheck::Shape::DiffFrom(e),
+        ExportShape::DiffFrom(e.obj()),
+        &[e.obj(), n.as_obj(), subst.as_obj()],
         || {
-            // SAFETY: `subst` is a borrowed `Array Expr`.
-            let size = unsafe { lean_array_size(subst) };
-            let n_ = if !lean_is_scalar(n) {
-                size
-            } else {
-                lean_unbox(n).min(size)
-            };
-            unsafe { abstract_core(e, n_, subst) }.into_raw()
-        },
-        // SAFETY: `F3` is the C++ signature; arguments borrowed.
-        || unsafe {
-            crosscheck::original::<F3>("lean_expr_abstract_range").map(|f| f(e, n, subst))
+            let s = subst.as_slice();
+            let n = n.as_obj().unbox().map_or(s.len(), |n| n.min(s.len()));
+            abstract_core(e, n, s)
         },
     )
 }
 
-/// `Expr.abstract` (`lean_expr_abstract`): arguments borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_abstract(
-    e: *mut lean_object,
-    subst: *mut lean_object,
-) -> *mut lean_object {
-    crosscheck::object_call_with(
+/// `Expr.abstract e subst`.
+pub fn abstract_(e: &Expr, subst: &LArray<Expr>) -> Expr {
+    crosscheck::borrowed_object_call(
         "lean_expr_abstract",
-        crosscheck::Shape::DiffFrom(e),
-        // SAFETY: `subst` is a borrowed `Array Expr`.
-        || unsafe { abstract_core(e, lean_array_size(subst), subst) }.into_raw(),
-        // SAFETY: `F2` is the C++ signature; arguments borrowed.
-        || unsafe { crosscheck::original::<F2>("lean_expr_abstract").map(|f| f(e, subst)) },
+        ExportShape::DiffFrom(e.obj()),
+        &[e.obj(), subst.as_obj()],
+        || {
+            let s = subst.as_slice();
+            abstract_core(e, s.len(), s)
+        },
     )
 }

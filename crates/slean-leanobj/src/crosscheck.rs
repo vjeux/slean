@@ -263,6 +263,208 @@ pub fn object_call_diff(
     object_call_with(symbol, Shape::FieldsDiffFrom(olds), rust, cpp)
 }
 
+// Typed doors for the C exports of the expression utilities (slean-frontend's `cpp`, on
+// export!'s native form), which hold no raw pointer: the arguments are borrowed or owned
+// values, and these run the C++ original of the same signature when cross-checking.
+
+/// The shapes of [`object_call_with`] the C exports compare their results by.
+pub enum ExportShape<'a> {
+    /// The whole result ([`Shape::Full`]).
+    Full,
+    /// The differences from a borrowed argument the result mostly shares ([`Shape::DiffFrom`]).
+    DiffFrom(&'a lean_obj::Obj),
+    /// An `Option` of an existing object, by address ([`Shape::OptionByAddress`]).
+    OptionByAddress,
+}
+
+fn raw_args(args: &[&lean_obj::Obj]) -> Vec<*mut lean_object> {
+    args.iter().map(|a| lean_obj::ffi::as_raw(*a)).collect()
+}
+
+/// Calls the C++ original of `symbol` on borrowed object arguments, for an object result.
+///
+/// # Safety
+/// The original takes exactly `args.len()` borrowed objects and returns an owned object; the
+/// arguments stay alive for the call.
+unsafe fn call_borrowed(symbol: &str, args: &[*mut lean_object]) -> Option<*mut lean_object> {
+    type O = *mut lean_object;
+    // SAFETY: the caller's contract gives each function pointer type.
+    unsafe {
+        match *args {
+            [a] => original::<unsafe extern "C" fn(O) -> O>(symbol).map(|f| f(a)),
+            [a, b] => original::<unsafe extern "C" fn(O, O) -> O>(symbol).map(|f| f(a, b)),
+            [a, b, c] => original::<unsafe extern "C" fn(O, O, O) -> O>(symbol).map(|f| f(a, b, c)),
+            [a, b, c, d] => {
+                original::<unsafe extern "C" fn(O, O, O, O) -> O>(symbol).map(|f| f(a, b, c, d))
+            }
+            _ => unreachable!("the C exports take one to four objects"),
+        }
+    }
+}
+
+/// [`object_call_with`] for a C export whose arguments `args` are all borrowed objects, like its
+/// C++ original's, and whose result is an owned object: `rust` alone unless cross-checking.
+pub fn borrowed_object_call<R: lean_obj::Value>(
+    symbol: &str,
+    shape: ExportShape,
+    args: &[&lean_obj::Obj],
+    rust: impl FnOnce() -> R,
+) -> R {
+    if !enabled() {
+        return rust();
+    }
+    let raw = raw_args(args);
+    let shape = match shape {
+        ExportShape::Full => Shape::Full,
+        ExportShape::DiffFrom(o) => Shape::DiffFrom(lean_obj::ffi::as_raw(o)),
+        ExportShape::OptionByAddress => Shape::OptionByAddress,
+    };
+    let r = object_call_with(
+        symbol,
+        shape,
+        || lean_obj::ffi::into_raw(rust()),
+        // SAFETY: the export's original has its signature; `args` outlive the call.
+        || unsafe { call_borrowed(symbol, &raw) },
+    );
+    // SAFETY: `object_call_with` returns the owned result of `rust`.
+    unsafe { lean_obj::ffi::from_raw(r) }
+}
+
+/// [`scalar_call`] for a C export of two borrowed objects returning a `Bool`, like its C++
+/// original: `rust` alone unless cross-checking.
+pub fn borrowed_bool_call(
+    symbol: &str,
+    a: &lean_obj::Obj,
+    b: &lean_obj::Obj,
+    rust: impl FnOnce() -> bool,
+) -> bool {
+    if !enabled() {
+        return rust();
+    }
+    let (a, b) = (lean_obj::ffi::as_raw(a), lean_obj::ffi::as_raw(b));
+    type F = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> u8;
+    scalar_call(
+        symbol,
+        || rust() as u8,
+        // SAFETY: the original takes two borrowed objects and returns a `Bool`.
+        || unsafe { original::<F>(symbol).map(|f| f(a, b)) },
+    ) != 0
+}
+
+/// [`object_call_diff`] for a C export of two owned arguments returning a pair `(a', b')` that
+/// mostly shares them (`instantiateMVars`): every run gets its own references, so none of them
+/// may update an argument in place; `rust` alone, consuming them, unless cross-checking.
+pub fn owned_pair_call<A: lean_obj::Value, B: lean_obj::Value>(
+    symbol: &str,
+    a: A,
+    b: B,
+    rust: impl Fn(A, B) -> lean_obj::Obj,
+) -> lean_obj::Obj {
+    if !enabled() {
+        return rust(a, b);
+    }
+    let olds = [lean_obj::ffi::as_raw(&a), lean_obj::ffi::as_raw(&b)];
+    type F = unsafe extern "C" fn(*mut lean_object, *mut lean_object) -> *mut lean_object;
+    let r = object_call_diff(
+        symbol,
+        &olds,
+        || lean_obj::ffi::into_raw(rust(a.clone(), b.clone())),
+        // SAFETY: the original consumes two objects and returns an owned pair.
+        || unsafe {
+            original::<F>(symbol).map(|f| {
+                f(
+                    lean_obj::ffi::into_raw(a.clone()),
+                    lean_obj::ffi::into_raw(b.clone()),
+                )
+            })
+        },
+    );
+    drop((a, b));
+    // SAFETY: `object_call_diff` returns the owned result of `rust`.
+    unsafe { lean_obj::ffi::from_raw(r) }
+}
+
+/// Checks `Level.mkData`'s export (`lean_level_mk_data`, `depth` borrowed) against its original.
+pub fn check_level_mk_data(h: u64, depth: &lean_obj::Obj, has_mvar: u8, has_param: u8, r: u64) {
+    if !enabled() {
+        return;
+    }
+    type F = unsafe extern "C" fn(u64, *mut lean_object, u8, u8) -> u64;
+    let d = lean_obj::ffi::as_raw(depth);
+    // SAFETY: the original's signature; `depth` borrowed.
+    if let Some(c) =
+        unsafe { original::<F>("lean_level_mk_data").map(|f| f(h, d, has_mvar, has_param)) }
+    {
+        check(
+            "lean_level_mk_data",
+            format_args!("{h:#x}, {d:p}, {has_mvar}, {has_param}"),
+            r,
+            c,
+        );
+    }
+}
+
+/// Checks `Expr.mkData`'s export (`lean_expr_mk_data`, `bvar_range` borrowed) against its
+/// original.
+#[allow(clippy::too_many_arguments)]
+pub fn check_expr_mk_data(
+    hash: u64,
+    bvar_range: &lean_obj::Obj,
+    approx_depth: u32,
+    has_fvar: u8,
+    has_expr_mvar: u8,
+    has_level_mvar: u8,
+    has_level_param: u8,
+    r: u64,
+) {
+    if !enabled() {
+        return;
+    }
+    type F = unsafe extern "C" fn(u64, *mut lean_object, u32, u8, u8, u8, u8) -> u64;
+    let b = lean_obj::ffi::as_raw(bvar_range);
+    // SAFETY: the original's signature; `bvar_range` borrowed.
+    let c = unsafe {
+        original::<F>("lean_expr_mk_data").map(|f| {
+            f(
+                hash,
+                b,
+                approx_depth,
+                has_fvar,
+                has_expr_mvar,
+                has_level_mvar,
+                has_level_param,
+            )
+        })
+    };
+    if let Some(c) = c {
+        check(
+            "lean_expr_mk_data",
+            format_args!(
+                "{hash:#x}, {b:p}, {approx_depth}, {has_fvar}, {has_expr_mvar}, {has_level_mvar}, {has_level_param}"
+            ),
+            r,
+            c,
+        );
+    }
+}
+
+/// Checks `Expr.mkAppData`'s export (`lean_expr_mk_app_data`) against its original.
+pub fn check_expr_mk_app_data(f_data: u64, a_data: u64, r: u64) {
+    if !enabled() {
+        return;
+    }
+    type F = unsafe extern "C" fn(u64, u64) -> u64;
+    // SAFETY: the original's signature (two scalars).
+    if let Some(c) = unsafe { original::<F>("lean_expr_mk_app_data").map(|f| f(f_data, a_data)) } {
+        check(
+            "lean_expr_mk_app_data",
+            format_args!("{f_data:#x}, {a_data:#x}"),
+            r,
+            c,
+        );
+    }
+}
+
 /// [`serialize`] of `new` relative to `old`, walking both in parallel: a node that is `old`'s
 /// node at the same position is written as a marker without descending, so only the parts of
 /// `new` that differ from `old` are written. Equal results mean equal objects, given the same

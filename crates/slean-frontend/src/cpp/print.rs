@@ -4,56 +4,37 @@
 //! printer behind `ToString Expr`. Like the C++, it allocates fresh free variables (and
 //! renamed metavariable names) while printing binders, which Lean counts as heartbeats.
 
-use slean_leanobj::crosscheck;
+use lean_obj::{LString, LeanLazy, Nat, Value};
+use slean_leanobj::crosscheck::{self, ExportShape};
 use slean_leanobj::for_each::for_each_offset;
 use slean_leanobj::instantiate::instantiate;
 use slean_leanobj::level::is_explicit;
 use slean_leanobj::loose_bvars::{has_loose_bvar, lower_loose_bvars};
 use slean_leanobj::obj::*;
-use slean_rt::lean::*;
-use std::sync::OnceLock;
 
-unsafe extern "C-unwind" {
+lean_obj::import! {
     // `src/Lean/Expr.lean`, `src/Init/Meta.lean` and `src/Lean/Data/KVMap.lean` exports;
     // arguments owned.
-    fn lean_expr_mk_fvar(n: *mut lean_object) -> *mut lean_object;
-    fn lean_name_append_index_after(n: *mut lean_object, i: *mut lean_object) -> *mut lean_object;
-    fn lean_data_value_bool(d: *mut lean_object) -> u8;
-    fn lean_name_mk_string(p: *mut lean_object, s: *mut lean_object) -> *mut lean_object;
-    fn lean_name_mk_numeral(p: *mut lean_object, n: *mut lean_object) -> *mut lean_object;
+    fn lean_expr_mk_fvar(n: ObjRef) -> Expr = "lean_expr_mk_fvar";
+    fn lean_name_append_index_after(n: ObjRef, i: Nat) -> ObjRef = "lean_name_append_index_after";
+    fn lean_data_value_bool(d: ObjRef) -> bool = "lean_data_value_bool";
+    fn lean_name_mk_string(p: ObjRef, s: ObjRef) -> ObjRef = "lean_name_mk_string";
+    fn lean_name_mk_numeral(p: ObjRef, n: ObjRef) -> ObjRef = "lean_name_mk_numeral";
 }
 
-fn owned(o: *mut lean_object) -> ObjRef {
-    // SAFETY: an owned object returned by Lean.
-    unsafe { ObjRef::from_owned(o) }
-}
-
-/// A persistent atomic name, created on first use like the C++ creates it at initialization:
-/// the heartbeats of its allocation are not charged to the caller.
-fn persistent_name(cell: &OnceLock<usize>, s: &str) -> ObjRef {
-    let p = *cell.get_or_init(|| {
-        let h = slean_leanobj::abi::heartbeats();
-        let n = unsafe {
-            let str = lean_mk_string_from_bytes(s.as_ptr() as *const std::ffi::c_char, s.len());
-            let n = lean_name_mk_string(lean_box(0), str);
-            lean_mark_persistent(n);
-            n
-        };
-        slean_leanobj::abi::set_heartbeats(h);
-        n as usize
-    });
-    // SAFETY: a persistent object, never freed.
-    unsafe { ObjRef::from_borrowed(p as *mut lean_object) }
-}
+/// Persistent atomic names, created on first use like the C++ creates them at initialization:
+/// the heartbeats of their allocation are not charged to the caller.
+static NAME_M: LeanLazy<ObjRef> =
+    LeanLazy::new(|| lean_name_mk_string(ObjRef::boxed(0), LString::new("M").into_obj()));
+static NAME_X: LeanLazy<ObjRef> =
+    LeanLazy::new(|| lean_name_mk_string(ObjRef::boxed(0), LString::new("x").into_obj()));
 
 fn name_m() -> ObjRef {
-    static M: OnceLock<usize> = OnceLock::new();
-    persistent_name(&M, "M")
+    NAME_M.get().clone()
 }
 
 fn name_x() -> ObjRef {
-    static X: OnceLock<usize> = OnceLock::new();
-    persistent_name(&X, "x")
+    NAME_X.get().clone()
 }
 
 // Names: `anonymous` is a scalar; `str p s` has tag 1 and `num p n` tag 2.
@@ -63,7 +44,7 @@ fn is_anonymous(n: &ObjRef) -> bool {
 }
 
 fn is_numeral(n: &ObjRef) -> bool {
-    !n.is_scalar() && n.tag() == 2
+    !n.is_scalar() && n.ctor_tag() == 2
 }
 
 fn name_prefix(n: &ObjRef) -> &ObjRef {
@@ -85,43 +66,33 @@ fn get_root(n: &ObjRef) -> ObjRef {
 }
 
 fn string_bytes(s: &ObjRef) -> &[u8] {
-    // SAFETY: a Lean string.
-    // `lean_string_size` counts the terminating NUL.
-    unsafe { std::slice::from_raw_parts(lean_string_cstr(s.raw()), lean_string_size(s.raw()) - 1) }
+    LString::cast_ref(s).as_bytes()
 }
 
 /// The decimal digits of a `Nat` (C++ `nat::to_std_string`, `mpz` output).
 fn write_nat(out: &mut Vec<u8>, n: &ObjRef) {
-    if n.is_scalar() {
-        out.extend(lean_unbox(n.raw()).to_string().bytes());
-    } else {
-        // SAFETY: a big `Nat` (an `mpz` object, GMP's layout in both runtimes).
-        let limbs = unsafe { slean_rt::nat::mpz_limbs(n.raw()) };
-        out.extend(slean_rt::nat::mag_to_decimal(limbs).bytes());
-    }
+    out.extend(Nat::cast_ref(n).to_string().bytes());
 }
 
 /// `Nat` + 1, in decimal (C++ `proj_idx(a).to_mpz() + 1`).
 fn write_nat_succ(out: &mut Vec<u8>, n: &ObjRef) {
-    if n.is_scalar() {
-        out.extend((lean_unbox(n.raw()) as u128 + 1).to_string().bytes());
-    } else {
-        let limbs = unsafe { slean_rt::nat::mpz_limbs(n.raw()) };
-        let mut v = limbs.to_vec();
-        let mut carry = true;
-        for l in v.iter_mut() {
-            if !carry {
-                break;
-            }
-            let (r, c) = l.overflowing_add(1);
-            *l = r;
-            carry = c;
+    // In decimal, so that no Lean number is allocated (the C++ adds on an `mpz` temporary).
+    let mut digits = Nat::cast_ref(n).to_string().into_bytes();
+    let mut i = digits.len();
+    loop {
+        if i == 0 {
+            digits.insert(0, b'1');
+            break;
         }
-        if carry {
-            v.push(1);
+        i -= 1;
+        if digits[i] == b'9' {
+            digits[i] = b'0';
+        } else {
+            digits[i] += 1;
+            break;
         }
-        out.extend(slean_rt::nat::mag_to_decimal(&v).bytes());
     }
+    out.extend(digits);
 }
 
 /// C++ `display_name` (`operator<<(ostream, name)`).
@@ -233,7 +204,7 @@ fn pick_unused_name(t: &Expr, s: &ObjRef) -> ObjRef {
     let mut r = s.clone();
     let mut i: u32 = 1;
     while is_used_name(t, &r) {
-        r = owned(unsafe { lean_name_append_index_after(s.to_obj_arg(), lean_unsigned_to_nat(i)) });
+        r = lean_name_append_index_after(s.clone(), Nat::from_u64(u64::from(i)));
         i += 1;
     }
     r
@@ -257,7 +228,7 @@ fn cleanup_name(n: &ObjRef) -> ObjRef {
 }
 
 fn mk_fvar(n: &ObjRef) -> Expr {
-    Expr(owned(unsafe { lean_expr_mk_fvar(n.to_obj_arg()) }))
+    lean_expr_mk_fvar(n.clone())
 }
 
 /// C++ `binding_body_fresh`: the body instantiated with a fresh free variable, and the variable.
@@ -285,9 +256,9 @@ fn fix_name(a: &ObjRef) -> ObjRef {
         if name_eq(&p, name_prefix(a)) {
             a.clone()
         } else if is_numeral(a) {
-            owned(unsafe { lean_name_mk_numeral(p.to_obj_arg(), a.field(1).to_obj_arg()) })
+            lean_name_mk_numeral(p, a.field(1).clone())
         } else {
-            owned(unsafe { lean_name_mk_string(p.to_obj_arg(), a.field(1).to_obj_arg()) })
+            lean_name_mk_string(p, a.field(1).clone())
         }
     }
 }
@@ -440,15 +411,13 @@ impl Printer<'_> {
             write_name(self.out, kv.field(0));
             self.out.push(b':');
             let v = kv.field(1);
-            match v.tag() {
+            match v.ctor_tag() {
                 // `ostream << bool` without `boolalpha`.
-                1 => self
-                    .out
-                    .push(if unsafe { lean_data_value_bool(v.to_obj_arg()) } != 0 {
-                        b'1'
-                    } else {
-                        b'0'
-                    }),
+                1 => self.out.push(if lean_data_value_bool(v.clone()) {
+                    b'1'
+                } else {
+                    b'0'
+                }),
                 2 => write_name(self.out, v.field(0)),
                 3 => write_nat(self.out, v.field(0)),
                 0 => write_escaped(self.out, string_bytes(v.field(0))),
@@ -493,7 +462,7 @@ impl Printer<'_> {
             ExprKind::Sort => self.print_sort(a),
             ExprKind::Lit => {
                 let v = a.lit_value();
-                if v.tag() == 0 {
+                if v.ctor_tag() == 0 {
                     write_nat(self.out, v.field(0));
                 } else {
                     self.out.push(b'"');
@@ -505,22 +474,24 @@ impl Printer<'_> {
     }
 }
 
-/// `Expr.dbgToString` (`lean_expr_dbg_to_string`): `e` borrowed.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn lean_expr_dbg_to_string(e: *mut lean_object) -> *mut lean_object {
-    type F = unsafe extern "C" fn(*mut lean_object) -> *mut lean_object;
-    crosscheck::object_call(
+lean_obj::export! {
+    native fn lean_expr_dbg_to_string(e: &Expr) -> LString = crate::cpp::print::dbg_to_string;
+}
+
+/// `Expr.dbgToString` (`lean_expr_dbg_to_string`).
+pub fn dbg_to_string(e: &Expr) -> LString {
+    crosscheck::borrowed_object_call(
         "lean_expr_dbg_to_string",
+        ExportShape::Full,
+        &[e.obj()],
         || {
             let mut out = Vec::new();
             {
                 // The C++ prints `expr(e, true)`: a new reference for the duration.
-                let e = Expr(unsafe { ObjRef::from_borrowed(e) });
+                let e = e.clone();
                 Printer { out: &mut out }.print(&e);
             }
-            unsafe { lean_mk_string_from_bytes(out.as_ptr() as *const std::ffi::c_char, out.len()) }
+            LString::new(&String::from_utf8_lossy(&out))
         },
-        // SAFETY: `F` is the C++ signature; `e` borrowed.
-        || unsafe { crosscheck::original::<F>("lean_expr_dbg_to_string").map(|f| f(e)) },
     )
 }

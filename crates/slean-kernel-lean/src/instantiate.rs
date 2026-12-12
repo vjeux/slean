@@ -14,7 +14,6 @@ use crate::name::name_eq;
 use crate::nat::Nat;
 use crate::obj::{Obj, list_head, list_is_nil, list_tail};
 use slean_leanobj::obj::Expr;
-use slean_rt::lean::*;
 
 /// `o` viewed as slean-leanobj's [`Expr`]: both are a single `lean_object` pointer.
 #[inline]
@@ -33,20 +32,22 @@ fn as_obj(e: &Expr) -> &Obj {
 /// An owned [`Expr`] as an owned [`Obj`].
 #[inline]
 fn into_obj(e: Expr) -> Obj {
-    unsafe { Obj::from_owned(e.into_raw()) }
+    // SAFETY: the reference `e` owned moves to the new handle.
+    unsafe { Obj::from_owned(lean_obj::ffi::into_raw(e)) }
 }
 
 /// An owned [`Obj`] as an owned [`Expr`].
 #[inline]
 fn into_expr(o: Obj) -> Expr {
-    unsafe { Expr::from_owned(o.into_raw()) }
+    // SAFETY: the reference `o` owned moves to the new handle, an expression.
+    unsafe { lean_obj::ffi::from_raw::<Expr>(o.into_raw()) }
 }
 
-/// The objects of `s` as the borrowed pointers slean-leanobj's array functions take.
+/// The objects of `s` as slean-leanobj's [`Expr`]s.
 #[inline]
-fn raw_slice(s: &[Obj]) -> &[*mut lean_object] {
-    // SAFETY: `Obj` is `#[repr(transparent)]` over a `lean_object` pointer.
-    unsafe { std::slice::from_raw_parts(s.as_ptr().cast::<*mut lean_object>(), s.len()) }
+fn as_exprs(s: &[Obj]) -> &[Expr] {
+    // SAFETY: `Obj` and `Expr` are `#[repr(transparent)]` over a `lean_object` pointer.
+    unsafe { std::slice::from_raw_parts(s.as_ptr().cast::<Expr>(), s.len()) }
 }
 
 /// `replace(e, f)` with an offset-aware `f` (`replace_rec_fn`, cache on).
@@ -60,13 +61,11 @@ pub fn replace_offset(e: &Obj, f: &mut impl FnMut(&Obj, u32) -> Option<Obj>) -> 
 pub fn instantiate(e: &Obj, subst: &[Obj]) -> Obj {
     // `instantiate(e, 0, n, s)` returns early on `0 >= get_loose_bvar_range(e) || n == 0`, as
     // `lean_expr_instantiate_core` does.
-    unsafe {
-        Obj::from_owned(slean_leanobj::instantiate::instantiate_core(
-            e.raw(),
-            raw_slice(subst),
-            false,
-        ))
-    }
+    into_obj(slean_leanobj::instantiate::instantiate_core(
+        as_expr(e),
+        as_exprs(subst),
+        false,
+    ))
 }
 
 /// `instantiate(e, s)`.
@@ -76,13 +75,11 @@ pub fn instantiate1(e: &Obj, s: &Obj) -> Obj {
 
 /// `instantiate_rev(a, n, subst)`.
 pub fn instantiate_rev(a: &Obj, subst: &[Obj]) -> Obj {
-    unsafe {
-        Obj::from_owned(slean_leanobj::instantiate::instantiate_core(
-            a.raw(),
-            raw_slice(subst),
-            true,
-        ))
-    }
+    into_obj(slean_leanobj::instantiate::instantiate_core(
+        as_expr(a),
+        as_exprs(subst),
+        true,
+    ))
 }
 
 /// `abstract(e, n, subst)`: replaces the free variables `subst[..n]` by bound variables.

@@ -2,24 +2,15 @@
 //! Apache 2.0): `Level.mkData` (the hash, depth and has-mvar/param flags stored in every
 //! `Level` object), level equality, and the simplifying constructors `mk_max`/`mk_imax`.
 
-use crate::abi::{lean_is_scalar, lean_object, lean_unbox};
-use crate::obj::{Level, LevelKind, ObjRef};
+use crate::obj::{Level, LevelExt, LevelKind, ObjRef};
 use std::ffi::CStr;
 
 /// `lean_level_mk_data` without its panics: `Err` carries the panic message.
-pub fn mk_data(
-    h: u64,
-    depth: *mut lean_object,
-    has_mvar: u8,
-    has_param: u8,
-) -> Result<u64, &'static CStr> {
-    if !lean_is_scalar(depth) {
-        return Err(c"universe level depth is too big");
-    }
-    let d = lean_unbox(depth);
-    if d > 16777215 {
-        return Err(c"universe level depth is too big");
-    }
+pub fn mk_data(h: u64, depth: &ObjRef, has_mvar: u8, has_param: u8) -> Result<u64, &'static CStr> {
+    let d = match depth.unbox() {
+        Some(d) if d <= 16777215 => d,
+        _ => return Err(c"universe level depth is too big"),
+    };
     let h1 = h as u32;
     Ok((h1 as u64)
         .wrapping_add((has_mvar as u64) << 32)
@@ -27,31 +18,26 @@ pub fn mk_data(
         .wrapping_add((d as u64) << 40))
 }
 
-unsafe extern "C-unwind" {
+lean_obj::import! {
     // `src/Lean/Level.lean` exports; arguments owned.
-    fn lean_level_mk_succ(l: *mut lean_object) -> *mut lean_object;
-    fn lean_level_mk_max(l1: *mut lean_object, l2: *mut lean_object) -> *mut lean_object;
-    fn lean_level_mk_imax(l1: *mut lean_object, l2: *mut lean_object) -> *mut lean_object;
-}
-
-fn level_of(o: *mut lean_object) -> Level {
-    // SAFETY: an owned `Level` returned by Lean.
-    Level(unsafe { ObjRef::from_owned(o) })
+    fn lean_level_mk_succ(l: Level) -> Level = "lean_level_mk_succ";
+    fn lean_level_mk_max(l1: Level, l2: Level) -> Level = "lean_level_mk_max";
+    fn lean_level_mk_imax(l1: Level, l2: Level) -> Level = "lean_level_mk_imax";
 }
 
 /// C++ `mk_succ`.
 pub fn mk_succ(l: &Level) -> Level {
-    level_of(unsafe { lean_level_mk_succ(l.0.to_obj_arg()) })
+    lean_level_mk_succ(l.clone())
 }
 
 /// C++ `mk_max_core`: `Level.max` without simplification.
 pub fn mk_max_core(l1: &Level, l2: &Level) -> Level {
-    level_of(unsafe { lean_level_mk_max(l1.0.to_obj_arg(), l2.0.to_obj_arg()) })
+    lean_level_mk_max(l1.clone(), l2.clone())
 }
 
 /// C++ `mk_imax_core`: `Level.imax` without simplification.
 pub fn mk_imax_core(l1: &Level, l2: &Level) -> Level {
-    level_of(unsafe { lean_level_mk_imax(l1.0.to_obj_arg(), l2.0.to_obj_arg()) })
+    lean_level_mk_imax(l1.clone(), l2.clone())
 }
 
 /// C++ `is_explicit`: `succ^k zero`.
@@ -158,17 +144,11 @@ mod tests {
 
     #[test]
     fn packs_fields() {
-        let d = mk_data(
-            0xffff_ffff_0000_0042,
-            ((7usize << 1) | 1) as *mut lean_object,
-            1,
-            1,
-        )
-        .unwrap();
+        let d = mk_data(0xffff_ffff_0000_0042, &ObjRef::boxed(7), 1, 1).unwrap();
         assert_eq!(d as u32, 0x42);
         assert_eq!((d >> 32) & 3, 3);
         assert_eq!(d >> 40, 7);
-        assert!(mk_data(0, ((16777216usize << 1) | 1) as *mut lean_object, 0, 0).is_err());
+        assert!(mk_data(0, &ObjRef::boxed(16777216), 0, 0).is_err());
     }
 }
 

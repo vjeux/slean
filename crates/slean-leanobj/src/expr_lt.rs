@@ -5,12 +5,17 @@
 use crate::expr_eq::is_equal;
 use crate::level::level_eq;
 use crate::obj::*;
-use slean_rt::lean::*;
+use lean_obj::{LString, Nat, Value};
 use std::cmp::Ordering;
 
-unsafe extern "C-unwind" {
+lean_obj::import! {
     /// `DataValue.getBoolEx` (`src/Lean/Data/KVMap.lean`): owned argument.
-    fn lean_data_value_bool(d: *mut lean_object) -> u8;
+    fn lean_data_value_bool(d: ObjRef) -> bool = "lean_data_value_bool";
+}
+
+/// `String.lt` (`lean_string_lt`): UTF-8 byte order, which is code point order.
+fn string_lt(a: &ObjRef, b: &ObjRef) -> bool {
+    LString::cast_ref(a).as_bytes() < LString::cast_ref(b).as_bytes()
 }
 
 /// The components of a name from the root (C++ `copy_limbs`).
@@ -30,7 +35,7 @@ fn limbs(n: &ObjRef) -> Vec<&ObjRef> {
 pub fn name_cmp(a: &ObjRef, b: &ObjRef) -> Ordering {
     let (la, lb) = (limbs(a), limbs(b));
     for (x, y) in la.iter().zip(lb.iter()) {
-        let (kx, ky) = (x.tag(), y.tag());
+        let (kx, ky) = (x.ctor_tag(), y.ctor_tag());
         if kx != ky {
             // Tag 1 is `Name.str`, 2 is `Name.num`.
             return if kx == 1 {
@@ -39,13 +44,11 @@ pub fn name_cmp(a: &ObjRef, b: &ObjRef) -> Ordering {
                 Ordering::Less
             };
         }
-        let (vx, vy) = (x.field(1).raw(), y.field(1).raw());
-        let (lt, gt) = unsafe {
-            if kx == 1 {
-                (lean_string_lt(vx, vy), lean_string_lt(vy, vx))
-            } else {
-                (lean_nat_lt(vx, vy), lean_nat_lt(vy, vx))
-            }
+        let (vx, vy) = (x.field(1), y.field(1));
+        let (lt, gt) = if kx == 1 {
+            (string_lt(vx, vy), string_lt(vy, vx))
+        } else {
+            (nat_lt(vx, vy), nat_lt(vy, vx))
         };
         if lt {
             return Ordering::Less;
@@ -62,16 +65,16 @@ fn name_lt(a: &ObjRef, b: &ObjRef) -> bool {
 }
 
 fn nat_lt(a: &ObjRef, b: &ObjRef) -> bool {
-    unsafe { lean_nat_lt(a.raw(), b.raw()) }
+    Nat::cast_ref(a) < Nat::cast_ref(b)
 }
 
 /// C++ `literal < literal`: `natVal` (tag 0) before `strVal` (tag 1), then by value.
 fn lit_lt(a: &ObjRef, b: &ObjRef) -> bool {
-    if a.tag() != b.tag() {
-        return a.tag() < b.tag();
+    if a.ctor_tag() != b.ctor_tag() {
+        return a.ctor_tag() < b.ctor_tag();
     }
-    if a.tag() == 1 {
-        unsafe { lean_string_lt(a.field(0).raw(), b.field(0).raw()) }
+    if a.ctor_tag() == 1 {
+        string_lt(a.field(0), b.field(0))
     } else {
         nat_lt(a.field(0), b.field(0))
     }
@@ -80,12 +83,12 @@ fn lit_lt(a: &ObjRef, b: &ObjRef) -> bool {
 /// C++ `data_value < data_value`: by constructor (`ofString`, `ofBool`, `ofName`, `ofNat`, ...),
 /// then by value for the first four.
 fn data_value_lt(a: &ObjRef, b: &ObjRef) -> bool {
-    if a.tag() != b.tag() {
-        return a.tag() < b.tag();
+    if a.ctor_tag() != b.ctor_tag() {
+        return a.ctor_tag() < b.ctor_tag();
     }
-    let get_bool = |d: &ObjRef| unsafe { lean_data_value_bool(d.to_obj_arg()) != 0 };
-    match a.tag() {
-        0 => unsafe { lean_string_lt(a.field(0).raw(), b.field(0).raw()) },
+    let get_bool = |d: &ObjRef| lean_data_value_bool(d.clone());
+    match a.ctor_tag() {
+        0 => string_lt(a.field(0), b.field(0)),
         1 => !get_bool(a) && get_bool(b),
         2 => name_lt(a.field(0), b.field(0)),
         3 => nat_lt(a.field(0), b.field(0)),
@@ -259,18 +262,8 @@ pub fn is_lt(a: &Expr, b: &Expr, use_hash: bool) -> bool {
 }
 
 /// The C++ entry points hold a reference to each argument for the duration of the call
-/// (`expr(a, true)`).
-pub unsafe fn lt_entry(a: *mut lean_object, b: *mut lean_object, use_hash: bool) -> u8 {
-    // SAFETY: borrowed `Expr`s; the extra references mirror the C++ temporaries.
-    unsafe {
-        let ea = Expr::from_owned({
-            lean_inc(a);
-            a
-        });
-        let eb = Expr::from_owned({
-            lean_inc(b);
-            b
-        });
-        is_lt(&ea, &eb, use_hash) as u8
-    }
+/// (`expr(a, true)`), which the clones mirror (sharing decides what is cached).
+pub fn lt_entry(a: &Expr, b: &Expr, use_hash: bool) -> bool {
+    let (ea, eb) = (a.clone(), b.clone());
+    is_lt(&ea, &eb, use_hash)
 }
