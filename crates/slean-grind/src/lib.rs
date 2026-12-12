@@ -14,6 +14,7 @@ pub mod derived;
 pub mod ematch_theorem_startup;
 pub mod grind_module_trace_startup;
 pub mod homo_startup;
+pub mod homomorphism_startup;
 pub mod init_globals;
 pub mod solver_ext_startup;
 
