@@ -275,6 +275,11 @@ Lean.Elab.Tactic.Grind.adaptExpander = basic::exports::adapt_expander
 Lean.Elab.Tactic.Grind.GrindTacticM.run = basic::exports::grind_tactic_m_run
 
 # tactics share, Left declarations nothing references (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C, the earlier rounds' lines marked dead
+# Lean.Elab.Tactic.Grind.Lint startup (compiler-ir, the coordinator's Lean.Elab.* startup slice)
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Lint.2628943379._hygCtx._hyg.2 = ext_startup::init_fn_skip_ext
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Lint.989560566._hygCtx._hyg.2 = ext_startup::init_fn_skip_suffix_ext
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.Lint.2605288574._hygCtx._hyg.2 = ext_startup::init_fn_mute_ext
+_private.Lean.Elab.Tactic.Grind.Lint.0.Lean.Elab.Tactic.Grind.initFn._lam_0._@.Lean.Elab.Tactic.Grind.Lint.2628943379._hygCtx._hyg.2 = ext_startup::to_array_fn
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instOrElseGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadGrindTacticM
