@@ -55,7 +55,12 @@ fn class_state(env: &LeanEnvironment) -> ClassState {
 }
 /// `isClass env n`.
 pub fn is_class(env: LeanEnvironment, n: &Name) -> bool {
-    class_state(&env).out_param_map().contains(n)
+    is_class_ref(&env, n)
+}
+/// [`is_class`] for Rust callers, the environment borrowed (no reference count of the shared
+/// environment written).
+pub fn is_class_ref(env: &LeanEnvironment, n: &Name) -> bool {
+    class_state(env).out_param_map().contains(n)
 }
 fn out_params(env: &LeanEnvironment, n: &Name) -> Option<LArray<Nat>> {
     class_state(env).out_param_map().find(n).cloned()
