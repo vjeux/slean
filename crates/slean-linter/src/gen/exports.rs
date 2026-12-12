@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ae1279622be96985
+//! ports.txt fingerprint: b391ba98a48faec3
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -451,6 +451,10 @@ lean_obj::export! {
     port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_attr_lams::init_fn_lam_2 {
         fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
         boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_attr_lams::init_fn_lam_3 {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: lean_obj::Obj, x8: lean_obj::Obj, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
     }
 }
 

@@ -316,7 +316,7 @@ fn lift_io<T>(c: &mut slean_core::rt::core_m::CoreM<'_>, r: Result<T, IoError>) 
 }
 
 /// A `MessageData.hint` suggestion: the text, its message, the code action's title, at `span`.
-fn hint_suggestion(
+pub(crate) fn hint_suggestion(
     text: LString,
     message: Option<MessageData>,
     title: Option<Obj>,
