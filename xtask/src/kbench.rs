@@ -9,8 +9,9 @@ use std::time::Duration;
 
 pub const USAGE: &str =
     "  kbench --export FILE... [--checker NAME]... [--runs N] [--threads N] [--slean BIN]
-      Check each export with each checker (slean and the arena's checkers), interleaved, and
-      print verdict, instructions, wall and CPU time and peak memory (best of N runs).
+      Check each export with each checker (slean and the arena's checkers), interleaved (every
+      other run in reverse order), and print verdict, instructions, wall and CPU time and peak
+      memory (best of N runs).
       `cargo xtask kbench --help` lists the options.
 ";
 
@@ -390,7 +391,17 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // The fewest cycles of any run: less noisy than the fastest run's wall time.
         let mut least_cycles: Vec<Option<u64>> = checkers.iter().map(|_| None).collect();
         for r in 0..a.runs {
-            for (i, c) in checkers.iter().enumerate() {
+            // Every other run goes through the checkers in reverse: on a busy machine the
+            // later of two back-to-back runs tends to be the faster (an A/A run of one
+            // binary under two names gave the second 1.3% fewer cycles in 4 of 5 pairs),
+            // so a fixed order would favour the last checker.
+            let order: Vec<usize> = if r % 2 == 0 {
+                (0..checkers.len()).collect()
+            } else {
+                (0..checkers.len()).rev().collect()
+            };
+            for i in order {
+                let c = &checkers[i];
                 let m = measure(c, file, &logs, r, a.timeout)?;
                 if let Some(path) = &a.json {
                     let j = serde_json::json!({
