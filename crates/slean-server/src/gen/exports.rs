@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 57ed431e8b992e40
+//! ports.txt fingerprint: 5d96dfa0edfa949c
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3410,6 +3410,10 @@ lean_obj::export! {
         red_arg l_Lean_Server_instRpcEncodableWithRpcRefOfTypeName___redArg(x1);
     }
     global l_Lean_Server_rpcStoreRef___redArg___boxed__const__1 = crate::server::rpc::basic::rpc_store_ref_boxed_const_1;
+    port "_private.Lean.Server.Rpc.Basic.0.Lean.Server.initFn._@.Lean.Server.Rpc.Basic.1605303199._hygCtx._hyg.2" = crate::options_startup::init_fn_fresh_with_rpc_ref_id {
+        fn l___private_Lean_Server_Rpc_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_Basic_1605303199____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Server_Rpc_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_Rpc_Basic_1605303199____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
