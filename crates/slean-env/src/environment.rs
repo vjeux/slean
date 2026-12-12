@@ -529,7 +529,10 @@ fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Cons
     if let Some(c) = map1_find_memo(env, n) {
         return Some(c);
     }
-    find_found(env, n, skip_realize).map(|f| f.constant_info())
+    if let Some(c) = env_async_find_read(env, n, |c| c.const_info().const_info().get().clone()) {
+        return Some(c);
+    }
+    find_found_rest(env, n, skip_realize).map(|f| f.constant_info())
 }
 
 /// `Environment.findAsync? env n skipRealize`: a read of a local constant. Its signature and its
@@ -597,7 +600,10 @@ fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option
     if let Some(c) = map1_find_memo(env, n) {
         return Some(decl::to_constant_val(&c));
     }
-    find_found(env, n, skip_realize).map(|f| f.constant_val())
+    if let Some(c) = env_async_find_read(env, n, |c| c.const_info().sig().get().clone()) {
+        return Some(c);
+    }
+    find_found_rest(env, n, skip_realize).map(|f| f.constant_val())
 }
 
 // ----- Kernel.Environment (Lean/Environment.lean, `namespace Kernel`) -----
@@ -723,40 +729,7 @@ fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst
     lean_containers::tree_map::get_entry_name(ac.map(), n).map(|(_, v)| AsyncConst::cast_ref(v))
 }
 
-/// A per-thread memo of a pure lookup in an immutable map, by the identities of the map and of
-/// the key: per way, the map version it answers for, held, and per slot a key, held, with the
-/// lookup's result. Identity keys are safe only because the memo holds both objects: no address
-/// can be reused while an entry lives, and a shared map is never updated in place (Lean updates
-/// only exclusive objects), so a hit returns exactly what the lookup returns. Two ways, so that
-/// two map versions can alternate (the environment's private and public `AsyncConsts`); a third
-/// map replaces the way used least recently, so a long-lived thread keeps at most two map
-/// versions alive.
-struct IdMemoWay<V> {
-    map: Obj,
-    entries: Vec<Option<(Obj, V)>>,
-}
-pub(crate) struct IdMemo<V> {
-    ways: [Option<IdMemoWay<V>>; 2],
-    last: usize,
-}
-const ID_MEMO_SLOTS: usize = 256;
-
-impl<V> IdMemo<V> {
-    pub(crate) const fn new() -> Self {
-        IdMemo {
-            ways: [None, None],
-            last: 0,
-        }
-    }
-}
-
-impl<V> Drop for IdMemo<V> {
-    fn drop(&mut self) {
-        // At thread exit the Lean runtime may already be finalized: the held objects are leaked
-        // rather than released.
-        std::mem::forget(std::mem::take(&mut self.ways));
-    }
-}
+pub(crate) use lean_containers::id_memo::{IdMemo, id_memoized, id_memoized_read};
 
 thread_local! {
     static ASYNC_FIND_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConst>>> =
@@ -768,63 +741,6 @@ thread_local! {
         const { std::cell::RefCell::new(IdMemo::new()) };
     static ENV_MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
-}
-
-/// `lookup()`, the pure lookup of `key` in `map`, through the per-thread memo `memo` (see
-/// [`IdMemo`]).
-pub(crate) fn id_memoized<V: Clone + 'static>(
-    memo: &'static std::thread::LocalKey<std::cell::RefCell<IdMemo<V>>>,
-    map: &Obj,
-    key: &Obj,
-    lookup: impl FnOnce() -> V,
-) -> V {
-    let slot = (key.addr() >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) % ID_MEMO_SLOTS;
-    let hit = memo
-        .try_with(|memo| {
-            let mut memo = memo.borrow_mut();
-            for w in 0..2 {
-                if let Some(way) = &memo.ways[w]
-                    && way.map.ptr_eq(map)
-                {
-                    let r = match &way.entries[slot] {
-                        Some((k, r)) if k.ptr_eq(key) => Some(r.clone()),
-                        _ => None,
-                    };
-                    memo.last = w;
-                    return r;
-                }
-            }
-            None
-        })
-        .ok()
-        .flatten();
-    if let Some(r) = hit {
-        return r;
-    }
-    let r = lookup();
-    let entry = (key.clone(), r.clone());
-    let _ = memo.try_with(|memo| {
-        let mut memo = memo.borrow_mut();
-        let w = (0..2)
-            .find(|&w| memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)))
-            .unwrap_or(1 - memo.last);
-        let mut released = None;
-        if !memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)) {
-            let mut entries = Vec::with_capacity(ID_MEMO_SLOTS);
-            entries.resize_with(ID_MEMO_SLOTS, || None);
-            released = memo.ways[w].replace(IdMemoWay {
-                map: map.clone(),
-                entries,
-            });
-        }
-        memo.last = w;
-        let way = memo.ways[w].as_mut().expect("the way was just set");
-        let old = way.entries[slot].replace(entry);
-        drop(memo);
-        // Released outside the borrow (a release can free objects but never looks up constants).
-        drop((released, old));
-    });
-    r
 }
 
 /// `AsyncConsts.find? aconsts declName` through the per-thread [`IdMemo`]. An elaboration looks
@@ -845,6 +761,25 @@ fn env_async_consts_find_memo(env: &LeanEnvironment, n: &Name) -> Option<AsyncCo
     id_memoized(&ENV_ASYNC_FIND_MEMO, env.as_obj(), n.obj(), || {
         async_consts_find_memo(async_consts(env), n)
     })
+}
+
+/// `read` of the constant the direct `AsyncConsts.find? n` finds on the environment's current
+/// map (`None` when it finds none), read where [`env_async_consts_find_memo`]'s memo holds it:
+/// a hit clones only what `read` returns, where reading a returned `AsyncConst` cloned it, then
+/// the value read, then dropped it (find?, findConstVal? and findAsync? of the file's own
+/// constants: 6.7% of lean-bench core/simp's instructions, Dec 12).
+fn env_async_find_read<R>(
+    env: &LeanEnvironment,
+    n: &Name,
+    read: impl Fn(&AsyncConst) -> R,
+) -> Option<R> {
+    id_memoized_read(
+        &ENV_ASYNC_FIND_MEMO,
+        env.as_obj(),
+        n.obj(),
+        || async_consts_find_memo(async_consts(env), n),
+        |c| c.as_ref().map(&read),
+    )
 }
 
 /// `env.constants.map₁.get? n` (the imported constants' hash map, which every lookup tries
@@ -927,6 +862,15 @@ fn find_async_const<'a>(
     if let Some(c) = env_async_consts_find_memo(env, n) {
         return Some(Found::AsyncOwned(c));
     }
+    find_async_const_rest(env, n, skip_realize)
+}
+/// [`find_async_const`] after the direct `AsyncConsts.find?`: the nested constants, then the
+/// realizations.
+fn find_async_const_rest<'a>(
+    env: &'a LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<Found<'a>> {
     let ac = async_consts(env);
     if let Some(c) = async_consts_find_rec(ac, n) {
         return Some(Found::AsyncOwned(c));
@@ -944,6 +888,21 @@ fn find_found<'a>(env: &'a LeanEnvironment, n: &Name, skip_realize: bool) -> Opt
     if let Some(c) = find_async_const(env, n, skip_realize) {
         return Some(c);
     }
+    find_kernel_map2(env, n)
+}
+/// [`find_found`] after the direct `AsyncConsts.find?` (which the callers read through
+/// [`env_async_find_read`]).
+fn find_found_rest<'a>(
+    env: &'a LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<Found<'a>> {
+    if let Some(c) = find_async_const_rest(env, n, skip_realize) {
+        return Some(c);
+    }
+    find_kernel_map2(env, n)
+}
+fn find_kernel_map2<'a>(env: &'a LeanEnvironment, n: &Name) -> Option<Found<'a>> {
     let map2 = PersistentHashMap::<Name, ConstantInfo>::cast_ref(base_get(env).constants().map2());
     map2.find(n).map(Found::Kernel)
 }
@@ -952,7 +911,10 @@ fn find_async_core(
     n: &Name,
     skip_realize: bool,
 ) -> Option<AsyncConstantInfo> {
-    find_found(env, n, skip_realize).map(|f| f.info())
+    if let Some(c) = env_async_find_read(env, n, |c| c.const_info().clone()) {
+        return Some(c);
+    }
+    find_found_rest(env, n, skip_realize).map(|f| f.info())
 }
 /// `Environment.findAsyncCore? env n skipRealize` (private, exported for its compiled callers).
 pub fn find_async_core_q(
