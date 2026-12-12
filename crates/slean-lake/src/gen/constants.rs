@@ -946,14 +946,12 @@ pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_module_r
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(0);
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(
-            vec![
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
                 x_1.clone();
                 <lean_obj::Nat as lean_obj::Value>::cast_ref(&&x_2)
                     .to_u64()
                     .expect("a replicate count") as usize
-            ],
-        ))
+            ]))
     });
     V.get().clone()
 }
@@ -1005,14 +1003,12 @@ pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_module_0_lake_reccompu
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(0);
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(
-            vec![
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
                 x_1.clone();
                 <lean_obj::Nat as lean_obj::Value>::cast_ref(&&x_2)
                     .to_u64()
                     .expect("a replicate count") as usize
-            ],
-        ))
+            ]))
     });
     V.get().clone()
 }
@@ -1064,14 +1060,12 @@ pub fn c_l_lake_ordhashset_empty_at_00_private_lake_build_package_0_lake_package
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(0);
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(
-            vec![
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
                 x_1.clone();
                 <lean_obj::Nat as lean_obj::Value>::cast_ref(&&x_2)
                     .to_u64()
                     .expect("a replicate count") as usize
-            ],
-        ))
+            ]))
     });
     V.get().clone()
 }
@@ -1472,14 +1466,12 @@ pub fn c_l_private_lake_build_library_0_lake_leanlib_reccollectlocalmodules_clos
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Obj::boxed(0);
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(16));
-        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(
-            vec![
+        lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::from_vec(vec![
                 x_1.clone();
                 <lean_obj::Nat as lean_obj::Value>::cast_ref(&&x_2)
                     .to_u64()
                     .expect("a replicate count") as usize
-            ],
-        ))
+            ]))
     });
     V.get().clone()
 }
