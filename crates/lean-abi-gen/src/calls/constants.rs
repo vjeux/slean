@@ -252,9 +252,12 @@ fn collect_used(b: &FnBody, used: &mut HashSet<u32>, flow: &mut Flow) {
                     collect_used(alt.body(), used, flow);
                 }
             }
-            None => alts
-                .iter()
-                .for_each(|alt| collect_used(alt.body(), used, flow)),
+            None => {
+                // The scrutinee is read by the `match` the translation writes.
+                used.insert(*x);
+                alts.iter()
+                    .for_each(|alt| collect_used(alt.body(), used, flow))
+            }
         },
         Terminal::Unreachable => {}
     }
@@ -638,6 +641,35 @@ impl Tr<'_> {
                     .ok_or("a case with no alternative for its known value")?;
                 let alt = alt.body().clone();
                 return self.emit(&alt, out, types, used, flow);
+            }
+            // A case on a scalar computed at run time (`isMultiThread ()`): a `match`, each arm a
+            // block ending in its alternative's value.
+            Terminal::Case { x, x_ty, alts, .. } if scalar(x_ty).is_some() => {
+                let _ = writeln!(out, "        match x_{x} {{");
+                for alt in alts {
+                    let pat = match alt {
+                        slean_ir::types::Alt::Ctor(info, _) => info.cidx.to_string(),
+                        slean_ir::types::Alt::Default(_) => "_".to_string(),
+                    };
+                    let mut arm = String::new();
+                    let mut arm_types = types.clone();
+                    let mut arm_flow = Flow {
+                        jps: flow.jps.clone(),
+                        known: flow.known.clone(),
+                    };
+                    self.emit(alt.body(), &mut arm, &mut arm_types, used, &mut arm_flow)?;
+                    let _ = writeln!(out, "        {pat} => {{\n{arm}        }}");
+                }
+                if !alts
+                    .iter()
+                    .any(|a| matches!(a, slean_ir::types::Alt::Default(_)))
+                {
+                    let _ = writeln!(
+                        out,
+                        "        _ => unreachable!(\"a case with no alternative for its value\"),"
+                    );
+                }
+                let _ = writeln!(out, "        }}");
             }
             Terminal::Jmp(j, args) => {
                 let (ps, jb) = flow
@@ -1028,6 +1060,66 @@ mod tests {
         );
     }
 
+    /// spec 016 FR46: a case on a scalar computed at run time is a `match`, each alternative's
+    /// value in its arm.
+    #[test]
+    fn a_runtime_scalar_case_is_a_match() {
+        use slean_ir::types::Alt;
+        let flag = Decl::Fdecl {
+            name: n("M.flag"),
+            params: vec![],
+            ty: IrType::UInt8,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(
+                    1,
+                    IrType::UInt8,
+                    Expr::Lit(LitVal::Num(Nat::Small(1)), LitObj(0)),
+                )],
+                term: ret(1),
+            },
+            info: Default::default(),
+        };
+        let bool_ctor = |cidx: u32| CtorInfo {
+            name: n(if cidx == 0 { "Bool.false" } else { "Bool.true" }),
+            cidx,
+            size: 0,
+            usize: 0,
+            ssize: 0,
+        };
+        let arm = |x: u32, s: &str| FnBody {
+            instrs: vec![Instr::Vdecl(
+                x,
+                IrType::Object,
+                Expr::Lit(LitVal::Str(s.into()), LitObj(0)),
+            )],
+            term: ret(x),
+        };
+        let c = def(
+            "M.c",
+            0,
+            vec![Instr::Vdecl(
+                1,
+                IrType::UInt8,
+                Expr::Fap(n("M.flag"), vec![]),
+            )],
+            Terminal::Case {
+                tid: n("Bool"),
+                x: 1,
+                x_ty: IrType::UInt8,
+                alts: vec![
+                    Alt::Ctor(bool_ctor(0), arm(2, "off")),
+                    Alt::Ctor(bool_ctor(1), arm(3, "on")),
+                ],
+            },
+        );
+        let out = run(&[flag, c], vec![], &["M.c"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let f = &out.fns["c_l_m_c"];
+        assert!(f.contains("match x_1 {"), "{f}");
+        assert!(f.contains("\"off\"") && f.contains("\"on\""), "{f}");
+        assert!(f.contains("unreachable!"), "{f}");
+    }
+
     /// spec 016 FR46: a reset/reuse body (`isShared`, join points, a `case` on the result) is
     /// translated along its shared branch: the copy it builds, no in-place `set`.
     #[test]
@@ -1332,7 +1424,7 @@ mod tests {
             Terminal::Case {
                 tid: n("Bool"),
                 x: 1,
-                x_ty: IrType::UInt8,
+                x_ty: IrType::Object,
                 alts: vec![],
             },
         );
