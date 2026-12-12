@@ -42,7 +42,7 @@ The runtime also has a debug mode (`cargo xtask slean --memcheck`) that turns me
 | FR6 | `inc_of_a_freed_object_aborts_with_a_report` | unit |
 | FR7 | `double_free_aborts_with_a_report` | unit |
 | FR8 | `write_after_free_is_reported_when_the_block_leaves_the_quarantine` | unit |
-| FR9 | `live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine`; `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck) | unit, integration |
+| FR9 | `live_objects_pass_and_freed_blocks_are_reused_after_the_quarantine`; `checks_configured_from_the_environment` (slean-rt-core, run with --features memcheck); `oracle lean-tests-smoke` (run with the toolchain of cargo xtask slean --memcheck) | unit, integration |
 | FR10 | `review: the memcheck code in slean-rt, slean-ir and lean.h is behind the memcheck feature or SLEAN_MEMCHECK` | review |
 | FR11 | `strings_match_the_recorded_results` (tests/golden/strings.txt); `set_writes_in_place_when_exclusive` (slean-rt-std) | unit |
 
