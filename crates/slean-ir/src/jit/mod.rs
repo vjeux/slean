@@ -876,12 +876,12 @@ impl Jit {
         self.env.symbol_stem(n)
     }
 
-    /// How to call `f`, declaring it in the module if needed.
     /// The IR declaration of `f`, if the environment gives it.
     fn decl(&self, f: &Name) -> Option<Arc<Decl>> {
         self.env.decl(f)
     }
 
+    /// How to call `f`, declaring it in the module if needed.
     fn callee(&mut self, f: &Name) -> Result<Callee, String> {
         let Some(decl) = self.env.decl(f) else {
             // Just in time, a declaration the environment does not give now (spec 015 FR10) is
@@ -917,12 +917,17 @@ impl Jit {
                     });
                 }
                 if !abi::lookup_symbol(sym).is_null() {
-                    let sig = self.signature(&decl, true);
+                    // A C function with the declaration's own symbol takes every parameter, as
+                    // the declarations Lean compiles do and as the interpreter calls it (spec 015
+                    // FR1); any other C function takes Lean's C convention, without the
+                    // irrelevant parameters.
+                    let extern_c = *sym != self.c_name(&decl);
+                    let sig = self.signature(&decl, extern_c);
                     let func = self.declare_import(sym, &sig)?;
                     return Ok(Callee::Direct {
                         func,
                         decl,
-                        extern_c: true,
+                        extern_c,
                     });
                 }
             }
