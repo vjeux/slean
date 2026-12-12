@@ -92,6 +92,330 @@ pub fn lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_0(
     let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
     x_5
 }
+/// `Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_omission_reason_deep_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            3 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_omission_reason_string_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            3 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.OmissionReason.maxSteps.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_omission_reason_max_steps_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            3 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_omission_reason_proof_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            3 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_omission_reason_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            3 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            _ => i1_2,
+        }
+    };
+    x_6
+}
+/// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_app_implicit_arg_named_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_app_implicit_arg_skip_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_app_implicit_arg_optional_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_app_implicit_arg_regular_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_5
+}
+/// `Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_pretty_printer_delaborator_app_implicit_arg_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+        }
+    };
+    x_6
+}
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_PARSERCOMPILER_INSTINHABITEDCOMBINATORATTRIBUTE_DEFAULT___LAM__0___CLOSED__0:
     lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {

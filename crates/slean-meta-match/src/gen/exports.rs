@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fc547fe977692e50
+//! ports.txt fingerprint: 0c751dc356397ae3
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -714,34 +714,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_FVarSubst, runtime_initialize_Lean_Meta_CollectFVars, runtime_initialize_Lean_Meta_Match_Value, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Match_NamedPatterns] meta [];
     forward [
-        l_Lean_Meta_Match_Example_arrayLit_elim(O, O, O, O) -> O; // Lean.Meta.Match.Example.arrayLit.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Example_arrayLit_elim___redArg(O, O) -> O; // Lean.Meta.Match.Example.arrayLit.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Match_Example_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Match.Example.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Example_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Match.Example.ctorElim (boxed)
-        l_Lean_Meta_Match_Example_ctorElim___redArg(O, O) -> O; // Lean.Meta.Match.Example.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Match_Example_ctor_elim(O, O, O, O) -> O; // Lean.Meta.Match.Example.ctor.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Example_ctor_elim___redArg(O, O) -> O; // Lean.Meta.Match.Example.ctor.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Match_Example_underscore_elim(O, O, O, O) -> O; // Lean.Meta.Match.Example.underscore.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Example_underscore_elim___redArg(O, O) -> O; // Lean.Meta.Match.Example.underscore.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Match_Example_val_elim(O, O, O, O) -> O; // Lean.Meta.Match.Example.val.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Example_val_elim___redArg(O, O) -> O; // Lean.Meta.Match.Example.val.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Match_Example_var_elim(O, O, O, O) -> O; // Lean.Meta.Match.Example.var.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Example_var_elim___redArg(O, O) -> O; // Lean.Meta.Match.Example.var.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_arrayLit_elim(O, O, O, O) -> O; // Lean.Meta.Match.Pattern.arrayLit.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_arrayLit_elim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.arrayLit.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_as_elim(O, O, O, O) -> O; // Lean.Meta.Match.Pattern.as.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_as_elim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.as.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Match.Pattern.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Match.Pattern.ctorElim (boxed)
-        l_Lean_Meta_Match_Pattern_ctorElim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_ctor_elim(O, O, O, O) -> O; // Lean.Meta.Match.Pattern.ctor.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_ctor_elim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.ctor.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_inaccessible_elim(O, O, O, O) -> O; // Lean.Meta.Match.Pattern.inaccessible.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_inaccessible_elim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.inaccessible.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_val_elim(O, O, O, O) -> O; // Lean.Meta.Match.Pattern.val.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_val_elim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.val.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_var_elim(O, O, O, O) -> O; // Lean.Meta.Match.Pattern.var.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Match_Pattern_var_elim___redArg(O, O) -> O; // Lean.Meta.Match.Pattern.var.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -755,6 +727,60 @@ lean_obj::export! {
     global l_Lean_Meta_Match_instInhabitedPattern_default = crate::derived::lean_meta_match_inst_inhabited_pattern_default;
     global l_Lean_Meta_Match_instInhabitedProblem = crate::derived::lean_meta_match_inst_inhabited_problem;
     global l_Lean_Meta_Match_instInhabitedProblem_default = crate::derived::lean_meta_match_inst_inhabited_problem_default;
+    port "Lean.Meta.Match.Example.arrayLit.elim" = crate::derived::lean_meta_match_example_array_lit_elim {
+        fn l_Lean_Meta_Match_Example_arrayLit_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Example, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Example_arrayLit_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Pattern.val.elim" = crate::derived::lean_meta_match_pattern_val_elim {
+        fn l_Lean_Meta_Match_Pattern_val_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Pattern_val_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Example.val.elim" = crate::derived::lean_meta_match_example_val_elim {
+        fn l_Lean_Meta_Match_Example_val_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Example, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Example_val_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Pattern.ctor.elim" = crate::derived::lean_meta_match_pattern_ctor_elim {
+        fn l_Lean_Meta_Match_Pattern_ctor_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Pattern_ctor_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Example.var.elim" = crate::derived::lean_meta_match_example_var_elim {
+        fn l_Lean_Meta_Match_Example_var_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Example, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Example_var_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Pattern.arrayLit.elim" = crate::derived::lean_meta_match_pattern_array_lit_elim {
+        fn l_Lean_Meta_Match_Pattern_arrayLit_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Pattern_arrayLit_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Example.ctor.elim" = crate::derived::lean_meta_match_example_ctor_elim {
+        fn l_Lean_Meta_Match_Example_ctor_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Example, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Example_ctor_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Pattern.inaccessible.elim" = crate::derived::lean_meta_match_pattern_inaccessible_elim {
+        fn l_Lean_Meta_Match_Pattern_inaccessible_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Pattern_inaccessible_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Example.ctorElim" = crate::derived::lean_meta_match_example_ctor_elim_1 {
+        fn l_Lean_Meta_Match_Example_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::r#match::basic::Example, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Match_Example_ctorElim___boxed;
+        red_arg l_Lean_Meta_Match_Example_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Match.Pattern.as.elim" = crate::derived::lean_meta_match_pattern_as_elim {
+        fn l_Lean_Meta_Match_Pattern_as_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Pattern_as_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Pattern.ctorElim" = crate::derived::lean_meta_match_pattern_ctor_elim_1 {
+        fn l_Lean_Meta_Match_Pattern_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::r#match::basic::Pattern, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Match_Pattern_ctorElim___boxed;
+        red_arg l_Lean_Meta_Match_Pattern_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Match.Pattern.var.elim" = crate::derived::lean_meta_match_pattern_var_elim {
+        fn l_Lean_Meta_Match_Pattern_var_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Pattern, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Pattern_var_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Match.Example.underscore.elim" = crate::derived::lean_meta_match_example_underscore_elim {
+        fn l_Lean_Meta_Match_Example_underscore_elim(x0: _ O, x1: lean_types::lean::meta::r#match::basic::Example, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Match_Example_underscore_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Match.Pattern.toMessageData" = crate::match_::basic::exports::pattern_to_message_data {
         fn l_Lean_Meta_Match_Pattern_toMessageData(x0: lean_types::lean::meta::r#match::basic::Pattern) -> lean_types::lean::message::MessageData;
     }

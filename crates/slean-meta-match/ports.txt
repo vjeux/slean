@@ -433,6 +433,19 @@ _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey.beq = derived
 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instBEqMatcherKey = derived::_private_lean_meta_match_match_0_lean_meta_match_inst_beq_matcher_key
 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey.hash = derived::_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key_hash
 _private.Lean.Meta.Match.Match.0.Lean.Meta.Match.instHashableMatcherKey = derived::_private_lean_meta_match_match_0_lean_meta_match_inst_hashable_matcher_key
+Lean.Meta.Match.Example.arrayLit.elim = derived::lean_meta_match_example_array_lit_elim
+Lean.Meta.Match.Pattern.val.elim = derived::lean_meta_match_pattern_val_elim
+Lean.Meta.Match.Example.val.elim = derived::lean_meta_match_example_val_elim
+Lean.Meta.Match.Pattern.ctor.elim = derived::lean_meta_match_pattern_ctor_elim
+Lean.Meta.Match.Example.var.elim = derived::lean_meta_match_example_var_elim
+Lean.Meta.Match.Pattern.arrayLit.elim = derived::lean_meta_match_pattern_array_lit_elim
+Lean.Meta.Match.Example.ctor.elim = derived::lean_meta_match_example_ctor_elim
+Lean.Meta.Match.Pattern.inaccessible.elim = derived::lean_meta_match_pattern_inaccessible_elim
+Lean.Meta.Match.Example.ctorElim = derived::lean_meta_match_example_ctor_elim_1
+Lean.Meta.Match.Pattern.as.elim = derived::lean_meta_match_pattern_as_elim
+Lean.Meta.Match.Pattern.ctorElim = derived::lean_meta_match_pattern_ctor_elim_1
+Lean.Meta.Match.Pattern.var.elim = derived::lean_meta_match_pattern_var_elim
+Lean.Meta.Match.Example.underscore.elim = derived::lean_meta_match_example_underscore_elim
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

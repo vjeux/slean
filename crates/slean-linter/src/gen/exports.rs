@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 69d463e0febddae4
+//! ports.txt fingerprint: bf713e2c93800b4e
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -178,20 +178,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Float, runtime_initialize_Std_Data_TreeMap_Basic, runtime_initialize_Init_Data_Ord, runtime_initialize_Lean_Data_Json] meta [];
     forward [
-        l_Lean_Linter_CodeQuality_Source_ctorElim(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim (boxed)
-        l_Lean_Linter_CodeQuality_Source_ctorElim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_declaration_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.declaration.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_declaration_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.declaration.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_module_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Source.module.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Source_module_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Source.module.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_ctorElim(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim (boxed)
-        l_Lean_Linter_CodeQuality_Value_ctorElim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_dict_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.dict.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_dict_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.dict.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_scalar_elim(O, O, O, O) -> O; // Lean.Linter.CodeQuality.Value.scalar.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Linter_CodeQuality_Value_scalar_elim___redArg(O, O) -> O; // Lean.Linter.CodeQuality.Value.scalar.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -209,6 +195,32 @@ lean_obj::export! {
         fn l_Lean_Linter_CodeQuality_instToJsonValue_toJson(x0: lean_types::lean::linter::code_quality::basic::Value) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Linter_CodeQuality_instToJsonValue = crate::derived::lean_linter_code_quality_inst_to_json_value;
+    port "Lean.Linter.CodeQuality.Value.dict.elim" = crate::derived::lean_linter_code_quality_value_dict_elim {
+        fn l_Lean_Linter_CodeQuality_Value_dict_elim(x0: _ O, x1: lean_types::lean::linter::code_quality::basic::Value, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Linter_CodeQuality_Value_dict_elim___redArg(x1, x3);
+    }
+    port "Lean.Linter.CodeQuality.Value.scalar.elim" = crate::derived::lean_linter_code_quality_value_scalar_elim {
+        fn l_Lean_Linter_CodeQuality_Value_scalar_elim(x0: _ O, x1: lean_types::lean::linter::code_quality::basic::Value, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Linter_CodeQuality_Value_scalar_elim___redArg(x1, x3);
+    }
+    port "Lean.Linter.CodeQuality.Source.declaration.elim" = crate::derived::lean_linter_code_quality_source_declaration_elim {
+        fn l_Lean_Linter_CodeQuality_Source_declaration_elim(x0: _ O, x1: lean_types::lean::linter::code_quality::basic::Source, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Linter_CodeQuality_Source_declaration_elim___redArg(x1, x3);
+    }
+    port "Lean.Linter.CodeQuality.Source.ctorElim" = crate::derived::lean_linter_code_quality_source_ctor_elim {
+        fn l_Lean_Linter_CodeQuality_Source_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::linter::code_quality::basic::Source, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Linter_CodeQuality_Source_ctorElim___boxed;
+        red_arg l_Lean_Linter_CodeQuality_Source_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Linter.CodeQuality.Value.ctorElim" = crate::derived::lean_linter_code_quality_value_ctor_elim {
+        fn l_Lean_Linter_CodeQuality_Value_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::linter::code_quality::basic::Value, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Linter_CodeQuality_Value_ctorElim___boxed;
+        red_arg l_Lean_Linter_CodeQuality_Value_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Linter.CodeQuality.Source.module.elim" = crate::derived::lean_linter_code_quality_source_module_elim {
+        fn l_Lean_Linter_CodeQuality_Source_module_elim(x0: _ O, x1: lean_types::lean::linter::code_quality::basic::Source, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Linter_CodeQuality_Source_module_elim___redArg(x1, x3);
+    }
 }
 
 lean_obj::export! {

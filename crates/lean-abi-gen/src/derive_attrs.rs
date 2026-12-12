@@ -968,8 +968,29 @@ impl TypeDb {
                     format!("crate::{path}<{}>", ss.join(", "))
                 })
             }
+            // A `NameMap α` (a definition, untyped in the views) reads as the `Std.TreeMap`
+            // it is for `Repr` (NameMap's instance is TreeMap's, `inferInstanceAs`).
+            RustTy::Obj if classes == ["Repr"] => {
+                let (a, aty) = self.name_map_arg(head.as_deref()?, arg(0))?;
+                let s = self
+                    .cast_ty(classes, &aty, Some(a))
+                    .unwrap_or_else(|| crate::safe_views::sty(&aty, &[]));
+                Some(format!(
+                    "crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, {s}>"
+                ))
+            }
             _ => None,
         }
+    }
+
+    /// For a `Lean.NameMap α` head and its argument: the argument and its Rust type.
+    fn name_map_arg(&self, head: &str, a: Option<ExprId>) -> Option<(ExprId, RustTy)> {
+        if head != "Lean.NameMap" {
+            return None;
+        }
+        let a = a?;
+        let ty = self.rust_type(a, 0, 0);
+        (!matches!(ty, RustTy::Obj | RustTy::Param(_))).then_some((a, ty))
     }
 
     fn field_ok(
@@ -1100,6 +1121,11 @@ impl TypeDb {
             }
         }
         match ty {
+            // A `NameMap α` field's `Repr`: TreeMap's over `α`'s (`cast_ty`).
+            RustTy::Obj if repr => head
+                .as_deref()
+                .and_then(|h| self.name_map_arg(h, arg(0)))
+                .is_some_and(|(a, aty)| self.derive_ty_ok(class, &aty, Some(a), ok)),
             // A generic type's parameter: the impl bounds it by the class.
             RustTy::Param(_) => true,
             RustTy::Bool | RustTy::Nat | RustTy::Int | RustTy::Str => true,
@@ -1449,12 +1475,21 @@ impl TypeDb {
                     }
                 }
                 if classes.contains(&"Repr") {
-                    for f in &cv.fields {
+                    let exprs = self.ctor_field_types(&cv.lean_name, ind.num_params);
+                    for (i, f) in cv.fields.iter().enumerate() {
                         if matches!(f.ty, RustTy::Erased) {
                             s.push_str(&format!("#[lean(reprfield = \"{}\")]\n", f.lean_name));
                         } else {
+                            // A field read as another type for its `Repr` (`cast_ty`).
+                            let cast = matches!(f.ty, RustTy::Obj)
+                                .then(|| {
+                                    self.cast_ty(&["Repr"], &f.ty, exprs.get(i).map(|(_, e)| *e))
+                                })
+                                .flatten()
+                                .map(|c| format!(", cast = {c}"))
+                                .unwrap_or_default();
                             s.push_str(&format!(
-                                "#[lean(reprfield = \"{}\", get = {})]\n",
+                                "#[lean(reprfield = \"{}\", get = {}{cast})]\n",
                                 f.lean_name, f.ident
                             ));
                         }

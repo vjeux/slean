@@ -63,7 +63,7 @@ struct Ctor {
 enum Shape {
     Structure {
         /// `Repr`: each direct field's name, and its getter unless it is a type or a proof.
-        repr: Vec<(String, Option<Ident>)>,
+        repr: Vec<(String, Option<(Ident, Option<Type>)>)>,
         fields: Vec<Field>,
         /// The constructor over the fields' variables (`FromJson`).
         mk: Option<Expr>,
@@ -125,7 +125,7 @@ enum Item {
     Mk(Expr),
     Ctor(Ctor),
     EnumCtor(String, Option<String>),
-    ReprField(String, Option<Ident>),
+    ReprField(String, Option<(Ident, Option<Type>)>),
     ReprCtor(String, Ident, Vec<Option<Ident>>),
     Default(Expr),
     /// `proj = "S.x", of = "x"` (LeanConfig).
@@ -285,7 +285,17 @@ impl Parse for Item {
                 }
                 comma(input)?;
                 key(input, "get")?;
-                Ok(Item::ReprField(name, Some(input.parse()?)))
+                let get: Ident = input.parse()?;
+                // `cast = C`: the field's object read as `C` for its `Repr` (a `NameMap` field
+                // through `Std.TreeMap`'s).
+                let cast = if input.is_empty() {
+                    None
+                } else {
+                    comma(input)?;
+                    key(input, "cast")?;
+                    Some(input.parse()?)
+                };
+                Ok(Item::ReprField(name, Some((get, cast))))
             }
             "reprctor" => {
                 key(input, "reprctor")?;
@@ -709,9 +719,13 @@ fn repr(info: &Info) -> Tokens {
                 };
                 let value = match get {
                     None => quote!(#rt::text("_")),
-                    Some(g) => {
+                    Some((g, cast)) => {
                         let indent = (name.chars().count() + 4) as i64;
-                        quote!(#rt::group(#rt::nest(#indent, #rt::repr_prec::<R, _>(&self.#g(), 0))))
+                        let v = match cast {
+                            None => quote!(&self.#g()),
+                            Some(c) => quote!(<#c as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(self.#g()))),
+                        };
+                        quote!(#rt::group(#rt::nest(#indent, #rt::repr_prec::<R, _>(#v, 0))))
                     }
                 };
                 quote! {

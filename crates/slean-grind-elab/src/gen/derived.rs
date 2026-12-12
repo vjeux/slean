@@ -221,3 +221,88 @@ pub fn _private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_
         &e,
     ).map(lean_obj::Value::from_obj)
 }
+/// `Lean.Elab.Tactic.Grind.LiftActionCoreResult.closed.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_tactic_grind_lift_action_core_result_closed_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Elab.Tactic.Grind.ExtraTheorem.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_tactic_grind_extra_theorem_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj =
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                .apply(vec![i1_3.clone()]);
+        i1_4
+    };
+    x_6
+}
+/// `Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_tactic_grind_lift_action_core_result_subgoals_elim<A2, A4: lean_obj::Value>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `Lean.Elab.Tactic.Grind.ExtraTheorem.const.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_tactic_grind_extra_theorem_const_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj =
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                .apply(vec![i1_3.clone()]);
+        i1_4
+    };
+    x_5
+}
+/// `Lean.Elab.Tactic.Grind.ExtraTheorem.fvar.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_tactic_grind_extra_theorem_fvar_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_4: lean_obj::Obj =
+            <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                .apply(vec![i1_3.clone()]);
+        i1_4
+    };
+    x_5
+}
+/// `Lean.Elab.Tactic.Grind.LiftActionCoreResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_tactic_grind_lift_action_core_result_ctor_elim<
+    A2: lean_obj::Value,
+    A3,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}

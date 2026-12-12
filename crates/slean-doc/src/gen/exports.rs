@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f5369625bf36839c
+//! ports.txt fingerprint: 286d77b9547695aa
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -46,6 +46,19 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.VersoDocstringMarkup.parseFailure.elim" = crate::derived::lean_verso_docstring_markup_parse_failure_elim {
+        fn l_Lean_VersoDocstringMarkup_parseFailure_elim(x0: _ O, x1: lean_types::lean::doc_string::add::VersoDocstringMarkup, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_VersoDocstringMarkup_parseFailure_elim___redArg(x1, x3);
+    }
+    port "Lean.VersoDocstringMarkup.ctorElim" = crate::derived::lean_verso_docstring_markup_ctor_elim {
+        fn l_Lean_VersoDocstringMarkup_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::doc_string::add::VersoDocstringMarkup, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_VersoDocstringMarkup_ctorElim___boxed;
+        red_arg l_Lean_VersoDocstringMarkup_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.VersoDocstringMarkup.document.elim" = crate::derived::lean_verso_docstring_markup_document_elim {
+        fn l_Lean_VersoDocstringMarkup_document_elim(x0: _ O, x1: lean_types::lean::doc_string::add::VersoDocstringMarkup, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_VersoDocstringMarkup_document_elim___redArg(x1, x3);
+    }
     port "_private.Lean.DocString.Add.0.Lean.mkVersoParseMessage" = crate::doc_string::add::mk_verso_parse_message {
         fn l___private_Lean_DocString_Add_0__Lean_mkVersoParseMessage(x0: lean_types::lean::parser::types::InputContext, x1: lean_types::init::prelude::PosRaw, x2: lean_types::lean::parser::types::Error) -> lean_types::lean::message::BaseMessage<lean_types::lean::message::MessageData>;
     }
@@ -141,13 +154,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Data_Options] meta [];
     forward [
-        l_Lean_Doc_DeferredCheckSite_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim (boxed)
-        l_Lean_Doc_DeferredCheckSite_ctorElim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_decl_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_decl_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_moduleDoc_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Doc_DeferredCheckSite_moduleDoc_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Doc_deferredCheckExt];
@@ -165,6 +171,19 @@ lean_obj::export! {
         boxed l_Lean_Doc_instReprDeferredCheckSite_repr___boxed;
     }
     global l_Lean_Doc_instReprDeferredCheckSite = crate::derived::lean_doc_inst_repr_deferred_check_site;
+    port "Lean.Doc.DeferredCheckSite.moduleDoc.elim" = crate::derived::lean_doc_deferred_check_site_module_doc_elim {
+        fn l_Lean_Doc_DeferredCheckSite_moduleDoc_elim(x0: _ O, x1: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DeferredCheckSite_moduleDoc_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DeferredCheckSite.decl.elim" = crate::derived::lean_doc_deferred_check_site_decl_elim {
+        fn l_Lean_Doc_DeferredCheckSite_decl_elim(x0: _ O, x1: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DeferredCheckSite_decl_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DeferredCheckSite.ctorElim" = crate::derived::lean_doc_deferred_check_site_ctor_elim {
+        fn l_Lean_Doc_DeferredCheckSite_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_DeferredCheckSite_ctorElim___boxed;
+        red_arg l_Lean_Doc_DeferredCheckSite_ctorElim___redArg(x2, x4);
+    }
     port "_private.Lean.DocString.DeferredCheck.0.Lean.Doc.initFn._@.Lean.DocString.DeferredCheck.4160150515._hygCtx._hyg.2" = crate::options_startup::init_fn_deferred_check_ext {
         fn l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_types::lean::doc_string::deferred_check::DeferredCheck, lean_obj::LArray<lean_types::lean::doc_string::deferred_check::DeferredCheck>>;
         boxed l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2____boxed;
@@ -232,6 +251,38 @@ lean_obj::export! {
     global l___private_Lean_Elab_DocString_0__Lean_Doc_instTypeNameElabFootnote = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_footnote;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_instTypeNameElabImage = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_image;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_instTypeNameElabLink = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_type_name_elab_link;
+    port "Lean.Doc.SuggestionMode.ctorElim" = crate::derived::lean_doc_suggestion_mode_ctor_elim {
+        fn l_Lean_Doc_SuggestionMode_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_SuggestionMode_ctorElim___boxed;
+        red_arg l_Lean_Doc_SuggestionMode_ctorElim___redArg(x4 borrowed) boxed l_Lean_Doc_SuggestionMode_ctorElim___redArg___boxed;
+    }
+    port "Lean.Doc.DocArg.ctorElim" = crate::derived::lean_doc_doc_arg_ctor_elim {
+        fn l_Lean_Doc_DocArg_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::doc_string::DocArg, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_DocArg_ctorElim___boxed;
+        red_arg l_Lean_Doc_DocArg_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Doc.DocArg.num.elim" = crate::derived::lean_doc_doc_arg_num_elim {
+        fn l_Lean_Doc_DocArg_num_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::DocArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocArg_num_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.SuggestionMode.interactive.elim" = crate::derived::lean_doc_suggestion_mode_interactive_elim {
+        fn l_Lean_Doc_SuggestionMode_interactive_elim(x0: _ O, x1: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_SuggestionMode_interactive_elim___boxed;
+        red_arg l_Lean_Doc_SuggestionMode_interactive_elim___redArg(x3 borrowed) boxed l_Lean_Doc_SuggestionMode_interactive_elim___redArg___boxed;
+    }
+    port "Lean.Doc.DocArg.str.elim" = crate::derived::lean_doc_doc_arg_str_elim {
+        fn l_Lean_Doc_DocArg_str_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::DocArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocArg_str_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.SuggestionMode.batch.elim" = crate::derived::lean_doc_suggestion_mode_batch_elim {
+        fn l_Lean_Doc_SuggestionMode_batch_elim(x0: _ O, x1: u8 as lean_types::lean::elab::doc_string::SuggestionMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_SuggestionMode_batch_elim___boxed;
+        red_arg l_Lean_Doc_SuggestionMode_batch_elim___redArg(x3 borrowed) boxed l_Lean_Doc_SuggestionMode_batch_elim___redArg___boxed;
+    }
+    port "Lean.Doc.DocArg.ident.elim" = crate::derived::lean_doc_doc_arg_ident_elim {
+        fn l_Lean_Doc_DocArg_ident_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::DocArg, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocArg_ident_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Elab.DocString.0.Lean.Doc.delayLink" = crate::elab::doc_string::delay_link {
         fn l___private_Lean_Elab_DocString_0__Lean_Doc_delayLink(x0: lean_types::init::prelude::TSyntax) -> lean_types::lean::doc_string::extension::ElabInline;
     }
@@ -936,6 +987,35 @@ lean_obj::export! {
     global l_Lean_Doc_Data_instImpl_00___x40_Lean_Elab_DocString_Builtin_984454940____hygCtx___hyg_8_ = crate::derived::lean_doc_data_inst_impl_lean_elab_doc_string_builtin_984454940_hyg_ctx_hyg_8;
     global l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_Builtin_805460910____hygCtx___hyg_7_ = crate::derived::_private_lean_elab_doc_string_builtin_0_lean_doc_inst_impl_lean_elab_doc_string_builtin_805460910_hyg_ctx_hyg_7;
     global l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_instTypeNameNoInfo = crate::derived::_private_lean_elab_doc_string_builtin_0_lean_doc_inst_type_name_no_info;
+    port "Lean.Doc.DocHighlight.var.elim" = crate::derived::lean_doc_doc_highlight_var_elim {
+        fn l_Lean_Doc_DocHighlight_var_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocHighlight_var_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DocHighlight.const.elim" = crate::derived::lean_doc_doc_highlight_const_elim {
+        fn l_Lean_Doc_DocHighlight_const_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocHighlight_const_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DocHighlight.keyword.elim" = crate::derived::lean_doc_doc_highlight_keyword_elim {
+        fn l_Lean_Doc_DocHighlight_keyword_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocHighlight_keyword_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DocHighlight.field.elim" = crate::derived::lean_doc_doc_highlight_field_elim {
+        fn l_Lean_Doc_DocHighlight_field_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocHighlight_field_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DocHighlight.ctorElim" = crate::derived::lean_doc_doc_highlight_ctor_elim {
+        fn l_Lean_Doc_DocHighlight_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::doc_string::builtin::DocHighlight, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_DocHighlight_ctorElim___boxed;
+        red_arg l_Lean_Doc_DocHighlight_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Doc.DocHighlight.option.elim" = crate::derived::lean_doc_doc_highlight_option_elim {
+        fn l_Lean_Doc_DocHighlight_option_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocHighlight_option_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DocHighlight.literal.elim" = crate::derived::lean_doc_doc_highlight_literal_elim {
+        fn l_Lean_Doc_DocHighlight_literal_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::DocHighlight, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocHighlight_literal_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Elab.DocString.Builtin.0.Lean.Doc.elabExtraTerm" = crate::elab::doc_string::builtin::elab_extra_term {
         fn l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_elabExtraTerm(x0: lean_types::init::prelude::Syntax, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_DocString_Builtin_0__Lean_Doc_elabExtraTerm___boxed;
@@ -1583,18 +1663,24 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_DocString, runtime_initialize_Lean_Elab_DocString_Builtin_Parsing] meta [];
     forward [
-        l_Lean_Doc_DocScope_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.DocScope.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Doc_DocScope_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.DocScope.ctorElim (boxed)
-        l_Lean_Doc_DocScope_ctorElim___redArg(O, O) -> O; // Lean.Doc.DocScope.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Doc_DocScope_import_elim(O, O, O, O) -> O; // Lean.Doc.DocScope.import.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Doc_DocScope_import_elim___redArg(O, O) -> O; // Lean.Doc.DocScope.import.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Doc_DocScope_local_elim(O, O, O, O) -> O; // Lean.Doc.DocScope.local.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Doc_DocScope_local_elim___redArg(O, O) -> O; // Lean.Doc.DocScope.local.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_imports "_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.imports"] meta [constant l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_importsM "_private.Lean.Elab.DocString.Builtin.Scopes.0.Lean.Doc.importsM"];
+    port "Lean.Doc.DocScope.ctorElim" = crate::derived::lean_doc_doc_scope_ctor_elim {
+        fn l_Lean_Doc_DocScope_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::doc_string::builtin::scopes::DocScope, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Doc_DocScope_ctorElim___boxed;
+        red_arg l_Lean_Doc_DocScope_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Doc.DocScope.local.elim" = crate::derived::lean_doc_doc_scope_local_elim {
+        fn l_Lean_Doc_DocScope_local_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::scopes::DocScope, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocScope_local_elim___redArg(x1, x3);
+    }
+    port "Lean.Doc.DocScope.import.elim" = crate::derived::lean_doc_doc_scope_import_elim {
+        fn l_Lean_Doc_DocScope_import_elim(x0: _ O, x1: lean_types::lean::elab::doc_string::builtin::scopes::DocScope, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Doc_DocScope_import_elim___redArg(x1, x3);
+    }
     global l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_imports = crate::elab::doc_string::builtin::scopes::imports;
     global l___private_Lean_Elab_DocString_Builtin_Scopes_0__Lean_Doc_importsM = crate::elab::doc_string::builtin::scopes::imports_m;
     port "Lean.Doc.instFromDocArgDocScope._private_1" = crate::elab::doc_string::builtin::scopes::from_doc_arg_doc_scope {

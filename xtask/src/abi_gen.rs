@@ -3361,6 +3361,142 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             globals.insert(format!("{inst} = derived::{fi}"));
         }
     }
+    // The declarations with an entry so far (a derived row, a lambda, a parametric instance).
+    let emitted: std::collections::HashSet<String> = entries
+        .values()
+        .flatten()
+        .filter_map(|e| e.split_once(" = ").map(|(d, _)| d.to_string()))
+        .collect();
+    let snake_of = |d: &str| {
+        snake_decl(d)
+            .split('_')
+            .enumerate()
+            .filter(|(i, w)| *i == 0 || !w.is_empty())
+            .map(|(_, w)| w)
+            .collect::<Vec<_>>()
+            .join("_")
+    };
+    // spec 002 FR17: a derived `Inhabited` instance nothing above writes (a mutual block's,
+    // one over a type with value parameters such as LCNF's `Code (pu : Purity)`): its instance
+    // and default from their IR when straight-line, functions of their parameters.
+    let mut ir_decls: Vec<(String, String)> = Vec::new();
+    for (ty, classes) in &tdb.derived {
+        if !classes.iter().any(|(c, _)| *c == "Inhabited") {
+            continue;
+        }
+        let (ns, last) = match ty.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), ty.to_string()),
+        };
+        let inst = tdb
+            .derived_inst
+            .get(&(ty.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}"));
+        let default = tdb
+            .derived_decl
+            .get(&(ty.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{inst}.default"));
+        for d in [inst, default] {
+            ir_decls.push((d, "a derived instance".to_string()));
+        }
+    }
+    // The compiler's eliminators (`T.ctorElim`, `T.<c>.elim`): a `case` on the tag applying `k`
+    // to the matched constructor's fields, the same for every inductive type.
+    for module in owners.keys() {
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(ir) = module_ir(module) else {
+            continue;
+        };
+        for d in &ir.decls {
+            let slean_ir::types::Decl::Fdecl { name: n, .. } = d else {
+                continue;
+            };
+            let s = n.to_string();
+            if s.ends_with(".ctorElim") || s.ends_with(".elim") {
+                ir_decls.push((s, "an eliminator".to_string()));
+            }
+        }
+    }
+    // Each crate's derived function names so far.
+    let mut fn_names: std::collections::HashMap<String, std::collections::HashSet<String>> =
+        Default::default();
+    for (c, es) in &entries {
+        let names = fn_names.entry(c.to_string()).or_default();
+        for e in es {
+            if let Some((_, p)) = e.split_once(" = derived::") {
+                names.insert(p.split_whitespace().next().unwrap_or(p).to_string());
+            }
+        }
+    }
+    for (decl, _) in ir_decls {
+        if emitted.contains(&decl)
+            || hand_ported.contains(&decl)
+            || other_gen.contains(&decl)
+            || tdb.record(&decl).is_none()
+        {
+            continue;
+        }
+        let Some(module) = tdb.module_of(&decl) else {
+            continue;
+        };
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(c) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            continue;
+        };
+        let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c) else {
+            continue;
+        };
+        // Functions only: a nullary default is a constant, FR46's (derived-left-out.txt).
+        let Some(d) = lookup(&slean_ir::name::Name::from_dotted(&decl)).filter(
+            |d| matches!(d, slean_ir::types::Decl::Fdecl { params, .. } if !params.is_empty()),
+        ) else {
+            continue;
+        };
+        // `T.ctorElim` and the constructor `ctor`'s `T.ctor.elim` are both `t_ctor_elim`:
+        // numbered apart.
+        let names = fn_names.entry(c.to_string()).or_default();
+        let mut f = snake_of(&decl);
+        let base = f.clone();
+        let mut k = 1;
+        while names.contains(&f) {
+            f = format!("{base}_{k}");
+            k += 1;
+        }
+        let l = lams
+            .entry(c.to_string())
+            .or_insert_with(|| lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant));
+        match l.lambda_fn(&d, &f, true) {
+            Ok(src) => {
+                code.get_mut(c).expect("a derived crate").push_str(&src);
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{decl} = derived::{f}"));
+                names.insert(f);
+            }
+            Err(why) => {
+                if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                    eprintln!("derive from IR left compiled: {why}");
+                }
+            }
+        }
+    }
     for (c, l) in &lams {
         if let Some(text) = code.get_mut(c.as_str()) {
             text.push_str(&l.statics_block());

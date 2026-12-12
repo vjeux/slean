@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0d20457ecbcaab87
+//! ports.txt fingerprint: 5cccfd64dc633f6b
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -680,6 +680,48 @@ lean_obj::export! {
         boxed l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instReprStartsWithResult_repr___boxed;
     }
     global l___private_Lean_Meta_Tactic_Grind_AC_Seq_0__Lean_Grind_AC_instReprStartsWithResult = crate::derived::_private_lean_meta_tactic_grind_ac_seq_0_lean_grind_ac_inst_repr_starts_with_result;
+    port "Lean.Grind.AC.SubseqResult.prefix.elim" = crate::derived::lean_grind_ac_subseq_result_prefix_elim {
+        fn l_Lean_Grind_AC_SubseqResult_prefix_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubseqResult_prefix_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubseqResult.middle.elim" = crate::derived::lean_grind_ac_subseq_result_middle_elim {
+        fn l_Lean_Grind_AC_SubseqResult_middle_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubseqResult_middle_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubsetResult.false.elim" = crate::derived::lean_grind_ac_subset_result_false_elim {
+        fn l_Lean_Grind_AC_SubsetResult_false_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubsetResult_false_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubseqResult.suffix.elim" = crate::derived::lean_grind_ac_subseq_result_suffix_elim {
+        fn l_Lean_Grind_AC_SubseqResult_suffix_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubseqResult_suffix_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubseqResult.exact.elim" = crate::derived::lean_grind_ac_subseq_result_exact_elim {
+        fn l_Lean_Grind_AC_SubseqResult_exact_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubseqResult_exact_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubsetResult.exact.elim" = crate::derived::lean_grind_ac_subset_result_exact_elim {
+        fn l_Lean_Grind_AC_SubsetResult_exact_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubsetResult_exact_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubsetResult.strict.elim" = crate::derived::lean_grind_ac_subset_result_strict_elim {
+        fn l_Lean_Grind_AC_SubsetResult_strict_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubsetResult_strict_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubseqResult.ctorElim" = crate::derived::lean_grind_ac_subseq_result_ctor_elim {
+        fn l_Lean_Grind_AC_SubseqResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Grind_AC_SubseqResult_ctorElim___boxed;
+        red_arg l_Lean_Grind_AC_SubseqResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Grind.AC.SubseqResult.false.elim" = crate::derived::lean_grind_ac_subseq_result_false_elim {
+        fn l_Lean_Grind_AC_SubseqResult_false_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::seq::SubseqResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Grind_AC_SubseqResult_false_elim___redArg(x1, x3);
+    }
+    port "Lean.Grind.AC.SubsetResult.ctorElim" = crate::derived::lean_grind_ac_subset_result_ctor_elim {
+        fn l_Lean_Grind_AC_SubsetResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::ac::seq::SubsetResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Grind_AC_SubsetResult_ctorElim___boxed;
+        red_arg l_Lean_Grind_AC_SubsetResult_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Grind.AC.Seq.length" = crate::ac::seq::length {
         fn l_Lean_Grind_AC_Seq_length(x0: &lean_types::init::grind::ac::Seq) -> lean_obj::Nat;
         boxed l_Lean_Grind_AC_Seq_length___boxed;
@@ -805,6 +847,79 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_AC_instInhabitedState_default = crate::derived::lean_meta_grind_ac_inst_inhabited_state_default;
     global l_Lean_Meta_Grind_AC_instInhabitedStruct = crate::derived::lean_meta_grind_ac_inst_inhabited_struct;
     global l_Lean_Meta_Grind_AC_instInhabitedStruct_default = crate::derived::lean_meta_grind_ac_inst_inhabited_struct_default;
+    port "Lean.Meta.Grind.AC.EqCnstrProof.swap.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_swap_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_swap_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_idempotent_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac__idempotent_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac__idempotent_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_erase0_rhs_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_erase0__rhs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_erase0__rhs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_ac_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__ac_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_head_idempotent_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__head__idempotent_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__head__idempotent_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_simp_ac_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_simp__ac_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_simp__ac_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.erase0.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_erase0_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_erase0_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_erase0_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_AC_EqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.erase_dup.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_erase_dup_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.simp_prefix.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_simp_prefix_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_simp__prefix_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_simp__prefix_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_tail_idempotent_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__tail__idempotent_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose__tail__idempotent_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.core.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_superpose_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_superpose_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_superpose_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.refl.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_refl_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_refl_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_refl_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.simp_suffix.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_simp_suffix_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_simp__suffix_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_simp__suffix_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.simp_exact.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_simp_exact_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_simp__exact_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_simp__exact_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.simp_middle.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_simp_middle_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_simp__middle_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_simp__middle_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim" = crate::derived::lean_meta_grind_ac_eq_cnstr_proof_erase_dup_rhs_elim {
+        fn l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup__rhs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::ac::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AC_EqCnstrProof_erase__dup__rhs_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.AC.EqCnstr.compare" = crate::ac::eq::entry_eq_cnstr_compare {
         fn l_Lean_Meta_Grind_AC_EqCnstr_compare(x0: &lean_types::lean::meta::tactic::grind::ac::types::EqCnstr, x1: &lean_types::lean::meta::tactic::grind::ac::types::EqCnstr) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Meta_Grind_AC_EqCnstr_compare___boxed;
@@ -2434,34 +2549,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Grind_Ring_CommSemiringAdapter, runtime_initialize_Lean_Meta_Tactic_Grind_Types, runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_Arith_Poly] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_coreS_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.coreS.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_coreS_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.coreS.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_div_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_div_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_gcd_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_gcd_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_mul_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_mul_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_numEq0_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.numEq0.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_numEq0_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.numEq0.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_simp_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_simp_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_superpose_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_superpose_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_input_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.input.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_input_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.input.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_normEq0_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.normEq0.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_normEq0_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.normEq0.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_step_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_step_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateOfMonadOfMonadCommRingState___redArg___lam__1(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState._redArg._lam_1 def (TObject, Object) : TObject
         l_Lean_Meta_Grind_Arith_CommRing_instMonadRingStateOfMonadOfMonadCommRingState___redArg___lam__2(O, O) -> O; // Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState._redArg._lam_2 def (TObject, Object) : TObject
     ];
@@ -2477,6 +2564,60 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedSemiringState_default = crate::derived::lean_meta_grind_arith_comm_ring_inst_inhabited_semiring_state_default;
     global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState = crate::derived::lean_meta_grind_arith_comm_ring_inst_inhabited_state;
     global l_Lean_Meta_Grind_Arith_CommRing_instInhabitedState_default = crate::derived::lean_meta_grind_arith_comm_ring_inst_inhabited_state_default;
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.mul.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_mul_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_mul_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_mul_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.div.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_div_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_div_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_div_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.coreS.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_core_s_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_coreS_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_coreS_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.PolyDerivation.step.elim" = crate::derived::lean_meta_grind_arith_comm_ring_poly_derivation_step_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_step_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_step_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.PolyDerivation.normEq0.elim" = crate::derived::lean_meta_grind_arith_comm_ring_poly_derivation_norm_eq0_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_normEq0_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_normEq0_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.PolyDerivation.input.elim" = crate::derived::lean_meta_grind_arith_comm_ring_poly_derivation_input_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_input_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_input_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.gcd.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_gcd_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_gcd_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_gcd_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.superpose.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_superpose_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_superpose_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_superpose_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.PolyDerivation.ctorElim" = crate::derived::lean_meta_grind_arith_comm_ring_poly_derivation_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::PolyDerivation, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_PolyDerivation_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.simp.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_simp_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_simp_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_simp_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.CommRing.EqCnstrProof.numEq0.elim" = crate::derived::lean_meta_grind_arith_comm_ring_eq_cnstr_proof_num_eq0_elim {
+        fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_numEq0_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_CommRing_EqCnstrProof_numEq0_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.Arith.CommRing.EqCnstr.compare" = crate::arith::comm_ring::types::entry_eq_cnstr_compare {
         fn l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_compare(x0: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr, x1: &lean_types::lean::meta::tactic::grind::arith::comm_ring::types::EqCnstr) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lean_Meta_Grind_Arith_CommRing_EqCnstr_compare___boxed;
@@ -3350,6 +3491,23 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default "Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult.default", constant l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult "Lean.Meta.Grind.Arith.Cutsat.instInhabitedFindIntValResult"] meta [];
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedFindIntValResult_default = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_find_int_val_result_default;
+    port "Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found.elim" = crate::derived::lean_meta_grind_arith_cutsat_find_int_val_result_found_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_found_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_found_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq.elim" = crate::derived::lean_meta_grind_arith_cutsat_find_int_val_result_diseq_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_diseq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_diseq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_find_int_val_result_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd.elim" = crate::derived::lean_meta_grind_arith_cutsat_find_int_val_result_dvd_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_dvd_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::search::FindIntValResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_FindIntValResult_dvd_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.Arith.Cutsat.CooperSplit.assert" = crate::arith::cutsat::search::cooper_split_assert {
         fn l_Lean_Meta_Grind_Arith_Cutsat_CooperSplit_assert(x0: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplit, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Cutsat_CooperSplit_assert___boxed;
@@ -3522,6 +3680,34 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_Cutsat_Search_instBEqKind = crate::derived::lean_meta_grind_arith_cutsat_search_inst_beq_kind;
     global l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind: u8 = crate::derived::lean_meta_grind_arith_cutsat_search_inst_inhabited_kind;
     global l_Lean_Meta_Grind_Arith_Cutsat_Search_instInhabitedKind_default: u8 = crate::derived::lean_meta_grind_arith_cutsat_search_inst_inhabited_kind_default;
+    port "Lean.Meta.Grind.Arith.Cutsat.CaseKind.cooper.elim" = crate::derived::lean_meta_grind_arith_cutsat_case_kind_cooper_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_cooper_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_cooper_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat.elim" = crate::derived::lean_meta_grind_arith_cutsat_search_kind_rat_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_rat_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_rat_elim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_rat_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_rat_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int.elim" = crate::derived::lean_meta_grind_arith_cutsat_search_kind_int_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_int_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_int_elim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_int_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_int_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.Search.Kind.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_search_kind_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::Kind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Grind_Arith_Cutsat_Search_Kind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.CaseKind.diseq.elim" = crate::derived::lean_meta_grind_arith_cutsat_case_kind_diseq_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_diseq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_diseq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.CaseKind.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_case_kind_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::search_m::CaseKind, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_CaseKind_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Meta.Grind.Arith.Cutsat.isApprox" = crate::arith::cutsat::search_m::is_approx {
         fn l_Lean_Meta_Grind_Arith_Cutsat_isApprox(x0: slot scalar u8, x1: slot cell, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::SearchM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Cutsat_isApprox___boxed;
@@ -3558,154 +3744,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Int_Linear, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_Util, runtime_initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_Types] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_dec_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.dec.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_dec_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.dec.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_last_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.last.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_last_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.last.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_commRingNorm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.commRingNorm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_commRingNorm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.commRingNorm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core0_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.core0.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core0_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.core0.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_coreToInt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.coreToInt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_coreToInt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.coreToInt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_divCoeffs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.divCoeffs.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_divCoeffs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.divCoeffs.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_neg_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.neg.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_neg_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.neg.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_norm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.norm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_norm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.norm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_reorder_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.reorder.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_reorder_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.reorder.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.subst.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.subst.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_commRingNorm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.commRingNorm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_commRingNorm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.commRingNorm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2081_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.cooper₁.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2081_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.cooper₁.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2082_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.cooper₂.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2082_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.cooper₂.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_coreOfNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.coreOfNat.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_coreOfNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.coreOfNat.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_divCoeffs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.divCoeffs.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_divCoeffs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.divCoeffs.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_elim_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.elim.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_elim_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.elim.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_norm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.norm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_norm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.norm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ofEq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ofEq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ofEq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ofEq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_reorder_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.reorder.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_reorder_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.reorder.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveCombine_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.solveCombine.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveCombine_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.solveCombine.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveElim_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.solveElim.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveElim_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.solveElim.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.subst.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.subst.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_commRingNorm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.commRingNorm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_commRingNorm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.commRingNorm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core0_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core0.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core0_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core0.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_coreToInt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.coreToInt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_coreToInt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.coreToInt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnCommRing_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnCommRing.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnCommRing_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnCommRing.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNatCommRing_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnNatCommRing.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNatCommRing_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnNatCommRing.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnNat.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnNat.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defn_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defn.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defn_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defn.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_divCoeffs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.divCoeffs.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_divCoeffs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.divCoeffs.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_div_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.div.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_div_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.div.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mod_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mod.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mod_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mod.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mul_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mul.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mul_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mul.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_norm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.norm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_norm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.norm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofLeGe_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofLeGe.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofLeGe_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofLeGe.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofZeroDvd_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofZeroDvd.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofZeroDvd_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofZeroDvd.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_pow_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.pow.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_pow_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.pow.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_reorder_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.reorder.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_reorder_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.reorder.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.subst.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.subst.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_bound_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.bound.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_bound_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.bound.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combineDivCoeffs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combineDivCoeffs.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combineDivCoeffs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combineDivCoeffs.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combine_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combine.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combine_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combine.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_commRingNorm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.commRingNorm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_commRingNorm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.commRingNorm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_cooper_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.cooper.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_cooper_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.cooper.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreNeg_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreNeg.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreNeg_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreNeg.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreToInt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreToInt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreToInt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreToInt.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dec_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dec.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dec_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dec.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_divCoeffs_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.divCoeffs.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_divCoeffs_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.divCoeffs.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dvdTight_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dvdTight.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dvdTight_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dvdTight.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_negDvdTight_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.negDvdTight.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_negDvdTight_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.negDvdTight.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_norm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.norm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_norm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.norm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofDiseqSplit_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofDiseqSplit.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofDiseqSplit_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofDiseqSplit.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofLeDiseq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofLeDiseq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofLeDiseq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofLeDiseq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofNatNonneg_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofNatNonneg.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofNatNonneg_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofNatNonneg.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_reorder_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.reorder.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_reorder_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.reorder.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_cooper_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.cooper.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_cooper_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.cooper.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_diseq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.diseq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_diseq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.diseq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_dvd_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.dvd.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_dvd_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.dvd.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_eq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.eq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_eq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.eq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.le.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Cutsat.UnsatProof.le.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Meta_Grind_Arith_Cutsat_cutsatExt];
@@ -3718,6 +3756,296 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_Cutsat_instHashablePoly__lean = crate::derived::lean_meta_grind_arith_cutsat_inst_hashable_poly_lean;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_state;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedState_default = crate::derived::lean_meta_grind_arith_cutsat_inst_inhabited_state_default;
+    port "Lean.Meta.Grind.Arith.Cutsat.UnsatProof.le.elim" = crate::derived::lean_meta_grind_arith_cutsat_unsat_proof_le_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_le_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofLeDiseq.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_of_le_diseq_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofLeDiseq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofLeDiseq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.norm.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_norm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_norm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combine.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_combine_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combine_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combine_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.reorder.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_reorder_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_reorder_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_reorder_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.bound.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_bound_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_bound_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_bound_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.reorder.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_reorder_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_reorder_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_reorder_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.divCoeffs.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_div_coeffs_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_divCoeffs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_divCoeffs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreNeg.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_core_neg_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreNeg_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreNeg_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.divCoeffs.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_div_coeffs_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_divCoeffs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_divCoeffs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofZeroDvd.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_of_zero_dvd_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofZeroDvd_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofZeroDvd_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.commRingNorm.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_comm_ring_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_commRingNorm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_commRingNorm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.core0.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_core0_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core0_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_core0_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnNat.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_defn_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofDiseqSplit.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_of_diseq_split_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofDiseqSplit_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofDiseqSplit_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.UnsatProof.cooper.elim" = crate::derived::lean_meta_grind_arith_cutsat_unsat_proof_cooper_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_cooper_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_cooper_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.last.elim" = crate::derived::lean_meta_grind_arith_cutsat_cooper_split_proof_last_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_last_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_last_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.elim.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_elim_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_elim_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_elim_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.reorder.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_reorder_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_reorder_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_reorder_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.divCoeffs.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_div_coeffs_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_divCoeffs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_divCoeffs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.pow.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_pow_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_pow_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_pow_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.dec.elim" = crate::derived::lean_meta_grind_arith_cutsat_cooper_split_proof_dec_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_dec_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_dec_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.reorder.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_reorder_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_reorder_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_reorder_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mul.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_mul_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mul_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mul_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.UnsatProof.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_unsat_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.negDvdTight.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_neg_dvd_tight_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_negDvdTight_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_negDvdTight_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.CooperSplitProof.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_cooper_split_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::CooperSplitProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_CooperSplitProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.commRingNorm.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_comm_ring_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_commRingNorm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_commRingNorm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.solveElim.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_solve_elim_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveElim_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveElim_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.cooper₁.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_cooper_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2081_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2081_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.coreToInt.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_core_to_int_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_coreToInt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_coreToInt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.UnsatProof.eq.elim" = crate::derived::lean_meta_grind_arith_cutsat_unsat_proof_eq_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_eq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_eq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.divCoeffs.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_div_coeffs_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_divCoeffs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_divCoeffs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.neg.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_neg_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_neg_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_neg_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.coreToInt.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_core_to_int_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_coreToInt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_coreToInt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.core0.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_core0_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core0_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_core0_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.coreToInt.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_core_to_int_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreToInt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_coreToInt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.ofLeGe.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_of_le_ge_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofLeGe_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_ofLeGe_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.norm.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_norm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_norm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.combineDivCoeffs.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_combine_div_coeffs_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combineDivCoeffs_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_combineDivCoeffs_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.commRingNorm.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_comm_ring_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_commRingNorm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_commRingNorm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.ofNatNonneg.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_of_nat_nonneg_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofNatNonneg_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_ofNatNonneg_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.norm.elim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_norm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_norm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.div.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_div_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_div_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_div_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.cooper.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_cooper_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_cooper_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_cooper_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defn.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_defn_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defn_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defn_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.UnsatProof.dvd.elim" = crate::derived::lean_meta_grind_arith_cutsat_unsat_proof_dvd_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_dvd_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_dvd_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dec.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_dec_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dec_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dec_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnCommRing.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_defn_comm_ring_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnCommRing_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnCommRing_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.UnsatProof.diseq.elim" = crate::derived::lean_meta_grind_arith_cutsat_unsat_proof_diseq_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_diseq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_diseq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.cooper₂.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_cooper_elim_1 {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2082_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_cooper_u2082_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DiseqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_cutsat_diseq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DiseqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DiseqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.dvdTight.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_dvd_tight_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dvdTight_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_dvdTight_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.ofEq.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_of_eq_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ofEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_ofEq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.solveCombine.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_solve_combine_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveCombine_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_solveCombine_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.LeCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_cutsat_le_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::LeCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_LeCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.mod.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_mod_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mod_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_mod_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.commRingNorm.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_comm_ring_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_commRingNorm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_commRingNorm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.coreOfNat.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_core_of_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_coreOfNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_coreOfNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.EqCnstrProof.defnNatCommRing.elim" = crate::derived::lean_meta_grind_arith_cutsat_eq_cnstr_proof_defn_nat_comm_ring_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNatCommRing_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_EqCnstrProof_defnNatCommRing_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Cutsat.DvdCnstrProof.norm.elim" = crate::derived::lean_meta_grind_arith_cutsat_dvd_cnstr_proof_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_norm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::cutsat::types::DvdCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Cutsat_DvdCnstrProof_norm_elim___redArg(x1, x3);
+    }
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedLeCnstr = crate::arith::cutsat::types::inst_inhabited_le_cnstr;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr = crate::arith::cutsat::types::inst_inhabited_dvd_cnstr;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred = crate::arith::cutsat::types::inst_inhabited_cooper_split_pred;
@@ -5285,101 +5613,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Grind_Ring_CommSolver, runtime_initialize_Init_Grind_Ordered_Linarith, runtime_initialize_Lean_Meta_Tactic_Grind_Types] meta [];
     forward [
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_coreOfNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.coreOfNat.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_coreOfNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.coreOfNat.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.core.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.core.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_neg_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.neg.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_neg_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.neg.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_oneNeZero_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.oneNeZero.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_oneNeZero_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.oneNeZero.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ring_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ring.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ring_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ring.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst1_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst1.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst1_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst1.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coeff_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coeff.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coeff_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coeff.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreCommRing_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coreCommRing.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreCommRing_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coreCommRing.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreOfNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coreOfNat.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreOfNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coreOfNat.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_neg_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.neg.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_neg_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.neg.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.subst.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.EqCnstrProof.subst.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_combine_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.combine.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_combine_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.combine.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_coreOfNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.coreOfNat.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_coreOfNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.coreOfNat.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.core.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.core.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_dec_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.dec.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_dec_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.dec.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_norm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.norm.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_norm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.norm.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCoreOfNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.notCoreOfNat.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCoreOfNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.notCoreOfNat.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCore_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.notCore.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCore_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.notCore.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofDiseqSplit_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofDiseqSplit.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofDiseqSplit_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofDiseqSplit.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEqOfNat_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofEqOfNat.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEqOfNat_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofEqOfNat.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofEq.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofEq.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_oneGtZero_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.oneGtZero.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_oneGtZero_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.oneGtZero.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ringEq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ringEq.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ringEq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ringEq.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ring_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ring.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ring_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ring.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_subst_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.subst.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_subst_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.subst.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_cancelDen_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.cancelDen.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_cancelDen_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.cancelDen.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_cancelDen_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.cancelDen.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_cancelDen_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.cancelDen.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_symm_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.symm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_symm_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.symm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_cancelDen_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.cancelDen.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_cancelDen_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.cancelDen.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_core_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.core.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_core_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.core.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_notCore_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.notCore.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_notCore_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.notCore.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.ctorElim (boxed)
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_ctorElim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_diseq_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.diseq.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_diseq_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.diseq.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_lt_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.lt.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Grind_Arith_Linear_UnsatProof_lt_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Arith.Linear.UnsatProof.lt.elim._redArg def (Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Meta_Grind_Arith_Linear_linearExt];
@@ -5399,6 +5632,189 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedState_default = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_state_default;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_struct;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct_default = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_struct_default;
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.cancelDen.elim" = crate::derived::lean_meta_grind_arith_linear_ring_diseq_cnstr_proof_cancel_den_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_cancelDen_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_cancelDen_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.UnsatProof.lt.elim" = crate::derived::lean_meta_grind_arith_linear_unsat_proof_lt_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_UnsatProof_lt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_UnsatProof_lt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.UnsatProof.diseq.elim" = crate::derived::lean_meta_grind_arith_linear_unsat_proof_diseq_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_UnsatProof_diseq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::UnsatProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_UnsatProof_diseq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.norm.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_norm_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_norm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_norm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coreCommRing.elim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_core_comm_ring_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreCommRing_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreCommRing_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.cancelDen.elim" = crate::derived::lean_meta_grind_arith_linear_ring_ineq_cnstr_proof_cancel_den_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_cancelDen_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_cancelDen_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.dec.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_dec_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_dec_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_dec_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.neg.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_neg_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_neg_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_neg_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst1.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_subst1_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst1_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst1_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_ring_ineq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.neg.elim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_neg_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_neg_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_neg_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_ring_eq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::RingEqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.oneGtZero.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_one_gt_zero_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_oneGtZero_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_oneGtZero_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_linear_ring_diseq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.notCoreOfNat.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_not_core_of_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCoreOfNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCoreOfNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.oneNeZero.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_one_ne_zero_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_oneNeZero_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_oneNeZero_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofEq.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_of_eq_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.notCore.elim" = crate::derived::lean_meta_grind_arith_linear_ring_ineq_cnstr_proof_not_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_notCore_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_notCore_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingDiseqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_ring_diseq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::RingDiseqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingDiseqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_linear_ring_eq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingEqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.combine.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_combine_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_combine_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_combine_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.UnsatProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_unsat_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_UnsatProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::UnsatProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_UnsatProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_UnsatProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.coreOfNat.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_core_of_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_coreOfNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_coreOfNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ring.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_ring_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ring_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ring_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingIneqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_linear_ring_ineq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingIneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingIneqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.cancelDen.elim" = crate::derived::lean_meta_grind_arith_linear_ring_eq_cnstr_proof_cancel_den_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_cancelDen_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingEqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_cancelDen_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ring.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_ring_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ring_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ring_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofDiseqSplit.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_of_diseq_split_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofDiseqSplit_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofDiseqSplit_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.coreOfNat.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_core_of_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_coreOfNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_coreOfNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coeff.elim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_coeff_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coeff_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coeff_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.notCore.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_not_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCore_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_notCore_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.ctorElim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_ctor_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.EqCnstrProof.coreOfNat.elim" = crate::derived::lean_meta_grind_arith_linear_eq_cnstr_proof_core_of_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreOfNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::EqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_EqCnstrProof_coreOfNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ringEq.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_ring_eq_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ringEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ringEq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.ofEqOfNat.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_of_eq_of_nat_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEqOfNat_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_ofEqOfNat_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.DiseqCnstrProof.subst.elim" = crate::derived::lean_meta_grind_arith_linear_diseq_cnstr_proof_subst_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::DiseqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_DiseqCnstrProof_subst_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.IneqCnstrProof.core.elim" = crate::derived::lean_meta_grind_arith_linear_ineq_cnstr_proof_core_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_core_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::IneqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_IneqCnstrProof_core_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Arith.Linear.RingEqCnstrProof.symm.elim" = crate::derived::lean_meta_grind_arith_linear_ring_eq_cnstr_proof_symm_elim {
+        fn l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_symm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::arith::linear::types::RingEqCnstrProof, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Arith_Linear_RingEqCnstrProof_symm_elim___redArg(x1, x3);
+    }
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedDiseqCnstr = crate::arith::linear::types::inst_inhabited_diseq_cnstr;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedEqCnstr = crate::arith::linear::types::inst_inhabited_eq_cnstr;
     port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Types.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.Types.874591972._hygCtx._hyg.2" = crate::solver_ext_startup::init_fn_linear_ext {
@@ -6026,6 +6442,59 @@ lean_obj::export! {
     globals [l_Lean_Meta_Grind_extensionMapRef, l_Lean_Meta_Grind_grindExt, l_Lean_Meta_Grind_liaExt, l_Lean_Meta_Grind_normExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2724751884____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_normExt, init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_420965636____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_extensionMapRef, init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_793357512____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_grindExt, init l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_4077740362____hygCtx___hyg_2_ -> l_Lean_Meta_Grind_liaExt] meta [constant l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___auto__1 "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._auto_1", constant l_Lean_Meta_Grind_registerAttr___auto__1 "Lean.Meta.Grind.registerAttr._auto_1"];
+    port "Lean.Meta.Grind.AttrKind.infer.elim" = crate::derived::lean_meta_grind_attr_kind_infer_elim {
+        fn l_Lean_Meta_Grind_AttrKind_infer_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_infer_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.intro.elim" = crate::derived::lean_meta_grind_attr_kind_intro_elim {
+        fn l_Lean_Meta_Grind_AttrKind_intro_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_intro_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.ctorElim" = crate::derived::lean_meta_grind_attr_kind_ctor_elim {
+        fn l_Lean_Meta_Grind_AttrKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::attr::AttrKind, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_AttrKind_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_AttrKind_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.AttrKind.ext.elim" = crate::derived::lean_meta_grind_attr_kind_ext_elim {
+        fn l_Lean_Meta_Grind_AttrKind_ext_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_ext_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.ematch.elim" = crate::derived::lean_meta_grind_attr_kind_ematch_elim {
+        fn l_Lean_Meta_Grind_AttrKind_ematch_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_ematch_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.unfold.elim" = crate::derived::lean_meta_grind_attr_kind_unfold_elim {
+        fn l_Lean_Meta_Grind_AttrKind_unfold_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_unfold_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.homoPred.elim" = crate::derived::lean_meta_grind_attr_kind_homo_pred_elim {
+        fn l_Lean_Meta_Grind_AttrKind_homoPred_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_homoPred_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.homo.elim" = crate::derived::lean_meta_grind_attr_kind_homo_elim {
+        fn l_Lean_Meta_Grind_AttrKind_homo_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_homo_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.cases.elim" = crate::derived::lean_meta_grind_attr_kind_cases_elim {
+        fn l_Lean_Meta_Grind_AttrKind_cases_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_cases_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.funCC.elim" = crate::derived::lean_meta_grind_attr_kind_fun_cc_elim {
+        fn l_Lean_Meta_Grind_AttrKind_funCC_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_funCC_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.symbol.elim" = crate::derived::lean_meta_grind_attr_kind_symbol_elim {
+        fn l_Lean_Meta_Grind_AttrKind_symbol_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_symbol_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.norm.elim" = crate::derived::lean_meta_grind_attr_kind_norm_elim {
+        fn l_Lean_Meta_Grind_AttrKind_norm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_norm_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.AttrKind.inj.elim" = crate::derived::lean_meta_grind_attr_kind_inj_elim {
+        fn l_Lean_Meta_Grind_AttrKind_inj_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::attr::AttrKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_AttrKind_inj_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.getAttrKindCore" = crate::attr::entry_get_attr_kind_core {
         fn l_Lean_Meta_Grind_getAttrKindCore(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::meta::tactic::grind::attr::AttrKind via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Grind_getAttrKindCore___boxed;
@@ -6504,6 +6973,31 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instReprCheckResult_repr___boxed;
     }
     global l_Lean_Meta_Grind_instReprCheckResult = crate::derived::lean_meta_grind_inst_repr_check_result;
+    port "Lean.Meta.Grind.CheckResult.propagated.elim" = crate::derived::lean_meta_grind_check_result_propagated_elim {
+        fn l_Lean_Meta_Grind_CheckResult_propagated_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_CheckResult_propagated_elim___boxed;
+        red_arg l_Lean_Meta_Grind_CheckResult_propagated_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_CheckResult_propagated_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.CheckResult.ctorElim" = crate::derived::lean_meta_grind_check_result_ctor_elim {
+        fn l_Lean_Meta_Grind_CheckResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_CheckResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_CheckResult_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Grind_CheckResult_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.CheckResult.none.elim" = crate::derived::lean_meta_grind_check_result_none_elim {
+        fn l_Lean_Meta_Grind_CheckResult_none_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_CheckResult_none_elim___boxed;
+        red_arg l_Lean_Meta_Grind_CheckResult_none_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_CheckResult_none_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.CheckResult.closed.elim" = crate::derived::lean_meta_grind_check_result_closed_elim {
+        fn l_Lean_Meta_Grind_CheckResult_closed_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_CheckResult_closed_elim___boxed;
+        red_arg l_Lean_Meta_Grind_CheckResult_closed_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_CheckResult_closed_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.CheckResult.progress.elim" = crate::derived::lean_meta_grind_check_result_progress_elim {
+        fn l_Lean_Meta_Grind_CheckResult_progress_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_CheckResult_progress_elim___boxed;
+        red_arg l_Lean_Meta_Grind_CheckResult_progress_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_CheckResult_progress_elim___redArg___boxed;
+    }
     port "Lean.Meta.Grind.CheckResult.lt" = crate::check_result::lt {
         fn l_Lean_Meta_Grind_CheckResult_lt(x0: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult, x1: u8 as lean_types::lean::meta::tactic::grind::check_result::CheckResult) -> bool;
         boxed l_Lean_Meta_Grind_CheckResult_lt___boxed;
@@ -6754,6 +7248,23 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_EMatch_instInhabitedContext_default = crate::derived::lean_meta_grind_ematch_inst_inhabited_context_default;
     global l_Lean_Meta_Grind_EMatch_instInhabitedSearchState = crate::derived::lean_meta_grind_ematch_inst_inhabited_search_state;
     global l_Lean_Meta_Grind_EMatch_instInhabitedSearchState_default = crate::derived::lean_meta_grind_ematch_inst_inhabited_search_state_default;
+    port "Lean.Meta.Grind.EMatch.Cnstr.match.elim" = crate::derived::lean_meta_grind_ematch_cnstr_match_elim {
+        fn l_Lean_Meta_Grind_EMatch_Cnstr_match_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::e_match::Cnstr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatch_Cnstr_match_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatch.Cnstr.continue.elim" = crate::derived::lean_meta_grind_ematch_cnstr_continue_elim {
+        fn l_Lean_Meta_Grind_EMatch_Cnstr_continue_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::e_match::Cnstr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatch_Cnstr_continue_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatch.Cnstr.offset.elim" = crate::derived::lean_meta_grind_ematch_cnstr_offset_elim {
+        fn l_Lean_Meta_Grind_EMatch_Cnstr_offset_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::e_match::Cnstr, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatch_Cnstr_offset_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatch.Cnstr.ctorElim" = crate::derived::lean_meta_grind_ematch_cnstr_ctor_elim {
+        fn l_Lean_Meta_Grind_EMatch_Cnstr_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::e_match::Cnstr, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatch_Cnstr_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatch_Cnstr_ctorElim___redArg(x2, x4);
+    }
     port "_private.Lean.Meta.Tactic.Grind.EMatch.0.Lean.Meta.Grind.EMatch.assign?" = crate::e_match::assign_q {
         fn l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_assign_x3f(x0: lean_types::lean::meta::tactic::grind::e_match::Choice, x1: &lean_obj::Nat, x2: lean_types::lean::expr::Expr, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::Option<lean_types::lean::meta::tactic::grind::e_match::Choice> via lean_types::monad::GoalM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_EMatch_0__Lean_Meta_Grind_EMatch_assign_x3f___boxed;
@@ -7033,6 +7544,69 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_NormalizePattern_instReprPatternArgKind = crate::derived::lean_meta_grind_normalize_pattern_inst_repr_pattern_arg_kind;
     global l_Lean_Meta_Grind_instInhabitedSymbolPriorityEntry = crate::derived::lean_meta_grind_inst_inhabited_symbol_priority_entry;
     global l_Lean_Meta_Grind_instInhabitedSymbolPriorityEntry_default = crate::derived::lean_meta_grind_inst_inhabited_symbol_priority_entry_default;
+    port "Lean.Meta.Grind.MinIndexableMode.both.elim" = crate::derived::lean_meta_grind_min_indexable_mode_both_elim {
+        fn l_Lean_Meta_Grind_MinIndexableMode_both_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::MinIndexableMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_MinIndexableMode_both_elim___boxed;
+        red_arg l_Lean_Meta_Grind_MinIndexableMode_both_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_MinIndexableMode_both_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.NormalizePattern.PatternArgKind.ctorElim" = crate::derived::lean_meta_grind_normalize_pattern_pattern_arg_kind_ctor_elim {
+        fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.NormalizePattern.PatternArgKind.typeFormer.elim" = crate::derived::lean_meta_grind_normalize_pattern_pattern_arg_kind_type_former_elim {
+        fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_typeFormer_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_typeFormer_elim___boxed;
+        red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_typeFormer_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_typeFormer_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.NormalizePattern.PatternArgKind.proof.elim" = crate::derived::lean_meta_grind_normalize_pattern_pattern_arg_kind_proof_elim {
+        fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_proof_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_proof_elim___boxed;
+        red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_proof_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_proof_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.MinIndexableMode.ctorElim" = crate::derived::lean_meta_grind_min_indexable_mode_ctor_elim {
+        fn l_Lean_Meta_Grind_MinIndexableMode_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::MinIndexableMode, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_MinIndexableMode_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_MinIndexableMode_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Grind_MinIndexableMode_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.MinIndexableMode.no.elim" = crate::derived::lean_meta_grind_min_indexable_mode_no_elim {
+        fn l_Lean_Meta_Grind_MinIndexableMode_no_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::MinIndexableMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_MinIndexableMode_no_elim___boxed;
+        red_arg l_Lean_Meta_Grind_MinIndexableMode_no_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_MinIndexableMode_no_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.CheckCoverageResult.missing.elim" = crate::derived::lean_meta_grind_check_coverage_result_missing_elim {
+        fn l_Lean_Meta_Grind_CheckCoverageResult_missing_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_CheckCoverageResult_missing_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.NormalizePattern.PatternArgKind.instImplicit.elim" = crate::derived::lean_meta_grind_normalize_pattern_pattern_arg_kind_inst_implicit_elim {
+        fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_instImplicit_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_instImplicit_elim___boxed;
+        red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_instImplicit_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_instImplicit_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.MinIndexableMode.yes.elim" = crate::derived::lean_meta_grind_min_indexable_mode_yes_elim {
+        fn l_Lean_Meta_Grind_MinIndexableMode_yes_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::MinIndexableMode, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_MinIndexableMode_yes_elim___boxed;
+        red_arg l_Lean_Meta_Grind_MinIndexableMode_yes_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_MinIndexableMode_yes_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.CheckCoverageResult.ctorElim" = crate::derived::lean_meta_grind_check_coverage_result_ctor_elim {
+        fn l_Lean_Meta_Grind_CheckCoverageResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_CheckCoverageResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_CheckCoverageResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.CheckCoverageResult.ok.elim" = crate::derived::lean_meta_grind_check_coverage_result_ok_elim {
+        fn l_Lean_Meta_Grind_CheckCoverageResult_ok_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::e_match_theorem::CheckCoverageResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_CheckCoverageResult_ok_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.NormalizePattern.PatternArgKind.relevant.elim" = crate::derived::lean_meta_grind_normalize_pattern_pattern_arg_kind_relevant_elim {
+        fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_relevant_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_relevant_elim___boxed;
+        red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_relevant_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_relevant_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.NormalizePattern.PatternArgKind.outParam.elim" = crate::derived::lean_meta_grind_normalize_pattern_pattern_arg_kind_out_param_elim {
+        fn l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::e_match_theorem::PatternArgKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim___boxed;
+        red_arg l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_NormalizePattern_PatternArgKind_outParam_elim___redArg___boxed;
+    }
     port "Lean.Meta.Grind.mkOffsetPattern" = crate::e_match_theorem::mk_offset_pattern {
         fn l_Lean_Meta_Grind_mkOffsetPattern(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat) -> lean_types::lean::expr::Expr;
     }
@@ -7533,6 +8107,135 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instInhabitedInjectiveTheorem_default = crate::derived::lean_meta_grind_inst_inhabited_injective_theorem_default;
     global l_Lean_Meta_Grind_instInhabitedSymbolPriorities = crate::derived::lean_meta_grind_inst_inhabited_symbol_priorities;
     global l_Lean_Meta_Grind_instInhabitedSymbolPriorities_default = crate::derived::lean_meta_grind_inst_inhabited_symbol_priorities_default;
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.genLt.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_gen_lt_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_genLt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_genLt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_right_left_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_rightLeft_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_eq_both_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqBoth_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.fwd.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_fwd_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_fwd_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Entry.cases.elim" = crate::derived::lean_meta_grind_entry_cases_elim {
+        fn l_Lean_Meta_Grind_Entry_cases_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::Entry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Entry_cases_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Entry.inj.elim" = crate::derived::lean_meta_grind_entry_inj_elim {
+        fn l_Lean_Meta_Grind_Entry_inj_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::Entry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Entry_inj_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_eq_lhs_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqLhs_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.check.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_check_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_check_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_check_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.notValue.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_not_value_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_notValue_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_notValue_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.bwd.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_bwd_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_bwd_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_left_right_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_leftRight_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.user.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_user_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_user_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_user_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_user_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_user_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.guard.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_guard_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_guard_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_guard_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.defEq.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_def_eq_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_defEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_defEq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.ctorElim" = crate::derived::lean_meta_grind_ematch_theorem_kind_ctor_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim___redArg(x2 borrowed, x4) boxed l_Lean_Meta_Grind_EMatchTheoremKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_ctor_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Entry.ematch.elim" = crate::derived::lean_meta_grind_entry_ematch_elim {
+        fn l_Lean_Meta_Grind_Entry_ematch_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::Entry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Entry_ematch_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_max_insts_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_maxInsts_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_maxInsts_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.default.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_default_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_default_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_default_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_default_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_default_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_eq_rhs_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqRhs_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.depthLt.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_depth_lt_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_depthLt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_depthLt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.isGround.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_is_ground_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_isGround_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_isGround_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.isValue.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_is_value_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_isValue_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_isValue_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_size_lt_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_sizeLt_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_sizeLt_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Entry.ctorElim" = crate::derived::lean_meta_grind_entry_ctor_elim {
+        fn l_Lean_Meta_Grind_Entry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::extension::Entry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Entry_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Entry_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Entry.funCC.elim" = crate::derived::lean_meta_grind_entry_fun_cc_elim {
+        fn l_Lean_Meta_Grind_Entry_funCC_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::Entry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Entry_funCC_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim" = crate::derived::lean_meta_grind_ematch_theorem_kind_eq_bwd_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim(x0: _ O, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim___redArg(x1 borrowed, x3) boxed l_Lean_Meta_Grind_EMatchTheoremKind_eqBwd_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Entry.ext.elim" = crate::derived::lean_meta_grind_entry_ext_elim {
+        fn l_Lean_Meta_Grind_Entry_ext_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::Entry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Entry_ext_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim" = crate::derived::lean_meta_grind_ematch_theorem_constraint_not_def_eq_elim {
+        fn l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchTheoremConstraint_notDefEq_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.CasesTypes.insert" = crate::extension::cases_types_insert {
         fn l_Lean_Meta_Grind_CasesTypes_insert(x0: lean_types::lean::meta::tactic::grind::extension::CasesTypes, x1: lean_types::init::prelude::Name, x2: bool) -> lean_types::lean::meta::tactic::grind::extension::CasesTypes;
         boxed l_Lean_Meta_Grind_CasesTypes_insert___boxed;
@@ -7616,6 +8319,39 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Grind.Filter.or.elim" = crate::derived::lean_meta_grind_filter_or_elim {
+        fn l_Lean_Meta_Grind_Filter_or_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_or_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Filter.fvar.elim" = crate::derived::lean_meta_grind_filter_fvar_elim {
+        fn l_Lean_Meta_Grind_Filter_fvar_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_fvar_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Filter.ctorElim" = crate::derived::lean_meta_grind_filter_ctor_elim {
+        fn l_Lean_Meta_Grind_Filter_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::filter::Filter, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Filter_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Filter_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Filter.not.elim" = crate::derived::lean_meta_grind_filter_not_elim {
+        fn l_Lean_Meta_Grind_Filter_not_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_not_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Filter.true.elim" = crate::derived::lean_meta_grind_filter_true_elim {
+        fn l_Lean_Meta_Grind_Filter_true_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_true_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Filter.and.elim" = crate::derived::lean_meta_grind_filter_and_elim {
+        fn l_Lean_Meta_Grind_Filter_and_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_and_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Filter.const.elim" = crate::derived::lean_meta_grind_filter_const_elim {
+        fn l_Lean_Meta_Grind_Filter_const_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_const_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Filter.gen.elim" = crate::derived::lean_meta_grind_filter_gen_elim {
+        fn l_Lean_Meta_Grind_Filter_gen_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::filter::Filter, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Filter_gen_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Meta.Tactic.Grind.Filter.0.Lean.Meta.Grind.getGen" = crate::filter::get_gen {
         fn l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_getGen(x0: lean_types::lean::expr::Expr, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Nat via lean_types::monad::GoalM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_Filter_0__Lean_Meta_Grind_getGen___boxed;
@@ -9504,6 +10240,38 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Order_instInhabitedToPropagate_default = crate::derived::lean_meta_grind_order_inst_inhabited_to_propagate_default;
     global l_Lean_Meta_Grind_Order_instInhabitedWeight = crate::derived::lean_meta_grind_order_inst_inhabited_weight;
     global l_Lean_Meta_Grind_Order_instInhabitedWeight_default = crate::derived::lean_meta_grind_order_inst_inhabited_weight_default;
+    port "Lean.Meta.Grind.Order.ToPropagate.eq.elim" = crate::derived::lean_meta_grind_order_to_propagate_eq_elim {
+        fn l_Lean_Meta_Grind_Order_ToPropagate_eq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Order_ToPropagate_eq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Order.ToPropagate.eqTrue.elim" = crate::derived::lean_meta_grind_order_to_propagate_eq_true_elim {
+        fn l_Lean_Meta_Grind_Order_ToPropagate_eqTrue_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Order_ToPropagate_eqTrue_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Order.ToPropagate.eqFalse.elim" = crate::derived::lean_meta_grind_order_to_propagate_eq_false_elim {
+        fn l_Lean_Meta_Grind_Order_ToPropagate_eqFalse_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Order_ToPropagate_eqFalse_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Order.ToPropagate.ctorElim" = crate::derived::lean_meta_grind_order_to_propagate_ctor_elim {
+        fn l_Lean_Meta_Grind_Order_ToPropagate_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::order::types::ToPropagate, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Order_ToPropagate_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Order_ToPropagate_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Order.CnstrKind.ctorElim" = crate::derived::lean_meta_grind_order_cnstr_kind_ctor_elim {
+        fn l_Lean_Meta_Grind_Order_CnstrKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::grind::order::types::CnstrKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Order_CnstrKind_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Order_CnstrKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Grind_Order_CnstrKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Order.CnstrKind.lt.elim" = crate::derived::lean_meta_grind_order_cnstr_kind_lt_elim {
+        fn l_Lean_Meta_Grind_Order_CnstrKind_lt_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::order::types::CnstrKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Order_CnstrKind_lt_elim___boxed;
+        red_arg l_Lean_Meta_Grind_Order_CnstrKind_lt_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_Order_CnstrKind_lt_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Grind.Order.CnstrKind.le.elim" = crate::derived::lean_meta_grind_order_cnstr_kind_le_elim {
+        fn l_Lean_Meta_Grind_Order_CnstrKind_le_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::grind::order::types::CnstrKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Order_CnstrKind_le_elim___boxed;
+        red_arg l_Lean_Meta_Grind_Order_CnstrKind_le_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Grind_Order_CnstrKind_le_elim___redArg___boxed;
+    }
     port "Lean.Meta.Grind.Order.get'" = crate::order::order_m::get_prime {
         fn l_Lean_Meta_Grind_Order_get_x27(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::order::types::State via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Order_get_x27___boxed;
@@ -10403,6 +11171,23 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instReprSplitStatus_repr___boxed;
     }
     global l_Lean_Meta_Grind_instReprSplitStatus = crate::derived::lean_meta_grind_inst_repr_split_status;
+    port "Lean.Meta.Grind.SplitStatus.ready.elim" = crate::derived::lean_meta_grind_split_status_ready_elim {
+        fn l_Lean_Meta_Grind_SplitStatus_ready_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::split::SplitStatus, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitStatus_ready_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitStatus.resolved.elim" = crate::derived::lean_meta_grind_split_status_resolved_elim {
+        fn l_Lean_Meta_Grind_SplitStatus_resolved_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::split::SplitStatus, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitStatus_resolved_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitStatus.ctorElim" = crate::derived::lean_meta_grind_split_status_ctor_elim {
+        fn l_Lean_Meta_Grind_SplitStatus_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::split::SplitStatus, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_SplitStatus_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_SplitStatus_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.SplitStatus.notReady.elim" = crate::derived::lean_meta_grind_split_status_not_ready_elim {
+        fn l_Lean_Meta_Grind_SplitStatus_notReady_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::split::SplitStatus, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitStatus_notReady_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.checkSplitInfoArgStatus" = crate::split::check_split_info_arg_status {
         fn l_Lean_Meta_Grind_checkSplitInfoArgStatus(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::tactic::grind::split::SplitStatus via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_checkSplitInfoArgStatus___boxed;
@@ -10525,6 +11310,27 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_instReprOrigin_repr___boxed;
     }
     global l_Lean_Meta_Grind_instReprOrigin = crate::derived::lean_meta_grind_inst_repr_origin;
+    port "Lean.Meta.Grind.Origin.stx.elim" = crate::derived::lean_meta_grind_origin_stx_elim {
+        fn l_Lean_Meta_Grind_Origin_stx_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Origin_stx_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Origin.ctorElim" = crate::derived::lean_meta_grind_origin_ctor_elim {
+        fn l_Lean_Meta_Grind_Origin_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::theorems::Origin, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_Origin_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_Origin_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.Origin.decl.elim" = crate::derived::lean_meta_grind_origin_decl_elim {
+        fn l_Lean_Meta_Grind_Origin_decl_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Origin_decl_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Origin.local.elim" = crate::derived::lean_meta_grind_origin_local_elim {
+        fn l_Lean_Meta_Grind_Origin_local_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Origin_local_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.Origin.fvar.elim" = crate::derived::lean_meta_grind_origin_fvar_elim {
+        fn l_Lean_Meta_Grind_Origin_fvar_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_Origin_fvar_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Grind.Origin.key" = crate::theorems::key {
         fn l_Lean_Meta_Grind_Origin_key(x0: &lean_types::lean::meta::tactic::grind::theorems::Origin) -> lean_types::init::prelude::Name;
         boxed l_Lean_Meta_Grind_Origin_key___boxed;
@@ -10746,6 +11552,141 @@ lean_obj::export! {
     port "Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg._lam_0" = crate::derived::lean_meta_grind_inst_inhabited_solver_extension_default_red_arg_lam_0 {
         fn l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: &lean_obj::Obj, x11: &lean_obj::Obj, x12: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___lam__0___boxed;
+    }
+    port "Lean.Meta.Grind.SplitSource.existsProp.elim" = crate::derived::lean_meta_grind_split_source_exists_prop_elim {
+        fn l_Lean_Meta_Grind_SplitSource_existsProp_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_existsProp_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ActivateNextGuardResult.ready.elim" = crate::derived::lean_meta_grind_activate_next_guard_result_ready_elim {
+        fn l_Lean_Meta_Grind_ActivateNextGuardResult_ready_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ActivateNextGuardResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ActivateNextGuardResult_ready_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ToProcessElement.ctorElim" = crate::derived::lean_meta_grind_to_process_element_ctor_elim {
+        fn l_Lean_Meta_Grind_ToProcessElement_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::ToProcessElement, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_ToProcessElement_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_ToProcessElement_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.ActivateNextGuardResult.ctorElim" = crate::derived::lean_meta_grind_activate_next_guard_result_ctor_elim {
+        fn l_Lean_Meta_Grind_ActivateNextGuardResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::ActivateNextGuardResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_ActivateNextGuardResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_ActivateNextGuardResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.SolverTerms.nil.elim" = crate::derived::lean_meta_grind_solver_terms_nil_elim {
+        fn l_Lean_Meta_Grind_SolverTerms_nil_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SolverTerms, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SolverTerms_nil_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ActionResult.closed.elim" = crate::derived::lean_meta_grind_action_result_closed_elim {
+        fn l_Lean_Meta_Grind_ActionResult_closed_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ActionResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ActionResult_closed_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ToProcessElement.solverDiseq.elim" = crate::derived::lean_meta_grind_to_process_element_solver_diseq_elim {
+        fn l_Lean_Meta_Grind_ToProcessElement_solverDiseq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ToProcessElement, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ToProcessElement_solverDiseq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.inj.elim" = crate::derived::lean_meta_grind_split_source_inj_elim {
+        fn l_Lean_Meta_Grind_SplitSource_inj_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_inj_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ActionResult.ctorElim" = crate::derived::lean_meta_grind_action_result_ctor_elim {
+        fn l_Lean_Meta_Grind_ActionResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::ActionResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_ActionResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_ActionResult_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.SplitSource.ext.elim" = crate::derived::lean_meta_grind_split_source_ext_elim {
+        fn l_Lean_Meta_Grind_SplitSource_ext_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_ext_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.forallProp.elim" = crate::derived::lean_meta_grind_split_source_forall_prop_elim {
+        fn l_Lean_Meta_Grind_SplitSource_forallProp_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_forallProp_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.ematch.elim" = crate::derived::lean_meta_grind_split_source_ematch_elim {
+        fn l_Lean_Meta_Grind_SplitSource_ematch_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_ematch_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.input.elim" = crate::derived::lean_meta_grind_split_source_input_elim {
+        fn l_Lean_Meta_Grind_SplitSource_input_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_input_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ActivateNextGuardResult.next.elim" = crate::derived::lean_meta_grind_activate_next_guard_result_next_elim {
+        fn l_Lean_Meta_Grind_ActivateNextGuardResult_next_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ActivateNextGuardResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ActivateNextGuardResult_next_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitInfo.imp.elim" = crate::derived::lean_meta_grind_split_info_imp_elim {
+        fn l_Lean_Meta_Grind_SplitInfo_imp_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitInfo_imp_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchDiagSource.ctorElim" = crate::derived::lean_meta_grind_ematch_diag_source_ctor_elim {
+        fn l_Lean_Meta_Grind_EMatchDiagSource_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::EMatchDiagSource, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_EMatchDiagSource_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_EMatchDiagSource_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.ActionResult.stuck.elim" = crate::derived::lean_meta_grind_action_result_stuck_elim {
+        fn l_Lean_Meta_Grind_ActionResult_stuck_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ActionResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ActionResult_stuck_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.guard.elim" = crate::derived::lean_meta_grind_split_source_guard_elim {
+        fn l_Lean_Meta_Grind_SplitSource_guard_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_guard_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ToProcessElement.solverEq.elim" = crate::derived::lean_meta_grind_to_process_element_solver_eq_elim {
+        fn l_Lean_Meta_Grind_ToProcessElement_solverEq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ToProcessElement, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ToProcessElement_solverEq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ToProcessElement.propagateUp.elim" = crate::derived::lean_meta_grind_to_process_element_propagate_up_elim {
+        fn l_Lean_Meta_Grind_ToProcessElement_propagateUp_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ToProcessElement, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ToProcessElement_propagateUp_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchDiagSource.ematch.elim" = crate::derived::lean_meta_grind_ematch_diag_source_ematch_elim {
+        fn l_Lean_Meta_Grind_EMatchDiagSource_ematch_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::EMatchDiagSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchDiagSource_ematch_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitInfo.ctorElim" = crate::derived::lean_meta_grind_split_info_ctor_elim {
+        fn l_Lean_Meta_Grind_SplitInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::SplitInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_SplitInfo_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_SplitInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.SolverTerms.ctorElim" = crate::derived::lean_meta_grind_solver_terms_ctor_elim {
+        fn l_Lean_Meta_Grind_SolverTerms_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::SolverTerms, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_SolverTerms_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_SolverTerms_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.ToProcessElement.fact.elim" = crate::derived::lean_meta_grind_to_process_element_fact_elim {
+        fn l_Lean_Meta_Grind_ToProcessElement_fact_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ToProcessElement, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ToProcessElement_fact_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.beta.elim" = crate::derived::lean_meta_grind_split_source_beta_elim {
+        fn l_Lean_Meta_Grind_SplitSource_beta_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_beta_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitSource.ctorElim" = crate::derived::lean_meta_grind_split_source_ctor_elim {
+        fn l_Lean_Meta_Grind_SplitSource_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::grind::types::SplitSource, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_SplitSource_ctorElim___boxed;
+        red_arg l_Lean_Meta_Grind_SplitSource_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Grind.SplitSource.mbtc.elim" = crate::derived::lean_meta_grind_split_source_mbtc_elim {
+        fn l_Lean_Meta_Grind_SplitSource_mbtc_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitSource_mbtc_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.EMatchDiagSource.other.elim" = crate::derived::lean_meta_grind_ematch_diag_source_other_elim {
+        fn l_Lean_Meta_Grind_EMatchDiagSource_other_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::EMatchDiagSource, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_EMatchDiagSource_other_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitInfo.arg.elim" = crate::derived::lean_meta_grind_split_info_arg_elim {
+        fn l_Lean_Meta_Grind_SplitInfo_arg_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitInfo_arg_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SolverTerms.next.elim" = crate::derived::lean_meta_grind_solver_terms_next_elim {
+        fn l_Lean_Meta_Grind_SolverTerms_next_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SolverTerms, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SolverTerms_next_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.ToProcessElement.eq.elim" = crate::derived::lean_meta_grind_to_process_element_eq_elim {
+        fn l_Lean_Meta_Grind_ToProcessElement_eq_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::ToProcessElement, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_ToProcessElement_eq_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Grind.SplitInfo.default.elim" = crate::derived::lean_meta_grind_split_info_default_elim {
+        fn l_Lean_Meta_Grind_SplitInfo_default_elim(x0: _ O, x1: lean_types::lean::meta::tactic::grind::types::SplitInfo, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Grind_SplitInfo_default_elim___redArg(x1, x3);
     }
     port "Lean.Meta.Grind.Goal.getENode?" = crate::goal_types::goal_get_enode_q {
         fn l_Lean_Meta_Grind_Goal_getENode_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::meta::tactic::grind::types::ENode>;

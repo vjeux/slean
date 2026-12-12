@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e7224a15228dc91f
+//! ports.txt fingerprint: 1f0b1d0cb7be117b
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3119,28 +3119,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_ACLt, runtime_initialize_Lean_Meta_Match_MatchEqsExt, runtime_initialize_Lean_Meta_Tactic_UnifyEq, runtime_initialize_Lean_Meta_Tactic_Simp_Arith, runtime_initialize_Lean_Meta_Tactic_Simp_Attr, runtime_initialize_Lean_Meta_BinderNameHint, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Lean_Meta_HasAssignableMVar] meta [];
     forward [
-        l_Lean_Meta_Simp_DischargeResult_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.Simp.DischargeResult.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.DischargeResult.ctorElim (boxed)
-        l_Lean_Meta_Simp_DischargeResult_ctorElim___redArg(O) -> O; // Lean.Meta.Simp.DischargeResult.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.Simp.DischargeResult.ctorElim._redArg (boxed)
-        l_Lean_Meta_Simp_DischargeResult_failedAssign_elim(O, u8, O, O) -> O; // Lean.Meta.Simp.DischargeResult.failedAssign.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_failedAssign_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.DischargeResult.failedAssign.elim (boxed)
-        l_Lean_Meta_Simp_DischargeResult_failedAssign_elim___redArg(O) -> O; // Lean.Meta.Simp.DischargeResult.failedAssign.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_failedAssign_elim___redArg___boxed(O) -> O; // Lean.Meta.Simp.DischargeResult.failedAssign.elim._redArg (boxed)
-        l_Lean_Meta_Simp_DischargeResult_maxDepth_elim(O, u8, O, O) -> O; // Lean.Meta.Simp.DischargeResult.maxDepth.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_maxDepth_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.DischargeResult.maxDepth.elim (boxed)
-        l_Lean_Meta_Simp_DischargeResult_maxDepth_elim___redArg(O) -> O; // Lean.Meta.Simp.DischargeResult.maxDepth.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_maxDepth_elim___redArg___boxed(O) -> O; // Lean.Meta.Simp.DischargeResult.maxDepth.elim._redArg (boxed)
-        l_Lean_Meta_Simp_DischargeResult_notProved_elim(O, u8, O, O) -> O; // Lean.Meta.Simp.DischargeResult.notProved.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_notProved_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.DischargeResult.notProved.elim (boxed)
-        l_Lean_Meta_Simp_DischargeResult_notProved_elim___redArg(O) -> O; // Lean.Meta.Simp.DischargeResult.notProved.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_notProved_elim___redArg___boxed(O) -> O; // Lean.Meta.Simp.DischargeResult.notProved.elim._redArg (boxed)
         l_Lean_Meta_Simp_DischargeResult_ofNat(O) -> u8; // Lean.Meta.Simp.DischargeResult.ofNat def (@& TObject) : UInt8
         l_Lean_Meta_Simp_DischargeResult_ofNat___boxed(O) -> O; // Lean.Meta.Simp.DischargeResult.ofNat (boxed)
-        l_Lean_Meta_Simp_DischargeResult_proved_elim(O, u8, O, O) -> O; // Lean.Meta.Simp.DischargeResult.proved.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_proved_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Simp.DischargeResult.proved.elim (boxed)
-        l_Lean_Meta_Simp_DischargeResult_proved_elim___redArg(O) -> O; // Lean.Meta.Simp.DischargeResult.proved.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Simp_DischargeResult_proved_elim___redArg___boxed(O) -> O; // Lean.Meta.Simp.DischargeResult.proved.elim._redArg (boxed)
         l_Lean_Meta_Simp_instDecidableEqDischargeResult(u8, u8) -> u8; // Lean.Meta.Simp.instDecidableEqDischargeResult def (UInt8, UInt8) : UInt8
         l_Lean_Meta_Simp_instDecidableEqDischargeResult___boxed(O, O) -> O; // Lean.Meta.Simp.instDecidableEqDischargeResult (boxed)
     ];
@@ -3148,6 +3128,31 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Meta.Simp.DischargeResult.proved.elim" = crate::derived::lean_meta_simp_discharge_result_proved_elim {
+        fn l_Lean_Meta_Simp_DischargeResult_proved_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::simp::rewrite::DischargeResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_DischargeResult_proved_elim___boxed;
+        red_arg l_Lean_Meta_Simp_DischargeResult_proved_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Simp_DischargeResult_proved_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.DischargeResult.maxDepth.elim" = crate::derived::lean_meta_simp_discharge_result_max_depth_elim {
+        fn l_Lean_Meta_Simp_DischargeResult_maxDepth_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::simp::rewrite::DischargeResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_DischargeResult_maxDepth_elim___boxed;
+        red_arg l_Lean_Meta_Simp_DischargeResult_maxDepth_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Simp_DischargeResult_maxDepth_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.DischargeResult.notProved.elim" = crate::derived::lean_meta_simp_discharge_result_not_proved_elim {
+        fn l_Lean_Meta_Simp_DischargeResult_notProved_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::simp::rewrite::DischargeResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_DischargeResult_notProved_elim___boxed;
+        red_arg l_Lean_Meta_Simp_DischargeResult_notProved_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Simp_DischargeResult_notProved_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.DischargeResult.failedAssign.elim" = crate::derived::lean_meta_simp_discharge_result_failed_assign_elim {
+        fn l_Lean_Meta_Simp_DischargeResult_failedAssign_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::simp::rewrite::DischargeResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_DischargeResult_failedAssign_elim___boxed;
+        red_arg l_Lean_Meta_Simp_DischargeResult_failedAssign_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Simp_DischargeResult_failedAssign_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Simp.DischargeResult.ctorElim" = crate::derived::lean_meta_simp_discharge_result_ctor_elim {
+        fn l_Lean_Meta_Simp_DischargeResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::simp::rewrite::DischargeResult, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_DischargeResult_ctorElim___boxed;
+        red_arg l_Lean_Meta_Simp_DischargeResult_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Simp_DischargeResult_ctorElim___redArg___boxed;
+    }
     port "Lean.Meta.Simp.discharge?'" = crate::rewrite::exports::discharge_q_prime {
         fn l_Lean_Meta_Simp_discharge_x3f_x27(x0: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::expr::Expr, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_discharge_x3f_x27___boxed;
@@ -3436,26 +3441,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_DiscrTree_Main, runtime_initialize_Lean_Meta_Tactic_AuxLemma, runtime_initialize_Lean_DocString, runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Meta_WHNF, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Meta_Origin_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Origin.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Origin_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Origin.ctorElim (boxed)
-        l_Lean_Meta_Origin_ctorElim___redArg(O, O) -> O; // Lean.Meta.Origin.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Origin_decl_elim(O, O, O, O) -> O; // Lean.Meta.Origin.decl.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Origin_decl_elim___redArg(O, O) -> O; // Lean.Meta.Origin.decl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Origin_fvar_elim(O, O, O, O) -> O; // Lean.Meta.Origin.fvar.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Origin_fvar_elim___redArg(O, O) -> O; // Lean.Meta.Origin.fvar.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Origin_other_elim(O, O, O, O) -> O; // Lean.Meta.Origin.other.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Origin_other_elim___redArg(O, O) -> O; // Lean.Meta.Origin.other.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Origin_stx_elim(O, O, O, O) -> O; // Lean.Meta.Origin.stx.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Origin_stx_elim___redArg(O, O) -> O; // Lean.Meta.Origin.stx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_SimpEntry_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.SimpEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_SimpEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.SimpEntry.ctorElim (boxed)
-        l_Lean_Meta_SimpEntry_ctorElim___redArg(O, O) -> O; // Lean.Meta.SimpEntry.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_SimpEntry_thm_elim(O, O, O, O) -> O; // Lean.Meta.SimpEntry.thm.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_SimpEntry_thm_elim___redArg(O, O) -> O; // Lean.Meta.SimpEntry.thm.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_SimpEntry_toUnfoldThms_elim(O, O, O, O) -> O; // Lean.Meta.SimpEntry.toUnfoldThms.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_SimpEntry_toUnfoldThms_elim___redArg(O, O) -> O; // Lean.Meta.SimpEntry.toUnfoldThms.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_SimpEntry_toUnfold_elim(O, O, O, O) -> O; // Lean.Meta.SimpEntry.toUnfold.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_SimpEntry_toUnfold_elim___redArg(O, O) -> O; // Lean.Meta.SimpEntry.toUnfold.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_SimpTheorems_addDeclToUnfoldCore(O, O) -> O; // Lean.Meta.SimpTheorems.addDeclToUnfoldCore def (Object, TObject) : Object
         l_Lean_Meta_SimpTheorems_addSimpEntry(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpEntry def (Object, Object) : Object
         l_Lean_Meta_SimpTheorems_addSimpTheorem(O, O) -> O; // Lean.Meta.SimpTheorems.addSimpTheorem def (Object, Object) : Object
@@ -3478,6 +3463,44 @@ lean_obj::export! {
     global l_Lean_Meta_instInhabitedSimpTheorem_default = crate::derived::lean_meta_inst_inhabited_simp_theorem_default;
     global l_Lean_Meta_instInhabitedSimpTheorems = crate::derived::lean_meta_inst_inhabited_simp_theorems;
     global l_Lean_Meta_instInhabitedSimpTheorems_default = crate::derived::lean_meta_inst_inhabited_simp_theorems_default;
+    port "Lean.Meta.Origin.ctorElim" = crate::derived::lean_meta_origin_ctor_elim {
+        fn l_Lean_Meta_Origin_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Origin_ctorElim___boxed;
+        red_arg l_Lean_Meta_Origin_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Origin.stx.elim" = crate::derived::lean_meta_origin_stx_elim {
+        fn l_Lean_Meta_Origin_stx_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Origin_stx_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Origin.other.elim" = crate::derived::lean_meta_origin_other_elim {
+        fn l_Lean_Meta_Origin_other_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Origin_other_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Origin.fvar.elim" = crate::derived::lean_meta_origin_fvar_elim {
+        fn l_Lean_Meta_Origin_fvar_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Origin_fvar_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Origin.decl.elim" = crate::derived::lean_meta_origin_decl_elim {
+        fn l_Lean_Meta_Origin_decl_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::Origin, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Origin_decl_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.SimpEntry.ctorElim" = crate::derived::lean_meta_simp_entry_ctor_elim {
+        fn l_Lean_Meta_SimpEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_SimpEntry_ctorElim___boxed;
+        red_arg l_Lean_Meta_SimpEntry_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.SimpEntry.toUnfold.elim" = crate::derived::lean_meta_simp_entry_to_unfold_elim {
+        fn l_Lean_Meta_SimpEntry_toUnfold_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_SimpEntry_toUnfold_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.SimpEntry.toUnfoldThms.elim" = crate::derived::lean_meta_simp_entry_to_unfold_thms_elim {
+        fn l_Lean_Meta_SimpEntry_toUnfoldThms_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_SimpEntry_toUnfoldThms_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.SimpEntry.thm.elim" = crate::derived::lean_meta_simp_entry_thm_elim {
+        fn l_Lean_Meta_SimpEntry_thm_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_SimpEntry_thm_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.isRflTheorem" = crate::simp_theorems::exports::is_rfl_theorem {
         fn l_Lean_Meta_isRflTheorem(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_isRflTheorem___boxed;
@@ -4004,15 +4027,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_AppBuilder, runtime_initialize_Lean_Meta_CongrTheorems, runtime_initialize_Lean_Meta_Eqns, runtime_initialize_Lean_Meta_Tactic_Simp_SimpTheorems, runtime_initialize_Lean_Meta_Tactic_Simp_SimpCongrTheorems, runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Init_Data_Nat_Internal_Linear] meta [];
     forward [
-        l_Lean_Meta_Simp_Step_continue_elim(O, O, O, O) -> O; // Lean.Meta.Simp.Step.continue.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Simp_Step_continue_elim___redArg(O, O) -> O; // Lean.Meta.Simp.Step.continue.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Simp_Step_ctorElim(O, O, O, O, O) -> O; // Lean.Meta.Simp.Step.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Simp_Step_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Simp.Step.ctorElim (boxed)
-        l_Lean_Meta_Simp_Step_ctorElim___redArg(O, O) -> O; // Lean.Meta.Simp.Step.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Simp_Step_done_elim(O, O, O, O) -> O; // Lean.Meta.Simp.Step.done.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Simp_Step_done_elim___redArg(O, O) -> O; // Lean.Meta.Simp.Step.done.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Simp_Step_visit_elim(O, O, O, O) -> O; // Lean.Meta.Simp.Step.visit.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_Meta_Simp_Step_visit_elim___redArg(O, O) -> O; // Lean.Meta.Simp.Step.visit.elim._redArg def (Object, TObject) : TObject
     ];
     extern_boxed [
         l_Lean_Meta_Simp_dsimp___boxed = lean_dsimp(O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Simp.dsimp (boxed, over its extern symbol)
@@ -4057,6 +4071,23 @@ lean_obj::export! {
     port "Lean.Meta.Simp.instInhabitedMethods.default._lam_2" = crate::derived::lean_meta_simp_inst_inhabited_methods_default_lam_2 {
         fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
         boxed l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2___boxed;
+    }
+    port "Lean.Meta.Simp.Step.ctorElim" = crate::derived::lean_meta_simp_step_ctor_elim {
+        fn l_Lean_Meta_Simp_Step_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::tactic::simp::types::Step, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_Step_ctorElim___boxed;
+        red_arg l_Lean_Meta_Simp_Step_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Simp.Step.continue.elim" = crate::derived::lean_meta_simp_step_continue_elim {
+        fn l_Lean_Meta_Simp_Step_continue_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::types::Step, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Simp_Step_continue_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Simp.Step.visit.elim" = crate::derived::lean_meta_simp_step_visit_elim {
+        fn l_Lean_Meta_Simp_Step_visit_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::types::Step, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Simp_Step_visit_elim___redArg(x1, x3);
+    }
+    port "Lean.Meta.Simp.Step.done.elim" = crate::derived::lean_meta_simp_step_done_elim {
+        fn l_Lean_Meta_Simp_Step_done_elim(x0: _ O, x1: lean_types::lean::meta::tactic::simp::types::Step, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Meta_Simp_Step_done_elim___redArg(x1, x3);
     }
     port "Lean.Meta.Simp.congrArgs" = crate::types::exports::congr_args {
         fn l_Lean_Meta_Simp_congrArgs(x0: lean_types::lean::meta::tactic::simp::types::Result, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaSimpM<'_>;

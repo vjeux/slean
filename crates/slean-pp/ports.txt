@@ -731,6 +731,16 @@ Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2 = derived::l
 Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_3 = derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_3
 Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_1 = derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_1
 Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0 = derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_0
+Lean.PrettyPrinter.Delaborator.OmissionReason.deep.elim = derived::lean_pretty_printer_delaborator_omission_reason_deep_elim
+Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim = derived::lean_pretty_printer_delaborator_omission_reason_string_elim
+Lean.PrettyPrinter.Delaborator.OmissionReason.maxSteps.elim = derived::lean_pretty_printer_delaborator_omission_reason_max_steps_elim
+Lean.PrettyPrinter.Delaborator.OmissionReason.proof.elim = derived::lean_pretty_printer_delaborator_omission_reason_proof_elim
+Lean.PrettyPrinter.Delaborator.OmissionReason.ctorElim = derived::lean_pretty_printer_delaborator_omission_reason_ctor_elim
+Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim = derived::lean_pretty_printer_delaborator_app_implicit_arg_named_elim
+Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim = derived::lean_pretty_printer_delaborator_app_implicit_arg_skip_elim
+Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim = derived::lean_pretty_printer_delaborator_app_implicit_arg_optional_elim
+Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim = derived::lean_pretty_printer_delaborator_app_implicit_arg_regular_elim
+Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim = derived::lean_pretty_printer_delaborator_app_implicit_arg_ctor_elim
 # ---- end of derived instances ----
 
 Lean.ParserCompiler.registerCombinatorAttribute._lam_0 = parser_compiler::combinator_lams::erase_lam_0 (via Lean.Core.CoreM)

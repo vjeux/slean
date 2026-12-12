@@ -103,6 +103,18 @@ Lean.instInhabitedProjectionFunctionInfo = derived::lean_inst_inhabited_projecti
 Lean.instInhabitedProjectionFunctionInfo.default = derived::lean_inst_inhabited_projection_function_info_default
 Lean.instReprProjectionFunctionInfo.repr = derived::lean_inst_repr_projection_function_info_repr
 Lean.instReprProjectionFunctionInfo = derived::lean_inst_repr_projection_function_info
+Lean.NoConfusionInfo.perCtor.elim = derived::lean_no_confusion_info_per_ctor_elim
+Lean.NoConfusionInfo.ctorElim = derived::lean_no_confusion_info_ctor_elim
+Lean.NoConfusionInfo.regular.elim = derived::lean_no_confusion_info_regular_elim
+Lean.HeadIndex.const.elim = derived::lean_head_index_const_elim
+Lean.HeadIndex.lit.elim = derived::lean_head_index_lit_elim
+Lean.HeadIndex.mvar.elim = derived::lean_head_index_mvar_elim
+Lean.HeadIndex.fvar.elim = derived::lean_head_index_fvar_elim
+Lean.HeadIndex.sort.elim = derived::lean_head_index_sort_elim
+Lean.HeadIndex.ctorElim = derived::lean_head_index_ctor_elim
+Lean.HeadIndex.forallE.elim = derived::lean_head_index_forall_e_elim
+Lean.HeadIndex.proj.elim = derived::lean_head_index_proj_elim
+Lean.HeadIndex.lam.elim = derived::lean_head_index_lam_elim
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

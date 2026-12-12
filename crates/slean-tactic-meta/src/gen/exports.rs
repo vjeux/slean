@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 73105006478be71d
+//! ports.txt fingerprint: 9078808955168cd7
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1247,22 +1247,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Meta_Sym_Simp_SimpM, runtime_initialize_Lean_Meta_Sym_Simp_Result, runtime_initialize_Lean_Meta_Sym_Simp_App, runtime_initialize_Lean_Meta_Sym_Simp_DiscrTree, runtime_initialize_Lean_Meta_Sym_Pattern] meta [];
     forward [
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim(O, O, u8, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim___redArg(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim___redArg___boxed(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim._redArg (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim(O, u8, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval.elim (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim___redArg(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim___redArg___boxed(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval.elim._redArg (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim(O, u8, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post.elim (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim___redArg(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim___redArg___boxed(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post.elim._redArg (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim(O, u8, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre.elim def (Erased, UInt8, Erased, @& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim___boxed(O, O, O, O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre.elim (boxed)
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim___redArg(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre.elim._redArg def (@& TObject) : TObject
-        l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim___redArg___boxed(O) -> O; // Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre.elim._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocDeclsRef, l_Lean_Meta_Tactic_Cbv_builtinCbvSimprocsRef, l_Lean_Meta_Tactic_Cbv_cbvSimprocDeclExt, l_Lean_Meta_Tactic_Cbv_cbvSimprocExtension];
@@ -1295,6 +1279,26 @@ lean_obj::export! {
     global l_Lean_Meta_Tactic_Cbv_instReprCbvSimprocPhase = crate::derived::lean_meta_tactic_cbv_inst_repr_cbv_simproc_phase;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs;
     global l_Lean_Meta_Tactic_Cbv_instInhabitedCbvSimprocs_default = crate::derived::lean_meta_tactic_cbv_inst_inhabited_cbv_simprocs_default;
+    port "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim" = crate::derived::lean_meta_tactic_cbv_cbv_simproc_phase_ctor_elim {
+        fn l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim___boxed;
+        red_arg l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.post.elim" = crate::derived::lean_meta_tactic_cbv_cbv_simproc_phase_post_elim {
+        fn l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim___boxed;
+        red_arg l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_post_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.pre.elim" = crate::derived::lean_meta_tactic_cbv_cbv_simproc_phase_pre_elim {
+        fn l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim___boxed;
+        red_arg l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_pre_elim___redArg___boxed;
+    }
+    port "Lean.Meta.Tactic.Cbv.CbvSimprocPhase.eval.elim" = crate::derived::lean_meta_tactic_cbv_cbv_simproc_phase_eval_elim {
+        fn l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim___boxed;
+        red_arg l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocPhase_eval_elim___redArg___boxed;
+    }
     port "Lean.Meta.Tactic.Cbv.CbvSimprocs.addCore" = crate::meta::tactic::cbv::cbv_simproc::exports::cbv_simprocs_add_core {
         fn l_Lean_Meta_Tactic_Cbv_CbvSimprocs_addCore(x0: lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs, x1: lean_obj::LArray<lean_types::lean::meta::discr_tree::types::Key>, x2: lean_types::init::prelude::Name, x3: u8 as lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocPhase, x4: lean_obj::Obj) -> lean_types::lean::meta::tactic::cbv::cbv_simproc::CbvSimprocs;
         boxed l_Lean_Meta_Tactic_Cbv_CbvSimprocs_addCore___boxed;
