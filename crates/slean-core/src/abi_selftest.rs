@@ -5,137 +5,52 @@
 //! export!'s native entries and hooks (FR13), an `import!` pap (FR21) and the startup check of
 //! registrations (FR23).
 
-/// Releases arguments the unboxed form borrowed (a `___boxed` form receives them owned).
-fn release_all(ps: &[*mut crate::lean_object]) {
-    for p in ps {
-        // SAFETY: each `p` is an owned reference the boxed form received and no longer uses.
-        drop(unsafe { lean_obj::ffi::from_raw::<lean_obj::Obj>(*p) });
-    }
+// spec 016 FR7, FR9: lean-calls' generated `import!` and `global!` items, reached from the
+// `@[extern]` declarations of tests/abi/skeleton.lean (`export!`'s `native` form makes their C
+// entries).
+lean_obj::export! {
+    native fn l_SleanAbi_invalidExtMsg(u: lean_obj::Obj) -> lean_obj::LString = crate::abi_selftest::invalid_ext_msg;
+    native fn l_SleanAbi_callsInferType(e: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_> = crate::abi_selftest::calls_infer_type boxed l_SleanAbi_callsInferType___boxed;
+    native fn l_SleanAbi_callsIsProp(e: lean_types::lean::expr::Expr, s0: slot, s1: slot, s2: slot, s3: slot, w: void) -> eio bool via lean_types::monad::MetaM<'_> = crate::abi_selftest::calls_is_prop boxed l_SleanAbi_callsIsProp___boxed;
+    native fn l_SleanAbi_callsHeadBeta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr = crate::abi_selftest::calls_head_beta;
+    native fn l_SleanAbi_callsNatMkInstAdd(u: lean_obj::Obj) -> lean_types::lean::expr::Expr = crate::abi_selftest::calls_nat_mk_inst_add;
 }
 
 /// spec 016 FR7: `SleanAbi.invalidExtMsg : Unit → String`, the private string constant
 /// `Lean.EnvExtension.invalidExtMsg` read through lean-calls' generated `global!` (its global
 /// variable, never called).
-#[unsafe(no_mangle)]
-pub extern "C" fn l_SleanAbi_invalidExtMsg(
-    _unit: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    lean_obj::ffi::into_raw(lean_calls::lean::environment::INVALID_EXT_MSG.get().clone())
+pub fn invalid_ext_msg(_u: lean_obj::Obj) -> lean_obj::LString {
+    lean_calls::lean::environment::INVALID_EXT_MSG.get().clone()
 }
 
 /// spec 016 FR9: `SleanAbi.callsInferType : Expr → MetaM Expr`, Lean's `inferType` called through
-/// lean-calls' generated `import!` with lean-types' MetaM handle (built from the four trailing
-/// arguments, as export! does).
-///
-/// # Safety
-/// The arguments are those of the `@[extern]` declaration: an owned `Expr` and the borrowed
-/// contexts and state cells of `MetaM`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_SleanAbi_callsInferType(
-    e: *mut crate::lean_object,
-    ctx: *mut crate::lean_object,
-    st: *mut crate::lean_object,
-    core_ctx: *mut crate::lean_object,
-    core_st: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    let slots = [ctx, st, core_ctx, core_st];
-    // SAFETY: the slots are MetaM's borrowed contexts and state cells, `e` an owned Expr.
-    let (mut m, e) = unsafe {
-        (
-            <lean_types::monad::MetaM<'_> as lean_obj::monad::FromArgs>::from_args(&slots),
-            lean_obj::ffi::from_raw::<lean_types::lean::expr::Expr>(e),
-        )
-    };
-    let r = lean_calls::lean::meta::basic::infer_type(&mut m, e);
-    lean_obj::ffi::into_raw(lean_obj::closure::est_out(
-        r.map(lean_obj::Value::into_obj)
-            .map_err(lean_obj::Value::into_obj),
-    ))
-}
-
-/// # Safety
-/// As [`l_SleanAbi_callsInferType`], every argument owned.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_SleanAbi_callsInferType___boxed(
-    e: *mut crate::lean_object,
-    ctx: *mut crate::lean_object,
-    st: *mut crate::lean_object,
-    core_ctx: *mut crate::lean_object,
-    core_st: *mut crate::lean_object,
-    _world: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    // SAFETY: the unboxed form borrows the slots, released after the call.
-    let r = unsafe { l_SleanAbi_callsInferType(e, ctx, st, core_ctx, core_st) };
-    release_all(&[ctx, st, core_ctx, core_st]);
-    r
+/// lean-calls' generated `import!` with lean-types' MetaM handle.
+pub fn calls_infer_type(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> {
+    lean_calls::lean::meta::basic::infer_type(m, e)
 }
 
 /// spec 016 FR9: `SleanAbi.callsIsProp : Expr → MetaM Bool`, `Lean.Meta.isProp` through lean-calls
 /// (an `EIO` result of a boxed scalar).
-///
-/// # Safety
-/// As [`l_SleanAbi_callsInferType`].
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_SleanAbi_callsIsProp(
-    e: *mut crate::lean_object,
-    ctx: *mut crate::lean_object,
-    st: *mut crate::lean_object,
-    core_ctx: *mut crate::lean_object,
-    core_st: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    let slots = [ctx, st, core_ctx, core_st];
-    // SAFETY: the slots are MetaM's borrowed contexts and state cells, `e` an owned Expr.
-    let (mut m, e) = unsafe {
-        (
-            <lean_types::monad::MetaM<'_> as lean_obj::monad::FromArgs>::from_args(&slots),
-            lean_obj::ffi::from_raw::<lean_types::lean::expr::Expr>(e),
-        )
-    };
-    let r = lean_calls::lean::meta::infer_type::is_prop(&mut m, e);
-    lean_obj::ffi::into_raw(lean_obj::closure::est_out(
-        r.map(|b| lean_obj::Obj::boxed(b as usize))
-            .map_err(lean_obj::Value::into_obj),
-    ))
-}
-
-/// # Safety
-/// As [`l_SleanAbi_callsIsProp`], every argument owned.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_SleanAbi_callsIsProp___boxed(
-    e: *mut crate::lean_object,
-    ctx: *mut crate::lean_object,
-    st: *mut crate::lean_object,
-    core_ctx: *mut crate::lean_object,
-    core_st: *mut crate::lean_object,
-    _world: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    // SAFETY: the unboxed form borrows the slots, released after the call.
-    let r = unsafe { l_SleanAbi_callsIsProp(e, ctx, st, core_ctx, core_st) };
-    release_all(&[ctx, st, core_ctx, core_st]);
-    r
+pub fn calls_is_prop(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<bool, lean_types::lean::exception::Exception> {
+    lean_calls::lean::meta::infer_type::is_prop(m, e)
 }
 
 /// spec 016 FR9: `SleanAbi.callsHeadBeta : Expr → Expr`, the pure `Lean.Expr.headBeta` through
 /// lean-calls.
-///
-/// # Safety
-/// `e` is an owned `Expr`.
-#[unsafe(no_mangle)]
-pub unsafe extern "C" fn l_SleanAbi_callsHeadBeta(
-    e: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    // SAFETY: `e` is an owned Expr.
-    let e = unsafe { lean_obj::ffi::from_raw::<lean_types::lean::expr::Expr>(e) };
-    lean_obj::ffi::into_raw(lean_calls::lean::expr::head_beta(e))
+pub fn calls_head_beta(e: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::head_beta(e)
 }
 
 /// spec 016 FR7, FR9: `SleanAbi.callsNatMkInstAdd : Unit → Expr`, the constant `Lean.Nat.mkInstAdd`
 /// read through lean-calls' generated `global!` (its global variable, never called).
-#[unsafe(no_mangle)]
-pub extern "C" fn l_SleanAbi_callsNatMkInstAdd(
-    _unit: *mut crate::lean_object,
-) -> *mut crate::lean_object {
-    lean_obj::ffi::into_raw(lean_calls::lean::expr::NAT_MK_INST_ADD.get().clone())
+pub fn calls_nat_mk_inst_add(_u: lean_obj::Obj) -> lean_types::lean::expr::Expr {
+    lean_calls::lean::expr::NAT_MK_INST_ADD.get().clone()
 }
 
 // spec 016 FR13: C entries without an original (`export!`'s `native` form), called by the
