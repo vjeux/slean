@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 67112d1c40415626
+//! ports.txt fingerprint: 1f900a125c7f5962
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -6505,6 +6505,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.toposortDecls" = crate::lcnf::toposort::entries::toposort_decls {
         fn l_Lean_Compiler_LCNF_toposortDecls(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Decl> via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_toposortDecls___boxed;
+    }
+    port "Lean.Compiler.LCNF.toposortPass._lam_0" = crate::lcnf::toposort::entries::toposort_pass_lam_0 {
+        fn l_Lean_Compiler_LCNF_toposortPass___lam__0(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_toposortPass___lam__0___boxed;
     }
     global l_Lean_Compiler_LCNF_toposortPass = crate::gen_constants::c_l_lean_compiler_lcnf_toposortpass;
 }
