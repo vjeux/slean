@@ -19,9 +19,6 @@ lean-containers = { path = "../lean-containers" }
 slean-data = { path = "../slean-data" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
-# The environment-level ports below Meta (`recordExtraModUseFromDecl`); slean-env depends only on
-# slean-core and slean-data, so the edge has no cycle (coordinator, Dec 11).
-slean-env = { path = "../slean-env" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
