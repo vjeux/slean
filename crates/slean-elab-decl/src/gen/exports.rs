@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e1fa7be6e44134cc
+//! ports.txt fingerprint: b7ca14b766b258f1
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -1111,6 +1111,26 @@ lean_obj::export! {
     port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.3541201813._hygCtx._hyg.4" = crate::options_startup::init_fn_structure_diamond_warning {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4____boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_reprove_pending;
+    port "Lean.Elab.Command.reproveDecl" = crate::util_commands::reprove_decl {
+        fn l_Lean_Elab_Command_reproveDecl(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::TSyntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_reproveDecl___boxed;
+    }
+    port "Lean.Elab.Command.elabReprove" = crate::util_commands::elab_reprove {
+        fn l_Lean_Elab_Command_elabReprove(x0: &lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_elabReprove___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_util_testextern_pending;
+    port "Lean.elabTestExtern" = crate::util_commands::elab_test_extern {
+        fn l_Lean_elabTestExtern(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_elabTestExtern___boxed;
     }
 }
 

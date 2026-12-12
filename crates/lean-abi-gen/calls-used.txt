@@ -4688,7 +4688,6 @@ lean::meta::injective::mk_injective_theorems
 lean::meta::instances::CHECK_SYNTH_ORDER
 lean::meta::instances::DEFAULT_INSTANCE_EXTENSION
 lean::meta::instances::INSTANCE_EXTENSION
-lean::meta::instances::INST_B_EQ_INSTANCE_ENTRY
 lean::meta::instances::INST_INHABITED_DEFAULT_INSTANCES
 lean::meta::instances::INST_INHABITED_INSTANCES
 lean::meta::instances::add_instance

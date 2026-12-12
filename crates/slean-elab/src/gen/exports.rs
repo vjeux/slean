@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c7dc4302b58b36d8
+//! ports.txt fingerprint: 9c709989db7a353a
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -2110,10 +2110,6 @@ lean_obj::export! {
         l_Lean_Elab_Command_instInhabitedStatefulLinter_default___redArg___boxed(O) -> O; // Lean.Elab.Command.instInhabitedStatefulLinter.default._redArg (boxed)
         l_Lean_Elab_Command_instMonadCommandElabM___lam__0___boxed(O, O, O, O, O) -> O; // Lean.Elab.Command.instMonadCommandElabM._lam_0 (boxed)
         l_Lean_Elab_Command_instMonadCommandElabM___lam__1___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Command.instMonadCommandElabM._lam_1 (boxed)
-        l_Lean_liftCommandElabM(O, O, u8, O, O) -> O; // Lean.liftCommandElabM def (Erased, Object, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_liftCommandElabM___boxed(O, O, O, O, O, O) -> O; // Lean.liftCommandElabM (boxed)
-        l_Lean_liftCommandElabM___redArg(O, u8, O, O) -> O; // Lean.liftCommandElabM._redArg def (Object, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_liftCommandElabM___redArg___boxed(O, O, O, O, O) -> O; // Lean.liftCommandElabM._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Command_commandElabAttribute, l_Lean_Elab_Command_lintersRef, l_Lean_Elab_Command_moduleLintersRef, l_Lean_Elab_Command_showPartialSyntaxErrors, l_Lean_Elab_Command_statefulLintersRef, l_Lean_Elab_Command_Linter_name___autoParam, l_Lean_Elab_Command_ModuleLinter_name___autoParam, l_Lean_Elab_Command_wrapAsyncAsSnapshot___auto__1];
@@ -2154,6 +2150,53 @@ lean_obj::export! {
         fn l_Lean_Elab_Command_registerStatefulLinterImpl(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: void) -> eio lean_types::lean::elab::command::StatefulLinter<lean_obj::Obj, lean_obj::Obj>;
         boxed l_Lean_Elab_Command_registerStatefulLinterImpl___boxed;
         red_arg l_Lean_Elab_Command_registerStatefulLinterImpl___redArg(x2, x3, x4, void) boxed l_Lean_Elab_Command_registerStatefulLinterImpl___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.runCore" = crate::command_core::entries::run_core {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_runCore(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_runCore___boxed;
+        red_arg l___private_Lean_Elab_Command_0__Lean_Elab_Command_runCore___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_runCore___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.liftCommandElabMCore" = crate::command_core::entries::lift_command_elab_m_core {
+        fn l___private_Lean_Elab_Command_0__Lean_liftCommandElabMCore(x0: _ O, x1: lean_obj::Obj, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_Command_0__Lean_liftCommandElabMCore___boxed;
+        red_arg l___private_Lean_Elab_Command_0__Lean_liftCommandElabMCore___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l___private_Lean_Elab_Command_0__Lean_liftCommandElabMCore___redArg___boxed;
+    }
+    port "Lean.liftCommandElabM" = crate::command_core::entries::lift_command_elab_m {
+        fn l_Lean_liftCommandElabM(x0: _ O, x1: lean_obj::Obj, x2: bool, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_liftCommandElabM___boxed;
+        red_arg l_Lean_liftCommandElabM___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_liftCommandElabM___redArg___boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.574477298._hygCtx._hyg.2" = crate::command_startup::init_fn_linters_ref {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_574477298____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_574477298____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2701237918._hygCtx._hyg.2" = crate::command_startup::init_fn_module_linters_ref {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_2701237918____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_2701237918____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.2404603129._hygCtx._hyg.2" = crate::command_startup::init_fn_stateful_linters_ref {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_2404603129____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_2404603129____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1365833295._hygCtx._hyg.2" = crate::command_startup::init_fn_trace_elab_lint {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_1365833295____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_1365833295____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.3618451543._hygCtx._hyg.2" = crate::command_startup::init_fn_command_elab_attribute {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_3618451543____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_3618451543____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.254742214._hygCtx._hyg.2" = crate::command_startup::init_fn_trace_elab_command {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_254742214____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_254742214____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1249141586._hygCtx._hyg.2" = crate::command_startup::init_fn_trace_elab_input {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_1249141586____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_1249141586____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Command.0.Lean.Elab.Command.initFn._@.Lean.Elab.Command.1499345300._hygCtx._hyg.2" = crate::command_startup::init_fn_trace_elab_info {
+        fn l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_1499345300____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Command_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Command_1499345300____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Elab_Command_LinterStateSpec = crate::command_instances::linter_state_spec;
     global l_Lean_Elab_Command_instInhabitedLinterState = crate::command_instances::inst_inhabited_linter_state;
