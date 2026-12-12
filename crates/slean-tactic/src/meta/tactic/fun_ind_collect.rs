@@ -271,6 +271,16 @@ pub mod exports {
         super::collect(m, &needle, &mvar_id).map(LArray::from_vec)
     }
 
+    /// `Collector.main needle mvarId` (`collect`'s body; user code that inlines `collect` calls
+    /// it).
+    pub fn collector_main(
+        m: &mut MetaM<'_>,
+        needle: FunIndInfo,
+        mvar_id: MVarId,
+    ) -> MetaResult<LArray<Expr>> {
+        collect(m, needle, mvar_id)
+    }
+
     #[allow(dead_code)]
     fn _unused(o: Obj) -> Obj {
         o

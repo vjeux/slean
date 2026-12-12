@@ -1385,12 +1385,12 @@ Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedke
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congr
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congrArgForall
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congrArgN
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.evalArg
+Lean.Elab.Tactic.Conv.evalArg = elab::tactic::conv::congr::exports::eval_arg
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.isDone
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.isReady
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.skip
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.PatternMatchState.accept
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.findMonoThms
+Lean.Meta.Monotonicity.findMonoThms = elab::tactic::monotonicity::exports::find_mono_thms
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.defaultFailK
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Monotonicity.solveMonoCall
 Lean.Elab.Tactic.NormCast.proveEqUsing = elab::tactic::norm_cast::exports::prove_eq_using
@@ -1406,7 +1406,7 @@ Lean.Meta.FunInd.SeenCalls.uniques = meta::tactic::fun_ind_collect::exports::see
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.saveFunInd
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.visitApp
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.visit
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.main
+Lean.Meta.FunInd.Collector.main = meta::tactic::fun_ind_collect::exports::collector_main
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.ExtractLets.hasNextName
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.ExtractLets.nextName?
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.ExtractLets.nextNameForBinderName?
@@ -1424,7 +1424,6 @@ Lean.Meta.FunInd.SeenCalls.uniques = meta::tactic::fun_ind_collect::exports::see
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.ExtractLets.extractTopLevel
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.ExtractLets.extract
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.extractLets
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.droppedKeys
 _private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.constantsPerImportTask = meta::tactic::library_search::constants_per_import_task
 Lean.Meta.LibrarySearch.libSearchFindDecls = meta::tactic::library_search::exports::lib_search_find_decls
 Lean.Meta.LibrarySearch.getStarLemmas = meta::tactic::library_search::exports::get_star_lemmas
@@ -1434,7 +1433,6 @@ Lean.Meta.LibrarySearch.getStarLemmas = meta::tactic::library_search::exports::g
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.isVar
 Lean.Meta.Rewrites.forwardWeight = meta::tactic::rewrites::forward_weight
 Lean.Meta.Rewrites.backwardWeight = meta::tactic::rewrites::backward_weight
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.droppedKeys
 _private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask = meta::tactic::rewrites::constants_per_import_task
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.incPrio
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.rwFindDecls
