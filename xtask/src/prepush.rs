@@ -414,6 +414,38 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     // slean-data block for Lean.Meta.Tactic.Grind.Extension, which slean-grind swaps, broke every
     // push's workspace build).
     check_unique_swaps(&repo_root())?;
+    // spec 004 FR24: a file the pushed commits add back after main deleted it (a modify/delete
+    // conflict resolved as "keep") is refused unless a pushed commit says it restores it (the
+    // coordinator, Dec 12: runtime's b46 resurrected slean-elab-do's orig.rs, which 65e80d3ca had
+    // deleted, and its five delegations to compiled originals came back silently).
+    let added = git(&[
+        "diff",
+        "--name-only",
+        "--diff-filter=A",
+        &format!("{base_ref}..HEAD"),
+    ])?;
+    let messages = git(&["log", "--format=%B", &format!("{base_ref}..HEAD")])?;
+    let resurrected = resurrected_files(added.lines(), &messages, |f| {
+        git(&[
+            "log",
+            "-1",
+            "--since=3.days",
+            "--diff-filter=D",
+            "--format=%h %s",
+            &base_ref,
+            "--",
+            f,
+        ])
+        .ok()
+        .and_then(|d| d.lines().next().map(str::to_string))
+        .filter(|d| !d.trim().is_empty())
+    });
+    if !resurrected.is_empty() {
+        return Err(format!(
+            "the pushed commits add back files main deleted (a modify/delete conflict kept?): {}; drop them, or say `restores <path>` in a commit message if bringing one back is intended",
+            resurrected.join("; ")
+        ));
+    }
     let untracked = git(&["status", "--porcelain", "--untracked-files=all"])?;
     // spec 004 FR12: an untracked Rust file is built when a module names it, but not pushed: a
     // clean checkout of the push would not build.
@@ -610,9 +642,72 @@ fn clean_index(porcelain: &str) -> Result<(), String> {
     ))
 }
 
+/// spec 004 FR24: the files among `added` (by the pushed commits) that main deleted before
+/// (`deleted_by` names the deleting commit), unless a pushed commit message says `restores
+/// <path>`: each with the commit that deleted it.
+fn resurrected_files<'a>(
+    added: impl Iterator<Item = &'a str>,
+    messages: &str,
+    deleted_by: impl Fn(&str) -> Option<String>,
+) -> Vec<String> {
+    added
+        .filter(|f| !f.is_empty())
+        // Generated files come and go with their generators.
+        .filter(|f| {
+            !f.contains("/src/gen/")
+                && !f.starts_with("crates/lean-calls/")
+                && !f.ends_with("ports.pending.txt")
+        })
+        .filter(|f| {
+            !messages
+                .lines()
+                .any(|l| l.contains(&format!("restores {f}")))
+        })
+        .filter_map(|f| {
+            deleted_by(f).map(|d| {
+                let d: String = d.chars().take(80).collect();
+                format!("{f} (deleted on main by {d})")
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{check_unique_swaps, clean_index, retry_build_reason, untracked_sources};
+    use super::{
+        check_unique_swaps, clean_index, resurrected_files, retry_build_reason, untracked_sources,
+    };
+
+    /// spec 004 FR24: a file the push adds back after main deleted it is named with the deleting
+    /// commit; one a commit message says it restores, and a new file main never had, are not
+    /// (positive controls).
+    #[test]
+    fn files_main_deleted_are_not_brought_back_silently() {
+        let deleted = |f: &str| {
+            (f == "crates/slean-elab-do/src/orig.rs"
+                || f == "crates/x/src/kept.rs"
+                || f.contains("/gen/"))
+            .then(|| "65e80d3ca slean-elab-do: orig.rs goes".to_string())
+        };
+        let added = [
+            "crates/slean-elab-do/src/orig.rs",
+            "crates/x/src/kept.rs",
+            "crates/x/src/new.rs",
+            "crates/slean-elab-do/src/gen/constants.rs",
+        ];
+        let r = resurrected_files(
+            added.iter().copied(),
+            "runtime b46\n\nrestores crates/x/src/kept.rs on purpose\n",
+            deleted,
+        );
+        assert_eq!(
+            r,
+            vec![
+                "crates/slean-elab-do/src/orig.rs (deleted on main by 65e80d3ca slean-elab-do: orig.rs goes)"
+                    .to_string()
+            ]
+        );
+    }
 
     /// spec 004 FR15: a Lean module swapped by two crates (an export! block for it in both
     /// crates' generated exports) is refused, naming the module and the crates.
