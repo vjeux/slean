@@ -135,6 +135,96 @@ pub fn lean_elab_do_inst_inhabited_do_ops_default_lam_2(x_1: lean_obj::Obj) -> l
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
     x_2
 }
+/// `Lean.Elab.Term.Do.instInhabitedAlt`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_term_do_inst_inhabited_alt<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_3: lean_obj::Obj =
+            K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let x_4: lean_obj::Obj =
+            lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0)
+                .finish();
+        x_4
+    };
+    x_3
+}
+/// `Lean.Elab.Term.Do.instInhabitedAlt.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_term_do_inst_inhabited_alt_default<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_3: lean_obj::Obj =
+            K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let x_4: lean_obj::Obj =
+            lean_obj::Obj::new_ctor(0, [x_2.clone(), x_3.clone(), x_2.clone(), x_1.clone()], 0)
+                .finish();
+        x_4
+    };
+    x_3
+}
+/// `Lean.Elab.Term.Do.instInhabitedAltExpr`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_term_do_inst_inhabited_alt_expr<A2: lean_obj::Value>(x_2: A2) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_4: lean_obj::Obj =
+            K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_2.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_4.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish();
+        x_5
+    };
+    x_3
+}
+/// `Lean.Elab.Term.Do.instInhabitedAltExpr.default`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_term_do_inst_inhabited_alt_expr_default<A2: lean_obj::Value>(
+    x_2: A2,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_3: lean_obj::Obj = {
+        let (x_1,): (lean_obj::Obj,) = (x_2.clone(),);
+        let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let x_4: lean_obj::Obj =
+            K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0
+                .get()
+                .clone();
+        let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_2.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_4.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish();
+        x_5
+    };
+    x_3
+}
 /// `Lean.Elab.Do.instInhabitedDoOps.default._lam_3._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_ELAB_DO_INSTINHABITEDDOOPS_DEFAULT___LAM__3___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
@@ -143,6 +233,14 @@ static K_L_LEAN_ELAB_DO_INSTINHABITEDDOOPS_DEFAULT___LAM__3___CLOSED__0: lean_ob
     let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
+});
+/// `Lean.Elab.Term.Do.instInhabitedAlt.default._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_TERM_DO_INSTINHABITEDALT_DEFAULT___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let _x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
 });
 lean_obj::global! {
     /// The constant `l_Lean_instInhabitedMessageData_default`.

@@ -62,10 +62,33 @@ fn is_closed(c: &Name) -> bool {
         .is_some_and(|l| l.starts_with("_closed_"))
 }
 
+/// Whether the variable `v` is read by a statement other than the `skip`th, or by `ret`.
+fn uses(lines: &[String], ret: &str, v: &str, skip: usize) -> bool {
+    lines
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| *i != skip)
+        .map(|(_, l)| l.as_str())
+        .chain(std::iter::once(ret))
+        .any(|l| {
+            l.match_indices(v).any(|(i, _)| {
+                !l[i + v.len()..].starts_with(|c: char| c.is_ascii_digit())
+                    && !l[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
+            })
+        })
+}
+
 /// The lambdas of one crate: their functions, the globals they read and the closed terms they
 /// build. `lookup` gives a declaration's IR by name (a closed term may be another module's).
 pub struct Lams<'a> {
     lookup: &'a dyn Fn(&Name) -> Option<Decl>,
+    /// Whether a name is an environment constant (its module's initializer sets its global); a
+    /// nullary declaration that is not (`f._closed_N`, `f._redArg`) is built here.
+    is_constant: &'a dyn Fn(&Name) -> bool,
+    /// The closures built over compiled functions: their `lean_obj::import!` `pap` lines.
+    pub paps: BTreeMap<String, String>,
+    /// How deep calls are inlined now (a bound: straight-line bodies only call further down).
+    depth: u32,
     /// The C symbols read through `lean_obj::global!` statics.
     pub globals: BTreeSet<String>,
     /// The closed terms built here: C symbol -> their `LeanLazy` static.
@@ -73,9 +96,15 @@ pub struct Lams<'a> {
 }
 
 impl<'a> Lams<'a> {
-    pub fn new(lookup: &'a dyn Fn(&Name) -> Option<Decl>) -> Self {
+    pub fn new(
+        lookup: &'a dyn Fn(&Name) -> Option<Decl>,
+        is_constant: &'a dyn Fn(&Name) -> bool,
+    ) -> Self {
         Lams {
             lookup,
+            is_constant,
+            paps: BTreeMap::new(),
+            depth: 0,
             globals: BTreeSet::new(),
             statics: BTreeMap::new(),
         }
@@ -83,7 +112,24 @@ impl<'a> Lams<'a> {
 
     /// The Rust function `f` for `decl`, a lambda's IR declaration, or why its body (or a closed
     /// term it reads) is not one this module writes; on failure nothing is recorded.
-    pub fn lambda_fn(&mut self, decl: &Decl, f: &str) -> Result<String, String> {
+    pub fn lambda_fn(&mut self, decl: &Decl, f: &str, typed: bool) -> Result<String, String> {
+        let saved = (
+            self.globals.clone(),
+            self.statics.clone(),
+            self.paps.clone(),
+        );
+        let r = self.lambda_fn_inner(decl, f, typed);
+        if r.is_err() {
+            (self.globals, self.statics, self.paps) = saved;
+        }
+        r
+    }
+
+    /// [`Self::lambda_fn`]'s work. A `typed` function is an environment constant's (an instance
+    /// of a parametric type, its default): the glue gives it typed views, so its object
+    /// parameters are generic over `lean_obj::Value` (its result is an object, which the glue
+    /// converts).
+    fn lambda_fn_inner(&mut self, decl: &Decl, f: &str, typed: bool) -> Result<String, String> {
         let Decl::Fdecl {
             name,
             params,
@@ -94,43 +140,82 @@ impl<'a> Lams<'a> {
         else {
             return Err("not a function declaration".into());
         };
-        let ret_ty = rust_ty(ty).ok_or_else(|| format!("{name}: returns a {ty:?}"))?;
+        let ret_ty = rust_ty(ty)
+            .ok_or_else(|| format!("{name}: returns a {ty:?}"))?
+            .to_string();
         let mut held: HashMap<u32, Held> = HashMap::new();
         let mut sig = Vec::new();
+        let mut generics = Vec::new();
+        let mut views = Vec::new();
         for p in params {
-            if p.ty == IrType::Void {
+            // The world token and erased arguments have no Rust parameter.
+            if matches!(p.ty, IrType::Void | IrType::Erased) {
                 continue;
             }
             let t = rust_ty(&p.ty).ok_or_else(|| format!("{name}: a {:?} parameter", p.ty))?;
+            let t = if typed && is_obj(&p.ty) {
+                let g = format!("A{}", p.x);
+                views.push(if p.borrow {
+                    format!(
+                        "let x_{0}: &lean_obj::Obj = lean_obj::Value::as_obj(x_{0});",
+                        p.x
+                    )
+                } else {
+                    format!(
+                        "let x_{0}: lean_obj::Obj = lean_obj::Value::into_obj(x_{0});",
+                        p.x
+                    )
+                });
+                generics.push(format!("{g}: lean_obj::Value"));
+                g
+            } else {
+                t.to_string()
+            };
             let (h, t) = match (is_obj(&p.ty), p.borrow) {
                 (true, true) => (Held::Borrowed, format!("&{t}")),
-                (true, false) => (Held::Owned, t.to_string()),
-                (false, _) => (Held::Scalar, t.to_string()),
+                (true, false) => (Held::Owned, t),
+                (false, _) => (Held::Scalar, t),
             };
             held.insert(p.x, h);
             sig.push(format!("x_{}: {t}", p.x));
         }
-        let (mut globals, mut statics) = (self.globals.clone(), self.statics.clone());
-        let (lines, ret) = self.body(name, body, held, &mut globals, &mut statics)?;
-        (self.globals, self.statics) = (globals, statics);
-        // A parameter the body never reads is `_x_N` (a closure ignores most of its own).
-        let body_text = format!("{} {ret}", lines.join(" "));
+        let (mut lines, ret) = self.body(name, body, held)?;
+        // A parameter the body never reads is `_x_N` (a closure ignores most of its own), with
+        // no view.
+        let used = |s: &str| {
+            uses(
+                &lines,
+                &ret,
+                s.split(':').next().unwrap_or_default(),
+                usize::MAX,
+            )
+        };
+        let views: Vec<String> = views
+            .into_iter()
+            .filter(|l| used(l.strip_prefix("let ").unwrap_or_default()))
+            .collect();
         let sig: Vec<String> = sig
             .into_iter()
-            .map(|s| {
-                let v = s.split(':').next().unwrap_or_default().to_string();
-                let used = body_text.match_indices(v.as_str()).any(|(i, _)| {
-                    !body_text[i + v.len()..].starts_with(|c: char| c.is_ascii_digit())
-                });
-                if used { s } else { format!("_{s}") }
-            })
+            .map(|s| if used(&s) { s } else { format!("_{s}") })
             .collect();
+        lines.splice(0..0, views);
         let mut src = String::new();
+        let what = if typed {
+            "a derived instance of a parametric type"
+        } else {
+            "a derived default's closure"
+        };
+        let _ = writeln!(src, "/// `{name}`: {what} (its IR, straight-line).");
+        let generics = if generics.is_empty() {
+            String::new()
+        } else {
+            format!("<{}>", generics.join(", "))
+        };
         let _ = writeln!(
             src,
-            "/// `{name}`: a derived default's closure (its IR, straight-line)."
+            "pub fn {f}{generics}({}) -> {ret_ty} {{",
+            sig.join(", ")
         );
-        let _ = writeln!(src, "pub fn {f}({}) -> {ret_ty} {{", sig.join(", "));
         for l in &lines {
             let _ = writeln!(src, "    {l}");
         }
@@ -138,16 +223,12 @@ impl<'a> Lams<'a> {
         Ok(src)
     }
 
-    /// The Rust expression of the closed term `c`: a `LeanLazy` static built from its IR.
-    fn closed(
-        &self,
-        c: &Name,
-        globals: &mut BTreeSet<String>,
-        statics: &mut BTreeMap<String, String>,
-    ) -> Result<String, String> {
+    /// The Rust expression of the nullary declaration `c` (a closed term, a `_redArg` of
+    /// erased arguments only): a `LeanLazy` static built from its IR.
+    fn closed(&mut self, c: &Name) -> Result<String, String> {
         let sym = c.mangle("l_");
         let k = closed_ident(&sym);
-        if !statics.contains_key(&sym) {
+        if !self.statics.contains_key(&sym) {
             let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
             let Decl::Fdecl {
                 params, ty, body, ..
@@ -155,10 +236,19 @@ impl<'a> Lams<'a> {
             else {
                 return Err(format!("{c}: not a definition"));
             };
-            if !params.is_empty() || !is_obj(ty) {
+            if params.iter().any(|p| p.ty != IrType::Erased) || !is_obj(ty) {
                 return Err(format!("{c}: not an object constant"));
             }
-            let (lines, ret) = self.body(c, body, HashMap::new(), globals, statics)?;
+            // Erased arguments only (`f._redArg ◾`): the value is closed all the same.
+            let held = params.iter().map(|p| (p.x, Held::Owned)).collect();
+            let (mut lines, ret) = self.body(c, body, held)?;
+            let erased: Vec<String> = params
+                .iter()
+                .map(|p| format!("x_{}", p.x))
+                .filter(|v| uses(&lines, &ret, v, usize::MAX))
+                .map(|v| format!("let {v}: lean_obj::Obj = lean_obj::Obj::boxed(0);"))
+                .collect();
+            lines.splice(0..0, erased);
             let mut s = String::new();
             let _ = writeln!(s, "/// `{c}`, a closed term the lambdas read, built once.");
             let _ = writeln!(
@@ -169,19 +259,77 @@ impl<'a> Lams<'a> {
                 let _ = writeln!(s, "    {l}");
             }
             let _ = writeln!(s, "    {ret}\n}});");
-            statics.insert(sym, s);
+            self.statics.insert(sym, s);
         }
         Ok(format!("{k}.get().clone()"))
     }
 
+    /// The Rust expression of the call `c args` of an auxiliary declaration: its straight-line
+    /// body in a block, its parameters bound to the arguments.
+    fn inline(
+        &mut self,
+        c: &Name,
+        args: &[Arg],
+        caller: &HashMap<u32, Held>,
+    ) -> Result<String, String> {
+        let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
+        let Decl::Fdecl { params, body, .. } = &d else {
+            return Err(format!("{c}: not a definition"));
+        };
+        if params.len() != args.len() || self.depth > 8 {
+            return Err(format!("{c}: a call not inlined"));
+        }
+        let mut held = HashMap::new();
+        let mut binds = Vec::new();
+        for (p, a) in params.iter().zip(args) {
+            let t = rust_ty(&p.ty).unwrap_or("lean_obj::Obj");
+            let v = match a {
+                Arg::Erased => "lean_obj::Obj::boxed(0)".to_string(),
+                Arg::Var(x) => match caller.get(x) {
+                    Some(Held::Owned | Held::Borrowed) if is_obj(&p.ty) => format!("x_{x}.clone()"),
+                    Some(Held::Scalar) if !is_obj(&p.ty) => format!("x_{x}"),
+                    _ => return Err(format!("{c}: argument x_{x}")),
+                },
+            };
+            let h = if is_obj(&p.ty) || matches!(p.ty, IrType::Erased) {
+                Held::Owned
+            } else {
+                Held::Scalar
+            };
+            held.insert(p.x, h);
+            binds.push((format!("x_{}", p.x), t, v));
+        }
+        self.depth += 1;
+        let r = self.body(c, body, held);
+        self.depth -= 1;
+        let (lines, ret) = r?;
+        let used: Vec<_> = binds
+            .into_iter()
+            .filter(|(v, _, _)| uses(&lines, &ret, v, usize::MAX))
+            .collect();
+        let bind = if used.is_empty() {
+            String::new()
+        } else {
+            let vs: Vec<&str> = used.iter().map(|(v, _, _)| v.as_str()).collect();
+            let ts: Vec<&str> = used.iter().map(|(_, t, _)| *t).collect();
+            let es: Vec<&str> = used.iter().map(|(_, _, e)| e.as_str()).collect();
+            // A tuple, so that every argument is read before a parameter shadows it.
+            format!(
+                "let ({},): ({},) = ({},); ",
+                vs.join(", "),
+                ts.join(", "),
+                es.join(", ")
+            )
+        };
+        Ok(format!("{{ {bind}{} {ret} }}", lines.join(" ")))
+    }
+
     /// A straight-line body's statements and its returned expression.
     fn body(
-        &self,
+        &mut self,
         name: &Name,
         body: &FnBody,
         mut held: HashMap<u32, Held>,
-        globals: &mut BTreeSet<String>,
-        statics: &mut BTreeMap<String, String>,
     ) -> Result<(Vec<String>, String), String> {
         // The object fields of each constructor the body allocates (`sset`'s offsets count them).
         let mut ctor_objs: HashMap<u32, u32> = HashMap::new();
@@ -239,16 +387,69 @@ impl<'a> Lams<'a> {
                         Expr::Lit(LitVal::Str(s), _) => {
                             format!("lean_obj::Value::into_obj(lean_obj::LString::new({s:?}))")
                         }
-                        // A closed term, built here; another constant without parameters is a
-                        // global its module's initializer sets (an instance, a default).
+                        // A closed term or another nullary auxiliary declaration, built here;
+                        // an environment constant is a global its module's initializer sets (an
+                        // instance, a default).
                         Expr::Fap(c, args) if args.is_empty() => {
-                            if is_closed(c) {
-                                self.closed(c, globals, statics)?
+                            if is_closed(c) || !(self.is_constant)(c) {
+                                self.closed(c)?
                             } else {
                                 let sym = c.mangle("l_");
                                 let v = format!("{}.get().clone()", global_ident(&sym));
-                                globals.insert(sym);
+                                self.globals.insert(sym);
                                 v
+                            }
+                        }
+                        // A closure over a compiled function (its boxed version when it has
+                        // one, as compiled code allocates it), over the arguments given.
+                        Expr::Pap(c, args) => {
+                            let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
+                            let Decl::Fdecl { params, ty, .. } = &d else {
+                                return Err(format!("{c}: not a definition"));
+                            };
+                            let sym = c.mangle("l_");
+                            let boxed = params.len() > 16
+                                || (!params.is_empty()
+                                    && (!is_obj(ty)
+                                        || params.iter().any(|p| p.borrow || !is_obj(&p.ty))));
+                            let target = if boxed { format!("{sym}___boxed") } else { sym };
+                            // Snake case: one underscore between words.
+                            let words: Vec<String> = target
+                                .to_ascii_lowercase()
+                                .split('_')
+                                .filter(|w| !w.is_empty())
+                                .map(str::to_string)
+                                .collect();
+                            let ident = format!("pap_{}_{}", words.join("_"), args.len());
+                            let ps: Vec<String> = (0..args.len())
+                                .map(|i| format!("a{i}: lean_obj::Obj"))
+                                .collect();
+                            self.paps.insert(
+                                ident.clone(),
+                                format!(
+                                    "    pap fn {ident}({}) -> lean_obj::closure::Closure = {target:?} / {};\n",
+                                    ps.join(", "),
+                                    params.len()
+                                ),
+                            );
+                            let vs: Vec<String> = args
+                                .iter()
+                                .map(|a| arg(a, &held))
+                                .collect::<Result<_, _>>()?;
+                            format!("lean_obj::Value::into_obj({ident}({}))", vs.join(", "))
+                        }
+                        // A call of an auxiliary declaration (`default._redArg inst`), not an
+                        // environment constant: closed when its arguments are all erased, else
+                        // its straight-line body inline over the arguments.
+                        Expr::Fap(c, args) if !(self.is_constant)(c) => {
+                            let closed = if args.iter().all(|a| matches!(a, Arg::Erased)) {
+                                self.closed(c).ok()
+                            } else {
+                                None
+                            };
+                            match closed {
+                                Some(v) => v,
+                                None => self.inline(c, args, &held)?,
                             }
                         }
                         // `#[]` of any capacity (`Array.mkEmpty ◾ 0`).
@@ -316,20 +517,6 @@ impl<'a> Lams<'a> {
             t => return Err(format!("{name}: ends in {t:?}")),
         };
         // A local nothing reads (`#[]`'s capacity) is `_x_N`.
-        let uses = |v: &str, skip: usize| {
-            lines
-                .iter()
-                .enumerate()
-                .filter(|(i, _)| *i != skip)
-                .map(|(_, l)| l.as_str())
-                .chain(std::iter::once(ret.as_str()))
-                .any(|l| {
-                    l.match_indices(v).any(|(i, _)| {
-                        !l[i + v.len()..].starts_with(|c: char| c.is_ascii_digit())
-                            && !l[..i].ends_with(|c: char| c.is_ascii_alphanumeric() || c == '_')
-                    })
-                })
-        };
         let lines = lines
             .iter()
             .enumerate()
@@ -338,7 +525,7 @@ impl<'a> Lams<'a> {
                     .strip_prefix("let ")
                     .map(|r| r.strip_prefix("mut ").unwrap_or(r));
                 match decl.and_then(|r| r.split(':').next()) {
-                    Some(v) if !uses(v, i) => l.replacen(v, &format!("_{v}"), 1),
+                    Some(v) if !uses(&lines, &ret, v, i) => l.replacen(v, &format!("_{v}"), 1),
                     _ => l.clone(),
                 }
             })
@@ -350,6 +537,13 @@ impl<'a> Lams<'a> {
     /// `lean_obj::global!` reads of the other constants.
     pub fn statics_block(&self) -> String {
         let mut s: String = self.statics.values().cloned().collect();
+        if !self.paps.is_empty() {
+            s.push_str("lean_obj::import! {\n");
+            for p in self.paps.values() {
+                s.push_str(p);
+            }
+            s.push_str("}\n");
+        }
         if !self.globals.is_empty() {
             s.push_str("lean_obj::global! {\n");
             for sym in &self.globals {
@@ -439,7 +633,8 @@ mod tests {
                 .into_iter()
                 .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
         };
-        let mut lams = Lams::new(&lookup);
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
         let d = decl(
             vec![
                 p(1, true, IrType::Object),
@@ -469,7 +664,7 @@ mod tests {
             ],
             Terminal::Ret(Arg::Var(5)),
         );
-        let src = lams.lambda_fn(&d, "x_lam_0").expect("straight-line");
+        let src = lams.lambda_fn(&d, "x_lam_0", false).expect("straight-line");
         assert!(src.contains(
             "pub fn x_lam_0(_x_1: &lean_obj::Obj, _x_2: &lean_obj::Obj) -> lean_obj::Obj {"
         ));
@@ -492,7 +687,8 @@ mod tests {
     #[test]
     fn closure_building_a_structure_with_a_scalar() {
         let lookup = |_: &Name| None;
-        let mut lams = Lams::new(&lookup);
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
         let d = decl(
             vec![p(1, false, IrType::Object)],
             vec![
@@ -521,7 +717,7 @@ mod tests {
             ],
             Terminal::Ret(Arg::Var(3)),
         );
-        let src = lams.lambda_fn(&d, "f").expect("straight-line");
+        let src = lams.lambda_fn(&d, "f", false).expect("straight-line");
         assert!(src.contains("let x_2: u8 = 1u8;"));
         assert!(src.contains("let mut x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone(), lean_obj::Obj::boxed(0)], 1).finish();"));
         assert!(src.contains("x_3.make_mut().expect(\"a new constructor\").set_u8(0, x_2);"));
@@ -534,8 +730,87 @@ mod tests {
             vec![],
             Terminal::Ret(Arg::Var(1)),
         );
-        let src = lams.lambda_fn(&identity, "g").expect("straight-line");
+        let src = lams
+            .lambda_fn(&identity, "g", false)
+            .expect("straight-line");
         assert!(src.contains("    x_1.clone()\n}"));
+    }
+
+    /// spec 002 FR17: a derived instance of a parametric type (`instInhabitedEnvExtension (σ)`)
+    /// is its IR: its erased parameter has no Rust parameter, its result is generic for the
+    /// glue's typed view, and the closed term it reads (over `default._redArg`, a nullary
+    /// auxiliary declaration, not a constant) is built here, closures over compiled lambdas
+    /// included (`pap` of the boxed version a world-token lambda has).
+    #[test]
+    fn parametric_instance_with_a_closure_field() {
+        let lam = Decl::Fdecl {
+            name: Name::from_dotted("Lean.instX.default._redArg._lam_0"),
+            params: vec![p(1, false, IrType::Void)],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![],
+                term: Terminal::Ret(Arg::Erased),
+            },
+            info: DeclInfo::default(),
+        };
+        let red = fdecl(
+            "Lean.instX.default._redArg",
+            vec![],
+            vec![
+                Instr::Vdecl(
+                    1,
+                    IrType::Object,
+                    Expr::Pap(
+                        Name::from_dotted("Lean.instX.default._redArg._lam_0"),
+                        vec![],
+                    ),
+                ),
+                Instr::Vdecl(
+                    2,
+                    IrType::Object,
+                    Expr::Ctor(ctor("Lean.X.mk", 0, 1, 0), vec![Arg::Var(1)]),
+                ),
+            ],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        let closed = fdecl(
+            "Lean.instX.default._closed_0",
+            vec![],
+            vec![Instr::Vdecl(
+                1,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted("Lean.instX.default._redArg"), vec![]),
+            )],
+            Terminal::Ret(Arg::Var(1)),
+        );
+        let lookup = move |n: &Name| {
+            [lam.clone(), red.clone(), closed.clone()]
+                .into_iter()
+                .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
+        };
+        let constant = |n: &Name| !n.to_string().contains("_redArg");
+        let mut lams = Lams::new(&lookup, &constant);
+        let inst = fdecl(
+            "Lean.instX",
+            vec![p(1, false, IrType::Erased)],
+            vec![Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted("Lean.instX.default._closed_0"), vec![]),
+            )],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        let src = lams
+            .lambda_fn(&inst, "inst_x", true)
+            .expect("straight-line");
+        assert!(src.contains("pub fn inst_x() -> lean_obj::Obj {"));
+        let statics = lams.statics_block();
+        assert!(statics.contains("static K_L_LEAN_INSTX_DEFAULT___REDARG:"));
+        assert!(statics.contains("K_L_LEAN_INSTX_DEFAULT___REDARG.get().clone()"));
+        assert!(statics.contains(
+            "pap fn pap_l_lean_instx_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = \"l_Lean_instX_default___redArg___lam__0___boxed\" / 1;"
+        ));
+        assert!(lams.globals.is_empty());
     }
 
     /// spec 002 FR17: a body with a call, or reading a closed term with no IR, is refused (its
@@ -543,7 +818,8 @@ mod tests {
     #[test]
     fn closure_with_a_call_is_refused() {
         let lookup = |_: &Name| None;
-        let mut lams = Lams::new(&lookup);
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
         let d = decl(
             vec![p(1, false, IrType::Object)],
             vec![Instr::Vdecl(
@@ -553,7 +829,7 @@ mod tests {
             )],
             Terminal::Ret(Arg::Var(2)),
         );
-        assert!(lams.lambda_fn(&d, "f").is_err());
+        assert!(lams.lambda_fn(&d, "f", false).is_err());
         let d = decl(
             vec![],
             vec![
@@ -570,7 +846,7 @@ mod tests {
             ],
             Terminal::Ret(Arg::Var(2)),
         );
-        assert!(lams.lambda_fn(&d, "h").is_err());
+        assert!(lams.lambda_fn(&d, "h", false).is_err());
         assert!(lams.globals.is_empty() && lams.statics.is_empty());
     }
 }

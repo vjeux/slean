@@ -955,6 +955,26 @@ pub fn lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30()
         lean_obj::LString::new("SnapshotTree"),
     )
 }
+/// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.ApplyNewGoals` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta::defs::ApplyNewGoals, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta::defs::ApplyNewGoals as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(|o| <lean_types::Boxed<lean_types::init::meta::defs::ApplyNewGoals> as lean_types::BoxedApi<lean_types::init::meta::defs::ApplyNewGoals>>::get(&lean_obj::Value::from_obj(o)))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals.evalExpr`.
+    pap fn lean_elab_config_eval_inst_eval_expr_apply_new_goals_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprApplyNewGoals_evalExpr___boxed" / 6;
+}
+/// `Lean.Elab.ConfigEval.instEvalExprApplyNewGoals`: the closure over its one method.
+pub fn lean_elab_config_eval_inst_eval_expr_apply_new_goals() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_apply_new_goals_closure())
+}
 /// `_private.Lean.Elab.BuiltinCommand.0.Lean.Elab.Command.instEvalExprReduceConfig.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Command.ReduceConfig` (`ensureEvalExpr`), config_eval's
 /// reader over the configuration's descriptor.
 pub fn _private_lean_elab_builtin_command_0_lean_elab_command_inst_eval_expr_reduce_config_eval_expr(
@@ -966,4 +986,118 @@ pub fn _private_lean_elab_builtin_command_0_lean_elab_command_inst_eval_expr_red
         &<lean_types::init::meta_types::ReduceConfig as lean_types::derive_config::LeanConfigTy>::TY,
         &e,
     ).map(lean_obj::Value::from_obj)
+}
+/// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.EtaStructMode` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::EtaStructMode, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::EtaStructMode as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(|o| <lean_types::Boxed<lean_types::init::meta_types::EtaStructMode> as lean_types::BoxedApi<lean_types::init::meta_types::EtaStructMode>>::get(&lean_obj::Value::from_obj(o)))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.ConfigEval.instEvalExprEtaStructMode.evalExpr`.
+    pap fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprEtaStructMode_evalExpr___boxed" / 6;
+}
+/// `Lean.Elab.ConfigEval.instEvalExprEtaStructMode`: the closure over its one method.
+pub fn lean_elab_config_eval_inst_eval_expr_eta_struct_mode() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_eta_struct_mode_closure())
+}
+/// `Lean.Elab.ConfigEval.instEvalExprOccurrences.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.Occurrences` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn lean_elab_config_eval_inst_eval_expr_occurrences_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::Occurrences, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::Occurrences as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    )
+    .map(lean_obj::Value::from_obj)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.ConfigEval.instEvalExprOccurrences.evalExpr`.
+    pap fn lean_elab_config_eval_inst_eval_expr_occurrences_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprOccurrences_evalExpr___boxed" / 6;
+}
+/// `Lean.Elab.ConfigEval.instEvalExprOccurrences`: the closure over its one method.
+pub fn lean_elab_config_eval_inst_eval_expr_occurrences() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_occurrences_closure())
+}
+/// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode.evalExpr`: `declare_config_elab`'s derived `EvalExpr Lean.Meta.TransparencyMode` (`ensureEvalExpr`), config_eval's
+/// reader over the configuration's descriptor.
+pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode_eval_expr(
+    m: &mut lean_types::monad::MetaM<'_>,
+    e: lean_types::lean::expr::Expr,
+) -> Result<lean_types::init::meta_types::TransparencyMode, lean_types::lean::exception::Exception>
+{
+    crate::config_eval::engine::derived_eval_expr(
+        m,
+        &<lean_types::init::meta_types::TransparencyMode as lean_types::derive_config::LeanConfigTy>::TY,
+        &e,
+    ).map(|o| <lean_types::Boxed<lean_types::init::meta_types::TransparencyMode> as lean_types::BoxedApi<lean_types::init::meta_types::TransparencyMode>>::get(&lean_obj::Value::from_obj(o)))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.ConfigEval.instEvalExprTransparencyMode.evalExpr`.
+    pap fn lean_elab_config_eval_inst_eval_expr_transparency_mode_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_ConfigEval_instEvalExprTransparencyMode_evalExpr___boxed" / 6;
+}
+/// `Lean.Elab.ConfigEval.instEvalExprTransparencyMode`: the closure over its one method.
+pub fn lean_elab_config_eval_inst_eval_expr_transparency_mode() -> lean_obj::Obj {
+    lean_obj::Value::into_obj(lean_elab_config_eval_inst_eval_expr_transparency_mode_closure())
+}
+/// `Lean.Elab.ConfigEval.instEvalTermApplyNewGoals.evalTerm`: the derived `EvalTerm Lean.Meta.ApplyNewGoals` (`ensureEvalTerm`), config_eval's term reader over
+/// the type's descriptor.
+pub fn lean_elab_config_eval_inst_eval_term_apply_new_goals_eval_term<S: lean_obj::Value>(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: S,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_term(
+        m,
+        &<lean_types::init::meta::defs::ApplyNewGoals as lean_types::derive_config::LeanConfigTy>::TY,
+        &lean_obj::Value::from_obj(lean_obj::Value::into_obj(stx)),
+    )
+    .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())
+}
+/// `Lean.Elab.ConfigEval.instEvalTermEtaStructMode.evalTerm`: the derived `EvalTerm Lean.Meta.EtaStructMode` (`ensureEvalTerm`), config_eval's term reader over
+/// the type's descriptor.
+pub fn lean_elab_config_eval_inst_eval_term_eta_struct_mode_eval_term<S: lean_obj::Value>(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: S,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_term(
+        m,
+        &<lean_types::init::meta_types::EtaStructMode as lean_types::derive_config::LeanConfigTy>::TY,
+        &lean_obj::Value::from_obj(lean_obj::Value::into_obj(stx)),
+    )
+    .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())
+}
+/// `Lean.Elab.ConfigEval.instEvalTermOccurrences.evalTerm`: the derived `EvalTerm Lean.Meta.Occurrences` (`ensureEvalTerm`), config_eval's term reader over
+/// the type's descriptor.
+pub fn lean_elab_config_eval_inst_eval_term_occurrences_eval_term<S: lean_obj::Value>(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: S,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_term(
+        m,
+        &<lean_types::init::meta_types::Occurrences as lean_types::derive_config::LeanConfigTy>::TY,
+        &lean_obj::Value::from_obj(lean_obj::Value::into_obj(stx)),
+    )
+    .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())
+}
+/// `Lean.Elab.ConfigEval.instEvalTermTransparencyMode.evalTerm`: the derived `EvalTerm Lean.Meta.TransparencyMode` (`ensureEvalTerm`), config_eval's term reader over
+/// the type's descriptor.
+pub fn lean_elab_config_eval_inst_eval_term_transparency_mode_eval_term<S: lean_obj::Value>(
+    m: &mut lean_types::monad::TermM<'_>,
+    stx: S,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    crate::config_eval::engine::derived_eval_term(
+        m,
+        &<lean_types::init::meta_types::TransparencyMode as lean_types::derive_config::LeanConfigTy>::TY,
+        &lean_obj::Value::from_obj(lean_obj::Value::into_obj(stx)),
+    )
+    .map(|(v, e)| lean_obj::Obj::new_ctor(0, [v, lean_obj::Value::into_obj(e)], 0).finish())
 }
