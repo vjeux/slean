@@ -7,7 +7,76 @@ use super::views::*;
 /// Ports use it for Lean's closed terms (syntax kinds, trace classes, options, declarations),
 /// which compiled Lean allocates once at start-up: building one at every call cost its
 /// allocations, and the heartbeats Lean does not spend.
+///
+/// A call site's literal `&["a", "b"]` is a constant with a fixed address, so the first lookup
+/// is by the slice's address and length, confirmed by comparing the components (a slice built
+/// at run time may reuse an address with other strings); only a miss hashes the components.
 pub fn name(parts: &[&str]) -> Name {
+    use std::cell::RefCell;
+    use std::collections::HashMap;
+    type ByAddr = HashMap<(usize, usize), (Box<[Box<str>]>, Name), AddrHash>;
+    thread_local! {
+        static BY_ADDR: RefCell<std::mem::ManuallyDrop<ByAddr>> =
+            RefCell::new(std::mem::ManuallyDrop::new(HashMap::with_hasher(AddrHash)));
+    }
+    let addr = (parts.as_ptr() as usize, parts.len());
+    let same =
+        |k: &[Box<str>]| k.len() == parts.len() && k.iter().zip(parts).all(|(a, b)| &**a == *b);
+    let hit = BY_ADDR.with(|c| {
+        c.borrow()
+            .get(&addr)
+            .and_then(|(k, n)| same(k).then(|| n.clone()))
+    });
+    if let Some(n) = hit {
+        return n;
+    }
+    let n = name_by_content(parts);
+    BY_ADDR.with(|c| {
+        let mut c = c.borrow_mut();
+        if c.len() < MAX_CACHED {
+            let key: Box<[Box<str>]> = parts.iter().map(|s| Box::<str>::from(*s)).collect();
+            c.insert(addr, (key, n.clone()));
+        }
+    });
+    n
+}
+
+/// A bound on the names a thread keeps in each cache (a caller passing names it reads at run
+/// time would otherwise grow them without end); past it, names are built at every call.
+const MAX_CACHED: usize = 1 << 16;
+
+/// The address-keyed cache's hasher: the slice's address and length, mixed.
+#[derive(Clone, Copy, Default)]
+struct AddrHash;
+
+impl std::hash::BuildHasher for AddrHash {
+    type Hasher = AddrHasher;
+    fn build_hasher(&self) -> AddrHasher {
+        AddrHasher(0)
+    }
+}
+
+struct AddrHasher(u64);
+
+impl std::hash::Hasher for AddrHasher {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.write_u64(u64::from(b));
+        }
+    }
+    fn write_u64(&mut self, x: u64) {
+        self.0 = (self.0.rotate_left(5) ^ x).wrapping_mul(0x51_7cc1_b727_220a_95);
+    }
+    fn write_usize(&mut self, x: usize) {
+        self.write_u64(x as u64);
+    }
+}
+
+/// [`name`]'s second level: by the components' FNV-1a hash.
+fn name_by_content(parts: &[&str]) -> Name {
     use std::cell::RefCell;
     use std::collections::HashMap;
     thread_local! {
@@ -15,9 +84,6 @@ pub fn name(parts: &[&str]) -> Name {
         static CACHE: RefCell<std::mem::ManuallyDrop<HashMap<u64, Vec<(Box<[Box<str>]>, Name)>>>> =
             RefCell::new(std::mem::ManuallyDrop::new(HashMap::new()));
     }
-    /// A bound on the names a thread keeps (a caller passing names it reads at run time would
-    /// otherwise grow the cache without end); past it, names are built at every call.
-    const MAX_CACHED: usize = 1 << 16;
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for p in parts {
         for b in p.bytes().chain(std::iter::once(0xff)) {
