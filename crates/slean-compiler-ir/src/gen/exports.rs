@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7666b6245258c3dc
+//! ports.txt fingerprint: b5dbdc3172ba4f40
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -2365,6 +2365,9 @@ lean_obj::export! {
     }
     port "Lean.Environment.getModulePackage?" = crate::compiler::mod_pkg_ext::environment_get_module_package_q {
         fn l_Lean_Environment_getModulePackage_x3f(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::Option<lean_obj::LString>;
+    }
+    port "Lean.Environment.setModulePackage" = crate::compiler::mod_pkg_ext::environment_set_module_package {
+        fn l_Lean_Environment_setModulePackage(x0: lean_types::Option<lean_obj::LString>, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment;
     }
     port "Lean.getSymbolStem" = crate::compiler::mod_pkg_ext::get_symbol_stem {
         fn lean_get_symbol_stem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
