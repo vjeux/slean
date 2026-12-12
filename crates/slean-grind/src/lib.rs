@@ -16,6 +16,7 @@ pub mod init_globals;
 pub mod solver_ext_startup;
 
 pub mod ac;
+pub mod ac_types_startup;
 pub mod action;
 pub mod anchor;
 pub mod arith;
