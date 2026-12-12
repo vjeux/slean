@@ -13,9 +13,6 @@ lean_obj::import! {
     /// `elabCommand stx`.
     fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<Obj, Exception> =
         "l_Lean_Elab_Command_elabCommand"(stx, m..2);
-    /// `logInfoAt ref msg` at `CommandElabM`, as compiled `elabTimeCmd` specializes it.
-    fn log_info_at(m: &mut CommandM<'_>, r#ref: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logInfoAt___at___00Lean_Elab_Time_elabTimeCmd_spec__1"(r#ref, msg, m..2);
 }
 
 static TIME_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "timeCmd"]));
@@ -41,6 +38,6 @@ pub fn elab_time_cmd(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception>
         ),
         lean_calls::lean::message::string_to_message_data(LString::new("ms")),
     );
-    log_info_at(m, &tk, msg)?;
+    slean_core::rt::log::log_info_at(m, &tk, msg)?;
     Ok(())
 }

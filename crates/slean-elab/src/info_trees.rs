@@ -7,7 +7,6 @@ use lean_types::init::prelude::{Name, Syntax};
 use lean_types::lean::elab::command::{ContextApi, StateApi};
 use lean_types::lean::elab::info_tree::types::InfoStateApi;
 use lean_types::lean::exception::{Exception, ExceptionApi};
-use lean_types::lean::message::MessageData;
 use lean_types::monad::CommandM;
 use lean_types::{ListApi, Option as LOption, OptionApi};
 
@@ -15,9 +14,6 @@ lean_obj::import! {
     /// `elabCommand stx`.
     fn elab_command(m: &mut CommandM<'_>, stx: Syntax) -> Result<Obj, Exception> =
         "l_Lean_Elab_Command_elabCommand"(stx, m..2);
-    /// `logInfoAt ref msg` at `CommandElabM` (compiled `elabTimeCmd`'s specialization).
-    fn log_info_at(m: &mut CommandM<'_>, r#ref: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logInfoAt___at___00Lean_Elab_Time_elabTimeCmd_spec__1"(r#ref, msg, m..2);
 }
 
 static INFO_TREES_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "infoTreesCmd"]));
@@ -57,7 +53,7 @@ pub fn elab_info_trees(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exceptio
                 ));
             }
         };
-        log_info_at(m, &tk, lean_calls::lean::message::of_format(fmt))?;
+        slean_core::rt::log::log_info_at(m, &tk, lean_calls::lean::message::of_format(fmt))?;
     }
     Ok(())
 }
