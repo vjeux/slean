@@ -95,7 +95,7 @@ fn traces(c: &CoreM<'_>) -> PersistentArray<TraceElem> {
 /// `TraceResult`: what a traced computation's outcome reads as.
 pub use lean_types::lean::message::TraceResult as TraceResultKind;
 
-fn trace_data(
+pub fn trace_data(
     cls: &Name,
     collapsed: bool,
     tag: &str,
@@ -171,7 +171,7 @@ pub fn option_trace_result<T>(r: &Result<Option<T>, Exception>) -> TraceResultKi
     }
 }
 
-fn now(opts: &Options) -> f64 {
+pub fn now(opts: &Options) -> f64 {
     if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
         lean::get_num_heartbeats().to_small().unwrap_or(usize::MAX) as f64
     } else {
@@ -179,7 +179,7 @@ fn now(opts: &Options) -> f64 {
     }
 }
 
-fn threshold(opts: &Options) -> f64 {
+pub fn threshold(opts: &Options) -> f64 {
     let t = get_nat(opts, TRACE_PROFILER_THRESHOLD.get(), 10) as f64;
     if get_bool(opts, TRACE_PROFILER_USE_HEARTBEATS.get(), false) {
         t

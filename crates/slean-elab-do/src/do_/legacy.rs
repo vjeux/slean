@@ -1361,7 +1361,8 @@ fn tcb_with_inc_rec_depth<T>(
     let c = m.inner().inner().inner().ctx();
     let curr = c.curr_rec_depth().clone();
     let max = c.to_cold().max_rec_depth().clone();
-    if curr == max {
+    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
+    if !max.is_zero() && curr == max {
         return Err(slean_core::rt::core_m::max_rec_depth_error(
             c.r#ref().clone(),
         ));

@@ -85,7 +85,8 @@ impl<'a> SimpOps<'a> for SimpM<'a> {
             .max_rec_depth()
             .to_small()
             .unwrap_or(usize::MAX);
-        if curr == max {
+        // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
+        if max != 0 && curr == max {
             return Err(slean_core::rt::core_m::max_rec_depth_error(core.ref_()));
         }
         let new_ctx = slean_core::rt::core_m::copy_of(ctx)

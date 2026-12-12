@@ -212,7 +212,8 @@ fn with_ref_rec_depth_fresh_scope<R>(
     let r = lean_calls::init::prelude::replace_ref(stx, ctx.r#ref());
     let ctx = ctx.with_ref(r.clone());
     let curr = ctx.curr_rec_depth().clone();
-    if curr == *ctx.to_cold().max_rec_depth() {
+    // a maximum of `0` is no limit (Lean/Exception.lean's `withIncRecDepth`)
+    if !ctx.to_cold().max_rec_depth().is_zero() && curr == *ctx.to_cold().max_rec_depth() {
         // `throwMaxRecDepthAt ref`
         use lean_types::init::data::format::basic::{Format, FormatApi};
         let msg = lean_calls::lean::message::of_format(Format::text(

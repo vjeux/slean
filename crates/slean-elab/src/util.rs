@@ -1423,6 +1423,20 @@ pub fn lift_macro_m<H: MacroLiftM>(
     h: &mut H,
     x: &lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    lift_macro_m_with(h, |ctx, st| {
+        lean_obj::closure::Closure::cast_ref(x).apply(vec![ctx.into_obj(), st.into_obj()])
+    })
+}
+
+/// [`lift_macro_m`] of a `MacroM` computation given as a Rust function of the macro context and
+/// state, giving the `EStateM.Result` object.
+pub fn lift_macro_m_with<H: MacroLiftM>(
+    h: &mut H,
+    x: impl FnOnce(
+        lean_types::init::prelude::Context,
+        lean_types::init::prelude::State,
+    ) -> lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
     use lean_types::ProdApi as _;
     use lean_types::init::prelude::{ContextApi as _, ExceptionView, ResultView, StateApi as _};
     use lean_types::lean::exception::ExceptionApi as _;
@@ -1440,7 +1454,7 @@ pub fn lift_macro_m<H: MacroLiftM>(
         h.macro_ref(),
     );
     let st = lean_types::init::prelude::State::mk(h.next_macro_scope(), List::nil(), List::nil());
-    let r = lean_obj::closure::Closure::cast_ref(x).apply(vec![ctx.into_obj(), st.into_obj()]);
+    let r = x(ctx, st);
     let r = lean_types::init::prelude::Result::<
         lean_types::init::prelude::Exception,
         lean_types::init::prelude::State,

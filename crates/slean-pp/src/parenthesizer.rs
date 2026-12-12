@@ -761,9 +761,64 @@ pub fn category_parser_parenthesizer(
 )]
 pub fn term_parenthesizer(m: &mut ParenthesizerM<'_>, prec: &Nat) -> PResult<Obj> {
     let cat = static_name!("term").clone();
-    maybe_parenthesize(m, &cat, true, orig::wrap_parens, prec, |m| {
+    maybe_parenthesize(m, &cat, true, wrap_parens, prec, |m| {
         parenthesize_category_core(m, &cat, prec)
     })
+}
+
+/// `term.parenthesizer.wrapParens stx` (private, Parenthesizer.lean:391): ``Unhygienic.run
+/// `(($stx))`` with `stx`'s source info moved from it to the parentheses' node. The quotation is
+/// the compiled closed term: `(` hygienic (`hygienicLParen`, its `hygieneInfo` identifier in
+/// `UnhygienicMain`'s first macro scope, preresolved to the namespaces open at the quotation in
+/// Parenthesizer.lean), every token without source info.
+fn wrap_parens(stx: Syntax) -> Syntax {
+    use lean_types::init::prelude::{Preresolved, PreresolvedApi as _, SourceInfo};
+    let n = |parts: &[&str]| {
+        parts
+            .iter()
+            .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+    };
+    let stx_info = lean_calls::init::prelude::from_ref(&stx, false);
+    let stx = lean_calls::init::meta::defs::set_info(SourceInfo::none(), stx);
+    // `SourceInfo.fromRef Syntax.missing`: `Unhygienic.run`'s reference
+    let info = lean_calls::init::prelude::from_ref(&Syntax::missing(), false);
+    let pre = [
+        &["Lean", "PrettyPrinter", "Parenthesizer", "term"][..],
+        &["Lean", "Syntax", "MonadTraverser"],
+        &["Std", "Format"],
+        &["Lean", "Parser"],
+        &["Lean", "Core"],
+    ]
+    .iter()
+    .map(|p| Preresolved::namespace(n(p)))
+    .collect();
+    let ident = Syntax::ident(
+        info.clone(),
+        lean_calls::init::prelude::to_raw_substring_prime(LString::new("")),
+        lean_calls::init::prelude::lean_add_macro_scope(
+            n(&["UnhygienicMain"]),
+            Name::anonymous(),
+            lean_calls::init::prelude::FIRST_FRONTEND_MACRO_SCOPE
+                .get()
+                .clone(),
+        ),
+        lean_types::List::from_vec(pre),
+    );
+    let node = |k: Name, args: Vec<Syntax>| {
+        Syntax::node(info.clone(), k, lean_obj::LArray::from_vec(args))
+    };
+    let lparen = node(
+        n(&["Lean", "Parser", "Term", "hygienicLParen"]),
+        vec![
+            Syntax::atom(info.clone(), LString::new("(")),
+            node(n(&["hygieneInfo"]), vec![ident]),
+        ],
+    );
+    let paren = node(
+        n(&["Lean", "Parser", "Term", "paren"]),
+        vec![lparen, stx, Syntax::atom(info.clone(), LString::new(")"))],
+    );
+    lean_calls::init::meta::defs::set_info(stx_info, paren)
 }
 
 fn paren_node(k: Name, stx: Syntax) -> Syntax {
