@@ -1112,6 +1112,37 @@ pub fn lean_meta_sym_arith_kind_ctor_elim<
     };
     x_6
 }
+/// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => i1_2,
+        }
+    };
+    x_6
+}
 /// `Lean.Meta.Sym.Arith.Kind.commRing.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_arith_kind_comm_ring_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
     x_2: A2,
@@ -1126,6 +1157,35 @@ pub fn lean_meta_sym_arith_kind_comm_ring_elim<A2: lean_obj::Value, A4: lean_obj
             <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
                 .apply(vec![i1_3.clone()]);
         i1_4
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.step.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_step_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => i1_2,
+        }
     };
     x_5
 }
@@ -1187,6 +1247,35 @@ pub fn lean_meta_sym_arith_rel_kind_le_elim<A2, A4: lean_obj::Value>(
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
+/// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.notApplicable.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_not_applicable_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
+}
 /// `Lean.Meta.Sym.Arith.Kind.ring.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_arith_kind_ring_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
     x_2: A2,
@@ -1212,6 +1301,35 @@ pub fn lean_meta_sym_arith_rel_kind_ctor_elim<A2: lean_obj::Value, A3, A5: lean_
 ) -> lean_obj::Obj {
     let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
     x_5.clone()
+}
+/// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.normal.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_normal_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            2 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => i1_2,
+        }
+    };
+    x_5
 }
 /// `Lean.Meta.Sym.Arith.ClassifyResult.commRing.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_arith_classify_result_comm_ring_elim<
@@ -1379,6 +1497,63 @@ pub fn lean_meta_sym_arith_classify_result_non_comm_semiring_elim<
         }
     };
     x_5
+}
+/// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_ctor_elim<
+    A2: lean_obj::Value,
+    A3,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}
+/// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonType.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_canon_type_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonInst.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_canon_inst_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.visit.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_visit_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonImplicit.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_canon_implicit_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
 }
 /// `Lean.Meta.Sym.DSimp.Result.rfl.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_dsimp_result_rfl_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
@@ -2040,6 +2215,98 @@ pub fn lean_meta_sym_offset_add_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
     };
     x_5
 }
+/// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.success.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_pattern_0_lean_meta_sym_mk_pre_result_result_success_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.failed.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_pattern_0_lean_meta_sym_mk_pre_result_result_failed_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_pattern_0_lean_meta_sym_mk_pre_result_result_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => i1_2,
+            1 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
 /// `Lean.Meta.Sym.Simp.DischargeResult.solved.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_simp_discharge_result_solved_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
     x_2: A2,
@@ -2382,6 +2649,63 @@ pub fn lean_meta_sym_simp_result_ctor_elim<
         }
     };
     x_6
+}
+/// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_ctor_elim<
+    A2: lean_obj::Value,
+    A3,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    _x_3: A3,
+    x_5: &A5,
+) -> lean_obj::Obj {
+    let x_5: &lean_obj::Obj = lean_obj::Value::as_obj(x_5);
+    x_5.clone()
+}
+/// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.iff.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_iff_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eqFalse.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_false_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eqTrue.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_true_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
+}
+/// `_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eq.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_elim<
+    A2,
+    A4: lean_obj::Value,
+>(
+    _x_2: A2,
+    x_4: &A4,
+) -> lean_obj::Obj {
+    let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
+    x_4.clone()
 }
 /// `Lean.Meta.Sym.CongrInfo.interlaced.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_sym_congr_info_interlaced_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
@@ -3435,6 +3759,685 @@ pub fn lean_meta_tactic_bvdecide_process_hyp_result_solved_elim<A2, A4: lean_obj
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
+/// `Lean.Cadical.Status.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_cadical_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+        ),
+    );
+    match x_3 as usize {
+        0 => {
+            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
+            let x_5: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_4)),
+            );
+            match x_5 as usize {
+                0 => {
+                    let x_6: u8 = 2u8;
+                    x_6
+                }
+                1 => {
+                    let x_7: u8 = 1u8;
+                    x_7
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        1 => {
+            let x_8: u8 = 0u8;
+            x_8
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `Lean.Cadical.instDecidableEqState`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_cadical_inst_decidable_eq_state<
+    A1: lean_types::BoxedScalar,
+    A2: lean_types::BoxedScalar,
+>(
+    x_1: A1,
+    x_2: A2,
+) -> bool {
+    let x_1: u16 = lean_types::BoxedScalar::to_bits(x_1) as u16;
+    let x_2: u16 = lean_types::BoxedScalar::to_bits(x_2) as u16;
+    let x_3: u8 = u8::from(x_1 == x_2);
+    (x_3) != 0
+}
+/// `Lean.Cadical.instDecidableEqState.decEq`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_cadical_inst_decidable_eq_state_dec_eq<
+    A1: lean_types::BoxedScalar,
+    A2: lean_types::BoxedScalar,
+>(
+    x_1: A1,
+    x_2: A2,
+) -> bool {
+    let x_1: u16 = lean_types::BoxedScalar::to_bits(x_1) as u16;
+    let x_2: u16 = lean_types::BoxedScalar::to_bits(x_2) as u16;
+    let x_3: u8 = u8::from(x_1 == x_2);
+    (x_3) != 0
+}
+/// `Lean.Cadical.instDecidableEqStatus`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_cadical_inst_decidable_eq_status<
+    A1: lean_types::BoxedScalar,
+    A2: lean_types::BoxedScalar,
+>(
+    x_1: A1,
+    x_2: A2,
+) -> bool {
+    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
+    let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_4,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+        ),
+    );
+    (x_7) != 0
+}
+/// `Lean.Cadical.Internal.Status.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_cadical_internal_status_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+        ),
+    );
+    match x_3 as usize {
+        0 => {
+            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(1);
+            let x_5: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_4)),
+            );
+            match x_5 as usize {
+                0 => {
+                    let x_6: u8 = 2u8;
+                    x_6
+                }
+                1 => {
+                    let x_7: u8 = 1u8;
+                    x_7
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        1 => {
+            let x_8: u8 = 0u8;
+            x_8
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `Lean.Cadical.Internal.instDecidableEqStatus`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_cadical_internal_inst_decidable_eq_status<
+    A1: lean_types::BoxedScalar,
+    A2: lean_types::BoxedScalar,
+>(
+    x_1: A1,
+    x_2: A2,
+) -> bool {
+    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
+    let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_4,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+        ),
+    );
+    (x_7) != 0
+}
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_structural_inst_repr_rec_arg_info_repr_red_arg<A1: lean_obj::Value>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+    let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+    let x_6: lean_obj::Obj = x_1.ctor().expect("a constructor").field(4).clone();
+    let x_7: lean_obj::Obj = x_1.ctor().expect("a constructor").field(5).clone();
+    let x_8: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_9: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__6
+        .get()
+        .clone();
+    let x_10: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__7
+        .get()
+        .clone();
+    let x_11: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_12: lean_obj::Obj = call_l_lean_name_reprprec(x_2.clone(), &x_11);
+    let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_10.clone(), x_12.clone()], 0).finish();
+    let x_14: u8 = 0u8;
+    let mut x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_13.clone()], 1).finish();
+    x_15.make_mut().expect("a new constructor").set_u8(0, x_14);
+    let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_9.clone(), x_15.clone()], 0).finish();
+    let x_17: lean_obj::Obj =
+        K_L_ARRAY_REPR___AT___00LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR_SPEC__0___CLOSED__2
+            .get()
+            .clone();
+    let x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_16.clone(), x_17.clone()], 0).finish();
+    let x_19: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_18.clone(), x_19.clone()], 0).finish();
+    let x_21: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__9
+        .get()
+        .clone();
+    let x_22: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_20.clone(), x_21.clone()], 0).finish();
+    let x_23: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_22.clone(), x_8.clone()], 0).finish();
+    let x_24: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__10
+            .get()
+            .clone();
+    let x_25: lean_obj::Obj =
+        call_l_array_repr_at_00lean_elab_structural_instreprrecarginfo_repr_spec_0(x_3.clone());
+    let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_24.clone(), x_25.clone()], 0).finish();
+    let mut x_27: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_26.clone()], 1).finish();
+    x_27.make_mut().expect("a new constructor").set_u8(0, x_14);
+    let x_28: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_23.clone(), x_27.clone()], 0).finish();
+    let x_29: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_28.clone(), x_17.clone()], 0).finish();
+    let x_30: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_29.clone(), x_19.clone()], 0).finish();
+    let x_31: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__12
+            .get()
+            .clone();
+    let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_30.clone(), x_31.clone()], 0).finish();
+    let x_33: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_32.clone(), x_8.clone()], 0).finish();
+    let x_34: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__13
+            .get()
+            .clone();
+    let x_35: lean_obj::Obj = call_l_nat_reprfast(x_4.clone());
+    let x_36: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_35.clone()], 0).finish();
+    let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_34.clone(), x_36.clone()], 0).finish();
+    let mut x_38: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_37.clone()], 1).finish();
+    x_38.make_mut().expect("a new constructor").set_u8(0, x_14);
+    let x_39: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_33.clone(), x_38.clone()], 0).finish();
+    let x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_39.clone(), x_17.clone()], 0).finish();
+    let x_41: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_40.clone(), x_19.clone()], 0).finish();
+    let x_42: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__15
+            .get()
+            .clone();
+    let x_43: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_41.clone(), x_42.clone()], 0).finish();
+    let x_44: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_43.clone(), x_8.clone()], 0).finish();
+    let x_45: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__16
+            .get()
+            .clone();
+    let x_46: lean_obj::Obj =
+        call_l_array_repr_at_00lean_elab_structural_instreprrecarginfo_repr_spec_1(x_5.clone());
+    let x_47: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_45.clone(), x_46.clone()], 0).finish();
+    let mut x_48: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_47.clone()], 1).finish();
+    x_48.make_mut().expect("a new constructor").set_u8(0, x_14);
+    let x_49: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_44.clone(), x_48.clone()], 0).finish();
+    let x_50: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_49.clone(), x_17.clone()], 0).finish();
+    let x_51: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_50.clone(), x_19.clone()], 0).finish();
+    let x_52: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__18
+            .get()
+            .clone();
+    let x_53: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_51.clone(), x_52.clone()], 0).finish();
+    let x_54: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_53.clone(), x_8.clone()], 0).finish();
+    let x_55: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__19
+            .get()
+            .clone();
+    let x_56: lean_obj::Obj =
+        call_l_lean_elab_structural_instreprindgroupinst_repr_redarg(x_6.clone());
+    let x_57: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_55.clone(), x_56.clone()], 0).finish();
+    let mut x_58: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_57.clone()], 1).finish();
+    x_58.make_mut().expect("a new constructor").set_u8(0, x_14);
+    let x_59: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_54.clone(), x_58.clone()], 0).finish();
+    let x_60: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_59.clone(), x_17.clone()], 0).finish();
+    let x_61: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_60.clone(), x_19.clone()], 0).finish();
+    let x_62: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__21
+            .get()
+            .clone();
+    let x_63: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_61.clone(), x_62.clone()], 0).finish();
+    let x_64: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_63.clone(), x_8.clone()], 0).finish();
+    let x_65: lean_obj::Obj = call_l_nat_reprfast(x_7.clone());
+    let x_66: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_65.clone()], 0).finish();
+    let x_67: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_10.clone(), x_66.clone()], 0).finish();
+    let mut x_68: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_67.clone()], 1).finish();
+    x_68.make_mut().expect("a new constructor").set_u8(0, x_14);
+    let x_69: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_64.clone(), x_68.clone()], 0).finish();
+    let x_70: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__24
+            .get()
+            .clone();
+    let x_71: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__25
+            .get()
+            .clone();
+    let x_72: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_71.clone(), x_69.clone()], 0).finish();
+    let x_73: lean_obj::Obj =
+        K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__26
+            .get()
+            .clone();
+    let x_74: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_72.clone(), x_73.clone()], 0).finish();
+    let x_75: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_70.clone(), x_74.clone()], 0).finish();
+    let mut x_76: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_75.clone()], 1).finish();
+    x_76.make_mut().expect("a new constructor").set_u8(0, x_14);
+    x_76
+}
+/// `Lean.Elab.WF.GuessLex.GuessLexRel.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_wf_guess_lex_guess_lex_rel_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+        ),
+    );
+    match x_3 as usize {
+        0 => {
+            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(2);
+            let x_5: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_4)),
+            );
+            match x_5 as usize {
+                0 => {
+                    let x_6: u8 = 3u8;
+                    x_6
+                }
+                1 => {
+                    let x_7: u8 = 2u8;
+                    x_7
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        1 => {
+            let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
+            let x_9: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_8)),
+            );
+            match x_9 as usize {
+                0 => {
+                    let x_10: u8 = 1u8;
+                    x_10
+                }
+                1 => {
+                    let x_11: u8 = 0u8;
+                    x_11
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_elab_wf_guess_lex_inst_decidable_eq_guess_lex_rel<
+    A1: lean_types::BoxedScalar,
+    A2: lean_types::BoxedScalar,
+>(
+    x_1: A1,
+    x_2: A2,
+) -> bool {
+    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
+    let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_4,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+        ),
+    );
+    (x_7) != 0
+}
+/// `Lean.Meta.Sym.instInhabitedSymExtension._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_sym_inst_inhabited_sym_extension_red_arg() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Meta.Sym.instInhabitedSymExtension.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_sym_inst_inhabited_sym_extension_default_red_arg() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___CLOSED__1
+            .get()
+            .clone();
+    x_2
+}
+/// `Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR_SPEC__0___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `Array.repr._at_.Lean.Elab.Structural.instReprRecArgInfo.repr.spec_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR_SPEC__0___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_ARRAY_REPR___AT___00LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR_SPEC__0___CLOSED__1
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("fnName"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(18);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("recArgPos"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__11
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_13`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(13);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_14`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("indicesPos"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_15`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__14
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(14);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("indGroupInst"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_18`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__18: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__17
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_19`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__19: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(16);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__1
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_20`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__20: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("indIdx"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_21`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__21: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__20
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_22`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__22: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_23`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__23: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+        )
+        .as_str()
+        .chars()
+        .count() as u64,
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_24`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__24: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__23
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_25`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__25: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_26`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__26: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__22
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__2
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__4
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__3
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("fixedParamPerm"));
+    x_1
+});
+/// `Lean.Elab.Structural.instReprRecArgInfo.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_ELAB_STRUCTURAL_INSTREPRRECARGINFO_REPR___REDARG___CLOSED__8
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
 /// `Lean.Meta.Sym.DSimp.instInhabitedResult.default._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_META_SYM_DSIMP_INSTINHABITEDRESULT_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
@@ -3505,5 +4508,10 @@ static K_L_LEAN_META_SYM_INSTINHABITEDSYMEXTENSION_DEFAULT___REDARG___LAM__0___C
     x_2
 });
 lean_obj::import! {
+    fn call_l_array_repr_at_00lean_elab_structural_instreprrecarginfo_repr_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__0";
+    fn call_l_array_repr_at_00lean_elab_structural_instreprrecarginfo_repr_spec_1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_Elab_Structural_instReprRecArgInfo_repr_spec__1";
+    fn call_l_lean_elab_structural_instreprindgroupinst_repr_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_Structural_instReprIndGroupInst_repr___redArg";
+    fn call_l_lean_name_reprprec(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_reprPrec";
+    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
     pap fn pap_l_lean_meta_sym_instinhabitedsymextension_default_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___lam__0___boxed" / 1;
 }

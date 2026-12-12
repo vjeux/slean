@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 37a48280f0863c51
+//! ports.txt fingerprint: ca86f4bc238fbc10
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -549,6 +549,19 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_initFn_00___x40_Lean_Meta_IndPredBelow_3441964792____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.below.elim" = crate::derived::_private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_below_elim {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_below_elim(x0: _ O, x1: lean_types::lean::meta::ind_pred_below::NewDecl, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_below_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.ctorElim" = crate::derived::_private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_ctor_elim {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::ind_pred_below::NewDecl, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_ctorElim___boxed;
+        red_arg l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.NewDecl.motive.elim" = crate::derived::_private_lean_meta_ind_pred_below_0_lean_meta_ind_pred_below_new_decl_motive_elim {
+        fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_motive_elim(x0: _ O, x1: lean_types::lean::meta::ind_pred_below::NewDecl, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_NewDecl_motive_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.IndPredBelow.mkBelow" = crate::ind_pred_below::exports::mk_below {
         fn l_Lean_Meta_IndPredBelow_mkBelow(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_IndPredBelow_mkBelow___boxed;
@@ -1522,11 +1535,13 @@ lean_obj::export! {
     port "Lean.Meta.Match.instReprMatchEqns.repr" = crate::derived::lean_meta_match_inst_repr_match_eqns_repr {
         fn l_Lean_Meta_Match_instReprMatchEqns_repr(x0: lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Match_instReprMatchEqns_repr___boxed;
-        red_arg l_Lean_Meta_Match_instReprMatchEqns_repr___redArg(x0);
     }
     global l_Lean_Meta_Match_instReprMatchEqns = crate::derived::lean_meta_match_inst_repr_match_eqns;
     global l_Lean_Meta_Match_instInhabitedMatchEqnsExtState = crate::derived::lean_meta_match_inst_inhabited_match_eqns_ext_state;
     global l_Lean_Meta_Match_instInhabitedMatchEqnsExtState_default = crate::derived::lean_meta_match_inst_inhabited_match_eqns_ext_state_default;
+    port "Lean.Meta.Match.instReprMatchEqns.repr._redArg" = crate::derived::lean_meta_match_inst_repr_match_eqns_repr_red_arg {
+        fn l_Lean_Meta_Match_instReprMatchEqns_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Meta.Match.MatchEqns.size" = crate::match_::match_eqs_ext::exports::size {
         fn l_Lean_Meta_Match_MatchEqns_size(x0: &lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns) -> lean_obj::Nat;
         boxed l_Lean_Meta_Match_MatchEqns_size___boxed;
@@ -1709,7 +1724,6 @@ lean_obj::export! {
     port "Lean.Meta.Match.instReprAltParamInfo.repr" = crate::derived::lean_meta_match_inst_repr_alt_param_info_repr {
         fn l_Lean_Meta_Match_instReprAltParamInfo_repr(x0: lean_types::lean::meta::r#match::matcher_info::AltParamInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Match_instReprAltParamInfo_repr___boxed;
-        red_arg l_Lean_Meta_Match_instReprAltParamInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_Match_instReprAltParamInfo = crate::derived::lean_meta_match_inst_repr_alt_param_info;
     global l_Lean_Meta_Match_instInhabitedDiscrInfo = crate::derived::lean_meta_match_inst_inhabited_discr_info;
@@ -1717,7 +1731,6 @@ lean_obj::export! {
     port "Lean.Meta.Match.instReprDiscrInfo.repr" = crate::derived::lean_meta_match_inst_repr_discr_info_repr {
         fn l_Lean_Meta_Match_instReprDiscrInfo_repr(x0: lean_types::lean::meta::r#match::matcher_info::DiscrInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Match_instReprDiscrInfo_repr___boxed;
-        red_arg l_Lean_Meta_Match_instReprDiscrInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_Match_instReprDiscrInfo = crate::derived::lean_meta_match_inst_repr_discr_info;
     global l_Lean_Meta_Match_instInhabitedMatcherInfo = crate::derived::lean_meta_match_inst_inhabited_matcher_info;
@@ -1725,7 +1738,6 @@ lean_obj::export! {
     port "Lean.Meta.Match.instReprMatcherInfo.repr" = crate::derived::lean_meta_match_inst_repr_matcher_info_repr {
         fn l_Lean_Meta_Match_instReprMatcherInfo_repr(x0: lean_types::lean::meta::r#match::matcher_info::MatcherInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed;
-        red_arg l_Lean_Meta_Match_instReprMatcherInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_Match_instReprMatcherInfo = crate::derived::lean_meta_match_inst_repr_matcher_info;
     global l_Lean_Meta_Match_instInhabitedOverlaps = crate::derived::lean_meta_match_inst_inhabited_overlaps;
@@ -1733,9 +1745,20 @@ lean_obj::export! {
     port "Lean.Meta.Match.instReprOverlaps.repr" = crate::derived::lean_meta_match_inst_repr_overlaps_repr {
         fn l_Lean_Meta_Match_instReprOverlaps_repr(x0: lean_types::lean::meta::r#match::matcher_info::Overlaps, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_Match_instReprOverlaps_repr___boxed;
-        red_arg l_Lean_Meta_Match_instReprOverlaps_repr___redArg(x0);
     }
     global l_Lean_Meta_Match_instReprOverlaps = crate::derived::lean_meta_match_inst_repr_overlaps;
+    port "Lean.Meta.Match.instReprAltParamInfo.repr._redArg" = crate::derived::lean_meta_match_inst_repr_alt_param_info_repr_red_arg {
+        fn l_Lean_Meta_Match_instReprAltParamInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Match.instReprDiscrInfo.repr._redArg" = crate::derived::lean_meta_match_inst_repr_discr_info_repr_red_arg {
+        fn l_Lean_Meta_Match_instReprDiscrInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Match.instReprMatcherInfo.repr._redArg" = crate::derived::lean_meta_match_inst_repr_matcher_info_repr_red_arg {
+        fn l_Lean_Meta_Match_instReprMatcherInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Match.instReprOverlaps.repr._redArg" = crate::derived::lean_meta_match_inst_repr_overlaps_repr_red_arg {
+        fn l_Lean_Meta_Match_instReprOverlaps_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Meta.Match.Overlaps.isEmpty" = crate::match_::matcher_info::exports::overlaps_is_empty {
         fn l_Lean_Meta_Match_Overlaps_isEmpty(x0: &lean_types::lean::meta::r#match::matcher_info::Overlaps) -> bool;
         boxed l_Lean_Meta_Match_Overlaps_isEmpty___boxed;
@@ -1977,6 +2000,23 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.ctorElim" = crate::derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_ctor_elim {
+        fn l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::r#match::solve_overlap::InjectionAnyResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_ctorElim___boxed;
+        red_arg l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.failed.elim" = crate::derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_failed_elim {
+        fn l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_failed_elim(x0: _ O, x1: lean_types::lean::meta::r#match::solve_overlap::InjectionAnyResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_failed_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.solved.elim" = crate::derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_solved_elim {
+        fn l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_solved_elim(x0: _ O, x1: lean_types::lean::meta::r#match::solve_overlap::InjectionAnyResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_solved_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Meta.Match.SolveOverlap.0.Lean.Meta.Match.InjectionAnyResult.subgoal.elim" = crate::derived::_private_lean_meta_match_solve_overlap_0_lean_meta_match_injection_any_result_subgoal_elim {
+        fn l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_subgoal_elim(x0: _ O, x1: lean_types::lean::meta::r#match::solve_overlap::InjectionAnyResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Match_SolveOverlap_0__Lean_Meta_Match_InjectionAnyResult_subgoal_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Match.solveOverlap" = crate::match_::solve_overlap::exports::solve_overlap {
         fn l_Lean_Meta_Match_solveOverlap(x0: lean_types::lean::expr::MVarId, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Match_solveOverlap___boxed;
@@ -2196,6 +2236,26 @@ lean_obj::export! {
     globals [l___private_Lean_Shell_0__Lean_maxMemory, l___private_Lean_Shell_0__Lean_timeout, l___private_Lean_Shell_0__Lean_verbose];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Shell_0__Lean_shortVersionString "_private.Lean.Shell.0.Lean.shortVersionString", constant l___private_Lean_Shell_0__Lean_versionHeader "_private.Lean.Shell.0.Lean.versionHeader", constant l___private_Lean_Shell_0__Lean_featuresString "_private.Lean.Shell.0.Lean.featuresString", init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_maxMemory, init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_2938679178____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_timeout, init l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1321479241____hygCtx___hyg_2_ -> l___private_Lean_Shell_0__Lean_verbose, constant l___private_Lean_Shell_0__Lean_defaultTrustLevel "_private.Lean.Shell.0.Lean.defaultTrustLevel" u32, constant l___private_Lean_Shell_0__Lean_defaultNumThreads "_private.Lean.Shell.0.Lean.defaultNumThreads" u32, constant l___private_Lean_Shell_0__Lean_ShellOptions_process___boxed__const__1 "_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1" box u32 0, constant l___private_Lean_Shell_0__Lean_ShellOptions_process_liftIO___redArg___boxed__const__1 "_private.Lean.Shell.0.Lean.ShellOptions.process.liftIO._redArg._boxed_const_1" box u32 1] meta [];
+    port "_private.Lean.Shell.0.Lean.ShellComponent.watchdog.elim" = crate::derived::_private_lean_shell_0_lean_shell_component_watchdog_elim {
+        fn l___private_Lean_Shell_0__Lean_ShellComponent_watchdog_elim(x0: _ O, x1: u8 as lean_types::lean::shell::ShellComponent, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Shell_0__Lean_ShellComponent_watchdog_elim___boxed;
+        red_arg l___private_Lean_Shell_0__Lean_ShellComponent_watchdog_elim___redArg(x3 borrowed) boxed l___private_Lean_Shell_0__Lean_ShellComponent_watchdog_elim___redArg___boxed;
+    }
+    port "_private.Lean.Shell.0.Lean.ShellComponent.worker.elim" = crate::derived::_private_lean_shell_0_lean_shell_component_worker_elim {
+        fn l___private_Lean_Shell_0__Lean_ShellComponent_worker_elim(x0: _ O, x1: u8 as lean_types::lean::shell::ShellComponent, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Shell_0__Lean_ShellComponent_worker_elim___boxed;
+        red_arg l___private_Lean_Shell_0__Lean_ShellComponent_worker_elim___redArg(x3 borrowed) boxed l___private_Lean_Shell_0__Lean_ShellComponent_worker_elim___redArg___boxed;
+    }
+    port "_private.Lean.Shell.0.Lean.ShellComponent.ctorElim" = crate::derived::_private_lean_shell_0_lean_shell_component_ctor_elim {
+        fn l___private_Lean_Shell_0__Lean_ShellComponent_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::shell::ShellComponent, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Shell_0__Lean_ShellComponent_ctorElim___boxed;
+        red_arg l___private_Lean_Shell_0__Lean_ShellComponent_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_Shell_0__Lean_ShellComponent_ctorElim___redArg___boxed;
+    }
+    port "_private.Lean.Shell.0.Lean.ShellComponent.frontend.elim" = crate::derived::_private_lean_shell_0_lean_shell_component_frontend_elim {
+        fn l___private_Lean_Shell_0__Lean_ShellComponent_frontend_elim(x0: _ O, x1: u8 as lean_types::lean::shell::ShellComponent, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Shell_0__Lean_ShellComponent_frontend_elim___boxed;
+        red_arg l___private_Lean_Shell_0__Lean_ShellComponent_frontend_elim___redArg(x3 borrowed) boxed l___private_Lean_Shell_0__Lean_ShellComponent_frontend_elim___redArg___boxed;
+    }
     port "_private.Lean.Shell.0.Lean.initFn._@.Lean.Shell.1059550402._hygCtx._hyg.2" = crate::shell::init_fn_max_memory {
         fn l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
         boxed l___private_Lean_Shell_0__Lean_initFn_00___x40_Lean_Shell_1059550402____hygCtx___hyg_2____boxed;

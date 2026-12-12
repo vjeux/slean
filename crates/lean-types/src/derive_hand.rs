@@ -1229,3 +1229,41 @@ fn int_is_neg(i: &lean_obj::Int) -> bool {
         None => i.parts().is_some_and(|(neg, _)| neg),
     }
 }
+
+use crate::lean_std::time::date_time::DateTime;
+/// `local instance : ToJson Std.Time.DateTime := ⟨(·.toISO8601String)⟩` (Lean/Server/Logging.lean).
+impl ToJson for DateTime {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        <Json as JsonApi>::str(R::date_time_to_iso8601(lean_obj::Value::into_obj(
+            self.clone(),
+        )))
+    }
+}
+/// `local instance : FromJson Std.Time.DateTime` (Lean/Server/Logging.lean): a string through
+/// `DateTime.fromISO8601String`.
+impl FromJson for DateTime {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => {
+                R::date_time_of_iso8601(s.clone()).map(lean_obj::Value::from_obj)
+            }
+            _ => Err(LString::new(
+                "Expected string when converting JSON to Std.Time.DateTime",
+            )),
+        }
+    }
+}
+
+/// `instance : ToJson JsonRpc.Message` (Lean/Data/JsonRpc.lean): the request, notification,
+/// response or error object with its `jsonrpc` field.
+impl ToJson for crate::lean::data::json_rpc::Message {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        R::json_rpc_message_to_json(lean_obj::Value::into_obj(self.clone()))
+    }
+}
+/// `instance : FromJson JsonRpc.Message` (Lean/Data/JsonRpc.lean).
+impl FromJson for crate::lean::data::json_rpc::Message {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        R::json_rpc_message_from_json(j).map(lean_obj::Value::from_obj)
+    }
+}

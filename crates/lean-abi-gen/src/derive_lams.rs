@@ -65,6 +65,162 @@ fn is_closed(c: &Name) -> bool {
         .is_some_and(|l| l.starts_with("_closed_"))
 }
 
+/// The Rust form of a call of a runtime primitive the compiler emits through `lean.h` (an
+/// extern with no symbol to import), when `c` is one; borrowed object arguments by reference.
+fn prim(c: &str, args: &[Arg], held: &HashMap<u32, Held>) -> Option<Result<String, String>> {
+    let r = |a: &Arg| -> Result<String, String> {
+        match a {
+            Arg::Var(y) => match held.get(y) {
+                Some(Held::Owned | Held::Borrowed | Held::Captured) => Ok(format!(
+                    "std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_{y})"
+                )),
+                Some(Held::Scalar) => Ok(format!("x_{y}")),
+                None => Err(format!("{c}: x_{y} not in scope")),
+            },
+            Arg::Erased => Err(format!("{c}: an erased argument")),
+        }
+    };
+    let cast = |t: &str, a: &Arg| r(a).map(|v| format!("<{t} as lean_obj::Value>::cast_ref({v})"));
+    let nat = "lean_obj::Nat";
+    let string = "lean_obj::LString";
+    let array = "lean_obj::LArray<lean_obj::Obj>";
+    let cmp = |op: &str| -> Result<String, String> {
+        Ok(format!(
+            "u8::from({} {op} {})",
+            cast(nat, &args[0])?,
+            cast(nat, &args[1])?
+        ))
+    };
+    Some(match (c, args) {
+        ("Nat.ble" | "Nat.decLe", [_, _]) => cmp("<="),
+        ("Nat.blt" | "Nat.decLt", [_, _]) => cmp("<"),
+        ("Nat.beq" | "Nat.decEq", [_, _]) => cmp("=="),
+        ("String.decEq", [a, b]) => (|| {
+            Ok(format!(
+                "u8::from({}.as_str() == {}.as_str())",
+                cast(string, a)?,
+                cast(string, b)?
+            ))
+        })(),
+        (
+            "UInt8.decEq" | "UInt16.decEq" | "UInt32.decEq" | "UInt64.decEq" | "USize.decEq"
+            | "Bool.decEq",
+            [a, b],
+        ) => (|| Ok(format!("u8::from({} == {})", r(a)?, r(b)?)))(),
+        ("mixHash", [a, b]) => (|| {
+            Ok(format!(
+                "lean_types::hash_eq::mix_hash({}, {})",
+                r(a)?,
+                r(b)?
+            ))
+        })(),
+        ("UInt64.toNat", [a]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64({}))",
+                r(a)?
+            ))
+        })(),
+        ("Array.size", [_, a]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64({}.len() as u64))",
+                cast(array, a)?
+            ))
+        })(),
+        ("Array.usize", [_, a]) => (|| Ok(format!("{}.len()", cast(array, a)?)))(),
+        ("String.Internal.length", [a]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64({}.as_str().chars().count() as u64))",
+                cast(string, a)?
+            ))
+        })(),
+        ("Lean.Name.beq", [a, b]) => (|| {
+            let name = "lean_types::init::prelude::Name";
+            Ok(format!(
+                "u8::from(lean_types::derive::BEq::beq({}, {}))",
+                cast(name, a)?,
+                cast(name, b)?
+            ))
+        })(),
+        ("String.append", [a, b]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::LString::new(&[{}.as_str(), {}.as_str()].concat()))",
+                cast(string, a)?,
+                cast(string, b)?
+            ))
+        })(),
+        // `instance : BEq Expr := ⟨Expr.eqv⟩`'s extern, through lean-types' base.
+        ("Lean.Expr.eqv", [a, b]) => (|| {
+            let expr = "lean_types::lean::expr::Expr";
+            Ok(format!(
+                "u8::from(lean_types::derive::BEq::beq({}, {}))",
+                cast(expr, a)?,
+                cast(expr, b)?
+            ))
+        })(),
+        ("Int.decLt" | "Int.decLe", [a, b]) => (|| {
+            let int = "lean_obj::Int";
+            let op = if c == "Int.decLt" { "<" } else { "<=" };
+            Ok(format!(
+                "u8::from({} {op} {})",
+                cast(int, a)?,
+                cast(int, b)?
+            ))
+        })(),
+        ("Int.decEq", [a, b]) => (|| {
+            let int = "lean_obj::Int";
+            Ok(format!("u8::from({} == {})", cast(int, a)?, cast(int, b)?))
+        })(),
+        // `n % 2^64` (`lean_uint64_of_nat`, `lean_usize_of_nat` on a 64-bit target).
+        ("UInt64.ofNat" | "USize.ofNat", [a]) => (|| {
+            let ty = if c == "UInt64.ofNat" { "u64" } else { "usize" };
+            Ok(format!(
+                "{}.land(&lean_obj::Nat::from_u64(u64::MAX)).to_u64().expect(\"masked\") as {ty}",
+                cast(nat, a)?
+            ))
+        })(),
+        ("ptrAddrUnsafe", [_, a]) => (|| Ok(format!("{}.addr()", r(a)?)))(),
+        ("String.compare", [a, b]) => (|| {
+            Ok(format!(
+                "match {}.as_str().cmp({}.as_str()) {{ std::cmp::Ordering::Less => 0u8, std::cmp::Ordering::Equal => 1, std::cmp::Ordering::Greater => 2 }}",
+                cast(string, a)?,
+                cast(string, b)?
+            ))
+        })(),
+        // `a[i]!`: the element, or the `Inhabited` instance's default (the instance itself)
+        // past the end, where Lean's panic returns it too.
+        ("Array.get!Internal" | "Array.get!InternalBorrowed", [_, inst, a, i]) => (|| {
+            Ok(format!(
+                "{}.to_u64().and_then(|i| {}.get(i as usize)).cloned().unwrap_or_else(|| {}.clone())",
+                cast(nat, i)?,
+                cast(array, a)?,
+                r(inst)?
+            ))
+        })(),
+        ("USize.toNat", [a]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64({} as u64))",
+                r(a)?
+            ))
+        })(),
+        ("Nat.sub", [a, b]) => (|| {
+            Ok(format!(
+                "lean_obj::Value::into_obj({}.sub({}))",
+                cast(nat, a)?,
+                cast(nat, b)?
+            ))
+        })(),
+        ("Float.beq", [a, b]) => (|| Ok(format!("u8::from({} == {})", r(a)?, r(b)?)))(),
+        // `lean_obj_tag_nat`: a boxed scalar's value or the constructor's tag.
+        ("getObjTagNat", [_, a]) => (|| {
+            let v = r(a)?;
+            Ok(format!(
+                "lean_obj::Value::into_obj(lean_obj::Nat::from_u64({{ let o: &lean_obj::Obj = {v}; o.unbox().unwrap_or_else(|| usize::from(o.tag().expect(\"an object\"))) }} as u64))"
+            ))
+        })(),
+        _ => return None,
+    })
+}
+
 /// The constructors a body allocates (`ctor`, `reuse`; its alternatives and join points
 /// included), by tag: their object field counts and scalar bytes.
 fn ctor_shapes(body: &FnBody) -> HashMap<u32, BTreeSet<(usize, usize)>> {
@@ -93,13 +249,13 @@ fn ctor_shapes(body: &FnBody) -> HashMap<u32, BTreeSet<(usize, usize)>> {
 }
 
 /// Whether the body (its `case` alternatives included) updates `x` in place (`set`, `setTag`,
-/// `sset`, `uset`).
+/// `sset`, `uset`). A join point's body updates its own copy of a value it captured, so it does
+/// not count.
 fn updates(body: &FnBody, x: u32) -> bool {
     body.instrs.iter().any(|i| match i {
         Instr::Set(y, ..) | Instr::SetTag(y, _) | Instr::SSet(y, ..) | Instr::USet(y, ..) => {
             *y == x
         }
-        Instr::Jdecl(_, _, b) => updates(b, x),
         _ => false,
     }) || matches!(&body.term, Terminal::Case { alts, .. } if alts.iter().any(|a| updates(a.body(), x)))
 }
@@ -161,6 +317,9 @@ pub struct Lams<'a> {
     /// The constructors the body being translated allocates, by tag: their object field counts
     /// and scalar bytes (a reused cell's `setTag` names the constructor by tag only).
     shapes: HashMap<u32, BTreeSet<(usize, usize)>>,
+    /// Whether the next typed function's `u8` result is a `Bool`/`Decidable` (a `bool` to the
+    /// typed glue).
+    pub bool_ret: bool,
     /// The C symbols read through `lean_obj::global!` statics.
     pub globals: BTreeSet<String>,
     /// The closed terms built here: C symbol -> their `LeanLazy` static.
@@ -180,6 +339,7 @@ impl<'a> Lams<'a> {
             depth: 0,
             jps: HashMap::new(),
             shapes: HashMap::new(),
+            bool_ret: false,
             globals: BTreeSet::new(),
             statics: BTreeMap::new(),
         }
@@ -193,7 +353,33 @@ impl<'a> Lams<'a> {
             self.statics.clone(),
             self.paps.clone(),
         );
-        let r = self.lambda_fn_inner(decl, f, typed);
+        // A function past this size stays compiled (rustc's checks grow faster than the code).
+        let r = self
+            .lambda_fn_inner(decl, f, typed)
+            .and_then(|src| match src.len() {
+                n if n > 200_000 => Err(format!("{f}: {n} bytes of Rust")),
+                _ => Ok(src),
+            });
+        if r.is_err() {
+            (self.globals, self.statics, self.paps) = saved;
+        }
+        r
+    }
+
+    /// The Rust function `f` for the nullary declaration `c` (a derived instance object: a
+    /// closure over its method's compiled symbol, or a structure of them), its value built once
+    /// from its IR; on failure nothing is recorded.
+    pub fn constant_fn(&mut self, c: &Name, f: &str) -> Result<String, String> {
+        let saved = (
+            self.globals.clone(),
+            self.statics.clone(),
+            self.paps.clone(),
+        );
+        self.shapes.clear();
+        self.jps.clear();
+        let r = self.closed(c).map(|v| {
+            format!("/// `{c}`, from its IR.\npub fn {f}() -> lean_obj::Obj {{\n    {v}\n}}\n")
+        });
         if r.is_err() {
             (self.globals, self.statics, self.paps) = saved;
         }
@@ -315,6 +501,12 @@ impl<'a> Lams<'a> {
         } else {
             format!("<{}>", generics.join(", "))
         };
+        // A `Bool` or `Decidable` result is a `bool` to typed glue (a `u8` in the IR).
+        let (ret_ty, ret) = if typed && self.bool_ret && ret_ty == "u8" {
+            ("bool".to_string(), format!("({ret}) != 0"))
+        } else {
+            (ret_ty, ret)
+        };
         let _ = writeln!(
             src,
             "pub fn {f}{generics}({}) -> {ret_ty} {{",
@@ -369,6 +561,71 @@ impl<'a> Lams<'a> {
         Ok(format!("{k}.get().clone()"))
     }
 
+    /// The call `c args` of a compiled function by its C symbol, imported with its IR signature
+    /// (a borrowed parameter by reference, an erased one `box(0)`).
+    fn call_by_symbol(
+        &mut self,
+        c: &Name,
+        args: &[Arg],
+        held: &HashMap<u32, Held>,
+    ) -> Result<String, String> {
+        let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
+        let Decl::Fdecl {
+            params, ty: rty, ..
+        } = &d
+        else {
+            return Err(format!("{c}: an extern"));
+        };
+        if params.len() != args.len() {
+            return Err(format!("{c}: applied to {} arguments", args.len()));
+        }
+        let ret = rust_ty(rty).ok_or_else(|| format!("{c}: returns {rty:?}"))?;
+        let sym = c.mangle("l_");
+        let words: Vec<String> = sym
+            .to_ascii_lowercase()
+            .split('_')
+            .filter(|w| !w.is_empty())
+            .map(str::to_string)
+            .collect();
+        let ident = format!("call_{}", words.join("_"));
+        let mut ps = Vec::new();
+        let mut vs = Vec::new();
+        for (i, (p, a)) in params.iter().zip(args).enumerate() {
+            let (pt, v) = match (&p.ty, a) {
+                (IrType::Void, _) => {
+                    return Err(format!("{c}: an IO function"));
+                }
+                (IrType::Erased, _) | (_, Arg::Erased) => (
+                    "lean_obj::Obj".to_string(),
+                    "lean_obj::Obj::boxed(0)".to_string(),
+                ),
+                (t, Arg::Var(y)) if is_obj(t) => match (p.borrow, held.get(y)) {
+                    (true, Some(Held::Borrowed)) => {
+                        ("&lean_obj::Obj".to_string(), format!("x_{y}"))
+                    }
+                    (true, Some(Held::Owned | Held::Captured)) => {
+                        ("&lean_obj::Obj".to_string(), format!("&x_{y}"))
+                    }
+                    (false, Some(Held::Owned | Held::Borrowed | Held::Captured)) => {
+                        ("lean_obj::Obj".to_string(), format!("x_{y}.clone()"))
+                    }
+                    _ => return Err(format!("{c}: argument x_{y}")),
+                },
+                (t, Arg::Var(y)) => match (rust_ty(t), held.get(y)) {
+                    (Some(r), Some(Held::Scalar)) => (r.to_string(), format!("x_{y}")),
+                    _ => return Err(format!("{c}: argument x_{y}")),
+                },
+            };
+            ps.push(format!("a{i}: {pt}"));
+            vs.push(v);
+        }
+        self.paps.insert(
+            ident.clone(),
+            format!("    fn {ident}({}) -> {ret} = {sym:?};\n", ps.join(", ")),
+        );
+        Ok(format!("{ident}({})", vs.join(", ")))
+    }
+
     /// The Rust expression of the call `c args` of an auxiliary declaration: its straight-line
     /// body in a block, its parameters bound to the arguments.
     fn inline(
@@ -416,6 +673,11 @@ impl<'a> Lams<'a> {
         self.shapes = shapes;
         self.depth -= 1;
         let (lines, ret) = r?;
+        // A large body (a loop, a specialization) is called through its symbol instead:
+        // inlining it at every call site multiplies the code.
+        if lines.iter().map(String::len).sum::<usize>() + ret.len() > 4000 {
+            return Err(format!("{c}: too large to inline"));
+        }
         // The callee's variables renamed apart from the caller's (`i<depth>_N`), so that no
         // caller variable reads as used through a callee's of the same number.
         let pre = format!("i{}_", self.depth + 1);
@@ -469,6 +731,18 @@ impl<'a> Lams<'a> {
             Arg::Erased => Ok("lean_obj::Obj::boxed(0)".to_string()),
         };
         for i in &body.instrs {
+            // An update of a value a join point captured: its own copy from here on (`make_mut`
+            // then copies the shared cell, the value the same).
+            if let Instr::Set(x, ..)
+            | Instr::SetTag(x, _)
+            | Instr::SSet(x, ..)
+            | Instr::USet(x, ..) = i
+            {
+                if held.get(x) == Some(&Held::Captured) {
+                    lines.push(format!("let mut x_{x} = x_{x}.clone();"));
+                    held.insert(*x, Held::Owned);
+                }
+            }
             match i {
                 Instr::Vdecl(x, ty, e) => {
                     let t = rust_ty(ty).ok_or_else(|| format!("{name}: a {ty:?} variable"))?;
@@ -563,10 +837,15 @@ impl<'a> Lams<'a> {
                                 return Err(format!("{c}: not a definition"));
                             };
                             let sym = c.mangle("l_");
+                            // `requiresBoxedVersion` (LCNF/ExplicitBoxing.lean): a scalar result,
+                            // a scalar, borrowed or `void` parameter, or more than
+                            // `closureMaxArgs` of them; an erased parameter is boxed already.
                             let boxed = params.len() > 16
                                 || (!params.is_empty()
-                                    && (!is_obj(ty)
-                                        || params.iter().any(|p| p.borrow || !is_obj(&p.ty))));
+                                    && (ty.is_scalar()
+                                        || params.iter().any(|p| {
+                                            p.ty.is_scalar() || p.borrow || p.ty == IrType::Void
+                                        })));
                             let target = if boxed { format!("{sym}___boxed") } else { sym };
                             // Snake case: one underscore between words.
                             let words: Vec<String> = target
@@ -593,6 +872,11 @@ impl<'a> Lams<'a> {
                                 .collect::<Result<_, _>>()?;
                             format!("lean_obj::Value::into_obj({ident}({}))", vs.join(", "))
                         }
+                        // A runtime primitive the compiler calls through `lean.h` (no symbol
+                        // to import): its Rust form.
+                        Expr::Fap(c, args) if prim(&c.to_string(), args, &held).is_some() => {
+                            prim(&c.to_string(), args, &held).expect("a primitive")?
+                        }
                         // A call of another declaration's compiled function (not an extern):
                         // its C symbol, imported with its IR signature (a borrowed parameter
                         // by reference, an erased one `box(0)`).
@@ -606,76 +890,15 @@ impl<'a> Lams<'a> {
                                         | "Array.replicate"
                                         | "Array.push"
                                         | "Task.pure"
+                                        | "Int.ofNat"
                                 ) =>
                         {
-                            let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
-                            let Decl::Fdecl {
-                                params, ty: rty, ..
-                            } = &d
-                            else {
-                                return Err(format!("{c}: an extern"));
-                            };
-                            if params.len() != args.len() {
-                                return Err(format!("{c}: applied to {} arguments", args.len()));
-                            }
-                            let ret =
-                                rust_ty(rty).ok_or_else(|| format!("{c}: returns {rty:?}"))?;
-                            let sym = c.mangle("l_");
-                            let words: Vec<String> = sym
-                                .to_ascii_lowercase()
-                                .split('_')
-                                .filter(|w| !w.is_empty())
-                                .map(str::to_string)
-                                .collect();
-                            let ident = format!("call_{}", words.join("_"));
-                            let mut ps = Vec::new();
-                            let mut vs = Vec::new();
-                            for (i, (p, a)) in params.iter().zip(args).enumerate() {
-                                let (pt, v) = match (&p.ty, a) {
-                                    (IrType::Void, _) => {
-                                        return Err(format!("{c}: an IO function"));
-                                    }
-                                    (IrType::Erased, _) | (_, Arg::Erased) => (
-                                        "lean_obj::Obj".to_string(),
-                                        "lean_obj::Obj::boxed(0)".to_string(),
-                                    ),
-                                    (t, Arg::Var(y)) if is_obj(t) => {
-                                        match (p.borrow, held.get(y)) {
-                                            (true, Some(Held::Borrowed)) => {
-                                                ("&lean_obj::Obj".to_string(), format!("x_{y}"))
-                                            }
-                                            (true, Some(Held::Owned | Held::Captured)) => {
-                                                ("&lean_obj::Obj".to_string(), format!("&x_{y}"))
-                                            }
-                                            (
-                                                false,
-                                                Some(Held::Owned | Held::Borrowed | Held::Captured),
-                                            ) => (
-                                                "lean_obj::Obj".to_string(),
-                                                format!("x_{y}.clone()"),
-                                            ),
-                                            _ => return Err(format!("{c}: argument x_{y}")),
-                                        }
-                                    }
-                                    (t, Arg::Var(y)) => match (rust_ty(t), held.get(y)) {
-                                        (Some(r), Some(Held::Scalar)) => {
-                                            (r.to_string(), format!("x_{y}"))
-                                        }
-                                        _ => return Err(format!("{c}: argument x_{y}")),
-                                    },
-                                };
-                                ps.push(format!("a{i}: {pt}"));
-                                vs.push(v);
-                            }
-                            self.paps.insert(
-                                ident.clone(),
-                                format!("    fn {ident}({}) -> {ret} = {sym:?};\n", ps.join(", ")),
-                            );
-                            format!("{ident}({})", vs.join(", "))
+                            self.call_by_symbol(c, args, &held)?
                         }
                         // A call of an auxiliary declaration (`default._redArg inst`), not an
                         // environment constant: closed when its arguments are all erased, else
-                        // its straight-line body inline over the arguments.
+                        // its straight-line body inline over the arguments, else (a recursive
+                        // one, a body with control flow) its compiled function by symbol.
                         Expr::Fap(c, args) if !(self.is_constant)(c) => {
                             let closed = if args.iter().all(|a| matches!(a, Arg::Erased)) {
                                 self.closed(c).ok()
@@ -684,14 +907,28 @@ impl<'a> Lams<'a> {
                             };
                             match closed {
                                 Some(v) => v,
-                                None => self.inline(c, args, &held)?,
+                                None => {
+                                    // A failed inline leaves none of the statics it built.
+                                    let saved = (
+                                        self.globals.clone(),
+                                        self.statics.clone(),
+                                        self.paps.clone(),
+                                    );
+                                    match self.inline(c, args, &held) {
+                                        Ok(v) => v,
+                                        Err(_) => {
+                                            (self.globals, self.statics, self.paps) = saved;
+                                            self.call_by_symbol(c, args, &held)?
+                                        }
+                                    }
+                                }
                             }
                         }
                         // A few runtime externs (`Array.replicate`, `Array.push`, `Task.pure`).
                         Expr::Fap(c, args)
                             if matches!(
                                 c.to_string().as_str(),
-                                "Array.replicate" | "Array.push" | "Task.pure"
+                                "Array.replicate" | "Array.push" | "Task.pure" | "Int.ofNat"
                             ) =>
                         {
                             let vs: Vec<String> = args
@@ -707,6 +944,9 @@ impl<'a> Lams<'a> {
                                 ),
                                 ("Task.pure", [_, v]) => format!(
                                     "lean_obj::Value::into_obj(lean_obj::LTask::<lean_obj::Obj>::pure({v}))"
+                                ),
+                                ("Int.ofNat", [n]) => format!(
+                                    "lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&{n})))"
                                 ),
                                 _ => {
                                     return Err(format!(
@@ -749,13 +989,18 @@ impl<'a> Lams<'a> {
                             "{}.ctor().expect(\"a constructor\").field({i}).clone()",
                             obj(*y, &held)?.trim_end_matches(".clone()")
                         ),
-                        Expr::UProj(i, y) | Expr::SProj(i, _, y) if !sizes.contains_key(y) => {
-                            return Err(format!("{name}: a scalar of x_{y}, not matched"));
-                        }
-                        Expr::UProj(i, y) => format!(
-                            "x_{y}.ctor().expect(\"a constructor\").usize({})",
-                            i - sizes[y]
-                        ),
+                        // A scalar field of the constructor a `case` alternative matched: its
+                        // offset past that constructor's object fields, read off the object at
+                        // run time in a default alternative covering constructors of several
+                        // layouts (`n` counts the object and `usize` fields before it).
+                        Expr::UProj(i, y) => match sizes.get(y) {
+                            Some(s) => {
+                                format!("x_{y}.ctor().expect(\"a constructor\").usize({})", i - s)
+                            }
+                            None => format!(
+                                "{{ let c = x_{y}.ctor().expect(\"a constructor\"); c.usize({i} - c.num_objs()) }}"
+                            ),
+                        },
                         Expr::SProj(n, off, y) => {
                             let read = match ty {
                                 IrType::UInt8 => "u8",
@@ -766,10 +1011,15 @@ impl<'a> Lams<'a> {
                                 IrType::Float32 => "f32",
                                 _ => return Err(format!("{name}: sproj of a {ty:?}")),
                             };
-                            format!(
-                                "x_{y}.ctor().expect(\"a constructor\").{read}({})",
-                                8 * (n - sizes[y]) + off
-                            )
+                            match sizes.get(y) {
+                                Some(s) => format!(
+                                    "x_{y}.ctor().expect(\"a constructor\").{read}({})",
+                                    8 * (n - s) + off
+                                ),
+                                None => format!(
+                                    "{{ let c = x_{y}.ctor().expect(\"a constructor\"); c.{read}(8 * ({n} - c.num_objs()) + {off}) }}"
+                                ),
+                            }
                         }
                         // A closure applied (`lean_apply_n`), its arguments owned.
                         Expr::Ap(f, args) => {
@@ -796,9 +1046,6 @@ impl<'a> Lams<'a> {
                     lines.push(format!("let {m}x_{x}: {t} = {v};"));
                 }
                 Instr::SSet(x, n, off, y, ty) => {
-                    let objs = *ctor_objs
-                        .get(x)
-                        .ok_or_else(|| format!("{name}: sset on a value not built here"))?;
                     let set = match ty {
                         IrType::UInt8 => "set_u8",
                         IrType::UInt16 => "set_u16",
@@ -808,10 +1055,21 @@ impl<'a> Lams<'a> {
                         IrType::Float32 => "set_f32",
                         _ => return Err(format!("{name}: sset of a {ty:?}")),
                     };
-                    let at = 8 * (n - objs) + off;
-                    lines.push(format!(
-                        "x_{x}.make_mut().expect(\"a new constructor\").{set}({at}, x_{y});"
-                    ));
+                    match ctor_objs.get(x) {
+                        Some(objs) => {
+                            let at = 8 * (n - objs) + off;
+                            lines.push(format!(
+                                "x_{x}.make_mut().expect(\"a new constructor\").{set}({at}, x_{y});"
+                            ));
+                        }
+                        // A reused cell: its scalar area starts past its own object fields.
+                        None if held.get(x) == Some(&Held::Owned) => {
+                            lines.push(format!(
+                                "{{ let objs = x_{x}.ctor().expect(\"a constructor\").num_objs(); x_{x}.make_mut().expect(\"a constructor\").{set}(8 * ({n} - objs) + {off}, x_{y}); }}"
+                            ));
+                        }
+                        None => return Err(format!("{name}: sset on a value not built here")),
+                    }
                 }
                 // `set x[i] := y` and `setTag x t` (the reset/reuse expansion's update of an
                 // exclusive object; `make_mut` copies a shared one).
@@ -1222,6 +1480,39 @@ mod tests {
             .lambda_fn(&identity, "g", false)
             .expect("straight-line");
         assert!(src.contains("    x_1.clone()\n}"));
+    }
+
+    /// spec 002 FR17: a `pap` names the boxed version only where Lean's `requiresBoxedVersion`
+    /// does (a scalar, borrowed or `void` parameter): over a function of erased and object
+    /// parameters (`Array.toJson`'s `α` and instance) it is the function itself, whose module
+    /// may provide no boxed version once swapped.
+    #[test]
+    fn pap_of_a_function_with_an_erased_parameter_is_not_boxed() {
+        let f = Decl::Fdecl {
+            name: Name::from_dotted("Lean.f"),
+            params: vec![p(1, false, IrType::Erased), p(2, false, IrType::Object)],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+            info: DeclInfo::default(),
+        };
+        let lookup = move |n: &Name| (n == &Name::from_dotted("Lean.f")).then(|| f.clone());
+        let constant = |_: &Name| true;
+        let mut lams = Lams::new(&lookup, &constant);
+        let g = decl(
+            vec![p(1, false, IrType::Object)],
+            vec![Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Pap(Name::from_dotted("Lean.f"), vec![Arg::Erased]),
+            )],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        lams.lambda_fn(&g, "g", false).expect("a closure");
+        let paps: String = lams.paps.values().cloned().collect();
+        assert!(paps.contains("= \"l_Lean_f\" / 2"), "{paps}");
     }
 
     /// spec 002 FR17: a derived instance of a parametric type (`instInhabitedEnvExtension (σ)`)

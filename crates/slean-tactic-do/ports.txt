@@ -528,6 +528,15 @@ Lean.Elab.Tactic.Do.SplitInfo.ite.elim = derived::lean_elab_tactic_do_split_info
 Lean.Elab.Tactic.Do.SplitInfo.ctorElim = derived::lean_elab_tactic_do_split_info_ctor_elim
 Lean.Elab.Tactic.Do.SplitInfo.dite.elim = derived::lean_elab_tactic_do_split_info_dite_elim
 Lean.Elab.Tactic.Do.SplitInfo.cond.elim = derived::lean_elab_tactic_do_split_info_cond_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.other.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_other_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.ctorElim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_ctor_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.false.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_false_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.success.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_success_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.notAnInvariantUse.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_not_an_invariant_use_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.true.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_true_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.ctorElim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_ctor_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.punit.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_punit_elim
+_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.unknownInvariantUse.elim = derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_unknown_invariant_use_elim
 Lean.Elab.Tactic.VCGen.FrameDecision.ctorElim = derived::lean_elab_tactic_vcgen_frame_decision_ctor_elim
 Lean.Elab.Tactic.VCGen.FrameDecision.commit.elim = derived::lean_elab_tactic_vcgen_frame_decision_commit_elim
 Lean.Elab.Tactic.VCGen.FrameDecision.decline.elim = derived::lean_elab_tactic_vcgen_frame_decision_decline_elim
@@ -540,6 +549,7 @@ Lean.Elab.Tactic.VCGen.SolveResult.StopReason.noEntailment.elim = derived::lean_
 Lean.Elab.Tactic.VCGen.SolveResult.StopReason.ctorElim = derived::lean_elab_tactic_vcgen_solve_result_stop_reason_ctor_elim
 Lean.Elab.Tactic.VCGen.SolveResult.goals.elim = derived::lean_elab_tactic_vcgen_solve_result_goals_elim
 Lean.Elab.Tactic.VCGen.SolveResult.stop.elim = derived::lean_elab_tactic_vcgen_solve_result_stop_elim
+Lean.Elab.Tactic.Do.instDecidableEqFuel = derived::lean_elab_tactic_do_inst_decidable_eq_fuel
 # ---- end of derived instances ----
 
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib

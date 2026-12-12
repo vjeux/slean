@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bbbe43610a63eb44
+//! ports.txt fingerprint: 4e8daa65ef68c8fd
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -75,6 +75,22 @@ lean_obj::export! {
         fn l_Lean_Cadical_Status_satisfiable_elim(x0: _ O, x1: u8 as lean_types::lean::cadical::basic::Status, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Cadical_Status_satisfiable_elim___boxed;
         red_arg l_Lean_Cadical_Status_satisfiable_elim___redArg(x3 borrowed) boxed l_Lean_Cadical_Status_satisfiable_elim___redArg___boxed;
+    }
+    port "Lean.Cadical.Status.ofNat" = crate::derived::lean_cadical_status_of_nat {
+        fn l_Lean_Cadical_Status_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::cadical::basic::Status;
+        boxed l_Lean_Cadical_Status_ofNat___boxed;
+    }
+    port "Lean.Cadical.instDecidableEqState" = crate::derived::lean_cadical_inst_decidable_eq_state {
+        fn l_Lean_Cadical_instDecidableEqState(x0: u16, x1: u16) -> bool;
+        boxed l_Lean_Cadical_instDecidableEqState___boxed;
+    }
+    port "Lean.Cadical.instDecidableEqState.decEq" = crate::derived::lean_cadical_inst_decidable_eq_state_dec_eq {
+        fn l_Lean_Cadical_instDecidableEqState_decEq(x0: u16, x1: u16) -> bool;
+        boxed l_Lean_Cadical_instDecidableEqState_decEq___boxed;
+    }
+    port "Lean.Cadical.instDecidableEqStatus" = crate::derived::lean_cadical_inst_decidable_eq_status {
+        fn l_Lean_Cadical_instDecidableEqStatus(x0: u8 as lean_types::lean::cadical::basic::Status, x1: u8 as lean_types::lean::cadical::basic::Status) -> bool;
+        boxed l_Lean_Cadical_instDecidableEqStatus___boxed;
     }
     port "Lean.Cadical.State.toString" = crate::cadical::basic::entry_state_to_string {
         fn l_Lean_Cadical_State_toString(x0: u16) -> lean_obj::LString;
@@ -302,6 +318,14 @@ lean_obj::export! {
         fn l_Lean_Cadical_Internal_Status_satisfiable_elim(x0: _ O, x1: u8 as lean_types::lean::cadical::internal::Status, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Cadical_Internal_Status_satisfiable_elim___boxed;
         red_arg l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg(x3 borrowed) boxed l_Lean_Cadical_Internal_Status_satisfiable_elim___redArg___boxed;
+    }
+    port "Lean.Cadical.Internal.Status.ofNat" = crate::derived::lean_cadical_internal_status_of_nat {
+        fn l_Lean_Cadical_Internal_Status_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::cadical::internal::Status;
+        boxed l_Lean_Cadical_Internal_Status_ofNat___boxed;
+    }
+    port "Lean.Cadical.Internal.instDecidableEqStatus" = crate::derived::lean_cadical_internal_inst_decidable_eq_status {
+        fn l_Lean_Cadical_Internal_instDecidableEqStatus(x0: u8 as lean_types::lean::cadical::internal::Status, x1: u8 as lean_types::lean::cadical::internal::Status) -> bool;
+        boxed l_Lean_Cadical_Internal_instDecidableEqStatus___boxed;
     }
     port "Lean.Cadical.Internal.Status.toInt32" = crate::cadical::basic::entry_internal_status_to_int32 {
         fn l_Lean_Cadical_Internal_Status_toInt32(x0: u8 as lean_types::lean::cadical::internal::Status) -> u32;
@@ -820,9 +844,11 @@ lean_obj::export! {
     port "Lean.Elab.Structural.instReprRecArgInfo.repr" = crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr {
         fn l_Lean_Elab_Structural_instReprRecArgInfo_repr(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Elab_Structural_instReprRecArgInfo_repr___boxed;
-        red_arg l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(x0);
     }
     global l_Lean_Elab_Structural_instReprRecArgInfo = crate::derived::lean_elab_structural_inst_repr_rec_arg_info;
+    port "Lean.Elab.Structural.instReprRecArgInfo.repr._redArg" = crate::derived::lean_elab_structural_inst_repr_rec_arg_info_repr_red_arg {
+        fn l_Lean_Elab_Structural_instReprRecArgInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Elab.Structural.RecArgInfo.indicesAndRecArgPos" = crate::elab::pre_definition::structural::rec_arg_info::entry_indices_and_rec_arg_pos {
         fn l_Lean_Elab_Structural_RecArgInfo_indicesAndRecArgPos(x0: lean_types::lean::elab::pre_definition::structural::rec_arg_info::RecArgInfo) -> lean_obj::LArray<lean_obj::Nat>;
     }
@@ -1051,10 +1077,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_HasConstCache, runtime_initialize_Lean_Meta_Match_MatcherApp_Transform, runtime_initialize_Lean_Meta_Tactic_Cleanup, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Meta_ArgsPacker, runtime_initialize_Lean_Elab_PreDefinition_Mutual, runtime_initialize_Lean_Elab_PreDefinition_Structural_Basic, runtime_initialize_Lean_Elab_PreDefinition_TerminationMeasure, runtime_initialize_Lean_Elab_PreDefinition_FixedParams, runtime_initialize_Lean_Elab_PreDefinition_WF_Basic, runtime_initialize_Lean_Data_Array, runtime_initialize_Lean_Meta_Tactic_Refl, runtime_initialize_Init_Data_Prod] meta [];
     forward [
-        l_Lean_Elab_WF_GuessLex_GuessLexRel_ofNat(O) -> u8; // Lean.Elab.WF.GuessLex.GuessLexRel.ofNat def (@& TObject) : UInt8
-        l_Lean_Elab_WF_GuessLex_GuessLexRel_ofNat___boxed(O) -> O; // Lean.Elab.WF.GuessLex.GuessLexRel.ofNat (boxed)
-        l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel(u8, u8) -> u8; // Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel def (UInt8, UInt8) : UInt8
-        l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel___boxed(O, O) -> O; // Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_WF_GuessLex_showInferredTerminationBy];
@@ -1104,6 +1126,14 @@ lean_obj::export! {
     port "Lean.Elab.WF.GuessLex.MutualMeasure.args.elim" = crate::derived::lean_elab_wf_guess_lex_mutual_measure_args_elim {
         fn l_Lean_Elab_WF_GuessLex_MutualMeasure_args_elim(x0: _ O, x1: lean_types::lean::elab::pre_definition::wf::guess_lex::MutualMeasure, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_WF_GuessLex_MutualMeasure_args_elim___redArg(x1, x3);
+    }
+    port "Lean.Elab.WF.GuessLex.GuessLexRel.ofNat" = crate::derived::lean_elab_wf_guess_lex_guess_lex_rel_of_nat {
+        fn l_Lean_Elab_WF_GuessLex_GuessLexRel_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel;
+        boxed l_Lean_Elab_WF_GuessLex_GuessLexRel_ofNat___boxed;
+    }
+    port "Lean.Elab.WF.GuessLex.instDecidableEqGuessLexRel" = crate::derived::lean_elab_wf_guess_lex_inst_decidable_eq_guess_lex_rel {
+        fn l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel(x0: u8 as lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel, x1: u8 as lean_types::lean::elab::pre_definition::wf::guess_lex::GuessLexRel) -> bool;
+        boxed l_Lean_Elab_WF_GuessLex_instDecidableEqGuessLexRel___boxed;
     }
     port "Lean.Elab.WF.GuessLex.originalVarNames" = crate::elab::pre_definition::wf::guess_lex::entry_original_var_names {
         fn l_Lean_Elab_WF_GuessLex_originalVarNames(x0: lean_types::lean::elab::pre_definition::basic::PreDefinition, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
@@ -2335,9 +2365,18 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Arith_Kind_ctorElim___boxed;
         red_arg l_Lean_Meta_Sym_Arith_Kind_ctorElim___redArg(x2, x4);
     }
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.ctorElim" = crate::derived::_private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_ctor_elim {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::sym::arith::norm::CoreResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_ctorElim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Meta.Sym.Arith.Kind.commRing.elim" = crate::derived::lean_meta_sym_arith_kind_comm_ring_elim {
         fn l_Lean_Meta_Sym_Arith_Kind_commRing_elim(x0: _ O, x1: lean_types::lean::meta::sym::arith::norm::Kind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Sym_Arith_Kind_commRing_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.step.elim" = crate::derived::_private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_step_elim {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_step_elim(x0: _ O, x1: lean_types::lean::meta::sym::arith::norm::CoreResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_step_elim___redArg(x1, x3);
     }
     port "Lean.Meta.Sym.Arith.RelKind.eq.elim" = crate::derived::lean_meta_sym_arith_rel_kind_eq_elim {
         fn l_Lean_Meta_Sym_Arith_RelKind_eq_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::arith::norm::RelKind, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
@@ -2362,6 +2401,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Arith_RelKind_le_elim___boxed;
         red_arg l_Lean_Meta_Sym_Arith_RelKind_le_elim___redArg(x3 borrowed) boxed l_Lean_Meta_Sym_Arith_RelKind_le_elim___redArg___boxed;
     }
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.notApplicable.elim" = crate::derived::_private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_not_applicable_elim {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_notApplicable_elim(x0: _ O, x1: lean_types::lean::meta::sym::arith::norm::CoreResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_notApplicable_elim___redArg(x1, x3);
+    }
     port "Lean.Meta.Sym.Arith.Kind.ring.elim" = crate::derived::lean_meta_sym_arith_kind_ring_elim {
         fn l_Lean_Meta_Sym_Arith_Kind_ring_elim(x0: _ O, x1: lean_types::lean::meta::sym::arith::norm::Kind, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Sym_Arith_Kind_ring_elim___redArg(x1, x3);
@@ -2370,6 +2413,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Arith_RelKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::sym::arith::norm::RelKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_Arith_RelKind_ctorElim___boxed;
         red_arg l_Lean_Meta_Sym_Arith_RelKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_Sym_Arith_RelKind_ctorElim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.CoreResult.normal.elim" = crate::derived::_private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_core_result_normal_elim {
+        fn l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_normal_elim(x0: _ O, x1: lean_types::lean::meta::sym::arith::norm::CoreResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_CoreResult_normal_elim___redArg(x1, x3);
     }
     port "Lean.Meta.Sym.Arith.Kind.isRing" = crate::arith::norm::entry_kind_is_ring {
         fn l_Lean_Meta_Sym_Arith_Kind_isRing(x0: &lean_types::lean::meta::sym::arith::norm::Kind) -> bool;
@@ -2989,6 +3036,31 @@ lean_obj::export! {
     init_steps runtime [init l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_initFn_00___x40_Lean_Meta_Sym_Canon_1925315962____hygCtx___hyg_2_, constant l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instInhabitedShouldCanonResult" u8, constant l_Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult_default "Lean.Meta.Sym.Canon.instInhabitedShouldCanonResult.default" u8] meta [];
     global l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult: u8 = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_inst_inhabited_should_canon_result;
     global l_Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult_default: u8 = crate::derived::lean_meta_sym_canon_inst_inhabited_should_canon_result_default;
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.ctorElim" = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_ctor_elim {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::sym::canon::ShouldCanonResult, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_ctorElim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_ctorElim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonType.elim" = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_canon_type_elim {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonType_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::canon::ShouldCanonResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonType_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonType_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonType_elim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonInst.elim" = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_canon_inst_elim {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonInst_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::canon::ShouldCanonResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonInst_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonInst_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonInst_elim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.visit.elim" = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_visit_elim {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_visit_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::canon::ShouldCanonResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_visit_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_visit_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_visit_elim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.ShouldCanonResult.canonImplicit.elim" = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_should_canon_result_canon_implicit_elim {
+        fn l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonImplicit_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::canon::ShouldCanonResult, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonImplicit_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonImplicit_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_ShouldCanonResult_canonImplicit_elim___redArg___boxed;
+    }
     port "Lean.Meta.Sym.canon" = crate::canon::sym_canon value_only {
         fn l_Lean_Meta_Sym_canon(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_canon___boxed;
@@ -4328,6 +4400,19 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Meta_Sym_instInhabitedPattern_default "Lean.Meta.Sym.instInhabitedPattern.default", constant l_Lean_Meta_Sym_instInhabitedPattern "Lean.Meta.Sym.instInhabitedPattern"] meta [];
     global l_Lean_Meta_Sym_instInhabitedPattern = crate::derived::lean_meta_sym_inst_inhabited_pattern;
     global l_Lean_Meta_Sym_instInhabitedPattern_default = crate::derived::lean_meta_sym_inst_inhabited_pattern_default;
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.success.elim" = crate::derived::_private_lean_meta_sym_pattern_0_lean_meta_sym_mk_pre_result_result_success_elim {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_success_elim(x0: _ O, x1: lean_types::lean::meta::sym::pattern::MkPreResultResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_success_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.failed.elim" = crate::derived::_private_lean_meta_sym_pattern_0_lean_meta_sym_mk_pre_result_result_failed_elim {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_failed_elim(x0: _ O, x1: lean_types::lean::meta::sym::pattern::MkPreResultResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_failed_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.MkPreResultResult.ctorElim" = crate::derived::_private_lean_meta_sym_pattern_0_lean_meta_sym_mk_pre_result_result_ctor_elim {
+        fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::sym::pattern::MkPreResultResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_ctorElim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_MkPreResultResult_ctorElim___redArg(x2, x4);
+    }
     port "Lean.Meta.Sym.Pattern.match?" = crate::pattern::entry_pattern_match_q {
         fn l_Lean_Meta_Sym_Pattern_match_x3f(x0: lean_types::lean::meta::sym::pattern::Pattern, x1: lean_types::lean::expr::Expr, x2: bool, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::Option<lean_types::lean::meta::sym::pattern::MatchUnifyResult> via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_Pattern_match_x3f___boxed;
@@ -5532,6 +5617,31 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem_default;
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorems = crate::derived::lean_meta_sym_simp_inst_inhabited_theorems;
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorems_default = crate::derived::lean_meta_sym_simp_inst_inhabited_theorems_default;
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.ctorElim" = crate::derived::_private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_ctor_elim {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::sym::simp::theorems::EqAdaptation, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_ctorElim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_ctorElim___redArg(x4 borrowed) boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_ctorElim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.iff.elim" = crate::derived::_private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_iff_elim {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_iff_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::simp::theorems::EqAdaptation, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_iff_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_iff_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_iff_elim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eqFalse.elim" = crate::derived::_private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_false_elim {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqFalse_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::simp::theorems::EqAdaptation, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqFalse_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqFalse_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqFalse_elim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eqTrue.elim" = crate::derived::_private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_true_elim {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqTrue_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::simp::theorems::EqAdaptation, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqTrue_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqTrue_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eqTrue_elim___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Simp.Theorems.0.Lean.Meta.Sym.Simp.EqAdaptation.eq.elim" = crate::derived::_private_lean_meta_sym_simp_theorems_0_lean_meta_sym_simp_eq_adaptation_eq_elim {
+        fn l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eq_elim(x0: _ O, x1: u8 as lean_types::lean::meta::sym::simp::theorems::EqAdaptation, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eq_elim___boxed;
+        red_arg l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eq_elim___redArg(x3 borrowed) boxed l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_EqAdaptation_eq_elim___redArg___boxed;
+    }
     port "Lean.Meta.Sym.Simp.Theorems.isEmpty" = crate::simp::theorems::theorems_is_empty {
         fn l_Lean_Meta_Sym_Simp_Theorems_isEmpty(x0: &lean_types::lean::meta::sym::simp::theorems::Theorems) -> bool;
         boxed l_Lean_Meta_Sym_Simp_Theorems_isEmpty___boxed;
@@ -5672,11 +5782,9 @@ lean_obj::export! {
     global l_Lean_Meta_Sym_instInhabitedProofInstInfo_default = crate::derived::lean_meta_sym_inst_inhabited_proof_inst_info_default;
     port "Lean.Meta.Sym.instInhabitedSymExtension" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension {
         fn l_Lean_Meta_Sym_instInhabitedSymExtension(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>>;
-        red_arg l_Lean_Meta_Sym_instInhabitedSymExtension___redArg(void) boxed l_Lean_Meta_Sym_instInhabitedSymExtension___redArg___boxed;
     }
     port "Lean.Meta.Sym.instInhabitedSymExtension.default" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default {
         fn l_Lean_Meta_Sym_instInhabitedSymExtension_default(x0: _ O) -> lean_types::lean::meta::sym::sym_m::SymExtension<lean_obj::Obj>;
-        red_arg l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg(void) boxed l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed;
     }
     port "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg._lam_0" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg_lam_0 {
         fn l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___lam__0(x0: void) -> lean_obj::Obj;
@@ -5702,6 +5810,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_CongrInfo_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::meta::sym::sym_m::CongrInfo, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_CongrInfo_ctorElim___boxed;
         red_arg l_Lean_Meta_Sym_CongrInfo_ctorElim___redArg(x2, x4);
+    }
+    port "Lean.Meta.Sym.instInhabitedSymExtension._redArg" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_red_arg {
+        fn l_Lean_Meta_Sym_instInhabitedSymExtension___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_instInhabitedSymExtension___redArg___boxed;
+    }
+    port "Lean.Meta.Sym.instInhabitedSymExtension.default._redArg" = crate::derived::lean_meta_sym_inst_inhabited_sym_extension_default_red_arg {
+        fn l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Sym_instInhabitedSymExtension_default___redArg___boxed;
     }
     port "Lean.Meta.Sym.unfoldReducibleStep" = crate::sym_m::unfold_reducible_step {
         fn l_Lean_Meta_Sym_unfoldReducibleStep(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaM<'_>;

@@ -9,7 +9,7 @@ use lean_types::init::prelude::{Name, NameApi as _};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{
     BaseMessage, BaseMessageApi as _, MessageData, MessageDataApi as _, MessageDataView, TraceData,
-    TraceDataApi as _,
+    TraceDataApi as _, TraceResult,
 };
 use lean_types::lean::postprocess_traces::basic::{TraceTree, TraceTreeApi as _, TraceTreeView};
 use lean_types::monad::CoreM;
@@ -321,4 +321,283 @@ pub fn postprocess_message(
     Ok(lean_types::Option::some(
         msg.with_data(MessageData::from_obj(data)),
     ))
+}
+
+/// `TraceTree.cls?`: a node's trace class, `none` for a leaf.
+pub fn cls_q(t: &TraceTree) -> lean_types::Option<Name> {
+    match t.view() {
+        TraceTreeView::Node { data, .. } => lean_types::Option::some(data.cls().clone()),
+        TraceTreeView::Leaf { .. } => lean_types::Option::none(),
+        TraceTreeView::_Phantom(n, _) => match n {},
+    }
+}
+
+/// `TraceTree.result?`: a node's `TraceResult`, `none` for a leaf or a node without one.
+pub fn result_q(t: &TraceTree) -> Option<TraceResult> {
+    match t.view() {
+        TraceTreeView::Node { data, .. } => data
+            .result_q()
+            .get()
+            .map(|r| <lean_types::Boxed<TraceResult> as lean_types::BoxedApi<TraceResult>>::get(r)),
+        TraceTreeView::Leaf { .. } => None,
+        TraceTreeView::_Phantom(n, _) => match n {},
+    }
+}
+
+/// `TraceTree.result?` as Lean's `Option TraceResult`.
+pub fn result_q_obj(t: &TraceTree) -> lean_types::Option<lean_types::Boxed<TraceResult>> {
+    match result_q(t) {
+        Some(r) => {
+            lean_types::Option::some(<lean_types::Boxed<TraceResult> as lean_types::BoxedApi<
+                TraceResult,
+            >>::new(r))
+        }
+        None => lean_types::Option::none(),
+    }
+}
+
+/// `TraceResult.toEmoji` (Lean/Message.lean).
+fn to_emoji(r: TraceResult) -> &'static str {
+    match r {
+        TraceResult::Success => "✅️",
+        TraceResult::Failure => "❌️",
+        TraceResult::Error => "💥️",
+    }
+}
+
+/// `TraceTree.headText`: the node's message (its `wrap` around it, without its children) as a
+/// string, after its result's emoji; a leaf's message as a string.
+pub fn head_text(t: TraceTree) -> lean_obj::LString {
+    match t.view() {
+        TraceTreeView::Node { msg, wrap, .. } => {
+            let m = MessageData::from_obj(Closure::cast_ref(wrap).apply1(msg.clone().into_obj()));
+            let s = lean_calls::lean::message::message_data_to_string(m);
+            match result_q(&t) {
+                Some(r) => lean_obj::LString::new(&format!("{} {}", to_emoji(r), s.as_str())),
+                None => s,
+            }
+        }
+        TraceTreeView::Leaf { msg } => {
+            lean_calls::lean::message::message_data_to_string(msg.clone())
+        }
+        TraceTreeView::_Phantom(n, _) => match n {},
+    }
+}
+
+// Lean/PostprocessTraces/Postprocessors.lean: the built-in trace patterns and postprocessors.
+
+/// `ofClass cls t`: whether the node's class is `cls`.
+pub fn of_class(_m: &mut CoreM<'_>, cls: Name, t: &TraceTree) -> CoreResult<bool> {
+    Ok(cls_q(&t)
+        .get()
+        .is_some_and(|c| lean_types::derive::BEq::beq(c, &cls)))
+}
+
+/// `containsString pat t`: whether the node's class (`toString`) or head text contains `pat`.
+pub fn contains_string(
+    _m: &mut CoreM<'_>,
+    pat: lean_obj::LString,
+    t: TraceTree,
+) -> CoreResult<bool> {
+    if let Some(c) = cls_q(&t).get() {
+        let s = lean_calls::init::data::to_string::name::to_string(c.clone(), true);
+        if s.as_str().contains(pat.as_str()) {
+            return Ok(true);
+        }
+    }
+    Ok(head_text(t).as_str().contains(pat.as_str()))
+}
+
+/// `succeeded t`: `t.result? == some .success`.
+pub fn succeeded(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
+    Ok(result_q(&t) == Some(TraceResult::Success))
+}
+
+/// `failed t`: `t.result? == some .failure`.
+pub fn failed(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
+    Ok(result_q(&t) == Some(TraceResult::Failure))
+}
+
+/// `errored t`: `t.result? == some .error`.
+pub fn errored(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
+    Ok(result_q(&t) == Some(TraceResult::Error))
+}
+
+/// `unsuccessful t`: a failure or an error.
+pub fn unsuccessful(_m: &mut CoreM<'_>, t: &TraceTree) -> CoreResult<bool> {
+    Ok(matches!(
+        result_q(&t),
+        Some(TraceResult::Failure | TraceResult::Error)
+    ))
+}
+
+/// `minTimeMs ms t`: `t.elapsed * 1000 ≥ ms`.
+pub fn min_time_ms(_m: &mut CoreM<'_>, ms: f64, t: &TraceTree) -> CoreResult<bool> {
+    Ok(ms <= elapsed(&t) * 1000.0)
+}
+
+/// `minSelfTimeMs ms t`: `t.selfElapsed * 1000 ≥ ms`.
+pub fn min_self_time_ms(_m: &mut CoreM<'_>, ms: f64, t: &TraceTree) -> CoreResult<bool> {
+    Ok(ms <= self_elapsed(&t) * 1000.0)
+}
+
+/// `filterSubtrees p roots`: `roots.filterMapM (·.filterSubtrees p)`.
+pub fn filter_roots(
+    m: &mut CoreM<'_>,
+    p: Obj,
+    roots: &LArray<TraceTree>,
+) -> CoreResult<LArray<TraceTree>> {
+    let mut out = Vec::new();
+    for r in roots.iter() {
+        if let Some(t) = filter_subtrees(m, p.clone(), r.clone())?.get() {
+            out.push(t.clone());
+        }
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `hoist p roots`: the matching subtrees of every root, in order (`collectSubtrees`).
+pub fn hoist(
+    m: &mut CoreM<'_>,
+    p: Obj,
+    roots: &LArray<TraceTree>,
+) -> CoreResult<LArray<TraceTree>> {
+    let mut acc = LArray::new();
+    for r in roots.iter() {
+        acc = collect_subtrees(m, p.clone(), r.clone(), acc)?;
+    }
+    Ok(acc)
+}
+
+/// `exposeSubtrees.go p t`: the tree with every ancestor of a match uncollapsed, and whether it
+/// holds one.
+fn expose_go(m: &mut CoreM<'_>, p: &Obj, t: TraceTree) -> CoreResult<(TraceTree, bool)> {
+    if pattern(m, p, &t)? {
+        return Ok((t, true));
+    }
+    let mut kids = Vec::new();
+    let mut below = false;
+    for c in children(&t).iter() {
+        let (c, b) = expose_go(m, p, c.clone())?;
+        below |= b;
+        kids.push(c);
+    }
+    let t = with_children(t, LArray::from_vec(kids));
+    let t = if below {
+        match t.view() {
+            TraceTreeView::Node {
+                data,
+                msg,
+                children,
+                wrap,
+            } => TraceTree::node(
+                data.clone().with_collapsed(false),
+                msg.clone(),
+                children.clone(),
+                wrap.clone(),
+            ),
+            _ => t,
+        }
+    } else {
+        t
+    };
+    Ok((t, below))
+}
+
+/// `exposeSubtrees p roots`: each root with the ancestors of its matches expanded.
+pub fn expose_subtrees(
+    m: &mut CoreM<'_>,
+    p: Obj,
+    roots: LArray<TraceTree>,
+) -> CoreResult<LArray<TraceTree>> {
+    let mut out = Vec::new();
+    for r in roots.iter() {
+        out.push(expose_go(m, &p, r.clone())?.0);
+    }
+    Ok(LArray::from_vec(out))
+}
+
+/// `m!"{msg}{suffix}"`'s parts: `msg` followed by the string pieces (each `stringToMessageData`).
+fn append_text(msg: MessageData, parts: &[&str]) -> MessageData {
+    parts.iter().fold(msg, |acc, p| {
+        MessageData::compose(
+            acc,
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(p)),
+        )
+    })
+}
+
+/// `countNodes.go t`: the tree with each node's head annotated with its subtree's node count.
+fn count_go(t: &TraceTree) -> (TraceTree, u64) {
+    match t.view() {
+        TraceTreeView::Leaf { .. } => (t.clone(), 1),
+        TraceTreeView::Node {
+            data,
+            msg,
+            children,
+            wrap,
+        } => {
+            let results: Vec<(TraceTree, u64)> = children.iter().map(count_go).collect();
+            let n = results.iter().fold(1u64, |n, (_, k)| n + k);
+            let suffix = if n == 1 { "" } else { "s" };
+            // m!"{msg} ({n} node{suffix})"
+            let msg = append_text(msg.clone(), &[" (", &n.to_string(), " node", suffix, ")"]);
+            let kids = results.into_iter().map(|(c, _)| c).collect();
+            (
+                TraceTree::node(data.clone(), msg, LArray::from_vec(kids), wrap.clone()),
+                n,
+            )
+        }
+        TraceTreeView::_Phantom(n, _) => match n {},
+    }
+}
+
+/// `countNodes roots`: every subtree's node count appended to its head message.
+pub fn count_nodes(_m: &mut CoreM<'_>, roots: LArray<TraceTree>) -> CoreResult<LArray<TraceTree>> {
+    Ok(LArray::from_vec(
+        roots.iter().map(|r| count_go(r).0).collect(),
+    ))
+}
+
+/// `formatMs ms`: the tenths of `ms` rounded (`Float.round`, then `toUInt64`), as `12.3ms`.
+fn format_ms(ms: f64) -> String {
+    let r = (ms * 10.0).round();
+    // `Float.toUInt64`: saturating, `NaN` and negatives `0`
+    let tenths = if r.is_nan() || r <= 0.0 {
+        0
+    } else if r >= 18446744073709551615.0 {
+        u64::MAX
+    } else {
+        r as u64
+    };
+    format!("{}.{}ms", tenths / 10, tenths % 10)
+}
+
+/// `selfTime.go t`: each timed node's head annotated with its self time.
+fn self_time_go(t: &TraceTree) -> TraceTree {
+    match t.view() {
+        TraceTreeView::Leaf { .. } => t.clone(),
+        TraceTreeView::Node {
+            data,
+            msg,
+            children,
+            wrap,
+        } => {
+            let msg = if data.start_time() == 0.0 {
+                msg.clone()
+            } else {
+                // m!"{msg} (self: {formatMs (t.selfElapsed * 1000)})"
+                let ms = format_ms(self_elapsed(t) * 1000.0);
+                append_text(msg.clone(), &[" (self: ", &ms, ")"])
+            };
+            let kids = children.iter().map(self_time_go).collect();
+            TraceTree::node(data.clone(), msg, LArray::from_vec(kids), wrap.clone())
+        }
+        TraceTreeView::_Phantom(n, _) => match n {},
+    }
+}
+
+/// `selfTime roots`: every timed subtree's self time appended to its head message.
+pub fn self_time(_m: &mut CoreM<'_>, roots: LArray<TraceTree>) -> CoreResult<LArray<TraceTree>> {
+    Ok(LArray::from_vec(roots.iter().map(self_time_go).collect()))
 }

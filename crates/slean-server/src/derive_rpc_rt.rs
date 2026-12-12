@@ -70,6 +70,18 @@ impl JsonRt for Rt {
     fn name_map_of_pairs(pairs: Vec<(Name, Obj)>) -> Obj {
         J::name_map_of_pairs(pairs)
     }
+    fn date_time_to_iso8601(t: Obj) -> LString {
+        J::date_time_to_iso8601(t)
+    }
+    fn date_time_of_iso8601(s: LString) -> Result<Obj, LString> {
+        J::date_time_of_iso8601(s)
+    }
+    fn json_rpc_message_to_json(m: Obj) -> Json {
+        J::json_rpc_message_to_json(m)
+    }
+    fn json_rpc_message_from_json(j: &Json) -> Result<Obj, LString> {
+        J::json_rpc_message_from_json(j)
+    }
 }
 
 impl RpcRt for Rt {

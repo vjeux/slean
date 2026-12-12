@@ -365,6 +365,98 @@ pub fn _private_lean_elab_tactic_try_0_lean_elab_tactic_inst_eval_expr_config_ev
     )
     .map(lean_obj::Value::from_obj)
 }
+/// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => i1_2,
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.sorryTactic.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_sorry_tactic_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => i1_2,
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.TriggerKind.unsolvedGoal.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_elab_tactic_auto_try_0_lean_elab_tactic_auto_try_trigger_kind_unsolved_goal_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone(), i1_4.clone()]);
+                i1_5
+            }
+            1 => i1_2,
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
 /// `Lean.Meta.Tactic.Cbv.CbvSimprocPhase.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_tactic_cbv_cbv_simproc_phase_ctor_elim<
     A2: lean_obj::Value,
@@ -402,6 +494,286 @@ pub fn lean_meta_tactic_cbv_cbv_simproc_phase_eval_elim<A2, A4: lean_obj::Value>
     let x_4: &lean_obj::Obj = lean_obj::Value::as_obj(x_4);
     x_4.clone()
 }
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_ext_inst_repr_ext_theorem_repr_red_arg<A1: lean_obj::Value>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+    let x_5: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_6: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__6
+        .get()
+        .clone();
+    let x_7: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__7
+        .get()
+        .clone();
+    let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_9: lean_obj::Obj = call_l_lean_name_reprprec(x_2.clone(), &x_8);
+    let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_7.clone(), x_9.clone()], 0).finish();
+    let x_11: u8 = 0u8;
+    let mut x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_10.clone()], 1).finish();
+    x_12.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_6.clone(), x_12.clone()], 0).finish();
+    let x_14: lean_obj::Obj =
+        K_L_ARRAY_REPR___AT___00LEAN_META_EXT_INSTREPREXTTHEOREM_REPR_SPEC__0___CLOSED__2
+            .get()
+            .clone();
+    let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_13.clone(), x_14.clone()], 0).finish();
+    let x_16: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_15.clone(), x_16.clone()], 0).finish();
+    let x_18: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__9
+        .get()
+        .clone();
+    let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_17.clone(), x_18.clone()], 0).finish();
+    let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_19.clone(), x_5.clone()], 0).finish();
+    let x_21: lean_obj::Obj = call_l_nat_reprfast(x_3.clone());
+    let x_22: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_21.clone()], 0).finish();
+    let x_23: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_7.clone(), x_22.clone()], 0).finish();
+    let mut x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_23.clone()], 1).finish();
+    x_24.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_20.clone(), x_24.clone()], 0).finish();
+    let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_25.clone(), x_14.clone()], 0).finish();
+    let x_27: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_26.clone(), x_16.clone()], 0).finish();
+    let x_28: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__11
+        .get()
+        .clone();
+    let x_29: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_27.clone(), x_28.clone()], 0).finish();
+    let x_30: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_29.clone(), x_5.clone()], 0).finish();
+    let x_31: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__12
+        .get()
+        .clone();
+    let x_32: lean_obj::Obj =
+        call_l_array_repr_at_00lean_meta_ext_instreprexttheorem_repr_spec_0(x_4.clone());
+    let x_33: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_31.clone(), x_32.clone()], 0).finish();
+    let mut x_34: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_33.clone()], 1).finish();
+    x_34.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_35: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_30.clone(), x_34.clone()], 0).finish();
+    let x_36: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__15
+        .get()
+        .clone();
+    let x_37: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__16
+        .get()
+        .clone();
+    let x_38: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_37.clone(), x_35.clone()], 0).finish();
+    let x_39: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__17
+        .get()
+        .clone();
+    let x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_38.clone(), x_39.clone()], 0).finish();
+    let x_41: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_36.clone(), x_40.clone()], 0).finish();
+    let mut x_42: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_41.clone()], 1).finish();
+    x_42.make_mut().expect("a new constructor").set_u8(0, x_11);
+    x_42
+}
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_try_collector_inst_inhabited_ord_set_red_arg() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0
+        .get()
+        .clone();
+    x_2
+}
+/// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_try_collector_inst_inhabited_ord_set_default_red_arg() -> lean_obj::Obj {
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED__3
+            .get()
+            .clone();
+    x_2
+}
+/// `Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_META_EXT_INSTREPREXTTHEOREM_REPR_SPEC__0___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_META_EXT_INSTREPREXTTHEOREM_REPR_SPEC__0___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_ARRAY_REPR___AT___00LEAN_META_EXT_INSTREPREXTTHEOREM_REPR_SPEC__0___CLOSED__1
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("declName"));
+    x_1
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("keys"));
+    x_1
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__10
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(8);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_13`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_14`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+        )
+        .as_str()
+        .chars()
+        .count() as u64,
+    ));
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_15`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__14
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__13
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__1
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__2
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__4
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__3
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("priority"));
+    x_1
+});
+/// `Lean.Meta.Ext.instReprExtTheorem.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_EXT_INSTREPREXTTHEOREM_REPR___REDARG___CLOSED__8
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
 /// `Lean.Meta.Try.Collector.instInhabitedOrdSet.default._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
@@ -461,3 +833,8 @@ static K_L_LEAN_META_TRY_COLLECTOR_INSTINHABITEDORDSET_DEFAULT___REDARG___CLOSED
     let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
     x_3
 });
+lean_obj::import! {
+    fn call_l_array_repr_at_00lean_meta_ext_instreprexttheorem_repr_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0";
+    fn call_l_lean_name_reprprec(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_reprPrec";
+    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+}

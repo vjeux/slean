@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1f5c7d75a652891a
+//! ports.txt fingerprint: 92a8d67d2eecde21
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -1532,6 +1532,10 @@ lean_obj::export! {
         fn l_Lean_Elab_Tactic_Do_Fuel_limited_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Tactic_Do_Fuel_limited_elim___redArg(x1, x3);
     }
+    port "Lean.Elab.Tactic.Do.instDecidableEqFuel" = crate::derived::lean_elab_tactic_do_inst_decidable_eq_fuel {
+        fn l_Lean_Elab_Tactic_Do_instDecidableEqFuel(x0: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel, x1: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel) -> bool;
+        boxed l_Lean_Elab_Tactic_Do_instDecidableEqFuel___boxed;
+    }
     port "Lean.Elab.Tactic.Do.burnOne" = crate::do_::vc_gen::basic::exports::burn_one {
         fn l_Lean_Elab_Tactic_Do_burnOne(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio () via lean_types::monad::DoVCGenM<'_>;
         boxed l_Lean_Elab_Tactic_Do_burnOne___boxed;
@@ -1687,6 +1691,44 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.other.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_other_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_other_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_other_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.ctorElim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_ctor_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ClassifyInvariantUseResult, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.false.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_false_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_false_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_false_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.success.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_success_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_success_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ClassifyInvariantUseResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_success_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.notAnInvariantUse.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_not_an_invariant_use_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_notAnInvariantUse_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ClassifyInvariantUseResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_notAnInvariantUse_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.true.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_true_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_true_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_true_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.ctorElim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_ctor_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_ctorElim___boxed;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ExceptCondsDefault.punit.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_except_conds_default_punit_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_punit_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ExceptCondsDefault, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ExceptCondsDefault_punit_elim___redArg(x1, x3);
+    }
+    port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.ClassifyInvariantUseResult.unknownInvariantUse.elim" = crate::derived::_private_lean_elab_tactic_do_vcgen_suggest_invariant_0_lean_elab_tactic_do_classify_invariant_use_result_unknown_invariant_use_elim {
+        fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_unknownInvariantUse_elim(x0: _ O, x1: lean_types::lean::elab::tactic::r#do::vc_gen::suggest_invariant::ClassifyInvariantUseResult, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_ClassifyInvariantUseResult_unknownInvariantUse_elim___redArg(x1, x3);
+    }
     port "_private.Lean.Elab.Tactic.Do.VCGen.SuggestInvariant.0.Lean.Elab.Tactic.Do.getSPredGoalHypsAndTarget.getULiftDownLevel" = crate::do_::vc_gen::suggest_invariant::exports::get_ulift_down_level {
         fn l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_getSPredGoalHypsAndTarget_getULiftDownLevel(x0: &lean_types::lean::expr::Expr) -> lean_types::Option<lean_types::lean::level::Level>;
         boxed l___private_Lean_Elab_Tactic_Do_VCGen_SuggestInvariant_0__Lean_Elab_Tactic_Do_getSPredGoalHypsAndTarget_getULiftDownLevel___boxed;

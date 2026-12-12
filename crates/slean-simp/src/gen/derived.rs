@@ -429,6 +429,301 @@ pub fn lean_meta_simp_inst_inhabited_methods_default_lam_2(
     let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_10.clone()], 0).finish();
     x_11
 }
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.NatOffset.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_nat_offset_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.NatOffset.const.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_nat_offset_const_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.EqResult.false.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_eq_result_false_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.EqResult.decide.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_eq_result_decide_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.EqResult.ctorElim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_eq_result_ctor_elim<
+    A2: lean_obj::Value,
+    A3: lean_obj::Value,
+    A5: lean_obj::Value,
+>(
+    _x_2: &A2,
+    x_3: A3,
+    x_5: A5,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = lean_obj::Value::into_obj(x_3);
+    let x_5: lean_obj::Obj = lean_obj::Value::into_obj(x_5);
+    let x_6: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_3.clone(), x_5.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_6
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.EqResult.eq.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_eq_result_eq_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: u8 = i1_1.ctor().expect("a constructor").u8(0);
+                let i1_4: lean_obj::Obj = lean_obj::Obj::boxed(i1_3 as usize);
+                let i1_5: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_4.clone()]);
+                i1_5
+            }
+            1 => {
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_7: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_6.clone()]);
+                i1_7
+            }
+            2 => {
+                let i1_8: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_9: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_10: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_11: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_8.clone(), i1_9.clone(), i1_10.clone()]);
+                i1_11
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Nat.0.Nat.NatOffset.offset.elim`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_nat_0_nat_nat_offset_offset_elim<
+    A2: lean_obj::Value,
+    A4: lean_obj::Value,
+>(
+    x_2: A2,
+    x_4: A4,
+) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(x_2);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(x_4);
+    let x_5: lean_obj::Obj = {
+        let (i1_1, i1_2): (lean_obj::Obj, lean_obj::Obj) = (x_2.clone(), x_4.clone());
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_4: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_3.clone()]);
+                i1_4
+            }
+            1 => {
+                let i1_5: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+                let i1_6: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+                let i1_7: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(2).clone();
+                let i1_8: lean_obj::Obj =
+                    <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&i1_2.clone())
+                        .apply(vec![i1_5.clone(), i1_6.clone(), i1_7.clone()]);
+                i1_8
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_5
+}
 /// `Lean.Meta.Simp.DischargeResult.proved.elim`: a derived instance of a parametric type (its IR, straight-line).
 pub fn lean_meta_simp_discharge_result_proved_elim<A2, A4: lean_obj::Value>(
     _x_2: A2,
@@ -980,6 +1275,1230 @@ pub fn lean_meta_simp_step_done_elim<A2: lean_obj::Value, A4: lean_obj::Value>(
     };
     x_5
 }
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean_repr_red_arg<A1: lean_obj::Value>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: u8 = {
+        let c = x_1.ctor().expect("a constructor");
+        c.u8(8 * (2 - c.num_objs()) + 0)
+    };
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_5: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__5
+            .get()
+            .clone();
+    let x_6: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__6
+            .get()
+            .clone();
+    let x_7: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__7
+            .get()
+            .clone();
+    let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_9: lean_obj::Obj = {
+        let (i1_1,): (u8,) = (x_2,);
+        match i1_1 as usize {
+            0 => {
+                let i1_2: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__1.get().clone();
+                i1_2
+            }
+            1 => {
+                let i1_3: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__3.get().clone();
+                i1_3
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_7.clone(), x_9.clone()], 0).finish();
+    let x_11: u8 = 0u8;
+    let mut x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_10.clone()], 1).finish();
+    x_12.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_6.clone(), x_12.clone()], 0).finish();
+    let x_14: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__9
+            .get()
+            .clone();
+    let x_15: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_13.clone(), x_14.clone()], 0).finish();
+    let x_16: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_17: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_15.clone(), x_16.clone()], 0).finish();
+    let x_18: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__11
+            .get()
+            .clone();
+    let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_17.clone(), x_18.clone()], 0).finish();
+    let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_19.clone(), x_5.clone()], 0).finish();
+    let x_21: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__12
+            .get()
+            .clone();
+    let x_22: lean_obj::Obj =
+        call_l_lean_meta_simp_arith_nat_instreprexpr_lean_repr(x_3.clone(), &x_8);
+    let x_23: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_21.clone(), x_22.clone()], 0).finish();
+    let mut x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_23.clone()], 1).finish();
+    x_24.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_20.clone(), x_24.clone()], 0).finish();
+    let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_25.clone(), x_14.clone()], 0).finish();
+    let x_27: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_26.clone(), x_16.clone()], 0).finish();
+    let x_28: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__14
+            .get()
+            .clone();
+    let x_29: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_27.clone(), x_28.clone()], 0).finish();
+    let x_30: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_29.clone(), x_5.clone()], 0).finish();
+    let x_31: lean_obj::Obj =
+        call_l_lean_meta_simp_arith_nat_instreprexpr_lean_repr(x_4.clone(), &x_8);
+    let x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_21.clone(), x_31.clone()], 0).finish();
+    let mut x_33: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_32.clone()], 1).finish();
+    x_33.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_34: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_30.clone(), x_33.clone()], 0).finish();
+    let x_35: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__17
+            .get()
+            .clone();
+    let x_36: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__18
+            .get()
+            .clone();
+    let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_36.clone(), x_34.clone()], 0).finish();
+    let x_38: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__19
+            .get()
+            .clone();
+    let x_39: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_37.clone(), x_38.clone()], 0).finish();
+    let x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_35.clone(), x_39.clone()], 0).finish();
+    let mut x_41: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_40.clone()], 1).finish();
+    x_41.make_mut().expect("a new constructor").set_u8(0, x_11);
+    x_41
+}
+/// `Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr_red_arg<A1: lean_obj::Value>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: u8 = {
+        let c = x_1.ctor().expect("a constructor");
+        c.u8(8 * (2 - c.num_objs()) + 0)
+    };
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_5: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__5
+            .get()
+            .clone();
+    let x_6: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__6
+            .get()
+            .clone();
+    let x_7: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__7
+            .get()
+            .clone();
+    let x_8: lean_obj::Obj = {
+        let (i1_1,): (u8,) = (x_2,);
+        match i1_1 as usize {
+            0 => {
+                let i1_2: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__1.get().clone();
+                i1_2
+            }
+            1 => {
+                let i1_3: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__3.get().clone();
+                i1_3
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    let x_9: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_7.clone(), x_8.clone()], 0).finish();
+    let x_10: u8 = 0u8;
+    let mut x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_9.clone()], 1).finish();
+    x_11.make_mut().expect("a new constructor").set_u8(0, x_10);
+    let x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_6.clone(), x_11.clone()], 0).finish();
+    let x_13: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__9
+            .get()
+            .clone();
+    let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_12.clone(), x_13.clone()], 0).finish();
+    let x_15: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_14.clone(), x_15.clone()], 0).finish();
+    let x_17: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__11
+            .get()
+            .clone();
+    let x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_16.clone(), x_17.clone()], 0).finish();
+    let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_18.clone(), x_5.clone()], 0).finish();
+    let x_20: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__12
+            .get()
+            .clone();
+    let x_21: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_3.clone(),);
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_2: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__1.get().clone();
+                i1_2
+            }
+            _ => {
+                let i1_3: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__1.get().clone();
+                let i1_4: lean_obj::Obj = {
+                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_1.clone(), i1_3.clone());
+                    match i2_1
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
+                    {
+                        0 => {
+                            let i2_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+                            i2_3
+                        }
+                        1 => {
+                            let i2_4: lean_obj::Obj =
+                                i2_1.ctor().expect("a constructor").field(1).clone();
+                            match i2_4
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(i2_4.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let i2_5: lean_obj::Obj =
+                                        i2_1.ctor().expect("a constructor").field(0).clone();
+                                    let i2_6: lean_obj::Obj = call_l_prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_redarg(i2_5.clone());
+                                    i2_6
+                                }
+                                _ => {
+                                    let i2_7: lean_obj::Obj =
+                                        i2_1.ctor().expect("a constructor").field(0).clone();
+                                    let i2_8: lean_obj::Obj = call_l_prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_redarg(i2_7.clone());
+                                    let i2_9: lean_obj::Obj = call_l_list_foldl_at_00std_format_joinsep_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_1_spec_3(i2_2.clone(), i2_8.clone(), i2_4.clone());
+                                    i2_9
+                                }
+                            }
+                        }
+                        _ => unreachable!("a constructor the case lists"),
+                    }
+                };
+                let i1_5: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__5.get().clone();
+                let i1_6: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__6.get().clone();
+                let i1_7: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_6.clone(), i1_4.clone()], 0).finish();
+                let i1_8: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__7.get().clone();
+                let i1_9: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_7.clone(), i1_8.clone()], 0).finish();
+                let i1_10: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [i1_5.clone(), i1_9.clone()], 0).finish();
+                let i1_11: u8 = 0u8;
+                let mut i1_12: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_10.clone()], 1).finish();
+                i1_12
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_11);
+                i1_12
+            }
+        }
+    };
+    let x_22: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_20.clone(), x_21.clone()], 0).finish();
+    let mut x_23: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_22.clone()], 1).finish();
+    x_23.make_mut().expect("a new constructor").set_u8(0, x_10);
+    let x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_19.clone(), x_23.clone()], 0).finish();
+    let x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_24.clone(), x_13.clone()], 0).finish();
+    let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_25.clone(), x_15.clone()], 0).finish();
+    let x_27: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__14
+            .get()
+            .clone();
+    let x_28: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_26.clone(), x_27.clone()], 0).finish();
+    let x_29: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_28.clone(), x_5.clone()], 0).finish();
+    let x_30: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_4.clone(),);
+        match i1_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(i1_1.tag().expect("an object")))
+        {
+            0 => {
+                let i1_2: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__1.get().clone();
+                i1_2
+            }
+            _ => {
+                let i1_3: lean_obj::Obj = K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__1.get().clone();
+                let i1_4: lean_obj::Obj = {
+                    let (i2_1, i2_2): (lean_obj::Obj, lean_obj::Obj) = (i1_1.clone(), i1_3.clone());
+                    match i2_1
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(i2_1.tag().expect("an object")))
+                    {
+                        0 => {
+                            let i2_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+                            i2_3
+                        }
+                        1 => {
+                            let i2_4: lean_obj::Obj =
+                                i2_1.ctor().expect("a constructor").field(1).clone();
+                            match i2_4
+                                .unbox()
+                                .unwrap_or_else(|| usize::from(i2_4.tag().expect("an object")))
+                            {
+                                0 => {
+                                    let i2_5: lean_obj::Obj =
+                                        i2_1.ctor().expect("a constructor").field(0).clone();
+                                    let i2_6: lean_obj::Obj = call_l_prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_redarg(i2_5.clone());
+                                    i2_6
+                                }
+                                _ => {
+                                    let i2_7: lean_obj::Obj =
+                                        i2_1.ctor().expect("a constructor").field(0).clone();
+                                    let i2_8: lean_obj::Obj = call_l_prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_redarg(i2_7.clone());
+                                    let i2_9: lean_obj::Obj = call_l_list_foldl_at_00std_format_joinsep_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_1_spec_3(i2_2.clone(), i2_8.clone(), i2_4.clone());
+                                    i2_9
+                                }
+                            }
+                        }
+                        _ => unreachable!("a constructor the case lists"),
+                    }
+                };
+                let i1_5: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__5.get().clone();
+                let i1_6: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__6.get().clone();
+                let i1_7: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_6.clone(), i1_4.clone()], 0).finish();
+                let i1_8: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__7.get().clone();
+                let i1_9: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_7.clone(), i1_8.clone()], 0).finish();
+                let i1_10: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [i1_5.clone(), i1_9.clone()], 0).finish();
+                let i1_11: u8 = 0u8;
+                let mut i1_12: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_10.clone()], 1).finish();
+                i1_12
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_11);
+                i1_12
+            }
+        }
+    };
+    let x_31: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_20.clone(), x_30.clone()], 0).finish();
+    let mut x_32: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_31.clone()], 1).finish();
+    x_32.make_mut().expect("a new constructor").set_u8(0, x_10);
+    let x_33: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_29.clone(), x_32.clone()], 0).finish();
+    let x_34: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__17
+            .get()
+            .clone();
+    let x_35: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__18
+            .get()
+            .clone();
+    let x_36: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_35.clone(), x_33.clone()], 0).finish();
+    let x_37: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__19
+            .get()
+            .clone();
+    let x_38: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_36.clone(), x_37.clone()], 0).finish();
+    let x_39: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_34.clone(), x_38.clone()], 0).finish();
+    let mut x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_39.clone()], 1).finish();
+    x_40.make_mut().expect("a new constructor").set_u8(0, x_10);
+    x_40
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instDecidableEqLiteral`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_decidable_eq_literal<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+>(
+    x_1: &A1,
+    x_2: &A2,
+) -> bool {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
+    let x_3: u8 = call_l_private_lean_meta_tactic_simp_builtinsimprocs_bitvec_0_bitvec_instdecidableeqliteral_deceq(x_1, x_2);
+    (x_3) != 0
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instDecidableEqLiteral.decEq`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_decidable_eq_literal_dec_eq<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+>(
+    x_1: &A1,
+    x_2: &A2,
+) -> bool {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_5: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
+    let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
+    let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_3,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
+        ),
+    );
+    (match x_7 as usize {
+        0 => x_7,
+        1 => {
+            let x_8: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                ) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_6)),
+            );
+            x_8
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }) != 0
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal_repr<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+>(
+    x_1: A1,
+    _x_2: &A2,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_3: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
+        let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let jp_1 = |mut i1_4: lean_obj::Obj, i1_5: u8| {
+            let i1_6: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__5.get().clone();
+            let i1_7: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__6.get().clone();
+            let i1_8: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__7.get().clone();
+            let i1_9: lean_obj::Obj = call_l_nat_reprfast(i1_2.clone());
+            let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [i1_9.clone()], 0).finish();
+            let jp_2 = |i1_11: lean_obj::Obj| {
+                let i1_12: u8 = 0u8;
+                let mut i1_13: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_11.clone()], 1).finish();
+                i1_13
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_12);
+                let i1_14: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_7.clone(), i1_13.clone()], 0).finish();
+                let i1_15: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__9.get().clone();
+                let i1_16: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_14.clone(), i1_15.clone()], 0).finish();
+                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(1);
+                let i1_18: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_16.clone(), i1_17.clone()], 0).finish();
+                let i1_19: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__11.get().clone();
+                let i1_20: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_18.clone(), i1_19.clone()], 0).finish();
+                let i1_21: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_20.clone(), i1_6.clone()], 0).finish();
+                let i1_22: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__12.get().clone();
+                let i1_23: lean_obj::Obj = call_l_bitvec_repr(i1_2.clone(), i1_3.clone());
+                let i1_24: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [i1_22.clone(), i1_23.clone()], 0).finish();
+                let mut i1_25: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_24.clone()], 1).finish();
+                i1_25
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_12);
+                let i1_26: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_21.clone(), i1_25.clone()], 0).finish();
+                let i1_27: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__15.get().clone();
+                let i1_28: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__16.get().clone();
+                let i1_29: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_28.clone(), i1_26.clone()], 0).finish();
+                let i1_30: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__17.get().clone();
+                let i1_31: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_29.clone(), i1_30.clone()], 0).finish();
+                let i1_32: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [i1_27.clone(), i1_31.clone()], 0).finish();
+                let mut i1_33: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_32.clone()], 1).finish();
+                i1_33
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_12);
+                i1_33
+            };
+            match i1_5 as usize {
+                0 => {
+                    i1_4.make_mut().expect("a constructor").set_tag(4, 2, 0);
+                    i1_4.make_mut()
+                        .expect("a constructor")
+                        .set(1, i1_10.clone());
+                    i1_4.make_mut().expect("a constructor").set(0, i1_8.clone());
+                    jp_2(i1_4.clone())
+                }
+                1 => {
+                    let i1_34: lean_obj::Obj =
+                        lean_obj::Obj::new_ctor(4, [i1_8.clone(), i1_10.clone()], 0).finish();
+                    jp_2(i1_34.clone())
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        };
+        let i1_35: u8 = u8::from(!i1_1.is_exclusive());
+        match i1_35 as usize {
+            0 => jp_1(i1_1.clone(), i1_35),
+            1 => jp_1(lean_obj::Obj::boxed(0), i1_35),
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_3
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_bit_vec_0_bit_vec_inst_repr_literal_repr_red_arg<
+    A1: lean_obj::Value,
+>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let jp_1 = |mut x_4: lean_obj::Obj, x_5: u8| {
+        let x_6: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__5.get().clone();
+        let x_7: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__6.get().clone();
+        let x_8: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__7.get().clone();
+        let x_9: lean_obj::Obj = call_l_nat_reprfast(x_2.clone());
+        let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
+        let jp_2 = |x_11: lean_obj::Obj| {
+            let x_12: u8 = 0u8;
+            let mut x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_11.clone()], 1).finish();
+            x_13.make_mut().expect("a new constructor").set_u8(0, x_12);
+            let x_14: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_7.clone(), x_13.clone()], 0).finish();
+            let x_15: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__9.get().clone();
+            let x_16: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_14.clone(), x_15.clone()], 0).finish();
+            let x_17: lean_obj::Obj = lean_obj::Obj::boxed(1);
+            let x_18: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_16.clone(), x_17.clone()], 0).finish();
+            let x_19: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__11.get().clone();
+            let x_20: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_18.clone(), x_19.clone()], 0).finish();
+            let x_21: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_20.clone(), x_6.clone()], 0).finish();
+            let x_22: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__12.get().clone();
+            let x_23: lean_obj::Obj = call_l_bitvec_repr(x_2.clone(), x_3.clone());
+            let x_24: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(4, [x_22.clone(), x_23.clone()], 0).finish();
+            let mut x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_24.clone()], 1).finish();
+            x_25.make_mut().expect("a new constructor").set_u8(0, x_12);
+            let x_26: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_21.clone(), x_25.clone()], 0).finish();
+            let x_27: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__15.get().clone();
+            let x_28: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__16.get().clone();
+            let x_29: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_28.clone(), x_26.clone()], 0).finish();
+            let x_30: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__17.get().clone();
+            let x_31: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_29.clone(), x_30.clone()], 0).finish();
+            let x_32: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(4, [x_27.clone(), x_31.clone()], 0).finish();
+            let mut x_33: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_32.clone()], 1).finish();
+            x_33.make_mut().expect("a new constructor").set_u8(0, x_12);
+            x_33
+        };
+        match x_5 as usize {
+            0 => {
+                x_4.make_mut().expect("a constructor").set_tag(4, 2, 0);
+                x_4.make_mut().expect("a constructor").set(1, x_10.clone());
+                x_4.make_mut().expect("a constructor").set(0, x_8.clone());
+                jp_2(x_4.clone())
+            }
+            1 => {
+                let x_34: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [x_8.clone(), x_10.clone()], 0).finish();
+                jp_2(x_34.clone())
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    let x_35: u8 = u8::from(!x_1.is_exclusive());
+    match x_35 as usize {
+        0 => jp_1(x_1.clone(), x_35),
+        1 => jp_1(lean_obj::Obj::boxed(0), x_35),
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instDecidableEqValue`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_eq_value<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+>(
+    x_1: &A1,
+    x_2: &A2,
+) -> bool {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
+    let x_3: u8 =
+        call_l_private_lean_meta_tactic_simp_builtinsimprocs_fin_0_fin_instdecidableeqvalue_deceq(
+            x_1, x_2,
+        );
+    (x_3) != 0
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instDecidableEqValue.decEq`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_decidable_eq_value_dec_eq<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+>(
+    x_1: &A1,
+    x_2: &A2,
+) -> bool {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: &lean_obj::Obj = lean_obj::Value::as_obj(x_2);
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_5: lean_obj::Obj = x_2.ctor().expect("a constructor").field(0).clone();
+    let x_6: lean_obj::Obj = x_2.ctor().expect("a constructor").field(1).clone();
+    let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_3,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
+        ),
+    );
+    (match x_7 as usize {
+        0 => x_7,
+        1 => {
+            let x_8: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                ) == <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_6)),
+            );
+            x_8
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }) != 0
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value_repr<
+    A1: lean_obj::Value,
+    A2: lean_obj::Value,
+>(
+    x_1: A1,
+    _x_2: &A2,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_3: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
+        let i1_2: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(0).clone();
+        let i1_3: lean_obj::Obj = i1_1.ctor().expect("a constructor").field(1).clone();
+        let jp_1 = |mut i1_4: lean_obj::Obj, i1_5: u8| {
+            let i1_6: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__5.get().clone();
+            let i1_7: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__6.get().clone();
+            let i1_8: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__7.get().clone();
+            let i1_9: lean_obj::Obj = call_l_nat_reprfast(i1_2.clone());
+            let i1_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [i1_9.clone()], 0).finish();
+            let jp_2 = |i1_11: lean_obj::Obj| {
+                let i1_12: u8 = 0u8;
+                let mut i1_13: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_11.clone()], 1).finish();
+                i1_13
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_12);
+                let i1_14: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_7.clone(), i1_13.clone()], 0).finish();
+                let i1_15: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__9.get().clone();
+                let i1_16: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_14.clone(), i1_15.clone()], 0).finish();
+                let i1_17: lean_obj::Obj = lean_obj::Obj::boxed(1);
+                let i1_18: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_16.clone(), i1_17.clone()], 0).finish();
+                let i1_19: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__11.get().clone();
+                let i1_20: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_18.clone(), i1_19.clone()], 0).finish();
+                let i1_21: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_20.clone(), i1_6.clone()], 0).finish();
+                let i1_22: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__12.get().clone();
+                let i1_23: lean_obj::Obj = call_l_nat_reprfast(i1_3.clone());
+                let i1_24: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [i1_23.clone()], 0).finish();
+                let i1_25: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [i1_22.clone(), i1_24.clone()], 0).finish();
+                let mut i1_26: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_25.clone()], 1).finish();
+                i1_26
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_12);
+                let i1_27: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_21.clone(), i1_26.clone()], 0).finish();
+                let i1_28: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__15.get().clone();
+                let i1_29: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__16.get().clone();
+                let i1_30: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_29.clone(), i1_27.clone()], 0).finish();
+                let i1_31: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__17.get().clone();
+                let i1_32: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(5, [i1_30.clone(), i1_31.clone()], 0).finish();
+                let i1_33: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [i1_28.clone(), i1_32.clone()], 0).finish();
+                let mut i1_34: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(6, [i1_33.clone()], 1).finish();
+                i1_34
+                    .make_mut()
+                    .expect("a new constructor")
+                    .set_u8(0, i1_12);
+                i1_34
+            };
+            match i1_5 as usize {
+                0 => {
+                    i1_4.make_mut().expect("a constructor").set_tag(4, 2, 0);
+                    i1_4.make_mut()
+                        .expect("a constructor")
+                        .set(1, i1_10.clone());
+                    i1_4.make_mut().expect("a constructor").set(0, i1_8.clone());
+                    jp_2(i1_4.clone())
+                }
+                1 => {
+                    let i1_35: lean_obj::Obj =
+                        lean_obj::Obj::new_ctor(4, [i1_8.clone(), i1_10.clone()], 0).finish();
+                    jp_2(i1_35.clone())
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        };
+        let i1_36: u8 = u8::from(!i1_1.is_exclusive());
+        match i1_36 as usize {
+            0 => jp_1(i1_1.clone(), i1_36),
+            1 => jp_1(lean_obj::Obj::boxed(0), i1_36),
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    x_3
+}
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn _private_lean_meta_tactic_simp_builtin_simprocs_fin_0_fin_inst_repr_value_repr_red_arg<
+    A1: lean_obj::Value,
+>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let jp_1 = |mut x_4: lean_obj::Obj, x_5: u8| {
+        let x_6: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__5.get().clone();
+        let x_7: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__6.get().clone();
+        let x_8: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__7.get().clone();
+        let x_9: lean_obj::Obj = call_l_nat_reprfast(x_2.clone());
+        let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_9.clone()], 0).finish();
+        let jp_2 = |x_11: lean_obj::Obj| {
+            let x_12: u8 = 0u8;
+            let mut x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_11.clone()], 1).finish();
+            x_13.make_mut().expect("a new constructor").set_u8(0, x_12);
+            let x_14: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_7.clone(), x_13.clone()], 0).finish();
+            let x_15: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__9.get().clone();
+            let x_16: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_14.clone(), x_15.clone()], 0).finish();
+            let x_17: lean_obj::Obj = lean_obj::Obj::boxed(1);
+            let x_18: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_16.clone(), x_17.clone()], 0).finish();
+            let x_19: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__11.get().clone();
+            let x_20: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_18.clone(), x_19.clone()], 0).finish();
+            let x_21: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_20.clone(), x_6.clone()], 0).finish();
+            let x_22: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__12.get().clone();
+            let x_23: lean_obj::Obj = call_l_nat_reprfast(x_3.clone());
+            let x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_23.clone()], 0).finish();
+            let x_25: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(4, [x_22.clone(), x_24.clone()], 0).finish();
+            let mut x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_25.clone()], 1).finish();
+            x_26.make_mut().expect("a new constructor").set_u8(0, x_12);
+            let x_27: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_21.clone(), x_26.clone()], 0).finish();
+            let x_28: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__15.get().clone();
+            let x_29: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__16.get().clone();
+            let x_30: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_29.clone(), x_27.clone()], 0).finish();
+            let x_31: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__17.get().clone();
+            let x_32: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(5, [x_30.clone(), x_31.clone()], 0).finish();
+            let x_33: lean_obj::Obj =
+                lean_obj::Obj::new_ctor(4, [x_28.clone(), x_32.clone()], 0).finish();
+            let mut x_34: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_33.clone()], 1).finish();
+            x_34.make_mut().expect("a new constructor").set_u8(0, x_12);
+            x_34
+        };
+        match x_5 as usize {
+            0 => {
+                x_4.make_mut().expect("a constructor").set_tag(4, 2, 0);
+                x_4.make_mut().expect("a constructor").set(1, x_10.clone());
+                x_4.make_mut().expect("a constructor").set(0, x_8.clone());
+                jp_2(x_4.clone())
+            }
+            1 => {
+                let x_35: lean_obj::Obj =
+                    lean_obj::Obj::new_ctor(4, [x_8.clone(), x_10.clone()], 0).finish();
+                jp_2(x_35.clone())
+            }
+            _ => unreachable!("a constructor the case lists"),
+        }
+    };
+    let x_36: u8 = u8::from(!x_1.is_exclusive());
+    match x_36 as usize {
+        0 => jp_1(x_1.clone(), x_36),
+        1 => jp_1(lean_obj::Obj::boxed(0), x_36),
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `Lean.Meta.Simp.DischargeResult.ofNat`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_simp_discharge_result_of_nat<A1: lean_obj::Value>(x_1: &A1) -> u8 {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_3: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_1,
+        )) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+        ),
+    );
+    match x_3 as usize {
+        0 => {
+            let x_4: lean_obj::Obj = lean_obj::Obj::boxed(2);
+            let x_5: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_4)),
+            );
+            match x_5 as usize {
+                0 => {
+                    let x_6: u8 = 3u8;
+                    x_6
+                }
+                1 => {
+                    let x_7: u8 = 2u8;
+                    x_7
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        1 => {
+            let x_8: lean_obj::Obj = lean_obj::Obj::boxed(0);
+            let x_9: u8 = u8::from(
+                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                ) <= <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(&x_8)),
+            );
+            match x_9 as usize {
+                0 => {
+                    let x_10: u8 = 1u8;
+                    x_10
+                }
+                1 => {
+                    let x_11: u8 = 0u8;
+                    x_11
+                }
+                _ => unreachable!("a constructor the case lists"),
+            }
+        }
+        _ => unreachable!("a constructor the case lists"),
+    }
+}
+/// `Lean.Meta.Simp.instDecidableEqDischargeResult`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_simp_inst_decidable_eq_discharge_result<
+    A1: lean_types::BoxedScalar,
+    A2: lean_types::BoxedScalar,
+>(
+    x_1: A1,
+    x_2: A2,
+) -> bool {
+    let x_1: u8 = lean_types::BoxedScalar::to_bits(x_1) as u8;
+    let x_2: u8 = lean_types::BoxedScalar::to_bits(x_2) as u8;
+    let x_3: lean_obj::Obj = lean_obj::Obj::boxed(x_1 as usize);
+    let x_4: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_5: lean_obj::Obj = lean_obj::Obj::boxed(x_2 as usize);
+    let x_6: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64({
+        let o: &lean_obj::Obj = std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5);
+        o.unbox()
+            .unwrap_or_else(|| usize::from(o.tag().expect("an object")))
+    } as u64));
+    let x_7: u8 = u8::from(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+            &x_4,
+        )) == <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+        ),
+    );
+    (x_7) != 0
+}
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_inst_repr_simp_congr_theorem_repr_red_arg<A1: lean_obj::Value>(
+    x_1: A1,
+) -> lean_obj::Obj {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(x_1);
+    let x_2: lean_obj::Obj = x_1.ctor().expect("a constructor").field(0).clone();
+    let x_3: lean_obj::Obj = x_1.ctor().expect("a constructor").field(1).clone();
+    let x_4: lean_obj::Obj = x_1.ctor().expect("a constructor").field(2).clone();
+    let x_5: lean_obj::Obj = x_1.ctor().expect("a constructor").field(3).clone();
+    let x_6: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_7: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__6
+        .get()
+        .clone();
+    let x_8: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__7
+        .get()
+        .clone();
+    let x_9: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_10: lean_obj::Obj = call_l_lean_name_reprprec(x_2.clone(), &x_9);
+    let x_11: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_8.clone(), x_10.clone()], 0).finish();
+    let x_12: u8 = 0u8;
+    let mut x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_11.clone()], 1).finish();
+    x_13.make_mut().expect("a new constructor").set_u8(0, x_12);
+    let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_7.clone(), x_13.clone()], 0).finish();
+    let x_15: lean_obj::Obj =
+        K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR_SPEC__0___CLOSED__2
+            .get()
+            .clone();
+    let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_14.clone(), x_15.clone()], 0).finish();
+    let x_17: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_16.clone(), x_17.clone()], 0).finish();
+    let x_19: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__9
+        .get()
+        .clone();
+    let x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_18.clone(), x_19.clone()], 0).finish();
+    let x_21: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_20.clone(), x_6.clone()], 0).finish();
+    let x_22: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__10
+        .get()
+        .clone();
+    let x_23: lean_obj::Obj = call_l_lean_name_reprprec(x_3.clone(), &x_9);
+    let x_24: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_22.clone(), x_23.clone()], 0).finish();
+    let mut x_25: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_24.clone()], 1).finish();
+    x_25.make_mut().expect("a new constructor").set_u8(0, x_12);
+    let x_26: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_21.clone(), x_25.clone()], 0).finish();
+    let x_27: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_26.clone(), x_15.clone()], 0).finish();
+    let x_28: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_27.clone(), x_17.clone()], 0).finish();
+    let x_29: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__12
+        .get()
+        .clone();
+    let x_30: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_28.clone(), x_29.clone()], 0).finish();
+    let x_31: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_30.clone(), x_6.clone()], 0).finish();
+    let x_32: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__13
+        .get()
+        .clone();
+    let x_33: lean_obj::Obj =
+        call_l_array_repr_at_00lean_meta_instreprsimpcongrtheorem_repr_spec_0(x_4.clone());
+    let x_34: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_32.clone(), x_33.clone()], 0).finish();
+    let mut x_35: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_34.clone()], 1).finish();
+    x_35.make_mut().expect("a new constructor").set_u8(0, x_12);
+    let x_36: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_31.clone(), x_35.clone()], 0).finish();
+    let x_37: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_36.clone(), x_15.clone()], 0).finish();
+    let x_38: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_37.clone(), x_17.clone()], 0).finish();
+    let x_39: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__15
+        .get()
+        .clone();
+    let x_40: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_38.clone(), x_39.clone()], 0).finish();
+    let x_41: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_40.clone(), x_6.clone()], 0).finish();
+    let x_42: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__16
+        .get()
+        .clone();
+    let x_43: lean_obj::Obj = call_l_nat_reprfast(x_5.clone());
+    let x_44: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_43.clone()], 0).finish();
+    let x_45: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_42.clone(), x_44.clone()], 0).finish();
+    let mut x_46: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_45.clone()], 1).finish();
+    x_46.make_mut().expect("a new constructor").set_u8(0, x_12);
+    let x_47: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_41.clone(), x_46.clone()], 0).finish();
+    let x_48: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__19
+        .get()
+        .clone();
+    let x_49: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__20
+        .get()
+        .clone();
+    let x_50: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_49.clone(), x_47.clone()], 0).finish();
+    let x_51: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__21
+        .get()
+        .clone();
+    let x_52: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_50.clone(), x_51.clone()], 0).finish();
+    let x_53: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_48.clone(), x_52.clone()], 0).finish();
+    let mut x_54: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_53.clone()], 1).finish();
+    x_54.make_mut().expect("a new constructor").set_u8(0, x_12);
+    x_54
+}
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg`: a derived instance of a parametric type (its IR, straight-line).
+pub fn lean_meta_inst_repr_simp_congr_theorems_repr_red_arg<A1: lean_obj::Value>(
+    x_1: &A1,
+) -> lean_obj::Obj {
+    let x_1: &lean_obj::Obj = lean_obj::Value::as_obj(x_1);
+    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__3
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__4
+        .get()
+        .clone();
+    let x_4: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_5: lean_obj::Obj = {
+        let (i1_1,): (lean_obj::Obj,) = (x_1.clone(),);
+        let i1_2: lean_obj::Obj = K_L_LEAN_SMAP_TOLIST___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR_SPEC__0___REDARG___CLOSED__0.get().clone();
+        let i1_3: lean_obj::Obj = lean_obj::Obj::boxed(0);
+        let i1_4: lean_obj::Obj = call_l_lean_smap_fold_at_00lean_smap_tolist_at_00lean_meta_instreprsimpcongrtheorems_repr_spec_0_spec_0_redarg(i1_2.clone(), i1_3.clone(), &i1_1);
+        i1_4
+    };
+    let x_6: lean_obj::Obj =
+        call_l_list_repr_at_00lean_meta_instreprsimpcongrtheorems_repr_spec_1_redarg(x_5.clone());
+    let x_7: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__6
+        .get()
+        .clone();
+    let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_6.clone(), x_7.clone()], 0).finish();
+    let x_9: lean_obj::Obj = call_l_repr_addappparen(x_8.clone(), &x_4);
+    let x_10: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_3.clone(), x_9.clone()], 0).finish();
+    let x_11: u8 = 0u8;
+    let mut x_12: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_10.clone()], 1).finish();
+    x_12.make_mut().expect("a new constructor").set_u8(0, x_11);
+    let x_13: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_12.clone()], 0).finish();
+    let x_14: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__19
+        .get()
+        .clone();
+    let x_15: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__20
+        .get()
+        .clone();
+    let x_16: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_15.clone(), x_13.clone()], 0).finish();
+    let x_17: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__21
+        .get()
+        .clone();
+    let x_18: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_16.clone(), x_17.clone()], 0).finish();
+    let x_19: lean_obj::Obj = lean_obj::Obj::new_ctor(4, [x_14.clone(), x_18.clone()], 0).finish();
+    let mut x_20: lean_obj::Obj = lean_obj::Obj::new_ctor(6, [x_19.clone()], 1).finish();
+    x_20.make_mut().expect("a new constructor").set_u8(0, x_11);
+    x_20
+}
+/// `Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR_SPEC__0___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `Array.repr._at_.Lean.Meta.instReprSimpCongrTheorem.repr.spec_0._closed_2`, a closed term the lambdas read, built once.
+static K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR_SPEC__0___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_ARRAY_REPR___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR_SPEC__0___CLOSED__1
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Bool.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("false"));
+        x_1
+    });
+/// `Bool.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__0.get().clone();
+        let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+        x_2
+    });
+/// `Bool.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("true"));
+        x_1
+    });
+/// `Bool.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_BOOL_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = K_L_BOOL_REPR___REDARG___CLOSED__2.get().clone();
+        let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+        x_2
+    });
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__0:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__1:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("eq"));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__10:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("lhs"));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__11:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__10
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__12:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(7);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_13`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__13:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("rhs"));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_14`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__14:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__13
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_15`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__15:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__16:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__0
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+        )
+        .as_str()
+        .chars()
+        .count() as u64,
+    ));
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__17:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__16
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_18`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__18:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__0
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_19`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__19:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__15
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__2:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__1
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__3:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__2
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__4:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__5:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__4
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__6:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__5
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__3
+            .get()
+            .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__7:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(6);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__8:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__9:
+    lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj =
+        K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__8
+            .get()
+            .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
 /// `Lean.Meta.Simp.instInhabitedMethods.default._lam_2._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_META_SIMP_INSTINHABITEDMETHODS_DEFAULT___LAM__2___CLOSED__0: lean_obj::LeanLazy<
     lean_obj::Obj,
@@ -988,6 +2507,291 @@ static K_L_LEAN_META_SIMP_INSTINHABITEDMETHODS_DEFAULT___LAM__2___CLOSED__0: lea
     let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_1.clone()], 0).finish();
     x_2
 });
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("theoremName"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(11);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("hypothesesPos"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__11
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_13`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(17);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_14`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("priority"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_15`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__14
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(12);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_18`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__18: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LString as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+        )
+        .as_str()
+        .chars()
+        .count() as u64,
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_19`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__19: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__18
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__1
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_20`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__20: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_21`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__21: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__17
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__2
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__4
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__3
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(15);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("funName"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorem.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__8
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("lemmas"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__1
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREM_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__2
+        .get()
+        .clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(10);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(
+        <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone()),
+    ));
+    x_2
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(".toSMap"));
+    x_1
+});
+/// `Lean.Meta.instReprSimpCongrTheorems.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR___REDARG___CLOSED__5
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.SMap.toList._at_.Lean.Meta.instReprSimpCongrTheorems.repr.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_SMAP_TOLIST___AT___00LEAN_META_INSTREPRSIMPCONGRTHEOREMS_REPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(pap_l_lean_smap_tolist_at_00lean_meta_instreprsimpcongrtheorems_repr_spec_0_redarg_lam_0_0());
+    x_1
+});
 /// `Lean.TransformStep.toStep._closed_0`, a closed term the lambdas read, built once.
 static K_L_LEAN_TRANSFORMSTEP_TOSTEP___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
     lean_obj::LeanLazy::new(|| {
@@ -995,3 +2799,278 @@ static K_L_LEAN_TRANSFORMSTEP_TOSTEP___CLOSED__0: lean_obj::LeanLazy<lean_obj::O
         let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(2, [x_1.clone()], 0).finish();
         x_2
     });
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("[]"));
+    x_1
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("["));
+    x_1
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("]"));
+    x_1
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).as_str().chars().count() as u64));
+    x_2
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__4.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0___REDARG___CLOSED__3.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Prod.repr._at_.List.repr._at_.Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr.spec_0.spec_0._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L_PROD_REPR___AT___00LIST_REPR___AT___00LEAN_META_SIMP_ARITH_NAT_INSTREPRPOLYCNSTR__LEAN_REPR_SPEC__0_SPEC__0___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(1);
+    let x_2: lean_obj::Obj = K_L_LEAN_META_SIMP_ARITH_NAT_INSTREPREXPRCNSTR__LEAN_REPR___REDARG___CLOSED__9.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("n"));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("value"));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__10.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_13`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_14`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).as_str().chars().count() as u64));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_15`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__14.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__13.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__1.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__4.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__3.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.BitVec.0.BitVec.instReprLiteral.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_BITVEC_0__BITVEC_INSTREPRLITERAL_REPR___REDARG___CLOSED__8.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_0`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("{ "));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_1`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("n"));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_10`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__10: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new("value"));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_11`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__11: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__10.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_12`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__12: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(9);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_13`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__13: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" }"));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_14`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__14: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(<lean_obj::LString as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1)).as_str().chars().count() as u64));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_15`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__15: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__14.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_16`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__16: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__0.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_17`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__17: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__13.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_2`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__2: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__1.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_3`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__3: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__2.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_4`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__4: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(" := "));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_5`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__5: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__4.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_6`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__6: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__5.get().clone();
+    let x_2: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__3.get().clone();
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(5, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_7`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__7: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(5);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::Int::of_nat(<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_1.clone())));
+    x_2
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_8`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__8: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(","));
+    x_1
+});
+/// `_private.Lean.Meta.Tactic.Simp.BuiltinSimprocs.Fin.0.Fin.instReprValue.repr._redArg._closed_9`, a closed term the lambdas read, built once.
+static K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__9: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L___PRIVATE_LEAN_META_TACTIC_SIMP_BUILTINSIMPROCS_FIN_0__FIN_INSTREPRVALUE_REPR___REDARG___CLOSED__8.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(3, [x_1.clone()], 0).finish();
+    x_2
+});
+lean_obj::import! {
+    fn call_l_array_repr_at_00lean_meta_instreprsimpcongrtheorem_repr_spec_0(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Array_repr___at___00Lean_Meta_instReprSimpCongrTheorem_repr_spec__0";
+    fn call_l_bitvec_repr(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_BitVec_repr";
+    fn call_l_lean_meta_simp_arith_nat_instreprexpr_lean_repr(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Simp_Arith_Nat_instReprExpr__lean_repr";
+    fn call_l_lean_name_reprprec(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_reprPrec";
+    fn call_l_lean_smap_fold_at_00lean_smap_tolist_at_00lean_meta_instreprsimpcongrtheorems_repr_spec_0_spec_0_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_SMap_fold___at___00Lean_SMap_toList___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__0_spec__0___redArg";
+    fn call_l_list_foldl_at_00std_format_joinsep_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_1_spec_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__1_spec__3";
+    fn call_l_list_repr_at_00lean_meta_instreprsimpcongrtheorems_repr_spec_1_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_List_repr___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__1___redArg";
+    fn call_l_nat_reprfast(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Nat_reprFast";
+    fn call_l_private_lean_meta_tactic_simp_builtinsimprocs_bitvec_0_bitvec_instdecidableeqliteral_deceq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_BitVec_0__BitVec_instDecidableEqLiteral_decEq";
+    fn call_l_private_lean_meta_tactic_simp_builtinsimprocs_fin_0_fin_instdecidableeqvalue_deceq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Meta_Tactic_Simp_BuiltinSimprocs_Fin_0__Fin_instDecidableEqValue_decEq";
+    fn call_l_prod_repr_at_00list_repr_at_00lean_meta_simp_arith_nat_instreprpolycnstr_lean_repr_spec_0_spec_0_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Prod_repr___at___00List_repr___at___00Lean_Meta_Simp_Arith_Nat_instReprPolyCnstr__lean_repr_spec__0_spec__0___redArg";
+    fn call_l_repr_addappparen(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Repr_addAppParen";
+    pap fn pap_l_lean_smap_tolist_at_00lean_meta_instreprsimpcongrtheorems_repr_spec_0_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SMap_toList___at___00Lean_Meta_instReprSimpCongrTheorems_repr_spec__0___redArg___lam__0" / 3;
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9046027fe2212e15
+//! ports.txt fingerprint: 6dc3d4e6aa4cb8a3
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -763,6 +763,19 @@ lean_obj::export! {
     global l_Lake_instInhabitedModuleLinkInfo_default = crate::derived::lake_inst_inhabited_module_link_info_default;
     global l_Lake_instInhabitedModuleMetaExportInfo = crate::derived::lake_inst_inhabited_module_meta_export_info;
     global l_Lake_instInhabitedModuleMetaExportInfo_default = crate::derived::lake_inst_inhabited_module_meta_export_info_default;
+    port "Lake.instReprModuleFacet" = crate::derived::lake_inst_repr_module_facet {
+        fn l_Lake_instReprModuleFacet(x0: _ O, x1: lean_types::init::data::repr::Repr<lean_obj::Obj>) -> lean_types::init::data::repr::Repr<lean_obj::Obj>;
+    }
+    port "Lake.instReprModuleFacet._redArg" = crate::derived::lake_inst_repr_module_facet_red_arg {
+        fn l_Lake_instReprModuleFacet___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instReprModuleFacet.repr" = crate::derived::lake_inst_repr_module_facet_repr {
+        fn l_Lake_instReprModuleFacet_repr(x0: _ O, x1: &lean_types::init::data::repr::Repr<lean_obj::Obj>, x2: lean_obj::Obj, x3: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprModuleFacet_repr___boxed;
+    }
+    port "Lake.instReprModuleFacet.repr._redArg" = crate::derived::lake_inst_repr_module_facet_repr_red_arg {
+        fn l_Lake_instReprModuleFacet_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     global l_Lake_Module_leanFacet = crate::build::facet_names::module_lean_facet;
     global l_Lake_Module_headerFacet = crate::build::facet_names::module_header_facet;
     global l_Lake_Module_setupFacet = crate::build::facet_names::module_setup_facet;
@@ -1951,6 +1964,10 @@ lean_obj::export! {
         fn l_Lake_BuildKey_package_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_BuildKey_package_elim___redArg(x1, x3);
     }
+    port "Lake.instDecidableEqBuildKey" = crate::derived::lake_inst_decidable_eq_build_key {
+        fn l_Lake_instDecidableEqBuildKey(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqBuildKey___boxed;
+    }
     port "Lake.BuildKey.quickCmp" = crate::build::key::quick_cmp_port {
         fn l_Lake_BuildKey_quickCmp(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8 as lean_types::init::data::ord::basic::Ordering;
         boxed l_Lake_BuildKey_quickCmp___boxed;
@@ -2106,9 +2123,37 @@ lean_obj::export! {
     port "_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr" = crate::derived::_private_lake_build_module_0_lake_inst_repr_module_deps_repr {
         fn l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___boxed;
-        red_arg l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___redArg(x0);
     }
     global l___private_Lake_Build_Module_0__Lake_instReprModuleDeps = crate::derived::_private_lake_build_module_0_lake_inst_repr_module_deps;
+    port "_private.Lake.Build.Module.0.Lake.ModuleOutputs.ctorElim" = crate::derived::_private_lake_build_module_0_lake_module_outputs_ctor_elim {
+        fn l___private_Lake_Build_Module_0__Lake_ModuleOutputs_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Build_Module_0__Lake_ModuleOutputs_ctorElim___boxed;
+        red_arg l___private_Lake_Build_Module_0__Lake_ModuleOutputs_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lake.Build.Module.0.Lake.ModuleFetchState.complete.elim" = crate::derived::_private_lake_build_module_0_lake_module_fetch_state_complete_elim {
+        fn l___private_Lake_Build_Module_0__Lake_ModuleFetchState_complete_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Build_Module_0__Lake_ModuleFetchState_complete_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Build.Module.0.Lake.ModuleOutputs.ltar.elim" = crate::derived::_private_lake_build_module_0_lake_module_outputs_ltar_elim {
+        fn l___private_Lake_Build_Module_0__Lake_ModuleOutputs_ltar_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Build_Module_0__Lake_ModuleOutputs_ltar_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Build.Module.0.Lake.ModuleOutputs.arts.elim" = crate::derived::_private_lake_build_module_0_lake_module_outputs_arts_elim {
+        fn l___private_Lake_Build_Module_0__Lake_ModuleOutputs_arts_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Build_Module_0__Lake_ModuleOutputs_arts_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Build.Module.0.Lake.ModuleFetchState.incomplete.elim" = crate::derived::_private_lake_build_module_0_lake_module_fetch_state_incomplete_elim {
+        fn l___private_Lake_Build_Module_0__Lake_ModuleFetchState_incomplete_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Build_Module_0__Lake_ModuleFetchState_incomplete_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Build.Module.0.Lake.ModuleFetchState.ctorElim" = crate::derived::_private_lake_build_module_0_lake_module_fetch_state_ctor_elim {
+        fn l___private_Lake_Build_Module_0__Lake_ModuleFetchState_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Build_Module_0__Lake_ModuleFetchState_ctorElim___boxed;
+        red_arg l___private_Lake_Build_Module_0__Lake_ModuleFetchState_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lake.Build.Module.0.Lake.instReprModuleDeps.repr._redArg" = crate::derived::_private_lake_build_module_0_lake_inst_repr_module_deps_repr_red_arg {
+        fn l___private_Lake_Build_Module_0__Lake_instReprModuleDeps_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lake.Module.checkArtifactsExist" = crate::build::module_misc::check_artifacts_exist {
         fn l_Lake_Module_checkArtifactsExist(x0: lean_obj::Obj, x1: bool, x2: bool, x3: void) -> bool;
         boxed l_Lake_Module_checkArtifactsExist___boxed;
@@ -3100,20 +3145,36 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Init_Data_Nat_Fold, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Extra, runtime_initialize_Init_Data_Option_Coe] meta [runtime_initialize_Init_Data_Nat_Fold];
     forward [
-        l_Lake_instDecidableEqHash(u64, u64) -> u8; // Lake.instDecidableEqHash def (UInt64, UInt64) : UInt8
-        l_Lake_instDecidableEqHash___boxed(O, O) -> O; // Lake.instDecidableEqHash (boxed)
-        l_Lake_instReprBuildTrace_repr(O, O) -> O; // Lake.instReprBuildTrace.repr def (Object, @& TObject) : TObject
-        l_Lake_instReprBuildTrace_repr___boxed(O, O) -> O; // Lake.instReprBuildTrace.repr (boxed)
-        l_Lake_instReprBuildTrace_repr___redArg(O) -> O; // Lake.instReprBuildTrace.repr._redArg def (Object) : TObject
-        l_Lake_instReprHash_repr(u64, O) -> O; // Lake.instReprHash.repr def (UInt64, @& TObject) : TObject
-        l_Lake_instReprHash_repr___boxed(O, O) -> O; // Lake.instReprHash.repr (boxed)
-        l_Lake_instReprHash_repr___redArg(u64) -> O; // Lake.instReprHash.repr._redArg def (UInt64) : TObject
-        l_Lake_instReprHash_repr___redArg___boxed(O) -> O; // Lake.instReprHash.repr._redArg (boxed)
     ];
-    aliases [l_Lake_instReprBuildTrace, l_Lake_instReprHash];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_Hash_nil "Lake.Hash.nil" u64, constant l_Lake_Hash_instNilTrace "Lake.Hash.instNilTrace" u64, constant l_Lake_MTime_instOfNat "Lake.MTime.instOfNat", constant l_Lake_MTime_instLT "Lake.MTime.instLT", constant l_Lake_MTime_instLE "Lake.MTime.instLE", constant l_Lake_MTime_instNilTrace "Lake.MTime.instNilTrace", constant l_Lake_BuildTrace_instNilTrace "Lake.BuildTrace.instNilTrace"] meta [];
+    port "Lake.instDecidableEqHash" = crate::derived::lake_inst_decidable_eq_hash {
+        fn l_Lake_instDecidableEqHash(x0: u64, x1: u64) -> bool;
+        boxed l_Lake_instDecidableEqHash___boxed;
+    }
+    port "Lake.instDecidableEqHash.decEq" = crate::derived::lake_inst_decidable_eq_hash_dec_eq {
+        fn l_Lake_instDecidableEqHash_decEq(x0: u64, x1: u64) -> bool;
+        boxed l_Lake_instDecidableEqHash_decEq___boxed;
+    }
+    global l_Lake_instReprBuildTrace = crate::derived::lake_inst_repr_build_trace;
+    port "Lake.instReprBuildTrace.repr" = crate::derived::lake_inst_repr_build_trace_repr {
+        fn l_Lake_instReprBuildTrace_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprBuildTrace_repr___boxed;
+    }
+    port "Lake.instReprBuildTrace.repr._redArg" = crate::derived::lake_inst_repr_build_trace_repr_red_arg {
+        fn l_Lake_instReprBuildTrace_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lake_instReprHash = crate::derived::lake_inst_repr_hash;
+    port "Lake.instReprHash.repr" = crate::derived::lake_inst_repr_hash_repr {
+        fn l_Lake_instReprHash_repr(x0: u64, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprHash_repr___boxed;
+    }
+    port "Lake.instReprHash.repr._redArg" = crate::derived::lake_inst_repr_hash_repr_red_arg {
+        fn l_Lake_instReprHash_repr___redArg(x0: u64) -> lean_obj::Obj;
+        boxed l_Lake_instReprHash_repr___redArg___boxed;
+    }
     port "Lake.Hash.ofHex" = crate::build::trace::of_hex_port {
         fn l_Lake_Hash_ofHex(x0: &lean_obj::LString) -> u64;
         boxed l_Lake_Hash_ofHex___boxed;
@@ -3550,10 +3611,40 @@ lean_obj::export! {
         boxed l_Lake_BuiltinLint_Mode_recordExceptions_elim___boxed;
         red_arg l_Lake_BuiltinLint_Mode_recordExceptions_elim___redArg(x3 borrowed) boxed l_Lake_BuiltinLint_Mode_recordExceptions_elim___redArg___boxed;
     }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.recorded.elim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_recorded_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_recorded_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_recorded_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.codeQualityChecks.elim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_code_quality_checks_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_codeQualityChecks_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_codeQualityChecks_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.reported.elim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_reported_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_reported_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_reported_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.recorded.elim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_recorded_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_recorded_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_recorded_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.reported.elim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_reported_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_reported_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_reported_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.LintingOutcome.ctorElim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_linting_outcome_ctor_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_ctorElim___boxed;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_LintingOutcome_ctorElim___redArg(x2, x4);
+    }
     port "Lake.BuiltinLint.Mode.report.elim" = crate::derived::lake_builtin_lint_mode_report_elim {
         fn l_Lake_BuiltinLint_Mode_report_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_BuiltinLint_Mode_report_elim___boxed;
         red_arg l_Lake_BuiltinLint_Mode_report_elim___redArg(x3 borrowed) boxed l_Lake_BuiltinLint_Mode_report_elim___redArg___boxed;
+    }
+    port "_private.Lake.CLI.BuiltinLint.0.Lake.BuiltinLint.DeferredCheckOutcome.ctorElim" = crate::derived::_private_lake_cli_builtin_lint_0_lake_builtin_lint_deferred_check_outcome_ctor_elim {
+        fn l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_ctorElim___boxed;
+        red_arg l___private_Lake_CLI_BuiltinLint_0__Lake_BuiltinLint_DeferredCheckOutcome_ctorElim___redArg(x2, x4);
     }
     port "Lake.BuiltinLint.leanOptOverrides" = crate::cli::builtin_lint::lean_opt_overrides_port {
         fn l_Lake_BuiltinLint_leanOptOverrides(x0: &lean_obj::Obj) -> lean_types::lean::util::lean_options::LeanOptions;
@@ -3634,11 +3725,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Check_Axioms, runtime_initialize_Lake_Check_Compare, runtime_initialize_Lake_Config_InstallPath, runtime_initialize_Lake_Util_Exit, runtime_initialize_Lean_Data_Json_FromToJson, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Replay, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_System_IO, runtime_initialize_Init_System_Platform, runtime_initialize_Std_Internal_UV_System] meta [];
     forward [
-        l_Lake_Check_instReprConfig_repr(O, O) -> O; // Lake.Check.instReprConfig.repr def (Object, @& TObject) : TObject
-        l_Lake_Check_instReprConfig_repr___boxed(O, O) -> O; // Lake.Check.instReprConfig.repr (boxed)
-        l_Lake_Check_instReprConfig_repr___redArg(O) -> O; // Lake.Check.instReprConfig.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lake_Check_instReprConfig];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lake_CLI_Check_0__Lake_Check_cannotRun___boxed__const__1 "_private.Lake.CLI.Check.0.Lake.Check.cannotRun._boxed_const_1" box u32 2, constant l_Lake_Check_runComparator___boxed__const__1 "Lake.Check.runComparator._boxed_const_1" box u32 1, constant l_Lake_Check_runComparator___lam__0___closed__0___boxed__const__1 "Lake.Check.runComparator._lam_0._closed_0._boxed_const_1" box u32 0] meta [];
@@ -3660,6 +3748,55 @@ lean_obj::export! {
         boxed l___private_Lake_CLI_Check_0__Lake_Check_instReprModuleKind_repr___boxed;
     }
     global l___private_Lake_CLI_Check_0__Lake_Check_instReprModuleKind = crate::derived::_private_lake_cli_check_0_lake_check_inst_repr_module_kind;
+    port "_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.path.elim" = crate::derived::_private_lake_cli_check_0_lake_check_sandbox_location_path_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_path_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_path_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.check.elim" = crate::derived::_private_lake_cli_check_0_lake_check_module_kind_check_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_check_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_check_elim___boxed;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_check_elim___redArg(x3 borrowed) boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_check_elim___redArg___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.ctorElim" = crate::derived::_private_lake_cli_check_0_lake_check_sandbox_location_ctor_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_ctorElim___boxed;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.challenge.elim" = crate::derived::_private_lake_cli_check_0_lake_check_module_kind_challenge_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_challenge_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_challenge_elim___boxed;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_challenge_elim___redArg(x3 borrowed) boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_challenge_elim___redArg___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.ctorElim" = crate::derived::_private_lake_cli_check_0_lake_check_module_kind_ctor_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_ctorElim___boxed;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_ctorElim___redArg(x4 borrowed) boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_ctorElim___redArg___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.solution.elim" = crate::derived::_private_lake_cli_check_0_lake_check_module_kind_solution_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_solution_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_solution_elim___boxed;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_solution_elim___redArg(x3 borrowed) boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_solution_elim___redArg___boxed;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.SandboxLocation.noSandbox.elim" = crate::derived::_private_lake_cli_check_0_lake_check_sandbox_location_no_sandbox_elim {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_noSandbox_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_CLI_Check_0__Lake_Check_SandboxLocation_noSandbox_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.ModuleKind.ofNat" = crate::derived::_private_lake_cli_check_0_lake_check_module_kind_of_nat {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_ModuleKind_ofNat___boxed;
+    }
+    global l_Lake_Check_instReprConfig = crate::derived::lake_check_inst_repr_config;
+    port "Lake.Check.instReprConfig.repr" = crate::derived::lake_check_inst_repr_config_repr {
+        fn l_Lake_Check_instReprConfig_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_Check_instReprConfig_repr___boxed;
+    }
+    port "Lake.Check.instReprConfig.repr._redArg" = crate::derived::lake_check_inst_repr_config_repr_red_arg {
+        fn l_Lake_Check_instReprConfig_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Check.0.Lake.Check.instDecidableEqModuleKind" = crate::derived::_private_lake_cli_check_0_lake_check_inst_decidable_eq_module_kind {
+        fn l___private_Lake_CLI_Check_0__Lake_Check_instDecidableEqModuleKind(x0: u8, x1: u8) -> bool;
+        boxed l___private_Lake_CLI_Check_0__Lake_Check_instDecidableEqModuleKind___boxed;
+    }
     port "_private.Lake.CLI.Check.0.Lake.Check.getProjectDir" = crate::cli::check::get_project_dir {
         fn l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir(x0: &lean_obj::Obj, x1: void) -> eio lean_types::init::system::file_path::FilePath;
         boxed l___private_Lake_CLI_Check_0__Lake_Check_getProjectDir___boxed;
@@ -3866,10 +4003,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_ToString, runtime_initialize_Init_System_FilePath] meta [];
     forward [
-        l_Lake_instReprCliError_repr(O, O) -> O; // Lake.instReprCliError.repr def (TObject, @& TObject) : TObject
-        l_Lake_instReprCliError_repr___boxed(O, O) -> O; // Lake.instReprCliError.repr (boxed)
     ];
-    aliases [l_Lake_instReprCliError];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_instInhabitedCliError_default "Lake.instInhabitedCliError.default", constant l_Lake_instInhabitedCliError "Lake.instInhabitedCliError"] meta [];
@@ -3922,11 +4057,6 @@ lean_obj::export! {
     port "Lake.CliError.unknownConfigLang.elim" = crate::derived::lake_cli_error_unknown_config_lang_elim {
         fn l_Lake_CliError_unknownConfigLang_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_CliError_unknownConfigLang_elim___redArg(x1, x3);
-    }
-    port "Lake.CliError.ctorElim" = crate::derived::lake_cli_error_ctor_elim {
-        fn l_Lake_CliError_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
-        boxed l_Lake_CliError_ctorElim___boxed;
-        red_arg l_Lake_CliError_ctorElim___redArg(x2, x4);
     }
     port "Lake.CliError.unknownLongOption.elim" = crate::derived::lake_cli_error_unknown_long_option_elim {
         fn l_Lake_CliError_unknownLongOption_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -4003,6 +4133,11 @@ lean_obj::export! {
     port "Lake.CliError.invalidScriptSpec.elim" = crate::derived::lake_cli_error_invalid_script_spec_elim {
         fn l_Lake_CliError_invalidScriptSpec_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_CliError_invalidScriptSpec_elim___redArg(x1, x3);
+    }
+    global l_Lake_instReprCliError = crate::derived::lake_inst_repr_cli_error;
+    port "Lake.instReprCliError.repr" = crate::derived::lake_inst_repr_cli_error_repr {
+        fn l_Lake_instReprCliError_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprCliError_repr___boxed;
     }
     port "Lake.CliError.toString" = crate::cli::error::cli_error_to_string {
         fn l_Lake_CliError_toString(x0: lean_obj::Obj) -> lean_obj::LString;
@@ -4127,6 +4262,14 @@ lean_obj::export! {
         fn l_Lake_InitTemplate_std_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_InitTemplate_std_elim___boxed;
         red_arg l_Lake_InitTemplate_std_elim___redArg(x3 borrowed) boxed l_Lake_InitTemplate_std_elim___redArg___boxed;
+    }
+    port "Lake.InitTemplate.ofNat" = crate::derived::lake_init_template_of_nat {
+        fn l_Lake_InitTemplate_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_InitTemplate_ofNat___boxed;
+    }
+    port "Lake.instDecidableEqInitTemplate" = crate::derived::lake_inst_decidable_eq_init_template {
+        fn l_Lake_instDecidableEqInitTemplate(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqInitTemplate___boxed;
     }
     port "_private.Lake.CLI.Init.0.Lake.libRootFileContents" = crate::cli::init::lib_root_file_contents {
         fn l___private_Lake_CLI_Init_0__Lake_libRootFileContents(x0: &lean_obj::LString, x1: lean_types::init::prelude::Name) -> lean_obj::LString;
@@ -4272,6 +4415,9 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lake_CLI_Main_0__Lake_CliStateM_runLogIO___redArg___boxed__const__1 "_private.Lake.CLI.Main.0.Lake.CliStateM.runLogIO._redArg._boxed_const_1" box u32 1, constant l___private_Lake_CLI_Main_0__Lake_lake_script_run___boxed__const__1 "_private.Lake.CLI.Main.0.Lake.lake.script.run._boxed_const_1" box u32 0] meta [];
+    port "_private.Lake.CLI.Main.0.Lake.lake.instToJsonReservoirConfig.toJson" = crate::derived::_private_lake_cli_main_0_lake_lake_inst_to_json_reservoir_config_to_json {
+        fn l___private_Lake_CLI_Main_0__Lake_lake_instToJsonReservoirConfig_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
     port "Lake.LakeOptions.mkLoadConfig" = crate::cli::main::lake_options_mk_load_config {
         fn l_Lake_LakeOptions_mkLoadConfig(x0: lean_obj::Obj, x1: void) -> eio lean_obj::Obj;
         boxed l_Lake_LakeOptions_mkLoadConfig___boxed;
@@ -4414,7 +4560,6 @@ lean_obj::export! {
     port "_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_bitset_repr {
         fn l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset_repr___boxed;
-        red_arg l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset_repr___redArg(x0);
     }
     global l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_bitset;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_instInhabitedNeeds = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_inhabited_needs;
@@ -4422,7 +4567,6 @@ lean_obj::export! {
     port "_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds.repr" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_repr {
         fn l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds_repr___boxed;
-        red_arg l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds_repr___redArg(x0);
     }
     global l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs;
     port "_private.Lake.CLI.Shake.0.Lake.Shake.instBEqNeedsKind.beq" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_beq_needs_kind_beq {
@@ -4440,9 +4584,22 @@ lean_obj::export! {
     port "_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind.repr" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_repr {
         fn l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr(x0: &lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr___boxed;
-        red_arg l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr___redArg(x0 borrowed) boxed l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr___redArg___boxed;
     }
     global l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind;
+    port "_private.Lake.CLI.Shake.0.Lake.Shake.instDecidableEqBitset" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_decidable_eq_bitset {
+        fn l___private_Lake_CLI_Shake_0__Lake_Shake_instDecidableEqBitset(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l___private_Lake_CLI_Shake_0__Lake_Shake_instDecidableEqBitset___boxed;
+    }
+    port "_private.Lake.CLI.Shake.0.Lake.Shake.instReprBitset.repr._redArg" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_bitset_repr_red_arg {
+        fn l___private_Lake_CLI_Shake_0__Lake_Shake_instReprBitset_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeeds.repr._redArg" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_repr_red_arg {
+        fn l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeeds_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lake.CLI.Shake.0.Lake.Shake.instReprNeedsKind.repr._redArg" = crate::derived::_private_lake_cli_shake_0_lake_shake_inst_repr_needs_kind_repr_red_arg {
+        fn l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_CLI_Shake_0__Lake_Shake_instReprNeedsKind_repr___redArg___boxed;
+    }
     port "Lake.Shake.run" = crate::cli::shake::run_port {
         fn l_Lake_Shake_run(x0: lean_obj::Obj, x1: lean_types::List<lean_types::init::system::file_path::FilePath>, x2: void) -> eio u32;
         boxed l_Lake_Shake_run___boxed;
@@ -4805,14 +4962,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Build_Trace] meta [];
     forward [
-        l_Lake_instReprArtifactDescr_repr(O, O) -> O; // Lake.instReprArtifactDescr.repr def (Object, @& TObject) : TObject
-        l_Lake_instReprArtifactDescr_repr___boxed(O, O) -> O; // Lake.instReprArtifactDescr.repr (boxed)
-        l_Lake_instReprArtifactDescr_repr___redArg(O) -> O; // Lake.instReprArtifactDescr.repr._redArg def (Object) : TObject
-        l_Lake_instReprArtifact_repr(O, O) -> O; // Lake.instReprArtifact.repr def (Object, @& TObject) : TObject
-        l_Lake_instReprArtifact_repr___boxed(O, O) -> O; // Lake.instReprArtifact.repr (boxed)
-        l_Lake_instReprArtifact_repr___redArg(O) -> O; // Lake.instReprArtifact.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lake_instReprArtifact, l_Lake_instReprArtifactDescr];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_instInhabitedArtifactDescr_default "Lake.instInhabitedArtifactDescr.default", constant l_Lake_instInhabitedArtifactDescr "Lake.instInhabitedArtifactDescr", constant l_Lake_instInhabitedArtifact_default "Lake.instInhabitedArtifact.default", constant l_Lake_instInhabitedArtifact "Lake.instInhabitedArtifact"] meta [];
@@ -4820,6 +4971,22 @@ lean_obj::export! {
     global l_Lake_instInhabitedArtifact_default = crate::derived::lake_inst_inhabited_artifact_default;
     global l_Lake_instInhabitedArtifactDescr = crate::derived::lake_inst_inhabited_artifact_descr;
     global l_Lake_instInhabitedArtifactDescr_default = crate::derived::lake_inst_inhabited_artifact_descr_default;
+    global l_Lake_instReprArtifact = crate::derived::lake_inst_repr_artifact;
+    port "Lake.instReprArtifact.repr" = crate::derived::lake_inst_repr_artifact_repr {
+        fn l_Lake_instReprArtifact_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprArtifact_repr___boxed;
+    }
+    port "Lake.instReprArtifact.repr._redArg" = crate::derived::lake_inst_repr_artifact_repr_red_arg {
+        fn l_Lake_instReprArtifact_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lake_instReprArtifactDescr = crate::derived::lake_inst_repr_artifact_descr;
+    port "Lake.instReprArtifactDescr.repr" = crate::derived::lake_inst_repr_artifact_descr_repr {
+        fn l_Lake_instReprArtifactDescr_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprArtifactDescr_repr___boxed;
+    }
+    port "Lake.instReprArtifactDescr.repr._redArg" = crate::derived::lake_inst_repr_artifact_descr_repr_red_arg {
+        fn l_Lake_instReprArtifactDescr_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lake.artifactPath" = crate::config::artifact::artifact_path {
         fn l_Lake_artifactPath(x0: u64, x1: &lean_obj::LString) -> lean_types::init::system::file_path::FilePath;
         boxed l_Lake_artifactPath___boxed;
@@ -4892,6 +5059,42 @@ lean_obj::export! {
     global l_Lake_instInhabitedCache_default = crate::derived::lake_inst_inhabited_cache_default;
     global l_Lake_instInhabitedCacheOutput = crate::derived::lake_inst_inhabited_cache_output;
     global l_Lake_instInhabitedCacheOutput_default = crate::derived::lake_inst_inhabited_cache_output_default;
+    port "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.str.elim" = crate::derived::_private_lake_config_cache_0_lake_cache_service_scope_impl_str_elim {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_str_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_str_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.put.elim" = crate::derived::_private_lake_config_cache_0_lake_cache_service_transfer_kind_put_elim {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_put_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_put_elim___boxed;
+        red_arg l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_put_elim___redArg(x3 borrowed) boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_put_elim___redArg___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.ctorElim" = crate::derived::_private_lake_config_cache_0_lake_cache_service_scope_impl_ctor_elim {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_ctorElim___boxed;
+        red_arg l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheServiceScopeImpl.repo.elim" = crate::derived::_private_lake_config_cache_0_lake_cache_service_scope_impl_repo_elim {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_repo_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Config_Cache_0__Lake_CacheServiceScopeImpl_repo_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.get.elim" = crate::derived::_private_lake_config_cache_0_lake_cache_service_transfer_kind_get_elim {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_get_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_get_elim___boxed;
+        red_arg l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_get_elim___redArg(x3 borrowed) boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_get_elim___redArg___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ctorElim" = crate::derived::_private_lake_config_cache_0_lake_cache_service_transfer_kind_ctor_elim {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_ctorElim___boxed;
+        red_arg l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_ctorElim___redArg(x4 borrowed) boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_ctorElim___redArg___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.TransferKind.ofNat" = crate::derived::_private_lake_config_cache_0_lake_cache_service_transfer_kind_of_nat {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_TransferKind_ofNat___boxed;
+    }
+    port "_private.Lake.Config.Cache.0.Lake.CacheService.instDecidableEqTransferKind" = crate::derived::_private_lake_config_cache_0_lake_cache_service_inst_decidable_eq_transfer_kind {
+        fn l___private_Lake_Config_Cache_0__Lake_CacheService_instDecidableEqTransferKind(x0: u8, x1: u8) -> bool;
+        boxed l___private_Lake_Config_Cache_0__Lake_CacheService_instDecidableEqTransferKind___boxed;
+    }
     port "Lake.Cache.artifactDir" = crate::config::cache::artifact_dir {
         fn l_Lake_Cache_artifactDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
@@ -5572,9 +5775,11 @@ lean_obj::export! {
     port "Lake.instReprDynlib.repr" = crate::derived::lake_inst_repr_dynlib_repr {
         fn l_Lake_instReprDynlib_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprDynlib_repr___boxed;
-        red_arg l_Lake_instReprDynlib_repr___redArg(x0);
     }
     global l_Lake_instReprDynlib = crate::derived::lake_inst_repr_dynlib;
+    port "Lake.instReprDynlib.repr._redArg" = crate::derived::lake_inst_repr_dynlib_repr_red_arg {
+        fn l_Lake_instReprDynlib_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lake.Dynlib.dir?" = crate::config::dynlib::dir_q {
         fn l_Lake_Dynlib_dir_x3f(x0: lean_obj::Obj) -> lean_types::Option<lean_types::init::system::file_path::FilePath>;
     }
@@ -5749,12 +5954,10 @@ lean_obj::export! {
     port "Lake.instInhabitedFacetConfig" = crate::derived::lake_inst_inhabited_facet_config {
         fn l_Lake_instInhabitedFacetConfig(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         boxed l_Lake_instInhabitedFacetConfig___boxed;
-        red_arg l_Lake_instInhabitedFacetConfig___redArg(void) boxed l_Lake_instInhabitedFacetConfig___redArg___boxed;
     }
     port "Lake.instInhabitedFacetConfig.default" = crate::derived::lake_inst_inhabited_facet_config_default {
         fn l_Lake_instInhabitedFacetConfig_default(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedFacetConfig_default___boxed;
-        red_arg l_Lake_instInhabitedFacetConfig_default___redArg(void) boxed l_Lake_instInhabitedFacetConfig_default___redArg___boxed;
     }
     port "Lake.instInhabitedFacetConfig.default._redArg._lam_1" = crate::derived::lake_inst_inhabited_facet_config_default_red_arg_lam_1 {
         fn l_Lake_instInhabitedFacetConfig_default___redArg___lam__1(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
@@ -5763,6 +5966,14 @@ lean_obj::export! {
     port "Lake.instInhabitedFacetConfig.default._redArg._lam_0" = crate::derived::lake_inst_inhabited_facet_config_default_red_arg_lam_0 {
         fn l_Lake_instInhabitedFacetConfig_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedFacetConfig_default___redArg___lam__0___boxed;
+    }
+    port "Lake.instInhabitedFacetConfig._redArg" = crate::derived::lake_inst_inhabited_facet_config_red_arg {
+        fn l_Lake_instInhabitedFacetConfig___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedFacetConfig___redArg___boxed;
+    }
+    port "Lake.instInhabitedFacetConfig.default._redArg" = crate::derived::lake_inst_inhabited_facet_config_default_red_arg {
+        fn l_Lake_instInhabitedFacetConfig_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedFacetConfig_default___redArg___boxed;
     }
     port "Lake.FacetConfigMap.get?" = crate::config::facet_config::facet_config_map_get_q {
         fn l_Lake_FacetConfigMap_get_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
@@ -5843,6 +6054,10 @@ lean_obj::export! {
         fn l_Lake_Glob_one_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_Glob_one_elim___redArg(x1, x3);
     }
+    port "Lake.instDecidableEqGlob" = crate::derived::lake_inst_decidable_eq_glob {
+        fn l_Lake_instDecidableEqGlob(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqGlob___boxed;
+    }
     port "Lake.Glob.toString" = crate::config::glob::to_string_port {
         fn l_Lake_Glob_toString(x0: lean_obj::Obj) -> lean_obj::LString;
     }
@@ -5915,21 +6130,27 @@ lean_obj::export! {
     port "Lake.instReprElanInstall.repr" = crate::derived::lake_inst_repr_elan_install_repr {
         fn l_Lake_instReprElanInstall_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprElanInstall_repr___boxed;
-        red_arg l_Lake_instReprElanInstall_repr___redArg(x0);
     }
     global l_Lake_instReprElanInstall = crate::derived::lake_inst_repr_elan_install;
     port "Lake.instReprLakeInstall.repr" = crate::derived::lake_inst_repr_lake_install_repr {
         fn l_Lake_instReprLakeInstall_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprLakeInstall_repr___boxed;
-        red_arg l_Lake_instReprLakeInstall_repr___redArg(x0);
     }
     global l_Lake_instReprLakeInstall = crate::derived::lake_inst_repr_lake_install;
     port "Lake.instReprLeanInstall.repr" = crate::derived::lake_inst_repr_lean_install_repr {
         fn l_Lake_instReprLeanInstall_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprLeanInstall_repr___boxed;
-        red_arg l_Lake_instReprLeanInstall_repr___redArg(x0);
     }
     global l_Lake_instReprLeanInstall = crate::derived::lake_inst_repr_lean_install;
+    port "Lake.instReprElanInstall.repr._redArg" = crate::derived::lake_inst_repr_elan_install_repr_red_arg {
+        fn l_Lake_instReprElanInstall_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instReprLakeInstall.repr._redArg" = crate::derived::lake_inst_repr_lake_install_repr_red_arg {
+        fn l_Lake_instReprLakeInstall_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instReprLeanInstall.repr._redArg" = crate::derived::lake_inst_repr_lean_install_repr_red_arg {
+        fn l_Lake_instReprLeanInstall_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lake.envToBool?" = crate::config::install_path::env_to_bool_q {
         fn l_Lake_envToBool_x3f(x0: lean_obj::LString) -> lean_types::Option<lean_types::Boxed<bool>>;
     }
@@ -6373,11 +6594,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Build_Target_Basic, runtime_initialize_Lake_Config_Dynlib, runtime_initialize_Lake_Config_MetaClasses, runtime_initialize_Init_Data_String_Modify, runtime_initialize_Lake_Util_Name, runtime_initialize_Lake_Config_Meta] meta [runtime_initialize_Lake_Config_Meta];
     forward [
-        l_Lake_instReprLeanConfig_repr(O, O) -> O; // Lake.instReprLeanConfig.repr def (Object, @& TObject) : TObject
-        l_Lake_instReprLeanConfig_repr___boxed(O, O) -> O; // Lake.instReprLeanConfig.repr (boxed)
-        l_Lake_instReprLeanConfig_repr___redArg(O) -> O; // Lake.instReprLeanConfig.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lake_instReprLeanConfig];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_Backend_instInhabited "Lake.Backend.instInhabited" u8, constant l_Lake_instInhabitedBuildType_default "Lake.instInhabitedBuildType.default" u8, constant l_Lake_instInhabitedBuildType "Lake.instInhabitedBuildType" u8, constant l_Lake_BuildType_instLT "Lake.BuildType.instLT", constant l_Lake_BuildType_instLE "Lake.BuildType.instLE", constant l_Lake_LeanConfig___fields "Lake.LeanConfig._fields", constant l_Lake_LeanConfig_instConfigFields "Lake.LeanConfig.instConfigFields", constant l_Lake_LeanConfig_instConfigInfo "Lake.LeanConfig.instConfigInfo"] meta [];
@@ -6444,6 +6662,30 @@ lean_obj::export! {
         fn l_Lake_BuildType_relWithDebInfo_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_BuildType_relWithDebInfo_elim___boxed;
         red_arg l_Lake_BuildType_relWithDebInfo_elim___redArg(x3 borrowed) boxed l_Lake_BuildType_relWithDebInfo_elim___redArg___boxed;
+    }
+    port "Lake.Backend.ofNat" = crate::derived::lake_backend_of_nat {
+        fn l_Lake_Backend_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_Backend_ofNat___boxed;
+    }
+    port "Lake.BuildType.ofNat" = crate::derived::lake_build_type_of_nat {
+        fn l_Lake_BuildType_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_BuildType_ofNat___boxed;
+    }
+    port "Lake.instDecidableEqBackend" = crate::derived::lake_inst_decidable_eq_backend {
+        fn l_Lake_instDecidableEqBackend(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqBackend___boxed;
+    }
+    port "Lake.instDecidableEqBuildType" = crate::derived::lake_inst_decidable_eq_build_type {
+        fn l_Lake_instDecidableEqBuildType(x0: u8, x1: u8) -> bool;
+        boxed l_Lake_instDecidableEqBuildType___boxed;
+    }
+    global l_Lake_instReprLeanConfig = crate::derived::lake_inst_repr_lean_config;
+    port "Lake.instReprLeanConfig.repr" = crate::derived::lake_inst_repr_lean_config_repr {
+        fn l_Lake_instReprLeanConfig_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprLeanConfig_repr___boxed;
+    }
+    port "Lake.instReprLeanConfig.repr._redArg" = crate::derived::lake_inst_repr_lean_config_repr_red_arg {
+        fn l_Lake_instReprLeanConfig_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lake.Backend.ofString?" = crate::config::lean_config::backend_of_string_q {
         fn l_Lake_Backend_ofString_x3f(x0: &lean_obj::LString) -> lean_types::Option<lean_obj::Obj>;
@@ -7035,6 +7277,13 @@ lean_obj::export! {
     init_steps runtime [constant l_Lake_LeanLibConfig___fields "Lake.LeanLibConfig._fields", constant l_Lake_LeanLibConfig_instConfigInfo "Lake.LeanLibConfig.instConfigInfo"] meta [];
     port "Lake.instInhabitedLeanLibConfig" = crate::derived::lake_inst_inhabited_lean_lib_config {
         fn l_Lake_instInhabitedLeanLibConfig(x0: lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+    }
+    port "Lake.instInhabitedLeanLibConfig.default" = crate::derived::lake_inst_inhabited_lean_lib_config_default {
+        fn l_Lake_instInhabitedLeanLibConfig_default(x0: lean_types::init::prelude::Name) -> lean_obj::Obj;
+    }
+    port "Lake.instInhabitedLeanLibConfig.default._lam_0" = crate::derived::lake_inst_inhabited_lean_lib_config_default_lam_0 {
+        fn l_Lake_instInhabitedLeanLibConfig_default___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedLeanLibConfig_default___lam__0___boxed;
     }
     port "Lake.LeanLibConfig.isLocalModule" = crate::config::lean_lib_config::is_local_module {
         fn l_Lake_LeanLibConfig_isLocalModule(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: &lean_obj::Obj) -> bool;
@@ -8027,16 +8276,22 @@ lean_obj::export! {
     port "Lake.instInhabitedPostUpdateHook" = crate::derived::lake_inst_inhabited_post_update_hook {
         fn l_Lake_instInhabitedPostUpdateHook(x0: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         boxed l_Lake_instInhabitedPostUpdateHook___boxed;
-        red_arg l_Lake_instInhabitedPostUpdateHook___redArg(void) boxed l_Lake_instInhabitedPostUpdateHook___redArg___boxed;
     }
     port "Lake.instInhabitedPostUpdateHook.default" = crate::derived::lake_inst_inhabited_post_update_hook_default {
         fn l_Lake_instInhabitedPostUpdateHook_default(x0: &lean_types::init::prelude::Name) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedPostUpdateHook_default___boxed;
-        red_arg l_Lake_instInhabitedPostUpdateHook_default___redArg(void) boxed l_Lake_instInhabitedPostUpdateHook_default___redArg___boxed;
     }
     port "Lake.instInhabitedPostUpdateHook.default._redArg._lam_0" = crate::derived::lake_inst_inhabited_post_update_hook_default_red_arg_lam_0 {
         fn l_Lake_instInhabitedPostUpdateHook_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedPostUpdateHook_default___redArg___lam__0___boxed;
+    }
+    port "Lake.instInhabitedPostUpdateHook._redArg" = crate::derived::lake_inst_inhabited_post_update_hook_red_arg {
+        fn l_Lake_instInhabitedPostUpdateHook___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedPostUpdateHook___redArg___boxed;
+    }
+    port "Lake.instInhabitedPostUpdateHook.default._redArg" = crate::derived::lake_inst_inhabited_post_update_hook_default_red_arg {
+        fn l_Lake_instInhabitedPostUpdateHook_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedPostUpdateHook_default___redArg___boxed;
     }
     port "Lake.Package.buildDir" = crate::config::package::build_dir {
         fn l_Lake_Package_buildDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
@@ -8423,12 +8678,18 @@ lean_obj::export! {
     port "Lake.instInhabitedPackageConfig" = crate::derived::lake_inst_inhabited_package_config {
         fn l_Lake_instInhabitedPackageConfig(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         boxed l_Lake_instInhabitedPackageConfig___boxed;
-        red_arg l_Lake_instInhabitedPackageConfig___redArg(void) boxed l_Lake_instInhabitedPackageConfig___redArg___boxed;
     }
     port "Lake.instInhabitedPackageConfig.default" = crate::derived::lake_inst_inhabited_package_config_default {
         fn l_Lake_instInhabitedPackageConfig_default(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedPackageConfig_default___boxed;
-        red_arg l_Lake_instInhabitedPackageConfig_default___redArg(void) boxed l_Lake_instInhabitedPackageConfig_default___redArg___boxed;
+    }
+    port "Lake.instInhabitedPackageConfig._redArg" = crate::derived::lake_inst_inhabited_package_config_red_arg {
+        fn l_Lake_instInhabitedPackageConfig___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedPackageConfig___redArg___boxed;
+    }
+    port "Lake.instInhabitedPackageConfig.default._redArg" = crate::derived::lake_inst_inhabited_package_config_default_red_arg {
+        fn l_Lake_instInhabitedPackageConfig_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedPackageConfig_default___redArg___boxed;
     }
     port "Lake.defaultBuildArchive" = crate::config::package_config::default_build_archive {
         fn l_Lake_defaultBuildArchive(x0: lean_types::init::prelude::Name) -> lean_obj::LString;
@@ -8677,12 +8938,10 @@ lean_obj::export! {
     port "Lake.instInhabitedTargetConfig" = crate::derived::lake_inst_inhabited_target_config {
         fn l_Lake_instInhabitedTargetConfig(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         boxed l_Lake_instInhabitedTargetConfig___boxed;
-        red_arg l_Lake_instInhabitedTargetConfig___redArg(void) boxed l_Lake_instInhabitedTargetConfig___redArg___boxed;
     }
     port "Lake.instInhabitedTargetConfig.default" = crate::derived::lake_inst_inhabited_target_config_default {
         fn l_Lake_instInhabitedTargetConfig_default(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedTargetConfig_default___boxed;
-        red_arg l_Lake_instInhabitedTargetConfig_default___redArg(void) boxed l_Lake_instInhabitedTargetConfig_default___redArg___boxed;
     }
     port "Lake.instInhabitedTargetConfig.default._redArg._lam_0" = crate::derived::lake_inst_inhabited_target_config_default_red_arg_lam_0 {
         fn l_Lake_instInhabitedTargetConfig_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::Obj, x7: void) -> lean_obj::Obj;
@@ -8691,6 +8950,14 @@ lean_obj::export! {
     port "Lake.instInhabitedTargetConfig.default._redArg._lam_1" = crate::derived::lake_inst_inhabited_target_config_default_red_arg_lam_1 {
         fn l_Lake_instInhabitedTargetConfig_default___redArg___lam__1(x0: u8, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_instInhabitedTargetConfig_default___redArg___lam__1___boxed;
+    }
+    port "Lake.instInhabitedTargetConfig._redArg" = crate::derived::lake_inst_inhabited_target_config_red_arg {
+        fn l_Lake_instInhabitedTargetConfig___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedTargetConfig___redArg___boxed;
+    }
+    port "Lake.instInhabitedTargetConfig.default._redArg" = crate::derived::lake_inst_inhabited_target_config_default_red_arg {
+        fn l_Lake_instInhabitedTargetConfig_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedTargetConfig_default___redArg___boxed;
     }
     port "Lake.Package.findTargetConfig?" = crate::config::config_target::find_target_config_q {
         fn l_Lake_Package_findTargetConfig_x3f(x0: &lean_types::init::prelude::Name, x1: &lean_obj::Obj) -> lean_types::Option<lean_obj::Obj>;
@@ -9659,6 +9926,12 @@ lean_obj::export! {
     globals [l___private_Lake_Load_Lean_Elab_0__Lake_importEnvCache];
     scalar_globals [];
     init_steps runtime [init l___private_Lake_Load_Lean_Elab_0__Lake_initFn_00___x40_Lake_Load_Lean_Elab_851604885____hygCtx___hyg_2_ -> l___private_Lake_Load_Lean_Elab_0__Lake_importEnvCache, constant l___private_Lake_Load_Lean_Elab_0__Lake_importConfigFileCore_lakeExts "_private.Lake.Load.Lean.Elab.0.Lake.importConfigFileCore.lakeExts"] meta [];
+    port "_private.Lake.Load.Lean.Elab.0.Lake.instFromJsonConfigTrace.fromJson" = crate::derived::_private_lake_load_lean_elab_0_lake_inst_from_json_config_trace_from_json {
+        fn l___private_Lake_Load_Lean_Elab_0__Lake_instFromJsonConfigTrace_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    port "_private.Lake.Load.Lean.Elab.0.Lake.instToJsonConfigTrace.toJson" = crate::derived::_private_lake_load_lean_elab_0_lake_inst_to_json_config_trace_to_json {
+        fn l___private_Lake_Load_Lean_Elab_0__Lake_instToJsonConfigTrace_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
     port "Lake.importModulesUsingCache" = crate::load::lean::elab::import_modules_using_cache {
         fn l_Lake_importModulesUsingCache(x0: lean_obj::LArray<lean_types::lean::setup::Import>, x1: lean_types::lean::data::options::Options, x2: u32, x3: void) -> eio lean_types::lean::environment::LeanEnvironment;
         boxed l_Lake_importModulesUsingCache___boxed;
@@ -9755,14 +10028,27 @@ lean_obj::export! {
         fn l___private_Lake_Load_Manifest_0__Lake_instToJsonPackageEntryV6_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
     }
     global l___private_Lake_Load_Manifest_0__Lake_instToJsonPackageEntryV6 = crate::derived::_private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6;
+    port "_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.git.elim" = crate::derived::_private_lake_load_manifest_0_lake_package_entry_v6_git_elim {
+        fn l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_git_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_git_elim___redArg(x1, x3);
+    }
     port "Lake.PackageEntrySrc.git.elim" = crate::derived::lake_package_entry_src_git_elim {
         fn l_Lake_PackageEntrySrc_git_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_PackageEntrySrc_git_elim___redArg(x1, x3);
+    }
+    port "_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.ctorElim" = crate::derived::_private_lake_load_manifest_0_lake_package_entry_v6_ctor_elim {
+        fn l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_ctorElim___boxed;
+        red_arg l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_ctorElim___redArg(x2, x4);
     }
     port "Lake.PackageEntrySrc.ctorElim" = crate::derived::lake_package_entry_src_ctor_elim {
         fn l_Lake_PackageEntrySrc_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_PackageEntrySrc_ctorElim___boxed;
         red_arg l_Lake_PackageEntrySrc_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lake.Load.Manifest.0.Lake.PackageEntryV6.path.elim" = crate::derived::_private_lake_load_manifest_0_lake_package_entry_v6_path_elim {
+        fn l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_path_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Load_Manifest_0__Lake_PackageEntryV6_path_elim___redArg(x1, x3);
     }
     port "Lake.PackageEntrySrc.path.elim" = crate::derived::lake_package_entry_src_path_elim {
         fn l_Lake_PackageEntrySrc_path_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
@@ -10267,8 +10553,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Util_Date, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_Iterators_Consumers_Loop, runtime_initialize_Init_Data_ToString_Macro] meta [];
     forward [
-        l_Lake_Toml_instDecidableEqTime(O, O) -> u8; // Lake.Toml.instDecidableEqTime def (@& Object, @& Object) : UInt8
-        l_Lake_Toml_instDecidableEqTime___boxed(O, O) -> O; // Lake.Toml.instDecidableEqTime (boxed)
     ];
     aliases [];
     globals [];
@@ -10306,6 +10590,22 @@ lean_obj::export! {
     port "Lake.Toml.DateTime.localTime.elim" = crate::derived::lake_toml_date_time_local_time_elim {
         fn l_Lake_Toml_DateTime_localTime_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_Toml_DateTime_localTime_elim___redArg(x1, x3);
+    }
+    port "Lake.Toml.instDecidableEqDateTime" = crate::derived::lake_toml_inst_decidable_eq_date_time {
+        fn l_Lake_Toml_instDecidableEqDateTime(x0: lean_obj::Obj, x1: lean_obj::Obj) -> bool;
+        boxed l_Lake_Toml_instDecidableEqDateTime___boxed;
+    }
+    port "Lake.Toml.instDecidableEqDateTime.decEq._lam_0" = crate::derived::lake_toml_inst_decidable_eq_date_time_dec_eq_lam_0 {
+        fn l_Lake_Toml_instDecidableEqDateTime_decEq___lam__0(x0: u8, x1: u8, x2: u8) -> u8;
+        boxed l_Lake_Toml_instDecidableEqDateTime_decEq___lam__0___boxed;
+    }
+    port "Lake.Toml.instDecidableEqDateTime.decEq._lam_1" = crate::derived::lake_toml_inst_decidable_eq_date_time_dec_eq_lam_1 {
+        fn l_Lake_Toml_instDecidableEqDateTime_decEq___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Lake_Toml_instDecidableEqDateTime_decEq___lam__1___boxed;
+    }
+    port "Lake.Toml.instDecidableEqTime" = crate::derived::lake_toml_inst_decidable_eq_time {
+        fn l_Lake_Toml_instDecidableEqTime(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Toml_instDecidableEqTime___boxed;
     }
     port "Lake.Toml.Time.ofValid?" = crate::toml::date_time::time_of_valid_q {
         fn l_Lake_Toml_Time_ofValid_x3f(x0: lean_obj::Nat, x1: lean_obj::Nat, x2: lean_obj::Nat) -> lean_types::Option<lean_obj::Obj>;
@@ -10353,12 +10653,18 @@ lean_obj::export! {
     port "Lake.Toml.instInhabitedRBDict" = crate::derived::lake_toml_inst_inhabited_rbdict {
         fn l_Lake_Toml_instInhabitedRBDict(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
         boxed l_Lake_Toml_instInhabitedRBDict___boxed;
-        red_arg l_Lake_Toml_instInhabitedRBDict___redArg(void) boxed l_Lake_Toml_instInhabitedRBDict___redArg___boxed;
     }
     port "Lake.Toml.instInhabitedRBDict.default" = crate::derived::lake_toml_inst_inhabited_rbdict_default {
         fn l_Lake_Toml_instInhabitedRBDict_default(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Toml_instInhabitedRBDict_default___boxed;
-        red_arg l_Lake_Toml_instInhabitedRBDict_default___redArg(void) boxed l_Lake_Toml_instInhabitedRBDict_default___redArg___boxed;
+    }
+    port "Lake.Toml.instInhabitedRBDict._redArg" = crate::derived::lake_toml_inst_inhabited_rbdict_red_arg {
+        fn l_Lake_Toml_instInhabitedRBDict___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_Toml_instInhabitedRBDict___redArg___boxed;
+    }
+    port "Lake.Toml.instInhabitedRBDict.default._redArg" = crate::derived::lake_toml_inst_inhabited_rbdict_default_red_arg {
+        fn l_Lake_Toml_instInhabitedRBDict_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_Toml_instInhabitedRBDict_default___redArg___boxed;
     }
     port "Lake.Toml.RBDict.empty" = crate::toml::dict::empty {
         fn l_Lake_Toml_RBDict_empty(x0: _ O, x1: _ O, x2: &lean_obj::Obj) -> lean_obj::Obj;
@@ -10520,10 +10826,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Float_Float, runtime_initialize_Lake_Toml_Data_Dict, runtime_initialize_Lake_Toml_Data_DateTime, runtime_initialize_Lake_Util_String, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_String_Defs, runtime_initialize_Init_Data_ToString_Macro] meta [];
     forward [
-        l_Lake_Toml_instBEqValue_beq(O, O) -> u8; // Lake.Toml.instBEqValue.beq def (Object, Object) : UInt8
-        l_Lake_Toml_instBEqValue_beq___boxed(O, O) -> O; // Lake.Toml.instBEqValue.beq (boxed)
     ];
-    aliases [l_Lake_Toml_instBEqValue];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_Toml_Table_empty "Lake.Toml.Table.empty"] meta [];
@@ -10561,6 +10865,11 @@ lean_obj::export! {
         fn l_Lake_Toml_Value_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_Toml_Value_ctorElim___boxed;
         red_arg l_Lake_Toml_Value_ctorElim___redArg(x2, x4);
+    }
+    global l_Lake_Toml_instBEqValue = crate::derived::lake_toml_inst_beq_value;
+    port "Lake.Toml.instBEqValue.beq" = crate::derived::lake_toml_inst_beq_value_beq {
+        fn l_Lake_Toml_instBEqValue_beq(x0: lean_obj::Obj, x1: lean_obj::Obj) -> bool;
+        boxed l_Lake_Toml_instBEqValue_beq___boxed;
     }
     port "Lake.Toml.ppString" = crate::toml::value::pp_string {
         fn l_Lake_Toml_ppString(x0: &lean_obj::LString) -> lean_obj::LString;
@@ -10813,6 +11122,36 @@ lean_obj::export! {
     global l_Lake_Toml_instInhabitedElabState_default = crate::derived::lake_toml_inst_inhabited_elab_state_default;
     global l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_instInhabitedKeyTy: u8 = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty;
     global l_Lake_Toml_instInhabitedKeyTy_default: u8 = crate::derived::lake_toml_inst_inhabited_key_ty_default;
+    port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.stdTable.elim" = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_key_ty_std_table_elim {
+        fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_stdTable_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_stdTable_elim___boxed;
+        red_arg l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_stdTable_elim___redArg(x3 borrowed) boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_stdTable_elim___redArg___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.dottedPrefix.elim" = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_key_ty_dotted_prefix_elim {
+        fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_dottedPrefix_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_dottedPrefix_elim___boxed;
+        red_arg l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_dottedPrefix_elim___redArg(x3 borrowed) boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_dottedPrefix_elim___redArg___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.ctorElim" = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_key_ty_ctor_elim {
+        fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_ctorElim___boxed;
+        red_arg l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_ctorElim___redArg(x4 borrowed) boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_ctorElim___redArg___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.value.elim" = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_key_ty_value_elim {
+        fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_value_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_value_elim___boxed;
+        red_arg l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_value_elim___redArg(x3 borrowed) boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_value_elim___redArg___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.array.elim" = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_key_ty_array_elim {
+        fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_array_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_array_elim___boxed;
+        red_arg l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_array_elim___redArg(x3 borrowed) boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_array_elim___redArg___boxed;
+    }
+    port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.headerPrefix.elim" = crate::derived::_private_lake_toml_elab_expression_0_lake_toml_key_ty_header_prefix_elim {
+        fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_headerPrefix_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_headerPrefix_elim___boxed;
+        red_arg l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_headerPrefix_elim___redArg(x3 borrowed) boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_headerPrefix_elim___redArg___boxed;
+    }
     port "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.toString" = crate::toml::elab_expression::key_ty_to_string {
         fn l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_toString(x0: u8) -> lean_obj::LString;
         boxed l___private_Lake_Toml_Elab_Expression_0__Lake_Toml_KeyTy_toString___boxed;
@@ -11633,9 +11972,11 @@ lean_obj::export! {
     port "Lake.instReprBinderSyntaxView.repr" = crate::derived::lake_inst_repr_binder_syntax_view_repr {
         fn l_Lake_instReprBinderSyntaxView_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprBinderSyntaxView_repr___boxed;
-        red_arg l_Lake_instReprBinderSyntaxView_repr___redArg(x0);
     }
     global l_Lake_instReprBinderSyntaxView = crate::derived::lake_inst_repr_binder_syntax_view;
+    port "Lake.instReprBinderSyntaxView.repr._redArg" = crate::derived::lake_inst_repr_binder_syntax_view_repr_red_arg {
+        fn l_Lake_instReprBinderSyntaxView_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lake.mkHoleFrom" = crate::util::binder::mk_hole_from {
         fn l_Lake_mkHoleFrom(x0: &lean_types::init::prelude::Syntax) -> lean_types::init::prelude::TSyntax;
         boxed l_Lake_mkHoleFrom___boxed;
@@ -12016,9 +12357,15 @@ lean_obj::export! {
     port "Lake.instReprDate.repr" = crate::derived::lake_inst_repr_date_repr {
         fn l_Lake_instReprDate_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprDate_repr___boxed;
-        red_arg l_Lake_instReprDate_repr___redArg(x0);
     }
     global l_Lake_instReprDate = crate::derived::lake_inst_repr_date;
+    port "Lake.instDecidableEqDate" = crate::derived::lake_inst_decidable_eq_date {
+        fn l_Lake_instDecidableEqDate(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqDate___boxed;
+    }
+    port "Lake.instReprDate.repr._redArg" = crate::derived::lake_inst_repr_date_repr_red_arg {
+        fn l_Lake_instReprDate_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lake.Date.maxDay" = crate::util::date::max_day_port {
         fn l_Lake_Date_maxDay(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> lean_obj::Nat;
         boxed l_Lake_Date_maxDay___boxed;
@@ -13317,6 +13664,18 @@ lean_obj::export! {
         fn l_Lake_LogLevel_trace_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_LogLevel_trace_elim___boxed;
         red_arg l_Lake_LogLevel_trace_elim___redArg(x3 borrowed) boxed l_Lake_LogLevel_trace_elim___redArg___boxed;
+    }
+    port "Lake.LogLevel.ofNat" = crate::derived::lake_log_level_of_nat {
+        fn l_Lake_LogLevel_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_LogLevel_ofNat___boxed;
+    }
+    port "Lake.Verbosity.ofNat" = crate::derived::lake_verbosity_of_nat {
+        fn l_Lake_Verbosity_ofNat(x0: &lean_obj::Nat) -> u8;
+        boxed l_Lake_Verbosity_ofNat___boxed;
+    }
+    port "Lake.Log.instDecidableEqPos" = crate::derived::lake_log_inst_decidable_eq_pos {
+        fn l_Lake_Log_instDecidableEqPos(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_Log_instDecidableEqPos___boxed;
     }
     port "Lake.Ansi.chalk" = crate::util::log::chalk {
         fn l_Lake_Ansi_chalk(x0: &lean_obj::LString, x1: &lean_obj::LString) -> lean_obj::LString;
@@ -15240,14 +15599,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Json, runtime_initialize_Lake_Util_Date, runtime_initialize_Init_Control_Do, runtime_initialize_Init_Data_String_TakeDrop, runtime_initialize_Lean_Data_Trie, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Omega, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
-        l_Lake_instDecidableEqToolchainVer(O, O) -> u8; // Lake.instDecidableEqToolchainVer def (Object, Object) : UInt8
-        l_Lake_instDecidableEqToolchainVer___boxed(O, O) -> O; // Lake.instDecidableEqToolchainVer (boxed)
-        l_Lake_instDecidableEqToolchainVer_decEq(O, O) -> u8; // Lake.instDecidableEqToolchainVer.decEq def (Object, Object) : UInt8
-        l_Lake_instDecidableEqToolchainVer_decEq___boxed(O, O) -> O; // Lake.instDecidableEqToolchainVer.decEq (boxed)
-        l_Lake_instReprToolchainVer_repr(O, O) -> O; // Lake.instReprToolchainVer.repr def (Object, @& TObject) : TObject
-        l_Lake_instReprToolchainVer_repr___boxed(O, O) -> O; // Lake.instReprToolchainVer.repr (boxed)
     ];
-    aliases [l_Lake_instReprToolchainVer];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lake_SemVerCore_instLT "Lake.SemVerCore.instLT", constant l_Lake_SemVerCore_instLE "Lake.SemVerCore.instLE", constant l_Lake_StdVer_instLT "Lake.StdVer.instLT", constant l_Lake_StdVer_instLE "Lake.StdVer.instLE", constant l_Lake_ToolchainVer_instLT "Lake.ToolchainVer.instLT", constant l_Lake_ToolchainVer_instLE "Lake.ToolchainVer.instLE", constant l_Lake_instInhabitedComparatorOp_default "Lake.instInhabitedComparatorOp.default" u8, constant l_Lake_instInhabitedComparatorOp "Lake.instInhabitedComparatorOp" u8, constant l___private_Lake_Util_Version_0__Lake_ComparatorOp_parseM_trie "_private.Lake.Util.Version.0.Lake.ComparatorOp.parseM.trie"] meta [];
@@ -15272,7 +15625,6 @@ lean_obj::export! {
     port "Lake.instReprSemVerCore.repr" = crate::derived::lake_inst_repr_sem_ver_core_repr {
         fn l_Lake_instReprSemVerCore_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprSemVerCore_repr___boxed;
-        red_arg l_Lake_instReprSemVerCore_repr___redArg(x0);
     }
     global l_Lake_instReprSemVerCore = crate::derived::lake_inst_repr_sem_ver_core;
     port "Lake.instDecidableEqStdVer.decEq" = crate::derived::lake_inst_decidable_eq_std_ver_dec_eq {
@@ -15284,13 +15636,11 @@ lean_obj::export! {
     port "Lake.instReprStdVer.repr" = crate::derived::lake_inst_repr_std_ver_repr {
         fn l_Lake_instReprStdVer_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprStdVer_repr___boxed;
-        red_arg l_Lake_instReprStdVer_repr___redArg(x0);
     }
     global l_Lake_instReprStdVer = crate::derived::lake_inst_repr_std_ver;
     port "Lake.instReprVerComparator.repr" = crate::derived::lake_inst_repr_ver_comparator_repr {
         fn l_Lake_instReprVerComparator_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprVerComparator_repr___boxed;
-        red_arg l_Lake_instReprVerComparator_repr___redArg(x0);
     }
     global l_Lake_instReprVerComparator = crate::derived::lake_inst_repr_ver_comparator;
     global l_Lake_instInhabitedVerRange = crate::derived::lake_inst_inhabited_ver_range;
@@ -15298,7 +15648,6 @@ lean_obj::export! {
     port "Lake.instReprVerRange.repr" = crate::derived::lake_inst_repr_ver_range_repr {
         fn l_Lake_instReprVerRange_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprVerRange_repr___boxed;
-        red_arg l_Lake_instReprVerRange_repr___redArg(x0);
     }
     global l_Lake_instReprVerRange = crate::derived::lake_inst_repr_ver_range;
     port "Lake.ToolchainVer.pr.elim" = crate::derived::lake_toolchain_ver_pr_elim {
@@ -15310,10 +15659,23 @@ lean_obj::export! {
         boxed l_Lake_ComparatorOp_eq_elim___boxed;
         red_arg l_Lake_ComparatorOp_eq_elim___redArg(x3 borrowed) boxed l_Lake_ComparatorOp_eq_elim___redArg___boxed;
     }
+    port "_private.Lake.Util.Version.0.Lake.VerComponent.nat.elim" = crate::derived::_private_lake_util_version_0_lake_ver_component_nat_elim {
+        fn l___private_Lake_Util_Version_0__Lake_VerComponent_nat_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Util_Version_0__Lake_VerComponent_nat_elim___redArg(x1, x3);
+    }
     port "Lake.ComparatorOp.gt.elim" = crate::derived::lake_comparator_op_gt_elim {
         fn l_Lake_ComparatorOp_gt_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_ComparatorOp_gt_elim___boxed;
         red_arg l_Lake_ComparatorOp_gt_elim___redArg(x3 borrowed) boxed l_Lake_ComparatorOp_gt_elim___redArg___boxed;
+    }
+    port "_private.Lake.Util.Version.0.Lake.VerComponent.ctorElim" = crate::derived::_private_lake_util_version_0_lake_ver_component_ctor_elim {
+        fn l___private_Lake_Util_Version_0__Lake_VerComponent_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lake_Util_Version_0__Lake_VerComponent_ctorElim___boxed;
+        red_arg l___private_Lake_Util_Version_0__Lake_VerComponent_ctorElim___redArg(x2, x4);
+    }
+    port "_private.Lake.Util.Version.0.Lake.VerComponent.none.elim" = crate::derived::_private_lake_util_version_0_lake_ver_component_none_elim {
+        fn l___private_Lake_Util_Version_0__Lake_VerComponent_none_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Util_Version_0__Lake_VerComponent_none_elim___redArg(x1, x3);
     }
     port "Lake.ToolchainVer.ctorElim" = crate::derived::lake_toolchain_ver_ctor_elim {
         fn l_Lake_ToolchainVer_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_obj::Obj, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
@@ -15347,6 +15709,10 @@ lean_obj::export! {
         fn l_Lake_ToolchainVer_nightly_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_ToolchainVer_nightly_elim___redArg(x1, x3);
     }
+    port "_private.Lake.Util.Version.0.Lake.VerComponent.wild.elim" = crate::derived::_private_lake_util_version_0_lake_ver_component_wild_elim {
+        fn l___private_Lake_Util_Version_0__Lake_VerComponent_wild_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lake_Util_Version_0__Lake_VerComponent_wild_elim___redArg(x1, x3);
+    }
     port "Lake.ComparatorOp.le.elim" = crate::derived::lake_comparator_op_le_elim {
         fn l_Lake_ComparatorOp_le_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_ComparatorOp_le_elim___boxed;
@@ -15356,6 +15722,39 @@ lean_obj::export! {
         fn l_Lake_ComparatorOp_ge_elim(x0: _ O, x1: u8, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lake_ComparatorOp_ge_elim___boxed;
         red_arg l_Lake_ComparatorOp_ge_elim___redArg(x3 borrowed) boxed l_Lake_ComparatorOp_ge_elim___redArg___boxed;
+    }
+    port "Lake.instDecidableEqSemVerCore" = crate::derived::lake_inst_decidable_eq_sem_ver_core {
+        fn l_Lake_instDecidableEqSemVerCore(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqSemVerCore___boxed;
+    }
+    port "Lake.instDecidableEqStdVer" = crate::derived::lake_inst_decidable_eq_std_ver {
+        fn l_Lake_instDecidableEqStdVer(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqStdVer___boxed;
+    }
+    port "Lake.instDecidableEqToolchainVer" = crate::derived::lake_inst_decidable_eq_toolchain_ver {
+        fn l_Lake_instDecidableEqToolchainVer(x0: lean_obj::Obj, x1: lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqToolchainVer___boxed;
+    }
+    port "Lake.instDecidableEqToolchainVer.decEq" = crate::derived::lake_inst_decidable_eq_toolchain_ver_dec_eq {
+        fn l_Lake_instDecidableEqToolchainVer_decEq(x0: lean_obj::Obj, x1: lean_obj::Obj) -> bool;
+        boxed l_Lake_instDecidableEqToolchainVer_decEq___boxed;
+    }
+    port "Lake.instReprSemVerCore.repr._redArg" = crate::derived::lake_inst_repr_sem_ver_core_repr_red_arg {
+        fn l_Lake_instReprSemVerCore_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instReprStdVer.repr._redArg" = crate::derived::lake_inst_repr_std_ver_repr_red_arg {
+        fn l_Lake_instReprStdVer_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    global l_Lake_instReprToolchainVer = crate::derived::lake_inst_repr_toolchain_ver;
+    port "Lake.instReprToolchainVer.repr" = crate::derived::lake_inst_repr_toolchain_ver_repr {
+        fn l_Lake_instReprToolchainVer_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lake_instReprToolchainVer_repr___boxed;
+    }
+    port "Lake.instReprVerComparator.repr._redArg" = crate::derived::lake_inst_repr_ver_comparator_repr_red_arg {
+        fn l_Lake_instReprVerComparator_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lake.instReprVerRange.repr._redArg" = crate::derived::lake_inst_repr_ver_range_repr_red_arg {
+        fn l_Lake_instReprVerRange_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lake.SemVerCore.parse" = crate::util::version::sem_ver_core_parse {
         fn l_Lake_SemVerCore_parse(x0: lean_obj::LString) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 652325055d228054
+//! ports.txt fingerprint: 15c5a81f8d184169
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -5227,7 +5227,6 @@ lean_obj::export! {
     port "Lean.Meta.instReprCustomEliminator.repr" = crate::derived::lean_meta_inst_repr_custom_eliminator_repr {
         fn l_Lean_Meta_instReprCustomEliminator_repr(x0: lean_types::lean::meta::tactic::elim_info::CustomEliminator, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprCustomEliminator_repr___boxed;
-        red_arg l_Lean_Meta_instReprCustomEliminator_repr___redArg(x0);
     }
     global l_Lean_Meta_instReprCustomEliminator = crate::derived::lean_meta_inst_repr_custom_eliminator;
     global l_Lean_Meta_instInhabitedCustomEliminators = crate::derived::lean_meta_inst_inhabited_custom_eliminators;
@@ -5235,7 +5234,6 @@ lean_obj::export! {
     port "Lean.Meta.instReprCustomEliminators.repr" = crate::derived::lean_meta_inst_repr_custom_eliminators_repr {
         fn l_Lean_Meta_instReprCustomEliminators_repr(x0: &lean_types::lean::meta::tactic::elim_info::CustomEliminators, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprCustomEliminators_repr___boxed;
-        red_arg l_Lean_Meta_instReprCustomEliminators_repr___redArg(x0 borrowed) boxed l_Lean_Meta_instReprCustomEliminators_repr___redArg___boxed;
     }
     global l_Lean_Meta_instReprCustomEliminators = crate::derived::lean_meta_inst_repr_custom_eliminators;
     global l_Lean_Meta_instInhabitedElimAltInfo = crate::derived::lean_meta_inst_inhabited_elim_alt_info;
@@ -5243,7 +5241,6 @@ lean_obj::export! {
     port "Lean.Meta.instReprElimAltInfo.repr" = crate::derived::lean_meta_inst_repr_elim_alt_info_repr {
         fn l_Lean_Meta_instReprElimAltInfo_repr(x0: lean_types::lean::meta::tactic::elim_info::ElimAltInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprElimAltInfo_repr___boxed;
-        red_arg l_Lean_Meta_instReprElimAltInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_instReprElimAltInfo = crate::derived::lean_meta_inst_repr_elim_alt_info;
     global l_Lean_Meta_instInhabitedElimInfo = crate::derived::lean_meta_inst_inhabited_elim_info;
@@ -5251,9 +5248,21 @@ lean_obj::export! {
     port "Lean.Meta.instReprElimInfo.repr" = crate::derived::lean_meta_inst_repr_elim_info_repr {
         fn l_Lean_Meta_instReprElimInfo_repr(x0: lean_types::lean::meta::tactic::elim_info::ElimInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprElimInfo_repr___boxed;
-        red_arg l_Lean_Meta_instReprElimInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_instReprElimInfo = crate::derived::lean_meta_inst_repr_elim_info;
+    port "Lean.Meta.instReprCustomEliminator.repr._redArg" = crate::derived::lean_meta_inst_repr_custom_eliminator_repr_red_arg {
+        fn l_Lean_Meta_instReprCustomEliminator_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.instReprCustomEliminators.repr._redArg" = crate::derived::lean_meta_inst_repr_custom_eliminators_repr_red_arg {
+        fn l_Lean_Meta_instReprCustomEliminators_repr___redArg(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instReprCustomEliminators_repr___redArg___boxed;
+    }
+    port "Lean.Meta.instReprElimAltInfo.repr._redArg" = crate::derived::lean_meta_inst_repr_elim_alt_info_repr_red_arg {
+        fn l_Lean_Meta_instReprElimAltInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.instReprElimInfo.repr._redArg" = crate::derived::lean_meta_inst_repr_elim_info_repr_red_arg {
+        fn l_Lean_Meta_instReprElimInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Meta.altArity" = crate::meta::tactic::elim_info::exports::alt_arity {
         fn l_Lean_Meta_altArity(x0: &lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: &lean_types::lean::expr::Expr) -> lean_types::Prod<lean_obj::Nat, lean_types::Boxed<bool>>;
         boxed l_Lean_Meta_altArity___boxed;
@@ -5473,7 +5482,6 @@ lean_obj::export! {
     port "Lean.Meta.instReprFunIndInfo.repr" = crate::derived::lean_meta_inst_repr_fun_ind_info_repr {
         fn l_Lean_Meta_instReprFunIndInfo_repr(x0: lean_types::lean::meta::tactic::fun_ind_info::FunIndInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Meta_instReprFunIndInfo_repr___boxed;
-        red_arg l_Lean_Meta_instReprFunIndInfo_repr___redArg(x0);
     }
     global l_Lean_Meta_instReprFunIndInfo = crate::derived::lean_meta_inst_repr_fun_ind_info;
     port "Lean.Meta.instBEqFunIndParamKind.beq" = crate::derived::lean_meta_inst_beq_fun_ind_param_kind_beq {
@@ -5507,6 +5515,9 @@ lean_obj::export! {
         fn l_Lean_Meta_FunIndParamKind_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::fun_ind_info::FunIndParamKind, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_FunIndParamKind_ctorElim___boxed;
         red_arg l_Lean_Meta_FunIndParamKind_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_FunIndParamKind_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.instReprFunIndInfo.repr._redArg" = crate::derived::lean_meta_inst_repr_fun_ind_info_repr_red_arg {
+        fn l_Lean_Meta_instReprFunIndInfo_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Meta.getFunInductName" = crate::meta::tactic::fun_ind_info::exports::get_fun_induct_name {
         fn l_Lean_Meta_getFunInductName(x0: lean_types::init::prelude::Name, x1: bool) -> lean_types::init::prelude::Name;
@@ -5834,10 +5845,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_LazyDiscrTree, runtime_initialize_Lean_Meta_Tactic_SolveByElim, runtime_initialize_Lean_Meta_Tactic_Grind_Main, runtime_initialize_Lean_Util_Heartbeats, runtime_initialize_Init_Grind_Util, runtime_initialize_Init_Try, runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Meta_LibrarySearch_DeclMod_ofNat(O) -> u8; // Lean.Meta.LibrarySearch.DeclMod.ofNat def (@& TObject) : UInt8
-        l_Lean_Meta_LibrarySearch_DeclMod_ofNat___boxed(O) -> O; // Lean.Meta.LibrarySearch.DeclMod.ofNat (boxed)
-        l_Lean_Meta_LibrarySearch_instDecidableEqDeclMod(u8, u8) -> u8; // Lean.Meta.LibrarySearch.instDecidableEqDeclMod def (UInt8, UInt8) : UInt8
-        l_Lean_Meta_LibrarySearch_instDecidableEqDeclMod___boxed(O, O) -> O; // Lean.Meta.LibrarySearch.instDecidableEqDeclMod (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_abortSpeculationId, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_ext, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_starLemmasExt];
@@ -5874,6 +5881,14 @@ lean_obj::export! {
         fn l_Lean_Meta_LibrarySearch_DeclMod_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: u8 as lean_types::lean::meta::tactic::library_search::DeclMod, x3: _ O, x4: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_LibrarySearch_DeclMod_ctorElim___boxed;
         red_arg l_Lean_Meta_LibrarySearch_DeclMod_ctorElim___redArg(x4 borrowed) boxed l_Lean_Meta_LibrarySearch_DeclMod_ctorElim___redArg___boxed;
+    }
+    port "Lean.Meta.LibrarySearch.DeclMod.ofNat" = crate::derived::lean_meta_library_search_decl_mod_of_nat {
+        fn l_Lean_Meta_LibrarySearch_DeclMod_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::meta::tactic::library_search::DeclMod;
+        boxed l_Lean_Meta_LibrarySearch_DeclMod_ofNat___boxed;
+    }
+    port "Lean.Meta.LibrarySearch.instDecidableEqDeclMod" = crate::derived::lean_meta_library_search_inst_decidable_eq_decl_mod {
+        fn l_Lean_Meta_LibrarySearch_instDecidableEqDeclMod(x0: u8 as lean_types::lean::meta::tactic::library_search::DeclMod, x1: u8 as lean_types::lean::meta::tactic::library_search::DeclMod) -> bool;
+        boxed l_Lean_Meta_LibrarySearch_instDecidableEqDeclMod___boxed;
     }
     port "Lean.Meta.LibrarySearch.isAbortSpeculation" = crate::meta::tactic::library_search::exports::is_abort_speculation {
         fn l_Lean_Meta_LibrarySearch_isAbortSpeculation(x0: &lean_types::lean::exception::Exception) -> bool;
@@ -5948,10 +5963,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Attr, runtime_initialize_Lean_Meta_CoeAttr] meta [];
     forward [
-        l_Lean_Meta_NormCast_Label_ofNat(O) -> u8; // Lean.Meta.NormCast.Label.ofNat def (@& TObject) : UInt8
-        l_Lean_Meta_NormCast_Label_ofNat___boxed(O) -> O; // Lean.Meta.NormCast.Label.ofNat (boxed)
-        l_Lean_Meta_NormCast_instDecidableEqLabel(u8, u8) -> u8; // Lean.Meta.NormCast.instDecidableEqLabel def (UInt8, UInt8) : UInt8
-        l_Lean_Meta_NormCast_instDecidableEqLabel___boxed(O, O) -> O; // Lean.Meta.NormCast.instDecidableEqLabel (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_NormCast_normCastExt, l_Lean_Meta_NormCast_pushCastExt];
@@ -5983,6 +5994,14 @@ lean_obj::export! {
         fn l_Lean_Meta_NormCast_Label_move_elim(x0: _ O, x1: u8 as lean_types::lean::meta::tactic::norm_cast::Label, x2: _ O, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_NormCast_Label_move_elim___boxed;
         red_arg l_Lean_Meta_NormCast_Label_move_elim___redArg(x3 borrowed) boxed l_Lean_Meta_NormCast_Label_move_elim___redArg___boxed;
+    }
+    port "Lean.Meta.NormCast.Label.ofNat" = crate::derived::lean_meta_norm_cast_label_of_nat {
+        fn l_Lean_Meta_NormCast_Label_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::meta::tactic::norm_cast::Label;
+        boxed l_Lean_Meta_NormCast_Label_ofNat___boxed;
+    }
+    port "Lean.Meta.NormCast.instDecidableEqLabel" = crate::derived::lean_meta_norm_cast_inst_decidable_eq_label {
+        fn l_Lean_Meta_NormCast_instDecidableEqLabel(x0: u8 as lean_types::lean::meta::tactic::norm_cast::Label, x1: u8 as lean_types::lean::meta::tactic::norm_cast::Label) -> bool;
+        boxed l_Lean_Meta_NormCast_instDecidableEqLabel___boxed;
     }
     port "Lean.Meta.NormCast.getSimpArgs" = crate::meta::tactic::norm_cast::exports::get_simp_args {
         fn l_Lean_Meta_NormCast_getSimpArgs(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
