@@ -483,6 +483,11 @@ impl<T0: lean_obj::Value> DefaultForwardSearcherApi<T0> for DefaultForwardSearch
 pub mod kinds {
     pub struct BackwardPattern<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ForwardPattern<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::string::pattern::basic::SearchStep as crate::init::data::string::pattern::basic::SearchStepApi>::rejected(<crate::init::data::string::defs::SlicePos as crate::init::data::string::defs::SlicePosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0))), <crate::init::data::string::defs::SlicePos as crate::init::data::string::defs::SlicePosApi>::mk(<crate::init::prelude::PosRaw as crate::init::prelude::PosRawApi>::mk(lean_obj::Nat::from_u64(0)))))]
+    #[lean(name = "String.Slice.Pattern.SearchStep", rust = crate::init::data::string::pattern::basic::SearchStep, inductive)]
+    #[lean(ctor = "rejected", variant = Rejected, mk = <crate::init::data::string::pattern::basic::SearchStep as crate::init::data::string::pattern::basic::SearchStepApi>::rejected(start_pos, end_pos), fields(start_pos: crate::init::data::string::defs::SlicePos = "startPos", end_pos: crate::init::data::string::defs::SlicePos = "endPos"))]
+    #[lean(ctor = "matched", variant = Matched, mk = <crate::init::data::string::pattern::basic::SearchStep as crate::init::data::string::pattern::basic::SearchStepApi>::matched(start_pos, end_pos), fields(start_pos: crate::init::data::string::defs::SlicePos = "startPos", end_pos: crate::init::data::string::defs::SlicePos = "endPos"))]
     pub struct SearchStep;
     pub struct ToBackwardSearcher<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct DefaultBackwardSearcher<T0>(core::marker::PhantomData<fn() -> (T0,)>);

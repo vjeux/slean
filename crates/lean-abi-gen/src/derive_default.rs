@@ -68,7 +68,9 @@ impl TypeDb {
         ind: &Inductive,
         cx: &mut DefaultCx<'_>,
     ) -> Result<String, String> {
-        if ind.num_params + ind.num_indices > 0 {
+        // A type over value parameters only (`MatchAltView (k : SyntaxNodeKinds)`): its default
+        // takes them, and must not read them.
+        if ind.num_indices > 0 || !self.type_params(ind).is_empty() {
             return Err("a parametric type".into());
         }
         let (ns, last) = match ind.name.rsplit_once('.') {
@@ -82,7 +84,15 @@ impl TypeDb {
             .cloned()
             .unwrap_or_else(|| format!("{ns}instInhabited{last}.default"));
         let rec = self.record(&decl).ok_or_else(|| format!("no {decl}"))?;
-        let value = ExprId(self.db.consts()[rec as usize].value);
+        let mut value = ExprId(self.db.consts()[rec as usize].value);
+        // Past the value parameters' binders, left unbound: a default reading one stays
+        // compiled ("a free bound variable").
+        for _ in 0..ind.num_params {
+            match self.db.terms().expr_view(value) {
+                ExprView::Lam(_, _, body, _) => value = body,
+                _ => return Err("a default not over its parameters".into()),
+            }
+        }
         let want = self.self_ty(ind).ok_or("no view")?;
         self.dv(value, &Env::default(), &want, false, cx, 0)
     }

@@ -156,5 +156,12 @@ impl MatchAltViewApi for MatchAltView {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::match_alt_view::MatchAltView as crate::lean::elab::match_alt_view::MatchAltViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <lean_obj::LArray<crate::init::prelude::Syntax>>::new(), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing())))]
+    #[lean(name = "Lean.Elab.Term.MatchAltView", rust = crate::lean::elab::match_alt_view::MatchAltView, structure)]
+    #[lean(field = "ref", get = r#ref, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "patterns", get = patterns, ty = lean_obj::LArray<crate::init::prelude::Syntax>)]
+    #[lean(field = "lhs", get = lhs, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "rhs", get = rhs, ty = crate::init::prelude::TSyntax)]
     pub struct MatchAltView;
 }

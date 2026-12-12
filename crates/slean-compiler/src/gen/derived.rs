@@ -6,6 +6,36 @@
 use lean_types::derive::{BEq, DecEq, FromJson, Hashable, Inhabited, LeanOrd, Repr, ToJson};
 #[allow(unused_imports)]
 use slean_data::derive_rt::{Rt, except};
+/// `Lean.Compiler.LCNF.instInhabitedAlt.default_1`.
+pub fn lean_compiler_lcnf_inst_inhabited_alt_default_1<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Alt {
+    <lean_types::lean::compiler::lcnf::basic::Alt as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedArg.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_arg_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Arg {
+    <lean_types::lean::compiler::lcnf::basic::Arg as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedCases.default_1`.
+pub fn lean_compiler_lcnf_inst_inhabited_cases_default_1<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Cases {
+    <lean_types::lean::compiler::lcnf::basic::Cases as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedCode.default_1`.
+pub fn lean_compiler_lcnf_inst_inhabited_code_default_1<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Code {
+    <lean_types::lean::compiler::lcnf::basic::Code as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedCodeDecl.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_code_decl_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::CodeDecl {
+    <lean_types::lean::compiler::lcnf::basic::CodeDecl as Inhabited>::default_value()
+}
 /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default`.
 pub fn lean_compiler_lcnf_compiler_m_inst_inhabited_context_default()
 -> lean_types::lean::compiler::lcnf::compiler_m::Context {
@@ -93,6 +123,12 @@ lean_obj::import! {
 pub fn lean_compiler_lcnf_inst_repr_ctor_info()
 -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::basic::CtorInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::basic::CtorInfo>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_inst_repr_ctor_info_closure()))
+}
+/// `Lean.Compiler.LCNF.instInhabitedDeclValue.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_decl_value_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::DeclValue {
+    <lean_types::lean::compiler::lcnf::basic::DeclValue as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq`.
 pub fn lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq(
@@ -192,6 +228,12 @@ pub fn lean_compiler_lcnf_float_let_in_inst_repr_decision()
 -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::float_let_in::Decision> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::lcnf::float_let_in::Decision> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::lcnf::float_let_in::Decision>>::mk(lean_obj::Value::into_obj(lean_compiler_lcnf_float_let_in_inst_repr_decision_closure()))
 }
+/// `Lean.Compiler.LCNF.instInhabitedFunDecl.default_1`.
+pub fn lean_compiler_lcnf_inst_inhabited_fun_decl_default_1<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::FunDecl {
+    <lean_types::lean::compiler::lcnf::basic::FunDecl as Inhabited>::default_value()
+}
 /// `Lean.Compiler.LCNF.JoinPointFinder.instInhabitedCandidateInfo.default`.
 pub fn lean_compiler_lcnf_join_point_finder_inst_inhabited_candidate_info_default()
 -> lean_types::lean::compiler::lcnf::join_points::CandidateInfo {
@@ -220,6 +262,18 @@ pub fn lean_compiler_lcnf_inst_inhabited_lctx_default()
 pub fn lean_compiler_lcnf_inst_inhabited_lctx()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::l_ctx::LCtx> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::l_ctx::LCtx> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::l_ctx::LCtx>>::mk(<lean_types::lean::compiler::lcnf::l_ctx::LCtx as Inhabited>::default_value())
+}
+/// `Lean.Compiler.LCNF.instInhabitedLetDecl.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_let_decl_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::LetDecl {
+    <lean_types::lean::compiler::lcnf::basic::LetDecl as Inhabited>::default_value()
+}
+/// `Lean.Compiler.LCNF.instInhabitedLetValue.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_let_value_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::LetValue {
+    <lean_types::lean::compiler::lcnf::basic::LetValue as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instBEqLitValue.beq`.
 pub fn lean_compiler_lcnf_inst_beq_lit_value_beq(
@@ -287,6 +341,12 @@ pub fn lean_compiler_lcnf_inst_beq_param_beq<P0>(
     b: &lean_types::lean::compiler::lcnf::basic::Param,
 ) -> bool {
     BEq::beq(a, b)
+}
+/// `Lean.Compiler.LCNF.instInhabitedParam.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_param_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Param {
+    <lean_types::lean::compiler::lcnf::basic::Param as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.instInhabitedPassManager.default`.
 pub fn lean_compiler_lcnf_inst_inhabited_pass_manager_default()
@@ -360,6 +420,12 @@ pub fn lean_compiler_lcnf_inst_beq_signature_beq<P0>(
     b: &lean_types::lean::compiler::lcnf::basic::Signature,
 ) -> bool {
     BEq::beq(a, b)
+}
+/// `Lean.Compiler.LCNF.instInhabitedSignature.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_signature_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::compiler::lcnf::basic::Signature {
+    <lean_types::lean::compiler::lcnf::basic::Signature as Inhabited>::default_value()
 }
 /// `Lean.Compiler.LCNF.Simp.instInhabitedFunDeclInfo.default`: a scalar constant.
 pub fn lean_compiler_lcnf_simp_inst_inhabited_fun_decl_info_default() -> u8 {

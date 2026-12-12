@@ -20,3 +20,8 @@ open Lake
 #eval repr (default : Lean.Level)
 #eval (default : Lean.Level).hash
 #eval (default : Lean.Firefox.Milliseconds).ms
+-- Types over value parameters (LCNF's `pu : Purity`): their defaults take the parameter, unread.
+#eval (default : Lean.Compiler.LCNF.Arg .pure) matches .erased
+#eval repr (default : Lean.Compiler.LCNF.Param .pure).binderName
+#eval (default : Lean.Compiler.LCNF.LetValue .impure) matches .erased
+#eval (default : Lean.Compiler.LCNF.Signature .pure).name

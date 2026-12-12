@@ -494,5 +494,16 @@ pub mod kinds {
     #[lean(ctor = "chunkedBody", variant = ChunkedBody, mk = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::chunked_body(ext, remaining), fields(ext: lean_obj::LArray<crate::Prod<crate::lean_std::http::data::chunk::ExtensionName, crate::Option<crate::lean_std::http::data::chunk::ExtensionValue>>> = "ext", remaining: lean_obj::Nat = "remaining"))]
     #[lean(ctor = "closeDelimited", variant = CloseDelimited, mk = <crate::lean_std::http::protocol::h1::reader::BodyState as crate::lean_std::http::protocol::h1::reader::BodyStateApi>::close_delimited(), fields())]
     pub struct BodyState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::need_start_line())]
+    #[lean(name = "Std.Http.Protocol.H1.Reader.State", rust = crate::lean_std::http::protocol::h1::reader::State, inductive)]
+    #[lean(ctor = "needStartLine", variant = NeedStartLine, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::need_start_line(), fields())]
+    #[lean(ctor = "needHeader", variant = NeedHeader, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::need_header(a0), fields(a0: lean_obj::Nat = _))]
+    #[lean(ctor = "readBody", variant = ReadBody, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::read_body(a0), fields(a0: crate::lean_std::http::protocol::h1::reader::BodyState = _))]
+    #[lean(ctor = "continue", variant = Continue, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::r#continue(a0), fields(a0: crate::lean_std::http::protocol::h1::reader::State = _))]
+    #[lean(ctor = "pending", variant = Pending, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::pending(), fields())]
+    #[lean(ctor = "complete", variant = Complete, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::complete(), fields())]
+    #[lean(ctor = "closed", variant = Closed, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::closed(), fields())]
+    #[lean(ctor = "failed", variant = Failed, mk = <crate::lean_std::http::protocol::h1::reader::State as crate::lean_std::http::protocol::h1::reader::StateApi>::failed(error), fields(error: crate::lean_std::http::protocol::h1::error::Error = "error"))]
     pub struct State;
 }
