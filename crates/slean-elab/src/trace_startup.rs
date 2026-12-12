@@ -480,3 +480,52 @@ pub fn init_fn_macro_attribute() -> Result<Obj, IoError> {
     )
     .map(lean_obj::Value::into_obj)
 }
+
+/// `src/Lean/Elab/PreDefinition/EqUnfold.lean`'s `builtin_initialize registerReservedNameAction fun
+/// name => …`: its `initFn`, the action the pap of the exported `_lam_0` (spec 002 FR26).
+pub fn init_fn_eq_unfold_reserved_name_action() -> Result<Obj, IoError> {
+    lean_calls::lean::reserved_name_action::register_reserved_name_action(
+        lean_obj::Shared::new(lean_obj::Value::into_obj(
+            eq_unfold_reserved_name_action_pap(),
+        ))
+        .into_inner(),
+    )
+}
+
+/// The `eq_unfold` reserved-name action (`initFn._lam_0`): for `p.eq_unfold`, whether `p` (or
+/// its user name, when private) is a safe definition whose unfold equation `getConstUnfoldEqnFor?`
+/// realizes, on the environment with exporting off.
+pub fn eq_unfold_reserved_name_action(
+    m: &mut lean_types::monad::CoreM<'_>,
+    name: Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_types::OptionApi as _;
+    use lean_types::init::prelude::NameView;
+    use slean_core::rt::core_m::CoreOps as _;
+    let name = lean_types::init::prelude::Name::from_obj(name);
+    let NameView::Str { pre, str } = name.view() else {
+        return Ok(Obj::boxed(0));
+    };
+    if str.as_str()
+        != lean_calls::lean::meta::eqns::EQ_UNFOLD_THM_SUFFIX
+            .get()
+            .as_str()
+    {
+        return Ok(Obj::boxed(0));
+    }
+    let env = slean_env::environment::set_exporting(m.env(), false);
+    let user = lean_calls::lean::private_name::private_to_user_name(pre.clone());
+    for p in [pre.clone(), user] {
+        if slean_env::environment::is_safe_definition(env.clone(), p.clone()) {
+            let r = slean_meta::startup::run_meta(m, |mm| {
+                crate::pre_definition::eq_unfold::get_const_unfold_eqn_for_q(mm, p.clone())
+            })?;
+            return Ok(Obj::boxed(r.get().is_some() as usize));
+        }
+    }
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn eq_unfold_reserved_name_action_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2____boxed" / 4;
+}
