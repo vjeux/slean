@@ -526,8 +526,8 @@ pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Const
     find_info(env, n, skip_realize)
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return Some(c.clone());
+    if let Some(c) = map1_find_memo(env, n) {
+        return Some(c);
     }
     find_found(env, n, skip_realize).map(|f| f.constant_info())
 }
@@ -552,8 +552,8 @@ pub fn find_async_info(
     find_async(env, n, skip_realize)
 }
 fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConstantInfo> {
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return Some(aci_of(c.clone()));
+    if let Some(c) = map1_find_memo(env, n) {
+        return Some(aci_of(c));
     }
     find_async_core(env, n, skip_realize)
 }
@@ -580,8 +580,8 @@ pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> boo
     find_async_info(env, n, skip_realize).is_some()
 }
 fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return Some(decl::to_constant_val(c));
+    if let Some(c) = map1_find_memo(env, n) {
+        return Some(decl::to_constant_val(&c));
     }
     find_found(env, n, skip_realize).map(|f| f.constant_val())
 }
@@ -747,6 +747,8 @@ impl<V> Drop for IdMemo<V> {
 thread_local! {
     static ASYNC_FIND_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConst>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
+    static MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
 }
 
 /// `lookup()`, the pure lookup of `key` in `map`, through the per-thread memo `memo` (see
@@ -813,6 +815,15 @@ fn id_memoized<V: Clone + 'static>(
 fn async_consts_find_memo(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
     id_memoized(&ASYNC_FIND_MEMO, ac.map(), n.obj(), || {
         async_consts_find(ac, n).cloned()
+    })
+}
+
+/// `env.constants.map₁.get? n` (the imported constants' hash map, which every lookup tries
+/// first) through the per-thread [`IdMemo`]: the map is the same object for a whole file.
+fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
+    let map1 = base_get(env).constants().map1();
+    id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
+        map1.get(n).cloned()
     })
 }
 /// `AsyncConsts.findPrefix? aconsts declName`: the constant whose user name is the longest
@@ -1169,8 +1180,8 @@ fn defn_height(c: &ConstantInfo) -> Option<u32> {
 /// `findAsync?` records).
 fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
     record_local(env, n, ConstPart::Kind);
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return defn_height(c);
+    if let Some(c) = map1_find_memo(env, n) {
+        return defn_height(&c);
     }
     let aci_height = |aci: &AsyncConstantInfo| match aci.kind() {
         ConstantKind::Defn => defn_height(aci.const_info().get()),

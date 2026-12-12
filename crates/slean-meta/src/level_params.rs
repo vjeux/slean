@@ -72,8 +72,13 @@ impl Ilp<'_> {
         }
     }
 
-    /// `replace_rec_fn::apply`: the cached result of a shared node, or the node visited.
+    /// `replace_rec_fn::apply`: the cached result of a shared node, or the node visited. A node
+    /// without level parameters is its own result (`replaceFn` answers `some e`): returned before
+    /// the cache, which only memoizes (Lean's C++ caches those too, the same results either way).
     fn visit(&mut self, e: &Expr) -> Expr {
+        if !e.has_level_param() {
+            return e.clone();
+        }
         let shared = !e.as_obj().is_exclusive();
         if shared && let Some(r) = self.cache.get(e) {
             return r.clone();
