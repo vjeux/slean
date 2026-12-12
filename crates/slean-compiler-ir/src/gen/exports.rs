@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: bf44b26dfa7e9a9f
+//! ports.txt fingerprint: 1fddfacc9eaae5cb
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -583,6 +583,10 @@ lean_obj::export! {
         fn l_Lean_IR_IRType_uint32_elim(x0: _ O, x1: lean_types::lean::compiler::ir::basic::IRType, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_IR_IRType_uint32_elim___redArg(x1, x3);
     }
+    port "Lean.IR.FnBody.ctorElim" = crate::derived::lean_ir_fn_body_ctor_elim {
+        fn l_Lean_IR_FnBody_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::FnBody, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_IR_FnBody_ctorElim___boxed;
+    }
     port "Lean.IR.LocalContextEntry.ctorElim" = crate::derived::lean_ir_local_context_entry_ctor_elim {
         fn l_Lean_IR_LocalContextEntry_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::compiler::ir::basic::LocalContextEntry, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_IR_LocalContextEntry_ctorElim___boxed;
@@ -812,6 +816,9 @@ lean_obj::export! {
     }
     port "Lean.IR.instReprVarId.repr._redArg" = crate::derived::lean_ir_inst_repr_var_id_repr_red_arg {
         fn l_Lean_IR_instReprVarId_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.IR.FnBody.ctorElim._redArg" = crate::derived::lean_ir_fn_body_ctor_elim_red_arg {
+        fn l_Lean_IR_FnBody_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.IR.Index.lt" = crate::compiler::ir::basic::index_lt {
         fn l_Lean_IR_Index_lt(x0: &lean_obj::Nat, x1: &lean_obj::Nat) -> bool;
@@ -3033,6 +3040,19 @@ lean_obj::export! {
     globals [l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Compiler_ModPkgExt_0__Lean_initFn_00___x40_Lean_Compiler_ModPkgExt_2096304058____hygCtx___hyg_2_ -> l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt] meta [constant l_Lean_registerModuleEnvExtension___auto__1 "Lean.registerModuleEnvExtension._auto_1"];
+    port "Lean.ModuleEnvExtension.instInhabited" = crate::derived::lean_module_env_extension_inst_inhabited {
+        fn l_Lean_ModuleEnvExtension_instInhabited(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
+        boxed l_Lean_ModuleEnvExtension_instInhabited___boxed;
+        red_arg l_Lean_ModuleEnvExtension_instInhabited___redArg(void) boxed l_Lean_ModuleEnvExtension_instInhabited___redArg___boxed;
+    }
+    port "Lean.ModuleEnvExtension.instInhabited._aux_1._redArg._lam_0" = crate::derived::lean_module_env_extension_inst_inhabited_aux_1_red_arg_lam_0 {
+        fn l_Lean_ModuleEnvExtension_instInhabited___aux__1___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_ModuleEnvExtension_instInhabited___aux__1___redArg___lam__0___boxed;
+    }
+    port "Lean.ModuleEnvExtension.instInhabited._aux_1._redArg._lam_2" = crate::derived::lean_module_env_extension_inst_inhabited_aux_1_red_arg_lam_2 {
+        fn l_Lean_ModuleEnvExtension_instInhabited___aux__1___redArg___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ModuleEnvExtension_instInhabited___aux__1___redArg___lam__2___boxed;
+    }
     port "Lean.Environment.getModulePackageByIdx?" = crate::compiler::mod_pkg_ext::environment_get_module_package_by_idx_q {
         fn l_Lean_Environment_getModulePackageByIdx_x3f(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> lean_types::Option<lean_obj::LString>;
         boxed l_Lean_Environment_getModulePackageByIdx_x3f___boxed;

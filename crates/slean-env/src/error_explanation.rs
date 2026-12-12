@@ -54,3 +54,17 @@ pub fn get_error_explanations_raw(env: LeanEnvironment) -> LArray<Prod<Name, Exp
             .collect(),
     )
 }
+
+/// `ErrorExplanation.summaryWithSeverity explan`:
+/// `s!"({explan.metadata.severity}) {explan.metadata.summary}"` (`MessageSeverity.toString`).
+pub fn summary_with_severity(explan: &Expl) -> lean_obj::LString {
+    use lean_types::lean::error_explanation::{ErrorExplanationApi as _, MetadataApi as _};
+    use lean_types::lean::message::MessageSeverity as S;
+    let m = explan.metadata();
+    let severity = match m.severity() {
+        S::Information => "information",
+        S::Warning => "warning",
+        S::Error => "error",
+    };
+    lean_obj::LString::new(&format!("({severity}) {}", m.summary().as_str()))
+}

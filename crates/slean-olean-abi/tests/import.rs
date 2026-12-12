@@ -341,3 +341,66 @@ fn public_map_of_an_importing_module() {
         lean_dec(m.public);
     }
 }
+
+/// spec 017 FR2: a constant two modules define differently fails the import with that constant
+/// and the index of the module importing it second, the arguments of Lean's
+/// `throwAlreadyImported` (`finalizeImport`, Lean/Environment.lean), both from `build_maps` and
+/// from the checked extern Rust callers use (`Except.error (modIdx, constName)`); a clean import
+/// is `Except.ok` with the maps.
+#[test]
+fn a_constant_defined_twice_names_the_module_importing_it_second() {
+    use slean_olean_abi::import::slean_import_const_maps_checked;
+    init();
+    let prelude = lib_lean().join("Init/Prelude.olean");
+    // SAFETY: the module's objects come from the region just read, which stays mapped; the
+    // arrays and the second module are new objects of the layouts `build_maps` reads.
+    unsafe {
+        let md = read_module(&parts(&prelude));
+        let one = |o: *mut lean_object| {
+            lean_inc(o);
+            let a = lean_alloc_array(1, 1);
+            *lean_array_cptr(a) = o;
+            a
+        };
+        // `ModuleData`: imports, constNames, constants, extraConstNames, entries; isModule. A
+        // second module defining Prelude's first constant as its second one.
+        let names = lean_ctor_get(md, 1);
+        let consts = lean_ctor_get(md, 2);
+        let dup = lean_array_get_core(names, 0);
+        let other = lean_alloc_ctor(0, 5, 1);
+        for i in [0, 3, 4] {
+            let f = lean_ctor_get(md, i);
+            lean_inc(f);
+            lean_ctor_set(other, i, f);
+        }
+        lean_ctor_set(other, 1, one(dup));
+        lean_ctor_set(other, 2, one(lean_array_get_core(consts, 1)));
+        let off = (5 * std::mem::size_of::<*mut lean_object>()) as u32;
+        lean_ctor_set_uint8(other, off, lean_ctor_get_uint8(md, off));
+        match build_maps(&[md, other], &[], None) {
+            Err(e) => {
+                assert_eq!(e.module_index, 1);
+                assert_eq!(components(e.constant), components(dup));
+            }
+            Ok(_) => panic!("the duplicate was imported"),
+        }
+        let data = lean_alloc_array(2, 2);
+        lean_inc(md);
+        *lean_array_cptr(data) = md;
+        *lean_array_cptr(data).add(1) = other;
+        let empty = lean_alloc_array(0, 0);
+        let r = slean_import_const_maps_checked(data, empty, empty, 0);
+        assert_eq!(lean_ptr_tag(r), 0, "Except.error");
+        let pair = lean_ctor_get(r, 0);
+        assert_eq!(lean_unbox(lean_ctor_get(pair, 0)), 1);
+        assert_eq!(components(lean_ctor_get(pair, 1)), components(dup));
+        lean_dec(r);
+        let clean = one(md);
+        let r = slean_import_const_maps_checked(clean, empty, empty, 0);
+        assert_eq!(lean_ptr_tag(r), 1, "Except.ok");
+        lean_dec(r);
+        lean_dec(clean);
+        lean_dec(data);
+        lean_dec(empty);
+    }
+}
