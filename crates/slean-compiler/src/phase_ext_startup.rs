@@ -82,11 +82,17 @@ slean_core::static_name! {
 }
 
 lean_obj::import! {
-    /// `pure s` as an `IO` action (`mkDeclExt._lam_4`, over `s`): the `mkInitial := pure {}`
-    /// closure `mkDeclExt`'s extensions and `impureExt` share.
-    pap fn pure_initial(s: Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_mkDeclExt___lam__4___boxed" / 2;
     /// `replayFn phase` (its type argument erased).
     pap fn replay_fn(t: Obj, phase: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___boxed" / 6;
+}
+
+/// `pure s` as an `IO` action (`mkDeclExt._lam_4`, over `s`): the `mkInitial := pure {}` closure
+/// `mkDeclExt`'s extensions and `impureExt` share. Applied to the world, it returns
+/// `EST.Out.ok s` (constructor 0, one field).
+fn pure_initial(s: Obj) -> lean_obj::closure::Closure {
+    lean_obj::closure::Closure::from_fn_with(vec![s], 1, |caps, _world| {
+        Obj::new_ctor(0, [caps[0].clone()], 0).finish()
+    })
 }
 
 /// `builtin_initialize impureExt : EnvExtension (DeclExtState .impure) ← registerEnvExtension
