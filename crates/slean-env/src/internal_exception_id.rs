@@ -56,3 +56,16 @@ pub fn get_name(
         )),
     }
 }
+
+/// `builtin_initialize internalExceptionsRef : IO.Ref (Array Name) ← IO.mkRef #[]`
+/// (InternalExceptionId.lean:22): its `initFn`, a fresh reference to an empty array (spec 002
+/// FR24, the all-Rust start-up; elaborator core's module).
+pub fn init_fn_internal_exceptions_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(
+        lean_obj::LArray::<lean_obj::Obj>::new().into_obj(),
+    )
+    .as_obj()
+    .clone())
+}

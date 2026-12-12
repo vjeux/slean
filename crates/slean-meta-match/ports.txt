@@ -427,6 +427,7 @@ Lean.Meta.Match.MatcherApp = module
 _private.Lean.Meta.Constructions.BRecOn.0.Lean.initFn._@.Lean.Meta.Constructions.BRecOn.2304625798._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_b_rec_on
 _private.Lean.Meta.Constructions.CasesOn.0.Lean.initFn._@.Lean.Meta.Constructions.CasesOn.989523109._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_cases_on
 _private.Lean.Meta.Constructions.NoConfusion.0.Lean.initFn._@.Lean.Meta.Constructions.NoConfusion.1240126624._hygCtx._hyg.2 = meta_startup::init_fn_meta_mk_no_confusion
+# pending (startup, off until its landing gate): _private.Lean.Meta.Match.0.Lean.initFn._@.Lean.Meta.Match.3442551600._hygCtx._hyg.2 = meta_startup::init_fn_meta_match
 _private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.initFn._@.Lean.Meta.IndPredBelow.3441964792._hygCtx._hyg.2 = meta_startup::init_fn_meta_ind_pred_below
 _private.Lean.Meta.Match.MatchEqs.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.MatchEqs.3248161880._hygCtx._hyg.2 = meta_startup::init_fn_meta_match_match_eqs
 _private.Lean.Meta.SizeOf.0.Lean.Meta.initFn._@.Lean.Meta.SizeOf.726572898._hygCtx._hyg.2 = meta_startup::init_fn_meta_size_of
