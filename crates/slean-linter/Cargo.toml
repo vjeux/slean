@@ -23,3 +23,4 @@ slean-env = { path = "../slean-env" }
 slean-data = { path = "../slean-data" }
 # isExprDefEqGuarded, withReducible and MessageData.hint (Deprecated's hints and type check).
 slean-meta = { path = "../slean-meta" }
+slean-elab = { path = "../slean-elab" }

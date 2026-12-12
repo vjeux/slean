@@ -30,9 +30,6 @@ lean_obj::import! {
         "l_Lean_Elab_TermInfo_runMetaM___redArg";
     /// `Meta.inferType e`, as a `MetaM` closure.
     pap fn infer_type_m(e: Expr) -> lean_obj::closure::Closure = "l_Lean_Meta_inferType___boxed" / 6;
-    /// `instantiateMVars ty >>= Meta.whnf`, as compiled `constructorNameAsVariable` builds it.
-    pap fn instantiate_whnf_m(ty: Expr) -> lean_obj::closure::Closure =
-        "l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_Linter_constructorNameAsVariable_spec__9___lam__1___boxed" / 6;
 }
 
 lean_obj::global! {
@@ -167,7 +164,17 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> R<()> {
                             Expr::from_obj(lift_io(m, r)?)
                         }
                     };
-                    let r = run_meta_m(ti.clone(), ci.clone(), instantiate_whnf_m(ty).into_obj());
+                    // `instantiateMVars ty >>= whnf` in `MetaM`.
+                    let x = lean_obj::closure::Closure::from_monadic_fn_local::<
+                        lean_types::monad::MetaFamily,
+                    >(0, move |m, _| {
+                        use slean_meta::basic::MetaOps as _;
+                        let ty = m.instantiate_mvars(ty.clone());
+                        slean_meta::imports::whnf(m, ty)
+                            .map(lean_obj::Value::into_obj)
+                            .map_err(lean_obj::Value::into_obj)
+                    });
+                    let r = run_meta_m(ti.clone(), ci.clone(), x.into_obj());
                     let ty = Expr::from_obj(lift_io(m, r)?);
                     let head = lean_calls::lean::expr::get_app_fn_prime(&ty);
                     let ExprView::Const { decl_name: tn, .. } = head.view() else {

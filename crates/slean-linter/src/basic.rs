@@ -16,12 +16,6 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `elabSetOption id val` at `CommandElabM`, as compiled `withSetOptionIn` specializes it.
-    fn elab_set_option(m: &mut CommandM<'_>, id: Syntax, val: Syntax) -> Result<Obj, Exception> =
-        "l_Lean_Elab_elabSetOption___at___00Lean_withSetOptionIn_spec__0"(id, val, m..2);
-}
-
 fn arg(stx: &Syntax, i: usize) -> Syntax {
     match stx.view() {
         SyntaxView::Node { args, .. } => {
@@ -78,11 +72,11 @@ pub fn with_set_option_scope(
             lean_obj::except::try_catch_runtime(
                 m,
                 |m| {
-                    let r = elab_set_option(m, arg(so, 1), arg(so, 3))?;
-                    Ok(match r.ctor() {
-                        Some(c) => c.field(0).clone(),
-                        None => Obj::boxed(0),
-                    })
+                    // `elabSetOption id val` at `CommandElabM` (src/Lean/Elab/SetOption.lean): the
+                    // updated options.
+                    let (options, _) =
+                        slean_elab::set_option::elab_set_option(m, &arg(so, 1), &arg(so, 3))?;
+                    Ok(options.into_obj())
                 },
                 |m, _| {
                     Ok(m.with_state(|s| {

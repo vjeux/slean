@@ -24,9 +24,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `reduceEval e` at `Name`, as compiled `parserNodeKind?` specializes it.
-    fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> =
-        "l_Lean_Meta_reduceEval___at___00Lean_ParserCompiler_parserNodeKind_x3f_spec__1"(e, m..4);
     /// `SimplePersistentEnvExtension.getState` (its type arguments erased).
     fn simple_get_state(inst: Obj, ext: &Obj, env: lean_types::lean::environment::LeanEnvironment, async_mode: &Obj, async_decl: Obj) -> Obj =
         "l_Lean_SimplePersistentEnvExtension_getState___redArg";
@@ -729,4 +726,14 @@ pub fn run_decl_for(
             slean_core::rt::monad_env::throw_error(m, msg)
         }
     }
+}
+
+/// `reduceEval e : MetaM Name` (src/Lean/Meta/ReduceEval.lean): `evalName e` with at least default
+/// transparency.
+fn reduce_eval_name(m: &mut MetaM<'_>, e: Expr) -> Result<Name, Exception> {
+    slean_meta::imports::with_at_least_transparency(
+        m,
+        lean_types::init::meta_types::TransparencyMode::Default,
+        |m| slean_meta::reduce_eval::eval_name(m, &e),
+    )
 }

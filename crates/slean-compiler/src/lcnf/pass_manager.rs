@@ -19,9 +19,6 @@ lean_obj::import! {
     fn name_to_string(n: Name, escape: bool) -> LString = "l_Lean_Name_toString";
     fn get_pass_installer(m: &mut CoreM<'_>, n: Name) -> Result<PassInstaller, Exception> =
         "l___private_Lean_Compiler_LCNF_PassManager_0__Lean_Compiler_LCNF_PassInstaller_getPassInstallerUnsafe"(n, m..2);
-    /// `panic msg` at `CoreM Unit`, as `withEachOccurrence` specializes it.
-    fn panic_core_m(m: &mut CoreM<'_>, msg: LString) -> Result<Obj, Exception> =
-        "l_panic___at___00Lean_Compiler_LCNF_PassInstaller_withEachOccurrence_spec__0"(msg, m..2);
 }
 
 /// `Phase.toNat`.
@@ -165,7 +162,14 @@ pub fn with_each_occurrence(phase: Phase, target: Name, f: Obj) -> PassInstaller
                     Nat::small(PANIC_COL),
                     &LString::new("phase mismatch"),
                 );
-                panic_core_m(m, msg)?;
+                // `panic msg` at `CoreM`: its `default` action throws `default`.
+                let act = lean_calls::init::prelude::panic_core(
+                    &slean_env::globals::core_inst_inhabited_core_m(),
+                    msg,
+                );
+                lean_obj::closure::Closure::from_obj(act)
+                    .call(m, vec![])
+                    .map_err(Exception::from_obj)?;
             }
             passes = install(m, &inst, passes)?;
             occ += 1;

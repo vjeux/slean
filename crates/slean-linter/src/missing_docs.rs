@@ -27,10 +27,23 @@ fn cmd_kind(k: &str) -> Name {
     name(&["Lean", "Parser", "Command", k])
 }
 
-lean_obj::import! {
-    /// `getDocStringText` at `CommandElabM`, as compiled code specializes it for `isEmptyDocString`.
-    fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> =
-        "l_Lean_getDocStringText___at___00__private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_isEmptyDocString_spec__0"(stx, m..2);
+/// `getDocStringText stx` at `CommandElabM` (src/Lean/DocString/Extension.lean): the text of a
+/// Markdown doc comment's body (`commentBody #[.atom _ text, _]`), else `throwErrorAt stx
+/// "unexpected doc string{indentD stx}"`.
+fn get_doc_string_text(m: &mut CommandM<'_>, stx: Syntax) -> Result<LString, Exception> {
+    let body = lean_calls::init::prelude::get_arg(&stx, &lean_obj::Nat::small(1));
+    if let SyntaxView::Node { kind, args, .. } = body.view()
+        && *kind == cmd_kind("commentBody")
+        && args.len() == 2
+        && let Some(SyntaxView::Atom { val, .. }) = args.get(0).map(|a| a.view())
+    {
+        return Ok(val.clone());
+    }
+    let msg = MessageData::compose(
+        lean_calls::lean::message::string_to_message_data(LString::new("unexpected doc string")),
+        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_syntax(stx.clone())),
+    );
+    slean_elab::log::throw_error_at(m, &stx, msg)
 }
 
 lean_obj::global! {

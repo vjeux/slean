@@ -3,8 +3,7 @@
 //! (erased type, eta-expanded value, unsafe-rec version first, extern and `[init]` declarations as
 //! `.extern`).
 
-use lean_obj::closure::Closure;
-use lean_obj::{LArray, LString, Obj, Value};
+use lean_obj::{LArray, LString};
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
     CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Purity,
@@ -31,10 +30,6 @@ lean_obj::import! {
     fn mk_unsafe_rec_name(n: Name) -> Name = "l_Lean_Compiler_mkUnsafeRecName";
     fn get_extern_attr_data_q(env: LeanEnvironment, n: Name) -> lean_types::Option<lean_types::lean::compiler::extern_attr::ExternAttrData> =
         "l_Lean_getExternAttrData_x3f";
-    /// `Meta.lambdaTelescope e k cleanupAnnotations` at `MetaM`, as `toDecl`'s compiled code
-    /// specializes it.
-    fn lambda_telescope(m: &mut MetaM<'_>, e: Expr, k: Obj, cleanup: bool) -> Result<Expr, Exception> =
-        "l_Lean_Meta_lambdaTelescope___at___00Lean_Compiler_LCNF_toDecl_spec__5___redArg"(e, k, cleanup, m..4);
 }
 
 /// `getDeclInfo? declName`: the unsafe-rec version first.
@@ -219,18 +214,24 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     };
     let (ty, value) = run_meta(m.inner_mut(), |mm| {
         let ty = crate::lcnf::types::to_lcnf_type(mm, info_type.clone())?;
-        let k = Closure::from_monadic_fn::<lean_types::monad::MetaFamily>(2, move |mm, a| {
-            let xs = LArray::<Expr>::from_obj(a[0].clone());
-            let body = Expr::from_obj(a[1].clone());
-            let r = (|| -> Res<Expr> {
+        // `lambdaTelescope value fun xs body => do mkLambdaFVars xs (' etaExpand body)`.
+        let value = slean_meta::imports::lambda_telescope_imp(
+            mm,
+            value,
+            true,
+            false,
+            true,
+            false,
+            None,
+            false,
+            |mm, xs, body| {
                 let body = lean_calls::lean::meta::basic::eta_expand(mm, body)?;
+                let xs = LArray::from_vec(xs.to_vec());
                 lean_calls::lean::meta::basic::mk_lambda_f_vars(
                     mm, &xs, body, false, true, false, true, 1,
                 )
-            })();
-            r.map(Value::into_obj).map_err(Value::into_obj)
-        });
-        let value = lambda_telescope(mm, value, k.into_obj(), false)?;
+            },
+        )?;
         Ok((ty, value))
     })?;
     let code = lean_calls::lean::compiler::lcnf::to_lcnf::to_lcnf(m, value, ty.clone())?;
