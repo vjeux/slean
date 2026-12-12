@@ -56,10 +56,48 @@ fn decl_name(decl: &Decl) -> &Name {
     decl.to_signature().name()
 }
 
+/// A name as a Rust hash-map key (Lean's `Hashable Name` and `BEq Name`).
+struct NKey(Name);
+
+impl PartialEq for NKey {
+    fn eq(&self, other: &Self) -> bool {
+        use lean_containers::key::Key as _;
+        self.0.key_eq(&other.0)
+    }
+}
+
+impl Eq for NKey {}
+
+impl std::hash::Hash for NKey {
+    fn hash<H: std::hash::Hasher>(&self, h: &mut H) {
+        use lean_containers::key::Key as _;
+        h.write_u64(self.0.key_hash());
+    }
+}
+
+/// What a name's imported lookup found: not an imported name, or its module's entry (`None`: the
+/// module lacks it).
+#[derive(Clone)]
+enum Imported {
+    No,
+    Entry(Option<Obj>),
+}
+
+thread_local! {
+    /// Imported lookups by environment header, extension and name. An environment's imports, and
+    /// so its imported entries and `getModuleIdxFor?`, are fixed for its header (every environment
+    /// derived from it shares the header object).
+    static IMPORTED: std::cell::RefCell<rustc_hash::FxHashMap<(usize, usize, NKey), Imported>> =
+        std::cell::RefCell::new(rustc_hash::FxHashMap::default());
+    /// The headers the cache's keys name, kept alive so that no other header reuses an address.
+    static HEADERS: std::cell::RefCell<Vec<Obj>> = const { std::cell::RefCell::new(Vec::new()) };
+}
+
 /// `findExtEntry? env ext declName findAtSorted? (·.find?)` (Basic.lean) for a `DeclExt` or
 /// `SigExt`, natively: the imported entry from its module's IR entries, else its module's entries
 /// (sorted by name: `binSearch` with `Name.quickLt`), else the local state's `PersistentHashMap`,
-/// always read. The caller runs it unrecorded and records the key, as with the original.
+/// always read. Imported lookups are cached ([`IMPORTED`]). The caller runs it unrecorded and
+/// records the key, as with the original.
 fn find_entry_native<T: Value>(
     env: &LeanEnvironment,
     ext: &Obj,
@@ -67,35 +105,59 @@ fn find_entry_native<T: Value>(
     find_sorted: impl Fn(&lean_obj::LArray<T>, Name) -> LOption<T>,
 ) -> LOption<T> {
     use lean_containers::phash_map::PersistentHashMapExt as _;
-    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, KernelEnvironmentApi as _, LeanEnvironmentApi as _,
+        PersistentEnvExtensionApi as _, VisibilityMapApi as _,
+    };
     type State = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>;
-    let ext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
+    let pext = environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext);
     let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(State::empty().into_obj());
-    if let Some(idx) = slean_env::environment::get_module_idx_for_q(env, n).get() {
-        let ir = slean_env::environment::get_module_ir_entries(inst.clone(), ext, env, idx);
-        let r = find_sorted(&lean_obj::LArray::<T>::from_obj(ir.into_obj()), n.clone());
-        if r.get().is_some() {
-            return r;
+    let header = env.base().private().header().as_obj();
+    let key = (header.addr(), ext.addr(), NKey(n.clone()));
+    let cached = IMPORTED.with(|c| c.borrow().get(&key).cloned());
+    let imported = match cached {
+        Some(i) => i,
+        None => {
+            let i = match slean_env::environment::get_module_idx_for_q(env, n).get() {
+                None => Imported::No,
+                Some(idx) => {
+                    let ir =
+                        slean_env::environment::get_module_ir_entries(inst.clone(), pext, env, idx);
+                    let mut r =
+                        find_sorted(&lean_obj::LArray::<T>::from_obj(ir.into_obj()), n.clone());
+                    if r.get().is_none() {
+                        let entries = slean_env::environment::get_module_entries(
+                            inst.clone(),
+                            pext,
+                            env,
+                            idx,
+                            environment::OLeanLevel::Exported,
+                        );
+                        r = find_sorted(
+                            &lean_obj::LArray::<T>::from_obj(entries.into_obj()),
+                            n.clone(),
+                        );
+                    }
+                    Imported::Entry(r.get().map(|d| d.clone().into_obj()))
+                }
+            };
+            HEADERS.with(|h| {
+                let mut h = h.borrow_mut();
+                if !h.iter().any(|x| x.ptr_eq(header)) {
+                    h.push(header.clone());
+                }
+            });
+            IMPORTED.with(|c| c.borrow_mut().insert(key, i.clone()));
+            i
         }
-        let entries = slean_env::environment::get_module_entries(
-            inst.clone(),
-            ext,
-            env,
-            idx,
-            environment::OLeanLevel::Exported,
-        );
-        let r = find_sorted(
-            &lean_obj::LArray::<T>::from_obj(entries.into_obj()),
-            n.clone(),
-        );
-        if r.get().is_some() {
-            return r;
-        }
+    };
+    if let Imported::Entry(Some(e)) = imported {
+        return LOption::some(T::from_obj(e));
     }
-    let async_mode = ext.to_env_extension().async_mode().clone();
+    let async_mode = pext.to_env_extension().async_mode().clone();
     let st = slean_env::environment::persistent_get_state(
         inst,
-        ext,
+        pext,
         env.clone(),
         &async_mode,
         Name::anonymous(),
