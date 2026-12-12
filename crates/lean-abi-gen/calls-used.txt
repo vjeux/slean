@@ -1030,7 +1030,6 @@ lean::compiler::lcnf::simp::constant_fold::get_folder_core_unsafe
 lean::compiler::lcnf::simp::fun_decl_info::add
 lean::compiler::lcnf::simp::fun_decl_info::add_ho
 lean::compiler::lcnf::simp::fun_decl_info::add_must_inline
-lean::compiler::lcnf::simp::fun_decl_info::format
 lean::compiler::lcnf::simp::fun_decl_info::restore
 lean::compiler::lcnf::simp::fun_decl_info::update
 lean::compiler::lcnf::simp_case::ensure_has_default
