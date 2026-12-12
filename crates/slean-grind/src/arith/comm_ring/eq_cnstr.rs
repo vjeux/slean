@@ -583,9 +583,17 @@ pub fn add_to_queue(m: &mut RingM<'_>, c: EqCnstr) -> Res<()> {
     if check_max_degree(goal(m), c.p())? {
         return Ok(());
     }
+    // In place: the queue (field 4) taken out of the ring state, not cloned.
     modify_comm_ring_state(m, move |s| {
-        let q = s.queue().clone().insert(super::types::eq_cnstr_compare, c);
-        s.with_queue(q)
+        slean_core::rt::fields::modify_field(
+            s,
+            4,
+            |s| lean_obj::Value::as_obj(s.queue()),
+            |q| {
+                let q = <lean_types::lean_std::data::tree_set::basic::TreeSet<EqCnstr> as lean_obj::Value>::from_obj(q);
+                lean_obj::Value::into_obj(q.insert(super::types::eq_cnstr_compare, c))
+            },
+        )
     });
     Ok(())
 }

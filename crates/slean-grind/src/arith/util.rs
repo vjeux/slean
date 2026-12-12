@@ -247,8 +247,16 @@ pub fn already_visited(c: &Obj, _dec_vars: &TreeSet<FVarId>, s: State) -> Obj {
     if s.visited().contains(&addr) {
         return Prod::new(Boxed::<bool>::new(true), s).into_obj();
     }
-    let visited = s.visited().clone().insert(addr);
-    let s = s.with_visited(visited);
+    // In place: `visited` (a `Std.HashSet`) taken out of the owned state, not cloned.
+    let s = slean_core::rt::fields::modify_field(
+        s,
+        0,
+        |s| lean_obj::Value::as_obj(s.visited()),
+        |v| {
+            let v = <lean_types::lean_std::data::hash_set::basic::HashSet<Boxed<u64>> as lean_obj::Value>::from_obj(v);
+            lean_obj::Value::into_obj(v.insert(addr))
+        },
+    );
     Prod::new(Boxed::<bool>::new(false), s).into_obj()
 }
 
