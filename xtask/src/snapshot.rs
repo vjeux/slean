@@ -257,6 +257,49 @@ fn closed(branch: &Value, cand: &str) -> bool {
 }
 
 /// The candidates the end-to-end test evaluates per hole of tests/snapshot/e2e.lean.
+/// A `slean snapshot repl` session: a capture at (line, character), a branch of `omega` on it,
+/// then stdin closed; the two results and whether the command exited cleanly.
+fn repl_session(
+    slean: &Path,
+    file: &Path,
+    line: u64,
+    character: u64,
+) -> Result<(Value, Value, bool), String> {
+    use std::io::{BufRead, Write};
+    let mut child = std::process::Command::new(slean)
+        .args(["snapshot", "repl"])
+        .arg(file)
+        .env_remove("LEAN_SYSROOT")
+        .env_remove("LEAN_WORKER_PATH")
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::null())
+        .spawn()
+        .map_err(|e| format!("{}: {e}", slean.display()))?;
+    let mut stdin = child.stdin.take().ok_or("stdin")?;
+    let mut stdout = std::io::BufReader::new(child.stdout.take().ok_or("stdout")?);
+    let mut ask = |req: Value| -> Result<Value, String> {
+        writeln!(stdin, "{req}").map_err(|e| e.to_string())?;
+        stdin.flush().map_err(|e| e.to_string())?;
+        let mut l = String::new();
+        stdout.read_line(&mut l).map_err(|e| e.to_string())?;
+        serde_json::from_str(&l).map_err(|e| format!("{e}: {l}"))
+    };
+    let cap = ask(json!({
+        "method": "snapshotCapture",
+        "params": {"line": line, "character": character, "timeoutMs": 600000},
+    }))?;
+    let id = cap["snapshotId"].as_str().unwrap_or_default().to_string();
+    let br = ask(json!({
+        "method": "snapshotBranch",
+        "params": {"snapshotId": id, "candidates": ["omega"]},
+    }))?;
+    drop(ask);
+    drop(stdin);
+    let status = child.wait().map_err(|e| e.to_string())?;
+    Ok((cap, br, status.success()))
+}
+
 fn e2e_candidates() -> Vec<Vec<&'static str>> {
     vec![
         vec![
@@ -419,7 +462,7 @@ fn run_test(
         matches!(err, Err(LspError::Rpc { code: -32602, .. })),
         || format!("{err:?}"),
     );
-    // FR2: term-mode `sorry` holes (the last two of the file).
+    // FR2: term-mode `sorry` holes (the last five of the file).
     let n_holes = holes.len();
     // The file's last five holes are terms: `:= sorry`, an argument, inside `exact`, a `have`'s
     // value and a `calc` step.
@@ -438,6 +481,35 @@ fn run_test(
             .is_some_and(|g| g.contains("h : a = b") && g.trim_end().ends_with("⊢ a = b")),
         || term_cap.to_string(),
     );
+    // FR2: a capture on a tactic that is not a `sorry` (the `omega` after `have h2 … := sorry`)
+    // takes the goals before that tactic: a search can restart from any step of a proof.
+    let mid = text
+        .lines()
+        .enumerate()
+        .skip_while(|(_, l)| !l.starts_with("theorem have_hole"))
+        .find(|(_, l)| l.trim() == "omega")
+        .map(|(i, l)| (i as u64, (l.len() - l.trim_start().len()) as u64));
+    match mid {
+        Some((line, character)) => {
+            let cap = s
+                .capture(line, character, None)
+                .map_err(|e| format!("capture mid-proof: {e}"))?;
+            let id = cap["snapshotId"].as_str().unwrap_or_default().to_string();
+            let b = s
+                .branch(&id, &["omega".to_string()], &BranchArgs::default())
+                .map_err(|e| format!("branch mid-proof: {e}"))?;
+            c.check(
+                "a capture mid-proof takes the goals before its tactic",
+                cap["holeKind"] == "tactic"
+                    && cap["goals"][0]
+                        .as_str()
+                        .is_some_and(|g| g.contains("h2 : a ≤ b") && g.contains("⊢ a < b + 1"))
+                    && closed(&b, "omega"),
+                || format!("{cap} {b}"),
+            );
+        }
+        None => c.check("the mid-proof tactic is in the file", false, String::new),
+    }
 
     // FR3: branches, parallel and sequential, identical verdicts.
     let mut verdicts: Vec<Vec<bool>> = vec![];
@@ -857,6 +929,16 @@ fn run_test(
                 String::from_utf8_lossy(&search_out.stderr)
             )
         },
+    );
+    // `slean snapshot repl`: requests in, results out, one JSON line each, the server and its
+    // snapshots alive between them (a tree search driven over stdin/stdout).
+    let repl = repl_session(&slean, &file, holes[0].line, holes[0].character);
+    c.check(
+        "`slean snapshot repl` captures, branches and exits",
+        repl.as_ref().is_ok_and(|(cap, br, ok)| {
+            *ok && cap["snapshotId"].as_str().is_some() && closed(br, "omega")
+        }),
+        || format!("{repl:?}"),
     );
 
     // FR12: every candidate spliced back, checked by the reference Lean.
