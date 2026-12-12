@@ -5632,7 +5632,6 @@ lean::meta::tactic::simp::simp_theorems::ignore_equations
 lean::meta::tactic::simp::simp_theorems::is_backward_rfl_theorem
 lean::meta::tactic::simp::simp_theorems::is_erased
 lean::meta::tactic::simp::simp_theorems::is_rfl_theorem
-lean::meta::tactic::simp::simp_theorems::is_rfl_theorem_core
 lean::meta::tactic::simp::simp_theorems::key
 lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem
 lean::meta::tactic::simp::simp_theorems::mk_d_simp_theorem
