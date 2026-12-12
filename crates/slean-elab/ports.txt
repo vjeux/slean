@@ -699,6 +699,7 @@ _private.Lean.Elab.App.0.Lean.Elab.Term.getSuccesses = app::get_successes
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFnId = app::elab_app_fn_id
 _private.Lean.Elab.App.0.Lean.Elab.Term.elabAppFn = app::elab_app_fn
 _private.Lean.Elab.App.0.Lean.Elab.Term.reverseFieldLookup = app::reverse_field_lookup
+Lean.throwUnknownConstant._at_.Lean.getConstVal._at_.Lean.mkConstWithLevelParams._at_.Lean.Elab.addConstInfo._at_.Lean.Elab.realizeGlobalConstNoOverloadWithInfo.spec_0.spec_0.spec_1.spec_2._redArg = info_tree::main::throw_unknown_constant_spec (via Lean.Core.CoreM)
 Lean.Elab.Term.elabTypeAscription = builtin_notation::elab_type_ascription
 _private.Lean.Elab.BuiltinNotation.0.Lean.Elab.Term.isSubstCandidate = builtin_notation::is_subst_candidate
 Lean.Elab.Term.elabSyntheticHole = builtin_term::elab_synthetic_hole

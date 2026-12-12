@@ -265,12 +265,8 @@ pub fn mk_const_with_level_params(m: &mut CoreM<'_>, n: &Name) -> Result<Expr, E
     let env = m.with_state(|s| s.env().clone());
     let val = lean_calls::lean::environment::find_const_val_q(env, n.clone(), false);
     let Some(val) = val.get() else {
-        // The error path of `getConstVal`, as this module's compiled code specializes it.
-        let r = lean_calls::lean::elab::info_tree::main::throw_unknown_constant_at_add_const_info(
-            m,
-            n.clone(),
-        )?;
-        unreachable!("throwUnknownConstant returned {r:?}");
+        // The error path of `getConstVal`.
+        return slean_core::rt::monad_env::throw_unknown_constant(m, n.clone());
     };
     let levels: Vec<Level> = val
         .level_params()
@@ -3576,4 +3572,14 @@ pub fn with_info_tree_context_with<H: InfoTreeM, R, E>(
     let tree = mk_info_tree(t, trees)?;
     t.modify_info_state(|s| s.with_trees(trees_saved.push(tree)));
     r
+}
+
+/// `throwUnknownConstant constName` at `CoreM`, as this module's compiled `addConstInfo` chain
+/// specializes it (`getConstVal`'s error path; other crates' Rust calls the symbol too):
+/// slean_core's `throwUnknownConstant`.
+pub fn throw_unknown_constant_spec(
+    m: &mut CoreM<'_>,
+    n: lean_obj::Obj,
+) -> Result<lean_obj::Obj, Exception> {
+    slean_core::rt::monad_env::throw_unknown_constant(m, Name::from_obj(n))
 }
