@@ -132,7 +132,7 @@ fn collect(t: &InfoTree, table: &[(&[&str], usize, &[usize])]) -> Vec<(Syntax, N
         let InfoView::OfTermInfo { i: ti } = info.view() else {
             return Vec::new();
         };
-        let stx = lean_calls::lean::elab::info_tree::basic::info_stx(info);
+        let stx = slean_elab::info_tree::basic::info_stx(info);
         let idxs = indices_of(ti.expr(), table);
         if idxs.is_empty() {
             return Vec::new();
