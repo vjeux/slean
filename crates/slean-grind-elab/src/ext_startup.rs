@@ -1,5 +1,5 @@
-//! Startup code of `Lean.Elab.Tactic.Grind.Lint` (`src/Lean/Elab/Tactic/Grind/Lint.lean`, spec 002
-//! FR24): its three `SimplePersistentEnvExtension Name NameSet`s (`skipExt`, `skipSuffixExt`,
+//! Startup code of `Lean.Elab.Tactic.Grind.Lint` and `.Annotated` (spec 002 FR24): `grindAnnotatedExt`
+//! and Lint's three `SimplePersistentEnvExtension Name NameSet`s (`skipExt`, `skipSuffixExt`,
 //! `muteExt`), whose callbacks are the paps the compiled closed terms build (spec 002 FR26):
 //! `addEntryFn := (·.insert)` (`NameSet.insert`), `addImportedFn := mkStateFromImportedEntries
 //! (·.insert) {}` (slean-env's `mkStateFromImportedEntries` with those two arguments) and the default `toArrayFn` (`initFn._lam_0`,
@@ -67,4 +67,58 @@ lean_obj::import! {
     pap fn name_set_insert() -> lean_obj::closure::Closure = "l_Lean_NameSet_insert" / 2;
     pap fn imported(add: Obj, init: Obj) -> lean_obj::closure::Closure = "l_Lean_mkStateFromImportedEntries___redArg" / 3;
     pap fn to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Lint_0__Lean_Elab_Tactic_Grind_initFn___lam__0_00___x40_Lean_Elab_Tactic_Grind_Lint_2628943379____hygCtx___hyg_2_" / 1;
+}
+
+/// `Lean.Elab.Tactic.Grind.Annotated`'s `addImportedFn := fun entries => entries.foldl (fun s arr =>
+/// arr.foldl NameSet.insert s) ∅` (`initFn._lam_1`, the fold's start index `start` the closed
+/// term's fixed `0`).
+pub fn annotated_imported(start: &Obj, entries: &Obj) -> Obj {
+    let start = lean_obj::Nat::cast_ref(start).to_u64().unwrap_or(u64::MAX) as usize;
+    let modules = LArray::<LArray<lean_types::init::prelude::Name>>::cast_ref(entries);
+    modules.iter().skip(start).fold(Obj::boxed(1), |s, es| {
+        es.iter().fold(s, |s, n| {
+            lean_calls::lean::data::name_map::basic::name_set_insert(
+                lean_types::lean_std::data::tree_set::basic::TreeSet::from_obj(s),
+                n.clone(),
+            )
+            .into_obj()
+        })
+    })
+}
+
+/// `builtin_initialize grindAnnotatedExt : SimplePersistentEnvExtension Name NameSet ←
+/// registerSimplePersistentEnvExtension { addEntryFn := fun s modName => s.insert modName,
+/// addImportedFn := …, asyncMode := .sync }` (private): its `initFn`.
+pub fn init_fn_grind_annotated_ext() -> Result<Obj, IoError> {
+    use lean_types::containers::OptionApi as _;
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        lean_obj::Shared::new(slean_data::data::options::private_name(
+            "Lean.Elab.Tactic.Grind.Annotated",
+            "Lean.Elab.Tactic.Grind.grindAnnotatedExt",
+        ))
+        .into_inner(),
+        shared(name_set_insert().into_obj()),
+        shared(annotated_imported_pap(Obj::boxed(0)).into_obj()),
+        shared(annotated_to_array().into_obj()),
+        lean_types::Option::none(),
+        AsyncMode::sync(),
+        lean_types::Option::none(),
+        false,
+    );
+    let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(1));
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &inhabited,
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(Value::into_obj)
+}
+
+lean_obj::import! {
+    pap fn annotated_imported_pap(start: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_initFn___lam__1_00___x40_Lean_Elab_Tactic_Grind_Annotated_476932661____hygCtx___hyg_2____boxed" / 2;
+    pap fn annotated_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Grind_Annotated_0__Lean_Elab_Tactic_Grind_initFn___lam__0_00___x40_Lean_Elab_Tactic_Grind_Annotated_476932661____hygCtx___hyg_2_" / 1;
 }
