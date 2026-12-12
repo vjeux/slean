@@ -61,6 +61,10 @@ struct CorpusArgs {
     /// `bench`: the toolchains to time the command with (each `bin/` first on PATH).
     #[arg(long)]
     toolchain: Vec<PathBuf>,
+    /// `bisect`: keep each culprit's SLEAN_RUST_CHECK log (the differing calls' expected and
+    /// actual results) in this directory, as `<module>-<culprit>.jsonl`.
+    #[arg(long)]
+    keep_check_logs: Option<PathBuf>,
     /// `bench`: count user-space instructions too (`perf stat`).
     #[arg(long)]
     instructions: bool,
@@ -838,6 +842,7 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
         scratch: &scratch,
         jobs: (a.jobs / 4).max(1),
         last_failure: Default::default(),
+        keep_check_logs: a.keep_check_logs.clone(),
     };
     let lines = bisect::bisect(&tree, &work, &modules, &b, a.fanout.max(2));
     let _ = prepare::remove(&scratch);

@@ -156,6 +156,8 @@ pub struct Bisect<'a> {
     pub jobs: usize,
     /// How the last failed compilation ended (exit and output tail).
     pub last_failure: std::sync::Mutex<Option<String>>,
+    /// Where the SLEAN_RUST_CHECK logs are kept (`<module>-<culprit>.jsonl`), if anywhere.
+    pub keep_check_logs: Option<PathBuf>,
 }
 
 impl Bisect<'_> {
@@ -427,6 +429,10 @@ fn check_line(
             log.to_string_lossy().to_string(),
         ),
     ];
+    // Kept logs say where each differing state or result differs.
+    if b.keep_check_logs.is_some() {
+        own.push(("SLEAN_RUST_CHECK_VERBOSE".to_string(), "1".to_string()));
+    }
     let others: Vec<String> = culprits
         .iter()
         .filter(|x| x.as_str() != culprit)
@@ -440,6 +446,10 @@ fn check_line(
     }
     let got = b.run_env(c, &b.slean_lean, own, "check")?;
     let text = std::fs::read_to_string(&log).unwrap_or_default();
+    if let Some(d) = &b.keep_check_logs {
+        let _ = std::fs::create_dir_all(d);
+        let _ = std::fs::write(d.join(format!("{}-{culprit}.jsonl", c.module)), &text);
+    }
     let mut found: Vec<String> = vec![];
     for l in text.lines() {
         let j: serde_json::Value = serde_json::from_str(l).unwrap_or_default();
