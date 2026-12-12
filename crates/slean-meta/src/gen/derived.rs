@@ -51,6 +51,14 @@ pub fn lean_meta_inst_inhabited_cache()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Cache> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Cache>>::mk(<lean_types::lean::meta::basic::Cache as Inhabited>::default_value())
 }
+/// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default`: a scalar constant.
+pub fn lean_meta_inst_inhabited_can_unfold_predicate_config_default() -> u8 {
+    false as u8
+}
+/// `Lean.Meta.instInhabitedCanUnfoldPredicateConfig`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_inst_inhabited_can_unfold_predicate_config() -> u8 {
+    lean_meta_inst_inhabited_can_unfold_predicate_config_default()
+}
 /// `Lean.Meta.Canonicalizer.instInhabitedExprVisited.default`.
 pub fn lean_meta_canonicalizer_inst_inhabited_expr_visited_default()
 -> lean_types::lean::meta::canonicalizer::ExprVisited {

@@ -30,6 +30,14 @@ pub fn lean_code_action_inst_inhabited_command_code_actions()
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::server::code_actions::attr::CommandCodeActions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::server::code_actions::attr::CommandCodeActions>>::mk(<lean_types::lean::server::code_actions::attr::CommandCodeActions as Inhabited>::default_value())
 }
+/// `Lean.Lsp.instInhabitedRpcRef.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_rpc_ref_default() -> usize {
+    0usize
+}
+/// `Lean.Lsp.instInhabitedRpcRef`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_rpc_ref() -> usize {
+    lean_lsp_inst_inhabited_rpc_ref_default()
+}
 /// `Lean.Lsp.instBEqRpcRef.beq`.
 pub fn lean_lsp_inst_beq_rpc_ref_beq(a: usize, b: usize) -> bool {
     BEq::beq(&a, &b)

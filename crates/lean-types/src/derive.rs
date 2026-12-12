@@ -870,3 +870,38 @@ impl<T: crate::BoxedScalar + Repr + Copy> Repr for crate::Boxed<T> {
 pub trait Inhabited: Sized {
     fn default_value() -> Self;
 }
+
+/// `opt k x?` for an optional field whose value reaches its JSON through a wrapper (`via`: a
+/// one-field structure over a scalar, boxed inside the option).
+pub fn opt_via<R: JsonRt, S: crate::BoxedScalar, W: ToJson + From<S>>(
+    k: &str,
+    v: &crate::Option<crate::Boxed<S>>,
+) -> Vec<(LString, Json)> {
+    use crate::BoxedApi;
+    match v.get() {
+        Some(b) => vec![(LString::new(k), W::from(b.get()).to_json::<R>())],
+        None => Vec::new(),
+    }
+}
+/// `toJson x` of an option (not a `?` field) through a wrapper: `null` for `none`.
+pub fn opt_json_via<R: JsonRt, S: crate::BoxedScalar, W: ToJson + From<S>>(
+    v: &crate::Option<crate::Boxed<S>>,
+) -> Json {
+    use crate::BoxedApi;
+    match v.get() {
+        Some(b) => W::from(b.get()).to_json::<R>(),
+        None => Json::null(),
+    }
+}
+/// `getObjValAs? j (Option α) k` through a wrapper: `null` (or no such property) is `none`.
+pub fn get_opt_via<R: JsonRt, S: crate::BoxedScalar, W: FromJson + Into<S>>(
+    j: &Json,
+    k: &str,
+) -> Result<crate::Option<crate::Boxed<S>>, LString> {
+    use crate::BoxedApi;
+    let v = R::get_obj_val_d(j, k);
+    if matches!(v.view(), JsonView::Null) {
+        return Ok(crate::Option::none());
+    }
+    W::from_json::<R>(&v).map(|w| crate::Option::some(crate::Boxed::new(w.into())))
+}

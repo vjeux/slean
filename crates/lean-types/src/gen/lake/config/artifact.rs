@@ -245,6 +245,14 @@ impl ArtifactDescrApi for ArtifactDescr {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::config::artifact::Artifact as crate::lake::config::artifact::ArtifactApi>::mk(<crate::lake::config::artifact::ArtifactDescr as crate::derive::Inhabited>::default_value(), <crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), lean_obj::LString::new(""), <crate::init::system::io::SystemTime as crate::init::system::io::SystemTimeApi>::mk(lean_obj::Int::from_i64(0), 0u32)))]
+    #[lean(name = "Lake.Artifact", rust = crate::lake::config::artifact::Artifact, structure)]
+    #[lean(field = "hash", get = descr.hash, ty = u64)]
+    #[lean(field = "ext", get = descr.ext, ty = lean_obj::LString)]
+    #[lean(field = "path", get = path, ty = crate::init::system::file_path::FilePath)]
+    #[lean(field = "name", get = name, ty = lean_obj::LString)]
+    #[lean(field = "mtime", get = mtime, ty = crate::init::system::io::SystemTime)]
     pub struct Artifact;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lake::config::artifact::ArtifactDescr as crate::lake::config::artifact::ArtifactDescrApi>::mk(1723u64, lean_obj::LString::new("art")))]

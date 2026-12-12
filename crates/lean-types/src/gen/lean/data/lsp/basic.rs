@@ -3191,6 +3191,39 @@ impl WorkspaceEditApi for WorkspaceEdit {
     }
 }
 
+/// `Lean.Lsp.WorkDoneProgressOptions`'s derived JSON, the object with its one field. `Lean.Lsp.WorkDoneProgressOptions` is its `bool` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct WorkDoneProgressOptionsJson(pub bool);
+impl From<bool> for WorkDoneProgressOptionsJson {
+    fn from(v: bool) -> Self {
+        Self(v)
+    }
+}
+impl From<WorkDoneProgressOptionsJson> for bool {
+    fn from(w: WorkDoneProgressOptionsJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for WorkDoneProgressOptionsJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("workDoneProgress"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for WorkDoneProgressOptionsJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, bool>(j, "workDoneProgress"),
+            "Lean.Lsp.WorkDoneProgressOptions",
+            "workDoneProgress",
+        )
+        .map(Self)
+    }
+}
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct ApplyWorkspaceEditParams;

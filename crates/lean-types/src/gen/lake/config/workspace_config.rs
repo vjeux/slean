@@ -32,8 +32,10 @@ impl WorkspaceConfigApi for WorkspaceConfig {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::config::workspace_config::WorkspaceConfig as crate::lake::config::workspace_config::WorkspaceConfigApi>::mk(<crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new(".lake/packages"))))]
     #[lean(name = "Lake.WorkspaceConfig", rust = crate::lake::config::workspace_config::WorkspaceConfig, structure)]
+    #[lean(field = "packagesDir", get = packages_dir, ty = crate::init::system::file_path::FilePath)]
     #[lean(reprfield = "packagesDir", get = packages_dir)]
     pub struct WorkspaceConfig;
 }

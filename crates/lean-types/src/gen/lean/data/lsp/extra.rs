@@ -2267,6 +2267,39 @@ impl WaitForILeansParamsApi for WaitForILeansParams {
     }
 }
 
+/// `Lean.Lsp.RpcConnected`'s derived JSON, the object with its one field. `Lean.Lsp.RpcConnected` is its `u64` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct RpcConnectedJson(pub u64);
+impl From<u64> for RpcConnectedJson {
+    fn from(v: u64) -> Self {
+        Self(v)
+    }
+}
+impl From<RpcConnectedJson> for u64 {
+    fn from(w: RpcConnectedJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for RpcConnectedJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("sessionId"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for RpcConnectedJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, u64>(j, "sessionId"),
+            "Lean.Lsp.RpcConnected",
+            "sessionId",
+        )
+        .map(Self)
+    }
+}
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]

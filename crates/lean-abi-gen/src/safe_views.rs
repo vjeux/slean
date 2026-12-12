@@ -323,6 +323,18 @@ impl TypeDb {
         // One-field structures: `BEq` and `Hashable` through the field's type (spec 002 FR17).
         let mut trivial: Vec<&String> = self.trivial.keys().collect();
         trivial.sort();
+        for name in trivial.iter().copied() {
+            // Over a scalar with derived JSON: a wrapper other types' fields reach it through.
+            let (Some((path, scalar, field)), Some(ind)) =
+                (self.trivial_json(name), self.inductive(name))
+            else {
+                continue;
+            };
+            let r = path.rsplit("::").next().unwrap_or_default();
+            code.entry(ind.module.clone()).or_default().push_str(&format!(
+                "/// `{name}`'s derived JSON, the object with its one field. `{name}` is its `{scalar}` in Rust,\n/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).\npub struct {r}Json(pub {scalar});\nimpl From<{scalar}> for {r}Json {{\n    fn from(v: {scalar}) -> Self {{\n        Self(v)\n    }}\n}}\nimpl From<{r}Json> for {scalar} {{\n    fn from(w: {r}Json) -> Self {{\n        w.0\n    }}\n}}\nimpl crate::derive::ToJson for {r}Json {{\n    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {{\n        R::mk_obj(vec![(\n            lean_obj::LString::new({field:?}),\n            crate::derive::ToJson::to_json::<R>(&self.0),\n        )])\n    }}\n}}\nimpl crate::derive::FromJson for {r}Json {{\n    fn from_json<R: crate::derive::JsonRt>(\n        j: &crate::lean::data::json::basic::Json,\n    ) -> Result<Self, lean_obj::LString> {{\n        crate::derive::field_error(\n            crate::derive::get_obj_val_as::<R, {scalar}>(j, {field:?}),\n            {name:?},\n            {field:?},\n        )\n        .map(Self)\n    }}\n}}\n"
+            ));
+        }
         for name in trivial {
             let Some(rust) = self.trivial_field_rust(name) else {
                 continue;
@@ -336,6 +348,31 @@ impl TypeDb {
                     .iter()
                     .any(|(n, _, k, _)| n == name && k == c)
                 {
+                    continue;
+                }
+                // A structure over a scalar's derived default: a scalar constant, its field's.
+                if *c == "Inhabited" && !rust.contains("::") {
+                    let want = match rust {
+                        "bool" => Some(RustTy::Bool),
+                        r => [
+                            crate::types::Scalar::U8,
+                            crate::types::Scalar::U16,
+                            crate::types::Scalar::U32,
+                            crate::types::Scalar::U64,
+                            crate::types::Scalar::USize,
+                        ]
+                        .into_iter()
+                        .find(|s| s.rust() == r)
+                        .map(RustTy::Scalar),
+                    };
+                    if let Some(v) = want.and_then(|w| self.trivial_scalar_default(name, &w).ok()) {
+                        derive_emitted.push((
+                            name.clone(),
+                            format!("{}{rust}|{v}", crate::derive_attrs::SCALAR_DEFAULT_PATH),
+                            *c,
+                            borrow.clone(),
+                        ));
+                    }
                     continue;
                 }
                 // A structure over a scalar with JSON base impls: its one field's property.

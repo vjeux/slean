@@ -39,6 +39,8 @@ struct Field {
     /// `via = W`: the JSON goes through `W(field)`, a field whose Rust type is shared with
     /// instances of its own (a one-field structure over a scalar: `Lean.Lsp.RpcRef`).
     via: Option<Type>,
+    /// `via_opt = W` instead: the field is an option of the boxed scalar, read through `W`.
+    via_opt: bool,
 }
 /// One constructor argument.
 struct Arg {
@@ -187,18 +189,20 @@ impl Parse for Item {
                 comma(input)?;
                 key(input, "ty")?;
                 let ty: Type = input.parse()?;
-                let via = if input.peek(Token![,]) {
+                let (via, via_opt) = if input.peek(Token![,]) {
                     comma(input)?;
-                    key(input, "via")?;
-                    Some(input.parse::<Type>()?)
+                    let k: Ident = input.parse()?;
+                    input.parse::<Token![=]>()?;
+                    (Some(input.parse::<Type>()?), k == "via_opt")
                 } else {
-                    None
+                    (None, false)
                 };
                 Ok(Item::Field(Field {
                     name,
                     get: get.into_iter().collect(),
                     ty,
                     via,
+                    via_opt,
                 }))
             }
             "mk" => {
@@ -457,6 +461,13 @@ fn to_json(info: &Info) -> Tokens {
                 };
                 let k = lit(&key);
                 let get = access(quote!(self), f);
+                if let (Some(w), true) = (&f.via, f.via_opt) {
+                    return if opt {
+                        quote!(#pairs.extend(#rt::opt_via::<R, _, #w>(#k, #get));)
+                    } else {
+                        quote!(#pairs.push((lean_obj::LString::new(#k), #rt::opt_json_via::<R, _, #w>(#get)));)
+                    };
+                }
                 let get = match &f.via {
                     Some(w) => quote!(#w(#get)),
                     None => get,
@@ -562,6 +573,9 @@ fn from_json(info: &Info) -> Tokens {
                 let key = lit(f.name.trim_end_matches('?'));
                 let fname = lit(&f.name);
                 match &f.via {
+                    Some(w) if f.via_opt => quote! {
+                        let #v = #rt::field_error(#rt::get_opt_via::<R, _, #w>(#j, #key), #tyname, #fname)?;
+                    },
                     Some(w) => quote! {
                         let #v = #rt::field_error(#rt::get_obj_val_as::<R, #w>(#j, #key), #tyname, #fname)?.0;
                     },

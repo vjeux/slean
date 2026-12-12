@@ -754,6 +754,14 @@ pub fn lean_inst_repr_olean_level()
 {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lean::environment::OLeanLevel>>>::mk(lean_obj::Value::into_obj(lean_inst_repr_olean_level_closure()))
 }
+/// `Lean.instInhabitedOptionFlags.default`: a scalar constant.
+pub fn lean_inst_inhabited_option_flags_default() -> u16 {
+    0u16
+}
+/// `Lean.instInhabitedOptionFlags`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_option_flags() -> u16 {
+    lean_inst_inhabited_option_flags_default()
+}
 /// `Lean.instBEqOptionFlags.beq`.
 pub fn lean_inst_beq_option_flags_beq(a: u16, b: u16) -> bool {
     BEq::beq(&a, &b)
