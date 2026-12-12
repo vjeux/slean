@@ -340,6 +340,8 @@ fn e2e_candidates() -> Vec<Vec<&'static str>> {
         vec!["exact h", "omega", "rfl", "exact Nat.le_refl x"],
         vec!["exact h", "omega", "rfl", "exact Nat.le_refl a"],
         vec!["exact h1", "omega", "rfl", "simp [h1]"],
+        vec!["simp", "rfl", "omega", "exact h"],
+        vec!["rfl", "simp", "decide", "exact absurd"],
     ]
 }
 
@@ -462,17 +464,17 @@ fn run_test(
         matches!(err, Err(LspError::Rpc { code: -32602, .. })),
         || format!("{err:?}"),
     );
-    // FR2: term-mode `sorry` holes (the last five of the file).
+    // FR2: term-mode `sorry` holes (the last seven of the file).
     let n_holes = holes.len();
-    // The file's last five holes are terms: `:= sorry`, an argument, inside `exact`, a `have`'s
-    // value and a `calc` step.
+    // The file's last seven holes are terms: `:= sorry`, an argument, inside `exact`, a `have`'s
+    // value, a `calc` step, under a `fun` binder and in a `match` arm.
     c.check(
         "term-mode holes are captured as such (inside a tactic too), the others as tactic holes",
-        kinds.iter().filter(|k| **k).count() == 5 && kinds[n_holes - 5..].iter().all(|k| *k),
+        kinds.iter().filter(|k| **k).count() == 7 && kinds[n_holes - 7..].iter().all(|k| *k),
         || format!("{kinds:?}"),
     );
     let term_cap = s
-        .capture(holes[n_holes - 4].line, holes[n_holes - 4].character, None)
+        .capture(holes[n_holes - 6].line, holes[n_holes - 6].character, None)
         .map_err(|e| format!("capture: {e}"))?;
     c.check(
         "a term-mode hole's goal is its expected type, in its local context",
@@ -480,6 +482,24 @@ fn run_test(
             .as_str()
             .is_some_and(|g| g.contains("h : a = b") && g.trim_end().ends_with("⊢ a = b")),
         || term_cap.to_string(),
+    );
+    // Under a `fun` binder, the bound variable is in the hole's context; in a `match` arm, the
+    // goal is the arm's instance.
+    let fun_cap = s
+        .capture(holes[n_holes - 2].line, holes[n_holes - 2].character, None)
+        .map_err(|e| format!("capture (fun): {e}"))?;
+    let match_cap = s
+        .capture(holes[n_holes - 1].line, holes[n_holes - 1].character, None)
+        .map_err(|e| format!("capture (match): {e}"))?;
+    c.check(
+        "term holes under a `fun` binder and in a `match` arm see their binders and instance",
+        fun_cap["goals"][0]
+            .as_str()
+            .is_some_and(|g| g.contains("n : Nat") && g.trim_end().ends_with("⊢ n + 0 = n"))
+            && match_cap["goals"][0]
+                .as_str()
+                .is_some_and(|g| g.trim_end().ends_with("⊢ 0 * 1 = 0")),
+        || format!("{fun_cap} {match_cap}"),
     );
     // FR2: a capture on a tactic that is not a `sorry` (the `omega` after `have h2 … := sorry`)
     // takes the goals before that tactic: a search can restart from any step of a proof.

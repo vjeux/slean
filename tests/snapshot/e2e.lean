@@ -39,3 +39,10 @@ theorem have_hole (a b : Nat) (h : a ≤ b) : a < b + 1 := by
 theorem calc_hole (a b c : Nat) (h1 : a = b) (h2 : b = c) : a = c :=
   calc a = b := sorry
     _ = c := h2
+
+theorem fun_hole : ∀ n : Nat, n + 0 = n := fun n => sorry
+
+theorem match_hole (n : Nat) : n * 1 = n :=
+  match n with
+  | 0 => sorry
+  | k + 1 => by simp
