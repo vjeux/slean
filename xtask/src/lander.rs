@@ -681,6 +681,53 @@ fn attempt(dir: &Path, set: Vec<&Branch>) -> usize {
             );
             return 0;
         }
+        // spec 004 FR20: two different branches failing alone with the same signature on the same
+        // main is main's fault, not theirs: neither is bounced (the earlier one is restored), both
+        // wait until main changes (Dec 12: main's FR17 gen-check break bounced five branches).
+        let sig = failure_signature(&out);
+        let main = git(dir, &["rev-parse", "origin/main"])
+            .map(|r| r.1.trim().to_string())
+            .unwrap_or_default();
+        let prev = LAST_SOLO_FAILURE.lock().ok().and_then(|g| g.clone());
+        if let Some((h, tip, s, m)) = prev
+            && h != set[0].holder
+            && !sig.is_empty()
+            && s == sig
+            && m == main
+        {
+            println!(
+                "lander: {} and {h} failed alone the same way on main {}: main's fault, not bounced ({sig})",
+                set[0].holder,
+                &main[..12.min(main.len())]
+            );
+            if git(dir, &["rev-parse", "--verify", &format!("origin/land/{h}")]).is_ok_and(|r| !r.0)
+            {
+                let _ = git(
+                    dir,
+                    &[
+                        "push",
+                        "-q",
+                        "origin",
+                        &format!("{tip}:refs/heads/land/{h}"),
+                    ],
+                );
+                println!("lander: restored land/{h} at {tip}");
+            }
+            if let Ok(mut held) = MAIN_HOLDS.lock() {
+                if held.0 != main {
+                    *held = (main.clone(), vec![]);
+                }
+                for x in [h.clone(), set[0].holder.clone()] {
+                    if !held.1.contains(&x) {
+                        held.1.push(x);
+                    }
+                }
+            }
+            return 0;
+        }
+        if let Ok(mut g) = LAST_SOLO_FAILURE.lock() {
+            *g = Some((set[0].holder.clone(), set[0].tip.clone(), sig, main));
+        }
         bounce(dir, set[0], &out);
         return 0;
     }
@@ -768,7 +815,9 @@ pub fn lander(args: impl Iterator<Item = String>) -> Result<(), String> {
             Ok(all) if !all.is_empty() => {
                 // Holders in ~/.cache/slean/lander-hold.txt wait; holders in lander-first.txt
                 // land first, each alone (spec 004 FR20).
-                let held = read_list("lander-hold.txt");
+                // Also the branches waiting because main itself failed them (spec 004 FR20).
+                let mut held = read_list("lander-hold.txt");
+                held.extend(main_held(&dir));
                 let first = read_list("lander-first.txt");
                 let held_now: Vec<String> = all
                     .iter()
@@ -1615,4 +1664,56 @@ mod tails_tests {
 /// included. Anything else inside a block is hand-written, and a regeneration would drop it.
 fn is_generated_line(l: &str) -> bool {
     l.contains(" = derived::") || l.contains(" = gen_constants::") || l.contains(" = gen_")
+}
+
+/// The last branch that failed alone: holder, tip, failure signature, main.
+static LAST_SOLO_FAILURE: std::sync::Mutex<Option<(String, String, String, String)>> =
+    std::sync::Mutex::new(None);
+
+/// Branches waiting for main to change (main, holders): their failure was main's.
+static MAIN_HOLDS: std::sync::Mutex<(String, Vec<String>)> =
+    std::sync::Mutex::new((String::new(), vec![]));
+
+/// A failure's signature: its first specific error lines (not the generic push wrapper), with
+/// paths and hashes as they are, so two branches hitting one main problem match.
+fn failure_signature(out: &str) -> String {
+    out.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .filter(|l| {
+            !l.contains("pre-push failed")
+                && !l.starts_with("Finished")
+                && !l.starts_with("Compiling")
+                && !l.starts_with("Running")
+                && (l.contains("error") || l.starts_with("slean-") || l.starts_with("lean-"))
+        })
+        .take(2)
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// The holders held because main itself fails (empty once main has moved).
+fn main_held(dir: &Path) -> Vec<String> {
+    let main = git(dir, &["rev-parse", "origin/main"])
+        .map(|r| r.1.trim().to_string())
+        .unwrap_or_default();
+    match MAIN_HOLDS.lock() {
+        Ok(h) if h.0 == main => h.1.clone(),
+        _ => vec![],
+    }
+}
+
+#[cfg(test)]
+mod main_fault_tests {
+    /// spec 004 FR20: two branches' failures on one main problem share a signature; the generic
+    /// wrapper lines don't count (positive control: a different error differs).
+    #[test]
+    fn failure_signatures_match_across_branches() {
+        let a = "error: gen-check: `cargo xtask abi-gen --safe` failed:\n  slean-sym: Lean.Meta.Sym.Simp.instInhabitedMethods.default\nerror: push: pre-push failed; nothing was pushed";
+        let b = "    Finished `xtask` profile\nerror: gen-check: `cargo xtask abi-gen --safe` failed:\n  slean-sym: Lean.Meta.Sym.Simp.instInhabitedMethods.default\nerror: push: pre-push failed; nothing was pushed";
+        assert_eq!(super::failure_signature(a), super::failure_signature(b));
+        assert!(!super::failure_signature(a).is_empty());
+        let c = "error[E0425]: cannot find function `x` in module `y`";
+        assert_ne!(super::failure_signature(a), super::failure_signature(c));
+    }
 }
