@@ -337,9 +337,9 @@ _private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.legacy.elim = d
 _private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.sym.elim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_sym_elim
 _private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.check.elim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_check_elim
 _private.Lean.Elab.Tactic.Grind.Norm.0.Lean.Elab.Tactic.NormMode.ctorElim = derived::_private_lean_elab_tactic_grind_norm_0_lean_elab_tactic_norm_mode_ctor_elim
-# pending (derived instances, off until their landing gate): _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0 = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr_lam_0
-# pending (derived instances, off until their landing gate): _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._lam_0 = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr_lam_0
-# pending (derived instances, off until their landing gate): _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._lam_0 = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr_lam_0
+_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0 = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr_lam_0
+_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._lam_0 = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr_lam_0
+_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._lam_0 = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr_lam_0
 # ---- end of derived instances ----
 
 # instance lambdas the generated constants reference

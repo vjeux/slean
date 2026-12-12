@@ -4017,6 +4017,37 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     // `Array.isEqvAux._at_….spec_5._redArg`, a lambda, a `_redArg`) need a provider in the
     // all-Rust link too: each one in an owner module is written from its IR in turn, until
     // nothing new is called; an entry whose callee still has none stays compiled.
+    // A compiler-made declaration's module: where a pass above found it, else the module of the
+    // declaration it was made in (FR38's `made_in`, a hygienic name's `_@` module), as `lookup`
+    // resolves it; `None` when nothing names one.
+    let module_for = |s: &str| -> Option<String> {
+        if let Some(m) = aux_module.get(s) {
+            return Some(m.clone());
+        }
+        let full = slean_ir::name::Name::parse_escaped(s).to_string();
+        if let Some((_, rest)) = full.split_once("._@.") {
+            let m = rest
+                .split('.')
+                .take_while(|c| !c.bytes().all(|b| b.is_ascii_digit()))
+                .collect::<Vec<_>>()
+                .join(".");
+            if module_ir(&m).is_some() {
+                return Some(m);
+            }
+        }
+        let mut base = made_in(&full).0;
+        loop {
+            if let Some(m) = tdb.module_of(base) {
+                return Some(m);
+            }
+            base = base.rsplit_once('.')?.0;
+        }
+    };
+    let in_init_or_std = |m: &str| {
+        ["Init", "Std"]
+            .iter()
+            .any(|l| m == *l || m.starts_with(&format!("{l}.")))
+    };
     let provided = |s: &str, entries: &std::collections::BTreeMap<&str, Vec<String>>| {
         // A boxed form is its declaration's port's glue.
         let s = s.strip_suffix("._boxed").unwrap_or(s);
@@ -4025,40 +4056,45 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             || hand_ported.contains(s)
             || other_gen.contains(s)
             || entries.values().flatten().any(|e| e.starts_with(&key))
-            // A port's glue exports its `_redArg` form too.
+            // A typed port's glue exports its `_redArg` form too; a compiler-made declaration's
+            // (IR-signature glue) does not, so its `_redArg` needs an entry of its own.
             || s.strip_suffix("._redArg").is_some_and(|b| {
                 let key = format!("{b} = ");
-                hand_ported.contains(b) || entries.values().flatten().any(|e| e.starts_with(&key))
+                tdb.record(&slean_ir::name::Name::parse_escaped(b).to_string())
+                    .is_some()
+                    && (hand_ported.contains(b)
+                        || entries.values().flatten().any(|e| e.starts_with(&key)))
             })
-            // Init's and Std's compiled code stays.
-            || !aux_module.contains_key(s)
+            // Init's and Std's compiled code stays (a declaration of any other module, owner or
+            // not, needs a provider).
+            || module_for(s).is_some_and(|m| in_init_or_std(&m))
     };
     for _round in 0..8 {
-        let mut todo: std::collections::BTreeSet<String> = Default::default();
-        for (_, _, cs) in callees.values() {
+        // Each callee with the crate of its first caller (where it goes when its module has no
+        // crate of its own).
+        let mut todo: std::collections::BTreeMap<String, String> = Default::default();
+        for (caller, _, cs) in callees.values() {
             for s in cs {
                 // A boxed form comes with its declaration's entry.
                 let s = s.strip_suffix("._boxed").unwrap_or(s).to_string();
                 if !seen.contains(&s) && !provided(&s, &entries) {
-                    todo.insert(s);
+                    todo.entry(s).or_insert_with(|| caller.clone());
                 }
             }
         }
         if todo.is_empty() {
             break;
         }
-        for s in todo {
+        for (s, caller) in todo {
             seen.insert(s.clone());
-            let Some(module) = aux_module.get(&s).cloned() else {
+            let Some(module) = module_for(&s) else {
                 continue;
             };
-            let Some(c) = owners
+            let c = owners
                 .get(&module)
                 .cloned()
                 .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
-            else {
-                continue;
-            };
+                .unwrap_or(caller);
             let Some(c) = derived_crates.iter().find(|d| **d == c).cloned() else {
                 continue;
             };
@@ -4114,6 +4150,18 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         }
     }
     // The guard: drop entries calling a function nothing provides, until none does.
+    if let Ok(t) = std::env::var("SLEAN_DERIVE_TRACE") {
+        for (decl, (c, f, cs)) in &callees {
+            if decl.contains(&t) || cs.iter().any(|s| s.contains(&t)) {
+                eprintln!(
+                    "trace: {decl} [{c}::{f}] calls {:?}",
+                    cs.iter()
+                        .map(|s| (s.clone(), provided(s, &entries), seen.contains(s)))
+                        .collect::<Vec<_>>()
+                );
+            }
+        }
+    }
     loop {
         let mut dropped = false;
         let keys: Vec<String> = callees.keys().cloned().collect();

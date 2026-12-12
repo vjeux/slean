@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eaf90f993a7a2135
+//! ports.txt fingerprint: 66b35f2bce20130e
 
 lean_obj::export! {
     module lean_elab_tactic_grind = "Lean.Elab.Tactic.Grind";
@@ -762,6 +762,18 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_order_config_eval_expr {
         fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprOrderConfig_evalExpr(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::grind::config::OrderConfig via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprOrderConfig_evalExpr___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr_lam_0 {
+        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___lam__0___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._lam_0" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr_lam_0 {
+        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive_evalExpr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive_evalExpr___lam__0___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._lam_0" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr_lam_0 {
+        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig_evalExpr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig_evalExpr___lam__0___boxed;
     }
     port "Lean.Elab.Tactic.Grind.withConfigItems" = crate::config::entry_with_config_items {
         fn l_Lean_Elab_Tactic_Grind_withConfigItems(x0: _ O, x1: lean_obj::LArray<lean_types::init::prelude::Syntax>, x2: lean_obj::Obj, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::GrindTacticM<'_>;
@@ -1941,22 +1953,6 @@ lean_obj::export! {
         fn l_Lean_Elab_Command_withGrindTacticM(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_withGrindTacticM___boxed;
         red_arg l_Lean_Elab_Command_withGrindTacticM___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Elab_Command_withGrindTacticM___redArg___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_grind_config_pending;
-    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._lam_0" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_eval_expr_lam_0 {
-        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
-        boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___lam__0___boxed;
-    }
-    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive.evalExpr._lam_0" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_config_interactive_eval_expr_lam_0 {
-        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive_evalExpr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprConfigInteractive_evalExpr___lam__0___boxed;
-    }
-    port "_private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig.evalExpr._lam_0" = crate::derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_cutsat_config_eval_expr_lam_0 {
-        fn l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig_evalExpr___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
-        boxed l___private_Lean_Elab_Tactic_Grind_Config_0__Lean_Elab_Tactic_instEvalExprCutsatConfig_evalExpr___lam__0___boxed;
     }
 }
 

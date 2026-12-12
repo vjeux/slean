@@ -812,44 +812,53 @@ impl<'a> Lams<'a> {
             // Built for an earlier function: its callees are this one's too.
             self.called_now.extend(cs.into_iter().flatten().cloned());
         } else {
+            // The term's own callees, kept apart; the function's so far are restored on every
+            // path (a constant that is not closed fails here and its caller reads it otherwise).
             let before = std::mem::take(&mut self.called_now);
-            let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
-            let Decl::Fdecl {
-                params, ty, body, ..
-            } = &d
-            else {
-                return Err(format!("{c}: not a definition"));
-            };
-            if params.iter().any(|p| p.ty != IrType::Erased) || !is_obj(ty) {
-                return Err(format!("{c}: not an object constant"));
-            }
-            // Erased arguments only (`f._redArg ◾`): the value is closed all the same.
-            let held = params.iter().map(|p| (p.x, Held::Owned)).collect();
-            let tys = params.iter().map(|p| (p.x, p.ty.clone())).collect();
-            let (mut lines, ret) = self.body(c, body, held, tys, HashMap::new())?;
-            let erased: Vec<String> = params
-                .iter()
-                .map(|p| format!("x_{}", p.x))
-                .filter(|v| uses(&lines, &ret, v, usize::MAX))
-                .map(|v| format!("let {v}: lean_obj::Obj = lean_obj::Obj::boxed(0);"))
-                .collect();
-            lines.splice(0..0, erased);
-            let mut s = String::new();
-            let _ = writeln!(s, "/// `{c}`, a closed term the lambdas read, built once.");
-            let _ = writeln!(
-                s,
-                "static {k}: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {{"
-            );
-            for l in &lines {
-                let _ = writeln!(s, "    {l}");
-            }
-            let _ = writeln!(s, "    {ret}\n}});");
-            self.statics.insert(sym.clone(), s);
+            let built = self.closed_static(c, &k);
             let mine = std::mem::replace(&mut self.called_now, before);
+            let s = built?;
             self.called_now.extend(mine.iter().cloned());
+            self.statics.insert(sym.clone(), s);
             self.static_callees.insert(sym, mine);
         }
         Ok(format!("{k}.get().clone()"))
+    }
+
+    /// [`Self::closed`]'s static: the closed term `c` built once from its IR.
+    fn closed_static(&mut self, c: &Name, k: &str) -> Result<String, String> {
+        let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
+        let Decl::Fdecl {
+            params, ty, body, ..
+        } = &d
+        else {
+            return Err(format!("{c}: not a definition"));
+        };
+        if params.iter().any(|p| p.ty != IrType::Erased) || !is_obj(ty) {
+            return Err(format!("{c}: not an object constant"));
+        }
+        // Erased arguments only (`f._redArg ◾`): the value is closed all the same.
+        let held = params.iter().map(|p| (p.x, Held::Owned)).collect();
+        let tys = params.iter().map(|p| (p.x, p.ty.clone())).collect();
+        let (mut lines, ret) = self.body(c, body, held, tys, HashMap::new())?;
+        let erased: Vec<String> = params
+            .iter()
+            .map(|p| format!("x_{}", p.x))
+            .filter(|v| uses(&lines, &ret, v, usize::MAX))
+            .map(|v| format!("let {v}: lean_obj::Obj = lean_obj::Obj::boxed(0);"))
+            .collect();
+        lines.splice(0..0, erased);
+        let mut s = String::new();
+        let _ = writeln!(s, "/// `{c}`, a closed term the lambdas read, built once.");
+        let _ = writeln!(
+            s,
+            "static {k}: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {{"
+        );
+        for l in &lines {
+            let _ = writeln!(s, "    {l}");
+        }
+        let _ = writeln!(s, "    {ret}\n}});");
+        Ok(s)
     }
 
     /// The call `c args` of a compiled function by its C symbol, imported with its IR signature
@@ -867,7 +876,7 @@ impl<'a> Lams<'a> {
         else {
             return Err(format!("{c}: an extern"));
         };
-        if !(self.is_constant)(c) {
+        if !(self.is_constant)(c) || crate::calls::constants::compiler_made(&c.mangle("l_")) {
             self.called_now.insert(c.clone());
         }
         if params.len() != args.len() {
@@ -1130,7 +1139,9 @@ impl<'a> Lams<'a> {
                             let Decl::Fdecl { params, ty, .. } = &d else {
                                 return Err(format!("{c}: not a definition"));
                             };
-                            if !(self.is_constant)(c) {
+                            if !(self.is_constant)(c)
+                                || crate::calls::constants::compiler_made(&c.mangle("l_"))
+                            {
                                 self.called_now.insert(c.clone());
                             }
                             let sym = c.mangle("l_");
@@ -2315,6 +2326,75 @@ mod tests {
             assert!(src.contains(call), "{call}\nnot in\n{src}");
         }
         assert!(lams.paps.is_empty(), "nothing imported: {:?}", lams.paps);
+    }
+
+    /// spec 002 FR17: the compiler-made functions a written function calls are all recorded
+    /// (the callee guard drops an entry whose callee has no provider), also when a nullary
+    /// auxiliary declaration it reads turns out not to be a closed term and is read another
+    /// way: `g._redArg`, called by symbol before `h ◾` (a scalar, so no closed term), stays in
+    /// `called_now`.
+    #[test]
+    fn a_failed_closed_term_keeps_the_callees_recorded_before_it() {
+        // Recursive, so never inlined: called by its symbol.
+        let g = fdecl(
+            "Lean.g._redArg",
+            vec![p(1, false, IrType::Object)],
+            vec![Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Fap(Name::from_dotted("Lean.g._redArg"), vec![Arg::Var(1)]),
+            )],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        let h = Decl::Fdecl {
+            name: Name::from_dotted("Lean.h"),
+            params: vec![p(1, false, IrType::Erased)],
+            ty: IrType::UInt8,
+            body: FnBody {
+                instrs: vec![Instr::Vdecl(
+                    2,
+                    IrType::UInt8,
+                    Expr::Lit(LitVal::Num(slean_ir::types::Nat::Small(0)), LitObj(0)),
+                )],
+                term: Terminal::Ret(Arg::Var(2)),
+            },
+            info: DeclInfo::default(),
+        };
+        let lookup = move |n: &Name| {
+            [g.clone(), h.clone()]
+                .into_iter()
+                .find(|d| matches!(d, Decl::Fdecl { name, .. } if name == n))
+        };
+        let constant = |_: &Name| false;
+        let mut lams = Lams::new(&lookup, &constant);
+        let f = fdecl(
+            "Lean.instBEqT.beq._lam_0",
+            vec![p(1, false, IrType::Object)],
+            vec![
+                Instr::Vdecl(
+                    2,
+                    IrType::Object,
+                    Expr::Fap(Name::from_dotted("Lean.g._redArg"), vec![Arg::Var(1)]),
+                ),
+                Instr::Vdecl(
+                    3,
+                    IrType::UInt8,
+                    Expr::Fap(Name::from_dotted("Lean.h"), vec![Arg::Erased]),
+                ),
+            ],
+            Terminal::Ret(Arg::Var(2)),
+        );
+        let src = lams.lambda_fn(&f, "f", false).expect("translated");
+        assert!(
+            src.contains("call_l_lean_g___redarg") || src.contains("call_l_lean_g_redarg"),
+            "{src}"
+        );
+        assert!(
+            lams.called_now
+                .contains(&Name::from_dotted("Lean.g._redArg")),
+            "{:?}",
+            lams.called_now
+        );
     }
 
     /// spec 002 FR17: a body calling an IO function (a `void` world parameter, an `EST.Out`

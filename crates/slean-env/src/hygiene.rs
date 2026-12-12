@@ -36,23 +36,20 @@ fn sup(n: &Nat) -> String {
     to_superscript_string(n.clone()).as_str().to_string()
 }
 /// `Name.appendAfter n suffix`; a name with macro scopes goes through Init's `modifyBase`.
-fn append_after(n: &Name, suffix: &str) -> Option<Name> {
+fn append_after(n: &Name, suffix: &str) -> Name {
     if has_macro_scopes(n) {
-        return Some(lean_calls::init::meta::defs::append_after(
-            n.clone(),
-            LString::new(suffix),
-        ));
+        return lean_calls::init::meta::defs::append_after(n.clone(), LString::new(suffix));
     }
-    Some(match n.view() {
+    match n.view() {
         NameView::Str { pre, str } => Name::str(
             pre.clone(),
             LString::new(&format!("{}{suffix}", str.as_str())),
         ),
         _ => Name::str(n.clone(), LString::new(suffix)),
-    })
+    }
 }
 /// `mkInaccessibleUserNameAux unicode name idx`.
-fn mk_aux(unicode: bool, name: &Name, idx: &Nat) -> Option<Name> {
+fn mk_aux(unicode: bool, name: &Name, idx: &Nat) -> Name {
     if unicode {
         if *idx == Nat::small(0) {
             append_after(name, "✝")
@@ -64,23 +61,23 @@ fn mk_aux(unicode: bool, name: &Name, idx: &Nat) -> Option<Name> {
             Name::str(Name::anonymous(), LString::new("_inaccessible")),
             idx.clone(),
         );
-        Some(name_append(name.clone(), inacc))
+        name_append(name.clone(), inacc)
     }
 }
 /// `mkInaccessibleUserName unicode n`.
-fn mk_inaccessible(unicode: bool, n: &Name) -> Option<Name> {
+fn mk_inaccessible(unicode: bool, n: &Name) -> Name {
     let NameView::Num { pre: p, i: idx } = n.view() else {
-        return Some(n.clone());
+        return n.clone();
     };
     match p.view() {
         NameView::Str { .. } => mk_aux(unicode, p, idx),
         NameView::Anonymous => mk_aux(unicode, &Name::anonymous(), idx),
         _ => {
-            let inner = mk_inaccessible(unicode, p)?;
+            let inner = mk_inaccessible(unicode, p);
             if unicode {
                 append_after(&inner, &format!("⁻{}", sup(idx)))
             } else {
-                Some(Name::num(inner, idx.clone()))
+                Name::num(inner, idx.clone())
             }
         }
     }
@@ -117,11 +114,11 @@ fn unicode(o: &Options) -> bool {
     )
 }
 /// `mkFreshInaccessibleUserName userName idx`: the first spelling not used as a stem.
-fn fresh(user_name: &Name, idx: Nat, s: &mut St) -> Option<Name> {
+fn fresh(user_name: &Name, idx: Nat, s: &mut St) -> Name {
     let uni = unicode(&s.options);
     let mut idx = idx;
     loop {
-        let new = mk_inaccessible(uni, &Name::num(user_name.clone(), idx.clone()))?;
+        let new = mk_inaccessible(uni, &Name::num(user_name.clone(), idx.clone()));
         if s.stem2idx.contains(quick_cmp, &new) {
             idx = idx.add(&Nat::small(1));
             continue;
@@ -132,54 +129,48 @@ fn fresh(user_name: &Name, idx: Nat, s: &mut St) -> Option<Name> {
             user_name.clone(),
             next.into_obj(),
         );
-        return Some(new);
+        return new;
     }
 }
 /// `sanitizeName userName`.
-fn sanitize(user_name: &Name, s: &mut St) -> Option<Name> {
+fn sanitize(user_name: &Name, s: &mut St) -> Name {
     let stem = erase_macro_scopes(user_name);
     let idx = s
         .stem2idx
         .get(quick_cmp, &stem)
         .map_or(Nat::small(0), |o| Nat::cast_ref(o).clone());
-    let san = fresh(&stem, idx, s)?;
+    let san = fresh(&stem, idx, s);
     s.user2san = std::mem::replace(&mut s.user2san, StemMap::empty()).insert(
         quick_cmp,
         user_name.clone(),
         san.clone().into_obj(),
     );
-    Some(san)
+    san
 }
 /// `sanitizeName userName` (a `StateM NameSanitizerState` action).
 pub fn sanitize_name(user_name: Name, s: NameSanitizerState) -> Obj {
-    let mut st = St::of(s.clone());
-    match sanitize(&user_name, &mut st) {
-        Some(n) => Prod::new(n, st.into_state()).into_obj(),
-        None => crate::exports::lean_hygiene::originals::sanitize_name(user_name, s),
-    }
+    let mut st = St::of(s);
+    let n = sanitize(&user_name, &mut st);
+    Prod::new(n, st.into_state()).into_obj()
 }
-fn sanitize_syntax_aux(stx: &Syntax, s: &mut St) -> Option<Syntax> {
+fn sanitize_syntax_aux(stx: &Syntax, s: &mut St) -> Syntax {
     match stx.view() {
         SyntaxView::Ident { val: n, .. } => {
             let n = match s.user2san.get(quick_cmp, n) {
                 Some(n2) => Name::cast_ref(n2).clone(),
-                None if has_macro_scopes(n) => sanitize(n, s)?,
+                None if has_macro_scopes(n) => sanitize(n, s),
                 None => n.clone(),
             };
-            Some(Syntax::from_obj(mk_ident_from(stx, n, false).into_obj()))
+            Syntax::from_obj(mk_ident_from(stx, n, false).into_obj())
         }
         SyntaxView::Node { info, kind, args } => {
             let mut out = Vec::with_capacity(args.len());
             for a in args.iter() {
-                out.push(sanitize_syntax_aux(a, s)?);
+                out.push(sanitize_syntax_aux(a, s));
             }
-            Some(Syntax::node(
-                info.clone(),
-                kind.clone(),
-                LArray::from_vec(out),
-            ))
+            Syntax::node(info.clone(), kind.clone(), LArray::from_vec(out))
         }
-        _ => Some(stx.clone()),
+        _ => stx.clone(),
     }
 }
 /// `sanitizeSyntax stx`: every hygienic identifier renamed as `sanitizeName` does, when
@@ -192,11 +183,9 @@ pub fn sanitize_syntax(stx: Syntax, s: NameSanitizerState) -> Obj {
     ) {
         return Prod::new(stx, s).into_obj();
     }
-    let mut st = St::of(s.clone());
-    match sanitize_syntax_aux(&stx, &mut st) {
-        Some(r) => Prod::new(r, st.into_state()).into_obj(),
-        None => crate::exports::lean_hygiene::originals::sanitize_syntax(stx, s),
-    }
+    let mut st = St::of(s);
+    let r = sanitize_syntax_aux(&stx, &mut st);
+    Prod::new(r, st.into_state()).into_obj()
 }
 
 /// `Unhygienic.run x := (x ⟨Syntax.missing, firstFrontendMacroScope⟩).run'

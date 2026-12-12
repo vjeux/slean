@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dbf34e7c7c77cc70
+//! ports.txt fingerprint: ba1981c075818cc7
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3236,21 +3236,31 @@ lean_obj::export! {
     global l_Lean_KeyedDeclsAttribute_instInhabitedOLeanEntry_default = crate::derived::lean_keyed_decls_attribute_inst_inhabited_olean_entry_default;
     port "Lean.KeyedDeclsAttribute.instInhabitedDef" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def {
         fn l_Lean_KeyedDeclsAttribute_instInhabitedDef(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::keyed_decls_attribute::Def<lean_obj::Obj>>;
-        red_arg l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg(void) boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg___boxed;
     }
     port "Lean.KeyedDeclsAttribute.instInhabitedDef.default" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default {
         fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default(x0: _ O) -> lean_types::lean::keyed_decls_attribute::Def<lean_obj::Obj>;
-        red_arg l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg(void) boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___boxed;
     }
     port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_1" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_1 {
         fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__1(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
         boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__1___boxed;
+    }
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_0 {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0___boxed;
     }
     port "Lean.KeyedDeclsAttribute.instInhabitedExtensionState" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_extension_state {
         fn l_Lean_KeyedDeclsAttribute_instInhabitedExtensionState(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_types::lean::keyed_decls_attribute::ExtensionState<lean_obj::Obj>>;
     }
     port "Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_extension_state_default {
         fn l_Lean_KeyedDeclsAttribute_instInhabitedExtensionState_default(x0: _ O) -> lean_types::lean::keyed_decls_attribute::ExtensionState<lean_obj::Obj>;
+    }
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_red_arg {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg___boxed;
+    }
+    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg {
+        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___boxed;
     }
     port "Lean.KeyedDeclsAttribute.instInhabitedExtensionState._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_extension_state_red_arg {
         fn l_Lean_KeyedDeclsAttribute_instInhabitedExtensionState___redArg(x0: void) -> lean_obj::Obj;
@@ -5408,22 +5418,6 @@ lean_obj::export! {
     port "Lean.Environment.contains" = crate::environment::contains {
         fn l_Lean_Environment_contains(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: bool) -> bool;
         boxed l_Lean_Environment_contains___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_keyeddeclsattribute_pending;
-    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg._lam_0" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg_lam_0 {
-        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0(x0: u8, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
-        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___lam__0___boxed;
-    }
-    port "Lean.KeyedDeclsAttribute.instInhabitedDef._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_red_arg {
-        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef___redArg___boxed;
-    }
-    port "Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg" = crate::derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg {
-        fn l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg(x0: void) -> lean_obj::Obj;
-        boxed l_Lean_KeyedDeclsAttribute_instInhabitedDef_default___redArg___boxed;
     }
 }
 
