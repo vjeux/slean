@@ -201,17 +201,40 @@ pub fn add_parser_tokens(
 }
 
 /// `ParserExtension.addEntryImpl s e`.
+/// `ParserExtension.State`'s object fields, in its constructor's order.
+const TOKENS_FIELD: usize = 0;
+const KINDS_FIELD: usize = 1;
+const CATEGORIES_FIELD: usize = 2;
+
+/// `{ s with f := g s.f }` for object field `i`, updated in place: the field taken out of `s`
+/// (copied first when shared), so an exclusive table's insert does not copy it, as compiled
+/// code's reset/reuse.
+fn modify_field(s: State, i: usize, g: impl FnOnce(Obj) -> Obj) -> State {
+    let mut o = s.into_obj();
+    {
+        let mut m = o.make_mut().expect("a ParserExtension.State");
+        let v = m.take(i);
+        m.set(i, g(v));
+    }
+    State::from_obj(o)
+}
+
 pub fn add_entry_impl(s: State, e: &Entry) -> State {
     use lean_types::init::prelude::ExceptView;
     match e.view() {
-        EntryView::Token { val } => match add_token_config(s.tokens().clone(), val).view() {
-            ExceptView::Ok { a0 } => s.with_tokens(a0.clone()),
-            ExceptView::Error { a0 } => panic!("ParserExtension.addEntryImpl: {}", a0.as_str()),
-        },
-        EntryView::Kind { val } => {
-            let kinds = s.kinds().clone().insert(val.clone(), Obj::boxed(0));
-            s.with_kinds(kinds)
-        }
+        EntryView::Token { val } => modify_field(s, TOKENS_FIELD, |t| {
+            match add_token_config(Trie::from_obj(t), val).view() {
+                ExceptView::Ok { a0 } => a0.clone().into_obj(),
+                ExceptView::Error { a0 } => {
+                    panic!("ParserExtension.addEntryImpl: {}", a0.as_str())
+                }
+            }
+        }),
+        EntryView::Kind { val } => modify_field(s, KINDS_FIELD, |k| {
+            PersistentHashMap::<Name, Obj>::from_obj(k)
+                .insert(val.clone(), Obj::boxed(0))
+                .into_obj()
+        }),
         EntryView::Category {
             cat_name,
             decl_name,
@@ -226,8 +249,11 @@ pub fn add_entry_impl(s: State, e: &Entry) -> State {
                     empty_tables(),
                     behavior,
                 );
-                let categories = s.categories().clone().insert(cat_name.clone(), cat);
-                s.with_categories(categories)
+                modify_field(s, CATEGORIES_FIELD, |c| {
+                    ParserCategories::from_obj(c)
+                        .insert(cat_name.clone(), cat)
+                        .into_obj()
+                })
             }
         }
         EntryView::Parser {
@@ -236,9 +262,9 @@ pub fn add_entry_impl(s: State, e: &Entry) -> State {
             leading,
             p,
             prio,
-        } => {
+        } => modify_field(s, CATEGORIES_FIELD, |c| {
             match add_parser(
-                s.categories().clone(),
+                ParserCategories::from_obj(c),
                 cat_name,
                 decl_name,
                 leading,
@@ -247,12 +273,12 @@ pub fn add_entry_impl(s: State, e: &Entry) -> State {
             )
             .view()
             {
-                ExceptView::Ok { a0 } => s.with_categories(a0.clone()),
+                ExceptView::Ok { a0 } => a0.clone().into_obj(),
                 ExceptView::Error { a0 } => {
                     panic!("ParserExtension.addEntryImpl: {}", a0.as_str())
                 }
             }
-        }
+        }),
         EntryView::_Phantom(never, _) => match never {},
     }
 }
@@ -2288,6 +2314,16 @@ pub mod declare_entries {
 /// `mkParserOfConstantUnsafe constName compileParserDescr` (ImportM, its context `ctx`): whether
 /// the constant (a `Parser`, `TrailingParser`, `ParserDescr` or `TrailingParserDescr`) is a
 /// leading parser, and its parser (`evalConst`, descriptions compiled by `compileParserDescr`).
+/// The four parser types `mkParserOfConstantUnsafe` dispatches on.
+static TRAILING_PARSER_TYPE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| b::name(&["Lean", "Parser", "TrailingParser"]));
+static PARSER_TYPE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| b::name(&["Lean", "Parser", "Parser"]));
+static PARSER_DESCR_TYPE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| b::name(&["Lean", "ParserDescr"]));
+static TRAILING_PARSER_DESCR_TYPE: lean_obj::LeanLazy<Name> =
+    lean_obj::LeanLazy::new(|| b::name(&["Lean", "TrailingParserDescr"]));
+
 pub fn mk_parser_of_constant_unsafe(
     const_name: Name,
     compile: &Obj,
@@ -2314,11 +2350,7 @@ pub fn mk_parser_of_constant_unsafe(
         ExprView::Const { decl_name, .. } => decl_name.clone(),
         _ => Name::anonymous(),
     };
-    let is = |parts: &[&str]| {
-        head == parts
-            .iter()
-            .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
-    };
+    let is = |n: &'static lean_obj::LeanLazy<Name>| head == *n.get();
     // `IO.ofExcept (env.evalConst α opts constName)`
     let eval = || -> IoResult<Obj> {
         match lean_calls::lean::environment::eval_const::<Obj>(env, opts, &const_name, true).view()
@@ -2341,13 +2373,13 @@ pub fn mk_parser_of_constant_unsafe(
             .map(Parser::from_obj)
             .map_err(IoError::from_obj)
     };
-    if is(&["Lean", "Parser", "TrailingParser"]) {
+    if is(&TRAILING_PARSER_TYPE) {
         Ok((false, Parser::from_obj(eval()?)))
-    } else if is(&["Lean", "Parser", "Parser"]) {
+    } else if is(&PARSER_TYPE) {
         Ok((true, Parser::from_obj(eval()?)))
-    } else if is(&["Lean", "ParserDescr"]) {
+    } else if is(&PARSER_DESCR_TYPE) {
         Ok((true, compile_descr(eval()?)?))
-    } else if is(&["Lean", "TrailingParserDescr"]) {
+    } else if is(&TRAILING_PARSER_DESCR_TYPE) {
         Ok((false, compile_descr(eval()?)?))
     } else {
         Err(user_error(format!(
