@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 52dccb306b2baae1
+//! ports.txt fingerprint: 9453a3661b3518e0
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -476,6 +476,37 @@ lean_obj::export! {
     port "Lean.ClassState.switch" = crate::class::class_state_switch {
         fn l_Lean_ClassState_switch(x0: lean_types::lean::class::ClassState) -> lean_types::lean::class::ClassState;
     }
+    port "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.2142862903._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_class_extension {
+        fn l___private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_2142862903____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_2142862903____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Class.0.Lean.initFn._lam_0._@.Lean.Class.2142862903._hygCtx._hyg.2" = crate::olean_db_startup::class_extension_to_array {
+        fn l___private_Lean_Class_0__Lean_initFn___lam__0_00___x40_Lean_Class_2142862903____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.2142862903._hygCtx._hyg.2" = crate::olean_db_startup::class_extension_add_imported {
+        fn l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_2142862903____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_2142862903____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Class.0.Lean.init" = crate::olean_db_startup::class_attr_init {
+        fn l___private_Lean_Class_0__Lean_init(x0: void) -> eio ();
+        boxed l___private_Lean_Class_0__Lean_init___boxed;
+    }
+    port "_private.Lean.Class.0.Lean.init._lam_0" = crate::olean_db_startup::class_attr_add {
+        fn l___private_Lean_Class_0__Lean_init___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Class_0__Lean_init___lam__0___boxed;
+    }
+    port "_private.Lean.Class.0.Lean.init._lam_1" = crate::olean_db_startup::class_attr_erase {
+        fn l___private_Lean_Class_0__Lean_init___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Class_0__Lean_init___lam__1___boxed;
+    }
+    port "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_univ_out_params_attr {
+        fn l___private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.4052238930._hygCtx._hyg.2" = crate::olean_db_startup::univ_out_params_add {
+        fn l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed;
+    }
     port "Lean.isClass" = crate::class::is_class {
         fn l_Lean_isClass(x0: lean_types::lean::environment::LeanEnvironment, x1: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_isClass___boxed;
@@ -495,6 +526,28 @@ lean_obj::export! {
     port "Lean.addClass" = crate::class::add_class {
         fn l_Lean_addClass(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_types::lean::message::MessageData, lean_types::lean::environment::LeanEnvironment>;
     }
+}
+
+lean_obj::export! {
+    module lean_compactedregion = "Lean.CompactedRegion";
+    initializers runtime_initialize_Lean_CompactedRegion, meta_initialize_Lean_CompactedRegion, initialize_Lean_CompactedRegion;
+    imports [
+        Init_System_IO: runtime_initialize_Init_System_IO, initialize_Init_System_IO;
+        Lean_Data_Name: runtime_initialize_Lean_Data_Name, initialize_Lean_Data_Name;
+    ];
+    phases runtime [runtime_initialize_Init_System_IO, runtime_initialize_Lean_Data_Name] meta [];
+    forward [
+    ];
+    extern_boxed [
+        l_Lean_CompactedRegion_free___boxed = lean_compacted_region_free(O, void) -> O; // Lean.CompactedRegion.free (boxed, over its extern symbol)
+        l_Lean_CompactedRegion_read___boxed = lean_compacted_region_read(void, O borrowed, O borrowed, void) -> O; // Lean.CompactedRegion.read (boxed, over its extern symbol)
+        l_Lean_CompactedRegion_save___boxed = lean_compacted_region_save(void, O borrowed, O borrowed, O borrowed, O borrowed, O, u8, void) -> O; // Lean.CompactedRegion.save (boxed, over its extern symbol)
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l___private_Lean_CompactedRegion_0__Lean_CompactorSpec "_private.Lean.CompactedRegion.0.Lean.CompactorSpec"] meta [];
+    global l___private_Lean_CompactedRegion_0__Lean_CompactorSpec = crate::compacted_region::compactor_spec;
 }
 
 lean_obj::export! {
@@ -2071,6 +2124,20 @@ lean_obj::export! {
     port "Lean.getErrorExplanationsRaw" = crate::error_explanation::get_error_explanations_raw {
         fn l_Lean_getErrorExplanationsRaw(x0: lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::error_explanation::ErrorExplanation>>;
     }
+    port "_private.Lean.ErrorExplanation.0.Lean.initFn._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_error_explanation_ext {
+        fn l___private_Lean_ErrorExplanation_0__Lean_initFn_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ErrorExplanation_0__Lean_initFn_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ErrorExplanation.0.Lean.initFn._lam_0._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2" = crate::olean_db_startup::error_explanation_ext_add_entry {
+        fn l___private_Lean_ErrorExplanation_0__Lean_initFn___lam__0_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ErrorExplanation.0.Lean.initFn._lam_1._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2" = crate::olean_db_startup::error_explanation_ext_add_imported {
+        fn l___private_Lean_ErrorExplanation_0__Lean_initFn___lam__1_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ErrorExplanation_0__Lean_initFn___lam__1_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ErrorExplanation.0.Lean.initFn._lam_2._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2" = crate::olean_db_startup::error_explanation_ext_to_array {
+        fn l___private_Lean_ErrorExplanation_0__Lean_initFn___lam__2_00___x40_Lean_ErrorExplanation_3643637962____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
 }
 
 lean_obj::export! {
@@ -2237,6 +2304,61 @@ lean_obj::export! {
     port "Lean.isExtraRevModUse" = crate::extra_mod_uses::is_extra_rev_mod_use {
         fn l_Lean_isExtraRevModUse(x0: &lean_types::lean::environment::LeanEnvironment, x1: &lean_obj::Nat) -> bool;
         boxed l_Lean_isExtraRevModUse___boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_indirect_mod_use_ext {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2" = crate::olean_db_startup::indirect_mod_use_ext_to_array {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__0_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2" = crate::olean_db_startup::indirect_mod_use_ext_add_entry {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.1766255300._hygCtx._hyg.2" = crate::olean_db_startup::indirect_mod_use_ext_add_imported {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_1766255300____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_extra_mod_uses {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2" = crate::olean_db_startup::extra_mod_uses_export {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__0_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn___lam__0_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2" = crate::olean_db_startup::extra_mod_uses_to_array {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2" = crate::olean_db_startup::extra_mod_uses_add_imported {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_3._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2" = crate::olean_db_startup::extra_mod_uses_add_entry {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__3_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.contains._at_._private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.231983239._hygCtx._hyg.2.spec_0._redArg" = crate::olean_db_startup::extra_mod_uses_contains {
+        fn l_Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2__spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_PersistentHashMap_contains___at___00__private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_231983239____hygCtx___hyg_2__spec__0___redArg___boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_is_extra_rev_mod_use_ext {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_0._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2" = crate::olean_db_startup::is_extra_rev_mod_use_ext_add_entry {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__0_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_1._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2" = crate::olean_db_startup::is_extra_rev_mod_use_ext_add_imported {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn___lam__1_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._lam_2._@.Lean.ExtraModUses.2233475121._hygCtx._hyg.2" = crate::olean_db_startup::is_extra_rev_mod_use_ext_to_array {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn___lam__2_00___x40_Lean_ExtraModUses_2233475121____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.4259277863._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_trace_extra_mod_uses {
+        fn l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ExtraModUses_0__Lean_initFn_00___x40_Lean_ExtraModUses_4259277863____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2779,6 +2901,33 @@ lean_obj::export! {
     }
     port "Lean.Environment.registerNamespace" = crate::namespace::register_namespace {
         fn l_Lean_Environment_registerNamespace(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_namespaces_ext {
+        fn l___private_Lean_Namespace_0__Lean_initFn_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::init::prelude::Name, lean_types::init::prelude::Name, lean_types::lean::data::s_map::SMap<lean_types::init::prelude::Name, lean_types::Boxed<lean_types::lean::environment::Visibility>>>;
+        boxed l___private_Lean_Namespace_0__Lean_initFn_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._lam_0._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_add_entry {
+        fn l___private_Lean_Namespace_0__Lean_initFn___lam__0_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._lam_1._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_stats {
+        fn l___private_Lean_Namespace_0__Lean_initFn___lam__1_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Namespace_0__Lean_initFn___lam__1_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._lam_2._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_export {
+        fn l___private_Lean_Namespace_0__Lean_initFn___lam__2_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Namespace_0__Lean_initFn___lam__2_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._lam_3._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_export_ex {
+        fn l___private_Lean_Namespace_0__Lean_initFn___lam__3_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Namespace_0__Lean_initFn___lam__3_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._lam_4._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_add_imported {
+        fn l___private_Lean_Namespace_0__Lean_initFn___lam__4_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Namespace_0__Lean_initFn___lam__4_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Namespace.0.Lean.initFn._lam_5._@.Lean.Namespace.2944694996._hygCtx._hyg.2" = crate::olean_db_startup::namespaces_ext_mk_initial {
+        fn l___private_Lean_Namespace_0__Lean_initFn___lam__5_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Namespace_0__Lean_initFn___lam__5_00___x40_Lean_Namespace_2944694996____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4150,5 +4299,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_adddecl, lean_attributes, lean_autodecl, lean_class, lean_corem, lean_declarationrange, lean_deprecatedmodule, lean_envextension, lean_environment, lean_errorexplanation, lean_exception, lean_extramoduses, lean_hygiene, lean_internalexceptionid, lean_keyeddeclsattribute, lean_labelattribute, lean_loaddynlib, lean_log, lean_monadenv, lean_namespace, lean_prettyprinter_delaborator_attributes, lean_reducibilityattrs, lean_replay, lean_resolvename, lean_scopedenvextension, lean_setup, lean_structure, lean_util_collectaxioms, lean_util_ppext, lean_util_safeexponentiation];
+    entry_points [lean_adddecl, lean_attributes, lean_autodecl, lean_class, lean_compactedregion, lean_corem, lean_declarationrange, lean_deprecatedmodule, lean_envextension, lean_environment, lean_errorexplanation, lean_exception, lean_extramoduses, lean_hygiene, lean_internalexceptionid, lean_keyeddeclsattribute, lean_labelattribute, lean_loaddynlib, lean_log, lean_monadenv, lean_namespace, lean_prettyprinter_delaborator_attributes, lean_reducibilityattrs, lean_replay, lean_resolvename, lean_scopedenvextension, lean_setup, lean_structure, lean_util_collectaxioms, lean_util_ppext, lean_util_safeexponentiation];
 }
