@@ -57,6 +57,53 @@ pub fn array_fget(a: &LArray<Obj>, i: &Nat) -> Obj {
 crate::import! {
     /// `lean_panic_fn` (Lean's `panicCore`): prints the message, returns the default.
     fn panic_fn(default: Obj, msg: crate::LString) -> Obj = "lean_panic_fn";
+    /// `lean_panic_fn_borrowed` (`panicCore`'s extern: the default borrowed, the message owned).
+    pub fn panic_fn_borrowed(default: &Obj, msg: crate::LString) -> Obj = "lean_panic_fn_borrowed";
+    /// `lean_st_ref_take` (`ST.Prim.Ref.take`): the cell's value, moved out (the cell holds none
+    /// until the caller puts one back, as `ST.Ref.modify` does).
+    pub fn st_ref_take(r: &Obj) -> Obj = "lean_st_ref_take";
+    /// `lean_string_utf8_extract` (`String.Pos.Raw.extract`): the bytes from `b` to `e`.
+    pub fn string_utf8_extract(s: &Obj, b: &Obj, e: &Obj) -> Obj = "lean_string_utf8_extract";
+}
+
+/// `lean_string_utf8_get_fast` (`String.decodeChar`, the position valid by the caller's proof):
+/// the byte at `i` when it is ASCII, else the runtime's cold path
+/// (`lean_string_utf8_get_fast_cold`): the UTF-8 sequence starting there, its continuation bytes
+/// read within the string's size counted with its terminating NUL, an overlong, surrogate or
+/// out-of-range sequence being the default character `'A'` (65).
+pub fn string_utf8_get_fast(s: &crate::LString, i: &Nat) -> u32 {
+    let b = s.as_str().as_bytes();
+    // lean.h unboxes the index: a valid position is a small `Nat`.
+    let i = small_index(i).expect("String.decodeChar: a valid position is a small Nat");
+    // The bytes as lean.h reads them: the string's, then its NUL (`lean_string_size`).
+    let size = b.len() + 1;
+    let at = |k: usize| u32::from(b.get(k).copied().unwrap_or(0));
+    let c = at(i);
+    if c & 0x80 == 0 {
+        return c;
+    }
+    if c & 0xe0 == 0xc0 && i + 1 < size {
+        let r = ((c & 0x1f) << 6) | (at(i + 1) & 0x3f);
+        if r >= 0x80 {
+            return r;
+        }
+    }
+    if c & 0xf0 == 0xe0 && i + 2 < size {
+        let r = ((c & 0x0f) << 12) | ((at(i + 1) & 0x3f) << 6) | (at(i + 2) & 0x3f);
+        if r >= 0x800 && !(0xD800..=0xDFFF).contains(&r) {
+            return r;
+        }
+    }
+    if c & 0xf8 == 0xf0 && i + 3 < size {
+        let r = ((c & 0x07) << 18)
+            | ((at(i + 1) & 0x3f) << 12)
+            | ((at(i + 2) & 0x3f) << 6)
+            | (at(i + 3) & 0x3f);
+        if (0x10000..=0x10FFFF).contains(&r) {
+            return r;
+        }
+    }
+    'A' as u32
 }
 
 fn small_index(i: &Nat) -> Option<usize> {
@@ -339,5 +386,81 @@ mod more_object_tests {
             string_utf8_byte_size(&crate::LString::new("aé∀")).to_u64(),
             Some(6)
         );
+    }
+}
+
+#[cfg(test)]
+mod runtime_entry_tests {
+    use super::*;
+    // The runtime's string and reference entries.
+    use slean_rt_full as _;
+
+    crate::import! {
+        /// `lean_string_utf8_get`: the checked read, the reference for the fast one.
+        fn utf8_get(s: &Obj, i: &Obj) -> u32 = "lean_string_utf8_get";
+        /// `lean_st_ref_put` (`ST.Prim.Ref.set`), which takes an emptied cell.
+        fn st_ref_put(r: &Obj, v: Obj) -> Obj = "lean_st_ref_put";
+    }
+
+    /// `String.decodeChar` (`lean_string_utf8_get_fast`) reads one-, two-, three- and four-byte
+    /// characters, the terminating NUL at the end position, and the default `'A'` inside a
+    /// sequence, as the runtime's checked read does at every byte position.
+    #[test]
+    fn decode_char_reads_as_the_runtime_at_every_byte() {
+        let s = crate::LString::new("aé∀𝔸z");
+        let at = |i: u64| string_utf8_get_fast(&s, &Nat::from_u64(i));
+        assert_eq!(at(0), 'a' as u32);
+        assert_eq!(at(1), 'é' as u32);
+        assert_eq!(at(3), '∀' as u32);
+        assert_eq!(at(6), '𝔸' as u32);
+        assert_eq!(at(10), 'z' as u32);
+        // Inside a sequence: a continuation byte leads nothing.
+        assert_eq!(at(2), 'A' as u32);
+        assert_eq!(at(7), 'A' as u32);
+        // The end position reads the NUL.
+        assert_eq!(at(11), 0);
+        let so = s.clone().into_obj();
+        for i in 0..11u64 {
+            let n = Nat::from_u64(i);
+            assert_eq!(at(i), utf8_get(&so, n.as_obj()), "byte {i}");
+        }
+    }
+
+    /// `ST.Prim.Ref.take` moves the cell's value out (its reference count unchanged: the cell
+    /// gave its own), and the cell takes the next value put back.
+    #[test]
+    fn st_ref_take_moves_the_value_out() {
+        let r = crate::monad::LeanRef::<crate::LString>::alloc(crate::LString::new("v"));
+        let v = st_ref_take(r.as_obj());
+        assert!(v.is_exclusive(), "the cell's own reference, moved out");
+        assert_eq!(crate::LString::cast_ref(&v).as_str(), "v");
+        st_ref_put(r.as_obj(), crate::LString::new("w").into_obj());
+        assert_eq!(r.get().as_str(), "w");
+    }
+
+    /// `String.Pos.Raw.extract`: the bytes between two character positions, nothing when the
+    /// start is not before the end, the rest when the end is past it.
+    #[test]
+    fn utf8_extract_between_positions() {
+        let s = crate::LString::new("héllo").into_obj();
+        let ex = |b: u64, e: u64| {
+            let r = string_utf8_extract(&s, Nat::from_u64(b).as_obj(), Nat::from_u64(e).as_obj());
+            crate::LString::cast_ref(&r).as_str().to_string()
+        };
+        assert_eq!(ex(0, 1), "h");
+        assert_eq!(ex(1, 3), "é");
+        assert_eq!(ex(3, 6), "llo");
+        assert_eq!(ex(3, 100), "llo");
+        assert_eq!(ex(3, 3), "");
+        assert_eq!(ex(4, 2), "");
+    }
+
+    /// `panicCore` (`lean_panic_fn_borrowed`) returns the default, which stays the caller's.
+    #[test]
+    fn panic_returns_the_borrowed_default() {
+        let d = crate::LString::new("default").into_obj();
+        let r = panic_fn_borrowed(&d, crate::LString::new("lean_h test panic (expected)"));
+        assert_eq!(crate::LString::cast_ref(&r).as_str(), "default");
+        assert_eq!(crate::LString::cast_ref(&d).as_str(), "default");
     }
 }
