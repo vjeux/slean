@@ -24,10 +24,22 @@ use slean_data::monad::Dict;
 
 type LOption<T> = lean_types::Option<T>;
 
-macro_rules! orig {
-    ($f:ident($($a:expr),*)) => {
-        crate::exports::lean_monadenv::originals::$f($($a),*)
-    };
+/// Lean's `unreachable!` at `decl` (src/Lean/MonadEnv.lean, line `line`, column 11) in a
+/// function returning an `Option`: `panic!` with the message `mkPanicMessageWithDecl` builds, at
+/// `Inhabited`'s `none`, as the compiled code panics (`lean_panic_fn` reports it unless panics
+/// are off, then returns the default).
+fn unreachable_none<T: Value>(decl: &str, line: u64) -> LOption<T> {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new("Lean.MonadEnv"),
+        &lean_obj::LString::new(decl),
+        lean_obj::Nat::from_u64(line),
+        lean_obj::Nat::from_u64(11),
+        &lean_obj::LString::new("unreachable code has been reached"),
+    );
+    lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::<LOption<T>>::from_obj(Obj::boxed(0)),
+        msg,
+    )
 }
 
 fn kind_is(env: LeanEnvironment, n: Name, k: ConstantKind) -> bool {
@@ -67,9 +79,9 @@ fn induct_of(v: &ConstantInfoView<'_>) -> Option<InductiveVal> {
 }
 /// `isInductiveCore? env declName`.
 pub fn is_inductive_core_q(env: LeanEnvironment, n: Name) -> LOption<InductiveVal> {
-    match info_of_kind(env.clone(), n.clone(), ConstantKind::Induct, induct_of) {
+    match info_of_kind(env, n, ConstantKind::Induct, induct_of) {
         Ok(v) => LOption::from_option(v),
-        Err(()) => orig!(is_inductive_core_q(env, n)),
+        Err(()) => unreachable_none("Lean.isInductiveCore?", 105),
     }
 }
 
@@ -224,61 +236,41 @@ fn rec_of(v: &ConstantInfoView<'_>) -> Option<RecursorVal> {
         _ => None,
     }
 }
-/// The instances and name `isDefn?`/`isCtor?`/`isRec?` keep for their fallback to the original.
-fn kind_caps(monad: &Monad<Obj>, menv: &MonadEnv<Obj>, n: Name) -> Vec<Obj> {
-    vec![
-        n.into_obj(),
-        monad.clone().into_obj(),
-        menv.clone().into_obj(),
-    ]
-}
-fn kind_insts(c: &[Obj]) -> (Monad<Obj>, MonadEnv<Obj>) {
-    (
-        Monad::<Obj>::cast_ref(&c[1]).clone(),
-        MonadEnv::<Obj>::cast_ref(&c[2]).clone(),
-    )
-}
 /// `isDefn? constName`; a kind and info that disagree panic as the original does.
 pub fn is_defn_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    let caps = kind_caps(&monad, &menv, n);
-    with_env(&monad, &menv, caps, |env, c| {
-        let n = name_cap(c, 0);
-        match info_of_kind(env, n.clone(), ConstantKind::Defn, defn_of) {
+    with_env(
+        &monad,
+        &menv,
+        vec![n.into_obj()],
+        |env, c| match info_of_kind(env, name_cap(c, 0), ConstantKind::Defn, defn_of) {
             Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => {
-                let (m, e) = kind_insts(c);
-                orig!(is_defn_q(m, e, n))
-            }
-        }
-    })
+            Err(()) => unreachable_none::<DefinitionVal>("Lean.isDefn?", 115).into_obj(),
+        },
+    )
 }
 /// `isCtor? constName`.
 pub fn is_ctor_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    let caps = kind_caps(&monad, &menv, n);
-    with_env(&monad, &menv, caps, |env, c| {
-        let n = name_cap(c, 0);
-        match info_of_kind(env, n.clone(), ConstantKind::Ctor, ctor_of) {
+    with_env(
+        &monad,
+        &menv,
+        vec![n.into_obj()],
+        |env, c| match info_of_kind(env, name_cap(c, 0), ConstantKind::Ctor, ctor_of) {
             Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => {
-                let (m, e) = kind_insts(c);
-                orig!(is_ctor_q(m, e, n))
-            }
-        }
-    })
+            Err(()) => unreachable_none::<ConstructorVal>("Lean.isCtor?", 122).into_obj(),
+        },
+    )
 }
 /// `isRec? constName`.
 pub fn is_rec_q(monad: Monad<Obj>, menv: MonadEnv<Obj>, n: Name) -> Obj {
-    let caps = kind_caps(&monad, &menv, n);
-    with_env(&monad, &menv, caps, |env, c| {
-        let n = name_cap(c, 0);
-        match info_of_kind(env, n.clone(), ConstantKind::Recursor, rec_of) {
+    with_env(
+        &monad,
+        &menv,
+        vec![n.into_obj()],
+        |env, c| match info_of_kind(env, name_cap(c, 0), ConstantKind::Recursor, rec_of) {
             Ok(v) => LOption::from_option(v).into_obj(),
-            Err(()) => {
-                let (m, e) = kind_insts(c);
-                orig!(is_rec_q(m, e, n))
-            }
-        }
-    })
+            Err(()) => unreachable_none::<RecursorVal>("Lean.isRec?", 129).into_obj(),
+        },
+    )
 }
 /// `mkConstWithLevelParams constName`: the constant at its own universe parameters.
 pub fn mk_const_with_level_params(
