@@ -323,6 +323,24 @@ pub fn bisect(
                 lines.push(format!("{m}: slean compiles it alone as the reference does (the difference comes from its imports): skipped"));
                 continue;
             }
+            // spec 001 FR9: slean's bytes may be one of the reference's own outputs (a race in
+            // Lean: two tasks realizing one constant). The reference compiles it again single-
+            // threaded and twice more as built.
+            slots.use_side(&c.toolchain, &b.reference_lean)?;
+            let mut single = c.clone();
+            single.args.insert(0, "-j1".to_string());
+            let mut reproduced = None;
+            for (i, cc) in [&single, &c, &c].into_iter().enumerate() {
+                if b.run(cc, &b.reference_lean, None, "reference-again")? == all {
+                    reproduced = Some(if i == 0 { "with -j1" } else { "on a rerun" });
+                    break;
+                }
+            }
+            slots.use_side(&c.toolchain, &b.slean_lean)?;
+            if let Some(how) = reproduced {
+                lines.push(format!("{m}: the reference itself produces slean's outputs {how} (nondeterministic in Lean; within its range, spec 001 FR9): skipped"));
+                continue;
+            }
             let none = b.run(&c, &b.slean_lean, Some("none"), "none")?;
             if none != want {
                 lines.push(format!(
