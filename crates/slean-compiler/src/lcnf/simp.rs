@@ -15,7 +15,11 @@ use crate::lcnf::compiler_m::{
     CompilerTrace, NormFVarResult, norm_args_imp, norm_expr_imp, norm_fun_decl, norm_fvar_imp,
     norm_let_decl, norm_params, rec_depth, throw_error, with_rec_depth,
 };
-use lean_calls::lean::compiler::lcnf::{compiler_m, infer_type, types};
+// This crate's own ports, called in place: through `lean_calls` they would go through Lean's ABI
+// (an exported entry per call, its results boxed).
+use crate::lcnf::compiler_m_ports::entries as compiler_m;
+use crate::lcnf::infer_type::entries as infer_type;
+use crate::lcnf::types::entries as types;
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::Key;
 use lean_containers::tree_map::TreeMapExt;
@@ -214,12 +218,22 @@ pub(crate) fn has_inline_attr(decl: &Decl, k: InlineAttributeKind) -> bool {
         .is_some_and(|b| b.get() as u8 == k as u8)
 }
 
+// The local context's lookups are read in place (compiler_m_ports.rs), not through Lean's ABI
+// (`findLetDecl?` & co. as exported entries): no Option boxed per lookup.
 pub(crate) fn find_let_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<LetDecl>> {
-    Ok(compiler_m::find_let_decl_q(m, PURE, f)?.get().cloned())
+    Ok(crate::lcnf::compiler_m_ports::find_let_decl(
+        m,
+        Purity::Pure,
+        f,
+    ))
 }
 
 fn find_fun_decl(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<FunDecl>> {
-    Ok(compiler_m::find_fun_decl_q(m, PURE, f)?.get().cloned())
+    Ok(crate::lcnf::compiler_m_ports::find_fun_decl(
+        m,
+        Purity::Pure,
+        f,
+    ))
 }
 
 /// `Simp.findFunDecl'?`: `findFunDecl?`, following aliases `let _x.i := _x.j`.
@@ -229,12 +243,20 @@ pub(crate) fn find_fun_decl_follow(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Opt
 
 /// `findFunDecl'? fvarId` (Simp/Basic.lean): `findFunDecl?`, following `let _x.i := _x.j` aliases.
 fn find_fun_decl_follow_pu(m: &mut CompilerM<'_>, pu: u8, f: &FVarId) -> Res<Option<FunDecl>> {
+    let pu = if pu == PURE {
+        Purity::Pure
+    } else {
+        Purity::Impure
+    };
     let mut f = f.clone();
     loop {
-        if let Some(d) = compiler_m::find_fun_decl_q(m, pu, &f)?.get().cloned() {
+        if let Some(d) = crate::lcnf::compiler_m_ports::find_fun_decl(m, pu, &f) {
             return Ok(Some(d));
         }
-        match compiler_m::find_let_value_q(m, pu, &f)?.get() {
+        match crate::lcnf::compiler_m_ports::find_let_decl(m, pu, &f)
+            .as_ref()
+            .map(|d| d.value())
+        {
             Some(v) => match v.view() {
                 LetValueView::Fvar { fvar_id, args } if args.is_empty() => f = fvar_id.clone(),
                 _ => return Ok(None),
@@ -309,7 +331,7 @@ fn let_value_beq(a: &LetValue, b: &LetValue) -> bool {
     match (a.view(), b.view()) {
         (LetValueView::Erased, LetValueView::Erased) => true,
         (LetValueView::Lit { value: x }, LetValueView::Lit { value: y }) => {
-            lean_calls::lean::compiler::lcnf::basic::inst_b_eq_lit_value_beq(x, y)
+            crate::derived::lean_compiler_lcnf_inst_beq_lit_value_beq(x, y)
         }
         (
             LetValueView::Proj {
@@ -467,7 +489,7 @@ impl Simp {
                     return Ok(());
                 }
                 CodeView::Jmp { fvar_id, args } => {
-                    let fd = compiler_m::get_fun_decl(m, PURE, fvar_id.clone())?;
+                    let fd = crate::lcnf::compiler_m_ports::get_fun_decl(m, Purity::Pure, fvar_id)?;
                     self.add_fun_occ(fd.fvar_id());
                     for a in args.iter() {
                         self.add_arg_occ(m, a)?;
@@ -533,14 +555,14 @@ impl Simp {
 
     /// `Simp.eraseLetDecl`.
     fn erase_let_decl(&mut self, m: &mut CompilerM<'_>, decl: &LetDecl) -> Res<()> {
-        compiler_m::erase_let_decl(m, PURE, decl)?;
+        compiler_m::erase_let_decl(m, Purity::Pure, decl)?;
         self.mark_simplified();
         Ok(())
     }
 
     /// `Simp.eraseFunDecl`.
     fn erase_fun_decl(&mut self, m: &mut CompilerM<'_>, decl: &FunDecl) -> Res<()> {
-        compiler_m::erase_fun_decl(m, PURE, decl, true)?;
+        compiler_m::erase_fun_decl(m, Purity::Pure, decl, true)?;
         self.mark_simplified();
         Ok(())
     }
@@ -582,16 +604,14 @@ impl Simp {
         }
         let key = NameKey(decl_name.clone());
         let num_occs = self.inline_stack_occs.get(&key).copied().unwrap_or(0) + 1;
-        let inline_if_reduce =
-            match lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
-                .get()
-            {
-                Some(sig) => has_inline_attr(
-                    <Decl as lean_obj::Value>::cast_ref(sig.snd()),
-                    InlineAttributeKind::InlineIfReduce,
-                ),
-                None => false,
-            };
+        let inline_if_reduce = match crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?.get()
+        {
+            Some(sig) => has_inline_attr(
+                <Decl as lean_obj::Value>::cast_ref(sig.snd()),
+                InlineAttributeKind::InlineIfReduce,
+            ),
+            None => false,
+        };
         let max = nat(config_options(m).max_rec_inline_if_reduce());
         if recursive && inline_if_reduce && num_occs > max {
             let msg = slean_core::m!(
@@ -746,7 +766,7 @@ impl Simp {
                     _ => unreachable!("attachCodeDecls: an impure declaration"),
                 };
             } else {
-                compiler_m::erase_code_decl(m, PURE, decl)?;
+                compiler_m::erase_code_decl(m, Purity::Pure, decl)?;
             }
         }
         Ok(code)
@@ -780,7 +800,7 @@ impl Simp {
             return Ok(None);
         };
         let discr_type = compiler_m::get_type(m, discr.clone())?;
-        let e_type = infer_type::lcnf_infer_type(m, e.clone())?;
+        let e_type = infer_type::infer_type(m, e.clone())?;
         if !infer_type::eqv_types(discr_type, e_type) {
             return Ok(None);
         }
@@ -868,8 +888,9 @@ impl Discr {
                     args: ctor_args,
                 };
                 let saved_info = self.discr_ctor_map.insert(dkey.clone(), info);
-                let ekey = ExprKey(lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(
-                    PURE, ctor,
+                let ekey = ExprKey(crate::lcnf::basic_ports::entries::let_value_to_expr(
+                    Purity::Pure,
+                    ctor,
                 ));
                 let saved_discr = self.ctor_discr_map.insert(ekey.clone(), discr.clone());
                 DiscrSaved {

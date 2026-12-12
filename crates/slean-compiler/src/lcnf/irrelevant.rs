@@ -19,7 +19,7 @@ pub fn has_trivial_structure_q(
     info_ext: &MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>,
     decl_name: &Name,
 ) -> Result<lean_types::Option<TrivialStructureInfo>, Exception> {
-    if lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(decl_name) {
+    if crate::lcnf::util::is_runtime_builtin_type(decl_name) {
         return Ok(lean_types::Option::none());
     }
     let info = get_const_info(m, decl_name.clone())?;
@@ -195,7 +195,7 @@ pub fn compute_has_trivial_structure_q(
 ) -> Result<Option<TrivialStructureInfo>, Exception> {
     use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi as _;
     use lean_types::lean::declaration::InductiveValApi as _;
-    if lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(decl_name) {
+    if crate::lcnf::util::is_runtime_builtin_type(decl_name) {
         return Ok(None);
     }
     let info = get_const_info(m, decl_name.clone())?;

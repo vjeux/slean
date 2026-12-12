@@ -960,9 +960,7 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
             };
             let num_ctors = ind_val.ctors().iter().count();
             if num_ctors == 1
-                || lean_calls::lean::compiler::lcnf::util::is_runtime_builtin_type(
-                    ind_val.to_constant_val().name(),
-                )
+                || crate::lcnf::util::is_runtime_builtin_type(ind_val.to_constant_val().name())
             {
                 return Ok(None);
             }
