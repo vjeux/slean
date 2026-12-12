@@ -468,6 +468,7 @@ Lean.Elab.Structural.prettyParam = pre_definition::structural::find_rec_arg::pre
 Lean.Elab.Structural.prettyRecArg = pre_definition::structural::find_rec_arg::pretty_rec_arg
 Lean.Elab.Structural.prettyParameterSet = pre_definition::structural::find_rec_arg::pretty_parameter_set
 _private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.getIndexMinPos = pre_definition::structural::find_rec_arg::get_index_min_pos
+# pending (batch off until the landing gate): Lean.Elab.Structural.maxCombinationSize = pre_definition::structural::find_rec_arg::max_combination_size
 _private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadIndexDep? = pre_definition::structural::find_rec_arg::has_bad_index_dep_q
 _private.Lean.Elab.PreDefinition.Structural.FindRecArg.0.Lean.Elab.Structural.hasBadParamDep? = pre_definition::structural::find_rec_arg::has_bad_param_dep_q
 Lean.Elab.Structural.nonIndicesFirst = pre_definition::structural::find_rec_arg::non_indices_first
