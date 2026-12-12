@@ -102,3 +102,54 @@ fn compile_pile_hot() {
 fn jit_pile_hot() {
     pile("jit", &["--hot"], 1);
 }
+
+/// spec 015 FR10: a batch compiles the hot function and only the callees the interpreter ran:
+/// `tests/jit/cold_callee.lean`'s `f` is compiled alone (it never called `g` before it got hot),
+/// and `g` later in a batch of its own, with the program's output unchanged.
+#[test]
+fn jit_compiles_hot_code_only() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("jit");
+    let tmp = std::env::temp_dir().join(format!("slean-ir-hot-only-{}", std::process::id()));
+    std::fs::create_dir_all(&tmp).unwrap();
+    let log = tmp.join("jit.log");
+    let tools = Tools {
+        lean: sysroot.join("bin").join("lean"),
+        slean_ir: PathBuf::from(env!("CARGO_BIN_EXE_slean-ir")),
+        sysroot,
+        run_args: Vec::new(),
+        aot: false,
+        run_env: vec![
+            ("SLEAN_JIT".to_string(), "1".to_string()),
+            ("SLEAN_JIT_THRESHOLD".to_string(), "64".to_string()),
+            (
+                "SLEAN_JIT_LOG".to_string(),
+                log.to_string_lossy().into_owned(),
+            ),
+        ],
+        tmp: tmp.clone(),
+        timeout: Duration::from_secs(300),
+    };
+    let outcome = slean_ir::harness::run_test(&dir, "cold_callee.lean", &tools);
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    let _ = std::fs::remove_dir_all(&tmp);
+    assert_eq!(outcome, Outcome::Pass, "{text}");
+    let lines: Vec<&str> = text.lines().collect();
+    let batch = |f: &str| {
+        lines
+            .iter()
+            .position(|l| l.starts_with(&format!("slean-ir jit: {f} (")))
+            .unwrap_or_else(|| panic!("no batch for {f}:\n{text}"))
+    };
+    let (f, g) = (batch("f"), batch("g"));
+    assert!(f < g, "f must be compiled before g:\n{text}");
+    for i in [f, g] {
+        assert!(
+            lines[i].ends_with(" 1 functions)"),
+            "a batch of one function expected: {}",
+            lines[i]
+        );
+    }
+}
