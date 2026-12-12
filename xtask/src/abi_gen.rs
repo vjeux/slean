@@ -876,6 +876,10 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
         // spec 016 FR52: the declarations this crate records unreferenced keep no forward.
         let dead = unreferenced_symbols(&text);
+        // spec 016 FR46: the derived defaults lean-derive leaves to the constants generator.
+        let left_out = derived_left_out(
+            &std::fs::read_to_string(dir.join("derived-left-out.txt")).unwrap_or_default(),
+        );
         // The constants are computed from the other ports, so a constant ported in the generated
         // section stays a candidate (the generation is a fixpoint).
         let ports_text = if constants {
@@ -1015,7 +1019,10 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     })
                     .map(|d| d.name().clone())
                     .collect();
-                let hand = lean_abi_gen::calls::hand_written(&search, module, &candidates)?;
+                let mut hand = lean_abi_gen::calls::hand_written(&search, module, &candidates)?;
+                // spec 016 FR46: the derived defaults lean-derive leaves to this generator
+                // (`derived-left-out.txt`, written by `abi-gen --safe`: closures in their fields).
+                hand.extend(left_out.iter().cloned());
                 // spec 016 FR46 (initializer-computed constants): the
                 // module's init schedule's constant steps join the alias statics as targets, and
                 // each module's coverage is reported (generated, ported by hand or lean-derive,
@@ -3283,6 +3290,16 @@ fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
         .collect()
 }
 
+/// spec 016 FR46: the declarations a crate's `derived-left-out.txt` lists (one Lean name per
+/// line, `#` comments): derived defaults lean-derive leaves to the constants generator.
+fn derived_left_out(text: &str) -> Vec<slean_ir::name::Name> {
+    text.lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+        .map(slean_ir::name::Name::parse_escaped)
+        .collect()
+}
+
 /// spec 016 FR52: whether forward `sym` is a declaration recorded unreferenced, or its boxed or
 /// `_redArg` form: nothing calls the original, and the IR interpreter compiles a declaration with
 /// no native symbol from its IR.
@@ -3293,6 +3310,23 @@ fn dead_forward(sym: &str, dead: &std::collections::HashSet<String>) -> bool {
 }
 #[cfg(test)]
 mod tests {
+
+    /// spec 016 FR46: `derived-left-out.txt` lists Lean names, one per line, `#` comments and blank
+    /// lines skipped.
+    #[test]
+    fn derived_left_out_lists_names() {
+        let names = super::derived_left_out(
+            "# from abi-gen --safe\nLean.TagAttribute.instInhabited.default\n\n  Lake.instInhabitedPackage.default  \n",
+        );
+        let names: Vec<String> = names.iter().map(|n| n.to_string()).collect();
+        assert_eq!(
+            names,
+            [
+                "Lean.TagAttribute.instInhabited.default",
+                "Lake.instInhabitedPackage.default"
+            ]
+        );
+    }
 
     /// spec 016 FR52: a declaration recorded unreferenced keeps no forward, nor do its boxed and
     /// `_redArg` forms; other declarations keep theirs.
