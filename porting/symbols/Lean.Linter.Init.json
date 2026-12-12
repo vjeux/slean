@@ -1,0 +1,16 @@
+{"module": "Lean.Linter.Init", "symbols": [
+{"boxed":null,"by_library":{"Lean":18},"decl":"Lean.Linter.Init","form":"init","modules":18,"references":18,"symbol":"initialize_Lean_Linter_Init"},
+{"boxed":"l_Lean_Linter_addBuiltinLinterSet___boxed","by_library":{"Lean":2},"decl":"Lean.Linter.addBuiltinLinterSet","form":"call","modules":2,"references":2,"symbol":"l_Lean_Linter_addBuiltinLinterSet"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Linter.envLinterOptionsRef","form":"global","modules":1,"references":1,"symbol":"l_Lean_Linter_envLinterOptionsRef"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Linter.envLinterSnapshotExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Linter_envLinterSnapshotExt"},
+{"boxed":"l_Lean_Linter_getEnvLinterSnapshotEntry_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.getEnvLinterSnapshotEntry?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_getEnvLinterSnapshotEntry_x3f"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Linter.getLinterOptions._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Linter_getLinterOptions___redArg"},
+{"boxed":"l_Lean_Linter_getLinterValue___boxed","by_library":{"Batteries":3,"Lean":46,"Mathlib":66},"decl":"Lean.Linter.getLinterValue","form":"call","modules":70,"references":115,"symbol":"l_Lean_Linter_getLinterValue"},
+{"boxed":null,"by_library":{"Batteries":3,"Lean":39,"Mathlib":33},"decl":"Lean.Linter.instInhabitedLinterSetsState.default","form":"global","modules":67,"references":75,"symbol":"l_Lean_Linter_instInhabitedLinterSetsState_default"},
+{"boxed":"l_Lean_Linter_isLinterEnabledByOptions___boxed","by_library":{"Lean":1},"decl":"Lean.Linter.isLinterEnabledByOptions","form":"call","modules":1,"references":1,"symbol":"l_Lean_Linter_isLinterEnabledByOptions"},
+{"boxed":null,"by_library":{"Batteries":3,"Lean":36,"Mathlib":34},"decl":"Lean.Linter.linterMessageTag","form":"global","modules":67,"references":73,"symbol":"l_Lean_Linter_linterMessageTag"},
+{"boxed":null,"by_library":{"Batteries":3,"Lean":41,"Mathlib":33},"decl":"Lean.Linter.linterSetsExt","form":"global","modules":68,"references":77,"symbol":"l_Lean_Linter_linterSetsExt"},
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Linter.logLintIf._redArg","form":"call","modules":2,"references":6,"symbol":"l_Lean_Linter_logLintIf___redArg"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Linter.logLint._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Linter_logLint___redArg"},
+{"boxed":"l_Lean_MessageData_isLinterMessage___boxed","by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.MessageData.isLinterMessage","form":"call","modules":2,"references":2,"symbol":"l_Lean_MessageData_isLinterMessage"}
+]}

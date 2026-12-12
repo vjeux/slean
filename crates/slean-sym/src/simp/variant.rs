@@ -1,0 +1,32 @@
+//! Port of Lean v4.36.0's `src/Lean/Meta/Sym/Simp/Variant.lean` (Copyright (c) 2026 Lean FRO, LLC,
+//! Apache 2.0): named `Sym.simp` variants, read from `symSimpVariantExtension` (registered by Lean's
+//! `builtin_initialize`).
+
+use lean_containers::HashMapExt;
+use lean_obj::Obj;
+use lean_types::init::prelude::Name;
+use lean_types::lean::environment::{
+    EnvExtensionApi as _, LeanEnvironment, PersistentEnvExtensionApi as _,
+};
+use lean_types::lean::meta::sym::simp::variant::SymSimpVariant;
+use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+use lean_types::lean_std::data::hash_map::basic::HashMap;
+use lean_types::prelude::*;
+
+type VariantMap = HashMap<Name, SymSimpVariant>;
+
+/// `getSymSimpVariant? env name`: `(symSimpVariantExtension.getState env)[name]?`.
+pub fn get_sym_simp_variant_q(
+    env: LeanEnvironment,
+    name: &Name,
+) -> lean_types::Option<SymSimpVariant> {
+    let ext: ScopedEnvExtension<Obj, Obj, VariantMap> = ScopedEnvExtension::from_obj(
+        lean_calls::lean::meta::sym::simp::variant::SYM_SIMP_VARIANT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let inh = lean_types::init::prelude::Inhabited::mk(VariantMap::empty());
+    let mode = ext.ext().to_env_extension().async_mode().clone();
+    let map = lean_calls::lean::scoped_env_extension::get_state(&inh, &ext, env, &mode, false);
+    lean_types::Option::from_option(map.get(name).cloned())
+}

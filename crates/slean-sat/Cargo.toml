@@ -1,0 +1,9 @@
+[package]
+name = "slean-sat"
+description = "bv_decide's SAT pipeline in plain Rust: a flat-buffer LRAT checker with the verdicts of Lean v4.36.0's `Std.Tactic.BVDecide.LRAT.check`, and Lean's LRAT text and binary formats (perf-sat track; no Lean objects, no unsafe)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]

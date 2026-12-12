@@ -1,0 +1,272 @@
+//! `cargo xtask ports-check`: the ports' consistency check `xtask slean` runs while building
+//! (spec 004 FR20), without compiling: every Lean module Rust swaps in must define all its
+//! required symbols (stdlib's "only partly defined in Rust" error). The Rust side is read from
+//! the generated glue (port functions, boxed and `_redArg` forms, extern boxed forms, globals,
+//! swapped modules' initializers) and the hand-written `#[no_mangle]` items instead of compiled
+//! libraries, so the lander's check-only push runs it in seconds (the coordinator, Dec 12: main
+//! landed a state at 500cbc39 that `xtask slean` refused to build).
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+
+pub const USAGE: &str = "  ports-check [--lean-build DIR]
+      The ports' consistency check of `xtask slean`, without compiling: every Lean module Rust
+      swaps in defines all its required symbols (referenced from other objects, its
+      initializers, its public declarations). Reads Lean's objects from target/slean/obj (built
+      by `xtask stdlib`) and the Rust side from the generated glue and `#[no_mangle]` items.
+";
+
+/// The `#[no_mangle]` functions and statics of hand-written Rust (outside gen/).
+fn no_mangle_items(root: &Path) -> BTreeSet<String> {
+    let mut files = vec![];
+    crate::util::walk(&root.join("crates"), &mut files);
+    let mut out = BTreeSet::new();
+    for f in files
+        .iter()
+        .filter(|f| f.extension().is_some_and(|e| e == "rs"))
+    {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        out.extend(no_mangle_names(&text));
+    }
+    out
+}
+
+/// The item names a `#[no_mangle]` (or `#[unsafe(no_mangle)]`) attribute marks in `text`.
+fn no_mangle_names(text: &str) -> Vec<String> {
+    let lines: Vec<&str> = text.lines().collect();
+    let mut out = vec![];
+    for (i, l) in lines.iter().enumerate() {
+        if !l.contains("no_mangle") || !l.trim_start().starts_with("#[") {
+            continue;
+        }
+        for next in lines.iter().skip(i + 1).take(4) {
+            let t = next.trim_start();
+            if t.starts_with("#[") || t.starts_with("///") || t.starts_with("//") {
+                continue;
+            }
+            let after = t
+                .split_once(" fn ")
+                .map(|(_, r)| r)
+                .or_else(|| t.split_once("static mut ").map(|(_, r)| r))
+                .or_else(|| t.split_once("static ").map(|(_, r)| r));
+            if let Some(r) = after {
+                let name: String = r
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if !name.is_empty() {
+                    out.push(name);
+                }
+            }
+            break;
+        }
+    }
+    out
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let args: Vec<String> = args.collect();
+    let root = crate::util::repo_root();
+    let lean_build = args
+        .iter()
+        .position(|a| a == "--lean-build")
+        .and_then(|i| args.get(i + 1))
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("target/lean4/build/release/stage1"));
+    let temp = lean_build.join("lib/temp");
+    let obj = root.join("target/slean/obj");
+    if !obj.is_dir() || !temp.is_dir() {
+        return Err(format!(
+            "ports-check needs Lean's C ({}) and its objects ({}): run `cargo xtask lean-build` and `cargo xtask stdlib` first",
+            temp.display(),
+            obj.display()
+        ));
+    }
+    let mut files = vec![];
+    crate::util::walk(&temp, &mut files);
+    let mut units: Vec<(String, PathBuf)> = vec![];
+    for c in files
+        .iter()
+        .filter(|c| c.extension().is_some_and(|e| e == "c"))
+    {
+        let Ok(rel) = c.strip_prefix(&temp) else {
+            continue;
+        };
+        let pkg = rel
+            .components()
+            .next()
+            .map(|p| {
+                p.as_os_str()
+                    .to_string_lossy()
+                    .trim_end_matches(".c")
+                    .to_string()
+            })
+            .unwrap_or_default();
+        if !["Lean", "Lake", "LeanExport"].contains(&pkg.as_str()) {
+            continue;
+        }
+        let o = obj.join(rel).with_extension("o");
+        if o.exists() {
+            units.push((
+                rel.with_extension("").to_string_lossy().replace('/', "."),
+                o,
+            ));
+        }
+    }
+    units.sort();
+    let mut replaced = crate::link_check::rust_provided(&root);
+    replaced.extend(no_mangle_items(&root));
+    replaced.extend(glue_forwards_and_initializers(&root));
+    let dead = crate::refscan::marked_symbols(&root);
+    let mut referenced: BTreeSet<String> = BTreeSet::new();
+    let mut defs_of = vec![];
+    for (m, o) in &units {
+        referenced.extend(crate::symbols::object_undefined(o)?);
+        defs_of.push((m, crate::symbols::object_definitions(o)?));
+    }
+    let mut partly = vec![];
+    let mut swapped = 0;
+    for (m, defs) in &defs_of {
+        if !defs.iter().any(|s| replaced.contains(s)) {
+            continue;
+        }
+        swapped += 1;
+        let (missing, _) = crate::stdlib::missing_required(m, defs, &replaced, &referenced, &dead);
+        if !missing.is_empty() {
+            partly.push(format!(
+                "module {m} is only partly defined in Rust; missing: {}",
+                missing.join(" ")
+            ));
+        }
+    }
+    let head = std::process::Command::new("git")
+        .args(["rev-parse", "--short=8", "HEAD"])
+        .current_dir(&root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default();
+    if partly.is_empty() {
+        println!("ports-check at {head}: {swapped} swapped modules, each wholly defined in Rust");
+        Ok(())
+    } else {
+        Err(format!(
+            "ports-check at {head}: {} of {swapped} swapped modules only partly defined in Rust (`xtask slean` refuses them):\n{}",
+            partly.len(),
+            partly.join("\n")
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// spec 004 FR20: `#[no_mangle]` and `#[unsafe(no_mangle)]` items are Rust definitions,
+    /// functions and statics alike (positive control: an unmarked function is not one).
+    #[test]
+    fn no_mangle_items_are_read() {
+        let text = "#[unsafe(no_mangle)]\npub extern \"C\" fn lean_foo(x: u8) -> u8 { x }\n#[no_mangle]\n/// doc\npub static mut l_Lean_g: usize = 0;\npub fn not_exported() {}\n";
+        assert_eq!(super::no_mangle_names(text), ["lean_foo", "l_Lean_g"]);
+    }
+}
+
+/// What the glue defines besides its ports, in the hybrid binary `xtask slean` builds: each
+/// `forward [...]` entry's forwarder (it calls the original under `slean_lean_<symbol>`) and each
+/// swapped module's three initializers (`initialize_`, `runtime_initialize_`, `meta_initialize_`).
+fn glue_forwards_and_initializers(root: &Path) -> BTreeSet<String> {
+    let mut out = BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        out.extend(forwards_and_initializers(&text));
+    }
+    out
+}
+
+fn forwards_and_initializers(text: &str) -> Vec<String> {
+    let mut out = vec![];
+    let mut open = false;
+    for line in text.lines() {
+        let t = line.trim();
+        if let Some(rest) = t.strip_prefix("module ")
+            && let Some((_, r)) = rest.split_once('"')
+            && let Some((m, _)) = r.split_once('"')
+        {
+            let init = m.replace('.', "_");
+            for p in ["initialize_", "runtime_initialize_", "meta_initialize_"] {
+                out.push(format!("{p}{init}"));
+            }
+            continue;
+        }
+        // `native fn lean_x(…) = … boxed l_X___boxed;`: a native entry and its boxed form.
+        if let Some(r) = t.strip_prefix("native fn ") {
+            let name: String = r
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            out.push(name);
+            if let Some((_, b)) = r.split_once(" boxed ") {
+                let boxed: String = b
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                out.push(boxed);
+            }
+            continue;
+        }
+        // `aliases [l_X, …]`: statics the glue defines over the original's.
+        if let Some(r) = t.strip_prefix("aliases [") {
+            out.extend(
+                r.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .filter(|s| s.starts_with("l_"))
+                    .map(str::to_string),
+            );
+            continue;
+        }
+        let body = if let Some(r) = t.strip_prefix("forward [") {
+            open = !r.trim_end().ends_with("];");
+            Some(r)
+        } else if open {
+            if t.starts_with("];") || t.ends_with("];") {
+                open = false;
+            }
+            Some(t)
+        } else {
+            None
+        };
+        if let Some(b) = body
+            && b.contains('(')
+            && b.contains("->")
+        {
+            let sym = b.split('(').next().unwrap_or("").trim();
+            if sym.starts_with("l_") || sym.starts_with("lean_") {
+                out.push(sym.to_string());
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod glue_tests {
+    /// spec 004 FR20: a forward entry's forwarder and a swapped module's initializers are glue
+    /// definitions (positive control: a symbol only named in a comment is not).
+    #[test]
+    fn forwards_and_initializers_are_glue_definitions() {
+        let text = "export! {\n    module m = \"Lean.M\";\n    native fn lean_m_n(x0: O) -> O = crate::n boxed l_Lean_M_n___boxed;\n    aliases [l_Lean_M_a];\n    forward [\n        l_Lean_M_f(O) -> O; // Lean.M.f def\n    ];\n}\n// l_Lean_M_not\n";
+        let d = super::forwards_and_initializers(text);
+        for s in [
+            "l_Lean_M_f",
+            "initialize_Lean_M",
+            "runtime_initialize_Lean_M",
+            "meta_initialize_Lean_M",
+        ] {
+            assert!(d.contains(&s.to_string()), "{s}: {d:?}");
+        }
+        assert!(!d.contains(&"l_Lean_M_not".to_string()));
+    }
+}

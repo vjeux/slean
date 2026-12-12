@@ -1,0 +1,413 @@
+//! Ports of Lean v4.36.0's `src/Lean/Meta/HasNotBit.lean`, `src/Lean/Meta/NatTable.lean` and
+//! `src/Lean/Meta/SameCtorUtils.lean` (Copyright Lean FRO, Apache 2.0) on SAFETY.md's safe API:
+//! the `Nat.hasNotBit` mask terms and proofs, `Nat.ble`-indexed lookup tables, and the
+//! constructor-field occurrence test. `withSharedCtorIndices` (continuation-passing, generic in
+//! its result) stays compiled.
+
+#![forbid(unsafe_code)]
+
+use crate::basic::{MetaM, MetaOps};
+use crate::imports::MetaResult;
+use lean_calls::lean as lc;
+use lean_obj::{LArray, Nat};
+use slean_core::rt::views::*;
+use slean_leanobj::fx::FxHashSet;
+
+type R<T> = MetaResult<T>;
+
+slean_core::static_name! {
+    N_NAT_HAS_NOT_BIT = "Nat.hasNotBit";
+    N_NAT_NE_OF_BEQ_EQ_FALSE = "Nat.ne_of_beq_eq_false";
+    N_NAT_EQ_OF_BEQ_EQ_TRUE = "Nat.eq_of_beq_eq_true";
+    N_EQ_REFL = "Eq.refl";
+    N_BOOL = "Bool";
+    N_BOOL_FALSE = "Bool.false";
+    N_COND = "cond";
+    N_NAT_BLE = "Nat.ble";
+}
+
+fn konst(n: &Name, us: &[Level]) -> Expr {
+    Expr::r#const(
+        n.clone(),
+        us.iter()
+            .rev()
+            .fold(List::nil(), |l, u| List::cons(u.clone(), l)),
+    )
+}
+
+fn app_n(f: Expr, args: &[Expr]) -> Expr {
+    args.iter().fold(f, |f, a| Expr::app(f, a.clone()))
+}
+
+/// `mkHasNotBit e ns`.
+pub fn mk_has_not_bit(e: &Expr, ns: &[Nat]) -> Expr {
+    let mut mask = Nat::small(0);
+    for n in ns {
+        mask = mask.lor(&Nat::small(1).shiftl(n));
+    }
+    app_n(
+        konst(N_NAT_HAS_NOT_BIT.get(), &[]),
+        &[lc::expr::mk_raw_nat_lit(mask), e.clone()],
+    )
+}
+
+/// `mkHasNotBitProof e ns`.
+pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: &Expr, ns: &[Nat]) -> R<Expr> {
+    let Some((_, lhs, rhs)) = crate::match_util::match_ne_q(m, &mk_has_not_bit(e, ns))? else {
+        return crate::imports::panic_meta(
+            m,
+            "Lean.mkHasNotBitProof",
+            "Lean.Meta.HasNotBit",
+            35,
+            57,
+            "unreachable code has been reached",
+        );
+    };
+    let refl = app_n(
+        konst(N_EQ_REFL.get(), &[Level::succ(Level::zero())]),
+        &[konst(N_BOOL.get(), &[]), konst(N_BOOL_FALSE.get(), &[])],
+    );
+    Ok(app_n(
+        konst(N_NAT_NE_OF_BEQ_EQ_FALSE.get(), &[]),
+        &[lhs, rhs, refl],
+    ))
+}
+
+/// `isHasNotBit? e`.
+pub fn is_has_not_bit_q(e: &Expr) -> Option<Expr> {
+    crate::expr_match::safe::app_args(e, N_NAT_HAS_NOT_BIT.get(), 2).map(|a| a[1].clone())
+}
+
+/// `refutableHasNotBit? e`.
+pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: &Expr) -> R<Option<Expr>> {
+    let Some(a) = crate::expr_match::safe::app_args_m(m, e, N_NAT_HAS_NOT_BIT.get(), 2) else {
+        return Ok(None);
+    };
+    let (mask, bit) = (a[0].clone(), a[1].clone());
+    let bit2 = m.whnf(bit)?;
+    if lean_types::expr_data::ExprDataApi::has_fvar(&bit2) {
+        return Ok(None);
+    }
+    let t = app_n(konst(N_NAT_HAS_NOT_BIT.get(), &[]), &[mask, bit2]);
+    let Some((_, lhs, rhs)) = crate::match_util::match_ne_q(m, &t)? else {
+        return crate::imports::panic_meta(
+            m,
+            "Lean.refutableHasNotBit?",
+            "Lean.Meta.HasNotBit",
+            55,
+            84,
+            "unreachable code has been reached",
+        );
+    };
+    if m.is_def_eq(lhs.clone(), rhs.clone())? {
+        Ok(Some(app_n(
+            konst(N_NAT_EQ_OF_BEQ_EQ_TRUE.get(), &[]),
+            &[lhs, rhs, lc::expr::REFL_BOOL_TRUE.get().clone()],
+        )))
+    } else {
+        Ok(None)
+    }
+}
+
+/// `mkNatLookupTable i type es`.
+pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: &Expr, ty: &Expr, es: &[Expr]) -> R<Expr> {
+    if es.is_empty() {
+        return crate::imports::panic_meta(
+            m,
+            "Lean.mkNatLookupTable",
+            "Lean.Meta.NatTable",
+            27,
+            4,
+            "mkNatLookupTable: expected non-empty array",
+        );
+    }
+    let u = crate::infer_type::get_level(m, ty)?;
+    fn go(i: &Expr, ty: &Expr, u: &Level, es: &[Expr], start: usize, stop: usize) -> Expr {
+        if start + 1 == stop {
+            return es[start].clone();
+        }
+        let mid = (start + stop) / 2;
+        let low = go(i, ty, u, es, start, mid);
+        let high = go(i, ty, u, es, mid, stop);
+        let cond = app_n(
+            konst(N_NAT_BLE.get(), &[]),
+            &[i.clone(), lc::expr::mk_raw_nat_lit(Nat::small(mid - 1))],
+        );
+        app_n(
+            konst(N_COND.get(), &[u.clone()]),
+            &[ty.clone(), cond, low, high],
+        )
+    }
+    Ok(go(i, ty, &u, es, 0, es.len()))
+}
+
+/// `occursOrInType lctx e t`: some subterm of `t` is `e`, or a free variable whose type
+/// mentions `e`.
+pub fn occurs_or_in_type(lctx: &LocalContext, e: &Expr, t: &Expr) -> bool {
+    let test = |s: &Expr| -> bool {
+        if let ExprView::Fvar { fvar_id } = s.view() {
+            if let Some(decl) = lc::local_context::find_q(lctx.clone(), fvar_id.clone()).get() {
+                return s == e
+                    || lc::util::find_expr::occurs(e.clone(), &lc::local_context::r_type(decl));
+            }
+        }
+        s == e
+    };
+    // `t.find? go |>.isSome`: a preorder search, subterms visited once by identity.
+    let mut seen: FxHashSet<usize> = FxHashSet::default();
+    let mut todo = vec![t.clone()];
+    while let Some(s) = todo.pop() {
+        if !seen.insert(s.as_obj().addr()) {
+            continue;
+        }
+        if test(&s) {
+            return true;
+        }
+        match s.view() {
+            ExprView::App { r#fn, arg } => {
+                todo.push(arg.clone());
+                todo.push(r#fn.clone());
+            }
+            ExprView::Lam {
+                binder_type, body, ..
+            }
+            | ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                todo.push(body.clone());
+                todo.push(binder_type.clone());
+            }
+            ExprView::LetE {
+                r#type,
+                value,
+                body,
+                ..
+            } => {
+                todo.push(body.clone());
+                todo.push(value.clone());
+                todo.push(r#type.clone());
+            }
+            ExprView::Mdata { expr, .. } => todo.push(expr.clone()),
+            ExprView::Proj { r#struct, .. } => todo.push(r#struct.clone()),
+            _ => {}
+        }
+    }
+    false
+}
+
+/// `occursInCtorTypeMask ctorName`.
+pub fn occurs_in_ctor_type_mask(m: &mut MetaM<'_>, ctor_name: &Name) -> R<Vec<bool>> {
+    use lean_types::lean::declaration::{
+        ConstantInfoView, ConstantValApi as _, ConstructorValApi as _,
+    };
+    // `getConstInfoCtor ctorName`.
+    let Some(cinfo) = crate::imports::environment_find_q(&m.env(), ctor_name) else {
+        return crate::imports::throw_unknown_constant::<lean_obj::Obj>(m, ctor_name.clone())
+            .map(|_| unreachable!("a throw returned"));
+    };
+    let ctor = match cinfo.view() {
+        ConstantInfoView::CtorInfo { val } => val.clone(),
+        _ => {
+            let msg = slean_core::m!(
+                "`",
+                lc::message::of_const_name(ctor_name.clone(), false),
+                "` is not a constructor"
+            );
+            return crate::imports::throw_error_meta(m, msg);
+        }
+    };
+    let num_params = ctor.num_params().to_u64().unwrap_or(0) as usize;
+    let num_fields = ctor.num_fields().to_u64().unwrap_or(0) as usize;
+    let ty = ctor.to_constant_val().r#type().clone();
+    m.forall_telescope_reducing_aux(ty, Some(num_params), false, false, |m, _, ctor_ret| {
+        m.forall_telescope_reducing_aux(
+            ctor_ret,
+            Some(num_fields),
+            false,
+            false,
+            |m, ys, ctor_ret| {
+                let ctor_ret = m.whnf(ctor_ret)?;
+                let ctor_ret = lc::meta::transform::beta_reduce(m.core_mut(), ctor_ret)?;
+                let lctx = m.lctx().clone();
+                Ok(ys
+                    .iter()
+                    .map(|y| occurs_or_in_type(&lctx, y, &ctor_ret))
+                    .collect())
+            },
+        )
+    })
+}
+
+/// `withSharedCtorIndices.go zs2 mask todo acc` (`assert!` with Lean's text and position).
+#[allow(clippy::too_many_arguments)]
+fn with_shared_ctor_indices_go(
+    m: &mut MetaM<'_>,
+    ctor: &Expr,
+    mut zs2: Vec<Expr>,
+    mask: &[bool],
+    todo: &[Expr],
+    mut acc: Vec<Expr>,
+    k: &lean_obj::Obj,
+    indices: &LArray<Expr>,
+    zs: &[Expr],
+) -> R<lean_obj::Obj> {
+    match (mask.split_first(), todo.split_first()) {
+        (Some((true, mask2)), Some((z, todo2))) => {
+            zs2.push(z.clone());
+            with_shared_ctor_indices_go(m, ctor, zs2, mask2, todo2, acc, k, indices, zs)
+        }
+        (Some((false, mask2)), Some((_, todo2))) => {
+            use lean_types::init::prelude::InhabitedApi as _;
+            let app = zs2
+                .iter()
+                .fold(ctor.clone(), |f, z| Expr::app(f, z.clone()));
+            let t = m.infer_type(app)?;
+            let t = crate::meta_basic::exports::whnf_forall(m, t)?;
+            let ExprView::ForallE {
+                binder_name,
+                binder_type,
+                ..
+            } = t.view()
+            else {
+                let _: Nat = lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Nat::small(0)),
+                    lean_obj::LString::new(
+                        "PANIC at Lean.Meta.withSharedCtorIndices.go Lean.Meta.SameCtorUtils:91:8: assertion violation: t.isForall\n        ",
+                    ),
+                );
+                return Err(lc::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone());
+            };
+            let n = lean_calls::init::meta::defs::append_after(
+                binder_name.clone(),
+                lean_obj::LString::new("'"),
+            );
+            let d = binder_type.clone();
+            m.with_local_decl(
+                n,
+                lean_types::lean::expr::BinderInfo::Default,
+                d,
+                |m, z2| {
+                    zs2.push(z2.clone());
+                    acc.push(z2);
+                    with_shared_ctor_indices_go(m, ctor, zs2, mask2, todo2, acc, k, indices, zs)
+                },
+            )
+        }
+        _ => <lean_obj::closure::Closure as lean_obj::Value>::from_obj(k.clone())
+            .call(
+                m,
+                vec![
+                    LArray::from_vec(acc).into_obj(),
+                    indices.clone().into_obj(),
+                    LArray::from_vec(zs.to_vec()).into_obj(),
+                    LArray::from_vec(zs2).into_obj(),
+                ],
+            )
+            .map_err(lean_types::lean::exception::Exception::from_obj),
+    }
+}
+
+/// `withSharedCtorIndices ctor k`: in the constructor type's telescope, its result reduced
+/// (`whnf`, `Core.betaReduce`) gives the inductive's indices; the fields that occur in the
+/// result type are shared, the others get a primed copy; `k` gets the fields followed by the
+/// copies, the indices, the fields and the second application's fields.
+pub fn with_shared_ctor_indices(
+    m: &mut MetaM<'_>,
+    ctor: Expr,
+    k: lean_obj::Obj,
+) -> R<lean_obj::Obj> {
+    use lean_types::lean::declaration::InductiveValApi as _;
+    let ctor_type = m.infer_type(ctor.clone())?;
+    m.forall_telescope_reducing(ctor_type, false, false, |m, zs, ctor_ret| {
+        let ctor_ret = m.whnf(ctor_ret)?;
+        let ctor_ret = crate::transform::beta_reduce(m.inner_mut(), &ctor_ret)?;
+        let ind_name = lc::expr::const_name_bang(&lc::expr::get_app_fn(&ctor_ret));
+        let ind = match crate::imports::environment_find_q(&m.env(), &ind_name)
+            .as_ref()
+            .map(|c| c.view())
+        {
+            Some(lean_types::lean::declaration::ConstantInfoView::InductInfo { val }) => {
+                val.clone()
+            }
+            _ => {
+                return crate::imports::throw_error_meta(
+                    m,
+                    slean_core::m!(
+                        "`",
+                        lc::message::of_const_name(ind_name.clone(), false),
+                        "` is not an inductive type"
+                    ),
+                );
+            }
+        };
+        let indices = lc::expr::get_app_args_n(ctor_ret, ind.num_indices().clone());
+        let ctor_name = lc::expr::const_name_bang(&lc::expr::get_app_fn(&ctor));
+        let mask = occurs_in_ctor_type_mask(m, &ctor_name)?;
+        // `go #[] mask.toList zs.toList zs`: the copies are appended to the fields.
+        with_shared_ctor_indices_go(
+            m,
+            &ctor,
+            Vec::new(),
+            &mask,
+            zs,
+            zs.to_vec(),
+            &k,
+            &indices,
+            zs,
+        )
+    })
+}
+
+/// The compiled entries.
+pub mod exports {
+
+    /// `withSharedCtorIndices ctor k`.
+    pub fn with_shared_ctor_indices(
+        m: &mut MetaM<'_>,
+        ctor: Expr,
+        k: lean_obj::Obj,
+    ) -> R<lean_obj::Obj> {
+        super::with_shared_ctor_indices(m, ctor, k)
+    }
+    use super::*;
+
+    fn nats(a: &LArray<Nat>) -> Vec<Nat> {
+        a.iter().cloned().collect()
+    }
+
+    pub fn mk_has_not_bit(e: Expr, ns: &LArray<Nat>) -> Expr {
+        super::mk_has_not_bit(&e, &nats(ns))
+    }
+    pub fn mk_has_not_bit_proof(m: &mut MetaM<'_>, e: Expr, ns: &LArray<Nat>) -> R<Expr> {
+        super::mk_has_not_bit_proof(m, &e, &nats(ns))
+    }
+    pub fn is_has_not_bit_q(e: Expr) -> lean_types::Option<Expr> {
+        lean_types::Option::from_option(super::is_has_not_bit_q(&e))
+    }
+    pub fn refutable_has_not_bit_q(m: &mut MetaM<'_>, e: Expr) -> R<lean_types::Option<Expr>> {
+        Ok(lean_types::Option::from_option(
+            super::refutable_has_not_bit_q(m, &e)?,
+        ))
+    }
+    pub fn mk_nat_lookup_table(m: &mut MetaM<'_>, i: Expr, ty: Expr, es: &LArray<Expr>) -> R<Expr> {
+        let es: Vec<Expr> = es.iter().cloned().collect();
+        super::mk_nat_lookup_table(m, &i, &ty, &es)
+    }
+    pub fn occurs_or_in_type(lctx: LocalContext, e: Expr, t: &Expr) -> bool {
+        super::occurs_or_in_type(&lctx, &e, t)
+    }
+    pub fn occurs_in_ctor_type_mask(
+        m: &mut MetaM<'_>,
+        ctor_name: Name,
+    ) -> R<LArray<lean_types::Boxed<bool>>> {
+        Ok(LArray::from_vec(
+            super::occurs_in_ctor_type_mask(m, &ctor_name)?
+                .into_iter()
+                .map(lean_types::Boxed::new)
+                .collect(),
+        ))
+    }
+}
