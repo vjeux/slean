@@ -114,6 +114,34 @@ fn find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
     m.with_env_ref(|env| lean::environment_find_q(env, n))
 }
 
+/// `(← getEnv).find? n` lent to `f` (slean-env's lending lookup: the constant is not cloned, and
+/// the same read is recorded). `f` reads fields only: no lookups, no `MetaM`.
+fn find_with<R>(m: &MetaM<'_>, n: &Name, f: impl FnOnce(Option<&ConstantInfo>) -> R) -> R {
+    m.with_env_ref(|env| slean_env::environment::find_info_with(env, n, false, f))
+}
+
+/// What whnf's recursor/definition step needs of an application's head constant: the
+/// recursor's or quotient's value (cloned only for those), else the kind.
+enum HeadConst {
+    Missing,
+    Rec(RecursorVal),
+    Quot(QuotVal),
+    Defn,
+    Axiom,
+    Other,
+}
+
+fn head_const(m: &MetaM<'_>, n: &Name) -> HeadConst {
+    find_with(m, n, |ci| match ci.map(|c| c.view()) {
+        None => HeadConst::Missing,
+        Some(ConstantInfoView::RecInfo { val }) => HeadConst::Rec(val.clone()),
+        Some(ConstantInfoView::QuotInfo { val }) => HeadConst::Quot(val.clone()),
+        Some(ConstantInfoView::DefnInfo { .. }) => HeadConst::Defn,
+        Some(ConstantInfoView::AxiomInfo { .. }) => HeadConst::Axiom,
+        Some(_) => HeadConst::Other,
+    })
+}
+
 fn cval(c: &ConstantInfo) -> &lean_types::lean::declaration::ConstantVal {
     match c.view() {
         ConstantInfoView::AxiomInfo { val } => val.to_constant_val(),
@@ -277,7 +305,8 @@ fn smart_unfolding_match_alt_q(e: &Expr) -> Option<Expr> {
 
 /// `isAuxDef constName`.
 fn is_aux_def(m: &MetaM<'_>, n: &Name) -> bool {
-    lc::aux_recursor::is_aux_recursor(m.env(), n.clone())
+    // the environment and the name borrowed (kernel-perf's borrowed `isAuxRecursor`)
+    m.with_env_ref(|env| crate::completion_name::is_aux_recursor(env, n))
 }
 
 /// `getConstInfo? declName ignoreTransparency`.
@@ -307,10 +336,10 @@ fn get_const_info_no_ex_q(
 
 /// `getFirstCtor d`.
 fn get_first_ctor(m: &MetaM<'_>, d: &Name) -> Option<Name> {
-    match find(m, d)?.view() {
+    find_with(m, d, |ci| match ci?.view() {
         ConstantInfoView::InductInfo { val } => val.ctors().iter().next().cloned(),
         _ => None,
-    }
+    })
 }
 
 /// `mkNullaryCtor type nparams`.
@@ -440,9 +469,12 @@ fn to_ctor_when_structure(m: &mut MetaM<'_>, induct_name: &Name, major: Expr) ->
     let Some(ctor_name) = get_first_ctor(m, &d) else {
         return Ok(major);
     };
-    let ctor_info = match find(m, &ctor_name).as_ref().map(|c| c.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-        _ => return lc::meta::whnf::to_ctor_when_structure(m, induct_name.clone(), major),
+    let ctor_info = match find_with(m, &ctor_name, |ci| match ci.map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => Some(val.clone()),
+        _ => None,
+    }) {
+        Some(v) => v,
+        None => return lc::meta::whnf::to_ctor_when_structure(m, induct_name.clone(), major),
     };
     let args = major_type.get_app_args();
     let np = nat_usize(ctor_info.num_params()).min(args.len());
@@ -540,9 +572,13 @@ fn reduce_quot_rec(
     else {
         return Ok(None);
     };
-    match find(m, major_fn).as_ref().map(|c| c.view()) {
-        Some(ConstantInfoView::QuotInfo { val }) if val.kind() == QuotKind::Ctor => {}
-        _ => return Ok(None),
+    let is_quot_mk = find_with(
+        m,
+        major_fn,
+        |ci| matches!(ci.map(|c| c.view()), Some(ConstantInfoView::QuotInfo { val }) if val.kind() == QuotKind::Ctor),
+    );
+    if !is_quot_mk {
+        return Ok(None);
     }
     let f = rec_args
         .get(arg_pos)
@@ -623,73 +659,65 @@ pub fn get_stuck_mvar_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<MVarId
                 }
                 ExprView::Const {
                     decl_name: f_name, ..
-                } => {
-                    let info = find(m, f_name);
-                    match info.as_ref().map(|c| c.view()) {
-                        Some(ConstantInfoView::RecInfo { val }) => {
-                            is_rec_stuck_q(m, val, &e.get_app_args())
+                } => match head_const(m, f_name) {
+                    HeadConst::Rec(val) => is_rec_stuck_q(m, &val, &e.get_app_args()),
+                    HeadConst::Quot(val) => is_quot_rec_stuck_q(m, &val, &e.get_app_args()),
+                    _ => {
+                        if !e.has_expr_mvar() {
+                            return Ok(None);
                         }
-                        Some(ConstantInfoView::QuotInfo { val }) => {
-                            is_quot_rec_stuck_q(m, val, &e.get_app_args())
-                        }
-                        _ => {
-                            if !e.has_expr_mvar() {
+                        let args = e.get_app_args();
+                        let env = m.env();
+                        if let Some(proj_info) = lc::proj_fns::environment_get_projection_fn_info_q(
+                            env.clone(),
+                            f_name.clone(),
+                        )
+                        .get()
+                        {
+                            if !proj_info.from_class() {
                                 return Ok(None);
                             }
-                            let args = e.get_app_args();
-                            let env = m.env();
-                            if let Some(proj_info) =
-                                lc::proj_fns::environment_get_projection_fn_info_q(
-                                    env.clone(),
-                                    f_name.clone(),
-                                )
-                                .get()
-                            {
-                                if !proj_info.from_class() {
-                                    return Ok(None);
+                            if let Some(major) = args.get(nat_usize(proj_info.num_params())) {
+                                let major = whnf_imp(m, major.clone())?;
+                                if let Some(id) = get_stuck_mvar_q(m, &major)? {
+                                    return Ok(Some(id));
                                 }
-                                if let Some(major) = args.get(nat_usize(proj_info.num_params())) {
-                                    let major = whnf_imp(m, major.clone())?;
-                                    if let Some(id) = get_stuck_mvar_q(m, &major)? {
-                                        return Ok(Some(id));
-                                    }
-                                }
-                                let info = crate::fun_info::exports::get_fun_info(
-                                    m,
-                                    f.clone(),
-                                    lean_types::Option::none(),
-                                )?;
-                                for (pinfo, arg) in info.param_info().iter().zip(args.iter()) {
-                                    if pinfo.binder_info() == BinderInfo::Default {
-                                        if let Some(id) = get_stuck_mvar_q(m, arg)? {
-                                            return Ok(Some(id));
-                                        }
-                                    }
-                                }
-                                Ok(None)
-                            } else if let Some(aux) =
-                                lc::proj_fns::environment_get_aux_parent_projection_info_q(
-                                    env,
-                                    f_name.clone(),
-                                )
-                                .get()
-                            {
-                                if !aux.from_class() {
-                                    return Ok(None);
-                                }
-                                if let Some(major) = args.get(nat_usize(aux.num_params())) {
-                                    let major = whnf_imp(m, major.clone())?;
-                                    if let Some(id) = get_stuck_mvar_q(m, &major)? {
-                                        return Ok(Some(id));
-                                    }
-                                }
-                                Ok(None)
-                            } else {
-                                Ok(None)
                             }
+                            let info = crate::fun_info::exports::get_fun_info(
+                                m,
+                                f.clone(),
+                                lean_types::Option::none(),
+                            )?;
+                            for (pinfo, arg) in info.param_info().iter().zip(args.iter()) {
+                                if pinfo.binder_info() == BinderInfo::Default {
+                                    if let Some(id) = get_stuck_mvar_q(m, arg)? {
+                                        return Ok(Some(id));
+                                    }
+                                }
+                            }
+                            Ok(None)
+                        } else if let Some(aux) =
+                            lc::proj_fns::environment_get_aux_parent_projection_info_q(
+                                env,
+                                f_name.clone(),
+                            )
+                            .get()
+                        {
+                            if !aux.from_class() {
+                                return Ok(None);
+                            }
+                            if let Some(major) = args.get(nat_usize(aux.num_params())) {
+                                let major = whnf_imp(m, major.clone())?;
+                                if let Some(id) = get_stuck_mvar_q(m, &major)? {
+                                    return Ok(Some(id));
+                                }
+                            }
+                            Ok(None)
+                        } else {
+                            Ok(None)
                         }
                     }
-                }
+                },
                 ExprView::Proj { r#struct, .. } => {
                     let s = whnf_imp(m, r#struct.clone())?;
                     get_stuck_mvar_q(m, &s)
@@ -892,9 +920,11 @@ pub fn project_core_q(m: &mut MetaM<'_>, e: Expr, i: usize) -> MetaResult<Option
     let Some(n) = const_name(e.get_app_fn()) else {
         return Ok(None);
     };
-    let ctor_val = match find(m, n).as_ref().map(|c| c.view()) {
-        Some(ConstantInfoView::CtorInfo { val }) => val.clone(),
-        _ => return Ok(None),
+    let Some(ctor_val) = find_with(m, n, |ci| match ci.map(|c| c.view()) {
+        Some(ConstantInfoView::CtorInfo { val }) => Some(val.clone()),
+        _ => None,
+    }) else {
+        return Ok(None);
     };
     let num_args = e.get_app_num_args();
     let idx = nat_usize(ctor_val.num_params()) + i;
@@ -924,9 +954,8 @@ fn whnf_delayed_assigned_q(m: &mut MetaM<'_>, f2: &Expr, e: &Expr) -> MetaResult
     let ExprView::Mvar { mvar_id } = f2.view() else {
         return Ok(None);
     };
-    let Some(d) = lc::metavar_context::get_delayed_m_var_assignment_core_q(&m.mctx(), mvar_id)
-        .get()
-        .cloned()
+    let Some(d) =
+        m.with_mctx_ref(|mctx| crate::meta_basic::mctx_delayed_assignment(mctx, mvar_id).cloned())
     else {
         return Ok(None);
     };
@@ -1055,32 +1084,34 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                     else {
                         return Ok(e);
                     };
-                    let Some(cinfo) = find(m, cname) else {
-                        return Ok(e);
-                    };
-                    match cinfo.view() {
-                        ConstantInfoView::RecInfo { val } => {
-                            match reduce_rec(m, val, lvls, &e.get_app_args())? {
+                    // `(← getEnv).find? cname`: the head's kind read in place
+                    match head_const(m, cname) {
+                        HeadConst::Missing | HeadConst::Other => Ok(e),
+                        HeadConst::Rec(val) => {
+                            match reduce_rec(m, &val, lvls, &e.get_app_args())? {
                                 Some(r) => {
-                                    record_unfold(m, cval(&cinfo).name())?;
+                                    record_unfold(m, cname)?;
                                     whnf_core_go(m, r)
                                 }
                                 None => Ok(e),
                             }
                         }
-                        ConstantInfoView::QuotInfo { val } => {
-                            match reduce_quot_rec(m, val, &e.get_app_args())? {
+                        HeadConst::Quot(val) => {
+                            match reduce_quot_rec(m, &val, &e.get_app_args())? {
                                 Some(r) => {
-                                    record_unfold(m, cval(&cinfo).name())?;
+                                    record_unfold(m, cname)?;
                                     whnf_core_go(m, r)
                                 }
                                 None => Ok(e),
                             }
                         }
-                        ConstantInfoView::DefnInfo { .. } => {
-                            let name = cval(&cinfo).name();
-                            if is_aux_def(m, name) {
-                                record_unfold(m, name)?;
+                        HeadConst::Defn => {
+                            if is_aux_def(m, cname) {
+                                record_unfold(m, cname)?;
+                                // the definition itself, for its value
+                                let Some(cinfo) = find(m, cname) else {
+                                    return Ok(e);
+                                };
                                 match delta_beta_definition(
                                     m,
                                     &cinfo,
@@ -1095,11 +1126,10 @@ fn whnf_core_hard(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
                                 Ok(e)
                             }
                         }
-                        ConstantInfoView::AxiomInfo { .. } => {
-                            record_unfold_axiom(m, const_info_name(&cinfo))?;
+                        HeadConst::Axiom => {
+                            record_unfold_axiom(m, cname.clone())?;
                             Ok(e)
                         }
-                        _ => Ok(e),
                     }
                 }
             }
@@ -1503,30 +1533,29 @@ pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Ex
     else {
         return Ok(None);
     };
-    let Some(cinfo) = find(m, cname) else {
-        return Ok(None);
-    };
-    match cinfo.view() {
-        ConstantInfoView::RecInfo { val } => match reduce_rec(m, val, lvls, &e.get_app_args())? {
+    match head_const(m, cname) {
+        HeadConst::Rec(val) => match reduce_rec(m, &val, lvls, &e.get_app_args())? {
             Some(r) => {
-                record_unfold(m, cval(&cinfo).name())?;
+                record_unfold(m, cname)?;
                 Ok(Some(r))
             }
             None => Ok(None),
         },
-        ConstantInfoView::QuotInfo { val } => match reduce_quot_rec(m, val, &e.get_app_args())? {
+        HeadConst::Quot(val) => match reduce_quot_rec(m, &val, &e.get_app_args())? {
             Some(r) => {
-                record_unfold(m, cval(&cinfo).name())?;
+                record_unfold(m, cname)?;
                 Ok(Some(r))
             }
             None => Ok(None),
         },
-        ConstantInfoView::DefnInfo { .. } => {
-            let name = cval(&cinfo).name();
-            if is_aux_def(m, name) {
+        HeadConst::Defn => {
+            if is_aux_def(m, cname) {
+                let Some(cinfo) = find(m, cname) else {
+                    return Ok(None);
+                };
                 match delta_beta_definition(m, &cinfo, lvls, &get_app_rev_args(&e), false)? {
                     Some(r) => {
-                        record_unfold(m, name)?;
+                        record_unfold(m, cname)?;
                         Ok(Some(r))
                     }
                     None => Ok(None),
@@ -1535,7 +1564,7 @@ pub fn reduce_rec_matcher_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Ex
                 Ok(None)
             }
         }
-        _ => Ok(None),
+        HeadConst::Missing | HeadConst::Axiom | HeadConst::Other => Ok(None),
     }
 }
 

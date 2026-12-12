@@ -186,6 +186,11 @@ fn cached(cache: &LevelCache, n: &Name, us: &List<Level>) -> Option<Expr> {
         .find(n)
         .and_then(|p| list_eq(p.fst(), us).then(|| p.snd().clone()))
 }
+/// `Core.instantiateTypeLevelParams`'s hit path: the cached instantiation of `n`'s type at `us`,
+/// if any (for Rust callers that read the constant lent: slean-meta's `inferConstType`).
+pub fn inst_level_type_cached(m: &CoreM<'_>, n: &Name, us: &List<Level>) -> Option<Expr> {
+    m.with_state(|s| cached(s.cache().inst_level_type(), n, us))
+}
 /// `Core.instantiateTypeLevelParams c us`, cached by name.
 pub fn instantiate_type_level_params(
     m: &mut CoreM<'_>,

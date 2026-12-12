@@ -347,13 +347,18 @@ fn get_recorded_hints(
     let env_ext = ext.ext().to_env_extension().clone();
     lc::core_m::record_ext_gen_access(m, env_ext.clone())?;
     let env = m.env().clone();
-    Ok(lc::scoped_env_extension::get_state(
-        INST_INHABITED_UNIFICATION_HINTS.get(),
-        &ext,
+    // slean-env's `ScopedEnvExtension.getState` port, called directly (not through the C entry)
+    use lean_obj::Value as _;
+    let s = slean_env::scoped_env_extension::get_state(
+        lean_types::init::prelude::Inhabited::<lean_obj::Obj>::cast_ref(
+            INST_INHABITED_UNIFICATION_HINTS.get().as_obj(),
+        ),
+        ScopedEnvExtension::<lean_obj::Obj, lean_obj::Obj, lean_obj::Obj>::cast_ref(ext.as_obj()),
         env,
         env_ext.async_mode(),
         true,
-    ))
+    );
+    Ok(lean_obj::Value::from_obj(s))
 }
 
 /// `decodeUnificationHint e` (private, UnificationHint.lean:52) with Lean's error messages:

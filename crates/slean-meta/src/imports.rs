@@ -692,7 +692,7 @@ pub fn mvar_id_assign(m: &mut MetaM<'_>, id: MVarId, val: Expr) -> MetaResult<()
 
 /// `mctx.findDecl? mvarId`.
 pub fn metavar_context_find_decl_q(mctx: &MetavarContext, id: &MVarId) -> Option<MetavarDecl> {
-    lc::metavar_context::find_decl_q(mctx, id).get().cloned()
+    crate::meta_basic::mctx_find_decl(mctx, id).cloned()
 }
 
 /// `fvarId.throwUnknown`.
@@ -741,6 +741,11 @@ pub fn with_at_least_transparency<R>(
 /// `instantiateLevelMVars u`.
 pub fn instantiate_level_mvars(m: &mut MetaM<'_>, u: Level) -> Level {
     use crate::basic::MetaOps;
+    // A level without metavariables is itself and the context stays as it is (the walk returns it
+    // unchanged): no call, no context reference, no result pair.
+    if !u.has_mvar() {
+        return u;
+    }
     let r = lc::metavar_context::instantiate_level_m_vars_imp(m.mctx(), u);
     let (mctx, u) = (r.fst().clone(), r.snd().clone());
     m.set_mctx(mctx);

@@ -154,8 +154,10 @@ fn mvar_id(e: &Expr) -> Option<&MVarId> {
     }
 }
 
-fn find(m: &MetaM<'_>, n: &Name) -> Option<ConstantInfo> {
-    m.with_env_ref(|env| lean::environment_find_q(env, n))
+/// `(← getEnv).find? n` lent to `f` (slean-env's lending lookup: the constant is not cloned, and
+/// the same read is recorded). `f` reads fields only: no lookups, no `MetaM`.
+fn find_with<R>(m: &MetaM<'_>, n: &Name, f: impl FnOnce(Option<&ConstantInfo>) -> R) -> R {
+    m.with_env_ref(|env| slean_env::environment::find_info_with(env, n, false, f))
 }
 
 fn info_name(c: &ConstantInfo) -> Name {
@@ -175,10 +177,10 @@ fn match_const_ctor(m: &MetaM<'_>, e: &Expr) -> Option<(ConstructorVal, List<Lev
     let ExprView::Const { decl_name, us } = e.view() else {
         return None;
     };
-    match find(m, decl_name)?.view() {
+    find_with(m, decl_name, |ci| match ci?.view() {
         ConstantInfoView::CtorInfo { val } => Some((val.clone(), us.clone())),
         _ => None,
-    }
+    })
 }
 
 fn nat_usize(n: &Nat) -> usize {
@@ -190,7 +192,7 @@ fn mk_app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 fn mvar_is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
-    m.get_expr_mvar_assignment(id).is_some()
+    m.with_mctx_ref(|mctx| crate::meta_basic::mctx_expr_assignment(mctx, id).is_some())
 }
 
 fn is_instance_typed(m: &MetaM<'_>, id: &MVarId) -> bool {
@@ -202,11 +204,7 @@ fn get_delayed(
     m: &MetaM<'_>,
     id: &MVarId,
 ) -> Option<lean_types::lean::metavar_context::DelayedMetavarAssignment> {
-    m.with_mctx_ref(|mctx| {
-        lc::metavar_context::get_delayed_m_var_assignment_core_q(mctx, id)
-            .get()
-            .cloned()
-    })
+    m.with_mctx_ref(|mctx| crate::meta_basic::mctx_delayed_assignment(mctx, id).cloned())
 }
 
 fn read_only_or_synthetic_opaque(m: &mut MetaM<'_>, id: &MVarId) -> MetaResult<bool> {
@@ -1638,10 +1636,7 @@ fn quick_visit(
             fvars.iter().any(|x| x.fvar_id() == fvar_id)
         }
         ExprView::Mvar { mvar_id: id2 } => {
-            if lc::metavar_context::get_expr_assignment_core_q(mctx, id2)
-                .get()
-                .is_some()
-            {
+            if crate::meta_basic::mctx_expr_assignment(mctx, id2).is_some() {
                 return false;
             }
             if id2 == id {
@@ -1656,9 +1651,7 @@ fn quick_visit(
             if !lc::local_context::is_sub_prefix_of(d2.lctx(), mvar_decl.lctx(), fvars_arr) {
                 return false;
             }
-            lc::metavar_context::get_delayed_m_var_assignment_core_q(mctx, id2)
-                .get()
-                .is_none()
+            crate::meta_basic::mctx_delayed_assignment(mctx, id2).is_none()
         }
         _ => unreachable!("Expr: a constructor"),
     }
@@ -1715,14 +1708,11 @@ fn occurs_check_in(mctx: &MetavarContext, id: &MVarId, e: &Expr) -> bool {
                     if &cur == id {
                         return false;
                     }
-                    if let Some(v) =
-                        lc::metavar_context::get_expr_assignment_core_q(mctx, &cur).get()
-                    {
+                    if let Some(v) = crate::meta_basic::mctx_expr_assignment(mctx, &cur) {
                         stack.push(v.clone());
                         break;
                     }
-                    match lc::metavar_context::get_delayed_m_var_assignment_core_q(mctx, &cur).get()
-                    {
+                    match crate::meta_basic::mctx_delayed_assignment(mctx, &cur) {
                         Some(d) => cur = d.mvar_id_pending().clone(),
                         None => break,
                     }
@@ -2243,13 +2233,17 @@ fn try_heuristic(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool> {
     let t_fn = t.get_app_fn().clone();
     let s_fn = s.get_app_fn().clone();
     let t_name = const_name(&t_fn).expect("constName!").clone();
-    let Some(cinfo) = find(m, &t_name) else {
-        return lean::throw_unknown_constant::<lean_obj::Obj>(m, t_name).map(|_| false);
+    // the definition's value record, cloned only for a definition
+    let info = match find_with(m, &t_name, |ci| {
+        ci.map(|c| match c.view() {
+            ConstantInfoView::DefnInfo { val } => Some(val.clone()),
+            _ => None,
+        })
+    }) {
+        None => return lean::throw_unknown_constant::<lean_obj::Obj>(m, t_name).map(|_| false),
+        Some(None) => return Ok(false),
+        Some(Some(info)) => info,
     };
-    let ConstantInfoView::DefnInfo { val: info } = cinfo.view() else {
-        return Ok(false);
-    };
-    let info = info.clone();
     if !(is_non_trivial_regular(m, &info)?
         || m.with_env_ref(|env| lean::is_matcher_core(env, &t_name)))
         && !(t.has_expr_mvar() || s.has_expr_mvar())
@@ -3109,30 +3103,33 @@ fn is_def_eq_unit_like(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResult<bool
     let Some(n) = const_name(t_type.get_app_fn()) else {
         return Ok(false);
     };
-    let Some(info) = find(m, n) else {
+    // A non-recursive inductive type without indices with exactly one constructor, read in place.
+    let Some(ctor) = find_with(m, n, |ci| match ci?.view() {
+        ConstantInfoView::InductInfo { val: ival }
+            if !ival.is_rec() && nat_usize(ival.num_indices()) == 0 =>
+        {
+            let mut ctors = ival.ctors().iter();
+            match (ctors.next(), ctors.next()) {
+                (Some(c), None) => Some(c.clone()),
+                _ => None,
+            }
+        }
+        _ => None,
+    }) else {
         return Ok(false);
     };
-    let ConstantInfoView::InductInfo { val: ival } = info.view() else {
-        return Ok(false);
-    };
-    if ival.is_rec() || nat_usize(ival.num_indices()) != 0 {
-        return Ok(false);
+    // The constructor, without fields (`ctorVal.induct` is `n`).
+    let no_fields = find_with(m, &ctor, |ci| {
+        ci.map(|c| {
+            matches!(c.view(), ConstantInfoView::CtorInfo { val } if nat_usize(val.num_fields()) == 0)
+        })
+    });
+    match no_fields {
+        None => return lean::throw_unknown_constant::<lean_obj::Obj>(m, ctor).map(|_| false),
+        Some(false) => return Ok(false),
+        Some(true) => {}
     }
-    // Exactly one constructor, read in place.
-    let mut ctors = ival.ctors().iter();
-    let (Some(ctor), None) = (ctors.next(), ctors.next()) else {
-        return Ok(false);
-    };
-    let Some(cinfo) = find(m, ctor) else {
-        return lean::throw_unknown_constant::<lean_obj::Obj>(m, ctor.clone()).map(|_| false);
-    };
-    let ConstantInfoView::CtorInfo { val: ctor_val } = cinfo.view() else {
-        return Ok(false);
-    };
-    if nat_usize(ctor_val.num_fields()) != 0 {
-        return Ok(false);
-    }
-    if crate::meta_basic::use_eta_struct(m, ctor_val.induct()) {
+    if crate::meta_basic::use_eta_struct(m, n) {
         let st = m.infer_type(s.clone())?;
         def_eq(m, t_type, st)
     } else {

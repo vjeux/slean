@@ -47,14 +47,15 @@ fn mk_fresh_expr_mvar_at_core(
 ) -> Expr {
     let id2 = id.clone();
     m.modify_mctx(|mctx| {
-        lc::metavar_context::add_expr_m_var_decl(
+        // slean-data's port, called directly (its C entry stays compiled for compiled callers)
+        slean_data::vocab::metavar_context::add_expr_mvar_decl(
             mctx,
             id2,
             user_name,
             lctx,
             local_insts,
             ty,
-            kind,
+            lean_types::lean::metavar_context::MetavarKind::from_repr(kind),
             num_scope_args,
         )
     });
@@ -246,6 +247,36 @@ pub fn lmvar_id_get_level(m: &mut MetaM<'_>, id: &LevelMVarId) -> MetaResult<Nat
 pub fn lmvar_id_is_read_only(m: &mut MetaM<'_>, id: &LevelMVarId) -> MetaResult<bool> {
     let d = lmvar_id_get_level(m, id)?;
     Ok(m.with_mctx_ref(|mctx| d < *mctx.level_assign_depth()))
+}
+
+/// `mctx.getExprAssignmentCore? mvarId`, read in place (the port's entry builds an `Option`).
+pub fn mctx_expr_assignment<'m>(
+    mctx: &'m lean_types::lean::metavar_context::MetavarContext,
+    id: &MVarId,
+) -> Option<&'m Expr> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    mctx.e_assignment().find(id)
+}
+
+/// `mctx.getDelayedMVarAssignmentCore? mvarId`, read in place.
+pub fn mctx_delayed_assignment<'m>(
+    mctx: &'m lean_types::lean::metavar_context::MetavarContext,
+    id: &MVarId,
+) -> Option<&'m lean_types::lean::metavar_context::DelayedMetavarAssignment> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    mctx.d_assignment().find(id)
+}
+
+/// `mctx.findDecl? mvarId`, read in place.
+pub fn mctx_find_decl<'m>(
+    mctx: &'m lean_types::lean::metavar_context::MetavarContext,
+    id: &MVarId,
+) -> Option<&'m lean_types::lean::metavar_context::MetavarDecl> {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::metavar_context::MetavarContextApi as _;
+    mctx.decls().find(id)
 }
 
 /// `lctx.find? fvarId`, read in place: the declaration borrowed from the context (the compiled

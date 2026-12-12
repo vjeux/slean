@@ -67,7 +67,7 @@ static EQ_NDREC_ON: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| eq_nam
 
 /// `isAuxRecursor env declName` (Lean/AuxRecursor.lean), the environment borrowed: tagged, or
 /// ``Eq.ndrec``, ``Eq.ndrec_symm``, ``Eq.ndrecOn``.
-fn is_aux_recursor(env: &Environment, n: &Name) -> bool {
+pub(crate) fn is_aux_recursor(env: &Environment, n: &Name) -> bool {
     is_tagged(lc::aux_recursor::AUX_REC_EXT.get(), env, n)
         || *n == *EQ_NDREC.get()
         || *n == *EQ_NDREC_SYMM.get()

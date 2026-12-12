@@ -201,10 +201,9 @@ impl Cl {
                 let ty = self.visit_expr(m, &ty)?;
                 let new_fvar_id = m.mk_fresh_fvar_id();
                 let user_name = self.mk_next_user_name();
-                let delayed =
-                    lc::metavar_context::get_delayed_m_var_assignment_core_q(&m.mctx(), mvar_id)
-                        .get()
-                        .cloned();
+                let delayed = m.with_mctx_ref(|mctx| {
+                    crate::meta_basic::mctx_delayed_assignment(mctx, mvar_id).cloned()
+                });
                 let e2 = match delayed {
                     Some(d) => {
                         use lean_types::lean::metavar_context::DelayedMetavarAssignmentApi as _;

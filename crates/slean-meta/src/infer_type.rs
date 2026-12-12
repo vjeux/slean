@@ -269,11 +269,29 @@ fn throw_incorrect_number_of_levels<T>(
 
 /// `inferConstType c us`.
 pub fn infer_const_type(m: &mut MetaM<'_>, c: &Name, us: &List<Level>) -> MetaResult<Expr> {
-    let cinfo = lean::get_const_val_ref(m, c)?;
-    if cinfo.level_params().len() == us.len() {
-        lean::instantiate_type_level_params(m, cinfo, us.clone())
-    } else {
-        throw_incorrect_number_of_levels(m, c, us)
+    // `getConstVal c` lent (slean-env's lending lookup): the arity check and
+    // `instantiateTypeLevelParams`'s cache hit read the constant in place; only a miss clones it.
+    enum Found {
+        Unknown,
+        BadLevels,
+        Hit(Expr),
+        Miss(lean_types::lean::declaration::ConstantVal),
+    }
+    let found = m.with_env_ref(|env| {
+        slean_env::environment::find_const_val_with(env, c, false, |cv| match cv {
+            None => Found::Unknown,
+            Some(cv) if cv.level_params().len() != us.len() => Found::BadLevels,
+            Some(cv) => match slean_env::core_m_ops::inst_level_type_cached(m.inner(), c, us) {
+                Some(r) => Found::Hit(r),
+                None => Found::Miss(cv.clone()),
+            },
+        })
+    });
+    match found {
+        Found::Hit(r) => Ok(r),
+        Found::Miss(cinfo) => lean::instantiate_type_level_params(m, cinfo, us.clone()),
+        Found::BadLevels => throw_incorrect_number_of_levels(m, c, us),
+        Found::Unknown => slean_core::rt::monad_env::throw_unknown_constant(m, c.clone()),
     }
 }
 

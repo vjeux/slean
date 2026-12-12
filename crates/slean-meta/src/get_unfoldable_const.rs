@@ -158,24 +158,29 @@ pub fn can_unfold_ported(m: &mut MetaM<'_>, info: &ConstantInfo) -> MetaResult<b
 /// `getUnfoldableConst? constName`: the definition, when the current transparency unfolds it.
 /// The lookup is slean-env's native `findAsync?` (borrowed, no `Option` object).
 pub fn get_unfoldable_const_q(m: &mut MetaM<'_>, n: &Name) -> MetaResult<Option<ConstantInfo>> {
-    let Some(ainfo) = m.with_env_ref(|env| slean_env::environment::find_async_info(env, n, false))
-    else {
+    // `findAsync?` lent (slean-env's lending lookup): a definition's `ConstantInfo` (the task's
+    // value, blocking as the compiled `Task.get`) is the only clone.
+    let found = m.with_env_ref(|env| {
+        slean_env::environment::find_async_with(env, n, false, |a| {
+            a.map(|a| match a.kind() {
+                ConstantKind::Defn => {
+                    use lean_types::lean::environment::AsyncConstantInfoApi as _;
+                    Some(a.const_info().get().clone())
+                }
+                _ => None,
+            })
+        })
+    });
+    let Some(defn) = found else {
         return lean::throw_unknown_constant::<lean_obj::Obj>(m, n.clone()).map(|_| None);
     };
-    match ainfo.kind() {
-        ConstantKind::Defn => {
-            // `ainfo.toConstantInfo`: the task's value (blocking, as the compiled `Task.get`)
-            let info = {
-                use lean_types::lean::environment::AsyncConstantInfoApi as _;
-                ainfo.const_info().get().clone()
-            };
-            Ok(if can_unfold(m, &info)? {
-                Some(info)
-            } else {
-                None
-            })
-        }
-        _ => Ok(None),
+    match defn {
+        Some(info) => Ok(if can_unfold(m, &info)? {
+            Some(info)
+        } else {
+            None
+        }),
+        None => Ok(None),
     }
 }
 

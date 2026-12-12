@@ -379,7 +379,7 @@ fn assign(m: &mut MetaM<'_>, id: MVarId, val: Expr) {
 
 /// `mvarId.isAssigned`.
 fn is_assigned(m: &MetaM<'_>, id: &MVarId) -> bool {
-    m.get_expr_mvar_assignment(id).is_some()
+    m.with_mctx_ref(|mctx| crate::meta_basic::mctx_expr_assignment(mctx, id).is_some())
 }
 
 /// `mvarId.markInstanceTyped`.

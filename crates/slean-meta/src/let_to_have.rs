@@ -186,10 +186,9 @@ impl L {
         use lean_types::lean::metavar_context::{
             DelayedMetavarAssignmentApi as _, MetavarDeclApi as _,
         };
-        let Some(d) = lc::metavar_context::get_delayed_m_var_assignment_core_q(&m.mctx(), mvar_id)
-            .get()
-            .cloned()
-        else {
+        let Some(d) = m.with_mctx_ref(|mctx| {
+            crate::meta_basic::mctx_delayed_assignment(mctx, mvar_id).cloned()
+        }) else {
             return Ok(());
         };
         let fvars: Vec<Expr> = d.fvars().iter().cloned().collect();
@@ -213,9 +212,8 @@ impl L {
     fn visit_mvar(&mut self, m: &mut MetaM<'_>, ctx: &Ctx, e: &Expr) -> MetaResult<Res> {
         use lean_types::lean::metavar_context::MetavarDeclApi as _;
         let id = e.mvar_id().clone();
-        let Some(decl) = lc::metavar_context::find_decl_q(&m.mctx(), &id)
-            .get()
-            .cloned()
+        let Some(decl) =
+            m.with_mctx_ref(|mctx| crate::meta_basic::mctx_find_decl(mctx, &id).cloned())
         else {
             return thrown(lc::meta::infer_type::throw_unknown_m_var(m, id));
         };

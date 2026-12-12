@@ -459,11 +459,7 @@ impl<'a> MetaOps<'a> for MetaM<'a> {
         out.expect("set by the update")
     }
     fn get_expr_mvar_assignment(&self, id: &MVarId) -> Option<Expr> {
-        self.with_mctx_ref(|mctx| {
-            lean::metavar_context_get_expr_assignment_core_q(mctx, id)
-                .get()
-                .cloned()
-        })
+        self.with_mctx_ref(|mctx| crate::meta_basic::mctx_expr_assignment(mctx, id).cloned())
     }
     fn get_fvar_decl(&mut self, fvar_id: &FVarId) -> MetaResult<LocalDecl> {
         crate::meta_basic::fvar_id_get_decl(&mut self.reborrow(), fvar_id)
