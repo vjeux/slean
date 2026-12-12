@@ -1386,6 +1386,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "slean-leanc"
+version = "0.0.0"
+dependencies = [
+ "slean-build",
+]
+
+[[package]]
 name = "slean-leanchecker"
 version = "0.0.0"
 dependencies = [
