@@ -196,3 +196,14 @@ pub fn sanitize_syntax(stx: Syntax, s: NameSanitizerState) -> Obj {
         None => crate::exports::lean_hygiene::originals::sanitize_syntax(stx, s),
     }
 }
+
+/// `Unhygienic.run x := (x ⟨Syntax.missing, firstFrontendMacroScope⟩).run'
+/// (firstFrontendMacroScope + 1)` (Lean/Hygiene.lean): the action's value, read from a context
+/// at the first frontend macro scope (1) and a counter starting past it.
+pub fn unhygienic_run(x: Obj) -> Obj {
+    use lean_types::lean::hygiene::{Context, ContextApi};
+    let ctx = Context::mk(Syntax::missing(), Nat::from_u64(1));
+    let r = <lean_obj::closure::Closure as Value>::cast_ref(&x)
+        .apply2(ctx.into_obj(), Nat::from_u64(2).into_obj());
+    r.ctor().expect("a `(value, state)` pair").field(0).clone()
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 79f1d1d060ff4b57
+//! ports.txt fingerprint: 3bb0e3fb39d5a71c
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -524,8 +524,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Structure, runtime_initialize_Lean_CoreM] meta [];
     forward [
-        l_List_elem___at___00Lean_isAutoDeclOrPrivate__Internal_spec__0(O, O) -> u8; // List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0 def (@& Object, @& TObject) : UInt8
-        l_List_elem___at___00Lean_isAutoDeclOrPrivate__Internal_spec__0___boxed(O, O) -> O; // List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0 (boxed)
     ];
     aliases [];
     globals [];
@@ -535,6 +533,10 @@ lean_obj::export! {
         fn l_Lean_isAutoDeclOrPrivate__Internal(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_isAutoDeclOrPrivate__Internal___boxed;
         red_arg l_Lean_isAutoDeclOrPrivate__Internal___redArg(x0, x2 borrowed, void) boxed l_Lean_isAutoDeclOrPrivate__Internal___redArg___boxed;
+    }
+    port "List.elem._at_.Lean.isAutoDeclOrPrivate_Internal.spec_0" = crate::auto_decl::list_elem_string {
+        fn l_List_elem___at___00Lean_isAutoDeclOrPrivate__Internal_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_List_elem___at___00Lean_isAutoDeclOrPrivate__Internal_spec__0___boxed;
     }
 }
 
@@ -583,8 +585,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Attributes, runtime_initialize_Lean_Util_CollectLevelParams] meta [];
     forward [
-        l_List_elem___at___00__private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2__spec__1(O, O) -> u8; // List.elem._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_1 def (@& TObject, @& TObject) : UInt8
-        l_List_elem___at___00__private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2__spec__1___boxed(O, O) -> O; // List.elem._at_._private.Lean.Class.0.Lean.initFn.«_@».Lean.Class.4052238930._hygCtx._hyg.2.spec_1 (boxed)
     ];
     aliases [];
     globals [l_Lean_classExtension];
@@ -624,6 +624,10 @@ lean_obj::export! {
     port "_private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_univ_out_params_attr {
         fn l___private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2____boxed;
+    }
+    port "List.elem._at_._private.Lean.Class.0.Lean.initFn._@.Lean.Class.4052238930._hygCtx._hyg.2.spec_1" = crate::olean_db_startup::list_elem_name {
+        fn l_List_elem___at___00__private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2__spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_List_elem___at___00__private_Lean_Class_0__Lean_initFn_00___x40_Lean_Class_4052238930____hygCtx___hyg_2__spec__1___boxed;
     }
     port "_private.Lean.Class.0.Lean.initFn._lam_1._@.Lean.Class.4052238930._hygCtx._hyg.2" = crate::olean_db_startup::univ_out_params_add {
         fn l___private_Lean_Class_0__Lean_initFn___lam__1_00___x40_Lean_Class_4052238930____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
@@ -2786,8 +2790,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Format] meta [];
     forward [
-        l_Lean_Unhygienic_run(O, O) -> O; // Lean.Unhygienic.run def (Erased, Object) : TObject
-        l_Lean_Unhygienic_run___redArg(O) -> O; // Lean.Unhygienic.run._redArg def (Object) : TObject
     ];
     aliases [];
     globals [l_Lean_pp_sanitizeNames];
@@ -2799,6 +2801,10 @@ lean_obj::export! {
     }
     port "Lean.sanitizeName" = crate::hygiene::sanitize_name {
         fn l_Lean_sanitizeName(x0: lean_types::init::prelude::Name, x1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj;
+    }
+    port "Lean.Unhygienic.run" = crate::hygiene::unhygienic_run {
+        fn l_Lean_Unhygienic_run(x0: _ O, x1: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l_Lean_Unhygienic_run___redArg(x1);
     }
     port "Lean.sanitizeSyntax" = crate::hygiene::sanitize_syntax {
         fn l_Lean_sanitizeSyntax(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean::hygiene::NameSanitizerState) -> lean_obj::Obj;
@@ -4228,13 +4234,11 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Data_Json_Parser, runtime_initialize_Lean_Util_LeanOptions] meta [];
     forward [
-        l_Lean_instFromJsonModuleSetup_fromJson(O) -> O; // Lean.instFromJsonModuleSetup.fromJson def (TObject) : Object
-        l_Lean_instToJsonModuleSetup_toJson(O) -> O; // Lean.instToJsonModuleSetup.toJson def (Object) : TObject
     ];
     extern_boxed [
         l_Lean_Idbg_idbgClientLoop___boxed = lean_idbg_client_loop(void, void, O, O, O, void) -> O; // Lean.Idbg.idbgClientLoop (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_instFromJsonModuleSetup, l_Lean_instToJsonModuleSetup];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_instInhabitedIRPhases_default "Lean.instInhabitedIRPhases.default" u8, constant l_Lean_instInhabitedIRPhases "Lean.instInhabitedIRPhases" u8] meta [];
@@ -4316,6 +4320,10 @@ lean_obj::export! {
         fn l_Lean_instToJsonModuleHeader_toJson(x0: lean_types::lean::setup::ModuleHeader) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_instToJsonModuleHeader = crate::derived::lean_inst_to_json_module_header;
+    port "Lean.instFromJsonModuleSetup.fromJson" = crate::derived::lean_inst_from_json_module_setup_from_json {
+        fn l_Lean_instFromJsonModuleSetup_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::setup::ModuleSetup>;
+    }
+    global l_Lean_instFromJsonModuleSetup = crate::derived::lean_inst_from_json_module_setup;
     global l_Lean_instInhabitedModuleSetup = crate::derived::lean_inst_inhabited_module_setup;
     global l_Lean_instInhabitedModuleSetup_default = crate::derived::lean_inst_inhabited_module_setup_default;
     port "Lean.instReprModuleSetup.repr" = crate::derived::lean_inst_repr_module_setup_repr {
@@ -4324,6 +4332,10 @@ lean_obj::export! {
         red_arg l_Lean_instReprModuleSetup_repr___redArg(x0);
     }
     global l_Lean_instReprModuleSetup = crate::derived::lean_inst_repr_module_setup;
+    port "Lean.instToJsonModuleSetup.toJson" = crate::derived::lean_inst_to_json_module_setup_to_json {
+        fn l_Lean_instToJsonModuleSetup_toJson(x0: lean_types::lean::setup::ModuleSetup) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_instToJsonModuleSetup = crate::derived::lean_inst_to_json_module_setup;
     port "Lean.instReprPlugin.repr" = crate::derived::lean_inst_repr_plugin_repr {
         fn l_Lean_instReprPlugin_repr(x0: lean_types::lean::setup::Plugin, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_instReprPlugin_repr___boxed;

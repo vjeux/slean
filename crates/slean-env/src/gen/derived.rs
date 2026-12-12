@@ -715,6 +715,28 @@ pub fn lean_inst_to_json_module_header()
 {
     <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleHeader> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::ModuleHeader>>::mk(lean_obj::Value::into_obj(lean_inst_to_json_module_header_closure()))
 }
+/// `Lean.instFromJsonModuleSetup.fromJson`.
+pub fn lean_inst_from_json_module_setup_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::setup::ModuleSetup> {
+    except(<lean_types::lean::setup::ModuleSetup as FromJson>::from_json::<Rt>(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instFromJsonModuleSetup.fromJson`.
+    pap fn lean_inst_from_json_module_setup_closure() -> lean_obj::closure::Closure = "l_Lean_instFromJsonModuleSetup_fromJson" / 1;
+}
+/// `Lean.instFromJsonModuleSetup`: the closure over its one method.
+pub fn lean_inst_from_json_module_setup()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<lean_types::lean::setup::ModuleSetup>
+{
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::setup::ModuleSetup,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::setup::ModuleSetup,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_inst_from_json_module_setup_closure(),
+    ))
+}
 /// `Lean.instInhabitedModuleSetup.default`.
 pub fn lean_inst_inhabited_module_setup_default() -> lean_types::lean::setup::ModuleSetup {
     <lean_types::lean::setup::ModuleSetup as Inhabited>::default_value()
@@ -739,6 +761,21 @@ lean_obj::import! {
 pub fn lean_inst_repr_module_setup()
 -> lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleSetup> {
     <lean_types::init::data::repr::Repr<lean_types::lean::setup::ModuleSetup> as lean_types::init::data::repr::ReprApi<lean_types::lean::setup::ModuleSetup>>::mk(lean_obj::Value::into_obj(lean_inst_repr_module_setup_closure()))
+}
+/// `Lean.instToJsonModuleSetup.toJson`.
+pub fn lean_inst_to_json_module_setup_to_json(
+    x: lean_types::lean::setup::ModuleSetup,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instToJsonModuleSetup.toJson`.
+    pap fn lean_inst_to_json_module_setup_closure() -> lean_obj::closure::Closure = "l_Lean_instToJsonModuleSetup_toJson" / 1;
+}
+/// `Lean.instToJsonModuleSetup`: the closure over its one method.
+pub fn lean_inst_to_json_module_setup()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleSetup> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<lean_types::lean::setup::ModuleSetup> as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<lean_types::lean::setup::ModuleSetup>>::mk(lean_obj::Value::into_obj(lean_inst_to_json_module_setup_closure()))
 }
 /// `Lean.instOrdOLeanLevel.ord`.
 pub fn lean_inst_ord_olean_level_ord(

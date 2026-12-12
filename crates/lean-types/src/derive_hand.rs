@@ -1077,3 +1077,155 @@ impl BEq for crate::lean::meta::sym::simp::theorems::Theorem {
         BEq::beq(self.expr(), other.expr())
     }
 }
+
+/// Each entry of a tree map's tree, in order.
+fn tree_each_k<'a, K: lean_obj::Value>(
+    t: &'a Impl<K, lean_obj::Obj>,
+    f: &mut dyn FnMut(&'a K, &'a lean_obj::Obj),
+) {
+    if let ImplView::Inner { k, v, l, r, .. } = t.view() {
+        tree_each_k(l, f);
+        f(k, v);
+        tree_each_k(r, f);
+    }
+}
+
+/// `NameMap.toJson` (Lean/Data/Json/FromToJson/Basic.lean): an object of each name's `toString`
+/// and its value's JSON, inserted in the map's order.
+impl<V: ToJson + lean_obj::Value> ToJson for TreeMap<Name, V> {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        let mut pairs = Vec::new();
+        tree_each_k(self.inner().inner(), &mut |k, v| {
+            pairs.push((
+                R::name_to_string(k),
+                <V as lean_obj::Value>::cast_ref(v).to_json::<R>(),
+            ));
+        });
+        R::mk_obj(pairs)
+    }
+}
+
+/// `NameMap.fromJson?` (Lean/Data/Json/FromToJson/Basic.lean): an object's properties in order,
+/// `"[anonymous]"` the anonymous name and any other key its `String.toName`.
+impl<V: FromJson + lean_obj::Value> FromJson for TreeMap<Name, V> {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        let JsonView::Obj { kv_pairs } = j.view() else {
+            return Err(LString::new(&format!(
+                "expected a `NameMap`, got '{}'",
+                R::to_string(j)
+            )));
+        };
+        let mut pairs = Vec::new();
+        let mut err = None;
+        tree_each(json_obj_tree(kv_pairs), &mut |k, v| {
+            if err.is_some() {
+                return;
+            }
+            let n = if k.as_str() == "[anonymous]" {
+                <Name as crate::init::prelude::NameApi>::anonymous()
+            } else {
+                let n = R::string_to_name(k);
+                if matches!(n.view(), crate::init::prelude::NameView::Anonymous) {
+                    err = Some(LString::new(&format!(
+                        "expected a `Name`, got '{}'",
+                        k.as_str()
+                    )));
+                    return;
+                }
+                n
+            };
+            match V::from_json::<R>(v) {
+                Ok(x) => pairs.push((n, lean_obj::Value::into_obj(x))),
+                Err(e) => err = Some(e),
+            }
+        });
+        match err {
+            Some(e) => Err(e),
+            None => Ok(lean_obj::Value::from_obj(R::name_map_of_pairs(pairs))),
+        }
+    }
+}
+
+use crate::lean::util::lean_options::{
+    LeanOptionValue, LeanOptionValueApi, LeanOptionValueView, LeanOptions, LeanOptionsApi,
+};
+/// `instance : ToJson LeanOptionValue` (Lean/Util/LeanOptions.lean): the string, Boolean or
+/// number itself.
+impl ToJson for LeanOptionValue {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            LeanOptionValueView::OfString { s } => <Json as JsonApi>::str(s.clone()),
+            LeanOptionValueView::OfBool { b } => <Json as JsonApi>::bool(b),
+            LeanOptionValueView::OfNat { n } => n.to_json::<R>(),
+            LeanOptionValueView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+/// `instance : FromJson LeanOptionValue` (Lean/Util/LeanOptions.lean): a string, a Boolean, or
+/// a natural number (`Json.num ⟨Int.ofNat n, 0⟩`).
+impl FromJson for LeanOptionValue {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(LeanOptionValue::of_string(s.clone())),
+            JsonView::Bool { b } => Ok(LeanOptionValue::of_bool(b)),
+            JsonView::Num { n }
+                if n.exponent().to_u64() == Some(0) && !int_is_neg(n.mantissa()) =>
+            {
+                Ok(LeanOptionValue::of_nat(n.mantissa().nat_abs()))
+            }
+            _ => Err(LString::new("invalid LeanOptionValue type")),
+        }
+    }
+}
+/// `instance : ToJson LeanOptions := ⟨fun options => toJson options.values⟩`.
+impl ToJson for LeanOptions {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        <TreeMap<Name, LeanOptionValue> as lean_obj::Value>::cast_ref(self.values()).to_json::<R>()
+    }
+}
+/// `instance : FromJson LeanOptions := ⟨fun j => LeanOptions.mk <$> fromJson? j⟩`.
+impl FromJson for LeanOptions {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        TreeMap::<Name, LeanOptionValue>::from_json::<R>(j)
+            .map(|m| LeanOptions::mk(lean_obj::Value::into_obj(m)))
+    }
+}
+
+use crate::lean::setup::{ImportArtifacts, ImportArtifactsApi, Plugin, PluginApi};
+/// `instance : ToJson ImportArtifacts := ⟨(toJson ·.toArrays)⟩` (Lean/Setup.lean).
+impl ToJson for ImportArtifacts {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        self.to_arrays().to_json::<R>()
+    }
+}
+/// `instance : FromJson ImportArtifacts := ⟨(.ofArrays <$> fromJson? ·)⟩` (Lean/Setup.lean).
+impl FromJson for ImportArtifacts {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        lean_obj::LArray::<lean_obj::LArray<FilePath>>::from_json::<R>(j).map(ImportArtifacts::mk)
+    }
+}
+/// `Plugin.fromJson?` (Lean/Setup.lean): a path alone, or an object's `path` and `initFn`.
+impl FromJson for Plugin {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(Plugin::mk(
+                FilePath::mk(s.clone()),
+                <crate::Option<LString> as crate::OptionApi<LString>>::none(),
+            )),
+            JsonView::Obj { .. } => {
+                let path = crate::derive::get_obj_val_as::<R, FilePath>(j, "path")?;
+                let init = crate::derive::get_obj_val_as::<R, crate::Option<LString>>(j, "initFn")?;
+                Ok(Plugin::mk(path, init))
+            }
+            _ => Err(LString::new("expected string or object")),
+        }
+    }
+}
+
+/// Whether an integer is negative (`Int.negSucc`).
+fn int_is_neg(i: &lean_obj::Int) -> bool {
+    match i.to_small() {
+        Some(v) => v < 0,
+        None => i.parts().is_some_and(|(neg, _)| neg),
+    }
+}

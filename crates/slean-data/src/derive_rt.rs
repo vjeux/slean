@@ -88,6 +88,14 @@ impl JsonRt for Rt {
     fn set_obj_val(j: Json, k: &str, v: Json) -> Json {
         crate::data::json::set_obj_val_bang(j, LString::new(k), v)
     }
+    fn string_to_name(s: &LString) -> lean_types::init::prelude::Name {
+        lean_calls::init::meta::defs::string_to_name(s.clone())
+    }
+    fn name_map_of_pairs(
+        pairs: Vec<(lean_types::init::prelude::Name, lean_obj::Obj)>,
+    ) -> lean_obj::Obj {
+        crate::data::json::name_map_of_pairs(pairs)
+    }
 }
 
 /// A derived `fromJson?`'s result as Lean's `Except String α`.
