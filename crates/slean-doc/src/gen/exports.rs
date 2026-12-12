@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 516c28098f7ec502
+//! ports.txt fingerprint: 0df30cbed84025b8
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -151,6 +151,35 @@ lean_obj::export! {
         fn l_Lean_makeDocStringVerso(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::TermM<'_>;
         boxed l_Lean_makeDocStringVerso___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_docstring_deferredcheck = "Lean.DocString.DeferredCheck";
+    initializers runtime_initialize_Lean_DocString_DeferredCheck, meta_initialize_Lean_DocString_DeferredCheck, initialize_Lean_DocString_DeferredCheck;
+    imports [
+        Init_Dynamic: runtime_initialize_Init_Dynamic, initialize_Init_Dynamic;
+        Lean_Environment: runtime_initialize_Lean_Environment, initialize_Lean_Environment;
+        Lean_Data_OpenDecl: runtime_initialize_Lean_Data_OpenDecl, initialize_Lean_Data_OpenDecl;
+        Lean_Data_Options: runtime_initialize_Lean_Data_Options, initialize_Lean_Data_Options;
+    ];
+    phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Environment, runtime_initialize_Lean_Data_OpenDecl, runtime_initialize_Lean_Data_Options] meta [];
+    forward [
+        l_Lean_Doc_DeferredCheckSite_ctorElim(O, O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
+        l_Lean_Doc_DeferredCheckSite_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim (boxed)
+        l_Lean_Doc_DeferredCheckSite_ctorElim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.ctorElim._redArg def (Object, TObject) : TObject
+        l_Lean_Doc_DeferredCheckSite_decl_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Doc_DeferredCheckSite_decl_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.decl.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Doc_DeferredCheckSite_moduleDoc_elim(O, O, O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim def (Erased, Object, Erased, TObject) : TObject
+        l_Lean_Doc_DeferredCheckSite_moduleDoc_elim___redArg(O, O) -> O; // Lean.Doc.DeferredCheckSite.moduleDoc.elim._redArg def (Object, TObject) : TObject
+        l_Lean_Doc_instBEqDeferredCheckSite_beq(O, O) -> u8; // Lean.Doc.instBEqDeferredCheckSite.beq def (@& Object, @& Object) : UInt8
+        l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed(O, O) -> O; // Lean.Doc.instBEqDeferredCheckSite.beq (boxed)
+        l_Lean_Doc_instReprDeferredCheckSite_repr(O, O) -> O; // Lean.Doc.instReprDeferredCheckSite.repr def (Object, @& TObject) : TObject
+        l_Lean_Doc_instReprDeferredCheckSite_repr___boxed(O, O) -> O; // Lean.Doc.instReprDeferredCheckSite.repr (boxed)
+    ];
+    aliases [l_Lean_Doc_instBEqDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite, l_Lean_Doc_instInhabitedDeferredCheckSite_default, l_Lean_Doc_instReprDeferredCheckSite];
+    globals [l_Lean_Doc_deferredCheckExt];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_DocString_DeferredCheck_0__Lean_Doc_initFn_00___x40_Lean_DocString_DeferredCheck_4160150515____hygCtx___hyg_2_ -> l_Lean_Doc_deferredCheckExt] meta [];
 }
 
 lean_obj::export! {
@@ -1579,5 +1608,21 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_docstring, lean_docstring_add, lean_elab_docstring, lean_elab_docstring_builtin, lean_elab_docstring_builtin_keywords, lean_elab_docstring_builtin_parsing, lean_elab_docstring_builtin_postponed, lean_elab_docstring_builtin_scopes];
+    pending lean_docstring_deferredcheck_pending;
+    port "Lean.Doc.instBEqDeferredCheckSite.beq" = crate::derived::lean_doc_inst_beq_deferred_check_site_beq {
+        fn l_Lean_Doc_instBEqDeferredCheckSite_beq(x0: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_types::lean::doc_string::deferred_check::DeferredCheckSite) -> bool;
+        boxed l_Lean_Doc_instBEqDeferredCheckSite_beq___boxed;
+    }
+    global l_Lean_Doc_instBEqDeferredCheckSite = crate::derived::lean_doc_inst_beq_deferred_check_site;
+    global l_Lean_Doc_instInhabitedDeferredCheckSite = crate::derived::lean_doc_inst_inhabited_deferred_check_site;
+    global l_Lean_Doc_instInhabitedDeferredCheckSite_default = crate::derived::lean_doc_inst_inhabited_deferred_check_site_default;
+    port "Lean.Doc.instReprDeferredCheckSite.repr" = crate::derived::lean_doc_inst_repr_deferred_check_site_repr {
+        fn l_Lean_Doc_instReprDeferredCheckSite_repr(x0: lean_types::lean::doc_string::deferred_check::DeferredCheckSite, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Doc_instReprDeferredCheckSite_repr___boxed;
+    }
+    global l_Lean_Doc_instReprDeferredCheckSite = crate::derived::lean_doc_inst_repr_deferred_check_site;
+}
+
+lean_obj::export! {
+    entry_points [lean_docstring, lean_docstring_add, lean_docstring_deferredcheck, lean_elab_docstring, lean_elab_docstring_builtin, lean_elab_docstring_builtin_keywords, lean_elab_docstring_builtin_parsing, lean_elab_docstring_builtin_postponed, lean_elab_docstring_builtin_scopes];
 }

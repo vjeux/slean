@@ -1430,6 +1430,7 @@ Lean.Widget.TaggedText.instInhabitedTaggedState.default = derived::lean_widget_t
 Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.3439114125._hygCtx._hyg.9 = derived::lean_server_file_worker_inst_impl_lean_server_file_worker_3439114125_hyg_ctx_hyg_9
 Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.InlayHints.3310298766._hygCtx._hyg.16 = derived::lean_server_file_worker_inst_impl_lean_server_file_worker_inlay_hints_3310298766_hyg_ctx_hyg_16
 Lean.Server.FileWorker.instImpl._@.Lean.Server.FileWorker.SemanticHighlighting.607881837._hygCtx._hyg.7 = derived::lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highlighting_607881837_hyg_ctx_hyg_7
+# pending (init! would interpret): Lean.Widget.instImpl._@.Lean.Widget.Basic.4075166457._hygCtx._hyg.3 = derived::lean_widget_inst_impl_lean_widget_basic_4075166457_hyg_ctx_hyg_3
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

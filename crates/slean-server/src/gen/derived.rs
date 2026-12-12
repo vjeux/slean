@@ -1433,3 +1433,14 @@ pub fn lean_server_file_worker_inst_impl_lean_server_file_worker_semantic_highli
 -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("Lean")), lean_obj::LString::new("Server")), lean_obj::LString::new("FileWorker")), lean_obj::LString::new("SemanticTokensState"))
 }
+/// `Lean.Widget.instImpl._@.Lean.Widget.Basic.4075166457._hygCtx._hyg.3`: `deriving TypeName`'s name of `Lean.LocalContext`.
+pub fn lean_widget_inst_impl_lean_widget_basic_4075166457_hyg_ctx_hyg_3()
+-> lean_types::init::prelude::Name {
+    <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+        <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(
+            <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(),
+            lean_obj::LString::new("Lean"),
+        ),
+        lean_obj::LString::new("LocalContext"),
+    )
+}
