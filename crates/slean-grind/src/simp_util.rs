@@ -163,6 +163,12 @@ fn mdiscr(m: &mut MetaSimpM<'_>, x: &Expr) -> Expr {
 
 /// `simpEq e`: `Bool` equalities oriented and split into propositions, `a = a`, `p = True` and
 /// `p = False` simplified.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.simpEq",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:40",
+    keys = "c:Eq:3 * * *",
+    sets = ""
+)]
 pub fn simp_eq(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((f, args)) = match_app(&e, EQ.get(), 3) else {
@@ -211,6 +217,12 @@ pub fn simp_eq(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 }
 
 /// `simpDIte e`: a `dite` whose branches ignore their hypothesis as an `ite`.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.simpDIte",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:67",
+    keys = "c:dite:5 * * * * *",
+    sets = ""
+)]
 pub fn simp_d_ite(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((f, args)) = match_app(&e, DITE.get(), 5) else {
@@ -259,6 +271,12 @@ fn has_loose_bvars(e: &Expr) -> bool {
 }
 
 /// `pushNot e`: a negation pushed into its proposition.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.pushNot",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:77",
+    keys = "c:Not:1 *",
+    sets = ""
+)]
 pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((_, args)) = match_app(&e, NOT.get(), 1) else {
@@ -392,6 +410,12 @@ pub fn push_not(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 }
 
 /// `simpOr e`: `True`/`False` disjuncts, right association, and universal disjuncts moved first.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.simpOr",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:115",
+    keys = "c:Or:2 * *",
+    sets = ""
+)]
 pub fn simp_or(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     let e = discr(m, &e);
     let Some((_, args)) = match_app(&e, OR.get(), 2) else {
@@ -436,6 +460,12 @@ pub fn simp_or(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 }
 
 /// `reduceCtorEqCheap e`: an equality between applications of distinct constructors is `False`.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.reduceCtorEqCheap",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:132",
+    keys = "c:Eq:3 * * *",
+    sets = ""
+)]
 pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
     use lean_types::lean::declaration::{ConstantValApi, ConstructorValApi};
     let e = discr(m, &e);
@@ -480,6 +510,12 @@ pub fn reduce_ctor_eq_cheap(m: &mut MetaSimpM<'_>, e: Expr) -> Res<Step> {
 }
 
 /// `unfoldReducibleSimproc e` (a `dsimproc`): `Sym.unfoldReducibleStep e`.
+#[lean_obj::builtin_dsimproc(
+    decl = "Lean.Meta.Grind.unfoldReducibleSimproc",
+    lean_src = "Lean/Meta/Tactic/Grind/SimpUtil.lean:140",
+    keys = "*",
+    sets = ""
+)]
 pub fn unfold_reducible_simproc(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
     slean_sym::sym_m::unfold_reducible_step(meta(m), e)
 }

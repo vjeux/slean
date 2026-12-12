@@ -26,6 +26,12 @@ pub mod exports {
 
     /// `Array.reduceGetElem`: `#[...][n]` for a literal `n`. Out of bounds, `xs[n]!` reports the
     /// runtime's panic (`lean_array_get_panic`) and gives `default`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Array.reduceGetElem",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Array.lean:18",
+        keys = "c:GetElem.getElem:8 c:Array:1 * c:Nat:0 * * * * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_get_elem(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_GET_ELEM.get(), 8) else {
             return Ok(dcontinue());
@@ -45,6 +51,12 @@ pub mod exports {
     }
 
     /// `Array.reduceGetElem?`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Array.reduceGetElem?",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Array.lean:26",
+        keys = "c:GetElem?.getElem?:7 c:Array:1 * c:Nat:0 * * * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_get_elem_q(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_GET_ELEM_Q.get(), 7) else {
             return Ok(dcontinue());
@@ -62,6 +74,12 @@ pub mod exports {
     }
 
     /// `Array.reduceGetElem!`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "Array.reduceGetElem!",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Array.lean:35",
+        keys = "c:GetElem?.getElem!:8 c:Array:1 * c:Nat:0 * * * * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_get_elem_bang(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_GET_ELEM_BANG.get(), 8) else {
             return Ok(dcontinue());

@@ -571,6 +571,12 @@ fn is_forall_or_not_q(e: &Expr) -> Option<(Name, Expr, Expr)> {
 
 /// `simpForall` (simproc): the `True`/`False` implication rules, `forall_true`/`forall_false`,
 /// `forall_forall_or`/`forall_or_forall`, then `forallImpAnd?`.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.simpForall",
+    lean_src = "Lean/Meta/Tactic/Grind/ForallProp.lean:192",
+    keys = "-> *",
+    sets = ""
+)]
 pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
     use slean_meta::basic::MetaOps;
     let ExprView::ForallE {
@@ -736,6 +742,12 @@ pub fn simp_forall(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SSt
 
 /// `simpExists` (simproc): `exists_or`, `exists_and_left`/`exists_and_right`, `exists_prop` and
 /// `exists_const`.
+#[lean_obj::builtin_simproc(
+    decl = "Lean.Meta.Grind.simpExists",
+    lean_src = "Lean/Meta/Tactic/Grind/ForallProp.lean:257",
+    keys = "c:Exists:2 * *",
+    sets = ""
+)]
 pub fn simp_exists(m: &mut lean_types::monad::MetaSimpM<'_>, e: Expr) -> Res<SStep> {
     let (h, args) = spine(&e);
     let Some([alpha, f]) = app_of(&h, &args, EXISTS.get(), 2) else {

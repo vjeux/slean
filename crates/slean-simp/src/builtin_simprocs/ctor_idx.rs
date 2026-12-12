@@ -9,6 +9,12 @@ pub mod exports {
     use super::*;
 
     /// `reduceCtorIdx`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "reduceCtorIdx",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/CtorIdx.lean:20",
+        keys = "*",
+        sets = ""
+    )]
     pub fn reduce_ctor_idx(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let f = e.get_app_fn().clone();
         let Some(fn_name) = f.const_name().cloned() else {

@@ -171,50 +171,116 @@ pub mod exports {
         ))
     }
 
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceToLower",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:43",
+        keys = "c:Char.toLower:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_to_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_LOWER.get(), 1, |c| {
             to_expr(if is_upper(c) { c + 32 } else { c })
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceToUpper",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:45",
+        keys = "c:Char.toUpper:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_to_upper(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_UPPER.get(), 1, |c| {
             to_expr(if is_lower(c) { c - 32 } else { c })
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceToNat",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:47",
+        keys = "c:Char.toNat:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_to_nat(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_NAT.get(), 1, |c| {
             lc::expr::mk_nat_lit(Nat::from_u64(u64::from(c)))
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceIsWhitespace",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:49",
+        keys = "c:Char.isWhitespace:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_is_whitespace(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_WHITESPACE.get(), 1, |c| {
             to_expr_bool(c == 32 || c == 9 || c == 13 || c == 10)
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceIsUpper",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:51",
+        keys = "c:Char.isUpper:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_is_upper(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_UPPER.get(), 1, |c| to_expr_bool(is_upper(c)))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceIsLower",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:53",
+        keys = "c:Char.isLower:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_is_lower(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_LOWER.get(), 1, |c| to_expr_bool(is_lower(c)))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceIsAlpha",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:55",
+        keys = "c:Char.isAlpha:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_is_alpha(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_ALPHA.get(), 1, |c| {
             to_expr_bool(is_upper(c) || is_lower(c))
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceIsDigit",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:57",
+        keys = "c:Char.isDigit:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_is_digit(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_DIGIT.get(), 1, |c| to_expr_bool(is_digit(c)))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceIsAlphaNum",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:59",
+        keys = "c:Char.isAlphanum:1 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_is_alpha_num(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_IS_ALPHANUM.get(), 1, |c| {
             to_expr_bool(is_upper(c) || is_lower(c) || is_digit(c))
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceToString",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:61",
+        keys = "c:ToString.toString:3 c:Char:0 * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_to_string(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_unary(m, e, N_TO_STRING.get(), 3, |c| {
             string_to_expr(&as_char(c).to_string())
         })
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceVal",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:63",
+        keys = "p:Char:0:0 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_val(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_VAL.get(), 1) else {
             return Ok(dcontinue());
@@ -224,36 +290,97 @@ pub mod exports {
         };
         Ok(TransformStep::done(to_expr_u32(c)))
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Char.reduceLT",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:69",
+        keys = "c:LT.lt:4 c:Char:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_lt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LT.get(), 4, |a, b| a < b)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Char.reduceLE",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:71",
+        keys = "c:LE.le:4 c:Char:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_le(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_LE.get(), 4, |a, b| a <= b)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Char.reduceGT",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:73",
+        keys = "c:LT.lt:4 c:Char:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_gt(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GT.get(), 4, |a, b| a > b)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Char.reduceGE",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:75",
+        keys = "c:LE.le:4 c:Char:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_ge(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_GE.get(), 4, |a, b| a >= b)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Char.reduceEq",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:77",
+        keys = "c:Eq:3 c:Char:0 * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_EQ.get(), 3, |a, b| a == b)
     }
+    #[lean_obj::builtin_simproc(
+        decl = "Char.reduceNe",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:79",
+        keys = "c:Not:1 c:Eq:3 c:Char:0 * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_ne(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         reduce_bin_pred(m, &e, N_NE.get(), 3, |a, b| a != b)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceBEq",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:81",
+        keys = "c:BEq.beq:4 c:Char:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_beq(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, e, N_BEQ.get(), |a, b| a == b)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceBNe",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:83",
+        keys = "c:bne:4 c:Char:0 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_bne(m: &mut SimpM<'_>, e: &Expr) -> R<TransformStep> {
         reduce_bool_pred(m, e, N_BNE.get(), |a, b| a != b)
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.isValue",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:95",
+        keys = "c:Char.ofNat:1 *",
+        sets = "simp seval",
+        pre
+    )]
     pub fn is_value(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if from_expr(m, &e)?.is_none() {
             return Ok(dcontinue());
         }
         Ok(TransformStep::done(e))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceOfNatAux",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:100",
+        keys = "c:Char.ofNatAux:2 * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_of_nat_aux(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_OF_NAT_AUX.get(), 2) else {
             return Ok(dcontinue());
@@ -267,6 +394,12 @@ pub mod exports {
         };
         Ok(TransformStep::done(to_expr(c)))
     }
+    #[lean_obj::builtin_dsimproc(
+        decl = "Char.reduceDefault",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:106",
+        keys = "c:Inhabited.default:2 c:Char:0 *",
+        sets = "simp seval"
+    )]
     pub fn reduce_default(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         if let_expr_m(m, &e, N_DEFAULT.get(), 2).is_none() {
             return Ok(dcontinue());
@@ -274,6 +407,12 @@ pub mod exports {
         Ok(TransformStep::done(to_expr(u32::from(b'A'))))
     }
     /// `Nat.reduceDigitCharEq`.
+    #[lean_obj::builtin_simproc(
+        decl = "Char.Nat.reduceDigitCharEq",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:113",
+        keys = "c:Eq:3 c:Char:0 c:Nat.digitChar:1 * *",
+        sets = "simp seval"
+    )]
     pub fn nat_reduce_digit_char_eq(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         if !is_app_of_arity(&e, N_EQ.get(), 3) {
             return Ok(scontinue());
@@ -302,6 +441,12 @@ pub mod exports {
         )))
     }
     /// `Nat.reduceEqDigitChar`.
+    #[lean_obj::builtin_simproc(
+        decl = "Char.Nat.reduceEqDigitChar",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/Char.lean:130",
+        keys = "c:Eq:3 c:Char:0 * c:Nat.digitChar:1 *",
+        sets = "simp seval"
+    )]
     pub fn nat_reduce_eq_digit_char(m: &mut SimpM<'_>, e: Expr) -> R<Step> {
         if !is_app_of_arity(&e, N_EQ.get(), 3) {
             return Ok(scontinue());

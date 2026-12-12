@@ -1532,21 +1532,45 @@ pub mod exports {
         })
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpIteCbv",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:167",
+        keys = "c:ite:5 * * * * *",
+        phase = "pre"
+    )]
     pub fn simp_ite_cbv(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_ite_cbv(d, &e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpDIteCbv",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:292",
+        keys = "c:dite:5 * * * * *",
+        phase = "pre"
+    )]
     pub fn simp_d_ite_cbv(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_d_ite_cbv(d, &e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Sym.Simp.simpDecideCbv",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:396",
+        keys = "c:Decidable.decide:2 * *",
+        phase = "pre"
+    )]
     pub fn simp_decide_cbv(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_decide_cbv(d, &e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpCbvCond",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:431",
+        keys = "c:cond:4 * * * *",
+        phase = "pre"
+    )]
     pub fn simp_cbv_cond(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_cbv_cond(d, &e)
@@ -1557,6 +1581,12 @@ pub mod exports {
         super::reduce_rec_matcher(d, &e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.ControlFlow.0.Lean.Meta.Tactic.Cbv.simpDecidableRec",
+        lean_src = "Lean/Meta/Tactic/Cbv/ControlFlow.lean:440",
+        keys = "c:Decidable.rec:4 * * * *",
+        phase = "pre"
+    )]
     pub fn simp_decidable_rec(d: &mut SimpM<'_>, e: Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_decidable_rec(d, &e)

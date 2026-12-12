@@ -12,6 +12,12 @@ pub mod exports {
     use super::*;
 
     /// `List.reduceReplicate`.
+    #[lean_obj::builtin_dsimproc(
+        decl = "List.reduceReplicate",
+        lean_src = "Lean/Meta/Tactic/Simp/BuiltinSimprocs/List.lean:20",
+        keys = "c:List.replicate:3 * * *",
+        sets = "simp seval"
+    )]
     pub fn reduce_replicate(m: &mut SimpM<'_>, e: Expr) -> R<TransformStep> {
         let Some(args) = let_expr_m(m, &e, N_REPLICATE.get(), 3) else {
             return Ok(dcontinue());

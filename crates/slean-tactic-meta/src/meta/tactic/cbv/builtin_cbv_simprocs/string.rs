@@ -138,26 +138,56 @@ pub fn simp_string_to_list(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringAppend",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:19",
+        keys = "c:HAppend.hAppend:6 c:String:0 c:String:0 c:String:0 * * *",
+        phase = "eval"
+    )]
     pub fn simp_string_append(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_string_append(d, e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringPush",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:26",
+        keys = "c:String.push:2 * *",
+        phase = "eval"
+    )]
     pub fn simp_string_push(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_string_push(d, e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringSingleton",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:33",
+        keys = "c:String.singleton:1 *",
+        phase = "eval"
+    )]
     pub fn simp_string_singleton(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_string_singleton(d, e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringOfList",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:39",
+        keys = "c:String.ofList:1 *",
+        phase = "eval"
+    )]
     pub fn simp_string_of_list(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_string_of_list(d, e)
     }
 
+    #[lean_obj::builtin_cbv_simproc(
+        decl = "_private.Lean.Meta.Tactic.Cbv.BuiltinCbvSimprocs.String.0.Lean.Meta.Tactic.Cbv.simpStringToList",
+        lean_src = "Lean/Meta/Tactic/Cbv/BuiltinCbvSimprocs/String.lean:49",
+        keys = "c:String.toList:1 *",
+        phase = "eval"
+    )]
     pub fn simp_string_to_list(d: &mut SimpM<'_>, e: &Expr) -> Res<SResult> {
         crate::init_ports();
         super::simp_string_to_list(d, e)
