@@ -305,11 +305,9 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             use lean_types::lean::parser::types::Parser;
             // The parser constant: its global, which the module's initializer set.
             let p = Parser::from_obj(lean_obj::builtin::decl_global(global));
-            if checking {
-                // The original registered first: a second registration would add the parser to
-                // its category twice.
-                return Ok(());
-            }
+            // Registered in check mode too: a module's `init!` step runs the original's registration
+            // first only for the doc string and declaration-range kinds, not for an attribute's own
+            // registration (`Declare`), so nothing else adds the parser to its category.
             let cat = shared(name(category));
             let prio = lean_obj::Nat::from_u64(u64::from(*prio));
             if *leading {
