@@ -296,6 +296,7 @@ init::meta::defs::get_trailing_size
 init::meta::defs::get_trailing_tail_pos_q
 init::meta::defs::has_llvm_backend
 init::meta::defs::hygiene_info_mk_ident
+init::meta::defs::inst_repr_repr
 init::meta::defs::inst_repr_t_syntax_repr
 init::meta::defs::is_atom
 init::meta::defs::is_char_lit_q
