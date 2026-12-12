@@ -231,6 +231,13 @@ pub fn build(args: impl Iterator<Item = String>) -> Result<(), String> {
         "-DCMAKE_C_COMPILER=clang",
         "-DCMAKE_CXX_COMPILER=clang++",
     ]);
+    // spec 035 FR7: lean-patches/0060 calls slean's kernel heartbeat hook through a weak
+    // reference, which ELF leaves null when nothing defines it. Apple's ld64 refuses an
+    // undefined symbol in a dylib unless told it may be looked up at load time (`-U`), where a
+    // weak reference left undefined is null as well. Only libleanshared links the runtime.
+    if cfg!(target_vendor = "apple") {
+        configure.arg("-DLEANSHARED_LINKER_FLAGS=-Wl,-U,_slean_kernel_reset_heartbeat");
+    }
     for (k, v) in &args.flags {
         if k == "cmake-arg" {
             configure.arg(v.as_deref().unwrap_or_default());
