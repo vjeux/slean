@@ -163,12 +163,23 @@ impl NoImplLink {
             .ok_or("cargo rustc printed no link command")?;
         let (env, args) = parse_command(line);
         let (linker, rest) = args.split_first().ok_or("an empty link command")?;
-        let args = rest
-            .iter()
-            // Lean's compiled implementation goes; Init and Std stay.
-            .filter(|a| !a.ends_with("/libLean.a") && !a.ends_with("/libLeanOriginals.a"))
-            .cloned()
-            .collect();
+        // Lean's compiled implementation goes; Init and Std stay, the originals of the Std modules a
+        // Rust swap still delegates to included (spec 040 FR27: libLeanOriginals.a's Init and Std
+        // members).
+        let mut args = vec![];
+        for a in rest {
+            if a.ends_with("/libLean.a") {
+                continue;
+            }
+            if let Some(dir) = a.strip_suffix("/libLeanOriginals.a") {
+                let rsp = Path::new(dir).join("libLeanOriginals.rsp");
+                let text =
+                    std::fs::read_to_string(&rsp).map_err(|e| format!("{}: {e}", rsp.display()))?;
+                args.extend(kept_originals(&text));
+                continue;
+            }
+            args.push(a.clone());
+        }
         Ok(NoImplLink {
             linker: linker.clone(),
             args,
@@ -195,6 +206,23 @@ impl NoImplLink {
             String::from_utf8_lossy(&link.stderr).to_string(),
         ))
     }
+}
+
+/// spec 040 FR27: the members of libLeanOriginals.a (its response file, one quoted object path per
+/// line) that stay in the all-Rust link: the compiled originals of Init and Std modules, which a
+/// Rust swap of a Std module may still delegate to.
+fn kept_originals(rsp: &str) -> Vec<String> {
+    rsp.lines()
+        .map(|l| l.trim().trim_matches('"'))
+        .filter(|p| {
+            let name = Path::new(p)
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
+            name.starts_with("Init.") || name.starts_with("Std.")
+        })
+        .map(String::from)
+        .collect()
 }
 
 /// The originals a test's output names as missing: `the original of X (slean_lean_X) is not
@@ -1252,6 +1280,21 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 040 FR27: the all-Rust link keeps libLeanOriginals.a's Init and Std members (the
+    /// originals a Rust swap of a Std module still delegates to, e.g. verifyBVExpr) and drops its
+    /// Lean, Lake and LeanExport ones.
+    #[test]
+    fn the_all_rust_link_keeps_the_init_and_std_originals() {
+        let rsp = "\"/o/orig/Lean.AddDecl.o\"\n\"/o/orig/Std.Tactic.BVDecide.Reflect.o\"\n\"/o/orig/Lake.Load.o\"\n\"/o/orig/Init.Data.Foo.o\"\n\"/o/orig/LeanExport.Parse.o\"\n";
+        assert_eq!(
+            kept_originals(rsp),
+            vec![
+                "/o/orig/Std.Tactic.BVDecide.Reflect.o",
+                "/o/orig/Init.Data.Foo.o"
+            ]
+        );
+    }
 
     /// spec 040 FR36: the start-up gap reads each generated module block's alias statics (looked
     /// up by name at run time) and counts the globals it shares into the originals.
