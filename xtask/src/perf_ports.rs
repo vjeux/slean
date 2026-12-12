@@ -84,7 +84,10 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         .map_or_else(crate::util::repo_root, std::path::PathBuf::from);
     // The declarations an active entry already names, in any crate: a performance comment for
     // one of them is stale (switching it on would define the entry twice).
-    let (active, _) = crate::remaining::port_entries(&root);
+    // Active entries only: a `# unreferenced` mark does not define the declaration, and a
+    // module's glue may still need it (elaborator core, Dec 11: PersistentHashMap's marked
+    // instToStringStats kept its generated constant pending, so the finish line aborted on it).
+    let active = active_entry_names(&root);
     let mut stale = 0;
     let mut perf_names: Vec<String> = vec![];
     // Pending names switched on so far (one entry per declaration: copies in two crates).
@@ -239,5 +242,65 @@ mod tests {
             classify("# Ported Lean declarations and their Rust functions."),
             None
         );
+    }
+}
+
+/// The declarations an active (uncommented) ports.txt entry names, in every crate.
+fn active_entry_names(root: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let mut out = std::collections::BTreeSet::new();
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for d in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(d.path().join("ports.txt")) else {
+            continue;
+        };
+        for l in text.lines() {
+            let t = l.trim();
+            if t.starts_with('#') {
+                continue;
+            }
+            if let Some((lhs, _)) = t.split_once(" = ") {
+                out.insert(crate::port_context::display_name(lhs.trim()).to_string());
+            }
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod all_held_tests {
+    /// spec 040 FR30: `--on --all-held` switches a pending entry on even when its declaration
+    /// carries an `# unreferenced` mark (positive control: one an active entry already ports
+    /// stays off, so nothing is defined twice).
+    #[test]
+    fn all_held_switches_entries_of_marked_declarations() {
+        let dir = std::env::temp_dir().join(format!("perf-ports-held-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(dir.join("crates/c")).unwrap();
+        std::fs::write(
+            dir.join("crates/c/ports.txt"),
+            "Lean.A = a::f\n\
+             # unreferenced (oracle refscan x: no reference): Lean.B\n\
+             # pending (generated constants, off until their landing gate): Lean.B = gen_constants::c_b\n\
+             # pending (not gated): Lean.A = a::g\n",
+        )
+        .unwrap();
+        super::run(
+            ["--on", "--all-held", "--root", &dir.to_string_lossy()]
+                .iter()
+                .map(|s| s.to_string()),
+        )
+        .unwrap();
+        let out = std::fs::read_to_string(dir.join("crates/c/ports.txt")).unwrap();
+        assert!(
+            out.lines().any(|l| l == "Lean.B = gen_constants::c_b"),
+            "{out}"
+        );
+        assert!(
+            out.contains("# pending (not gated): Lean.A = a::g"),
+            "{out}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

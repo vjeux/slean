@@ -892,6 +892,29 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .join(", ")
         );
     }
+    // Every unresolved symbol with its owner and module, for each owner's own list (the
+    // coordinator, Dec 11: one run, sliced per owner, instead of a relink per `--owner`).
+    let all: String = {
+        let mut rows: Vec<(String, String, &String)> = undefined
+            .iter()
+            .map(|s| {
+                (
+                    owner_of(s).to_string(),
+                    index.get(s).map_or(String::new(), |(m, _)| m.clone()),
+                    s,
+                )
+            })
+            .collect();
+        rows.sort();
+        rows.iter()
+            .map(|(o, m, s)| format!("{o}\t{m}\t{s}\n"))
+            .collect()
+    };
+    std::fs::write(tmp.join("unresolved.tsv"), all).map_err(|e| e.to_string())?;
+    println!(
+        "\nall unresolved symbols (owner, module, symbol): {}",
+        tmp.join("unresolved.tsv").display()
+    );
     if startup_gap {
         return startup_gap_report(&root, &tmp, &head, &undefined, &index);
     }
