@@ -299,11 +299,7 @@ impl Internalize<'_, '_> {
         let binder_name = self.refresh_binder_name(p.binder_name());
         let ty = self.internalize_expr(p.r#type());
         let fvar_id = self.mk_new_fvar_id(p.fvar_id());
-        let p = p
-            .clone()
-            .with_binder_name(binder_name)
-            .with_fvar_id(fvar_id)
-            .with_type(ty);
+        let p = Param::mk(fvar_id, binder_name, ty, p.borrow());
         let pu = self.pu;
         modify_lctx(self.m, |lctx| lctx_add_param(lctx, pu, p.clone()));
         p
@@ -406,12 +402,7 @@ impl Internalize<'_, '_> {
         let ty = self.internalize_expr(decl.r#type());
         let value = self.internalize_let_value(decl.value());
         let fvar_id = self.mk_new_fvar_id(decl.fvar_id());
-        let decl = decl
-            .clone()
-            .with_binder_name(binder_name)
-            .with_fvar_id(fvar_id)
-            .with_type(ty)
-            .with_value(value);
+        let decl = LetDecl::mk(fvar_id, binder_name, ty, value);
         let pu = self.pu;
         modify_lctx(self.m, |lctx| lctx_add_let_decl(lctx, pu, decl.clone()));
         decl
