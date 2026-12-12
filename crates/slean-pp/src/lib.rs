@@ -15,6 +15,7 @@ pub mod delab_basic_startup;
 pub mod delab_builtins;
 pub mod delab_consts;
 pub mod delab_field_notation;
+pub mod delab_memo;
 pub mod delab_mvar;
 pub mod delab_options;
 pub mod delab_options_startup;
