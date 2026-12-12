@@ -4254,13 +4254,7 @@ pub fn apply_attributes_core(
         with_decl_name(m, Name::from_obj(caps[0].clone()), body.into_obj())
             .map_err(|e| e.into_obj())
     });
-    lean_calls::lean::elab::term::term_elab_m::profileit_m_at_apply_attributes_core(
-        m,
-        &LString::new("attribute application"),
-        &opts,
-        x.into_obj(),
-        anonymous,
-    )?;
+    profileit_term(m, "attribute application", &opts, x.into_obj(), anonymous)?;
     Ok(())
 }
 
@@ -6378,4 +6372,44 @@ pub fn mk_fresh_ident(
 /// modules calls the symbol): [`throw_error`].
 pub fn throw_error_if_errors_spec(m: &mut TermM<'_>, msg: Obj) -> TermResult<Obj> {
     throw_error(m, MessageData::from_obj(msg))
+}
+
+/// `profileitM Exception category opts x decl` in `TermElabM`: `x` (a `TermElabM` action, an
+/// object) timed under `category` when the profiler is on (slean_meta's `profileit_meta`, with
+/// `x` run in a term layer over its `MetaM` and the term state carried through); with the
+/// profiler off, `x` runs directly.
+pub fn profileit_term(
+    m: &mut TermM<'_>,
+    category: &str,
+    opts: &lean_types::lean::data::options::Options,
+    x: Obj,
+    decl: Name,
+) -> TermResult<Obj> {
+    if !slean_meta::imports::get_profiler(opts) {
+        return Closure::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(Exception::from_obj);
+    }
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let out: std::rc::Rc<
+        std::cell::RefCell<Option<lean_types::lean::elab::term::term_elab_m::TermState>>,
+    > = Default::default();
+    let out2 = out.clone();
+    let r = slean_meta::imports::profileit_meta::<Obj>(
+        m.inner_mut(),
+        category,
+        opts,
+        decl,
+        move |meta| {
+            let mut s = None;
+            let r = run_term_cont(meta, &tctx, st0.clone(), &x, vec![], &mut s);
+            *out2.borrow_mut() = s;
+            r.map(Some)
+        },
+    );
+    if let Some(s) = out.borrow_mut().take() {
+        m.state().set(s);
+    }
+    r.map(|o| o.unwrap_or_else(|| Obj::boxed(0)))
 }
