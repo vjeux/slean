@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0f7b290b96b44650
+//! ports.txt fingerprint: aa2a86455cc1fa7f
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -4772,8 +4772,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Environment] meta [];
     forward [
-        l_Lean_Compiler_LCNF_mkOrderedDeclSetExt() -> O; // Lean.Compiler.LCNF.mkOrderedDeclSetExt def (Void) : Object
-        l_Lean_Compiler_LCNF_mkOrderedDeclSetExt___boxed(O) -> O; // Lean.Compiler.LCNF.mkOrderedDeclSetExt (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_publicDeclsExt];
@@ -4785,6 +4783,10 @@ lean_obj::export! {
     }
     port "Lean.Compiler.LCNF.setDeclPublic" = crate::lcnf::public_decls_ext::entries::set_decl_public {
         fn l_Lean_Compiler_LCNF_setDeclPublic(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "Lean.Compiler.LCNF.mkOrderedDeclSetExt" = crate::lcnf::public_decls_ext::mk_ordered_decl_set_ext {
+        fn l_Lean_Compiler_LCNF_mkOrderedDeclSetExt(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
+        boxed l_Lean_Compiler_LCNF_mkOrderedDeclSetExt___boxed;
     }
     port "_private.Lean.Compiler.LCNF.PublicDeclsExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PublicDeclsExt.3962556520._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_public_decls_ext {
         fn l___private_Lean_Compiler_LCNF_PublicDeclsExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PublicDeclsExt_3962556520____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
