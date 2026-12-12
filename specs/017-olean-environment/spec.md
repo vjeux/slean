@@ -30,6 +30,7 @@ They must be indistinguishable from Lean's. A file written by slean is the file 
 - **FR7 — Every global initialized.** A ported module's initializers MUST set every global its compiled original's initializers set (runtime, meta and regular), with the same values, including the auto-param syntax of structure fields and functions (`name := by exact decl_name%`), which the elaborator evaluates when a user omits the argument.
 - **FR8 — Imports read only what they use.** Building an import's constant maps MUST NOT read the constants of persistent module data (a compacted region's, or one marked persistent), beyond the arrays that hold them and the names it hashes: a persistent object is never counted, so the reference Lean's insert takes is a no-op, and reading its header to take it faults in nearly every page of every imported `.olean`. The constants of module data that is not persistent MUST get one reference each from the maps.
 - **FR9 — Regions outlive what reaches them.** A compacted region MUST NOT be freed while a value reaching into it lives: `Environment.freeRegions` runs after every such value of its caller is released, as Lean's IR releases dead variables before the call (leanchecker's module parts and import state before its environment's regions).
+- **FR10 — Pure extensions finalized on workers (opt-in).** With `SLEAN_PARALLEL_IMPORT=1`, `finalizePersistentExtensions` MAY compute the imported state of an extension made by `registerSimplePersistentEnvExtension` or `registerSimpleScopedEnvExtension` (pure by construction, recorded by their registration ports, never chosen by name) on a worker thread that reads only the extension's imported entries. The environment MUST be the one the sequential loop builds: each state set at its extension's index, the first failure in index order reported and the states after it not set, and what a worker printed printed at its index. `SLEAN_PARALLEL_IMPORT=check` MUST also compute each such state in the loop and report any structural difference; unset, the loop MUST be unchanged.
 
 Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the port, DEC-4 there).
 
@@ -46,6 +47,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR7 | `oracle slean-tests` | integration |
 | FR8 | `constant_maps_never_read_persistent_constants`; `constant_maps_count_the_constants_of_counted_module_data` | integration |
 | FR9 | `xtask slean` (the new toolchain's leanchecker checks Init.Data.Nat.Basic and exits 0) | integration |
+| FR10 | `oracle lean-tests` and `oracle mathlib-modules` with `SLEAN_PARALLEL_IMPORT=check` (no state differs, every result the reference's) | integration, corpus |
 
 `oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean and unhygienic_run.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 

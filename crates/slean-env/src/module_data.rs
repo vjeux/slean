@@ -897,6 +897,11 @@ lean_obj::import! {
     fn fi_mk_ref(v: Obj) -> Obj = "lean_st_mk_ref";
 }
 
+/// `ST.Prim.mkRef v` (a fresh `IO.Ref`).
+pub(crate) fn mk_ref(v: Obj) -> Obj {
+    fi_mk_ref(v)
+}
+
 /// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the
 /// imported environment: its constant maps (slean's native `importConstMaps`; without them, or
 /// under `SLEAN_IMPORT_CHECK=1`, the original builds and checks them), the imported extension
@@ -1297,6 +1302,23 @@ pub fn finalize_persistent_extensions_loop(
         Name::str(Name::anonymous(), lean_obj::LString::new("Lean")),
         lean_obj::LString::new("regularInitAttr"),
     );
+    // `SLEAN_PARALLEL_IMPORT` (crate::parallel_import): the pure extensions' imported states,
+    // computed on workers from the start, each taken at its extension's index below.
+    let mut prefetch = if i == 0 {
+        let descrs = persistent_env_extensions();
+        crate::parallel_import::start(&descrs, |j| {
+            let d = descrs.get(j).expect("in range");
+            let s = fpe_get_state(
+                EnvExtension::<Obj>::cast_ref(d.to_env_extension().as_obj()),
+                &env,
+            );
+            PersistentEnvExtensionState::<Obj, Obj>::cast_ref(&s)
+                .imported_entries()
+                .clone()
+        })
+    } else {
+        None
+    };
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
@@ -1310,13 +1332,21 @@ pub fn finalize_persistent_extensions_loop(
         let prev_size = persistent_env_extensions().len();
         let prev_attr_size = lean_calls::lean::environment::get_num_builtin_attributes()?;
         let ctx = lean_types::lean::environment::Context::mk(env.clone(), opts.clone());
-        let new_state =
+        let sequential = || {
             lean_obj::closure::decode_est_out(Closure::cast_ref(descr.add_imported_fn()).apply3(
                 s.imported_entries().clone().into_obj(),
-                ctx.into_obj(),
+                ctx.clone().into_obj(),
                 Obj::boxed(0),
             ))
-            .map_err(IoError::from_obj)?;
+        };
+        let r = match prefetch.as_mut() {
+            Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
+                Some(r) => r,
+                None => sequential(),
+            },
+            None => sequential(),
+        };
+        let new_state = r.map_err(IoError::from_obj)?;
         // unlogged: nothing has been recorded against this environment yet
         env = crate::environment::env_ext_set_state(
             EnvExtension::from_obj(ext.into_obj()),

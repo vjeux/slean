@@ -649,7 +649,13 @@ pub fn register_simple_persistent_env_extension(
         core,
         rspe_no_entries_lam_pap().into_obj(),
     );
-    crate::environment::register_persistent_env_extension_unsafe(inst, d)
+    let ext = crate::environment::register_persistent_env_extension_unsafe(inst, d)?;
+    // Pure by construction: `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker.
+    {
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+        crate::parallel_import::note_pure(ext.to_env_extension().idx().to_u64());
+    }
+    Ok(ext)
 }
 
 // ----- `mkTagDeclarationExtension` (its closures paps of its exported lambdas) -----
