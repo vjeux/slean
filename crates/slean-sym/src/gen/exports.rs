@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 94c4c436f1eade1c
+//! ports.txt fingerprint: 2dbd95d05af0ab80
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -2259,8 +2259,9 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_normalize_x3f___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Arith_instMonadCommRingNormM, l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM, l_Lean_Meta_Sym_Arith_instMonadGetVarNormM, l_Lean_Meta_Sym_Arith_instMonadRingNormM, l_Lean_Meta_Sym_Arith_instMonadSemiringNormM, l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms];
+    globals [l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_3918386688____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_Arith_sym_arith_maxTerms, init l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_initFn_00___x40_Lean_Meta_Sym_Arith_Norm_1646479203____hygCtx___hyg_4_ -> l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, constant l_Lean_Meta_Sym_Arith_instMonadCommRingNormM "Lean.Meta.Sym.Arith.instMonadCommRingNormM", constant l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM "Lean.Meta.Sym.Arith.instMonadCommSemiringNormM", constant l_Lean_Meta_Sym_Arith_instMonadRingNormM "Lean.Meta.Sym.Arith.instMonadRingNormM", constant l_Lean_Meta_Sym_Arith_instMonadSemiringNormM "Lean.Meta.Sym.Arith.instMonadSemiringNormM", constant l_Lean_Meta_Sym_Arith_instMonadGetVarNormM "Lean.Meta.Sym.Arith.instMonadGetVarNormM", constant l_Lean_Meta_Sym_Arith_instInhabitedNode_default "Lean.Meta.Sym.Arith.instInhabitedNode.default", constant l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.instInhabitedNode", constant l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default "Lean.Meta.Sym.Arith.instInhabitedRelKind.default" u8, constant l_Lean_Meta_Sym_Arith_instInhabitedRelKind "Lean.Meta.Sym.Arith.instInhabitedRelKind" u8] meta [];
     global l_Lean_Meta_Sym_Arith_instInhabitedKind = crate::derived::lean_meta_sym_arith_inst_inhabited_kind;
     global l_Lean_Meta_Sym_Arith_instInhabitedKind_default = crate::derived::lean_meta_sym_arith_inst_inhabited_kind_default;
     port "Lean.Meta.Sym.Arith.instBEqRelKind.beq" = crate::derived::lean_meta_sym_arith_inst_beq_rel_kind_beq {
@@ -2444,6 +2445,11 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_Arith_instMonadCanonNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm;
     global l_Lean_Meta_Sym_Arith_instMonadMkVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm;
+    global l_Lean_Meta_Sym_Arith_instMonadCommRingNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadcommringnormm;
+    global l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadcommsemiringnormm;
+    global l_Lean_Meta_Sym_Arith_instMonadGetVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm;
+    global l_Lean_Meta_Sym_Arith_instMonadRingNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadringnormm;
+    global l_Lean_Meta_Sym_Arith_instMonadSemiringNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadsemiringnormm;
 }
 
 lean_obj::export! {
@@ -7975,11 +7981,6 @@ lean_obj::export! {
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instImpl_00___x40_Lean_Elab_PreDefinition_Eqns_2651471495____hygCtx___hyg_59_ = crate::elab::pre_definition::eqns::derived_entries::inst_impl_eqn_types_key;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypes = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types;
     global l___private_Lean_Elab_PreDefinition_Eqns_0__Lean_Elab_Eqns_instTypeNameEqnTypesKey = crate::elab::pre_definition::eqns::derived_entries::inst_type_name_eqn_types_key;
-}
-
-lean_obj::export! {
-    pending lean_meta_sym_arith_norm_pending;
-    global l_Lean_Meta_Sym_Arith_instMonadGetVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm;
 }
 
 lean_obj::export! {

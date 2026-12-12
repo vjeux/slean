@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2babf90c06505a91
+//! ports.txt fingerprint: 3bbe60ff35cdb4d2
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -983,8 +983,9 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_cse___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.cse (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse "Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse", init l___private_Lean_Compiler_LCNF_CSE_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_CSE_527537415____hygCtx___hyg_2_] meta [];
     port "Lean.Compiler.LCNF.Decl.cse" = crate::lcnf::cse::decl_cse {
         fn l_Lean_Compiler_LCNF_Decl_cse(x0: bool, x1: lean_types::lean::compiler::lcnf::basic::Decl, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::compiler::lcnf::basic::Decl via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Decl_cse___boxed;
@@ -1040,6 +1041,7 @@ lean_obj::export! {
         boxed l___private_Lean_Compiler_LCNF_CSE_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_CSE_527537415____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstStateMPure = crate::gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubststatempure;
+    global l_Lean_Compiler_LCNF_CSE_instMonadFVarSubstMPureFalse = crate::gen_constants::c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse;
 }
 
 lean_obj::export! {
@@ -5496,8 +5498,9 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_Simp_instMonadSimpM___lam__1___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.instMonadSimpM._lam_1 (boxed)
     ];
     aliases [];
-    globals [l_Lean_Compiler_LCNF_Simp_instMonadSimpM];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Compiler_LCNF_Simp_instMonadSimpM "Lean.Compiler.LCNF.Simp.instMonadSimpM"] meta [];
     port "Lean.Compiler.LCNF.Simp.markSimplified" = crate::lcnf::simp::simp_m::entries::mark_simplified {
         fn l_Lean_Compiler_LCNF_Simp_markSimplified(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio () via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_markSimplified___boxed;
@@ -5606,6 +5609,7 @@ lean_obj::export! {
         fn l_Lean_Compiler_LCNF_Simp_instMonadFVarSubstStateSimpMPure___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::LcnfSimpM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_instMonadFVarSubstStateSimpMPure___lam__0___boxed;
     }
+    global l_Lean_Compiler_LCNF_Simp_instMonadSimpM = crate::gen_constants::c_l_lean_compiler_lcnf_simp_instmonadsimpm;
 }
 
 lean_obj::export! {
@@ -5873,8 +5877,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM, l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_specCacheExt];
+    globals [l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_specCacheExt];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry_default "Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry.default", constant l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry "Lean.Compiler.LCNF.Specialize.instInhabitedCacheEntry", init l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_initFn_00___x40_Lean_Compiler_LCNF_Specialize_2768337261____hygCtx___hyg_2_ -> l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_specCacheExt, constant l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonadScopeSpecializeM", init l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Specialize_4224660852____hygCtx___hyg_2_] meta [];
     global l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry = crate::derived::lean_compiler_lcnf_specialize_inst_inhabited_cache_entry;
     global l_Lean_Compiler_LCNF_Specialize_instInhabitedCacheEntry_default = crate::derived::lean_compiler_lcnf_specialize_inst_inhabited_cache_entry_default;
     port "_private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.main" = crate::lcnf::specialize::specialize_main {
@@ -5903,6 +5908,7 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_initFn_00___x40_Lean_Compiler_LCNF_Specialize_2768337261____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_initFn_00___x40_Lean_Compiler_LCNF_Specialize_2768337261____hygCtx___hyg_2____boxed;
     }
+    global l___private_Lean_Compiler_LCNF_Specialize_0__Lean_Compiler_LCNF_Specialize_instMonadScopeSpecializeM = crate::gen_constants::c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize_instmonadscopespecializem;
 }
 
 lean_obj::export! {
