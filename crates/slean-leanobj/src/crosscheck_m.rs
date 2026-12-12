@@ -167,6 +167,9 @@ pub unsafe fn compare(
     port: impl Fn() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> Checked {
+    // SAFETY: `refs` are the live state refs the call's monad threads and `owned` the owned
+    // arguments' slots; `port` and `lean` each consume one reference per owned argument, which
+    // `take_refs` gives each run.
     unsafe {
         let refs = &live_refs!(refs);
         // Placeholders in owned slots are not objects either; only objects are counted.
@@ -323,6 +326,7 @@ pub unsafe fn monadic(
     port: impl Fn() -> *mut lean_object,
     lean: impl FnOnce() -> *mut lean_object,
 ) -> *mut lean_object {
+    // SAFETY: this function's contract, which `monadic_unless` shares.
     unsafe { monadic_unless(module, function, refs, owned, port, lean, |_| false) }
 }
 
@@ -352,6 +356,8 @@ pub unsafe fn monadic_unless(
     }
     let _comparing = port::Comparing::begin();
     let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    // SAFETY: this function's contract (live state refs, owned argument slots, runs that consume
+    // one reference per owned argument).
     let c = unsafe { compare(refs, owned, port, lean) };
     if skip(c.result) {
         return c.result;
@@ -562,6 +568,8 @@ unsafe fn serialize_states(
     refs: &[*mut lean_object],
     snapshot: &[*mut lean_object],
 ) -> Vec<Vec<u64>> {
+    // SAFETY: `refs` are live state refs and `snapshot` their values when the call began
+    // (references the caller holds); each value read here is released once.
     unsafe {
         refs.iter()
             .zip(snapshot)
@@ -640,6 +648,8 @@ pub unsafe fn serialize_value_diff(
         out.extend([0, new as u64]);
         return;
     }
+    // SAFETY: `new` is a live object or boxed scalar and `old` null or one (this function's
+    // contract).
     unsafe {
         if let Some(id) = ids.get(&(new as usize)) {
             out.extend([1, *id]);
@@ -724,6 +734,8 @@ pub unsafe fn serialize_value_diff(
 }
 
 unsafe fn write_ctor_scalars(o: *mut lean_object, n: u32, out: &mut Vec<u64>) {
+    // SAFETY: `o` is a live constructor object with `n` object fields; its scalar area runs to its
+    // byte size (a multiple of 8, the padding zeroed).
     unsafe {
         let size = lean_object_byte_size(o);
         let fields = size_of::<lean_object>() + n as usize * size_of::<*mut lean_object>();
@@ -785,6 +797,7 @@ mod tests {
     /// `modify fun s => { n := s.n + k, log := s.n :: s.log }; return s.n`, allocating `extra`
     /// more objects.
     unsafe fn step(r: *mut lean_object, k: usize, extra: usize) -> *mut lean_object {
+        // SAFETY: `r` is a live state ref holding a `{ n, log }` constructor (the tests' states).
         unsafe {
             let s = lean_st_ref_get(r);
             let n = lean_unbox(lean_ctor_get(s, 0));
@@ -804,6 +817,7 @@ mod tests {
     /// turn: contents another thread changes in between (here, the second run) do not differ.
     #[test]
     fn refs_in_states_are_digested_once_per_pair() {
+        // SAFETY: the test's own objects, created and released here.
         unsafe {
             let shared = lean_st_mk_ref(lean_box(1));
             let r = lean_st_mk_ref(lean_box(0));
@@ -834,6 +848,7 @@ mod tests {
     /// value differs.
     #[test]
     fn caches_are_not_compared() {
+        // SAFETY: the test's own objects, created and released here.
         unsafe {
             let meta_state = |cache: usize, other: usize| {
                 let c = lean_alloc_ctor(0, 6, 0);
@@ -888,6 +903,8 @@ mod tests {
     /// One compared call on a fresh state ref (the objects are the test's own, so it is safe to
     /// call).
     fn run(port_k: usize, port_extra: usize) -> (usize, Vec<Mismatch>) {
+        // SAFETY: the test's own objects, created and released here; `compare`'s runs each get the
+        // references they consume.
         unsafe {
             let r = lean_st_mk_ref(state!(5, lean_box(0)));
             let c = compare(&[r], &[], || step(r, port_k, port_extra), || step(r, 1, 0));
@@ -931,6 +948,7 @@ mod tests {
 
     #[test]
     fn owned_arguments_get_one_reference_per_run() {
+        // SAFETY: the test's own objects, created and released here.
         unsafe {
             let r = lean_st_mk_ref(state!(0, lean_box(0)));
             let arg = cons!(7, lean_box(0));
@@ -959,6 +977,8 @@ mod tests {
         unsafe extern "C" fn f(_: *mut lean_object, _: *mut lean_object) -> *mut lean_object {
             lean_box(0)
         }
+        // SAFETY: the test's own objects (a closure over the C function `f`), created and released
+        // here.
         unsafe {
             let mk = |x: usize| {
                 let c = lean_alloc_closure(f as *mut std::ffi::c_void, 2, 1);

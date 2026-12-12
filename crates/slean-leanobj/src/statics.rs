@@ -484,6 +484,7 @@ mod tests {
     #[test]
     fn static_name_nodes() {
         let n = ab::N.get();
+        // SAFETY: a static Lean object, valid for the process, read through the C ABI.
         unsafe {
             assert_eq!(lean_ptr_tag(n), 1);
             assert_eq!(lean_ctor_num_objs(n), 2);
@@ -525,6 +526,7 @@ mod name_tests {
 
     #[test]
     fn static_names_are_chains() {
+        // SAFETY: a static Lean object, valid for the process, read through the C ABI.
         unsafe {
             let n = PRIVATE.get();
             // `.str (.str (.num ..) "Lean") "privateConstKindsExt"`.

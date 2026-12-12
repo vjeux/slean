@@ -479,6 +479,9 @@ macro_rules! entry {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> $r;
             if !$crate::__port_enabled!($module) {
+                // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its
+                // compiled original; the arguments are the caller's, passed on with the ownership
+                // that signature declares, and `$body` runs under the same contract.
                 return unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
             }
             unsafe { $body }
@@ -490,6 +493,9 @@ macro_rules! entry {
         pub unsafe extern "C" fn $sym($($a: $t),*) -> *mut $crate::__lean::lean_object {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
+            // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its compiled
+            // original; the arguments are the caller's, passed on with the ownership that signature
+            // declares, and `$body` runs under the same contract.
             let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
             if !$crate::__port_enabled!($module) {
                 return lean();
@@ -503,6 +509,9 @@ macro_rules! entry {
         pub unsafe extern "C" fn $sym($($a: $t),*) -> *mut $crate::__lean::lean_object {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> *mut $crate::__lean::lean_object;
+            // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its compiled
+            // original; the arguments are the caller's, passed on with the ownership that signature
+            // declares, and `$body` runs under the same contract.
             let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
             if !$crate::__port_enabled!($module) {
                 return lean();
@@ -516,6 +525,9 @@ macro_rules! entry {
         pub unsafe extern "C" fn $sym($($a: $t),*) -> $r {
             static ORIGINAL: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
             type F = unsafe extern "C" fn($($t),*) -> $r;
+            // SAFETY: `F` is `$sym`'s C signature, under which `original_cached` finds its compiled
+            // original; the arguments are the caller's, passed on with the ownership that signature
+            // declares, and `$body` runs under the same contract.
             let lean = move || unsafe { $crate::port::original_cached::<F>(&ORIGINAL, stringify!($sym))($($a),*) };
             if !$crate::__port_enabled!($module) {
                 return lean();
@@ -547,6 +559,9 @@ unsafe extern "C" {
 }
 
 unsafe extern "C" fn null_flush(_w: *mut lean_object) -> *mut lean_object {
+    // SAFETY: Lean calls these `IO.FS.Stream` fields with their declared arguments (owned, with the
+    // world); each result is a boxed scalar or an empty byte array, and an owned argument is
+    // released once.
     unsafe { lean_io_result_mk_ok(lean_box(0)) }
 }
 
@@ -559,6 +574,7 @@ unsafe extern "C" fn null_read(n: *mut lean_object, _w: *mut lean_object) -> *mu
 
 unsafe extern "C" fn null_write(b: *mut lean_object, _w: *mut lean_object) -> *mut lean_object {
     count_dropped_write();
+    // SAFETY: as for `null_flush`; the static empty string is persistent.
     unsafe {
         lean_dec(b);
         lean_io_result_mk_ok(lean_box(0))
@@ -568,6 +584,7 @@ unsafe extern "C" fn null_write(b: *mut lean_object, _w: *mut lean_object) -> *m
 static EMPTY_STRING: crate::statics::StaticString<1> = crate::static_string!("");
 
 unsafe extern "C" fn null_get_line(_w: *mut lean_object) -> *mut lean_object {
+    // SAFETY: as for `null_flush`.
     unsafe { lean_io_result_mk_ok(EMPTY_STRING.get()) }
 }
 
@@ -580,6 +597,7 @@ unsafe extern "C" fn null_put_str(s: *mut lean_object, _w: *mut lean_object) -> 
 }
 
 unsafe extern "C" fn null_is_tty(_w: *mut lean_object) -> *mut lean_object {
+    // SAFETY: as for `null_flush`.
     unsafe { lean_io_result_mk_ok(lean_box(0)) }
 }
 
@@ -800,6 +818,7 @@ pub fn object(
         let h4 = heartbeats();
         let (r2, wrote2) = as_side(Side::Port, || silenced(&rust));
         let h5 = heartbeats();
+        // SAFETY: `r2` is the port's owned result of the warm run, released once.
         unsafe { lean_dec(r2) };
         if h5 - h4 != h3 - h2 && !wrote2 {
             log_mismatch(
@@ -1043,6 +1062,8 @@ macro_rules! module_init {
         }
 
         #[allow(unused_variables)]
+        // SAFETY: initialization runs once, before Lean code reads these aliases; each becomes the
+        // address of the original's own global (`original_global`), which lives for the process.
         unsafe fn __alias_statics() {
             $(
                 unsafe { $alias = $crate::statics::SyncPtr($crate::port::original_global(stringify!($alias))) };
@@ -1066,6 +1087,9 @@ macro_rules! module_init {
             let addrs = $crate::port::local_symbols($module, &names);
             let mut i = 0usize;
             $($(
+                // SAFETY: initialization runs once, before Lean code reads these statics; `addrs`
+                // holds the original's local objects, found by name in the executable's symbol
+                // table, alive for the process, three consecutive addresses per adopted object.
                 unsafe { $la = $crate::statics::SyncPtr(addrs[i] as *const $crate::__lean::lean_object) };
                 i += 1;
             )*)?
@@ -1078,6 +1102,8 @@ macro_rules! module_init {
         #[allow(unused_variables)]
         unsafe fn __share_globals() {
             $(
+                // SAFETY: each global is read after this module's initializer set it
+                // (initialization is single-threaded).
                 $crate::port::set_original_global(stringify!($g), unsafe { $g });
             )*
             $($(
@@ -1094,6 +1120,9 @@ macro_rules! module_init {
             use $crate::__lean::*;
             type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             let body: fn(u8) -> Option<*mut lean_object> = $runtime;
+            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
+            // compiled initializer it replaces; the originals called as `Init` have that C
+            // signature.
             unsafe {
                 // Static objects the port shares with the original (one identity for both).
                 __alias_statics();
@@ -1132,6 +1161,9 @@ macro_rules! module_init {
             use $crate::__lean::*;
             type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
             let body: fn(u8) -> Option<*mut lean_object> = $meta_body;
+            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
+            // compiled initializer it replaces; the originals called as `Init` have that C
+            // signature.
             unsafe {
                 if !$crate::__port_enabled!($module) {
                     let res = $crate::port::original::<Init>(stringify!($meta))(builtin);
@@ -1163,6 +1195,9 @@ macro_rules! module_init {
         pub unsafe extern "C" fn $init(builtin: u8) -> *mut $crate::__lean::lean_object {
             use $crate::__lean::*;
             type Init = unsafe extern "C" fn(u8) -> *mut lean_object;
+            // SAFETY: called once by Lean's module initialization with the `builtin` flag, as the
+            // compiled initializer it replaces; the originals called as `Init` have that C
+            // signature.
             unsafe {
                 if !$crate::__port_enabled!($module) {
                     let res = $crate::port::original::<Init>(stringify!($init))(builtin);

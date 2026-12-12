@@ -259,6 +259,11 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
     // (`lean_main`, 1), C FFI.
     ("slean-frontend", 9),
+    // spec 003 DEC-4 (Dec 12, coordinator's decision): the swap/check runtime export!'s generated
+    // glue calls (port.rs: compiled originals called by address, local ELF symbols, module
+    // initializers and their static aliases; crosscheck_m.rs: check mode's run-both driver;
+    // statics.rs: static Lean objects in Rust memory), kept apart from lean-obj's object core.
+    ("slean-leanobj", 62),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
@@ -271,7 +276,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-ir", 87),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
-    ("slean-leanobj", 62),
     ("slean-hooks", 46),
     ("slean-record", 30),
     ("slean-olean", 16),
