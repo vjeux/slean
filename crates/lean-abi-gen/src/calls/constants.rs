@@ -214,11 +214,25 @@ fn collect_used(b: &FnBody, used: &mut HashSet<u32>, flow: &mut Flow) {
             Instr::Vdecl(_, _, Expr::Ctor(_, args) | Expr::Fap(_, args) | Expr::Pap(_, args)) => {
                 args.iter().for_each(|a| read(a, used))
             }
+            // spec 016 FR53: a function body's reads.
+            Instr::Vdecl(_, _, Expr::Reuse(_, _, _, args)) => {
+                args.iter().for_each(|a| read(a, used))
+            }
+            Instr::Vdecl(_, _, Expr::Ap(f, args)) => {
+                read(&Arg::Var(*f), used);
+                args.iter().for_each(|a| read(a, used))
+            }
+            Instr::Vdecl(_, _, Expr::Unbox(y) | Expr::SProj(_, _, y) | Expr::UProj(_, y)) => {
+                read(&Arg::Var(*y), used)
+            }
             Instr::Vdecl(_, _, Expr::Box(_, y) | Expr::Proj(_, y)) => read(&Arg::Var(*y), used),
             Instr::Vdecl(x, _, Expr::IsShared(_)) => {
                 flow.known.insert(*x, 1);
             }
-            Instr::SSet(_, _, _, y, _) | Instr::USet(_, _, y) => read(&Arg::Var(*y), used),
+            Instr::SSet(v, _, _, y, _) | Instr::USet(v, _, y) => {
+                read(&Arg::Var(*v), used);
+                read(&Arg::Var(*y), used)
+            }
             Instr::Jdecl(j, ps, jb) => {
                 flow.jps.insert(*j, (ps.clone(), jb.clone()));
             }
@@ -284,6 +298,41 @@ struct Tr<'a> {
     visiting: HashSet<Name>,
     names: &'a mut BTreeMap<String, String>,
     taken: &'a mut std::collections::BTreeSet<String>,
+    /// spec 016 FR53: the function whose body is being translated, if any.
+    func: Option<FnCtx>,
+    /// spec 016 FR53: the C symbols an extern callee may be imported by (the module's compiled
+    /// object references them: linkable functions, not lean.h's `static inline` ones).
+    linkable: Option<&'a std::collections::BTreeSet<String>>,
+    /// spec 016 FR53: translating on behalf of a function (the closed terms it reads included).
+    fr53: bool,
+}
+
+/// spec 016 FR53: the function a body belongs to. Its parameters are rebound as owned locals, and
+/// its tail calls of itself (`let r := f args; ret r`) become a `loop` (Lean's C does the same
+/// with a `goto`; a recursion would grow the stack).
+struct FnCtx {
+    name: Name,
+    /// The parameters' variables and whether each is passed (a `void` one is not).
+    params: Vec<(u32, bool)>,
+    /// Whether the body calls the function itself in tail position.
+    looped: bool,
+}
+
+/// Whether `b` calls `f` in tail position anywhere (`let r := f args; ret r`, through `case`s and
+/// join points).
+fn tail_calls(b: &FnBody, f: &Name) -> bool {
+    let tail = match (b.instrs.last(), &b.term) {
+        (Some(Instr::Vdecl(x, _, Expr::Fap(g, _))), Terminal::Ret(Arg::Var(r))) => x == r && g == f,
+        _ => false,
+    };
+    tail || b
+        .instrs
+        .iter()
+        .any(|i| matches!(i, Instr::Jdecl(_, _, jb) if tail_calls(jb, f)))
+        || match &b.term {
+            Terminal::Case { alts, .. } => alts.iter().any(|a| tail_calls(a.body(), f)),
+            _ => false,
+        }
 }
 
 impl Tr<'_> {
@@ -316,7 +365,11 @@ impl Tr<'_> {
         if !params.is_empty() {
             return Err(format!("{n}: takes parameters"));
         }
-        let code = self.body(body)?;
+        // A closed term a function reads is a constant, translated as one (spec 016 FR53).
+        let saved = self.func.take();
+        let code = self.body(body);
+        self.func = saved;
+        let code = code?;
         // A scalar constant (a `UInt64`, `USize`, `Bool` or `Float` one): its value, which the glue
         // stores in the scalar global (spec 016 FR36, `global sym: T = …`).
         let f = match scalar(ty) {
@@ -326,6 +379,93 @@ impl Tr<'_> {
             ),
         };
         self.visiting.remove(n);
+        self.fns.insert(fname.clone(), f);
+        Ok(fname)
+    }
+
+    /// spec 016 FR53: the function computing the module's declaration `n` (a specialization, an
+    /// instance's lambda, a `_redArg` form compiled code downstream calls): its parameters as the
+    /// IR passes them (a borrowed object by reference; a `void` one not at all), rebound as owned
+    /// locals, and its body; a tail call of itself loops.
+    fn function(&mut self, n: &Name) -> Result<String, String> {
+        let sym = self.sym(n);
+        let fname = ident(self.names, self.taken, "d", &sym);
+        if self.done.contains_key(&fname) || self.fns.contains_key(&fname) {
+            return Ok(fname);
+        }
+        let d = *self
+            .module
+            .get(n)
+            .ok_or_else(|| format!("{n}: no declaration"))?;
+        let Decl::Fdecl { params, body, .. } = d else {
+            return Err(format!("{n}: not a definition"));
+        };
+        if params.is_empty() {
+            return Err(format!("{n}: takes no parameters (a constant)"));
+        }
+        let (_, ret) = signature(d)?;
+        let looped = tail_calls(body, n);
+        let used = used_vars(body);
+        let mut sig = Vec::new();
+        let mut code = String::new();
+        let mut types: HashMap<u32, IrType> = HashMap::new();
+        for p in params {
+            types.insert(p.x, p.ty.clone());
+            let m = if looped { "mut " } else { "" };
+            let local = if looped {
+                format!("x_{}", p.x)
+            } else {
+                var(p.x, &used)
+            };
+            match (&p.ty, scalar(&p.ty)) {
+                // The world, and erased arguments (types, instances): not passed (`void`, `_ O`).
+                (IrType::Void | IrType::Erased, _) => {
+                    let _ = writeln!(code, "    let {m}{local} = lean_obj::Obj::boxed(0);");
+                }
+                (_, Some(t)) => {
+                    sig.push(format!("p_{}: {t}", p.x));
+                    let _ = writeln!(code, "    let {m}{local} = p_{};", p.x);
+                }
+                (_, None) if p.borrow => {
+                    sig.push(format!("p_{}: &lean_obj::Obj", p.x));
+                    let _ = writeln!(code, "    let {m}{local} = p_{}.clone();", p.x);
+                }
+                (_, None) => {
+                    sig.push(format!("p_{}: lean_obj::Obj", p.x));
+                    let _ = writeln!(code, "    let {m}{local} = p_{};", p.x);
+                }
+            }
+        }
+        // A looped body names every parameter `x_<v>` (assigned at each tail call).
+        let used = if looped {
+            let mut u = used;
+            u.extend(params.iter().map(|p| p.x));
+            u
+        } else {
+            used
+        };
+        let saved = self.func.replace(FnCtx {
+            name: n.clone(),
+            params: params
+                .iter()
+                .map(|p| (p.x, !matches!(p.ty, IrType::Void | IrType::Erased)))
+                .collect(),
+            looped,
+        });
+        let mut b = String::new();
+        let mut flow = Flow::default();
+        let r = self.emit(body, &mut b, &mut types, &used, &mut flow);
+        self.func = saved;
+        r?;
+        let body = if looped {
+            format!("    loop {{\n{b}    }}\n")
+        } else {
+            b
+        };
+        let f = format!(
+            "/// `{n}` (spec 016 FR53: compiled code downstream calls it)\n#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]\npub fn {fname}({}) -> {ret} {{\n{code}{body}}}\n",
+            sig.join(", ")
+        );
         self.fns.insert(fname.clone(), f);
         Ok(fname)
     }
@@ -374,6 +514,24 @@ impl Tr<'_> {
                         flow.jps.insert(*j, (ps.clone(), jb.clone()));
                         continue;
                     }
+                    // spec 016 FR53: a scalar field set on a constructor built earlier in the body
+                    // (the byte offset within the scalar area, which starts after the object
+                    // fields).
+                    Instr::SSet(v, idx, off, y, t) if self.func.is_some() => {
+                        let st = scalar(t).ok_or_else(|| format!("sset of {t:?}"))?;
+                        let _ = writeln!(
+                            out,
+                            "        {{ let n = x_{v}.ctor().expect(\"a constructor object\").num_objs(); x_{v}.make_mut().expect(\"a constructor object\").set_{st}(8 * ({idx} - n) + {off}, x_{y}); }}"
+                        );
+                        continue;
+                    }
+                    Instr::USet(v, idx, y) if self.func.is_some() => {
+                        let _ = writeln!(
+                            out,
+                            "        {{ let n = x_{v}.ctor().expect(\"a constructor object\").num_objs(); x_{v}.make_mut().expect(\"a constructor object\").set_usize({idx} - n, x_{y}); }}"
+                        );
+                        continue;
+                    }
                     i => return Err(format!("not straight-line: {i:?}")),
                 }
             };
@@ -383,13 +541,88 @@ impl Tr<'_> {
             }
             let xn = var(*x, used);
             types.insert(*x, ty.clone());
+            // spec 016 FR53: a tail call of the function itself assigns its parameters (the
+            // arguments evaluated first, as they may read them) and loops.
+            if let (Some(fc), Expr::Fap(f, args)) = (&self.func, e)
+                && fc.looped
+                && f == &fc.name
+                && k == b.instrs.len()
+                && matches!(&b.term, Terminal::Ret(Arg::Var(r)) if r == x)
+                && args.len() == fc.params.len()
+            {
+                let mut vals = Vec::new();
+                for ((p, passed), a) in fc.params.iter().zip(args) {
+                    if *passed {
+                        vals.push((*p, arg(a, types, false)));
+                    }
+                }
+                for (j, (_, v)) in vals.iter().enumerate() {
+                    let _ = writeln!(out, "        let a_{j} = {v};");
+                }
+                for (j, (p, _)) in vals.iter().enumerate() {
+                    let _ = writeln!(out, "        x_{p} = a_{j};");
+                }
+                let _ = writeln!(out, "        continue;");
+                return Ok(());
+            }
             match e {
+                // spec 016 FR53: a closure application (`lean_apply_n`), the arguments owned.
+                Expr::Ap(f, args) => {
+                    let call: Vec<String> = args.iter().map(|a| arg(a, types, false)).collect();
+                    let _ = writeln!(
+                        out,
+                        "        let {xn} = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_{f}).apply(vec![{}]);",
+                        call.join(", ")
+                    );
+                }
+                // spec 016 FR53: a boxed scalar's value (`lean_unbox`, `lean_unbox_uint64`, …).
+                Expr::Unbox(y) => {
+                    let t = scalar(ty).ok_or_else(|| format!("unbox to {ty:?}"))?;
+                    let _ = writeln!(
+                        out,
+                        "        let {xn} = <{t} as lean_obj::ffi::FromBoxed>::from_boxed(x_{y}.clone());"
+                    );
+                }
+                // spec 016 FR53: a scalar field (`lean_ctor_get_uint8 (x, sizeof(void*)*n + off)`:
+                // `n` counts the object and `usize` fields, the scalar area starts after the
+                // object ones).
+                Expr::SProj(n, off, y) => {
+                    let t = scalar(ty).ok_or_else(|| format!("sproj of {ty:?}"))?;
+                    let _ = writeln!(
+                        out,
+                        "        let {xn} = {{ let c = x_{y}.ctor().expect(\"a constructor object\"); c.{t}(8 * ({n} - c.num_objs()) + {off}) }};"
+                    );
+                }
+                // spec 016 FR53: a `usize` field (`lean_ctor_get_usize (x, i)`, `i` counting from
+                // the object fields).
+                Expr::UProj(i, y) => {
+                    let _ = writeln!(
+                        out,
+                        "        let {xn} = {{ let c = x_{y}.ctor().expect(\"a constructor object\"); c.usize({i} - c.num_objs()) }};"
+                    );
+                }
+                // spec 016 FR53: `reset` and `reuse` as their shared path: the object is left to
+                // its owner and `reuse` builds a fresh constructor.
+                Expr::Reset(_, _) => {
+                    let _ = writeln!(out, "        let {xn} = lean_obj::Obj::boxed(0);");
+                }
+                Expr::Reuse(_, info, _, args) => {
+                    let (sets, n) = ctor_sets(&b.instrs[k..], *x, info)?;
+                    k += n;
+                    let _ = writeln!(
+                        out,
+                        "        let {}{xn} = {};",
+                        if self.func.is_some() { "mut " } else { "" },
+                        ctor(info, args, &types, &sets)
+                    );
+                }
                 Expr::Ctor(info, args) => {
                     let (sets, n) = ctor_sets(&b.instrs[k..], *x, info)?;
                     k += n;
                     let _ = writeln!(
                         out,
-                        "        let {xn} = {};",
+                        "        let {}{xn} = {};",
+                        if self.func.is_some() { "mut " } else { "" },
                         ctor(info, args, &types, &sets)
                     );
                 }
@@ -566,26 +799,40 @@ impl Tr<'_> {
                         else {
                             return Err(format!("{f}: an extern callee"));
                         };
-                        if !csym.starts_with("lean_internal_") {
-                            return Err(format!("{f}: an extern callee"));
+                        // A runtime query, or (spec 016 FR53, in a function's body) a C symbol the
+                        // module's compiled object links against.
+                        if !csym.starts_with("lean_internal_")
+                            && !self.linkable.is_some_and(|l| l.contains(csym))
+                        {
+                            return Err(format!("{f}: an extern callee ({csym})"));
                         }
                         let (params, result) = signature(&d)?;
                         if params.len() != args.len() {
                             return Err(format!("{f}: an over- or under-application"));
                         }
+                        // EmitC passes an extern's C symbol only the relevant arguments (not the
+                        // world, nor type arguments and instances).
+                        let relevant: Vec<(&Arg, &String)> = args
+                            .iter()
+                            .zip(&params)
+                            .zip(d.params())
+                            .filter(|(_, p)| {
+                                !self.fr53 || !matches!(p.ty, IrType::Void | IrType::Erased)
+                            })
+                            .map(|(at, _)| at)
+                            .collect();
                         let bname = ident(self.names, self.taken, "f", csym);
-                        let ps: Vec<String> = params
+                        let ps: Vec<String> = relevant
                             .iter()
                             .enumerate()
-                            .map(|(j, t)| format!("a{j}: {t}"))
+                            .map(|(j, (_, t))| format!("a{j}: {t}"))
                             .collect();
                         self.imports.insert(
                             bname.clone(),
                             format!("fn {bname}({}) -> {result} = \"{csym}\";", ps.join(", ")),
                         );
-                        let call: Vec<String> = args
+                        let call: Vec<String> = relevant
                             .iter()
-                            .zip(&params)
                             .map(|(a, t)| arg(a, &types, t.starts_with('&')))
                             .collect();
                         let _ = writeln!(out, "        let {xn} = {bname}({});", call.join(", "));
@@ -660,6 +907,20 @@ impl Tr<'_> {
             }
         }
         match &b.term {
+            // spec 016 FR53: a function's body returns (its arms and loop included).
+            Terminal::Ret(a) if self.func.is_some() => {
+                let v = match a {
+                    Arg::Var(v) => format!("x_{v}"),
+                    Arg::Erased => "lean_obj::Obj::boxed(0)".to_string(),
+                };
+                let _ = writeln!(out, "        return {v};");
+            }
+            Terminal::Unreachable if self.func.is_some() || self.fr53 => {
+                let _ = writeln!(
+                    out,
+                    "        unreachable!(\"unreachable code has been reached\");"
+                );
+            }
             Terminal::Ret(Arg::Var(v)) => {
                 // The last statement's value returned directly (no `let x = e; x`).
                 let prefix = format!("        let x_{v} = ");
@@ -748,7 +1009,14 @@ impl Tr<'_> {
                 }
                 return self.emit(&jb, out, types, used, flow);
             }
-            t => return Err(format!("not straight-line: {t:?}")),
+            t => {
+                return Err(format!(
+                    "not straight-line: {t:?} ({})",
+                    self.func
+                        .as_ref()
+                        .map_or("in a constant".to_string(), |f| format!("in {}", f.name))
+                ));
+            }
         }
         Ok(())
     }
@@ -877,6 +1145,9 @@ pub fn translate(
             visiting: HashSet::new(),
             names: &mut out.names,
             taken: &mut out.taken,
+            func: None,
+            linkable: None,
+            fr53: false,
         };
         match tr.constant(d.name()) {
             Ok(f) => {
@@ -892,6 +1163,136 @@ pub fn translate(
     }
 }
 
+/// spec 016 FR53: whether the C symbol `s` names a function the compiler made (a specialization, a
+/// lambda, a `_redArg` form) rather than a declaration of the source.
+pub fn compiler_made(s: &str) -> bool {
+    s.ends_with("___redArg")
+        || s.contains("___lam__")
+        || (s.contains("___at___") && s.contains("_spec"))
+}
+
+/// The C symbol an `import!` line of [`Generated::imports`] names (`… = "sym";`, `… = "sym" / n;`).
+fn imported_symbol(line: &str) -> Option<&str> {
+    let rest = &line[line.find("= \"")? + 3..];
+    Some(&rest[..rest.find('"')?])
+}
+
+/// spec 016 FR53: translates the module's functions `targets` (their C symbols: specializations,
+/// instances' lambdas, `_redArg` forms that compiled code downstream of Lean calls and no Rust
+/// port provides) into `out`, each ported as a generated entry. A target is translated with the
+/// module's compiler-made functions it calls that `provided` (the C symbols the module's Rust
+/// defines) lacks, each ported too; a target calling a declaration of the module that nothing
+/// provides, or one whose closure the translation cannot express, is skipped whole (its callees
+/// would be unresolved in the all-Rust binary). `linkable` holds the C symbols the module's
+/// compiled object links against: an extern callee is imported by its C symbol only if it is one
+/// (lean.h's `static inline` functions are not).
+pub fn translate_functions(
+    out: &mut Generated,
+    decls: &[Decl],
+    env: &dyn Callees,
+    targets: &[String],
+    ported: &std::collections::BTreeSet<String>,
+    linkable: &std::collections::BTreeSet<String>,
+    provided: &std::collections::BTreeSet<String>,
+) {
+    let module: HashMap<Name, &Decl> = decls.iter().map(|d| (d.name().clone(), d)).collect();
+    let sym = |n: &Name| env.symbol(n);
+    let by_symbol: HashMap<String, &Decl> = decls.iter().map(|d| (sym(d.name()), d)).collect();
+    let is_ported =
+        |n: &Name| ported.contains(&n.to_string()) || ported.contains(&n.to_string_escaped(false));
+    for t in targets {
+        let Some(d) = by_symbol.get(t) else {
+            out.skipped
+                .push((t.clone(), "no declaration of this module".into()));
+            continue;
+        };
+        if is_ported(d.name()) {
+            out.skipped
+                .push((d.name().to_string(), "a hand entry of ports.txt".into()));
+            continue;
+        }
+        if out.port_symbols.contains(t) {
+            continue;
+        }
+        let mut tr = Tr {
+            module: &module,
+            env,
+            done: &out.fns,
+            fns: BTreeMap::new(),
+            imports: BTreeMap::new(),
+            globals: BTreeMap::new(),
+            visiting: HashSet::new(),
+            names: &mut out.names,
+            taken: &mut out.taken,
+            func: None,
+            linkable: Some(linkable),
+            fr53: true,
+        };
+        // The target and the unprovided compiler-made callees of this module it reaches.
+        let mut queue = vec![(*d).name().clone()];
+        let mut queued: HashSet<String> = [t.clone()].into();
+        let mut group: Vec<(Name, String, String)> = vec![];
+        let mut err = None;
+        while let Some(n) = queue.pop() {
+            match tr.function(&n) {
+                Ok(f) => group.push((n.clone(), f, sym(&n))),
+                Err(e) => {
+                    err = Some(if n == *d.name() {
+                        e
+                    } else {
+                        format!("its callee {n}: {e}")
+                    });
+                    break;
+                }
+            }
+            for line in tr.imports.values().chain(tr.globals.values()) {
+                let Some(c) = imported_symbol(line) else {
+                    continue;
+                };
+                let base = c.strip_suffix("___boxed").unwrap_or(c);
+                if provided.contains(c)
+                    || provided.contains(base)
+                    || out.port_symbols.iter().any(|p| p == base)
+                    || queued.contains(base)
+                {
+                    continue;
+                }
+                // Another module's (its own Rust or compiled code provides it).
+                let Some(cd) = by_symbol.get(base) else {
+                    continue;
+                };
+                if is_ported(cd.name()) {
+                    continue;
+                }
+                if !compiler_made(base) {
+                    err = Some(format!(
+                        "calls {}, a declaration of this module no port provides",
+                        cd.name()
+                    ));
+                    break;
+                }
+                queued.insert(base.to_string());
+                queue.push(cd.name().clone());
+            }
+            if err.is_some() {
+                break;
+            }
+        }
+        match err {
+            None => {
+                let (fns, imports, globals) = (tr.fns, tr.imports, tr.globals);
+                out.fns.extend(fns);
+                out.imports.extend(imports);
+                out.globals.extend(globals);
+                for (n, f, s) in group {
+                    out.ports.push((n.to_string_escaped(false), f));
+                    out.port_symbols.push(s);
+                }
+            }
+            Some(e) => out.skipped.push((d.name().to_string(), e)),
+        }
+    }
+}
 #[cfg(test)]
 mod tests {
     //! spec 016 FR46.
@@ -946,6 +1347,212 @@ mod tests {
             &Default::default(),
         );
         out
+    }
+
+    fn run_fns(decls: &[Decl], others: Vec<Decl>, targets: &[&str]) -> Generated {
+        let others = Others(others.into_iter().map(|d| (d.name().clone(), d)).collect());
+        let mut out = Generated::default();
+        let targets: Vec<String> = targets.iter().map(|t| n(t).mangle("l_")).collect();
+        translate_functions(
+            &mut out,
+            decls,
+            &others,
+            &targets,
+            &Default::default(),
+            &Default::default(),
+            &Default::default(),
+        );
+        out
+    }
+
+    /// spec 016 FR53: a function's parameters (a borrowed object by reference, an erased one not
+    /// passed), a `case` on its run-time constructor tag, a closure application and a
+    /// constructor, each path returning.
+    #[test]
+    fn a_function_body_with_parameters_cases_and_a_closure_application() {
+        let some = CtorInfo {
+            name: n("Option.some"),
+            cidx: 1,
+            size: 1,
+            usize: 0,
+            ssize: 0,
+        };
+        let f = Decl::Fdecl {
+            name: n("M.f._lam_0"),
+            params: vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Erased,
+                },
+                Param {
+                    x: 2,
+                    borrow: true,
+                    ty: IrType::Object,
+                },
+                Param {
+                    x: 3,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+            ],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![],
+                term: Terminal::Case {
+                    tid: n("Option"),
+                    x: 2,
+                    x_ty: IrType::Object,
+                    alts: vec![
+                        slean_ir::types::Alt::Ctor(
+                            some.clone(),
+                            FnBody {
+                                instrs: vec![
+                                    Instr::Vdecl(4, IrType::Object, Expr::Proj(0, 2)),
+                                    Instr::Vdecl(5, IrType::Object, Expr::Ap(3, vec![Arg::Var(4)])),
+                                    Instr::Vdecl(
+                                        6,
+                                        IrType::Object,
+                                        Expr::Ctor(some.clone(), vec![Arg::Var(5)]),
+                                    ),
+                                ],
+                                term: ret(6),
+                            },
+                        ),
+                        slean_ir::types::Alt::Default(FnBody {
+                            instrs: vec![],
+                            term: Terminal::Ret(Arg::Erased),
+                        }),
+                    ],
+                },
+            },
+            info: Default::default(),
+        };
+        let out = run_fns(&[f], vec![], &["M.f._lam_0"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        assert_eq!(
+            out.ports,
+            [("M.f._lam_0".to_string(), "d_l_m_f_lam_0".to_string())]
+        );
+        let code = &out.fns["d_l_m_f_lam_0"];
+        assert!(
+            code.contains(
+                "pub fn d_l_m_f_lam_0(p_2: &lean_obj::Obj, p_3: lean_obj::Obj) -> lean_obj::Obj"
+            ),
+            "{code}"
+        );
+        assert!(code.contains("let x_2 = p_2.clone();"), "{code}");
+        assert!(
+            code.contains(
+                "match x_2.unbox().unwrap_or_else(|| usize::from(x_2.tag().expect(\"an object\")))"
+            ),
+            "{code}"
+        );
+        assert!(
+            code.contains("cast_ref(&x_3).apply(vec![x_4.clone()])"),
+            "{code}"
+        );
+        assert!(code.contains("return x_6;"), "{code}");
+        assert!(code.contains("return lean_obj::Obj::boxed(0);"), "{code}");
+    }
+
+    /// spec 016 FR53: a tail call of the function itself assigns its parameters and loops (Lean's
+    /// C jumps back; a Rust recursion would grow the stack), the arguments evaluated first.
+    #[test]
+    fn a_tail_call_of_itself_loops() {
+        let cons = CtorInfo {
+            name: n("List.cons"),
+            cidx: 1,
+            size: 2,
+            usize: 0,
+            ssize: 0,
+        };
+        // `go acc l := match l with | x :: xs => go (x :: acc) xs | [] => acc`.
+        let go = def(
+            "M.go",
+            2,
+            vec![],
+            Terminal::Case {
+                tid: n("List"),
+                x: 2,
+                x_ty: IrType::Object,
+                alts: vec![
+                    slean_ir::types::Alt::Ctor(
+                        cons.clone(),
+                        FnBody {
+                            instrs: vec![
+                                Instr::Vdecl(3, IrType::Object, Expr::Proj(0, 2)),
+                                Instr::Vdecl(4, IrType::Object, Expr::Proj(1, 2)),
+                                Instr::Vdecl(
+                                    5,
+                                    IrType::Object,
+                                    Expr::Ctor(cons.clone(), vec![Arg::Var(3), Arg::Var(1)]),
+                                ),
+                                Instr::Vdecl(
+                                    6,
+                                    IrType::Object,
+                                    Expr::Fap(n("M.go"), vec![Arg::Var(5), Arg::Var(4)]),
+                                ),
+                            ],
+                            term: ret(6),
+                        },
+                    ),
+                    slean_ir::types::Alt::Default(FnBody {
+                        instrs: vec![],
+                        term: ret(1),
+                    }),
+                ],
+            },
+        );
+        let out = run_fns(&[go], vec![], &["M.go"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let code = &out.fns["d_l_m_go"];
+        assert!(code.contains("let mut x_1 = p_1;"), "{code}");
+        assert!(code.contains("    loop {"), "{code}");
+        assert!(
+            code.contains("let a_0 = x_5.clone();")
+                && code.contains("let a_1 = x_4.clone();")
+                && code.contains("x_1 = a_0;")
+                && code.contains("x_2 = a_1;")
+                && code.contains("continue;"),
+            "{code}"
+        );
+        assert!(!code.contains("f_l_m_go("), "no recursive call: {code}");
+    }
+
+    /// spec 016 FR53: a scalar field set on a constructor the body built earlier (another
+    /// statement between them), at its byte in the scalar area.
+    #[test]
+    fn a_scalar_set_after_its_constructor() {
+        let ofbool = CtorInfo {
+            name: n("M.V.ofBool"),
+            cidx: 1,
+            size: 0,
+            usize: 0,
+            ssize: 1,
+        };
+        let f = def(
+            "M.f",
+            1,
+            vec![
+                Instr::Vdecl(2, IrType::Object, Expr::Ctor(ofbool, vec![])),
+                Instr::Vdecl(3, IrType::UInt8, Expr::Unbox(1)),
+                Instr::SSet(2, 0, 0, 3, IrType::UInt8),
+            ],
+            ret(2),
+        );
+        let out = run_fns(&[f], vec![], &["M.f"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let code = &out.fns["d_l_m_f"];
+        assert!(
+            code.contains("let mut x_2 = lean_obj::Obj::new_ctor(1, [], 1).finish();"),
+            "{code}"
+        );
+        assert!(
+            code.contains("<u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_1.clone())"),
+            "{code}"
+        );
+        assert!(code.contains(".set_u8(8 * (0 - n) + 0, x_3);"), "{code}");
     }
 
     /// spec 016 FR46: an initializer-computed constant's projection of another constant reads its

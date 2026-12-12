@@ -235,7 +235,10 @@ pub fn port_items(
             symbols.push(sym);
             continue;
         }
-        let Some(rec) = tdb.record(&p.lean) else {
+        // spec 016 FR53: a function translated from its IR (`gen_constants::d_…`) takes its IR
+        // signature, as a compiler-made declaration does.
+        let fr53 = rust_path(&p.rust).contains("gen_constants::d_");
+        let Some(rec) = tdb.record(&p.lean).filter(|_| !fr53) else {
             // A compiler-made declaration (`_lam_N`, ...): typed from its IR signature alone.
             if native {
                 return Err(format!(
