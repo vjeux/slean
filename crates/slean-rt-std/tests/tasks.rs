@@ -102,6 +102,64 @@ fn lean_finalize_thread_runs_the_threads_finalizers() {
     assert_eq!(runs_in(201..204), [202, 203, 201]);
 }
 
+unsafe extern "C-unwind" fn slow_eight(_unit: *mut lean_object) -> *mut lean_object {
+    std::thread::sleep(Duration::from_millis(100));
+    lean_box(8)
+}
+
+/// Spawns a pool task running `f` (priority 0); the caller owns the task.
+fn spawn(f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object) -> *mut lean_object {
+    // SAFETY: a fresh closure of arity 1 with no fixed arguments.
+    unsafe { lean_task_spawn_core(lean_alloc_closure(f as *mut c_void, 1, 0), 0, false) }
+}
+
+/// spec 010 FR1: `Task.get` on one task returns its value while a thousand other tasks finish
+/// meanwhile (each waiter is woken by its own task's end), and `IO.waitAny` returns a finished
+/// task of its list.
+#[test]
+fn waiting_for_one_task_among_many() {
+    task_manager();
+    let slow = spawn(slow_eight);
+    let quick: Vec<_> = (0..1000).map(|_| spawn(seven)).collect();
+    // SAFETY: the tasks are owned here, read while alive and released once.
+    unsafe {
+        assert_eq!(lean_unbox(lean_task_get(slow)), 8);
+        for &t in &quick {
+            assert_eq!(lean_unbox(lean_task_get(t)), 7);
+        }
+        // `[slow2, done]`: `IO.waitAny` returns `done` (finished) without waiting for `slow2`.
+        let slow2 = spawn(slow_eight);
+        let done = quick[0];
+        lean_inc(done);
+        lean_inc(slow2);
+        let nil = lean_box(0);
+        let tail = lean_alloc_ctor(1, 2, 0);
+        lean_ctor_set(tail, 0, done);
+        lean_ctor_set(tail, 1, nil);
+        let list = lean_alloc_ctor(1, 2, 0);
+        lean_ctor_set(list, 0, slow2);
+        lean_ctor_set(list, 1, tail);
+        assert_eq!(lean_io_wait_any_core(list), done);
+        // `[slow3]`: waits for it.
+        let slow3 = spawn(slow_eight);
+        lean_inc(slow3);
+        let single = lean_alloc_ctor(1, 2, 0);
+        lean_ctor_set(single, 0, slow3);
+        lean_ctor_set(single, 1, lean_box(0));
+        let got = lean_io_wait_any_core(single);
+        assert_eq!(got, slow3);
+        assert_eq!(lean_unbox(lean_task_get(got)), 8);
+        lean_dec(single);
+        lean_dec(slow3);
+        lean_dec(list);
+        lean_dec(slow2);
+        lean_dec(slow);
+        for t in quick {
+            lean_dec(t);
+        }
+    }
+}
+
 /// glibc's `struct mallinfo2`.
 #[repr(C)]
 struct Mallinfo2 {

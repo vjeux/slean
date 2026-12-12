@@ -32,6 +32,14 @@ struct State {
     queues_size: u32,
     max_prio: u32,
     shutting_down: bool,
+    /// The threads blocked in `wait_for`, with the task each waits for (its address): a task's
+    /// resolution wakes its own waiters only. Lean's C++ wakes every waiter at every task's end
+    /// (`m_task_finished_cv.notify_all()`), and slean's frontend finishes many small tasks: a main
+    /// thread waiting for one snapshot woke, took the lock and slept again for each of them.
+    waiters: Vec<(usize, std::thread::Thread)>,
+    /// How many threads are blocked in `wait_any` (on `task_finished_cv`, woken at every task's
+    /// end).
+    any_waiters: u32,
 }
 
 pub(crate) struct TaskManager {
@@ -310,7 +318,20 @@ impl TaskManager {
             crate::task_context::finished(t as usize);
             self.handle_finished(lock, imp);
             free_task_imp(imp);
-            self.task_finished_cv.notify_all();
+            let st = self.st();
+            if !st.waiters.is_empty() {
+                st.waiters.retain(|(task, thread)| {
+                    if *task == t as usize {
+                        thread.unpark();
+                        false
+                    } else {
+                        true
+                    }
+                });
+            }
+            if st.any_waiters != 0 {
+                self.task_finished_cv.notify_all();
+            }
         }
     }
 
@@ -422,8 +443,20 @@ impl TaskManager {
                     self.queue_cv.notify_one();
                 }
             }
+            // Registered under the lock and parked without it: the resolution (under the lock, after
+            // the value is stored) unparks this thread, and an unpark before the park only makes
+            // the park return at once.
             while (*t).m_value.load(Ordering::Acquire).is_null() {
-                lock.wait(&self.task_finished_cv);
+                let me = std::thread::current();
+                self.st().waiters.push((t as usize, me.clone()));
+                lock.unlock();
+                std::thread::park();
+                lock.lock();
+                // A spurious wake-up leaves the entry behind (the resolution removes it).
+                let id = me.id();
+                self.st()
+                    .waiters
+                    .retain(|(task, thread)| *task != t as usize || thread.id() != id);
             }
             if in_pool {
                 self.st().max_std_workers -= 1;
@@ -438,13 +471,16 @@ impl TaskManager {
                 return t;
             }
             let mut lock = Lock::new(&self.mutex);
-            loop {
+            self.st().any_waiters += 1;
+            let t = loop {
                 let t = Self::wait_any_check(task_list);
                 if !t.is_null() {
-                    return t;
+                    break t;
                 }
                 lock.wait(&self.task_finished_cv);
-            }
+            };
+            self.st().any_waiters -= 1;
+            t
         }
     }
 
@@ -526,6 +562,8 @@ pub extern "C-unwind" fn lean_init_task_manager_using(num_workers: u32) {
             queues_size: 0,
             max_prio: 0,
             shutting_down: false,
+            waiters: Vec::new(),
+            any_waiters: 0,
         }),
         queue_cv: Condvar::new(),
         task_finished_cv: Condvar::new(),
