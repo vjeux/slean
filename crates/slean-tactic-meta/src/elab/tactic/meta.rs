@@ -22,10 +22,7 @@ pub fn run_tactic(
     ctx: TermContext,
     s: TermState,
 ) -> Res<Prod<List<MVarId>, TermState>> {
-    let _ = lean_calls::lean::elab::tactic::meta::instantiate_mvar_decl_mvars_at_run_tactic(
-        m,
-        mvar_id.clone(),
-    )?;
+    slean_meta::dicts::instantiate_mvar_decl_mvars_meta(m, mvar_id.clone())?;
     let (mvar_id, code) = (mvar_id.clone(), tactic_code.clone());
     let go = Closure::from_monadic_fn_local::<TermFamily>(0, move |t, _| {
         let (mvar_id, code) = (mvar_id.clone(), code.clone());

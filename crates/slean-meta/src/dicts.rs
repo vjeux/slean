@@ -216,6 +216,22 @@ pub fn unresolve_name_global_avoiding_locals_meta(
     run_meta(m, action).map(Value::from_obj)
 }
 
+/// `instantiateMVarDeclMVars mvarId` at `MetaM` (the generic declaration on `MetaM`'s
+/// dictionaries; Lean source: src/Lean/MetavarContext.lean).
+pub fn instantiate_mvar_decl_mvars_meta(
+    m: &mut MetaM<'_>,
+    mvar_id: lean_types::lean::expr::MVarId,
+) -> Result<(), Exception> {
+    let action = lean_calls::lean::metavar_context::instantiate_m_var_decl_m_vars::<Obj>(
+        lean_calls::lean::meta::basic::INST_MONAD_META_M
+            .get()
+            .clone(),
+        crate::inst_globals::inst_monad_mctx_meta_m(),
+        mvar_id,
+    );
+    run_meta(m, action).map(drop)
+}
+
 /// `MetaM`'s `MonadFileMap` (its lifted `MonadLog`'s parent instance).
 pub fn meta_monad_file_map() -> lean_types::lean::data::position::MonadFileMap<Obj> {
     use lean_types::lean::log::MonadLogApi as _;

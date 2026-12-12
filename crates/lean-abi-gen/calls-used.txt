@@ -5852,6 +5852,7 @@ lean::metavar_context::get_level_m_var_assignment_exp
 lean::metavar_context::inc_depth
 lean::metavar_context::instantiate_expr_m_vars_imp
 lean::metavar_context::instantiate_level_m_vars_imp
+lean::metavar_context::instantiate_m_var_decl_m_vars
 lean::metavar_context::instantiate_m_vars_core
 lean::metavar_context::is_assigned
 lean::metavar_context::is_synthetic_opaque
