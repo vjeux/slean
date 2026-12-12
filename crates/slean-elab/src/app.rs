@@ -3830,7 +3830,7 @@ fn find_method_in(
     let full2 = full.clone();
     let resolved = m.with_inner(
         |core| core.reborrow_with_ctx(&new_ctx),
-        |meta| lean_calls::lean::elab::app::resolve_global_name_at_find_method(meta, full2, true),
+        |meta| resolve_global_name(meta, &full2, true),
     )?;
     let candidates: Vec<Name> = resolved
         .iter()
@@ -4969,12 +4969,9 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
             let n2 = n.clone();
             let x =
                 Closure::from_monadic_fn_local::<lean_types::monad::TermFamily>(0, move |m, _| {
-                    lean_calls::lean::elab::app::resolve_global_name_at_throw_unknown_id(
-                        m,
-                        n2.clone(),
-                        false,
-                    )
-                    .map_err(|e| e.into_obj())
+                    resolve_global_name(m, &n2, false)
+                        .map(|r| r.into_obj())
+                        .map_err(|e| e.into_obj())
                 });
             let r = lean_types::List::<lean_types::Prod<Name, lean_types::List<LString>>>::from_obj(
                 lean_calls::lean::elab::app::without_exporting_at_resolve_lval_aux(
@@ -6454,4 +6451,37 @@ pub fn elab_app_fn(
             Ok(acc.push(s.into_obj()))
         }
     }
+}
+
+/// `resolveGlobalName id enableLog` (Lean/ResolveName.lean) in any monad over `CoreM`: the
+/// interpretations of `id` from the environment, options, namespace and open declarations; with
+/// `enableLog`, a private result read from the exporting view goes through
+/// `checkPrivateInPublic`.
+pub fn resolve_global_name<'a, H: slean_core::rt::trace::TraceM<'a>>(
+    h: &mut H,
+    id: &Name,
+    enable_log: bool,
+) -> Result<List<lean_types::Prod<Name, List<LString>>>> {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::core_m::StateApi as _;
+    let core = h.trace_core();
+    let env = core.with_state(|s| s.env().clone());
+    let core_ctx = core.ctx().clone();
+    let opts = lean_calls::lean::core_m::checked_options(&core_ctx);
+    let res = lean_calls::lean::resolve_name::resolve_name_resolve_global_name(
+        env.clone(),
+        &opts,
+        core_ctx.to_cold().curr_namespace().clone(),
+        core_ctx.to_cold().open_decls().clone(),
+        id.clone(),
+    );
+    if enable_log && env.is_exporting() {
+        if let Some(prv) = res
+            .iter()
+            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
+        {
+            slean_core::rt::monad_env::check_private_in_public(h, &prv.fst().clone())?;
+        }
+    }
+    Ok(res)
 }
