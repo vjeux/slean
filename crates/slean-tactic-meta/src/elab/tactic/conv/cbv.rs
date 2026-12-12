@@ -48,6 +48,11 @@ pub fn eval_cbv(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.cbv",
+        decl = "Lean.Elab.Tactic.Conv.evalCbv",
+        lean_src = "Lean/Elab/Tactic/Conv/Cbv.lean:19"
+    )]
     pub fn eval_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::init_ports();
         super::eval_cbv(t, &stx).map(|()| lean_obj::Obj::boxed(0))
