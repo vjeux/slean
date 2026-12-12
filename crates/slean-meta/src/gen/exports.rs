@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c957cf9415850045
+//! ports.txt fingerprint: e4f63916e0586b4f
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6437,6 +6437,14 @@ lean_obj::export! {
     global l_Lean_Meta_instReduceEvalMVarId = crate::inst_globals::inst_reduce_eval_mvar_id;
     global l_Lean_Meta_instReduceEvalLevelMVarId = crate::inst_globals::inst_reduce_eval_level_mvar_id;
     global l_Lean_Meta_instReduceEvalFVarId = crate::inst_globals::inst_reduce_eval_fvar_id;
+    port "Lean.Meta.instReduceEvalNat._lam_0" = crate::gen_constants::d_l_lean_meta_instreduceevalnat_lam_0 {
+        fn l_Lean_Meta_instReduceEvalNat___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instReduceEvalNat___lam__0___boxed;
+    }
+    port "Lean.Meta.instReduceEvalString._lam_0" = crate::gen_constants::d_l_lean_meta_instreduceevalstring_lam_0 {
+        fn l_Lean_Meta_instReduceEvalString___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_instReduceEvalString___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {

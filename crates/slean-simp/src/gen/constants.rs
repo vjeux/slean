@@ -3,11 +3,23 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_checkbadrewrite_spec_0_spec_0(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextFull___at___00Lean_throwError___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_checkBadRewrite_spec__0_spec__0";
+    fn f_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
+    fn f_l_lean_expr_hasmvar(a0: &lean_obj::Obj) -> u8 = "l_Lean_Expr_hasMVar";
+    fn f_l_lean_instantiatemvarscore(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instantiateMVarsCore";
     fn f_l_lean_meta_config_toconfigwithkey(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_Config_toConfigWithKey";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_lean_name_mkstr8(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr8";
+    fn f_l_private_lean_meta_basic_0_lean_meta_foralltelescopereducingimp(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: u8, a4: u8, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: &lean_obj::Obj, a8: &lean_obj::Obj, a9: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_Basic_0__Lean_Meta_forallTelescopeReducingImp";
+    fn f_l_private_lean_meta_basic_0_lean_meta_withnewmctxdepthimp(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_Basic_0__Lean_Meta_withNewMCtxDepthImp";
+    fn f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
+    fn f_lean_register_option(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "lean_register_option";
+    fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
+    fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+    fn f_lean_st_ref_take(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
+    pap fn p_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_shouldPreprocess_spec__0___redArg___lam__0___boxed" / 8;
     pap fn p_l_lean_meta_instbeqsimptheorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instBEqSimpTheorem___lam__0___boxed" / 2;
     pap fn p_l_lean_meta_simp_dsimp_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_dsimp___boxed" / 9;
     pap fn p_l_lean_meta_simp_instinhabitedmethods_default_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_Simp_instInhabitedMethods_default___lam__0___boxed" / 9;
@@ -1490,4 +1502,546 @@ pub fn c_l_private_lean_meta_tactic_simp_types_0_lean_meta_simp_methodsrefpointe
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
     V.get().clone()
+}
+
+/// `_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Meta.Simp.discharge?'.spec_2._redArg._closed_0`
+pub fn c_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_discharge_x3f_x27_spec_2_redarg_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let _x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
+        let x_2 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        lean_obj::Obj::new_ctor(0, [x_2.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Meta.Simp.discharge?'.spec_2._redArg._closed_1`
+pub fn c_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_discharge_x3f_x27_spec_2_redarg_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 5usize;
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let _x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(32));
+        let x_4 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+        let x_5 = c_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_discharge_x3f_x27_spec_2_redarg_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_5.clone(), x_4.clone(), x_2.clone(), x_2.clone()], 8)
+            .usize(0, x_1)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.addMessageContextFull._at_.Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_checkbadrewrite_spec_0_spec_0(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2.clone();
+    let x_3 = p_3.clone();
+    let x_4 = p_4.clone();
+    let x_5 = p_5.clone();
+    let _x_6 = lean_obj::Obj::boxed(0);
+    let x_7 = f_lean_st_ref_get(&x_5);
+    let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
+    let x_9 = 0u8;
+    let x_10 = f_l_lean_environment_setrecordingdeps(x_8.clone(), x_9);
+    let x_11 = f_lean_st_ref_get(&x_3);
+    let x_12 = x_4.ctor().expect("a constructor object").field(0).clone();
+    let x_13 = x_11.ctor().expect("a constructor object").field(0).clone();
+    let x_14 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_15 = x_12.ctor().expect("a constructor object").field(2).clone();
+    let mut x_16 = lean_obj::Obj::new_ctor(
+        0,
+        [x_10.clone(), x_13.clone(), x_14.clone(), x_15.clone()],
+        0,
+    )
+    .finish();
+    let mut x_17 = lean_obj::Obj::new_ctor(3, [x_16.clone(), x_1.clone()], 0).finish();
+    let mut x_18 = lean_obj::Obj::new_ctor(0, [x_17.clone()], 0).finish();
+    return x_18;
+}
+
+/// `Lean.instantiateMVars._at_.Lean.Meta.Simp.dischargeEqnThmHypothesis?.spec_1._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_instantiatemvars_at_00lean_meta_simp_dischargeeqnthmhypothesis_x3f_spec_1_redarg(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2.clone();
+    let _x_3 = lean_obj::Obj::boxed(0);
+    let x_4 = f_l_lean_expr_hasmvar(&x_1);
+    match x_4 {
+        0 => {
+            let mut x_5 = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+            return x_5;
+        }
+        1 => {
+            let x_6 = f_lean_st_ref_get(&x_2);
+            let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
+            let x_8 = f_l_lean_instantiatemvarscore(x_7.clone(), x_1.clone());
+            let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+            let x_10 = x_8.ctor().expect("a constructor object").field(1).clone();
+            let x_11 = f_lean_st_ref_take(&x_2);
+            let x_12 = x_11.ctor().expect("a constructor object").field(1).clone();
+            let x_13 = x_11.ctor().expect("a constructor object").field(2).clone();
+            let x_14 = x_11.ctor().expect("a constructor object").field(3).clone();
+            let x_15 = x_11.ctor().expect("a constructor object").field(4).clone();
+            let _x_16 = lean_obj::Obj::boxed(0);
+            let mut x_21 = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    x_10.clone(),
+                    x_12.clone(),
+                    x_13.clone(),
+                    x_14.clone(),
+                    x_15.clone(),
+                ],
+                0,
+            )
+            .finish();
+            let x_18 = x_21.clone();
+            let _x_19 = f_lean_st_ref_put(&x_2, x_18.clone());
+            let mut x_20 = lean_obj::Obj::new_ctor(0, [x_9.clone()], 0).finish();
+            return x_20;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Meta.forallTelescopeReducing._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: u8,
+    p_4: u8,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+    p_7: &lean_obj::Obj,
+    p_8: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2;
+    let x_3 = p_3;
+    let x_4 = p_4;
+    let x_5 = p_5.clone();
+    let x_6 = p_6.clone();
+    let x_7 = p_7.clone();
+    let x_8 = p_8.clone();
+    let _x_9 = lean_obj::Obj::boxed(0);
+    let x_10 = lean_obj::Value::into_obj(p_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg_lam_0_boxed_1(x_2.clone()));
+    let x_11 = f_l_private_lean_meta_basic_0_lean_meta_foralltelescopereducingimp(
+        lean_obj::Obj::boxed(0),
+        x_1.clone(),
+        x_10.clone(),
+        x_3,
+        x_4,
+        &x_5,
+        &x_6,
+        &x_7,
+        &x_8,
+        lean_obj::Obj::boxed(0),
+    );
+    match x_11
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_11.tag().expect("an object")))
+    {
+        0 => {
+            let x_12 = x_11.ctor().expect("a constructor object").field(0).clone();
+            let _x_13 = lean_obj::Obj::boxed(0);
+            let mut x_16 = lean_obj::Obj::new_ctor(0, [x_12.clone()], 0).finish();
+            let x_15 = x_16.clone();
+            return x_15;
+        }
+        1 => {
+            let x_18 = x_11.ctor().expect("a constructor object").field(0).clone();
+            let _x_19 = lean_obj::Obj::boxed(0);
+            let mut x_22 = lean_obj::Obj::new_ctor(1, [x_18.clone()], 0).finish();
+            let x_21 = x_22.clone();
+            return x_21;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Meta.forallTelescopeReducing._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.shouldPreprocess.spec_0._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_meta_foralltelescopereducing_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_shouldpreprocess_spec_0_redarg_lam_0(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+    p_7: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2;
+    let x_3 = p_3;
+    let x_4 = p_4.clone();
+    let x_5 = p_5.clone();
+    let x_6 = p_6.clone();
+    let x_7 = p_7.clone();
+    let _x_8 = lean_obj::Obj::boxed(0);
+    let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![
+        x_2.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        lean_obj::Obj::boxed(0),
+    ]);
+    return x_9;
+}
+
+/// `Lean.Meta.withNewMCtxDepth._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.mkSimpTheoremKeys.spec_2._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_meta_withnewmctxdepth_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_mksimptheoremkeys_spec_2_redarg(
+    p_1: lean_obj::Obj,
+    p_2: u8,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2;
+    let x_3 = p_3.clone();
+    let x_4 = p_4.clone();
+    let x_5 = p_5.clone();
+    let x_6 = p_6.clone();
+    let _x_7 = lean_obj::Obj::boxed(0);
+    let x_8 = f_l_private_lean_meta_basic_0_lean_meta_withnewmctxdepthimp(
+        lean_obj::Obj::boxed(0),
+        x_2,
+        x_1.clone(),
+        &x_3,
+        &x_4,
+        &x_5,
+        &x_6,
+        lean_obj::Obj::boxed(0),
+    );
+    match x_8
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+    {
+        0 => {
+            let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+            let _x_10 = lean_obj::Obj::boxed(0);
+            let mut x_13 = lean_obj::Obj::new_ctor(0, [x_9.clone()], 0).finish();
+            let x_12 = x_13.clone();
+            return x_12;
+        }
+        1 => {
+            let x_15 = x_8.ctor().expect("a constructor object").field(0).clone();
+            let _x_16 = lean_obj::Obj::boxed(0);
+            let mut x_19 = lean_obj::Obj::new_ctor(1, [x_15.clone()], 0).finish();
+            let x_18 = x_19.clone();
+            return x_18;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Option.get._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.isRflTheoremCore.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_option_get_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_isrfltheoremcore_spec_1(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> u8 {
+    let x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(
+        &x_5, &x_3,
+    );
+    match x_6
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
+    {
+        0 => {
+            let x_7 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_4.clone());
+            return x_7;
+        }
+        1 => {
+            let x_8 = x_6.ctor().expect("a constructor object").field(0).clone();
+            match x_8
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+            {
+                1 => {
+                    let x_9 = {
+                        let c = x_8.ctor().expect("a constructor object");
+                        c.u8(8 * (0 - c.num_objs()) + 0)
+                    };
+                    return x_9;
+                }
+                _ => {
+                    let x_10 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_4.clone());
+                    return x_10;
+                }
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Option.get._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_7` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_option_get_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_7(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(
+        &x_5, &x_3,
+    );
+    match x_6
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
+    {
+        0 => {
+            return x_4;
+        }
+        1 => {
+            let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
+            match x_7
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
+            {
+                3 => {
+                    let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
+                    return x_8;
+                }
+                _ => {
+                    return x_4;
+                }
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Option.get._at_.Lean.Meta.Simp.discharge?'.spec_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_option_get_at_00lean_meta_simp_discharge_x3f_x27_spec_3(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> u8 {
+    let x_1 = p_1.clone();
+    let x_2 = p_2.clone();
+    let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(
+        &x_5, &x_3,
+    );
+    match x_6
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_6.tag().expect("an object")))
+    {
+        0 => {
+            let x_7 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_4.clone());
+            return x_7;
+        }
+        1 => {
+            let x_8 = x_6.ctor().expect("a constructor object").field(0).clone();
+            match x_8
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+            {
+                1 => {
+                    let x_9 = {
+                        let c = x_8.ctor().expect("a constructor object");
+                        c.u8(8 * (0 - c.num_objs()) + 0)
+                    };
+                    return x_9;
+                }
+                _ => {
+                    let x_10 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_4.clone());
+                    return x_10;
+                }
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Option.register._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.initFn.«_@».Lean.Meta.Tactic.Simp.SimpTheorems.838478111._hygCtx._hyg.4.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_option_register_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_initfn_00_x40_lean_meta_tactic_simp_simptheorems_838478111_hygctx_hyg_4_spec_0(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2.clone();
+    let x_3 = p_3;
+    let _x_4 = lean_obj::Obj::boxed(0);
+    let x_5 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_7 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let mut x_8 = lean_obj::Obj::new_ctor(1, [], 1).finish();
+    let x_9 = <u8 as lean_obj::ffi::FromBoxed>::from_boxed(x_5.clone());
+    {
+        let n = x_8.ctor().expect("a constructor object").num_objs();
+        x_8.make_mut()
+            .expect("a constructor object")
+            .set_u8(8 * (0 - n) + 0, x_9);
+    }
+    let mut x_10 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_1.clone(),
+            x_3.clone(),
+            x_8.clone(),
+            x_6.clone(),
+            x_7.clone(),
+        ],
+        0,
+    )
+    .finish();
+    let x_11 = f_lean_register_option(x_1.clone(), x_10.clone(), lean_obj::Obj::boxed(0));
+    match x_11
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_11.tag().expect("an object")))
+    {
+        0 => {
+            let _x_12 = lean_obj::Obj::boxed(0);
+            let mut x_14 = lean_obj::Obj::new_ctor(0, [x_1.clone(), x_5.clone()], 0).finish();
+            let mut x_16 = lean_obj::Obj::new_ctor(0, [x_14.clone()], 0).finish();
+            let x_15 = x_16.clone();
+            return x_15;
+        }
+        1 => {
+            let x_19 = x_11.ctor().expect("a constructor object").field(0).clone();
+            let _x_20 = lean_obj::Obj::boxed(0);
+            let mut x_23 = lean_obj::Obj::new_ctor(1, [x_19.clone()], 0).finish();
+            let x_22 = x_23.clone();
+            return x_22;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.throwError._at_._private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.checkBadRewrite.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_throwerror_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_checkbadrewrite_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let x_2 = p_2.clone();
+    let x_3 = p_3.clone();
+    let x_4 = p_4.clone();
+    let x_5 = p_5.clone();
+    let _x_6 = lean_obj::Obj::boxed(0);
+    let x_7 = x_4.ctor().expect("a constructor object").field(2).clone();
+    let x_8 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00_private_lean_meta_tactic_simp_simptheorems_0_lean_meta_checkbadrewrite_spec_0_spec_0(x_1.clone(), &x_2, &x_3, &x_4, &x_5, lean_obj::Obj::boxed(0));
+    let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+    let _x_10 = lean_obj::Obj::boxed(0);
+    let mut x_12 = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_9.clone()], 0).finish();
+    let mut x_14 = lean_obj::Obj::new_ctor(1, [x_12.clone()], 0).finish();
+    let x_13 = x_14.clone();
+    return x_13;
+}
+
+/// `MonadExcept.ofExcept._at_._private.Lean.Util.Trace.0.Lean.withTraceNode.postCallback._at_.Lean.Meta.Simp.discharge?'.spec_4.spec_5._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_monadexcept_ofexcept_at_00_private_lean_util_trace_0_lean_withtracenode_postcallback_at_00lean_meta_simp_discharge_x3f_x27_spec_4_spec_5_redarg(
+    p_1: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1;
+    let _x_2 = lean_obj::Obj::boxed(0);
+    match x_1
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
+    {
+        0 => {
+            let x_3 = x_1.ctor().expect("a constructor object").field(0).clone();
+            let _x_4 = lean_obj::Obj::boxed(0);
+            let mut x_7 = lean_obj::Obj::new_ctor(1, [x_3.clone()], 0).finish();
+            let x_6 = x_7.clone();
+            return x_6;
+        }
+        1 => {
+            let x_9 = x_1.ctor().expect("a constructor object").field(0).clone();
+            let _x_10 = lean_obj::Obj::boxed(0);
+            let mut x_13 = lean_obj::Obj::new_ctor(0, [x_9.clone()], 0).finish();
+            let x_12 = x_13.clone();
+            return x_12;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Meta.Simp.discharge?'.spec_2._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_discharge_x3f_x27_spec_2_redarg(
+    p_1: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_1 = p_1.clone();
+    let _x_2 = lean_obj::Obj::boxed(0);
+    let x_3 = f_lean_st_ref_get(&x_1);
+    let x_4 = x_3.ctor().expect("a constructor object").field(4).clone();
+    let x_5 = x_4.ctor().expect("a constructor object").field(0).clone();
+    let x_6 = f_lean_st_ref_take(&x_1);
+    let x_7 = x_6.ctor().expect("a constructor object").field(4).clone();
+    let x_8 = x_6.ctor().expect("a constructor object").field(0).clone();
+    let x_9 = x_6.ctor().expect("a constructor object").field(1).clone();
+    let x_10 = x_6.ctor().expect("a constructor object").field(2).clone();
+    let x_11 = x_6.ctor().expect("a constructor object").field(3).clone();
+    let x_12 = x_6.ctor().expect("a constructor object").field(5).clone();
+    let x_13 = x_6.ctor().expect("a constructor object").field(6).clone();
+    let x_14 = x_6.ctor().expect("a constructor object").field(7).clone();
+    let x_15 = x_6.ctor().expect("a constructor object").field(8).clone();
+    let x_16 = x_6.ctor().expect("a constructor object").field(9).clone();
+    let _x_17 = lean_obj::Obj::boxed(0);
+    let x_19 = {
+        let c = x_7.ctor().expect("a constructor object");
+        c.u64(8 * (1 - c.num_objs()) + 0)
+    };
+    let _x_20 = lean_obj::Obj::boxed(0);
+    let x_22 = c_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_meta_simp_discharge_x3f_x27_spec_2_redarg_closed_1();
+    let mut x_28 = lean_obj::Obj::new_ctor(0, [x_22.clone()], 8)
+        .u64(0, x_19)
+        .finish();
+    let x_23 = x_28.clone();
+    let mut x_27 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+            x_11.clone(),
+            x_23.clone(),
+            x_12.clone(),
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+        ],
+        0,
+    )
+    .finish();
+    let x_24 = x_27.clone();
+    let _x_25 = f_lean_st_ref_put(&x_1, x_24.clone());
+    let mut x_26 = lean_obj::Obj::new_ctor(0, [x_5.clone()], 0).finish();
+    return x_26;
 }
