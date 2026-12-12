@@ -1171,3 +1171,42 @@ pub fn mctx_collect_forward_deps(
         },
     )
 }
+
+/// `MkBinding`'s private helpers as entries: compiled code outside Lean core calls them by symbol
+/// (the oracle's refscan with Mathlib's references, Dec 12). Each is the helper the Rust
+/// `MkBinding` already runs. Ported by elaborator core.
+pub mod helpers {
+    use super::*;
+
+    /// `getInScope lctx xs` (both borrowed): the free variables of `xs` the context declares.
+    pub fn get_in_scope_entry(lctx: &LocalContext, xs: &LArray<Expr>) -> LArray<Expr> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        LArray::from_vec(super::get_in_scope(lctx, &xs))
+    }
+
+    /// `mkMVarApp lctx mvar xs kind` (`xs` borrowed).
+    pub fn mk_mvar_app_entry(
+        lctx: LocalContext,
+        mvar: Expr,
+        xs: &LArray<Expr>,
+        kind: MetavarKind,
+    ) -> Expr {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        super::mk_mvar_app(&lctx, mvar, &xs, kind)
+    }
+
+    /// `mkFreshBinderName (n := `x)`: the state's next macro scope, then
+    /// `addMacroScope (← read).mainModule n fresh` (the context's `quotContext`).
+    pub fn mk_fresh_binder_name_entry(
+        n: Name,
+        ctx: &lean_types::lean::metavar_context::MkBindingContext,
+        s: MkBindingState,
+    ) -> Res<Name> {
+        let fresh = s.next_macro_scope().clone();
+        let s = s.with_next_macro_scope(fresh.add(&nat(1)));
+        EResult::ok(
+            lean_add_macro_scope(ctx.quot_context().clone(), n, fresh),
+            s,
+        )
+    }
+}

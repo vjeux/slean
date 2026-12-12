@@ -3079,8 +3079,7 @@ _private.Lean.Level.0.Lean.Level.updateIMax!Impl = vocab::level::update_imax_ban
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.forIn
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.forIn._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.NamePart.lt
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.mapMAux
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.mapMAux._redArg
+# pending (perf, off until the optimization pass: Lean.Data.PersistentHashMap costs +6.07 G on core/grind against its compiled original, oracle Dec 10): Lean.PersistentHashMap.mapMAux = data::persistent_hash_map::map_m_aux
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.forIn
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.RBTree.forIn._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Expr.CollectLooseBVars.main
@@ -3291,7 +3290,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.main
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.mkParamName
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.visitLevel
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.addExprMVarDecl
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.addExprMVarDeclExp
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.ctorElim._redArg
@@ -3301,7 +3299,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.synthetic.elim._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.syntheticOpaque.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.syntheticOpaque.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instBEqLocalInstance
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instHashableLocalInstance
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.LocalInstances.erase
@@ -3370,15 +3367,15 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.incDepth
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.instToStringException
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.instMonadMCtxM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName
+_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName = vocab::mk_binding::helpers::mk_fresh_binder_name_entry
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.preserveOrder
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getLocalDeclWithSmallestIdx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.collectForwardDeps
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.reduceLocalContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope
+_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope = vocab::mk_binding::helpers::get_in_scope_entry
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.withFreshCache
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp
+_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp = vocab::mk_binding::helpers::mk_mvar_app_entry
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.elimMVarDeps
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.revert
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.abstractRange
