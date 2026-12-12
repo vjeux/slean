@@ -1550,7 +1550,7 @@ Lean.Meta.Sym.Arith.instMonadMkVarNormM._lam_0 = arith::norm::norm_mk_var (via L
 Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._lam_1 = bv_decide::normalize::ac::entry_bv_ac_normalize_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
 Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof = bv_decide::reflect::basic::entry_simplify_binary_proof
 Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof' = bv_decide::reflect::basic::entry_simplify_binary_proof_prime
-# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg
+_private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg = arith::denote_expr::dict::denote_ring_expr_core_go_red
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.getAddRightCancelInst?
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.getAddRightCancelInst?._redArg
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.normalize?
@@ -1560,7 +1560,7 @@ Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof' = bv_decide::reflect::basi
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.reifySemiring?
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.reifySemiring?._redArg
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore
-# unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg
+_private.Lean.Meta.Sym.Simp.EvalGround.0.Lean.Meta.Sym.Simp.evalGroundCore._redArg = simp::eval_ground::entry_eval_ground_core_red (via Lean.Meta.Sym.SymM)
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.Normalize.Op.ofApp2?
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.Normalize.Op.ofExpr?
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

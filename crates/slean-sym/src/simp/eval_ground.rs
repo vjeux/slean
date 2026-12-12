@@ -1678,6 +1678,26 @@ pub fn entry_eval_ground(d: &mut SimpM<'_>, config: &EvalStepConfig, e: Expr) ->
     eval_ground_core(d, config, e)
 }
 
+/// `evalGroundCore._redArg e config` (private; the simproc `evalGround config` that compiled or
+/// interpreted code builds inline calls it, as in `post := Sym.Simp.evalGround >> rewrite`). The
+/// compiled form keeps only Sym's, Meta's and Core's slots: `evalGroundCore` reads no Simp
+/// methods, context or state, so [`eval_ground_core`] runs over Simp layers built empty.
+pub fn entry_eval_ground_core_red(
+    s: &mut lean_types::monad::SymM<'_>,
+    e: lean_obj::Obj,
+    config: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    use lean_types::lean::meta::sym::simp::simp_m::{Config, Methods};
+    let config = <EvalStepConfig as lean_obj::Value>::cast_ref(config);
+    let methods =
+        Methods::from_obj(crate::gen_constants::c_l_lean_meta_sym_simp_instinhabitedmethods());
+    let simp_config = Config::mk(Nat::from_u64(100_000), Nat::from_u64(2));
+    crate::simp::simp_m::simp_m_run_prime(s, &methods, simp_config, |d| {
+        eval_ground_core(d, config, Expr::from_obj(e))
+    })
+    .map(lean_obj::Value::into_obj)
+}
+
 /// The dotted string of a name of string components (`None` with a numeric one).
 fn name_string(n: &Name) -> Option<String> {
     use lean_types::init::prelude::NameView;

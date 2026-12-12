@@ -282,6 +282,7 @@ pub fn denote_semiring_expr_prime<'a, A: ArithM<'a>>(
 pub mod dict {
     use super::*;
     use crate::arith::functions::dict::{D, F, Kind, getter};
+    use lean_obj::closure::Closure;
     use lean_obj::{LArray, Obj, Value};
     use lean_types::lean::meta::sym::arith::types::Ring;
 
@@ -514,7 +515,8 @@ pub mod dict {
         )
     }
 
-    /// `denoteRingExprCore (fun x => pure vars[x]!) e`'s `go`.
+    /// `denoteRingExprCore getVarExpr e`'s `go` (`vars` an array: `getVarExpr := fun x => pure
+    /// vars[x]!`; otherwise the `getVarExpr` closure itself).
     fn ring_go(d: &D, e: &RingExpr, vars: &Obj) -> Obj {
         match e.view() {
             ExprView::Num { k } => num(d, k.clone()),
@@ -532,7 +534,12 @@ pub mod dict {
                     d.pure(e.into_obj())
                 })
             }
-            ExprView::Var { i } => d.pure(var_of(LArray::<Expr>::cast_ref(vars), i).into_obj()),
+            // `vars` is `denoteRingExpr'`'s array (`fun x => pure vars[x]!`), or the
+            // `getVarExpr : Nat → m Expr` that `denoteRingExprCore` receives.
+            ExprView::Var { i } if vars.is_array() => {
+                d.pure(var_of(LArray::<Expr>::cast_ref(vars), i).into_obj())
+            }
+            ExprView::Var { i } => Closure::cast_ref(vars).apply1(i.clone().into_obj()),
             ExprView::Add { a, b } => binop(d, F::Add, a, b, vars),
             ExprView::Sub { a, b } => binop(d, F::Sub, a, b, vars),
             ExprView::Mul { a, b } => binop(d, F::Mul, a, b, vars),
@@ -710,6 +717,23 @@ pub mod dict {
         poly(
             &dicts(monad, err, lift, canon, ring, get_var),
             Poly::cast_ref(&p),
+        )
+    }
+    /// The `denoteRingExprCore.go._redArg getVarExpr e` entry (private; code that does not
+    /// specialize `denoteRingExprCore` calls it with the dictionaries).
+    pub fn denote_ring_expr_core_go_red(
+        monad: Obj,
+        err: Obj,
+        lift: Obj,
+        canon: Obj,
+        ring: Obj,
+        get_var_expr: Obj,
+        e: Obj,
+    ) -> Obj {
+        ring_go(
+            &dicts(monad, err, lift, canon, ring, Obj::boxed(0)),
+            RingExpr::cast_ref(&e),
+            &get_var_expr,
         )
     }
     /// The `denoteRingExpr'` entry.
