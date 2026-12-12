@@ -1,0 +1,47 @@
+{
+  "description": "Mega tier: module slices of very large Lean v4.36.0 code bases. A Mathlib slice is rebuilt from Mathlib's cache (CI=1, as the cache is built); the other code bases build the closure of a few of their modules, Mathlib coming from its cache.",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "leanprover-community/mathlib4",
+      "url": "https://github.com/leanprover-community/mathlib4",
+      "rev": "fc4f59e577feb1a4956671bc04ac18aaaf8cd842",
+      "category": "math",
+      "targets": [
+        "+Mathlib.Logic.Equiv.Defs",
+        "+Mathlib.Order.Basic",
+        "+Mathlib.Algebra.Group.Basic",
+        "+Mathlib.Tactic.Ring.Basic",
+        "+Mathlib.Data.Nat.Prime.Basic",
+        "+Mathlib.Data.Real.Basic",
+        "+Mathlib.CategoryTheory.Category.Basic",
+        "+Mathlib.Combinatorics.SimpleGraph.Basic",
+        "+Mathlib.RingTheory.Ideal.Basic",
+        "+Mathlib.Topology.Basic",
+        "+Mathlib.LinearAlgebra.Matrix.Determinant.Basic",
+        "+Mathlib.NumberTheory.Padics.PadicNumbers",
+        "+Mathlib.Analysis.SpecialFunctions.Pow.Real",
+        "+Mathlib.MeasureTheory.Integral.Bochner.Basic"
+      ],
+      "rebuild": [
+        "Mathlib.Logic.Equiv.Defs",
+        "Mathlib.Order.Basic",
+        "Mathlib.Algebra.Group.Basic",
+        "Mathlib.Tactic.Ring.Basic",
+        "Mathlib.Data.Nat.Prime.Basic",
+        "Mathlib.Data.Real.Basic",
+        "Mathlib.CategoryTheory.Category.Basic",
+        "Mathlib.Combinatorics.SimpleGraph.Basic",
+        "Mathlib.RingTheory.Ideal.Basic",
+        "Mathlib.Topology.Basic",
+        "Mathlib.LinearAlgebra.Matrix.Determinant.Basic",
+        "Mathlib.NumberTheory.Padics.PadicNumbers",
+        "Mathlib.Analysis.SpecialFunctions.Pow.Real",
+        "Mathlib.MeasureTheory.Integral.Bochner.Basic"
+      ],
+      "env": ["CI=1"],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "notes": "tag v4.36.0; each listed module rebuilt alone over the cached build"
+    }
+  ]
+}

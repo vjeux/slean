@@ -112,7 +112,7 @@
     {
       "name": "leanprover/cslib",
       "url": "https://github.com/leanprover/cslib",
-      "rev": "7cda76f8044bdee692ebfae1347c5e990bb854f5",
+      "rev": "22b39634cb3dc80d829683ad1f65c5680b722309",
       "category": "cs",
       "pinned_toolchain": "leanprover/lean4:v4.36.0"
     },
@@ -135,7 +135,7 @@
     {
       "name": "leanprover-community/flt-regular",
       "url": "https://github.com/leanprover-community/flt-regular",
-      "rev": "e66a0cf8a2a9712c414788a98d1020fd8fa52d32",
+      "rev": "6d63af5cb4c1c8abf8fb8bee36aed94e9edf4641",
       "category": "math",
       "pinned_toolchain": "leanprover/lean4:v4.36.0"
     },
@@ -161,12 +161,12 @@
       "pinned_toolchain": "leanprover/lean4:v4.36.0"
     },
     {
-      "name": "ImperialCollegeLondon/FLT",
-      "url": "https://github.com/ImperialCollegeLondon/FLT",
-      "rev": "af239faa138b6486dffc930f6db42eac044fc955",
+      "name": "AxiomMath/erh-totally-real",
+      "url": "https://github.com/AxiomMath/erh-totally-real",
+      "rev": "c578e9b1b80b7d649bde82eb8f0ff02d176ae301",
       "category": "math",
-      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2",
-      "timeout_s": 7200
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "notes": "number theory; Mathlib at tag v4.36.0"
     }
   ]
 }

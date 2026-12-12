@@ -100,6 +100,9 @@ pub struct Prepared {
     pub mathlib_cache: bool,
     /// Files of slice modules removed.
     pub removed: usize,
+    /// The workspace's own `lean-toolchain` (both sides build with v4.36.0 whatever it says).
+    #[serde(default)]
+    pub lean_toolchain: String,
 }
 
 /// The dependencies a workspace's `lake-manifest.json` lists (`name rev`).
@@ -251,7 +254,11 @@ pub fn prepare(
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
     k.u64(PREPARE_VERSION)
         .str(&reference.githash)
-        .str(&serde_json::to_string(pkg).unwrap_or_default());
+        .str(&pkg.url)
+        .str(&pkg.rev)
+        .str(pkg.subdir.as_deref().unwrap_or(""))
+        .str(&pkg.rebuild.join("\n"))
+        .str(&pkg.env.join("\n"));
     let want = k.finish().hex();
     if base.is_dir()
         && let Ok(text) = std::fs::read_to_string(&marker)
@@ -314,6 +321,9 @@ pub fn prepare(
         dependencies: manifest_dependencies(&ws),
         mathlib_cache,
         removed,
+        lean_toolchain: std::fs::read_to_string(ws.join("lean-toolchain"))
+            .map(|s| s.trim().to_string())
+            .unwrap_or_default(),
     };
     std::fs::write(&marker, serde_json::to_string(&(want, &p)).unwrap())
         .map_err(|e| e.to_string())?;

@@ -32,6 +32,9 @@ pub struct PackageResult {
     /// Declaration-level explanations of differing `.olean` files.
     #[serde(default)]
     pub olean_diffs: Vec<String>,
+    /// Facts about the package that are no difference (its own toolchain pin, for one).
+    #[serde(default)]
+    pub notes: Vec<String>,
 }
 
 /// The run of `runs` that counts for timing (FR6, spec 005 FR1–FR2): the fastest without
@@ -213,13 +216,13 @@ impl Report {
         let problems: Vec<&PackageResult> = self
             .packages
             .iter()
-            .filter(|p| !p.problems.is_empty())
+            .filter(|p| !p.problems.is_empty() || !p.notes.is_empty())
             .collect();
         if !problems.is_empty() {
-            s.push_str("\n## Differences and failures\n");
+            s.push_str("\n## Differences, failures and notes\n");
             for p in problems {
                 s.push_str(&format!("\n### {} ({})\n\n", p.name, p.verdict.as_str()));
-                for l in p.problems.iter().chain(p.olean_diffs.iter()) {
+                for l in p.problems.iter().chain(&p.olean_diffs).chain(&p.notes) {
                     s.push_str(&format!("- {}\n", l.replace('\n', " ⏎ ")));
                 }
             }
@@ -300,6 +303,7 @@ mod tests {
             reference_cached: false,
             slean: vec![run(4.5, 0), run(6.0, 0)],
             olean_diffs: vec![],
+            notes: vec![],
         };
         assert_eq!(best(&p.reference).unwrap().usage.wall_s, 9.0);
         assert_eq!(p.speedup(), Some(2.0));
@@ -325,6 +329,7 @@ mod tests {
             reference_cached: false,
             slean: vec![run(s, 0)],
             olean_diffs: vec![],
+            notes: vec![],
         };
         let rep = Report {
             tier: "smoke".into(),
