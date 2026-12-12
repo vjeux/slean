@@ -842,3 +842,18 @@ pub mod exports {
         throw_error(m, calls::string_to_message_data(""))
     }
 }
+
+/// `forwardWeight`: 2.
+pub fn forward_weight() -> lean_obj::Nat {
+    lean_obj::Nat::small(2)
+}
+
+/// `backwardWeight`: 1.
+pub fn backward_weight() -> lean_obj::Nat {
+    lean_obj::Nat::small(1)
+}
+
+/// `constantsPerImportTask` (private): 6500.
+pub fn constants_per_import_task() -> lean_obj::Nat {
+    lean_obj::Nat::small(6500)
+}

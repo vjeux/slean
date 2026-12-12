@@ -803,3 +803,8 @@ pub mod discharger_exports {
         super::solve_by_elim(m, required, exfalso, goals, max_depth, grind, try_q)
     }
 }
+
+/// `constantsPerImportTask` (private): 6500.
+pub fn constants_per_import_task() -> lean_obj::Nat {
+    lean_obj::Nat::small(6500)
+}
