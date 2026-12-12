@@ -55,6 +55,7 @@ mod ra;
 mod record_added;
 mod refscan;
 mod remaining;
+mod repl_diff;
 mod rt;
 mod rust_bisect;
 mod scoreboard;
@@ -123,6 +124,7 @@ fn usage() -> String {
         specs::USAGE,
         snapshot::USAGE,
         verify_batch::USAGE,
+        repl_diff::USAGE,
         downstream::USAGE,
         interfaces::USAGE,
         abi_gen::USAGE,
@@ -210,6 +212,7 @@ fn main() {
         Some("spec-check") => specs::run(args),
         Some("snapshot") => snapshot::run_cmd(args),
         Some("verify-batch") => verify_batch::run_cmd(args),
+        Some("repl") => repl_diff::run_cmd(args),
         Some("lint-exceptions") => lint_exceptions::run(args),
         Some("downstream-api") => downstream::run(args),
         Some("interfaces") => interfaces::run(args),

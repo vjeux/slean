@@ -34,7 +34,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR2 | TODO | integration |
 | FR3 | TODO | integration |
 | FR4 | TODO | integration |
-| FR5 | TODO | integration, corpus |
+| FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
 | FR6 | TODO | integration |
 | FR7 | TODO | integration |
 | FR8 | TODO | integration |

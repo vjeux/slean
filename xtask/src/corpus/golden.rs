@@ -43,14 +43,16 @@ pub fn tests_in(dir: &Path) -> Result<Vec<String>, String> {
 }
 
 /// Runs `cmd` (its program looked up in the toolchain's `bin` when it has no `/`, else relative
-/// to `cwd`) in `cwd` with `input` on stdin, stdout and stderr together into `out`.
-fn run_one(
+/// to `cwd`) in `cwd` with `input` on stdin, stdout and stderr together into `out`, with `env`
+/// on top of `HOME` and `PATH`.
+pub(crate) fn run_one(
     side: &Side,
     cwd: &Path,
     cmd: &[String],
     input: &Path,
     out: &Path,
     timeout_s: u64,
+    env: &[(&str, &str)],
 ) -> Result<String, String> {
     let (prog, args) = cmd.split_first().ok_or("corpus golden: no --cmd")?;
     let bin = side.toolchain.join("bin");
@@ -69,6 +71,7 @@ fn run_one(
         .env_clear()
         .env("HOME", std::env::var_os("HOME").unwrap_or_default())
         .env("PATH", path)
+        .envs(env.iter().copied())
         .stdin(Stdio::from(stdin))
         .stdout(Stdio::from(f))
         .stderr(Stdio::from(f2))
@@ -130,7 +133,7 @@ pub fn run(
             let dir = s.tree.join(cwd);
             let input = dir.join(tests).join(format!("{name}.in"));
             let o = out.join(i.to_string()).join(format!("{name}.out"));
-            exits.push(run_one(s, &dir, cmd, &input, &o, timeout_s)?);
+            exits.push(run_one(s, &dir, cmd, &input, &o, timeout_s, &[])?);
             let got = std::fs::read(&o).map_err(|e| e.to_string())?;
             let want = std::fs::read(dir.join(tests).join(format!("{name}.expected.out")))
                 .map_err(|e| e.to_string())?;
