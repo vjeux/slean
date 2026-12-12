@@ -1371,6 +1371,10 @@ _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._
 _private.Lean.Elab.PreDefinition.Structural.Eqns.0.Lean.Elab.Structural.initFn._lam_1._@.Lean.Elab.PreDefinition.Structural.Eqns.2576816323._hygCtx._hyg.2 = trace_startup::eqn_info_ext_export
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2 = trace_startup::init_fn_partial_fixpoint_eqn_info_ext
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.0.Lean.Elab.PartialFixpoint.initFn._lam_1._@.Lean.Elab.PreDefinition.PartialFixpoint.Eqns.2576816323._hygCtx._hyg.2 = trace_startup::eqn_info_ext_export
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.411941085._hygCtx._hyg.2 = trace_startup::init_fn_partial_fixpoint_induct_names
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._lam_0._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.411941085._hygCtx._hyg.2 = trace_startup::partial_fixpoint_induct_action (via Lean.Core.CoreM)
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.2457962117._hygCtx._hyg.2 = trace_startup::init_fn_partial_fixpoint_partial_correctness_names
+_private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.Lean.Elab.PartialFixpoint.initFn._lam_0._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.2457962117._hygCtx._hyg.2 = trace_startup::partial_fixpoint_partial_correctness_action (via Lean.Core.CoreM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm
