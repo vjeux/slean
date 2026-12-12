@@ -3395,11 +3395,11 @@ pub fn d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csim
     };
     match x_9 {
         0 => {
-            let x_10 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![
+            let x_10 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply3(
                 x_3.clone(),
                 x_4.clone(),
                 lean_obj::Obj::boxed(0),
-            ]);
+            );
             return x_10;
         }
         1 => {
@@ -3411,7 +3411,7 @@ pub fn d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csim
                 0 => match x_11 {
                     0 => {
                         let x_54 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                            .apply(vec![x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0)]);
+                            .apply3(x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0));
                         return x_54;
                     }
                     1 => {
@@ -3448,7 +3448,7 @@ pub fn d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csim
                         let mut x_26 = x_51.clone();
                         let _x_27 = f_lean_st_ref_put(&x_4, x_26.clone());
                         let x_28 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                            .apply(vec![x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0)]);
+                            .apply3(x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0));
                         match x_28
                             .unbox()
                             .unwrap_or_else(|| usize::from(x_28.tag().expect("an object")))
@@ -3518,7 +3518,7 @@ pub fn d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csim
                         let mut x_26 = x_51.clone();
                         let _x_27 = f_lean_st_ref_put(&x_4, x_26.clone());
                         let x_28 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                            .apply(vec![x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0)]);
+                            .apply3(x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0));
                         match x_28
                             .unbox()
                             .unwrap_or_else(|| usize::from(x_28.tag().expect("an object")))
@@ -3553,7 +3553,7 @@ pub fn d_l_lean_withexporting_at_00lean_withoutexporting_at_00lean_compiler_csim
                     }
                     1 => {
                         let x_55 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                            .apply(vec![x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0)]);
+                            .apply3(x_3.clone(), x_4.clone(), lean_obj::Obj::boxed(0));
                         return x_55;
                     }
                     _ => unreachable!("a case with no alternative for its value"),
@@ -3629,11 +3629,11 @@ pub fn d_l_lean_withoutexporting_at_00lean_compiler_csimp_replaceconstant_x3f_sp
     let mut _x_5 = lean_obj::Obj::boxed(0);
     match x_2 {
         0 => {
-            let x_6 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![
+            let x_6 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply3(
                 x_3.clone(),
                 x_4.clone(),
                 lean_obj::Obj::boxed(0),
-            ]);
+            );
             return x_6;
         }
         1 => {
@@ -3744,11 +3744,11 @@ pub fn d_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_l
     let mut _x_4 = lean_obj::Obj::boxed(0);
     let x_5 = c_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_computeimpuretype_spec_0_closed_0();
     let x_6 = f_lean_panic_fn_borrowed(&x_5, x_1.clone());
-    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![
+    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(
         x_2.clone(),
         x_3.clone(),
         lean_obj::Obj::boxed(0),
-    ]);
+    );
     return x_7;
 }
 
@@ -3765,11 +3765,11 @@ pub fn d_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_l
     let mut _x_4 = lean_obj::Obj::boxed(0);
     let x_5 = c_l_panic_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_computeimpuretype_spec_0_closed_0();
     let x_6 = f_lean_panic_fn_borrowed(&x_5, x_1.clone());
-    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![
+    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(
         x_2.clone(),
         x_3.clone(),
         lean_obj::Obj::boxed(0),
-    ]);
+    );
     return x_7;
 }
 
@@ -5375,7 +5375,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5425,7 +5425,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -5479,7 +5479,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5537,11 +5537,11 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                         <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
                                             &x_6,
                                         )
-                                        .apply(vec![
+                                        .apply3(
                                             x_66.clone(),
                                             x_69.clone(),
                                             x_67.clone(),
-                                        ]);
+                                        );
                                     let x_71 =
                                         x_70.ctor().expect("a constructor object").field(0).clone();
                                     let x_72 =
@@ -5597,7 +5597,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5647,7 +5647,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -5701,7 +5701,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5759,7 +5759,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                             let x_82 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(8));
                             let x_83 =
                                 <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6)
-                                    .apply(vec![x_78.clone(), x_82.clone(), x_22.clone()]);
+                                    .apply3(x_78.clone(), x_82.clone(), x_22.clone());
                             let x_84 = x_83.ctor().expect("a constructor object").field(0).clone();
                             let x_85 = x_83.ctor().expect("a constructor object").field(1).clone();
                             let mut x_64 = x_74.clone();
@@ -5820,7 +5820,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5870,7 +5870,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -5924,7 +5924,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -5982,11 +5982,11 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                         <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
                                             &x_6,
                                         )
-                                        .apply(vec![
+                                        .apply3(
                                             x_66.clone(),
                                             x_69.clone(),
                                             x_67.clone(),
-                                        ]);
+                                        );
                                     let x_71 =
                                         x_70.ctor().expect("a constructor object").field(0).clone();
                                     let x_72 =
@@ -6042,7 +6042,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6092,7 +6092,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -6146,7 +6146,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6291,7 +6291,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6341,7 +6341,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -6395,7 +6395,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6453,11 +6453,11 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                         <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
                                             &x_6,
                                         )
-                                        .apply(vec![
+                                        .apply3(
                                             x_66.clone(),
                                             x_69.clone(),
                                             x_67.clone(),
-                                        ]);
+                                        );
                                     let x_71 =
                                         x_70.ctor().expect("a constructor object").field(0).clone();
                                     let x_72 =
@@ -6513,7 +6513,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6563,7 +6563,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -6617,7 +6617,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6675,7 +6675,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                             let x_82 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(8));
                             let x_83 =
                                 <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6)
-                                    .apply(vec![x_78.clone(), x_82.clone(), x_22.clone()]);
+                                    .apply3(x_78.clone(), x_82.clone(), x_22.clone());
                             let x_84 = x_83.ctor().expect("a constructor object").field(0).clone();
                             let x_85 = x_83.ctor().expect("a constructor object").field(1).clone();
                             let mut x_64 = x_74.clone();
@@ -6736,7 +6736,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6786,7 +6786,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -6840,7 +6840,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -6898,11 +6898,11 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                         <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(
                                             &x_6,
                                         )
-                                        .apply(vec![
+                                        .apply3(
                                             x_66.clone(),
                                             x_69.clone(),
                                             x_67.clone(),
-                                        ]);
+                                        );
                                     let x_71 =
                                         x_70.ctor().expect("a constructor object").field(0).clone();
                                     let x_72 =
@@ -6958,7 +6958,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -7008,7 +7008,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                             let x_58 = lean_obj::Value::into_obj(
                                                 lean_obj::Nat::from_u64(2),
                                             );
-                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_55.clone(), x_58.clone(), x_56.clone()]);
+                                            let x_59 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_55.clone(), x_58.clone(), x_56.clone());
                                             let x_60 = x_59
                                                 .ctor()
                                                 .expect("a constructor object")
@@ -7062,7 +7062,7 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
                                                     let x_47 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply(vec![x_44.clone(), x_47.clone(), x_45.clone()]);
+                                                    let x_48 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_6).apply3(x_44.clone(), x_47.clone(), x_45.clone());
                                                     let x_49 = x_48
                                                         .ctor()
                                                         .expect("a constructor object")
@@ -9107,7 +9107,7 @@ pub fn d_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_reco
     let x_6 = x_3.ctor().expect("a constructor object").field(1).clone();
     let mut _x_7 = lean_obj::Obj::boxed(0);
     let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4)
-        .apply(vec![x_6.clone(), x_2.clone()]);
+        .apply2(x_6.clone(), x_2.clone());
     let mut x_11 = lean_obj::Obj::new_ctor(0, [x_5.clone(), x_9.clone()], 0).finish();
     let mut x_10 = x_11.clone();
     return x_10;
