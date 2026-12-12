@@ -1,0 +1,5 @@
+{"module": "Lean.Util.Diff", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Util.Diff","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Util_Diff"},
+{"boxed":"l_Lean_Diff_Action_linePrefix___boxed","by_library":{"Lean":4},"decl":"Lean.Diff.Action.linePrefix","form":"call","modules":2,"references":4,"symbol":"l_Lean_Diff_Action_linePrefix"},
+{"boxed":"l_Lean_Diff_instBEqAction_beq___boxed","by_library":{"Lean":3},"decl":"Lean.Diff.instBEqAction.beq","form":"call","modules":2,"references":3,"symbol":"l_Lean_Diff_instBEqAction_beq"}
+]}

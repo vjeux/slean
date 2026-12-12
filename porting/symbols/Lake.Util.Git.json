@@ -1,0 +1,7 @@
+{"module": "Lake.Util.Git", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Util.Git","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Util_Git"},
+{"boxed":"l_Lake_GitRepo_findTag_x3f___boxed","by_library":{"Lake":1},"decl":"Lake.GitRepo.findTag?","form":"call","modules":1,"references":1,"symbol":"l_Lake_GitRepo_findTag_x3f"},
+{"boxed":"l_Lake_GitRepo_getFilteredRemoteUrl_x3f___boxed","by_library":{"Lake":1},"decl":"Lake.GitRepo.getFilteredRemoteUrl?","form":"call","modules":1,"references":1,"symbol":"l_Lake_GitRepo_getFilteredRemoteUrl_x3f"},
+{"boxed":"l_Lake_GitRepo_resolveRevision_x3f___boxed","by_library":{"Lake":2},"decl":"Lake.GitRepo.resolveRevision?","form":"call","modules":1,"references":2,"symbol":"l_Lake_GitRepo_resolveRevision_x3f"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Git.defaultRemote","form":"global","modules":1,"references":1,"symbol":"l_Lake_Git_defaultRemote"}
+]}

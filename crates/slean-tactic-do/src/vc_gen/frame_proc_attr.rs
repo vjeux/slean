@@ -1,0 +1,140 @@
+//! `Lean.Elab.Tactic.VCGen.FrameProcAttr` (`Lean/Elab/Tactic/VCGen/FrameProcAttr.lean`): the
+//! `@[frameproc]` attribute's declaration handling.
+//!
+//! Stays compiled: the extension and attribute registrations (`builtin_initialize`, startup) and
+//! the monad-generic `getFrameProcs`.
+
+use crate::name;
+use lean_obj::LString;
+use lean_types::Prod;
+use lean_types::init::prelude::Name;
+use lean_types::init::system::io_error::{Error as IoError, ErrorApi as IoErrorApi};
+use lean_types::lean::attributes::AttributeKind;
+use lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc;
+use lean_types::lean::environment::{Context as ImportContext, ContextApi as ImportContextApi};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+
+name! {
+    FRAME_PROC_TYPE = "Lean.Elab.Tactic.VCGen.FrameProc",
+    FRAMEPROC_ATTR = "frameproc",
+}
+
+type IoResult<T> = Result<T, IoError>;
+
+/// `getFrameProcFromDeclImpl declName` (ImportM): the compiled `FrameProc` value of a
+/// `@[frameproc]` declaration, through `evalConst`.
+pub fn get_frame_proc_from_decl_impl(decl_name: &Name, ctx: &ImportContext) -> IoResult<FrameProc> {
+    let env = ctx.env().clone();
+    let info =
+        lean_calls::lean::environment::environment_find_q_(env.clone(), decl_name.clone(), false);
+    let Some(info) = info.get().cloned() else {
+        let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true);
+        return Err(IoError::user_error(LString::new(&format!(
+            "unknown constant '{}'",
+            s.as_str()
+        ))));
+    };
+    if !lean_calls::lean::expr::is_const_of(
+        &lean_calls::lean::declaration::r_type(&info),
+        FRAME_PROC_TYPE.get(),
+    ) {
+        let s = lean_calls::init::data::to_string::name::to_string(decl_name.clone(), true);
+        return Err(IoError::user_error(LString::new(&format!(
+            "`{}` is not a `FrameProc`",
+            s.as_str()
+        ))));
+    }
+    // `IO.ofExcept (ctx.env.evalConst FrameProc ctx.opts declName)`.
+    use lean_types::init::prelude::ExceptView;
+    match lean_calls::lean::environment::eval_const::<FrameProc>(&env, ctx.opts(), decl_name, true)
+        .view()
+    {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => Err(IoError::user_error(a0.clone())),
+        _ => unreachable!(),
+    }
+}
+
+/// `toFrameProcEntry declName`: the extension's entry for a declaration.
+pub fn to_frame_proc_entry(
+    decl_name: &Name,
+    ctx: &ImportContext,
+) -> IoResult<Prod<Name, FrameProc>> {
+    use lean_types::ProdApi;
+    Ok(Prod::new(
+        decl_name.clone(),
+        get_frame_proc_from_decl_impl(decl_name, ctx)?,
+    ))
+}
+
+/// `addFrameProcAttr declName kind` (AttrM): the declaration's `FrameProc` added to the extension
+/// (an IO error of the ImportM step thrown as the error message at the current reference).
+pub fn add_frame_proc_attr(
+    m: &mut CoreM<'_>,
+    decl_name: &Name,
+    kind: AttributeKind,
+) -> Result<(), Exception> {
+    use lean_types::lean::core_m::{
+        ColdApi, ContextApi as CoreContextApi, StateApi as CoreStateApi,
+    };
+    lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+        m,
+        FRAMEPROC_ATTR.get().clone(),
+        decl_name.clone(),
+        kind as u8,
+    )?;
+    let env = m.with_state(|s| s.env().clone());
+    let core_ctx = m.ctx().clone();
+    let ictx = ImportContext::mk(env, lean_calls::lean::core_m::checked_options(&core_ctx));
+    let fp = match get_frame_proc_from_decl_impl(decl_name, &ictx) {
+        Ok(fp) => fp,
+        Err(e) => {
+            let s = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_data::vocab::message::message_of_format(
+                lean_types::init::data::format::basic::Format::text(s),
+            );
+            return Err(Exception::error(core_ctx.r#ref().clone(), msg));
+        }
+    };
+    // `frameProcExt.add (declName, fp) kind`: `modifyEnv (·.addCore …)` at the current namespace.
+    let ns = core_ctx.to_cold().curr_namespace().clone();
+    let ext = lean_calls::lean::elab::tactic::vc_gen::frame_proc_attr::FRAME_PROC_EXT
+        .get()
+        .clone();
+    let entry = Prod::new(decl_name.clone(), fp);
+    slean_core::rt::core_m::CoreOps::modify_env(m, |env| {
+        lean_calls::lean::scoped_env_extension::add_core(env, ext, entry, kind as u8, ns)
+    });
+    Ok(())
+}
+
+pub mod exports {
+    use super::*;
+
+    pub fn get_frame_proc_from_decl_impl(
+        decl_name: Name,
+        ctx: &ImportContext,
+    ) -> IoResult<FrameProc> {
+        crate::util::init();
+        super::get_frame_proc_from_decl_impl(&decl_name, ctx)
+    }
+
+    pub fn to_frame_proc_entry(
+        decl_name: Name,
+        ctx: &ImportContext,
+    ) -> IoResult<Prod<Name, FrameProc>> {
+        crate::util::init();
+        super::to_frame_proc_entry(&decl_name, ctx)
+    }
+
+    pub fn add_frame_proc_attr(
+        m: &mut CoreM<'_>,
+        decl_name: Name,
+        kind: AttributeKind,
+    ) -> Result<(), Exception> {
+        crate::util::init();
+        super::add_frame_proc_attr(m, &decl_name, kind)
+    }
+}

@@ -1,0 +1,3 @@
+{"module": "Lean.Meta.Sym.AlphaShareBuilder", "types": [
+{"ctors":[{"built_by":{"Lean.Meta.Sym.AlphaShareBuilder":6,"Lean.Meta.Sym.Arith.Norm":1,"Lean.Meta.Sym.ReplaceS":1},"ctor":"Lean.Meta.Sym.Internal.MonadShareCommon.mk","field_reads":{"assertShared":{"Lean.Meta.Sym.AlphaShareBuilder":9,"Lean.Meta.Sym.Arith.Norm":1,"Lean.Meta.Sym.ReplaceS":1},"isDebugEnabled":{"Lean.Meta.Sym.AlphaShareBuilder":9,"Lean.Meta.Sym.Arith.Norm":1,"Lean.Meta.Sym.ReplaceS":1},"share1":{"Lean.Meta.Sym.AlphaShareBuilder":15,"Lean.Meta.Sym.Arith.Norm":1,"Lean.Meta.Sym.ReplaceS":1}},"fields":["share1","assertShared","isDebugEnabled"],"matched_by":{"Lean.Meta.Sym.AlphaShareBuilder":15,"Lean.Meta.Sym.Arith.Norm":1,"Lean.Meta.Sym.ReplaceS":1}}],"type":"Lean.Meta.Sym.Internal.MonadShareCommon"}
+]}

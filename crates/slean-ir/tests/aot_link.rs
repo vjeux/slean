@@ -1,0 +1,131 @@
+//! Ahead-of-time libraries of several modules (spec 015 FR8, FR13): a package of three modules
+//! built by the reference Lake, compiled by `slean-ir aot` into a base library, the main module's
+//! own library, and an overlay of one edited module, then run by `slean-ir run` with the libraries
+//! loaded in order.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+/// Runs `cmd`, failing the test with its output unless it succeeds; returns its stdout.
+fn run(cmd: &mut Command) -> String {
+    let out = cmd.output().unwrap_or_else(|e| panic!("{cmd:?}: {e}"));
+    assert!(
+        out.status.success(),
+        "{cmd:?} failed:\n{}{}",
+        String::from_utf8_lossy(&out.stdout),
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8_lossy(&out.stdout).into_owned()
+}
+
+/// The dynamic relocations of the shared library `lib` that name a symbol `lib` itself defines.
+fn relocations_against_own_symbols(lib: &Path) -> Vec<String> {
+    use cranelift_object::object::Endianness;
+    use cranelift_object::object::read::elf::ElfFile64;
+    use cranelift_object::object::read::{Object, ObjectSymbol, RelocationTarget};
+    let data = std::fs::read(lib).unwrap();
+    let f = ElfFile64::<Endianness>::parse(&*data).unwrap();
+    let defined: std::collections::HashMap<_, String> = f
+        .dynamic_symbols()
+        .filter(|s| s.is_definition())
+        .map(|s| (s.index(), s.name().unwrap_or("?").to_string()))
+        .collect();
+    let mut own = Vec::new();
+    for (_, r) in f.dynamic_relocations().into_iter().flatten() {
+        if let RelocationTarget::Symbol(i) = r.target()
+            && let Some(name) = defined.get(&i)
+        {
+            own.push(name.clone());
+        }
+    }
+    own
+}
+
+/// spec 015 FR13: a module's references to another module of the library (a function, a variable,
+/// its initializer) are bound lazily, at their first use, and a library binds each object's
+/// references to its own definitions when it is linked: loading it looks up none of its own
+/// symbols but the heartbeat switch every object defines (preemptible, as before). spec 015 FR8:
+/// an overlay loaded before the base still interposes, for the base's modules too: `Tpkg.B`, in
+/// the base, calls the overlay's edited `Tpkg.f`.
+#[test]
+fn aot_libraries_bind_lazily_and_interpose() {
+    let sysroot = slean_ir::abi::toolchain_dir().expect("Lean v4.36.0 toolchain");
+    let slean_ir = PathBuf::from(env!("CARGO_BIN_EXE_slean-ir"));
+    let dir = std::env::temp_dir().join(format!("slean-ir-aot-link-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("Tpkg")).unwrap();
+    let write = |p: &str, s: &str| std::fs::write(dir.join(p), s).unwrap();
+    write(
+        "lakefile.toml",
+        "name = \"tpkg\"\ndefaultTargets = [\"Main\"]\n\n[[lean_lib]]\nname = \"Tpkg\"\nglobs = [\"Tpkg.+\"]\n\n[[lean_lib]]\nname = \"Main\"\n",
+    );
+    // Module-system files: their initializers have phases (`runtime_`, `meta_`), which the
+    // module's own initializer calls.
+    let a = |body: &str| {
+        format!(
+            "module\n\n@[noinline] public def Tpkg.f (n : Nat) : Nat := {body}\npublic def Tpkg.c : String := String.join (List.replicate 3 \"ab\")\n"
+        )
+    };
+    write("Tpkg/A.lean", &a("n + 1"));
+    write(
+        "Tpkg/B.lean",
+        "module\n\npublic import Tpkg.A\n@[noinline] public def Tpkg.g (n : Nat) : String := s!\"{Tpkg.f n} {Tpkg.c}\"\n",
+    );
+    write(
+        "Main.lean",
+        "import Tpkg.B\ndef main : IO Unit := IO.println (Tpkg.g 5)\n",
+    );
+    let path = format!(
+        "{}:{}",
+        sysroot.join("bin").display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    let lake_build = || {
+        run(Command::new(sysroot.join("bin").join("lake"))
+            .arg("build")
+            .current_dir(&dir)
+            .env("PATH", &path)
+            .env_remove("LEAN_PATH"))
+    };
+    let lib = dir.join(".lake").join("build").join("lib").join("lean");
+    let aot = |out: &str, so: &str, what: &[&str]| {
+        run(Command::new(&slean_ir)
+            .arg("aot")
+            .arg("--lean-path")
+            .arg(&lib)
+            .args(["--jobs", "1", "--out"])
+            .arg(dir.join(out))
+            .arg("--lib")
+            .arg(dir.join(so))
+            .args(what)
+            .env("LEAN_SYSROOT", &sysroot))
+    };
+    let main_olean = lib.join("Main.olean");
+    let exec = |libs: &[&str]| {
+        let mut cmd = Command::new(&slean_ir);
+        cmd.arg("run");
+        for l in libs {
+            cmd.arg("--dynlib").arg(dir.join(l));
+        }
+        run(cmd.arg(&main_olean).env("LEAN_SYSROOT", &sysroot))
+    };
+    lake_build();
+    // The package's modules but the main one, and the main module (named as `run` names it).
+    aot("base", "base.so", &["--package", "tpkg", "Tpkg.B"]);
+    let main_olean_s = main_olean.to_string_lossy().into_owned();
+    aot("main", "main.so", &["--file", &main_olean_s]);
+    let own = relocations_against_own_symbols(&dir.join("base.so"));
+    assert!(
+        own.iter().all(|s| s == "slean_aot_charge_heartbeats"),
+        "{own:?}"
+    );
+    assert_eq!(exec(&["main.so", "base.so"]), "6 ababab\n");
+    // `Tpkg.f` edited: only `Tpkg.A` goes to the overlay, loaded before the base.
+    write("Tpkg/A.lean", &a("n * 100"));
+    lake_build();
+    aot("overlay", "overlay.so", &["--package", "tpkg", "Tpkg.A"]);
+    assert_eq!(exec(&["main.so", "overlay.so", "base.so"]), "500 ababab\n");
+    // Without the overlay, the base's `Tpkg.f` (positive control of the interposition).
+    assert_eq!(exec(&["main.so", "base.so"]), "6 ababab\n");
+    let _ = std::fs::remove_dir_all(&dir);
+}

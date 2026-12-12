@@ -1,0 +1,7 @@
+{"module": "Lean.Compiler.CSimpAttr", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Compiler.CSimpAttr","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_CSimpAttr"},
+{"boxed":"l_Lean_Compiler_CSimp_add___boxed","by_library":{"Mathlib":3},"decl":"Lean.Compiler.CSimp.add","form":"call","modules":1,"references":3,"symbol":"l_Lean_Compiler_CSimp_add"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Compiler.CSimp.ext","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_CSimp_ext"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Compiler.CSimp.instInhabitedState.default","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_CSimp_instInhabitedState_default"},
+{"boxed":"l_Lean_Compiler_CSimp_replaceConstant_x3f___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.CSimp.replaceConstant?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_CSimp_replaceConstant_x3f"}
+]}

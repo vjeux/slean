@@ -1,0 +1,158 @@
+//! Port of Lean v4.36.0's `src/Lean/Elab/RecommendedSpelling.lean` (Copyright Lean FRO, Apache
+//! 2.0): the `recommended_spelling` command.
+
+use lean_obj::closure::Closure;
+use lean_obj::{LArray, LString, LeanLazy, Obj, Value};
+use lean_types::init::prelude::{Name, Syntax, TSyntax};
+use lean_types::lean::exception::Exception;
+use lean_types::monad::CommandM;
+
+/// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM` (syntax.rs's, through `liftCoreM`).
+fn record_extra_mod_use_from_decl(
+    m: &mut CommandM<'_>,
+    decl: Name,
+    is_meta: bool,
+) -> Result<Obj, Exception> {
+    crate::syntax::es_imports::record_extra_mod_use_from_decl(m, decl, is_meta)
+}
+
+static K_RECOMMENDED_SPELLING: LeanLazy<Name> =
+    LeanLazy::new(|| crate::quot::name(&["Lean", "Parser", "Command", "recommended_spelling"]));
+static K_DOC_COMMENT: LeanLazy<Name> =
+    LeanLazy::new(|| crate::quot::name(&["Lean", "Parser", "Command", "docComment"]));
+static K_STR: LeanLazy<Name> = LeanLazy::new(|| crate::quot::name(&["str"]));
+static K_IDENT: LeanLazy<Name> = LeanLazy::new(|| crate::quot::name(&["ident"]));
+
+/// `elabRecommendedSpelling stx`: the recommended spelling of the notation, recorded for the
+/// declarations it names (each resolved with its info tree entry and recorded as a module use).
+pub fn elab_recommended_spelling(m: &mut CommandM<'_>, stx: Syntax) -> Result<(), Exception> {
+    use crate::quot::{arg, is_none, is_of_kind, matches_null};
+    use lean_types::OptionApi as _;
+    use lean_types::lean::elab::command::StateApi as _;
+    use lean_types::lean::parser::term::doc::{RecommendedSpelling, RecommendedSpellingApi as _};
+    let malformed = |m: &mut CommandM<'_>| {
+        crate::command::throw_error::<()>(
+            m,
+            lean_calls::lean::message::string_to_message_data(LString::new(
+                "Malformed recommended spelling command",
+            )),
+        )
+    };
+    if !is_of_kind(&stx, K_RECOMMENDED_SPELLING.get()) {
+        return malformed(m);
+    }
+    let d = arg(&stx, 0);
+    let docs = if is_none(&d) {
+        None
+    } else if matches_null(&d, 1) && is_of_kind(&arg(&d, 0), K_DOC_COMMENT.get()) {
+        Some(arg(&d, 0))
+    } else {
+        return malformed(m);
+    };
+    let spelling = arg(&stx, 2);
+    if !is_of_kind(&spelling, K_STR.get()) {
+        return malformed(m);
+    }
+    let notation = arg(&stx, 4);
+    if !is_of_kind(&notation, K_STR.get()) {
+        return malformed(m);
+    }
+    let decls = lean_calls::init::meta::defs::get_sep_args(&arg(&stx, 7));
+    if !decls.iter().all(|d| is_of_kind(d, K_IDENT.get())) {
+        return malformed(m);
+    }
+    // let declNames ← liftTermElabM <| decls.mapM realizeGlobalConstNoOverloadWithInfo
+    let x = Closure::from_monadic_fn_with::<lean_types::monad::TermFamily>(
+        vec![decls.into_obj()],
+        0,
+        |m, caps, _| {
+            (|| -> Result<Obj, Exception> {
+                let decls = LArray::<Syntax>::cast_ref(&caps[0]);
+                let mut names = Vec::with_capacity(decls.len());
+                for d in decls.iter() {
+                    names.push(
+                        crate::info_tree::main::realize_global_const_no_overload_with_info(
+                            m.inner_mut().inner_mut(),
+                            d,
+                            None,
+                        )?,
+                    );
+                }
+                Ok(LArray::from_vec(names).into_obj())
+            })()
+            .map_err(|e| e.into_obj())
+        },
+    );
+    let decl_names = LArray::<Name>::from_obj(crate::command::lift_term_elab_m(m, x.into_obj())?);
+    for n in decl_names.iter() {
+        record_extra_mod_use_from_decl(m, n.clone(), false)?;
+    }
+    let rs = RecommendedSpelling::mk(
+        lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(notation.into_obj())),
+        lean_calls::init::meta::defs::get_string(&TSyntax::from_obj(spelling.into_obj())),
+        lean_types::Option::from_option(docs.map(|d| {
+            lean_calls::init::meta::defs::get_doc_string(&TSyntax::from_obj(d.into_obj()))
+        })),
+    );
+    m.state().update(|s| {
+        let env = s.env().clone();
+        s.with_env(
+            lean_calls::lean::parser::term::doc::add_recommended_spelling(env, rs, decl_names),
+        )
+    });
+    Ok(())
+}
+
+/// `allRecommendedSpellings`: every recommended spelling, the imported modules' then this
+/// module's exported ones (`recommendedSpellingExt`'s states read with the default `#[]`, the
+/// extension's async mode and no async declaration).
+pub fn all_recommended_spellings(
+    m: &mut lean_types::monad::MetaM<'_>,
+) -> Result<LArray<lean_types::lean::parser::term::doc::RecommendedSpelling>, Exception> {
+    use lean_types::lean::environment::{
+        EnvExtensionApi as _, OLeanEntriesApi as _, PersistentEnvExtensionApi as _,
+        PersistentEnvExtensionStateApi as _,
+    };
+    use lean_types::lean::parser::term::doc::RecommendedSpelling;
+    type Arr = LArray<RecommendedSpelling>;
+    let env = {
+        use lean_types::lean::core_m::StateApi as _;
+        m.inner().with_state(|s| s.env().clone())
+    };
+    let ext = lean_calls::lean::parser::term::doc::RECOMMENDED_SPELLING_EXT.get();
+    let mode = ext.to_env_extension().async_mode().clone();
+    let dflt = || lean_types::init::prelude::Inhabited::<Arr>::from_obj(Arr::new().into_obj());
+    let inst = lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<
+        RecommendedSpelling,
+        Arr,
+    >(dflt());
+    let st = lean_calls::lean::environment::get_state_unsafe(
+        &inst,
+        ext.to_env_extension(),
+        env.clone(),
+        &mode,
+        <Name as lean_types::init::prelude::NameApi>::anonymous(),
+        false,
+    );
+    let s = lean_calls::lean::environment::get_state(
+        dflt(),
+        ext,
+        env.clone(),
+        &mode,
+        <Name as lean_types::init::prelude::NameApi>::anonymous(),
+        false,
+    );
+    let exported = lean_types::lean::environment::OLeanEntries::<Arr>::from_obj(
+        Closure::from_obj(ext.export_entries_fn().clone())
+            .apply(vec![env.into_obj(), s.into_obj()]),
+    )
+    .exported()
+    .clone();
+    // `all.flatMap id`
+    let mut out: Vec<RecommendedSpelling> = Vec::new();
+    for entries in st.imported_entries().iter() {
+        out.extend(entries.iter().cloned());
+    }
+    out.extend(exported.iter().cloned());
+    Ok(LArray::from_vec(out))
+}

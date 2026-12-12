@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.ConfigEval", "symbols": [
+{"boxed":null,"by_library":{"Batteries":2,"Lean":17,"Mathlib":10},"decl":"Lean.Elab.ConfigEval","form":"init","modules":28,"references":29,"symbol":"initialize_Lean_Elab_ConfigEval"}
+]}

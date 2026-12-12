@@ -1,0 +1,517 @@
+//! `slean verify-batch`: many independent Lean files checked in one warm process (spec 033;
+//! perf/OPPORTUNITIES.md's import-header pooling row, after the Kimina Lean Server,
+//! arXiv:2504.21230).
+//!
+//! The files are grouped by their header (their imports). Each group runs in one process: two
+//! different import sets in one process break environment extensions, whose initializers each
+//! import registers anew. That process imports the header once (`Lean.Elab.processHeaderCore`)
+//! and elaborates every file's commands on the imported environment (`Lean.Elab.process`, the
+//! command loop `lean` runs after the header) on tasks of Lean's thread pool, all of them
+//! sharing the environment by reference. A file's verdict is the one `lean <file>` gives: its
+//! errors, and whether a declaration uses `sorry`.
+
+use lean_obj::{LString, Nat, Obj, Shared, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::{Name, PosRaw};
+use lean_types::prelude::*;
+use serde_json::{Value as Json, json};
+use slean_snapshot_client::batch::header_key;
+use std::io::{BufRead, Write};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::time::Instant;
+
+const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N]
+
+Checks many independent Lean files in one warm process per header: each header (its imports) is
+imported once, and the files' commands are elaborated on it in parallel. Input: one JSON object
+per line, {\"id\": ..., \"code\": \"<a Lean file>\"} or {\"id\": ..., \"path\": \"<file>\"}. Output: one
+JSON line per input, in input order:
+  {\"id\", \"ok\", \"errors\", \"sorry\", \"messages\": [{\"severity\", \"line\", \"column\", \"text\"}], \"elapsedMs\"}
+where ok means no error and no declaration using `sorry`. A summary goes to stderr.
+
+  --jobs N   files elaborated at once (default: the machine's parallelism)
+  --out F    write the results to F instead of stdout";
+
+/// One input file.
+struct Snippet {
+    id: Json,
+    code: String,
+}
+
+/// What the worker process runs: its files, its parallelism, and where its results go.
+struct Job {
+    snippets: Vec<Snippet>,
+    jobs: usize,
+    results: Vec<Option<Json>>,
+}
+
+static JOB: OnceLock<Mutex<Option<Job>>> = OnceLock::new();
+
+/// `slean verify-batch <args>`; returns the exit code.
+pub fn main(args: &[String]) -> i32 {
+    match run(args) {
+        Ok(code) => code,
+        Err(e) => {
+            eprintln!("slean verify-batch: {e}");
+            2
+        }
+    }
+}
+
+fn run(args: &[String]) -> Result<i32, String> {
+    let (mut input, mut out, mut jobs, mut worker) = (None, None, None, false);
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
+        match a.as_str() {
+            "-h" | "--help" => {
+                println!("{USAGE}");
+                return Ok(0);
+            }
+            "--out" => out = Some(it.next().ok_or("--out needs a file")?.clone()),
+            "--jobs" => {
+                let n = it.next().ok_or("--jobs needs a number")?;
+                jobs = Some(
+                    n.parse::<usize>()
+                        .map_err(|_| format!("--jobs: {n}"))?
+                        .max(1),
+                );
+            }
+            // Internal: run one header group in this process (the parent splits the groups).
+            "--worker" => worker = true,
+            s if s.starts_with("--") => return Err(format!("unknown flag {s}\n\n{USAGE}")),
+            s => input = Some(s.to_string()),
+        }
+    }
+    let jobs = jobs.unwrap_or_else(|| {
+        std::thread::available_parallelism()
+            .map(|n| n.get())
+            .unwrap_or(4)
+    });
+    let started = Instant::now();
+    let snippets = read_snippets(input.as_deref().unwrap_or("-"))?;
+    let n = snippets.len();
+    let keys: Vec<String> = snippets.iter().map(|s| header_key(&s.code)).collect();
+    let groups = slean_snapshot_client::batch::group_by_key(&keys);
+    let results: Vec<Json> = if n == 0 {
+        vec![]
+    } else if worker || groups.len() == 1 {
+        run_here(snippets, jobs)?
+    } else {
+        // One process per header group, one after another (each uses every core).
+        let mut results: Vec<Option<Json>> = (0..n).map(|_| None).collect();
+        let mut snippets: Vec<Option<Snippet>> = snippets.into_iter().map(Some).collect();
+        for (_, idx) in &groups {
+            let group: Vec<Snippet> = idx
+                .iter()
+                .map(|&i| snippets[i].take().expect("once"))
+                .collect();
+            for (i, r) in idx.iter().zip(run_worker_process(&group, jobs)?) {
+                results[*i] = Some(r);
+            }
+        }
+        results
+            .into_iter()
+            .map(|r| r.unwrap_or(Json::Null))
+            .collect()
+    };
+    let mut text = String::new();
+    for r in &results {
+        text.push_str(&r.to_string());
+        text.push('\n');
+    }
+    match &out {
+        Some(f) => std::fs::write(f, text).map_err(|e| format!("{f}: {e}"))?,
+        None => std::io::stdout()
+            .write_all(text.as_bytes())
+            .map_err(|e| e.to_string())?,
+    }
+    if !worker {
+        let ok = results.iter().filter(|r| r["ok"] == true).count();
+        let secs = started.elapsed().as_secs_f64();
+        eprintln!(
+            "slean verify-batch: {n} files, {ok} ok, {} header group(s), {secs:.2} s ({:.1} files/s)",
+            groups.len(),
+            n as f64 / secs.max(1e-9)
+        );
+    }
+    Ok(0)
+}
+
+fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
+    let text = if input == "-" {
+        let mut s = String::new();
+        for l in std::io::stdin().lock().lines() {
+            s.push_str(&l.map_err(|e| e.to_string())?);
+            s.push('\n');
+        }
+        s
+    } else {
+        std::fs::read_to_string(input).map_err(|e| format!("{input}: {e}"))?
+    };
+    let mut out = vec![];
+    for (k, line) in text.lines().enumerate() {
+        if line.trim().is_empty() {
+            continue;
+        }
+        let v: Json = serde_json::from_str(line).map_err(|e| format!("line {}: {e}", k + 1))?;
+        let code = match (
+            v.get("code").and_then(Json::as_str),
+            v.get("path").and_then(Json::as_str),
+        ) {
+            (Some(c), _) => c.to_string(),
+            (None, Some(p)) => std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"))?,
+            _ => return Err(format!("line {}: neither `code` nor `path`", k + 1)),
+        };
+        out.push(Snippet {
+            id: v.get("id").cloned().unwrap_or(json!(out.len())),
+            code,
+        });
+    }
+    Ok(out)
+}
+
+/// Runs a header group in a child process (`slean verify-batch --worker`); its results.
+fn run_worker_process(group: &[Snippet], jobs: usize) -> Result<Vec<Json>, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let mut child = std::process::Command::new(exe)
+        .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("verify-batch worker: {e}"))?;
+    let mut input = String::new();
+    for s in group {
+        input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
+        input.push('\n');
+    }
+    let mut stdin = child.stdin.take().ok_or("worker stdin")?;
+    let writer = std::thread::spawn(move || stdin.write_all(input.as_bytes()));
+    let out = child.wait_with_output().map_err(|e| e.to_string())?;
+    let _ = writer.join();
+    let results: Vec<Json> = String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .filter(|l| !l.trim().is_empty())
+        .map(|l| serde_json::from_str(l).unwrap_or(Json::Null))
+        .collect();
+    if results.len() != group.len() {
+        return Err(format!(
+            "verify-batch worker: {} results for {} files ({})",
+            results.len(),
+            group.len(),
+            out.status
+        ));
+    }
+    Ok(results)
+}
+
+/// Runs one header group in this process: Lean starts as the `lean` executable does, imports the
+/// header once and elaborates the files on the pool.
+fn run_here(snippets: Vec<Snippet>, jobs: usize) -> Result<Vec<Json>, String> {
+    let n = snippets.len();
+    let _ = JOB.set(Mutex::new(Some(Job {
+        snippets,
+        jobs,
+        results: (0..n).map(|_| None).collect(),
+    })));
+    link_ports();
+    // Native code of the packages, as the frontend loads it (spec 015 FR4).
+    slean_build::aot::load_from_env();
+    slean_olean_abi::externs::set_olean_read_hook(slean_build::aot::note_import);
+    let cargs = vec![std::ffi::CString::new("slean").expect("no NUL")];
+    let code = lean_obj::lean_main::run_lean_main_with_args(cargs, init, worker_main);
+    let job = JOB
+        .get()
+        .and_then(|j| j.lock().ok()?.take())
+        .ok_or("the worker lost its results")?;
+    if code != 0 {
+        return Err(format!("the worker exited with {code}"));
+    }
+    Ok(job
+        .results
+        .into_iter()
+        .map(|r| r.unwrap_or(Json::Null))
+        .collect())
+}
+
+/// The ports' entry points, as `slean_frontend::lean_main_with` references them: each registers
+/// its crate's Rust-to-Rust slots (spec 016 FR26) and keeps its code in the link (as `slean
+/// daemon` does).
+fn link_ports() {
+    std::hint::black_box(slean_frontend::interpreter_entry_points());
+    std::hint::black_box(slean_frontend::compacted_region_entry_points());
+    std::hint::black_box(slean_olean_abi::lean::entry_points());
+    std::hint::black_box(slean_frontend::import_image_entry_points());
+    std::hint::black_box(slean_frontend::meta_entry_points());
+    std::hint::black_box(slean_frontend::kernel_entry_points());
+    std::hint::black_box(slean_frontend::legacy_entry_points());
+    std::hint::black_box(slean_frontend::do_entry_points());
+    std::hint::black_box(slean_frontend::parser_entry_points());
+    std::hint::black_box(slean_frontend::tactic_entry_points());
+    std::hint::black_box(slean_frontend::meta_match_entry_points());
+    std::hint::black_box(slean_frontend::simp_entry_points());
+    std::hint::black_box(slean_frontend::compiler_entry_points());
+    std::hint::black_box(slean_frontend::server_entry_points());
+    std::hint::black_box(slean_frontend::elab_decl_entry_points());
+}
+
+/// What `lean_main` does before option processing (src/util/shell.cpp): Lean's runtime and
+/// packages, the search path from `LEAN_PATH`, initializers enabled.
+fn init(_builtin: u8) -> Obj {
+    lean_obj::lean_main::lean_initialize(false);
+    if let Err(e) = lean_calls::lean::util::path::init_search_path_internal() {
+        return lean_obj::closure::est_out(Err(e.into_obj()));
+    }
+    lean_calls::lean::importing_flag::enable_initializers_execution();
+    lean_obj::closure::est_out(Ok(Obj::boxed(0)))
+}
+
+/// A file split at the end of its header: the header's syntax and the byte offset where its
+/// commands start.
+struct Split {
+    header: lean_types::init::prelude::TSyntax,
+    header_messages: lean_types::lean::message::MessageLog,
+    input_ctx: lean_types::lean::parser::types::InputContext,
+    body_start: usize,
+}
+
+fn split_header(code: &str, file_name: &str) -> Result<Split, String> {
+    let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
+        LString::new(code),
+        LString::new(file_name),
+        true,
+        PosRaw::mk(Nat::small(code.len())),
+    );
+    let r = lean_calls::lean::parser::module::parse_header(input_ctx.clone()).map_err(|e| {
+        lean_calls::init::system::io_error::to_string(e)
+            .as_str()
+            .to_string()
+    })?;
+    let (header, mps, msgs) = (
+        r.fst().clone(),
+        r.snd().fst().clone(),
+        r.snd().snd().clone(),
+    );
+    use lean_types::lean::parser::module::ModuleParserStateApi as _;
+    let body_start = mps.pos().byte_idx().to_small().unwrap_or(0).min(code.len());
+    Ok(Split {
+        header,
+        header_messages: msgs,
+        input_ctx,
+        body_start,
+    })
+}
+
+/// The worker's Lean `main`: the header imported once, the files elaborated on the pool.
+fn worker_main(_args: Obj) -> Result<Obj, Obj> {
+    let (snippets, jobs) = {
+        let mut job = JOB.get().expect("set").lock().expect("job");
+        let job = job.as_mut().expect("job");
+        (std::mem::take(&mut job.snippets), job.jobs)
+    };
+    let n = snippets.len();
+    // The options `lean` runs a file with (`runFrontend`): trimmed command-line snapshots, and
+    // asynchronous elaboration of proofs.
+    let bool_value = || {
+        lean_calls::lean::data::kv_map::INST_VALUE_BOOL
+            .get()
+            .clone()
+    };
+    let opts = lean_calls::lean::data::options::set_if_not_set(
+        bool_value(),
+        lean_calls::lean::data::options::EMPTY.get().clone(),
+        lean_calls::lean::core_m::CMDLINE_SNAPSHOTS.get().clone(),
+        lean_types::Boxed::new(true),
+    );
+    let opts = lean_calls::lean::data::options::set_if_not_set(
+        bool_value(),
+        opts,
+        lean_calls::lean::core_m::R_ASYNC.get().clone(),
+        lean_types::Boxed::new(true),
+    );
+    let results: Vec<Option<Json>> = match import_header(&snippets[0].code, &opts) {
+        Err(e) => snippets
+            .iter()
+            .map(|s| Some(failure(&s.id, &e, 0.0)))
+            .collect(),
+        Ok(env) => {
+            let work = Arc::new(Work {
+                snippets,
+                env: Shared::new(env),
+                opts: Shared::new(opts),
+                next: AtomicUsize::new(0),
+                results: Mutex::new((0..n).map(|_| None).collect()),
+            });
+            let tasks: Vec<lean_types::Task<Obj>> = (0..jobs.min(n))
+                .map(|_| {
+                    let w = work.clone();
+                    let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+                        w.drain();
+                        lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+                    });
+                    let t = lean_calls::init::system::io::io_as_task::<Obj>(
+                        act.into_obj(),
+                        Nat::small(PRIO_MAX),
+                    );
+                    lean_types::Task::from_obj(t.into_obj())
+                })
+                .collect();
+            for t in &tasks {
+                t.get();
+            }
+            let r = std::mem::take(&mut *work.results.lock().expect("results"));
+            r
+        }
+    };
+    if let Some(job) = JOB.get().expect("set").lock().expect("job").as_mut() {
+        job.results = results;
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Task.Priority.max`: the files run on the pool's threads, which live on.
+const PRIO_MAX: usize = 8;
+
+/// The group's header imported (`processHeaderCore`, as `lean` does for a file).
+fn import_header(
+    code: &str,
+    opts: &lean_types::lean::data::options::Options,
+) -> Result<lean_types::lean::environment::LeanEnvironment, String> {
+    let split = split_header(code, "<batch>")?;
+    let imports = lean_calls::lean::elab::import::header_to_imports(split.header.clone(), true);
+    let is_module = header_key(code).starts_with("module");
+    let r = lean_calls::lean::elab::import::process_header_core(
+        lean_calls::lean::elab::import::start_pos(&split.header),
+        imports,
+        is_module,
+        opts.clone(),
+        split.header_messages,
+        split.input_ctx,
+        1024,
+        lean_obj::LArray::from_vec(vec![]),
+        true,
+        Name::str(Name::anonymous(), LString::new("_batch")),
+        LOption::none(),
+        Obj::boxed(0),
+        LOption::some(split.header.clone()),
+        LOption::none(),
+    )
+    .map_err(|e| {
+        lean_calls::init::system::io_error::to_string(e)
+            .as_str()
+            .to_string()
+    })?;
+    let (env, msgs) = (r.fst().clone(), r.snd().clone());
+    let errors: Vec<String> = messages_of(&msgs, 0)
+        .into_iter()
+        .filter(|m| m["severity"] == "error")
+        .map(|m| m["text"].as_str().unwrap_or("").to_string())
+        .collect();
+    if !errors.is_empty() {
+        return Err(format!("header: {}", errors.join("; ")));
+    }
+    // Each import clears the flag a cold process sets once at start.
+    lean_calls::lean::importing_flag::enable_initializers_execution();
+    Ok(env)
+}
+
+/// The files of a group, handed out in order to the pool's tasks.
+struct Work {
+    snippets: Vec<Snippet>,
+    env: Shared<lean_types::lean::environment::LeanEnvironment>,
+    opts: Shared<lean_types::lean::data::options::Options>,
+    next: AtomicUsize,
+    results: Mutex<Vec<Option<Json>>>,
+}
+
+impl Work {
+    fn drain(&self) {
+        loop {
+            let i = self.next.fetch_add(1, Ordering::Relaxed);
+            let Some(s) = self.snippets.get(i) else {
+                return;
+            };
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| self.check(i, s)))
+                .unwrap_or_else(|_| failure(&s.id, "internal error (panic)", 0.0));
+            self.results.lock().expect("results")[i] = Some(r);
+        }
+    }
+
+    /// One file's commands elaborated on the imported environment (`Lean.Elab.process`).
+    fn check(&self, i: usize, s: &Snippet) -> Json {
+        let started = Instant::now();
+        let file_name = format!("<file {i}>");
+        let split = match split_header(&s.code, &file_name) {
+            Ok(x) => x,
+            Err(e) => return failure(&s.id, &e, ms(started)),
+        };
+        let line_offset = s.code[..split.body_start].matches('\n').count();
+        let body = &s.code[split.body_start..];
+        let r = slean_elab::frontend::process(
+            LString::new(body),
+            self.env.get().clone(),
+            self.opts.get().clone(),
+            LOption::some(LString::new(&file_name)),
+        );
+        let msgs = match r {
+            Ok(p) => p.snd().clone(),
+            Err(e) => {
+                let e = lean_calls::init::system::io_error::to_string(e);
+                return failure(&s.id, e.as_str(), ms(started));
+            }
+        };
+        let messages = messages_of(&msgs, line_offset);
+        let errors = messages.iter().filter(|m| m["severity"] == "error").count();
+        let sorry = messages.iter().any(|m| {
+            m["severity"] == "warning"
+                && m["text"].as_str().is_some_and(|t| {
+                    t.contains("declaration uses `sorry`") || t.contains("declaration uses 'sorry'")
+                })
+        });
+        json!({
+            "id": s.id,
+            "ok": errors == 0 && !sorry,
+            "errors": errors,
+            "sorry": sorry,
+            "messages": messages,
+            "elapsedMs": ms(started),
+        })
+    }
+}
+
+fn failure(id: &Json, error: &str, elapsed_ms: f64) -> Json {
+    json!({
+        "id": id,
+        "ok": false,
+        "errors": 1,
+        "sorry": false,
+        "messages": [{"severity": "error", "line": 1, "column": 0, "text": error}],
+        "elapsedMs": elapsed_ms,
+    })
+}
+
+fn ms(started: Instant) -> f64 {
+    (started.elapsed().as_secs_f64() * 1e6).round() / 1e3
+}
+
+/// A message log as JSON, lines shifted down by `line_offset` (the header's lines).
+fn messages_of(log: &lean_types::lean::message::MessageLog, line_offset: usize) -> Vec<Json> {
+    use lean_types::lean::data::position::PositionApi as _;
+    use lean_types::lean::message::{BaseMessageApi as _, MessageSeverity};
+    lean_calls::lean::message::to_array(log)
+        .iter()
+        .map(|msg| {
+            let severity = match msg.severity() {
+                MessageSeverity::Error => "error",
+                MessageSeverity::Warning => "warning",
+                _ => "information",
+            };
+            json!({
+                "severity": severity,
+                "line": msg.pos().line().to_small().unwrap_or(0) + line_offset,
+                "column": msg.pos().column().to_small().unwrap_or(0),
+                "text": lean_calls::lean::message::message_data_to_string(msg.data().clone()).as_str(),
+            })
+        })
+        .collect()
+}

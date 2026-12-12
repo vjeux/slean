@@ -1,0 +1,809 @@
+//! spec 002 FR19: the attributes that register a ported builtin, written on its Rust function:
+//!
+//! ```text
+//! /// The doc string (the `///` lines, each without its first space, joined by newlines).
+//! #[builtin_tactic("Lean.Parser.Tactic.as_aux_lemma", decl = "Lean.Elab.Tactic.elabAsAuxLemma",
+//!     lean_src = "Lean/Elab/Tactic/AsAuxLemma.lean:17", doc, range = "17:0-27:43", selection = "18:4-18:18")]
+//! pub fn elab_as_aux_lemma(..) { .. }
+//! ```
+//!
+//! Each expands to the function and its registry entries (lean-obj's `builtin`, data only;
+//! slean-core's `rt::builtin::run` performs them): the attribute's own registration (`addBuiltin`
+//! into the attribute's table, the value the closure of the declaration's boxed entry), the doc
+//! string (`addBuiltinDocString`) when the attribute says `doc` (the function's `///` lines), and
+//! the declaration ranges (`addBuiltinDeclarationRanges`) when `range` and `selection` are given
+//! (`line:col` or `line:col:utf16col`, `start-end`). The module is the one of `lean_src`. A
+//! module's `init!` steps run each entry in place of the original's `_regBuiltin…` init entry.
+
+use proc_macro2::TokenStream as Tokens;
+use quote::{format_ident, quote};
+use syn::parse::{Parse, ParseStream};
+use syn::{ItemFn, LitStr, Token};
+
+/// A keyed builtin attribute: its table (lean-obj's `BuiltinTable`) and the arity of its values'
+/// compiled functions (their explicit arguments, the monad's context and the world).
+fn keyed(attr: &str) -> Option<(Tokens, u32)> {
+    Some(match attr {
+        "builtin_term_elab" => (quote!(::lean_obj::builtin::BuiltinTable::TermElab), 9),
+        "builtin_tactic" => (quote!(::lean_obj::builtin::BuiltinTable::Tactic), 10),
+        "builtin_command_elab" => (quote!(::lean_obj::builtin::BuiltinTable::CommandElab), 4),
+        "builtin_grind_tactic" => (quote!(::lean_obj::builtin::BuiltinTable::GrindTactic), 10),
+        "builtin_macro" => (quote!(::lean_obj::builtin::BuiltinTable::Macro), 3),
+        "builtin_sym_simproc" => (quote!(::lean_obj::builtin::BuiltinTable::SymSimproc), 10),
+        "builtin_sym_dsimproc" => (quote!(::lean_obj::builtin::BuiltinTable::SymDSimproc), 10),
+        "builtin_sym_discharger" => (quote!(::lean_obj::builtin::BuiltinTable::SymDischarger), 10),
+        "builtin_formatter" => (quote!(::lean_obj::builtin::BuiltinTable::Formatter), 5),
+        "builtin_parenthesizer" => (quote!(::lean_obj::builtin::BuiltinTable::Parenthesizer), 5),
+        "builtin_category_parenthesizer" => (
+            quote!(::lean_obj::builtin::BuiltinTable::CategoryParenthesizer),
+            6,
+        ),
+        _ => return None,
+    })
+}
+
+/// The attribute's arguments: the key, `decl`, `lean_src`, and optionally `range` and
+/// `selection`.
+struct Args {
+    /// The attribute's key (none for `builtin_doc`).
+    key: Option<LitStr>,
+    decl: LitStr,
+    lean_src: LitStr,
+    range: Option<LitStr>,
+    selection: Option<LitStr>,
+    /// `doc`: the function's `///` lines are the builtin's doc string (Lean registers one only
+    /// for a declaration with a doc comment).
+    doc: bool,
+    /// A simproc's discrimination-tree keys, space-separated (`builtin_simproc`, `builtin_dsimproc`,
+    /// `builtin_cbv_simproc`).
+    keys: Option<LitStr>,
+    /// A simproc's simp sets, space-separated: `simp` and/or `seval` (default `simp`).
+    sets: Option<LitStr>,
+    /// `pre`: the simproc runs before visiting subterms (Lean's `↓`; default post).
+    pre: bool,
+    /// A cbv simproc's phase: `pre`, `eval` or `post` (`builtin_cbv_simproc`).
+    phase: Option<LitStr>,
+    /// A grind propagator's directions: `up` (↑) and/or `down` (↓) (`builtin_grind_propagator`).
+    up: bool,
+    down: bool,
+    /// A parser's `trailing` (`addBuiltinTrailingParser`; default leading) and priority
+    /// (`builtin_parser`; default 1000, Lean's `eval_prio default`).
+    trailing: bool,
+    prio: Option<LitStr>,
+}
+
+impl Parse for Args {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let key: Option<LitStr> = if input.peek(LitStr) {
+            Some(input.parse()?)
+        } else {
+            None
+        };
+        let (mut decl, mut lean_src, mut range, mut selection) = (None, None, None, None);
+        let (mut doc, mut pre, mut up, mut down) = (false, false, false, false);
+        let mut trailing = false;
+        let (mut keys, mut sets, mut phase, mut prio) = (None, None, None, None);
+        let mut first = key.is_none();
+        while !input.is_empty() {
+            if !first {
+                input.parse::<Token![,]>()?;
+                if input.is_empty() {
+                    break;
+                }
+            }
+            first = false;
+            let name: syn::Ident = input.parse()?;
+            let flag = match name.to_string().as_str() {
+                "doc" => Some(&mut doc),
+                "pre" => Some(&mut pre),
+                "up" => Some(&mut up),
+                "down" => Some(&mut down),
+                "trailing" => Some(&mut trailing),
+                _ => None,
+            };
+            if let Some(f) = flag {
+                *f = true;
+                continue;
+            }
+            input.parse::<Token![=]>()?;
+            let v: LitStr = input.parse()?;
+            match name.to_string().as_str() {
+                "decl" => decl = Some(v),
+                "lean_src" => lean_src = Some(v),
+                "range" => range = Some(v),
+                "selection" => selection = Some(v),
+                "keys" => keys = Some(v),
+                "sets" => sets = Some(v),
+                "phase" => phase = Some(v),
+                "prio" => prio = Some(v),
+                n => {
+                    return Err(syn::Error::new(
+                        name.span(),
+                        format!("unknown argument `{n}`"),
+                    ));
+                }
+            }
+        }
+        let need = |v: Option<LitStr>, what: &str| {
+            v.ok_or_else(|| input.error(format!("a builtin attribute needs `{what} = \"…\"`")))
+        };
+        if range.is_some() != selection.is_some() {
+            return Err(input.error("`range` and `selection` go together"));
+        }
+        Ok(Args {
+            key,
+            decl: need(decl, "decl")?,
+            lean_src: need(lean_src, "lean_src")?,
+            range,
+            selection,
+            doc,
+            keys,
+            sets,
+            pre,
+            phase,
+            up,
+            down,
+            trailing,
+            prio,
+        })
+    }
+}
+
+/// A name's components: a component of digits only is a number (how Lean prints one).
+enum Part {
+    Str(String),
+    Num(u64),
+}
+
+fn parts(name: &str) -> Vec<Part> {
+    name.split('.')
+        .map(|p| match p.parse::<u64>() {
+            Ok(n) if !p.is_empty() => Part::Num(n),
+            _ => Part::Str(p.to_string()),
+        })
+        .collect()
+}
+
+/// `String.Internal.mangle`.
+fn mangle_str(s: &str, out: &mut String) {
+    for c in s.chars() {
+        if c.is_ascii_alphanumeric() {
+            out.push(c);
+        } else if c == '_' {
+            out.push_str("__");
+        } else if (c as u32) < 0x100 {
+            out.push_str(&format!("_x{:02x}", c as u32));
+        } else if (c as u32) < 0x10000 {
+            out.push_str(&format!("_u{:04x}", c as u32));
+        } else {
+            out.push_str(&format!("_U{:08x}", c as u32));
+        }
+    }
+}
+
+/// `Lean.checkDisambiguation`: whether a mangled component could be read as an escape.
+fn check_disambiguation(s: &str) -> bool {
+    let hex = |k: usize, rest: &str| {
+        rest.len() >= k
+            && rest[..k]
+                .chars()
+                .all(|c| c.is_ascii_digit() || ('a'..='f').contains(&c))
+    };
+    let mut rest = s;
+    loop {
+        let Some(b) = rest.chars().next() else {
+            return true;
+        };
+        let after = &rest[b.len_utf8()..];
+        match b {
+            '_' => rest = after,
+            'x' => return hex(2, after),
+            'u' => return hex(4, after),
+            'U' => return hex(8, after),
+            _ => return b.is_ascii_digit(),
+        }
+    }
+}
+
+/// `Lean.Name.mangle n "l_"`: the C symbol of the declaration `name`, a constant's global.
+fn symbol(name: &str) -> String {
+    let mut out = String::from("l_");
+    let mut prev: Option<String> = None;
+    for (i, p) in parts(name).into_iter().enumerate() {
+        match p {
+            Part::Str(s) => {
+                let mut m = String::new();
+                mangle_str(&s, &mut m);
+                if i == 0 {
+                    if check_disambiguation(&m) {
+                        out.push_str("00");
+                    }
+                } else {
+                    let prev_underscore = prev.as_ref().is_some_and(|p| p.ends_with('_'));
+                    out.push_str(if prev_underscore || check_disambiguation(&m) {
+                        "_00"
+                    } else {
+                        "_"
+                    });
+                }
+                out.push_str(&m);
+                prev = Some(s);
+            }
+            Part::Num(k) => {
+                if i == 0 {
+                    out.push_str(&format!("{k}_"));
+                } else {
+                    out.push_str(&format!("_{k}_"));
+                }
+                prev = None;
+            }
+        }
+    }
+    out
+}
+
+/// [`symbol`], then `mkMangledBoxedName`: the C symbol of the declaration's boxed entry, which the
+/// export of its port defines.
+fn boxed_symbol(name: &str) -> String {
+    let mut out = symbol(name);
+    if out.ends_with("__") {
+        out.push_str("_00__boxed");
+    } else {
+        out.push_str("___boxed");
+    }
+    out
+}
+
+/// A position `line:col` or `line:col:utf16col`.
+fn position(s: &str, lit: &LitStr) -> syn::Result<(u64, u64, u64)> {
+    let nums: Vec<u64> = s
+        .split(':')
+        .map(|n| n.trim().parse::<u64>())
+        .collect::<Result<_, _>>()
+        .map_err(|_| {
+            syn::Error::new(
+                lit.span(),
+                "a position is `line:col` or `line:col:utf16col`",
+            )
+        })?;
+    match nums.as_slice() {
+        [l, c] => Ok((*l, *c, *c)),
+        [l, c, u] => Ok((*l, *c, *u)),
+        _ => Err(syn::Error::new(
+            lit.span(),
+            "a position is `line:col` or `line:col:utf16col`",
+        )),
+    }
+}
+
+/// The doc string of the function's `///` lines: each without its first space, joined by
+/// newlines.
+fn doc_string(f: &ItemFn) -> Option<String> {
+    let lines: Vec<String> = f
+        .attrs
+        .iter()
+        .filter(|a| a.path().is_ident("doc"))
+        .filter_map(|a| match &a.meta {
+            syn::Meta::NameValue(nv) => match &nv.value {
+                syn::Expr::Lit(syn::ExprLit {
+                    lit: syn::Lit::Str(s),
+                    ..
+                }) => {
+                    let v = s.value();
+                    Some(v.strip_prefix(' ').map(str::to_string).unwrap_or(v))
+                }
+                _ => None,
+            },
+            _ => None,
+        })
+        .collect();
+    (!lines.is_empty()).then(|| lines.join("\n"))
+}
+
+/// The data of a range `start-end` (lean-obj's `(BuiltinPos, BuiltinPos)`).
+fn range_data(lit: &LitStr) -> syn::Result<Tokens> {
+    let v = lit.value();
+    let (a, b) = v
+        .split_once('-')
+        .ok_or_else(|| syn::Error::new(lit.span(), "a range is `start-end`"))?;
+    let (l0, c0, u0) = position(a, lit)?;
+    let (l1, c1, u1) = position(b, lit)?;
+    Ok(quote!(((#l0, #c0, #u0), (#l1, #c1, #u1))))
+}
+
+/// The arities of the declared registrations' closures: their boxed entries' arguments, as the
+/// compiled registrations build them (`lean_alloc_closure(X___boxed, N, 0)` in Lean's C): a
+/// simproc (`Expr → SimpM Step`) 9, a cbv simproc 11, a grind propagator (`Expr → GoalM Unit`) 12.
+const SIMPROC_ARITY: u32 = 9;
+const CBV_SIMPROC_ARITY: u32 = 11;
+const GRIND_PROPAGATOR_ARITY: u32 = 12;
+
+/// Whether `k` is a key of the registry's simproc form: `*`, `o` (other), `->` (arrow),
+/// `c:<name>:<arity>`, `n:<nat>`, `s:<string>` or `p:<structure>:<index>:<arity>`.
+fn simproc_key_ok(k: &str) -> bool {
+    let num = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    match k {
+        "*" | "o" | "->" => true,
+        _ => match k.split_once(':') {
+            Some(("c", rest)) => rest
+                .rsplit_once(':')
+                .is_some_and(|(n, a)| !n.is_empty() && num(a)),
+            Some(("n", rest)) => num(rest),
+            Some(("s", _)) => true,
+            Some(("p", rest)) => {
+                let mut it = rest.rsplitn(3, ':');
+                let (a, i, n) = (it.next(), it.next(), it.next());
+                matches!((n, i, a), (Some(n), Some(i), Some(a)) if !n.is_empty() && num(i) && num(a))
+            }
+            _ => false,
+        },
+    }
+}
+
+/// A simproc's keys, checked.
+fn simproc_keys(args: &Args, attr: &str) -> syn::Result<Vec<String>> {
+    let lit = args.keys.as_ref().ok_or_else(|| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            format!(
+                "`#[{attr}]` needs `keys = \"…\"` (its discrimination-tree keys, space-separated)"
+            ),
+        )
+    })?;
+    let keys: Vec<String> = lit.value().split_whitespace().map(str::to_string).collect();
+    if let Some(bad) = keys.iter().find(|k| !simproc_key_ok(k)) {
+        return Err(syn::Error::new(
+            lit.span(),
+            format!(
+                "key `{bad}`: a key is `*`, `o`, `->`, `c:<name>:<arity>`, `n:<nat>`, `s:<string>` or `p:<structure>:<index>:<arity>`"
+            ),
+        ));
+    }
+    Ok(keys)
+}
+
+/// A simproc's entries: its declaration (`registerBuiltinSimproc`/`registerBuiltinDSimproc` with
+/// its keys) and one attribute entry per simp set (`addSimprocBuiltinAttr`,
+/// `addSEvalprocBuiltinAttr`).
+fn simproc_entries(
+    args: &Args,
+    decl: &str,
+    dsimproc: bool,
+    entry: &dyn Fn(&str, Tokens) -> Tokens,
+) -> syn::Result<Tokens> {
+    let keys = simproc_keys(
+        args,
+        if dsimproc {
+            "builtin_dsimproc"
+        } else {
+            "builtin_simproc"
+        },
+    )?;
+    let boxed = boxed_symbol(decl);
+    let arity = SIMPROC_ARITY;
+    let mut out = entry(
+        "SIMPROC",
+        quote!(::lean_obj::builtin::BuiltinData::SimprocDecl {
+            dsimproc: #dsimproc,
+            keys: &[#(#keys),*],
+            boxed: #boxed,
+            arity: #arity,
+        }),
+    );
+    let sets = args.sets.as_ref().map_or("simp".to_string(), |s| s.value());
+    let post = !args.pre;
+    for set in sets.split_whitespace() {
+        let (seval, suffix) = match set {
+            "simp" => (false, "SIMP"),
+            "seval" => (true, "SEVAL"),
+            other => {
+                return Err(syn::Error::new(
+                    args.sets
+                        .as_ref()
+                        .map_or(proc_macro2::Span::call_site(), |s| s.span()),
+                    format!("simp set `{other}`: the registry has `simp` and `seval`"),
+                ));
+            }
+        };
+        out.extend(entry(
+            suffix,
+            quote!(::lean_obj::builtin::BuiltinData::SimprocAttr {
+                seval: #seval,
+                post: #post,
+                dsimproc: #dsimproc,
+                boxed: #boxed,
+                arity: #arity,
+            }),
+        ));
+    }
+    Ok(out)
+}
+
+/// A cbv simproc's entries: its declaration with its keys (`registerBuiltinCbvSimproc`) and its
+/// attribute (`addCbvSimprocBuiltinAttr` with its phase).
+fn cbv_simproc_entries(
+    args: &Args,
+    decl: &str,
+    entry: &dyn Fn(&str, Tokens) -> Tokens,
+) -> syn::Result<Tokens> {
+    let keys = simproc_keys(args, "builtin_cbv_simproc")?;
+    let lit = args.phase.as_ref().ok_or_else(|| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`#[builtin_cbv_simproc]` needs `phase = \"pre\"`, `\"eval\"` or `\"post\"`",
+        )
+    })?;
+    let phase: u8 = match lit.value().as_str() {
+        "pre" => 0,
+        "eval" => 1,
+        "post" => 2,
+        other => {
+            return Err(syn::Error::new(
+                lit.span(),
+                format!("phase `{other}`: `pre`, `eval` or `post`"),
+            ));
+        }
+    };
+    let boxed = boxed_symbol(decl);
+    let arity = CBV_SIMPROC_ARITY;
+    let mut out = entry(
+        "CBV_SIMPROC",
+        quote!(::lean_obj::builtin::BuiltinData::CbvSimprocDecl {
+            keys: &[#(#keys),*],
+            boxed: #boxed,
+            arity: #arity,
+        }),
+    );
+    out.extend(entry(
+        "CBV_ATTR",
+        quote!(::lean_obj::builtin::BuiltinData::CbvSimprocAttr {
+            phase: #phase,
+            boxed: #boxed,
+            arity: #arity,
+        }),
+    ));
+    Ok(out)
+}
+
+/// A grind propagator's entries: one per direction (`registerBuiltinUpwardPropagator`,
+/// `registerBuiltinDownwardPropagator`).
+fn grind_propagator_entries(
+    args: &Args,
+    decl: &str,
+    entry: &dyn Fn(&str, Tokens) -> Tokens,
+) -> syn::Result<Tokens> {
+    if !args.up && !args.down {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`#[builtin_grind_propagator]` needs `up` and/or `down`",
+        ));
+    }
+    // Lean registers a propagator under the function symbol its attribute names
+    // (`builtin_grind_propagator propagateAndUp ↑And`: `registerBuiltinUpwardPropagator ``And`),
+    // not under its own name.
+    let key = args.key.as_ref().ok_or_else(|| {
+        syn::Error::new(
+            proc_macro2::Span::call_site(),
+            "`#[builtin_grind_propagator(\"<function symbol>\", ..)]` needs the function symbol it propagates for (the key it is registered under)",
+        )
+    })?;
+    let boxed = boxed_symbol(decl);
+    let arity = GRIND_PROPAGATOR_ARITY;
+    let mut out = Tokens::new();
+    for (up, wanted, suffix) in [(true, args.up, "UP"), (false, args.down, "DOWN")] {
+        if wanted {
+            out.extend(entry(
+                suffix,
+                quote!(::lean_obj::builtin::BuiltinData::GrindPropagator {
+                    up: #up,
+                    key: #key,
+                    boxed: #boxed,
+                    arity: #arity,
+                }),
+            ));
+        }
+    }
+    Ok(out)
+}
+
+pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Tokens> {
+    let keyed = keyed(attr);
+    // The registrations of spec 016 FR44 (hygienic `declare_N` init entries).
+    let declared = matches!(
+        attr,
+        "builtin_simproc" | "builtin_dsimproc" | "builtin_cbv_simproc" | "builtin_grind_propagator"
+    );
+    if keyed.is_none() && !declared && attr != "builtin_doc" {
+        return Err(syn::Error::new(
+            proc_macro2::Span::call_site(),
+            format!("unknown builtin attribute {attr}"),
+        ));
+    }
+    let args: Args = syn::parse2(args)?;
+    let mut f: ItemFn = syn::parse2(item)?;
+    let src = args.lean_src.value();
+    let path = src.split(':').next().unwrap_or_default();
+    let module = path
+        .strip_suffix(".lean")
+        .ok_or_else(|| {
+            syn::Error::new(
+                args.lean_src.span(),
+                "`lean_src` is `Path/To/Module.lean:line`",
+            )
+        })?
+        .replace('/', ".");
+    let decl = args.decl.value();
+    let fn_ident = &f.sig.ident;
+    let upper = fn_ident.to_string().to_uppercase();
+    let entry = |suffix: &str, data: Tokens| {
+        let name = format_ident!("__BUILTIN_{}_{}", suffix, upper);
+        quote! {
+            ::lean_obj::builtin_entry!(#name = ::lean_obj::builtin::BuiltinEntry {
+                module: #module,
+                decl: #decl,
+                data: #data,
+            });
+        }
+    };
+    let doc = if args.doc {
+        let doc = doc_string(&f).ok_or_else(|| {
+            syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "`doc`: the function's `///` lines are the doc string, and it has none",
+            )
+        })?;
+        // Lean's doc, not the function's: rustdoc must not read it (its code blocks would be
+        // doctests).
+        f.attrs.retain(|a| !a.path().is_ident("doc"));
+        Some(doc)
+    } else {
+        None
+    };
+    let mut out = quote!(#f);
+    let only = |ok: bool, what: &str| -> syn::Result<()> {
+        if ok {
+            Ok(())
+        } else {
+            Err(syn::Error::new(
+                proc_macro2::Span::call_site(),
+                format!("`{what}` is not an argument of `#[{attr}]`"),
+            ))
+        }
+    };
+    let simproc = matches!(attr, "builtin_simproc" | "builtin_dsimproc");
+    only(!args.pre || simproc, "pre")?;
+    only(args.sets.is_none() || simproc, "sets")?;
+    only(
+        args.keys.is_none() || simproc || attr == "builtin_cbv_simproc",
+        "keys",
+    )?;
+    only(
+        args.phase.is_none() || attr == "builtin_cbv_simproc",
+        "phase",
+    )?;
+    only(
+        !(args.up || args.down) || attr == "builtin_grind_propagator",
+        "up/down",
+    )?;
+    only(!args.trailing || attr == "builtin_parser", "trailing")?;
+    only(args.prio.is_none() || attr == "builtin_parser", "prio")?;
+    if attr == "builtin_parser" {
+        let category = args.key.as_ref().ok_or_else(|| {
+            syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "`#[builtin_parser]` needs its category first (a string)",
+            )
+        })?;
+        let prio: u32 = match &args.prio {
+            Some(p) => p
+                .value()
+                .parse()
+                .map_err(|_| syn::Error::new(p.span(), "`prio` is a number"))?,
+            None => 1000,
+        };
+        let leading = !args.trailing;
+        let global = symbol(&decl);
+        out.extend(entry(
+            "DECLARE",
+            quote!(::lean_obj::builtin::BuiltinData::Parser {
+                category: #category,
+                leading: #leading,
+                global: #global,
+                prio: #prio,
+            }),
+        ));
+    }
+    match attr {
+        "builtin_simproc" => out.extend(simproc_entries(&args, &decl, false, &entry)?),
+        "builtin_dsimproc" => out.extend(simproc_entries(&args, &decl, true, &entry)?),
+        "builtin_cbv_simproc" => out.extend(cbv_simproc_entries(&args, &decl, &entry)?),
+        "builtin_grind_propagator" => out.extend(grind_propagator_entries(&args, &decl, &entry)?),
+        _ => {}
+    }
+    match (keyed, &args.key) {
+        (Some((table, arity)), Some(key)) => {
+            let boxed = boxed_symbol(&decl);
+            out.extend(entry(
+                "DECLARE",
+                quote!(::lean_obj::builtin::BuiltinData::Keyed {
+                    table: #table,
+                    key: #key,
+                    boxed: #boxed,
+                    arity: #arity,
+                }),
+            ));
+        }
+        (Some(_), None) => {
+            return Err(syn::Error::new(
+                proc_macro2::Span::call_site(),
+                format!("`#[{attr}]` needs its key first (the full name, a string)"),
+            ));
+        }
+        (None, Some(_)) if attr == "builtin_grind_propagator" || attr == "builtin_parser" => {}
+        (None, Some(key)) => {
+            return Err(syn::Error::new(
+                key.span(),
+                format!("`#[{attr}]` takes no key"),
+            ));
+        }
+        (None, None) => {}
+    }
+    if let Some(doc) = doc {
+        out.extend(entry(
+            "DOC",
+            quote!(::lean_obj::builtin::BuiltinData::DocString { doc: #doc }),
+        ));
+    }
+    if let (Some(range), Some(selection)) = (&args.range, &args.selection) {
+        let r = range_data(range)?;
+        let s = range_data(selection)?;
+        out.extend(entry(
+            "RANGE",
+            quote!(::lean_obj::builtin::BuiltinData::DeclRange {
+                range: #r,
+                selection: #s,
+            }),
+        ));
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 002 FR19: each keyed attribute adds to its table, with its values' compiled arity
+    /// (the closures the compiled registrations build).
+    #[test]
+    fn keyed_attributes_name_their_table_and_arity() {
+        let arity = |a: &str| keyed(a).map(|(_, n)| n);
+        assert_eq!(arity("builtin_term_elab"), Some(9));
+        assert_eq!(arity("builtin_tactic"), Some(10));
+        assert_eq!(arity("builtin_command_elab"), Some(4));
+        // `GrindTactic := Syntax → GrindTacticM Unit` over `TermElabM`, as a tactic.
+        assert_eq!(arity("builtin_grind_tactic"), Some(10));
+        // `Macro := Syntax → MacroM Syntax`: the syntax, `Macro.Context` and `Macro.State`.
+        assert_eq!(arity("builtin_macro"), Some(3));
+        // `SymSimprocElab := Syntax → GrindTacticM Simproc` (and the DSimproc/Discharger forms).
+        assert_eq!(arity("builtin_sym_simproc"), Some(10));
+        assert_eq!(arity("builtin_sym_dsimproc"), Some(10));
+        assert_eq!(arity("builtin_sym_discharger"), Some(10));
+        // A parser's formatter and parenthesizer; a category parenthesizer takes the precedence.
+        assert_eq!(arity("builtin_formatter"), Some(5));
+        assert_eq!(arity("builtin_parenthesizer"), Some(5));
+        assert_eq!(arity("builtin_category_parenthesizer"), Some(6));
+        assert_eq!(arity("builtin_doc"), None);
+        assert_eq!(arity("builtin_simproc"), None);
+        let table = |a: &str| keyed(a).map(|(t, _)| t.to_string());
+        assert!(
+            table("builtin_grind_tactic")
+                .unwrap()
+                .ends_with("GrindTactic")
+        );
+        assert!(table("builtin_macro").unwrap().ends_with("Macro"));
+        assert!(
+            table("builtin_category_parenthesizer")
+                .unwrap()
+                .ends_with("CategoryParenthesizer")
+        );
+    }
+
+    /// spec 016 FR44: a grind propagator registers under the function symbol its attribute
+    /// names (`builtin_grind_propagator propagateAndUp ↑And` registers under `And`), so the
+    /// attribute's key is that symbol, and it is required.
+    #[test]
+    fn grind_propagators_register_under_their_function_symbol() {
+        let item = quote!(
+            pub fn propagate_and_up(e: &Obj) -> Obj {
+                e.clone()
+            }
+        );
+        let out = expand(
+            "builtin_grind_propagator",
+            quote!(
+                "And",
+                decl = "Lean.Meta.Grind.propagateAndUp",
+                lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:51",
+                up
+            ),
+            item.clone(),
+        )
+        .unwrap()
+        .to_string();
+        assert!(out.contains("key : \"And\""), "{out}");
+        assert!(out.contains("up : true"), "{out}");
+        assert!(!out.contains("up : false"), "{out}");
+        let missing = expand(
+            "builtin_grind_propagator",
+            quote!(
+                decl = "Lean.Meta.Grind.propagateAndUp",
+                lean_src = "Lean/Meta/Tactic/Grind/Propagate.lean:51",
+                up
+            ),
+            item,
+        );
+        assert!(missing.is_err());
+    }
+
+    /// spec 016 FR44: a simproc's keys are checked at compile time against the registry's form.
+    #[test]
+    fn simproc_keys_are_checked() {
+        for k in [
+            "*",
+            "o",
+            "->",
+            "c:HAdd.hAdd:6",
+            "c:Nat:0",
+            "n:42",
+            "s:abc",
+            "p:Prod:0:2",
+        ] {
+            assert!(simproc_key_ok(k), "{k}");
+        }
+        for k in ["", "c:Nat", "c::0", "n:x", "p:Prod:0", "x:1", "star"] {
+            assert!(!simproc_key_ok(k), "{k}");
+        }
+    }
+
+    /// spec 002 FR19: a parser registration reads the declaration's global, `l_` and its mangled
+    /// name (no `_boxed`).
+    #[test]
+    fn parser_globals_mangle_like_lean() {
+        assert_eq!(
+            symbol("Lean.Parser.Command.register_tactic_tag"),
+            "l_Lean_Parser_Command_register__tactic__tag"
+        );
+        assert_eq!(symbol("Lean.Parser.Term.app"), "l_Lean_Parser_Term_app");
+    }
+
+    /// spec 002 FR19: the boxed entry's symbol is Lean's mangling of the declaration's name.
+    #[test]
+    fn boxed_symbols_mangle_like_lean() {
+        assert_eq!(
+            boxed_symbol("Lean.Elab.Tactic.elabAsAuxLemma"),
+            "l_Lean_Elab_Tactic_elabAsAuxLemma___boxed"
+        );
+        assert_eq!(
+            boxed_symbol("_private.Lean.Compiler.IR.UnboxResult.0.Lean.IR.x"),
+            "l___private_Lean_Compiler_IR_UnboxResult_0__Lean_IR_x___boxed"
+        );
+        assert_eq!(
+            boxed_symbol("Lean.Expr.app!"),
+            "l_Lean_Expr_app_x21___boxed"
+        );
+    }
+
+    /// spec 002 FR19: the doc string is the `///` lines without their first space, joined by
+    /// newlines (Lean stores a doc comment's text without the newlines after `/--` and before
+    /// `-/`).
+    #[test]
+    fn doc_strings_join_the_doc_lines() {
+        let f: ItemFn = syn::parse_quote! {
+            /// Foo `bar`,
+            ///
+            ///  indented.
+            fn f() {}
+        };
+        assert_eq!(doc_string(&f).as_deref(), Some("Foo `bar`,\n\n indented."));
+    }
+}

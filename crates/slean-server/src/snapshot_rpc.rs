@@ -1,0 +1,446 @@
+//! Proof-state snapshot RPC for AI tactic search (spec 032): `$/slean/snapshotPing`,
+//! `$/slean/snapshotCapture`, `$/slean/snapshotBranch` and `$/slean/snapshotRelease`, answered
+//! by the file worker of the document they name.
+//!
+//! `snapshotCapture` reuses the worker's elaboration of the document (its command snapshots and
+//! info trees, no re-elaboration) to capture the proof state at a tactic position, keeps it
+//! under an opaque id, and returns its goals. `snapshotBranch` evaluates candidate tactics on a
+//! captured state, in parallel on Lean tasks of this process: every branch shares the state's
+//! environment (the imports and the file prefix, gigabytes) by reference and builds only the
+//! small states the candidate changes. A candidate that leaves goals yields a child snapshot, for
+//! recursive tree search. Snapshots live in a bounded least-recently-used table until released.
+//!
+//! Inspired by "Keep the Proof State Live" (arXiv:2605.25556) and `A2DR1/Lean_Snapshot`.
+//! The hooks that reach this module: the file worker's `handlePreRequestSpecialCases?`
+//! (`server/file_worker.rs`) and the watchdog's request forwarding (`server/watchdog.rs`), which
+//! routes these methods by their `textDocument.uri`.
+
+pub mod proof_state;
+pub mod protocol;
+pub mod store;
+
+use lean_obj::{LString, Nat, Obj, Shared, Value};
+use lean_types::Option as LOption;
+use lean_types::init::prelude::ExceptView;
+use lean_types::init::system::cancel_token::CancelToken;
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean::data::json_rpc::ErrorCode;
+use lean_types::lean::server::requests::{
+    RequestContext, RequestContextApi as _, RequestError, RequestErrorApi as _,
+    SerializedLspResponse, SerializedLspResponseApi as _,
+};
+use lean_types::prelude::*;
+use proof_state::{BranchOptions, BranchOutcome, CaptureError, ProofState};
+use protocol::{BranchParams, ReleaseParams, ms};
+use serde_json::{Value as JsonValue, json};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::{Duration, Instant};
+use store::SnapshotStore;
+
+pub use protocol::is_snapshot_method;
+
+/// This worker's snapshots.
+static STORE: LazyLock<Mutex<SnapshotStore<Arc<ProofState>>>> = LazyLock::new(|| {
+    let capacity =
+        store::capacity_from_env(std::env::var("SLEAN_SNAPSHOT_CAPACITY").ok().as_deref());
+    Mutex::new(SnapshotStore::new(capacity, id_prefix()))
+});
+
+/// A prefix that makes this process's ids distinct from another worker's (spec 032 FR5).
+fn id_prefix() -> String {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.subsec_nanos())
+        .unwrap_or(0);
+    format!("s{:x}{:04x}-", std::process::id(), nanos & 0xffff)
+}
+
+fn store() -> std::sync::MutexGuard<'static, SnapshotStore<Arc<ProofState>>> {
+    STORE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+fn available_threads() -> usize {
+    std::thread::available_parallelism()
+        .map(|n| n.get())
+        .unwrap_or(1)
+}
+
+// ---------------------------------------------------------------------------------------------
+// JSON between Lean's `Json` and `serde_json`.
+
+/// `params` as a `serde_json` value (through its compact text).
+fn to_serde(j: Json) -> Result<JsonValue, String> {
+    let s = lean_calls::lean::data::json::printer::compress(j);
+    serde_json::from_str(s.as_str()).map_err(|e| format!("malformed parameters: {e}"))
+}
+
+/// A `serde_json` value as Lean's `Json`.
+fn to_lean_json(v: &JsonValue) -> Json {
+    match lean_calls::lean::data::json::parser::parse(LString::new(&v.to_string())).view() {
+        ExceptView::Ok { a0 } => a0.clone(),
+        _ => unreachable!("serde_json writes valid JSON"),
+    }
+}
+
+/// A complete response carrying `v`.
+fn response(v: &JsonValue) -> SerializedLspResponse {
+    let j = to_lean_json(v);
+    let s = lean_calls::lean::data::json::printer::compress(j.clone());
+    SerializedLspResponse::mk(LOption::some(j), s, true)
+}
+
+fn invalid_params(msg: impl AsRef<str>) -> RequestError {
+    RequestError::mk(ErrorCode::InvalidParams, LString::new(msg.as_ref()))
+}
+
+fn internal_error(msg: impl AsRef<str>) -> RequestError {
+    RequestError::mk(ErrorCode::InternalError, LString::new(msg.as_ref()))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The watchdog's routing.
+
+/// Where the watchdog sends a snapshot request.
+pub enum Route {
+    /// To the file worker of this document.
+    Worker(LString),
+    /// Answered by the watchdog itself (`snapshotPing` naming no document).
+    Answer(Json),
+    /// Rejected: an invalid-parameters error with this message.
+    Invalid(String),
+}
+
+/// The route of a snapshot request (spec 032 FR6): every method names its document, except a
+/// capability `snapshotPing`, which the watchdog answers.
+pub fn route(method: &str, params: &Json) -> Route {
+    let v = match to_serde(params.clone()) {
+        Ok(v) => v,
+        Err(e) => return Route::Invalid(e),
+    };
+    match protocol::uri_of(&v) {
+        Some(uri) => Route::Worker(LString::new(&uri)),
+        None if method == protocol::PING => Route::Answer(to_lean_json(&ping_json(None))),
+        None => Route::Invalid(format!(
+            "`{method}` needs the document: `textDocument.uri` (or `uri`)"
+        )),
+    }
+}
+
+/// `snapshotPing`'s result: the protocol and, from a worker, its table.
+fn ping_json(table: Option<&SnapshotStore<Arc<ProofState>>>) -> JsonValue {
+    let mut v = json!({
+        "protocol": protocol::PROTOCOL_VERSION,
+        "server": "slean",
+        "methods": protocol::METHODS,
+        "workerThreads": available_threads(),
+    });
+    if let Some(t) = table {
+        v["snapshots"] = json!(t.len());
+        v["capacity"] = json!(t.capacity());
+        v["evicted"] = json!(t.evicted());
+    }
+    v
+}
+
+/// The watchdog's `initialize` result as JSON, the snapshot methods advertised beside Lean's
+/// own experimental capabilities (spec 032 FR1): `capabilities.experimental.sleanSnapshotRpc`.
+pub fn initialize_result_json(
+    result: lean_types::lean::data::lsp::init_shutdown::InitializeResult,
+) -> Json {
+    let inst = lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT.get();
+    let j = Json::from_obj(
+        lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(result.into_obj()),
+    );
+    let Ok(mut v) = to_serde(j.clone()) else {
+        return j;
+    };
+    let Some(caps) = v.get_mut("capabilities").and_then(JsonValue::as_object_mut) else {
+        return j;
+    };
+    let exp = caps.entry("experimental").or_insert_with(|| json!({}));
+    let Some(exp) = exp.as_object_mut() else {
+        return j;
+    };
+    exp.insert("sleanSnapshotRpc".into(), json!(true));
+    to_lean_json(&v)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The file worker's handlers.
+
+/// Answers a snapshot request in the file worker (spec 032 FR1): a `RequestTask` of its
+/// serialized response. Capture and branch run in a dedicated task.
+pub fn handle_request(
+    method: &str,
+    params: Json,
+    rc: &RequestContext,
+) -> Result<Obj, RequestError> {
+    let v = to_serde(params).map_err(invalid_params)?;
+    match method {
+        protocol::PING => Ok(crate::server::requests::request_task_pure(
+            response(&ping_json(Some(&store()))).into_obj(),
+        )),
+        protocol::RELEASE => {
+            let p = protocol::parse_release(&v).map_err(invalid_params)?;
+            let mut t = store();
+            let released = match p {
+                ReleaseParams::Ids(ids) => t.release(ids.iter().map(String::as_str)),
+                ReleaseParams::All => t.clear(),
+            };
+            let r = json!({"released": released, "remaining": t.len()});
+            drop(t);
+            Ok(crate::server::requests::request_task_pure(
+                response(&r).into_obj(),
+            ))
+        }
+        protocol::CAPTURE => {
+            let p = protocol::parse_capture(&v).map_err(invalid_params)?;
+            spawn(rc, move |rc| capture(rc, &p))
+        }
+        protocol::BRANCH => {
+            let p = protocol::parse_branch(&v).map_err(invalid_params)?;
+            spawn(rc, move |rc| branch(rc, &p))
+        }
+        _ => Err(crate::server::requests::request_error_method_not_found(
+            &LString::new(method),
+        )),
+    }
+}
+
+/// `RequestM.asTask`: `f` run on a dedicated task, its result the request's response (a Rust
+/// panic becomes an internal error instead of unwinding into Lean's task).
+fn spawn(
+    rc: &RequestContext,
+    f: impl Fn(&RequestContext) -> Result<JsonValue, RequestError> + Send + Sync + 'static,
+) -> Result<Obj, RequestError> {
+    let act = crate::support::closure_fn(2, move |args| {
+        let rc = RequestContext::from_obj(crate::support::arg2(args).0);
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| f(&rc)))
+            .unwrap_or_else(|p| {
+                let what = p
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_default();
+                Err(internal_error(format!("internal error: {what}")))
+            })
+            .map(|v| response(&v));
+        lean_obj::closure::est_out(r.map(Value::into_obj).map_err(Value::into_obj))
+    });
+    crate::server::requests::request_m_as_task(act.into_obj(), rc)
+}
+
+fn cancelled(rc: &RequestContext) -> bool {
+    crate::server::requests::request_m_check_cancelled(rc).is_err()
+}
+
+/// `snapshotCapture` (spec 032 FR2).
+fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue, RequestError> {
+    let started = Instant::now();
+    let deadline = p.timeout_ms.map(|t| started + Duration::from_millis(t));
+    let doc = rc.doc().clone();
+    let is_cancelled = || cancelled(rc);
+    let state =
+        proof_state::capture(&doc, p.line, p.character, deadline, &is_cancelled).map_err(|e| {
+            match e {
+                CaptureError::NoState(m) => invalid_params(m),
+                CaptureError::Timeout(_) => internal_error(format!(
+                    "timeout: the elaboration did not reach {}:{} within {} ms",
+                    p.line,
+                    p.character,
+                    p.timeout_ms.unwrap_or(0)
+                )),
+                CaptureError::Cancelled => lean_calls::lean::server::requests::REQUEST_CANCELLED
+                    .get()
+                    .clone(),
+                CaptureError::Internal(m) => internal_error(m),
+            }
+        })?;
+    let (goals, version, guarded) = (state.goals_pp.clone(), state.version, state.guard.is_some());
+    let hole_kind = state.hole_kind;
+    let id = store().insert(Arc::new(state));
+    Ok(json!({
+        "snapshotId": id,
+        "goals": goals,
+        "holeKind": hole_kind,
+        "version": version,
+        "line": p.line,
+        "character": p.character,
+        "envBeforeDeclaration": !guarded,
+        "elapsedMs": ms(started.elapsed()),
+    }))
+}
+
+/// `Task.Priority.max`, the highest priority of Lean's thread pool: candidates run on the pool's
+/// threads, which live on, rather than on a dedicated thread each (the request's own task is
+/// dedicated, so its watching never holds a pool thread; a candidate blocked on a task makes
+/// the pool start another thread, as `Task.get` does).
+const PRIO_MAX: usize = 8;
+
+/// One branch request's shared work: candidates handed out in order to the worker tasks.
+struct Work {
+    parent: Arc<ProofState>,
+    candidates: Vec<String>,
+    opts: BranchOptions,
+    next: AtomicUsize,
+    tokens: Vec<Option<Shared<CancelToken>>>,
+    started: Mutex<Vec<Option<Instant>>>,
+    results: Mutex<Vec<Option<BranchOutcome>>>,
+}
+
+impl Work {
+    /// Evaluates candidates until none is left (one worker task's loop).
+    fn drain(&self) {
+        loop {
+            let i = self.next.fetch_add(1, Ordering::SeqCst);
+            if i >= self.candidates.len() {
+                return;
+            }
+            self.started.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(Instant::now());
+            let cand = &self.candidates[i];
+            let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                proof_state::run_candidate(&self.parent, cand, &self.opts, self.tokens[i].as_ref())
+            }))
+            .unwrap_or_else(|p| {
+                let what = p
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| p.downcast_ref::<&str>().map(|s| s.to_string()))
+                    .unwrap_or_default();
+                BranchOutcome {
+                    out: protocol::CandidateOut {
+                        candidate: cand.clone(),
+                        error: Some(format!("internal error: {what}")),
+                        ..Default::default()
+                    },
+                    child: None,
+                }
+            });
+            self.results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(r);
+        }
+    }
+}
+
+/// `snapshotBranch` (spec 032 FR3): the candidates evaluated on worker tasks sharing the parent
+/// state, child snapshots stored in candidate order.
+fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestError> {
+    let started = Instant::now();
+    let parent = store().get(&p.snapshot_id).ok_or_else(|| {
+        invalid_params(format!(
+            "unknown snapshot id `{}` (released, evicted, or from another worker)",
+            p.snapshot_id
+        ))
+    })?;
+    let goal_index = match p.goal_index {
+        None => None,
+        Some(k) => {
+            let n_goals = parent.goals_pp.len();
+            if k as usize >= n_goals {
+                return Err(invalid_params(format!(
+                    "goalIndex {k}: the snapshot has {n_goals} goal(s)"
+                )));
+            }
+            Some(k as usize)
+        }
+    };
+    let n = p.candidates.len();
+    let threads = protocol::branch_threads(p, available_threads());
+    let tokens = (0..n)
+        .map(|_| Some(Shared::new(lean_calls::init::system::cancel_token::new())))
+        .collect();
+    let work = Arc::new(Work {
+        parent: parent.clone(),
+        candidates: p.candidates.clone(),
+        opts: BranchOptions {
+            max_heartbeats: p.max_heartbeats,
+            kernel_check: p.kernel_check,
+            keep_child: p.keep_children,
+            goal_index,
+        },
+        next: AtomicUsize::new(0),
+        tokens,
+        started: Mutex::new(vec![None; n]),
+        results: Mutex::new((0..n).map(|_| None).collect()),
+    });
+    let tasks: Vec<lean_types::Task<Obj>> = (0..threads)
+        .map(|_| {
+            let w = work.clone();
+            let act = crate::support::closure_fn(1, move |_world| {
+                w.drain();
+                lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+            });
+            let t = lean_calls::init::system::io::io_as_task::<Obj>(
+                act.into_obj(),
+                Nat::small(PRIO_MAX),
+            );
+            lean_types::Task::from_obj(t.into_obj())
+        })
+        .collect();
+    let all_done = || tasks.iter().all(lean_calls::init::system::io::has_finished);
+    // The request's thread watches the candidates' clocks (`timeoutMs`) and the request's
+    // cancellation (`$/cancelRequest`, a document edit), and stops candidates through their
+    // cancel tokens (spec 032 FR10).
+    let limit = p.timeout_ms.map(Duration::from_millis);
+    let mut fired: Vec<Option<&'static str>> = vec![None; n];
+    while !all_done() {
+        let stop_all = cancelled(rc);
+        let starts = work
+            .started
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        for i in 0..n {
+            if fired[i].is_some() {
+                continue;
+            }
+            let late = limit.is_some_and(|l| starts[i].is_some_and(|s| s.elapsed() >= l));
+            if late || stop_all {
+                if let Some(tk) = &work.tokens[i] {
+                    lean_calls::init::system::cancel_token::set(tk.get());
+                }
+                fired[i] = Some(if late { "timeout" } else { "cancelled" });
+            }
+        }
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    let outcomes: Vec<BranchOutcome> =
+        std::mem::take(&mut *work.results.lock().unwrap_or_else(|e| e.into_inner()))
+            .into_iter()
+            .zip(&p.candidates)
+            .map(|(r, cand)| {
+                r.unwrap_or_else(|| BranchOutcome {
+                    out: protocol::CandidateOut {
+                        candidate: cand.clone(),
+                        error: Some("internal error: the candidate did not run".into()),
+                        ..Default::default()
+                    },
+                    child: None,
+                })
+            })
+            .collect();
+    let mut results = Vec::with_capacity(n);
+    {
+        let mut t = store();
+        for (i, o) in outcomes.into_iter().enumerate() {
+            let mut out = o.out;
+            if let Some(why) = fired[i]
+                && out.error.as_deref() == Some(proof_state::INTERRUPTED)
+            {
+                out.error = Some(why.to_string());
+            }
+            if let Some(child) = o.child {
+                out.child_snapshot_id = Some(t.insert(Arc::new(child)));
+            }
+            results.push(out.to_json());
+        }
+    }
+    Ok(json!({
+        "snapshotId": p.snapshot_id,
+        "depth": parent.depth,
+        "parallel": threads > 1,
+        "threads": threads,
+        "elapsedMs": ms(started.elapsed()),
+        "results": results,
+    }))
+}

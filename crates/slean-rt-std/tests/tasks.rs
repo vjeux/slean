@@ -1,0 +1,222 @@
+//! Tasks and thread finalizers (slean-rt-core's task.rs and init.rs): a dedicated task (a priority
+//! above `Task.Priority.max`) runs on a thread of its own, whose end runs the finalizers its code
+//! registered (Lean's `register_thread_finalizer`), newest first, as `lean_finalize_thread` does on
+//! any other thread.
+
+use core::ffi::c_void;
+use slean_rt::lean::*;
+use slean_rt_full as _;
+use std::sync::Mutex;
+use std::time::{Duration, Instant};
+
+// Lean's `Init` is not linked into the tests, and the runtime's panic path needs this symbol.
+#[unsafe(no_mangle)]
+extern "C" fn lean_io_eprintln(_s: *mut lean_object) -> *mut lean_object {
+    lean_box(0)
+}
+
+// As in slean's binaries (slean-cli): Rust's allocations come from the runtime's heaps too, so
+// that the threads' own exit code allocates and frees there.
+#[global_allocator]
+static GLOBAL: slean_rt::alloc::RustAlloc = slean_rt::alloc::RustAlloc;
+
+fn task_manager() {
+    static INIT: std::sync::Once = std::sync::Once::new();
+    INIT.call_once(|| lean_init_task_manager());
+}
+
+/// The finalizer arguments recorded by [`record`], by test (each test uses its own range).
+static RUNS: Mutex<Vec<usize>> = Mutex::new(Vec::new());
+
+extern "C" fn record(p: *mut c_void) {
+    RUNS.lock().unwrap().push(p as usize);
+}
+
+fn runs_in(range: std::ops::Range<usize>) -> Vec<usize> {
+    let runs = RUNS.lock().unwrap();
+    runs.iter().copied().filter(|r| range.contains(r)).collect()
+}
+
+/// Waits up to 10 s for the recorded runs in `range` to number `n`.
+fn wait_for_runs(range: std::ops::Range<usize>, n: usize) -> Vec<usize> {
+    let start = Instant::now();
+    loop {
+        let runs = runs_in(range.clone());
+        if runs.len() >= n || start.elapsed() > Duration::from_secs(10) {
+            return runs;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+unsafe extern "C-unwind" fn register_two(_unit: *mut lean_object) -> *mut lean_object {
+    slean_rt::init::register_thread_finalizer(record, 101 as *mut c_void);
+    slean_rt::init::register_thread_finalizer(record, 102 as *mut c_void);
+    lean_box(7)
+}
+
+unsafe extern "C-unwind" fn seven(_unit: *mut lean_object) -> *mut lean_object {
+    lean_box(7)
+}
+
+/// Spawns a task of priority `prio` running `f`, waits for it and releases it.
+fn run_task(f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object, prio: u32) {
+    // SAFETY: a fresh closure of arity 1 with no fixed arguments; the task is owned here and
+    // released after its value is read.
+    unsafe {
+        let c = lean_alloc_closure(f as *mut c_void, 1, 0);
+        let t = lean_task_spawn_core(c, prio, false);
+        assert_eq!(lean_unbox(lean_task_get(t)), 7);
+        lean_dec(t);
+    }
+}
+
+/// spec 010 FR1: the finalizers a dedicated task registers run when its thread ends, the newest
+/// first (`thread_main` and `run_thread_finalizers` in Lean's thread.cpp), and only once.
+#[test]
+fn a_dedicated_tasks_thread_runs_its_finalizers_at_its_end() {
+    task_manager();
+    run_task(register_two, 9);
+    assert_eq!(wait_for_runs(101..103, 2), [102, 101]);
+    run_task(seven, 9);
+    std::thread::sleep(Duration::from_millis(50));
+    assert_eq!(runs_in(101..103), [102, 101], "run once");
+}
+
+/// spec 010 FR1: `lean_finalize_thread` runs the finalizers registered on its thread, the newest
+/// first, including one a finalizer registers, and forgets them.
+#[test]
+fn lean_finalize_thread_runs_the_threads_finalizers() {
+    extern "C" fn record_and_register(p: *mut c_void) {
+        record(p);
+        slean_rt::init::register_thread_finalizer(record, 203 as *mut c_void);
+    }
+    std::thread::spawn(|| {
+        slean_rt::init::register_thread_finalizer(record, 201 as *mut c_void);
+        slean_rt::init::register_thread_finalizer(record_and_register, 202 as *mut c_void);
+        lean_finalize_thread();
+        lean_finalize_thread();
+    })
+    .join()
+    .unwrap();
+    assert_eq!(runs_in(201..204), [202, 203, 201]);
+}
+
+unsafe extern "C-unwind" fn slow_eight(_unit: *mut lean_object) -> *mut lean_object {
+    std::thread::sleep(Duration::from_millis(100));
+    lean_box(8)
+}
+
+/// Spawns a pool task running `f` (priority 0); the caller owns the task.
+fn spawn(f: unsafe extern "C-unwind" fn(*mut lean_object) -> *mut lean_object) -> *mut lean_object {
+    // SAFETY: a fresh closure of arity 1 with no fixed arguments.
+    unsafe { lean_task_spawn_core(lean_alloc_closure(f as *mut c_void, 1, 0), 0, false) }
+}
+
+/// spec 010 FR1: `Task.get` on one task returns its value while a thousand other tasks finish
+/// meanwhile (each waiter is woken by its own task's end), and `IO.waitAny` returns a finished
+/// task of its list.
+#[test]
+fn waiting_for_one_task_among_many() {
+    task_manager();
+    let slow = spawn(slow_eight);
+    let quick: Vec<_> = (0..1000).map(|_| spawn(seven)).collect();
+    // SAFETY: the tasks are owned here, read while alive and released once.
+    unsafe {
+        assert_eq!(lean_unbox(lean_task_get(slow)), 8);
+        for &t in &quick {
+            assert_eq!(lean_unbox(lean_task_get(t)), 7);
+        }
+        // `[slow2, done]`: `IO.waitAny` returns `done` (finished) without waiting for `slow2`.
+        let slow2 = spawn(slow_eight);
+        let done = quick[0];
+        lean_inc(done);
+        lean_inc(slow2);
+        let nil = lean_box(0);
+        let tail = lean_alloc_ctor(1, 2, 0);
+        lean_ctor_set(tail, 0, done);
+        lean_ctor_set(tail, 1, nil);
+        let list = lean_alloc_ctor(1, 2, 0);
+        lean_ctor_set(list, 0, slow2);
+        lean_ctor_set(list, 1, tail);
+        assert_eq!(lean_io_wait_any_core(list), done);
+        // `[slow3]`: waits for it.
+        let slow3 = spawn(slow_eight);
+        lean_inc(slow3);
+        let single = lean_alloc_ctor(1, 2, 0);
+        lean_ctor_set(single, 0, slow3);
+        lean_ctor_set(single, 1, lean_box(0));
+        let got = lean_io_wait_any_core(single);
+        assert_eq!(got, slow3);
+        assert_eq!(lean_unbox(lean_task_get(got)), 8);
+        lean_dec(single);
+        lean_dec(slow3);
+        lean_dec(list);
+        lean_dec(slow2);
+        lean_dec(slow);
+        for t in quick {
+            lean_dec(t);
+        }
+    }
+}
+
+/// glibc's `struct mallinfo2`.
+#[repr(C)]
+struct Mallinfo2 {
+    arena: usize,
+    ordblks: usize,
+    smblks: usize,
+    hblks: usize,
+    hblkhd: usize,
+    usmblks: usize,
+    fsmblks: usize,
+    uordblks: usize,
+    fordblks: usize,
+    keepcost: usize,
+}
+
+unsafe extern "C" {
+    fn mallinfo2() -> Mallinfo2;
+}
+
+/// The C library's allocated bytes (the runtime's heaps are its blocks; objects come from them).
+fn malloc_in_use() -> usize {
+    // SAFETY: glibc's mallinfo2 reads its own statistics.
+    let m = unsafe { mallinfo2() };
+    m.uordblks + m.hblkhd
+}
+
+/// The process's resident memory in bytes (`/proc/self/statm`).
+fn rss() -> usize {
+    let s = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
+    s.split_whitespace()
+        .nth(1)
+        .and_then(|p| p.parse::<usize>().ok())
+        .unwrap_or(0)
+        * 4096
+}
+
+/// Memory after many finished dedicated tasks (`cargo test -p slean-rt-std --release --test tasks
+/// -- --ignored --nocapture`): the runtime's own part of a dedicated task leaves nothing behind.
+#[test]
+#[ignore]
+fn dedicated_task_memory() {
+    task_manager();
+    for _ in 0..50 {
+        run_task(seven, 9);
+    }
+    std::thread::sleep(Duration::from_millis(200));
+    let (before, rss0) = (malloc_in_use(), rss());
+    for round in 1..=4 {
+        for _ in 0..5000 {
+            run_task(seven, 9);
+        }
+        std::thread::sleep(Duration::from_millis(200));
+        let (after, rss1) = (malloc_in_use(), rss());
+        eprintln!(
+            "after {} dedicated tasks: malloc in use {before} -> {after} bytes, resident {rss0} -> {rss1} bytes ({} per task)",
+            round * 5000,
+            (rss1 as isize - rss0 as isize) / (round as isize * 5000)
+        );
+    }
+}

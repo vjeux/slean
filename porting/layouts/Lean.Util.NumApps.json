@@ -1,0 +1,3 @@
+{"module": "Lean.Util.NumApps", "types": [
+{"ctors":[{"built_by":{"Lean.Util.NumApps":4},"ctor":"Lean.Expr.NumApps.State.mk","field_reads":{"counters":{"Lean.Util.NumApps":3},"visited":{"Lean.Util.NumApps":2}},"fields":["visited","counters"],"matched_by":{"Lean.Util.NumApps":3}}],"type":"Lean.Expr.NumApps.State"}
+]}
