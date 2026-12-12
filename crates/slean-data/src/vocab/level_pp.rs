@@ -252,3 +252,64 @@ pub mod format_entries {
         super::result_format(&super::to_result(&u, mvars, &l_index), true)
     }
 }
+
+/// The compiled lambdas of Level.lean's hand-written instances. Their instance objects are FR46
+/// generated constants (paps of these lambdas), so the all-Rust link needs the lambdas
+/// themselves (spec 016 FR46).
+pub mod instance_lambdas {
+    use super::*;
+    use lean_types::init::data::format::basic::Format;
+
+    /// `instToFormat._lam_0`, the `lIndex? := fun _ => none` of ToFormat Level, Quote Level and
+    /// ToString Level (Level.lean:505).
+    pub fn inst_to_format_lam_0(_u: &Obj) -> Obj {
+        lean_types::Option::<Nat>::none().into_obj()
+    }
+
+    /// `instToFormat._lam_1 lIndex? u`: `Level.format u (mvars := true) lIndex?` (Level.lean:505).
+    pub fn inst_to_format_lam_1(l_index: Obj, u: Obj) -> Obj {
+        super::format_entries::level_format(Level::from_obj(u), true, l_index).into_obj()
+    }
+
+    /// `instToString._lam_1 lIndex? u`: `Format.pretty (format u)` at the default width, indent
+    /// 0 and column 0 (Level.lean:508).
+    pub fn inst_to_string_lam_1(l_index: Obj, u: Obj) -> Obj {
+        lean_calls::init::data::format::basic::pretty(
+            super::format_entries::level_format(Level::from_obj(u), true, l_index),
+            lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+            Nat::small(0),
+            Nat::small(0),
+        )
+        .into_obj()
+    }
+
+    /// `instQuoteMkStr1._lam_1 lIndex? u`: `Level.quote u (prec := 0) (mvars := true) lIndex?`
+    /// (Level.lean:514).
+    pub fn inst_quote_mk_str1_lam_1(l_index: Obj, u: Obj) -> Obj {
+        super::entries::level_quote(Level::from_obj(u), &Nat::small(0), true, l_index).into_obj()
+    }
+
+    /// `instReprData._lam_0 v prec` (Level.lean:52): `Level.mkData <hash>`, with `(depth := d)`
+    /// when the depth is not 0, then `(hasMVar := true)` and `(hasParam := true)` when set, in
+    /// application parentheses at `prec`.
+    pub fn inst_repr_data_lam_0(v: u64, prec: &Obj) -> Obj {
+        use crate::vocab::level::{data_depth, data_has_mvar, data_has_param, data_hash};
+        use lean_types::init::data::format::basic::FormatApi as _;
+        let mut r = format!("Level.mkData {}", data_hash(v));
+        let depth = data_depth(v);
+        if depth != 0 {
+            r.push_str(&format!(" (depth := {depth})"));
+        }
+        if data_has_mvar(v) {
+            r.push_str(" (hasMVar := true)");
+        }
+        if data_has_param(v) {
+            r.push_str(" (hasParam := true)");
+        }
+        lean_calls::init::data::repr::add_app_paren(
+            Format::text(LString::new(&r)),
+            Nat::cast_ref(prec),
+        )
+        .into_obj()
+    }
+}

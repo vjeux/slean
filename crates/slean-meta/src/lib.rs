@@ -69,6 +69,7 @@ pub mod infer_type;
 pub mod injective;
 pub mod inst_globals;
 pub mod inst_testers;
+pub mod instance_lambdas;
 pub mod instances;
 pub mod iterator;
 pub mod k_expr_map;
