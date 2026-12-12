@@ -34,7 +34,6 @@ use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, Nat, Value};
 use lean_types::init::grind::ring::comm_solver::{Poly, PolyView};
 use lean_types::init::prelude::Name;
-use lean_types::lean::data::assoc_list::AssocList;
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -308,15 +307,16 @@ pub fn mk_node(m: &mut OrderM<'_>, e: Expr) -> Res<Nat> {
     modify_struct_with(m, move |s: Struct| {
         let ns = nodes(&s).clone().push(e3.clone());
         let nm = node_map(&s).clone().insert(ExprPtr::mk(e3), id3);
-        let src = PersistentArray::<AssocList<Nat, Weight>>::cast_ref(s.sources())
+        // `sources := s.sources.push {}` etc.: the tables' per-node maps (`super::omap`).
+        let src = PersistentArray::<lean_obj::Obj>::cast_ref(s.sources())
             .clone()
-            .push(AssocList::nil());
-        let tgt = PersistentArray::<AssocList<Nat, Weight>>::cast_ref(s.targets())
+            .push(super::omap::empty::<Weight>());
+        let tgt = PersistentArray::<lean_obj::Obj>::cast_ref(s.targets())
             .clone()
-            .push(AssocList::nil());
-        let prf = PersistentArray::<AssocList<Nat, ProofInfo>>::cast_ref(s.proofs())
+            .push(super::omap::empty::<Weight>());
+        let prf = PersistentArray::<lean_obj::Obj>::cast_ref(s.proofs())
             .clone()
-            .push(AssocList::nil());
+            .push(super::omap::empty::<ProofInfo>());
         s.with_nodes(ns.into_obj())
             .with_node_map(nm.into_obj())
             .with_sources(src.into_obj())

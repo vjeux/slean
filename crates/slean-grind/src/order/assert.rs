@@ -7,10 +7,9 @@
 //! export!.
 
 use super::order_m::{
-    assoc_entries, assoc_insert, cnstr_get_weight, get_dist_q, get_expr, get_node_id, get_prime,
-    get_proof, get_struct, has_lt, is_int, is_linear_preorder, is_partial_order, is_ring,
-    modify_struct_with, run, sources, targets, weight_add, weight_is_neg, weight_is_zero,
-    weight_le, weight_lt,
+    cnstr_get_weight, get_dist_q, get_expr, get_node_id, get_prime, get_proof, get_struct, has_lt,
+    is_int, is_linear_preorder, is_partial_order, is_ring, modify_struct_with, run, sources,
+    targets, weight_add, weight_is_neg, weight_is_zero, weight_le, weight_lt,
 };
 use crate::handles::{Res, meta, sym, trace};
 use crate::meta_calls::infer_type;
@@ -162,8 +161,12 @@ fn parr_modify<T: Value>(
 /// `setDist u v k`.
 pub fn set_dist(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
     modify_struct_with(m, |s: Struct| {
-        let t = parr_modify(targets(&s), &u, |es| assoc_insert(es, v.clone(), k.clone()));
-        let src = parr_modify(sources(&s), &v, |es| assoc_insert(es, u.clone(), k.clone()));
+        let t = parr_modify(targets(&s), &u, |es| {
+            super::omap::insert(es, v.clone(), k.clone())
+        });
+        let src = parr_modify(sources(&s), &v, |es| {
+            super::omap::insert(es, u.clone(), k.clone())
+        });
         s.with_targets(t.into_obj()).with_sources(src.into_obj())
     });
     Ok(())
@@ -172,7 +175,9 @@ pub fn set_dist(m: &mut OrderM<'_>, u: Nat, v: Nat, k: Weight) -> Res<()> {
 /// `setProof u v p`.
 pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
     modify_struct_with(m, |s: Struct| {
-        let ps = parr_modify(super::order_m::proofs(&s), &u, |es| assoc_insert(es, v, p));
+        let ps = parr_modify(super::order_m::proofs(&s), &u, |es| {
+            super::omap::insert(es, v, p)
+        });
         s.with_proofs(ps.into_obj())
     });
     Ok(())
@@ -182,7 +187,7 @@ pub fn set_proof(m: &mut OrderM<'_>, u: Nat, v: Nat, p: ProofInfo) -> Res<()> {
 fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
     match u.to_small().and_then(|i| targets(&s).get(i).cloned()) {
-        Some(es) => Ok(assoc_entries(&es)),
+        Some(es) => Ok(super::omap::entries::<Weight>(&es)),
         None => {
             crate::handles::panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds")
         }
@@ -193,7 +198,7 @@ fn targets_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
 fn sources_of(m: &mut OrderM<'_>, u: &Nat) -> Res<Vec<(Nat, Weight)>> {
     let s = get_struct(m)?;
     match u.to_small().and_then(|i| sources(&s).get(i).cloned()) {
-        Some(es) => Ok(assoc_entries(&es)),
+        Some(es) => Ok(super::omap::entries::<Weight>(&es)),
         None => {
             crate::handles::panic_m("PANIC at outOfBounds Init.GetElem:18:2: index out of bounds")
         }

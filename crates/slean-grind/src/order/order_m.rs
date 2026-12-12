@@ -13,7 +13,6 @@ use lean_containers::{PersistentArrayExt, PersistentHashMapExt};
 use lean_obj::closure::Closure;
 use lean_obj::monad::MonadHandle;
 use lean_obj::{Int, LArray, Nat, Obj, Value};
-use lean_types::lean::data::assoc_list::{AssocList, AssocListView};
 use lean_types::lean::data::persistent_array::PersistentArray;
 use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::Expr;
@@ -179,71 +178,23 @@ pub fn cnstrs(s: &Struct) -> &PersistentHashMap<ExprPtr, Cnstr<Nat>> {
     PersistentHashMap::cast_ref(s.cnstrs())
 }
 
-pub fn targets(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
+/// `s.targets`: per node, an [`super::omap`] of `NodeId → Weight` (declared as `AssocList`).
+pub fn targets(s: &Struct) -> &PersistentArray<Obj> {
     PersistentArray::cast_ref(s.targets())
 }
 
-pub fn sources(s: &Struct) -> &PersistentArray<AssocList<Nat, Weight>> {
+/// `s.sources`: per node, an [`super::omap`] of `NodeId → Weight` (declared as `AssocList`).
+pub fn sources(s: &Struct) -> &PersistentArray<Obj> {
     PersistentArray::cast_ref(s.sources())
 }
 
-pub fn proofs(s: &Struct) -> &PersistentArray<AssocList<Nat, ProofInfo>> {
+/// `s.proofs`: per node, an [`super::omap`] of `NodeId → ProofInfo` (declared as `AssocList`).
+pub fn proofs(s: &Struct) -> &PersistentArray<Obj> {
     PersistentArray::cast_ref(s.proofs())
 }
 
 fn idx(n: &Nat) -> usize {
     n.to_small().unwrap_or(usize::MAX)
-}
-
-/// `AssocList.find? k l`.
-pub fn assoc_find<V: Value>(l: &AssocList<Nat, V>, k: &Nat) -> Option<V> {
-    let mut l = l;
-    loop {
-        match l.view() {
-            AssocListView::Nil => return None,
-            AssocListView::Cons { key, value, tail } => {
-                if key == k {
-                    return Some(value.clone());
-                }
-                l = tail;
-            }
-            AssocListView::_Phantom(..) => return None,
-        }
-    }
-}
-
-/// `AssocList.replace k v l`.
-fn assoc_replace<V: Value>(l: &AssocList<Nat, V>, k: &Nat, v: &V) -> AssocList<Nat, V> {
-    match l.view() {
-        AssocListView::Cons { key, value, tail } => {
-            if key == k {
-                AssocList::cons(k.clone(), v.clone(), tail.clone())
-            } else {
-                AssocList::cons(key.clone(), value.clone(), assoc_replace(tail, k, v))
-            }
-        }
-        _ => AssocList::nil(),
-    }
-}
-
-/// `AssocList.insert l k v`: replaced in place when `k` is present, else consed.
-pub fn assoc_insert<V: Value>(l: AssocList<Nat, V>, k: Nat, v: V) -> AssocList<Nat, V> {
-    if assoc_find(&l, &k).is_some() {
-        assoc_replace(&l, &k, &v)
-    } else {
-        AssocList::cons(k, v, l)
-    }
-}
-
-/// `AssocList.toList`, in order.
-pub fn assoc_entries<V: Value>(l: &AssocList<Nat, V>) -> Vec<(Nat, V)> {
-    let mut out = Vec::new();
-    let mut l = l;
-    while let AssocListView::Cons { key, value, tail } = l.view() {
-        out.push((key.clone(), value.clone()));
-        l = tail;
-    }
-    out
 }
 
 /// `getExpr u`: the term of node `u`.
@@ -259,7 +210,7 @@ pub fn get_expr(m: &mut OrderM<'_>, u: &Nat) -> Res<Expr> {
 pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> {
     let s = get_struct(m)?;
     match targets(&s).get(idx(u)) {
-        Some(es) => Ok(LOption::from_option(assoc_find(es, v))),
+        Some(es) => Ok(LOption::from_option(super::omap::find::<Weight>(es, v))),
         None => panic_m(OUT_OF_BOUNDS),
     }
 }
@@ -268,7 +219,7 @@ pub fn get_dist_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<Weight>> 
 pub fn get_proof_q(m: &mut OrderM<'_>, u: &Nat, v: &Nat) -> Res<LOption<ProofInfo>> {
     let s = get_struct(m)?;
     match proofs(&s).get(idx(u)) {
-        Some(es) => Ok(LOption::from_option(assoc_find(es, v))),
+        Some(es) => Ok(LOption::from_option(super::omap::find::<ProofInfo>(es, v))),
         None => panic_m(OUT_OF_BOUNDS),
     }
 }
@@ -344,18 +295,43 @@ pub fn is_int(m: &mut OrderM<'_>) -> Res<bool> {
 // ----- `Weight` (Order/Util.lean)
 
 /// `Weight.compare a b`: by `k`, then a strict weight (`k - ε`) below a non-strict one.
+/// An integer's value when its magnitude fits one limb: a boxed small integer, or a one-limb
+/// big one (bounds such as `x < 2^32` are beyond Lean's small integers, `[-2^31, 2^31)`), read
+/// without the runtime's big-integer arithmetic.
+fn int_i128(k: &Int) -> Option<i128> {
+    if let Some(v) = k.to_small() {
+        return Some(v as i128);
+    }
+    match k.parts() {
+        Some((neg, [l])) => Some(if neg { -(*l as i128) } else { *l as i128 }),
+        _ => None,
+    }
+}
+
+/// The integer `v`: boxed when small, else a big integer, as the runtime builds both.
+fn int_of_i128(v: i128) -> Int {
+    match i64::try_from(v) {
+        Ok(v) => Int::from_i64(v),
+        Err(_) => Int::from_parts(
+            v < 0,
+            &[v.unsigned_abs() as u64, (v.unsigned_abs() >> 64) as u64],
+        ),
+    }
+}
+
 pub fn weight_compare(a: &Weight, b: &Weight) -> std::cmp::Ordering {
     use std::cmp::Ordering::*;
-    if a.k() < b.k() {
-        Less
-    } else if a.k() > b.k() {
-        Greater
-    } else if a.strict() == b.strict() {
-        Equal
-    } else if a.strict() && !b.strict() {
-        Less
-    } else {
-        Greater
+    // One comparison of the coefficients (one-limb ones as machine integers).
+    let c = match (int_i128(a.k()), int_i128(b.k())) {
+        (Some(x), Some(y)) => x.cmp(&y),
+        _ => a.k().cmp(b.k()),
+    };
+    match c {
+        Less => Less,
+        Greater => Greater,
+        Equal if a.strict() == b.strict() => Equal,
+        Equal if a.strict() => Less,
+        Equal => Greater,
     }
 }
 
@@ -371,17 +347,33 @@ pub fn weight_le(a: &Weight, b: &Weight) -> bool {
 
 /// `Weight.add a b`.
 pub fn weight_add(a: &Weight, b: &Weight) -> Weight {
-    Weight::mk(a.k().add(b.k()), a.strict() || b.strict())
+    let k = match (int_i128(a.k()), int_i128(b.k())) {
+        (Some(x), Some(y)) => int_of_i128(x + y),
+        _ => a.k().add(b.k()),
+    };
+    Weight::mk(k, a.strict() || b.strict())
+}
+
+/// The sign of a weight's coefficient.
+fn weight_sign(a: &Weight) -> std::cmp::Ordering {
+    match int_i128(a.k()) {
+        Some(x) => x.cmp(&0),
+        None => a.k().cmp(&Int::from_i64(0)),
+    }
 }
 
 /// `Weight.isNeg a`.
 pub fn weight_is_neg(a: &Weight) -> bool {
-    *a.k() < Int::from_i64(0) || (*a.k() == Int::from_i64(0) && a.strict())
+    match weight_sign(a) {
+        std::cmp::Ordering::Less => true,
+        std::cmp::Ordering::Equal => a.strict(),
+        std::cmp::Ordering::Greater => false,
+    }
 }
 
 /// `Weight.isZero a`.
 pub fn weight_is_zero(a: &Weight) -> bool {
-    *a.k() == Int::from_i64(0) && !a.strict()
+    weight_sign(a) == std::cmp::Ordering::Equal && !a.strict()
 }
 
 /// `Cnstr.getWeight c`.
