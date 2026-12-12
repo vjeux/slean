@@ -349,6 +349,41 @@ fn find_symbol(name: &[u8]) -> *mut c_void {
     lean_obj::dynsym::dlsym_addr(&CString::new(name).unwrap()) as *mut c_void
 }
 
+// ---- LOCAL FINISH-LINE PROBE HACK (elaborator core, never committed): the caller of a missing
+// compiled original, for the full-suite run's grouping.
+// ---- LOCAL FINISH-LINE PROBE HACK (elaborator core, never committed): a probe marker goes
+// only to the file `SLEAN_PROBE_LOG` names (appended), never to the compared output.
+fn probe_log(line: &str) {
+    if let Some(p) = std::env::var_os("SLEAN_PROBE_LOG")
+        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(p)
+    {
+        let _ = writeln!(f, "{line}");
+    }
+}
+
+fn probe_missing(symbol: &str) {
+    let bt = std::backtrace::Backtrace::force_capture().to_string();
+    let callers: Vec<String> = bt
+        .lines()
+        .filter_map(|l| {
+            let t = l.trim_start();
+            let (n, rest) = t.split_once(": ")?;
+            n.parse::<u32>().ok()?;
+            Some(rest.to_string())
+        })
+        .filter(|f| {
+            !["slean_leanobj::port", "std::", "core::", "probe_missing", "backtrace", "rust_begin"]
+                .iter()
+                .any(|s| f.contains(s))
+        })
+        .take(3)
+        .collect();
+    eprintln!(
+        "slean: missing compiled original {symbol} (called from {})",
+        callers.join(" <- ")
+    );
+}
+
 /// The compiled Lean original of a ported entry point (`slean_lean_<symbol>`). Aborts when the
 /// binary lacks it.
 ///
@@ -359,6 +394,7 @@ pub unsafe fn original<F: Copy>(symbol: &str) -> F {
     let p = find_symbol(&original_name(symbol));
     if p.is_null() {
         eprintln!("slean: slean_lean_{symbol} is not linked");
+        probe_missing(symbol);
         std::process::abort();
     }
     // SAFETY: a found symbol is a function of type `F` (the caller's contract).
@@ -374,7 +410,24 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let p = find_symbol(name.as_bytes());
     if p.is_null() {
+        if std::env::var_os("SLEAN_PROBE_ALIAS_DUMMY").is_some() && name.contains("_regBuiltin") {
+            // ---- LOCAL FINISH-LINE PROBE HACK: a missing builtin registration step is skipped
+            // (an `IO` success), so the full-suite run gets past start-up.
+            probe_log(&format!("registration-skip\t{name}"));
+            extern "C" fn probe_io_ok() -> *mut lean_object {
+                // SAFETY: probe only: a fresh `EST.Out.ok (box 0)`.
+                unsafe {
+                    let r = lean_alloc_ctor(0, 1, 0);
+                    lean_ctor_set(r, 0, lean_box(0));
+                    r
+                }
+            }
+            let f = probe_io_ok as *mut c_void;
+            // SAFETY: probe only; a registration step returns an `IO` result.
+            return unsafe { std::mem::transmute_copy::<*mut c_void, F>(&f) };
+        }
         eprintln!("slean: {name} is not linked");
+        probe_missing(name);
         std::process::abort();
     }
     // SAFETY: a found symbol is a function of type `F` (the caller's contract).
@@ -389,6 +442,7 @@ pub unsafe fn resolve<F: Copy>(name: &str) -> F {
 pub unsafe fn original_addr(symbol: &str) -> usize {
     original_addr_if_linked(symbol).unwrap_or_else(|| {
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
+        probe_missing(symbol);
         std::process::abort();
     })
 }
@@ -898,7 +952,13 @@ fn release_refs(owned: &[*mut lean_object]) {
 pub fn original_global(symbol: &str) -> *mut lean_object {
     let p = find_symbol(&original_name(symbol));
     if p.is_null() {
+        if std::env::var_os("SLEAN_PROBE_ALIAS_DUMMY").is_some() {
+            // ---- LOCAL FINISH-LINE PROBE HACK: a missing alias static reads as `lean_box(0)`.
+            probe_log(&format!("alias-dummy\t{symbol}"));
+            return 1 as *mut lean_object;
+        }
         eprintln!("slean: the original of {symbol} (slean_lean_{symbol}) is not linked");
+        probe_missing(symbol);
         std::process::abort();
     }
     // SAFETY: the symbol is a `lean_object*` variable of the executable.
