@@ -6,7 +6,6 @@ use crate::lcnf::basic::{
     code_update_jmp, code_update_let, code_update_return, code_update_unreach,
     let_value_update_args, let_value_update_fvar, let_value_update_proj, map_mono_m,
 };
-use lean_calls::lean::compiler::lcnf::l_ctx;
 use lean_calls::lean::compiler::lcnf::types::ERASED_EXPR;
 use lean_containers::hash_map::HashMapExt;
 use lean_obj::{LArray, Nat};
@@ -576,49 +575,18 @@ pub(crate) fn next_idx(m: &mut CompilerM<'_>) -> Nat {
 }
 
 /// `modifyLCtx f`: the local context taken out of the state (so `f` updates it in place when
-/// nothing else holds it, as Lean's `modify` does) and put back. The placeholder is the persistent
-/// default context.
+/// nothing else holds it, as Lean's `modify` does) and put back; the maps of `LCtx` are updated
+/// the same way (`update_<field>`, spec 016 FR49).
 pub(crate) fn modify_lctx(m: &mut CompilerM<'_>, f: impl FnOnce(LCtx) -> LCtx) {
-    let placeholder = l_ctx::DEFAULT.get().clone();
-    m.state().update(|s| {
-        let lctx = s.lctx().clone();
-        let s = s.with_lctx(placeholder);
-        s.with_lctx(f(lctx))
-    });
-}
-
-/// `map.insert k v` with the map taken out of its owner first (`take`/`put`), so that it is
-/// updated in place when the owner was its only holder.
-fn insert_field<V: lean_obj::Value>(
-    owner: LCtx,
-    take: impl Fn(&LCtx) -> &HashMap<FVarId, V>,
-    put: impl Fn(LCtx, HashMap<FVarId, V>) -> LCtx,
-    k: FVarId,
-    v: V,
-) -> LCtx {
-    let map = take(&owner).clone();
-    let owner = put(owner, take(l_ctx::DEFAULT.get()).clone());
-    put(owner, map.insert(k, v))
+    m.state().update(|s| s.update_lctx(f));
 }
 
 /// `LCtx.addParam`.
 pub(crate) fn lctx_add_param(lctx: LCtx, pu: Purity, p: Param) -> LCtx {
     let k = p.fvar_id().clone();
     match pu {
-        Purity::Pure => insert_field(
-            lctx,
-            |l| l.params_pure(),
-            |l, m| l.with_params_pure(m),
-            k,
-            p,
-        ),
-        Purity::Impure => insert_field(
-            lctx,
-            |l| l.params_impure(),
-            |l, m| l.with_params_impure(m),
-            k,
-            p,
-        ),
+        Purity::Pure => lctx.update_params_pure(|m| m.insert(k, p)),
+        Purity::Impure => lctx.update_params_impure(|m| m.insert(k, p)),
     }
 }
 
@@ -626,20 +594,8 @@ pub(crate) fn lctx_add_param(lctx: LCtx, pu: Purity, p: Param) -> LCtx {
 pub(crate) fn lctx_add_let_decl(lctx: LCtx, pu: Purity, d: LetDecl) -> LCtx {
     let k = d.fvar_id().clone();
     match pu {
-        Purity::Pure => insert_field(
-            lctx,
-            |l| l.let_decls_pure(),
-            |l, m| l.with_let_decls_pure(m),
-            k,
-            d,
-        ),
-        Purity::Impure => insert_field(
-            lctx,
-            |l| l.let_decls_impure(),
-            |l, m| l.with_let_decls_impure(m),
-            k,
-            d,
-        ),
+        Purity::Pure => lctx.update_let_decls_pure(|m| m.insert(k, d)),
+        Purity::Impure => lctx.update_let_decls_impure(|m| m.insert(k, d)),
     }
 }
 
@@ -647,20 +603,8 @@ pub(crate) fn lctx_add_let_decl(lctx: LCtx, pu: Purity, d: LetDecl) -> LCtx {
 pub(crate) fn lctx_add_fun_decl(lctx: LCtx, pu: Purity, d: FunDecl) -> LCtx {
     let k = d.fvar_id().clone();
     match pu {
-        Purity::Pure => insert_field(
-            lctx,
-            |l| l.fun_decls_pure(),
-            |l, m| l.with_fun_decls_pure(m),
-            k,
-            d,
-        ),
-        Purity::Impure => insert_field(
-            lctx,
-            |l| l.fun_decls_impure(),
-            |l, m| l.with_fun_decls_impure(m),
-            k,
-            d,
-        ),
+        Purity::Pure => lctx.update_fun_decls_pure(|m| m.insert(k, d)),
+        Purity::Impure => lctx.update_fun_decls_impure(|m| m.insert(k, d)),
     }
 }
 
