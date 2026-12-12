@@ -189,14 +189,29 @@ pub mod entries {
     use super::*;
 
     /// `delabBVar`.
+    #[lean_obj::builtin_delab(
+        "bvar",
+        decl = "Lean.PrettyPrinter.Delaborator.delabBVar",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:60"
+    )]
     pub fn delab_bvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_bvar(m)
     }
     /// `delabFVar`.
+    #[lean_obj::builtin_delab(
+        "fvar",
+        decl = "Lean.PrettyPrinter.Delaborator.delabFVar",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:45"
+    )]
     pub fn delab_fvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_fvar(m)
     }
     /// `delabSort`.
+    #[lean_obj::builtin_delab(
+        "sort",
+        decl = "Lean.PrettyPrinter.Delaborator.delabSort",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:74"
+    )]
     pub fn delab_sort(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_sort(m)
     }
@@ -334,14 +349,29 @@ pub mod entries2 {
     use super::*;
 
     /// `delabLit`.
+    #[lean_obj::builtin_delab(
+        "lit",
+        decl = "Lean.PrettyPrinter.Delaborator.delabLit",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1107"
+    )]
     pub fn delab_lit(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_lit(m)
     }
     /// `delabChar`.
+    #[lean_obj::builtin_delab(
+        "app.Char.ofNat",
+        decl = "Lean.PrettyPrinter.Delaborator.delabChar",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1100"
+    )]
     pub fn delab_char(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_char(m)
     }
     /// `delabProj`.
+    #[lean_obj::builtin_delab(
+        "proj",
+        decl = "Lean.PrettyPrinter.Delaborator.delabProj",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1215"
+    )]
     pub fn delab_proj(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_proj(m)
     }
@@ -483,6 +513,11 @@ pub mod entries4 {
         )
     }
     /// `delabMVar`.
+    #[lean_obj::builtin_delab(
+        "mvar",
+        decl = "Lean.PrettyPrinter.Delaborator.delabMVar",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:65"
+    )]
     pub fn delab_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_mvar(m)
     }
@@ -770,6 +805,11 @@ pub mod entries5 {
         super::with_over_app(m, arity.to_small().unwrap_or(usize::MAX), x)
     }
     /// `delabDelayedAssignedMVar`.
+    #[lean_obj::builtin_delab(
+        "app",
+        decl = "Lean.PrettyPrinter.Delaborator.delabDelayedAssignedMVar",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:578"
+    )]
     pub fn delab_delayed_assigned_mvar(m: &mut DelabM<'_>) -> Result<TSyntax, Exception> {
         super::delab_delayed_assigned_mvar(m)
     }
@@ -1015,18 +1055,38 @@ pub mod entries6 {
         super::delab_div_rat_core(m, show_type)
     }
     /// `delabOfNat`.
+    #[lean_obj::builtin_delab(
+        "app.OfNat.ofNat",
+        decl = "Lean.PrettyPrinter.Delaborator.delabOfNat",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1166"
+    )]
     pub fn delab_of_nat(m: &mut DelabM<'_>) -> RS {
         super::delab_of_nat(m)
     }
     /// `delabNeg`.
+    #[lean_obj::builtin_delab(
+        "app.Neg.neg",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNeg",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1176"
+    )]
     pub fn delab_neg(m: &mut DelabM<'_>) -> RS {
         super::delab_neg(m)
     }
     /// `delabHDiv`.
+    #[lean_obj::builtin_delab(
+        "app.HDiv.hDiv",
+        decl = "Lean.PrettyPrinter.Delaborator.delabHDiv",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1185"
+    )]
     pub fn delab_h_div(m: &mut DelabM<'_>) -> RS {
         super::delab_h_div(m)
     }
     /// `delabOfScientific`.
+    #[lean_obj::builtin_delab(
+        "app.OfScientific.ofScientific",
+        decl = "Lean.PrettyPrinter.Delaborator.delabOfScientific",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1190"
+    )]
     pub fn delab_of_scientific(m: &mut DelabM<'_>) -> RS {
         super::delab_of_scientific(m)
     }
@@ -1102,10 +1162,20 @@ pub mod entries7 {
     use super::*;
 
     /// `delabCond`.
+    #[lean_obj::builtin_delab(
+        "app.cond",
+        decl = "Lean.PrettyPrinter.Delaborator.delabCond",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1280"
+    )]
     pub fn delab_cond(m: &mut DelabM<'_>) -> RS {
         super::delab_cond(m)
     }
     /// `delabNamedPattern`.
+    #[lean_obj::builtin_delab(
+        "app.namedPattern",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNamedPattern",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1288"
+    )]
     pub fn delab_named_pattern(m: &mut DelabM<'_>) -> RS {
         super::delab_named_pattern(m)
     }
@@ -1236,26 +1306,56 @@ pub mod entries8 {
     use super::*;
 
     /// `coeDelaborator`.
+    #[lean_obj::builtin_delab(
+        "app",
+        decl = "Lean.PrettyPrinter.Delaborator.coeDelaborator",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1230"
+    )]
     pub fn coe_delaborator(m: &mut DelabM<'_>) -> RS {
         super::coe_delaborator(m)
     }
     /// `delabHOrElse`.
+    #[lean_obj::builtin_delab(
+        "app.HOrElse.hOrElse",
+        decl = "Lean.PrettyPrinter.Delaborator.delabHOrElse",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1490"
+    )]
     pub fn delab_h_or_else(m: &mut DelabM<'_>) -> RS {
         super::delab_lazy_binop(m, 6, "term_<|>_", "<|>")
     }
     /// `delabHAndThen`.
+    #[lean_obj::builtin_delab(
+        "app.HAndThen.hAndThen",
+        decl = "Lean.PrettyPrinter.Delaborator.delabHAndThen",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1493"
+    )]
     pub fn delab_h_and_then(m: &mut DelabM<'_>) -> RS {
         super::delab_lazy_binop(m, 6, "term_>>_", ">>")
     }
     /// `delabSeq`.
+    #[lean_obj::builtin_delab(
+        "app.Seq.seq",
+        decl = "Lean.PrettyPrinter.Delaborator.delabSeq",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1496"
+    )]
     pub fn delab_seq(m: &mut DelabM<'_>) -> RS {
         super::delab_lazy_binop(m, 6, "term_<*>_", "<*>")
     }
     /// `delabSeqLeft`.
+    #[lean_obj::builtin_delab(
+        "app.SeqLeft.seqLeft",
+        decl = "Lean.PrettyPrinter.Delaborator.delabSeqLeft",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1499"
+    )]
     pub fn delab_seq_left(m: &mut DelabM<'_>) -> RS {
         super::delab_lazy_binop(m, 6, "term_<*_", "<*")
     }
     /// `delabSeqRight`.
+    #[lean_obj::builtin_delab(
+        "app.SeqRight.seqRight",
+        decl = "Lean.PrettyPrinter.Delaborator.delabSeqRight",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1502"
+    )]
     pub fn delab_seq_right(m: &mut DelabM<'_>) -> RS {
         super::delab_lazy_binop(m, 6, "term_*>_", "*>")
     }
@@ -1367,42 +1467,92 @@ pub mod entries9 {
     use super::*;
 
     /// `delabRcc`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Rcc.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRcc",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1361"
+    )]
     pub fn delab_rcc(m: &mut DelabM<'_>) -> RS {
         super::delab_range2(m, "term_...=_", "...=")
     }
     /// `delabRco`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Rco.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRco",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1371"
+    )]
     pub fn delab_rco(m: &mut DelabM<'_>) -> RS {
         super::delab_range2(m, "term_..._", "...")
     }
     /// `delabRoc`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Roc.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRoc",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1389"
+    )]
     pub fn delab_roc(m: &mut DelabM<'_>) -> RS {
         super::delab_range2(m, "term_<...=_", "<...=")
     }
     /// `delabRoo`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Roo.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRoo",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1399"
+    )]
     pub fn delab_roo(m: &mut DelabM<'_>) -> RS {
         super::delab_range2(m, "term_<..._", "<...")
     }
     /// `delabRci`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Rci.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRci",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1381"
+    )]
     pub fn delab_rci(m: &mut DelabM<'_>) -> RS {
         super::delab_range1(m, "term_...*", "...*", true)
     }
     /// `delabRoi`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Roi.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRoi",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1409"
+    )]
     pub fn delab_roi(m: &mut DelabM<'_>) -> RS {
         super::delab_range1(m, "term_<...*", "<...*", true)
     }
     /// `delabRic`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Ric.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRic",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1417"
+    )]
     pub fn delab_ric(m: &mut DelabM<'_>) -> RS {
         super::delab_range1(m, "term*...=_", "*...=", false)
     }
     /// `delabRio`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Rio.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRio",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1425"
+    )]
     pub fn delab_rio(m: &mut DelabM<'_>) -> RS {
         super::delab_range1(m, "term*..._", "*...", false)
     }
     /// `delabRii`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Rii.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRii",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1433"
+    )]
     pub fn delab_rii(m: &mut DelabM<'_>) -> RS {
         super::delab_rii(m)
     }
     /// `delabRange`.
+    #[lean_obj::builtin_delab(
+        "app.Std.Legacy.Range.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabRange",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1338"
+    )]
     pub fn delab_range(m: &mut DelabM<'_>) -> RS {
         super::delab_range(m)
     }
@@ -1516,6 +1666,59 @@ pub mod entries10 {
     use super::*;
 
     /// `delabNameMkStr`.
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.str",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr1",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "1"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr2",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "2"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr3",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "3"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr4",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "4"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr5",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "5"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr6",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "6"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr7",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "7"
+    )]
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.mkStr8",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1507",
+        ordinal = "8"
+    )]
     pub fn delab_name_mk_str(m: &mut DelabM<'_>) -> RS {
         super::delab_name_mk_str(m)
     }
@@ -1524,6 +1727,11 @@ pub mod entries10 {
         super::delab_name_mk_str(m)
     }
     /// `delabSorry`.
+    #[lean_obj::builtin_delab(
+        "app.sorryAx",
+        decl = "Lean.PrettyPrinter.Delaborator.delabSorry",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1516"
+    )]
     pub fn delab_sorry(m: &mut DelabM<'_>) -> RS {
         super::delab_sorry(m)
     }
@@ -1755,6 +1963,11 @@ pub mod entries12 {
     use super::*;
 
     /// `delabDIte`.
+    #[lean_obj::builtin_delab(
+        "app.dite",
+        decl = "Lean.PrettyPrinter.Delaborator.delabDIte",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1263"
+    )]
     pub fn delab_d_ite(m: &mut DelabM<'_>) -> RS {
         super::delab_d_ite(m)
     }
@@ -1763,10 +1976,20 @@ pub mod entries12 {
         super::delab_sigma_core(m, sigma)
     }
     /// `delabSigma`.
+    #[lean_obj::builtin_delab(
+        "app.Sigma",
+        decl = "Lean.PrettyPrinter.Delaborator.delabSigma",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1314"
+    )]
     pub fn delab_sigma(m: &mut DelabM<'_>) -> RS {
         super::delab_sigma_core(m, true)
     }
     /// `delabPSigma`.
+    #[lean_obj::builtin_delab(
+        "app.PSigma",
+        decl = "Lean.PrettyPrinter.Delaborator.delabPSigma",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1317"
+    )]
     pub fn delab_p_sigma(m: &mut DelabM<'_>) -> RS {
         super::delab_sigma_core(m, false)
     }
@@ -1861,6 +2084,11 @@ pub mod entries13 {
     use super::*;
 
     /// `delabLetE`.
+    #[lean_obj::builtin_delab(
+        "letE",
+        decl = "Lean.PrettyPrinter.Delaborator.delabLetE",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1081"
+    )]
     pub fn delab_let_e(m: &mut DelabM<'_>) -> RS {
         super::delab_let_e(m)
     }
@@ -2154,6 +2382,11 @@ pub mod entries14 {
         super::should_group_with_next(m)
     }
     /// `delabForall`.
+    #[lean_obj::builtin_delab(
+        "forallE",
+        decl = "Lean.PrettyPrinter.Delaborator.delabForall",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1048"
+    )]
     pub fn delab_forall(m: &mut DelabM<'_>) -> RS {
         super::delab_forall(m)
     }
@@ -2378,6 +2611,11 @@ pub mod entries15 {
         super::delab_lam_aux(m, all_names)
     }
     /// `delabLam`.
+    #[lean_obj::builtin_delab(
+        "lam",
+        decl = "Lean.PrettyPrinter.Delaborator.delabLam",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1009"
+    )]
     pub fn delab_lam(m: &mut DelabM<'_>) -> RS {
         super::delab_lam(m)
     }
@@ -2495,6 +2733,11 @@ pub mod entries16 {
         TSyntax::mk(super::reflect_data_value(&t))
     }
     /// `delabMData`.
+    #[lean_obj::builtin_delab(
+        "mdata",
+        decl = "Lean.PrettyPrinter.Delaborator.delabMData",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:878"
+    )]
     pub fn delab_m_data(m: &mut DelabM<'_>) -> RS {
         super::delab_m_data(m)
     }
@@ -2702,6 +2945,11 @@ pub mod entries17 {
         Ok(lean_types::List::from_vec(super::delab_do_elems(m)?))
     }
     /// `delabDo`.
+    #[lean_obj::builtin_delab(
+        "app.Bind.bind",
+        decl = "Lean.PrettyPrinter.Delaborator.delabDo",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1474"
+    )]
     pub fn delab_do(m: &mut DelabM<'_>) -> RS {
         super::delab_do(m)
     }
@@ -2767,10 +3015,20 @@ pub mod entries18 {
         super::delab_p_prod_mk_core(m, &mk_name)
     }
     /// `delabPProdMk`.
+    #[lean_obj::builtin_delab(
+        "app.PProd.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabPProdMk",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1332"
+    )]
     pub fn delab_p_prod_mk(m: &mut DelabM<'_>) -> RS {
         super::delab_p_prod_mk_core(m, &name(&["PProd", "mk"]))
     }
     /// `delabMProdMk`.
+    #[lean_obj::builtin_delab(
+        "app.MProd.mk",
+        decl = "Lean.PrettyPrinter.Delaborator.delabMProdMk",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1335"
+    )]
     pub fn delab_m_prod_mk(m: &mut DelabM<'_>) -> RS {
         super::delab_p_prod_mk_core(m, &name(&["MProd", "mk"]))
     }
@@ -3606,6 +3864,11 @@ pub mod entries21 {
         )
     }
     /// `delabApp`.
+    #[lean_obj::builtin_delab(
+        "app",
+        decl = "Lean.PrettyPrinter.Delaborator.delabApp",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:532"
+    )]
     pub fn delab_app(m: &mut DelabM<'_>) -> RS {
         super::delab_app(m)
     }
@@ -4075,6 +4338,11 @@ pub mod entries22 {
     use super::*;
 
     /// `delabStructureInstance`.
+    #[lean_obj::builtin_delab(
+        "app",
+        decl = "Lean.PrettyPrinter.Delaborator.delabStructureInstance",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:639"
+    )]
     pub fn delab_structure_instance(m: &mut DelabM<'_>) -> RS {
         super::delab_structure_instance(m)
     }
@@ -5162,6 +5430,11 @@ pub mod entries24 {
     use super::*;
 
     /// `delabAppMatch`.
+    #[lean_obj::builtin_delab(
+        "app",
+        decl = "Lean.PrettyPrinter.Delaborator.delabAppMatch",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:767"
+    )]
     pub fn delab_app_match(m: &mut DelabM<'_>) -> RS {
         super::delab_app_match(m)
     }

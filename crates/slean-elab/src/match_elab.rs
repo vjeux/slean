@@ -4273,6 +4273,11 @@ fn get_even_elems(xs: &LArray<Syntax>) -> Vec<Syntax> {
 /// `generalizing`, motive or discriminant names, whose alternatives have one pattern list each:
 /// the discriminants are prechecked, then each right-hand side with its pattern variables in scope
 /// (stopping at the first alternative whose patterns cannot be read, such as antiquotations).
+#[lean_obj::builtin_quot_precheck(
+    "Lean.Parser.Term.match",
+    decl = "Lean.Elab.Term.precheckMatch",
+    lean_src = "Lean/Elab/Match.lean:185"
+)]
 pub fn precheck_match(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,
