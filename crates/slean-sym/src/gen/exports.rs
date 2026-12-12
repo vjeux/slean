@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c869ad3518a6bd07
+//! ports.txt fingerprint: 113a04498966de19
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -1685,6 +1685,14 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Sym_instHashableAlphaKey = crate::alpha_share_common_safe::inst_hashable_alpha_key;
     global l_Lean_Meta_Sym_instBEqAlphaKey = crate::alpha_share_common_safe::inst_beq_alpha_key;
+    port "Lean.Meta.Sym.instHashableAlphaKey._private_1" = crate::alpha_share_common_safe::inst_hashable_alpha_key_private_1 {
+        fn l_Lean_Meta_Sym_instHashableAlphaKey___private__1(x0: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey) -> u64;
+        boxed l_Lean_Meta_Sym_instHashableAlphaKey___private__1___boxed;
+    }
+    port "Lean.Meta.Sym.instBEqAlphaKey._private_1" = crate::alpha_share_common_safe::inst_beq_alpha_key_private_1 {
+        fn l_Lean_Meta_Sym_instBEqAlphaKey___private__1(x0: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey, x1: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey) -> bool;
+        boxed l_Lean_Meta_Sym_instBEqAlphaKey___private__1___boxed;
+    }
     global l___private_Lean_Meta_Sym_AlphaShareCommon_0__Lean_Meta_Sym_dummy = crate::alpha_share_common_safe::dummy;
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8309658f3354d4e1
+//! ports.txt fingerprint: bf2d0cee05d67c2f
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -7894,6 +7894,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.576365152._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_quotation_576365152 {
         fn l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_576365152____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_initFn_00___x40_Lean_Elab_Quotation_576365152____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Elab.Term.Quotation.instReprMatchResult._lam_0" = crate::quotation::elab::inst_repr_match_result_lam_0 {
+        fn l_Lean_Elab_Term_Quotation_instReprMatchResult___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Term_Quotation_instReprMatchResult___lam__0___boxed;
     }
     port "_private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.elabQuot._regBuiltin.Lean.Elab.Term.Quotation.elabQuot_1._@.Lean.Elab.Quotation.3282600398._hygCtx._hyg.3" = crate::quotation::startup::init_fn_reg_elab_quot_term {
         fn l___private_Lean_Elab_Quotation_0__Lean_Elab_Term_Quotation_elabQuot___regBuiltin_Lean_Elab_Term_Quotation_elabQuot__1_00___x40_Lean_Elab_Quotation_3282600398____hygCtx___hyg_3_(x0: void) -> eio ();
