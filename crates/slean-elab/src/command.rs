@@ -1118,30 +1118,30 @@ pub fn lift_attr_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
 /// `liftCoreM x`: `x` run by `runCore` under `observing` (interrupts and runtime exceptions pass
 /// through), its exception rethrown in `CommandElabM`.
 pub fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
-    use lean_types::init::prelude::{Except, ExceptApi as _, ExceptView};
-    let obs = Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
-        vec![x],
-        0,
-        |cm, caps, _| match Closure::cast_ref(&caps[0]).call(cm, vec![]) {
-            Ok(a) => Ok(Except::<Exception, Obj>::ok(a).into_obj()),
-            Err(e) => {
-                let ex = Exception::from_obj(e.clone());
-                if lean_calls::lean::exception::is_interrupt(&ex)
-                    || lean_calls::lean::core_m::is_runtime(ex.clone())
-                {
-                    Err(e)
-                } else {
-                    Ok(Except::<Exception, Obj>::error(ex).into_obj())
-                }
-            }
-        },
-    );
-    let r = lean_calls::lean::elab::command::run_core::<Except<Exception, Obj>>(m, obs.into_obj())?;
-    match r.view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => Err(a0.clone()),
-        _ => unreachable!("Except has two constructors"),
-    }
+    lift_core_m_with(m, |cm| {
+        Closure::cast_ref(&x)
+            .call(cm, vec![])
+            .map_err(Exception::from_obj)
+    })
+}
+
+/// [`lift_core_m`] of a Rust `CoreM` action, through [`crate::command_core::run_core_with`]
+/// without making it a Lean closure.
+pub fn lift_core_m_with<A>(
+    m: &mut CommandM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::CoreM<'_>) -> core::result::Result<A, Exception>,
+) -> CommandResult<A> {
+    // `observing x`: Core's `tryCatch` lets interrupts and runtime exceptions through.
+    crate::command_core::run_core_with(m, |cm| match x(cm) {
+        Ok(a) => Ok(Ok(a)),
+        Err(ex)
+            if lean_calls::lean::exception::is_interrupt(&ex)
+                || lean_calls::lean::core_m::is_runtime(ex.clone()) =>
+        {
+            Err(ex)
+        }
+        Err(ex) => Ok(Err(ex)),
+    })?
 }
 
 /// `profileitM Exception category opts act decl` at `CommandElabM` (the compiled `runLinters`'
@@ -2609,14 +2609,10 @@ impl crate::util::MacroLiftM for lean_types::monad::CommandM<'_> {
     ) -> core::result::Result<(), lean_types::lean::exception::Exception> {
         // `recordExtraModUseFromDecl (isMeta := true) declName`, its environment and trace updates
         // through `liftCoreM`.
-        let act = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
-            0,
-            move |cm, _| {
-                crate::error_explanation::core_record_extra_mod_use(cm, decl_name.clone(), 1)
-                    .map_err(lean_types::lean::exception::Exception::into_obj)
-            },
-        );
-        crate::command::lift_core_m(self, act.into_obj()).map(|_| ())
+        crate::command::lift_core_m_with(self, |cm| {
+            crate::error_explanation::core_record_extra_mod_use(cm, decl_name, 1)
+        })
+        .map(|_| ())
     }
     fn macro_trace(
         &mut self,
