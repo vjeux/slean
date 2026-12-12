@@ -453,6 +453,11 @@ pub fn mk_app_range(f: Expr, i: Nat, j: &Nat, args: &LArray<Expr>) -> Expr {
         Expr::app(e, a)
     })
 }
+/// `mkAppRangeAux n args i e` (private, Expr.lean; compiled code inlining `mkAppRange` calls it):
+/// `e` applied to `args[i]`, ..., `args[n-1]`.
+pub fn mk_app_range_aux(n: &Nat, args: &LArray<Expr>, i: Nat, e: Expr) -> Expr {
+    mk_app_range(e, i, n, args)
+}
 /// `mkAppRev fn revArgs`.
 pub fn mk_app_rev(f: Expr, rev_args: &LArray<Expr>) -> Expr {
     let v: Vec<Expr> = rev_args.iter().cloned().collect();

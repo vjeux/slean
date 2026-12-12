@@ -218,6 +218,11 @@ fn mk_app_rev_range_u(f: Expr, begin: usize, end: usize, rev_args: &LArray<Expr>
     }
     Some(b)
 }
+/// `Expr.mkAppRevRangeAux revArgs start b i` (private; compiled code inlining `mkAppRevRange`
+/// calls it): `b` applied to `revArgs[i-1]` down to `revArgs[start]`.
+pub fn mk_app_rev_range_aux(rev_args: &LArray<Expr>, start: &Nat, b: Expr, i: Nat) -> Expr {
+    mk_app_rev_range(b, start, i, rev_args)
+}
 /// `Expr.mkAppRevRange f beginIdx endIdx revArgs` (`mkAppRevRangeAux`): `revArgs[endIdx-1]` down
 /// to `revArgs[beginIdx]` applied in turn; each index past the end panics as `revArgs[i]!` does
 /// and applies the default expression.
@@ -369,6 +374,12 @@ fn eta_expanded_aux(e: &Expr, n: u64) -> Option<Expr> {
 /// `Expr.etaExpanded? e`.
 pub fn eta_expanded_q(e: Expr) -> LOption<Expr> {
     LOption::from_option(eta_expanded_aux(&e, 0))
+}
+/// `Expr.etaExpandedAux e n` (private; compiled code inlining `etaExpanded?` calls it): past the
+/// leading lambdas, counted on from `n`, the body's eta-reduced head.
+pub fn eta_expanded_aux_q(e: Expr, n: Nat) -> LOption<Expr> {
+    // A count past `u64` needs as many applications in the body: the walk fails first.
+    LOption::from_option(eta_expanded_aux(&e, n.to_u64().unwrap_or(u64::MAX)))
 }
 /// `Expr.etaExpandedStrict? e`: at least one lambda.
 pub fn eta_expanded_strict_q(e: Expr) -> LOption<Expr> {

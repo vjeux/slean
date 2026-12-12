@@ -816,6 +816,7 @@ Lean.mkNatLit = vocab::expr::mk_nat_lit
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.mkProjEx = vocab::expr::mk_proj_ex
 Lean.mkAppN = vocab::expr::mk_app_n
 Lean.mkAppRange = vocab::expr::mk_app_range
+_private.Lean.Expr.0.Lean.mkAppRangeAux = vocab::expr::mk_app_range_aux
 Lean.mkAppRev = vocab::expr::mk_app_rev
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Expr.isSort = vocab::expr::is_sort
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Expr.isType = vocab::expr::is_type
@@ -904,6 +905,7 @@ Lean.mkDecIsFalse = vocab::expr2::mk_dec_is_false
 Lean.ExprStructEq.beq = vocab::expr2::expr_struct_eq_beq
 Lean.ExprStructEq.hash = vocab::expr2::expr_struct_eq_hash
 Lean.Expr.mkAppRevRange = vocab::expr2::mk_app_rev_range
+_private.Lean.Expr.0.Lean.Expr.mkAppRevRangeAux = vocab::expr2::mk_app_rev_range_aux
 Lean.Expr.betaRev = vocab::expr2::beta_rev
 Lean.Expr.beta = vocab::expr2::beta
 Lean.Expr.getNumHeadLambdas = vocab::expr2::get_num_head_lambdas
@@ -912,6 +914,7 @@ Lean.Expr.isHeadBetaTargetFn = vocab::expr2::is_head_beta_target_fn
 Lean.Expr.headBeta = vocab::expr2::head_beta
 Lean.Expr.isHeadBetaTarget = vocab::expr2::is_head_beta_target
 Lean.Expr.etaExpanded? = vocab::expr2::eta_expanded_q
+_private.Lean.Expr.0.Lean.Expr.etaExpandedAux = vocab::expr2::eta_expanded_aux_q
 Lean.Expr.etaExpandedStrict? = vocab::expr2::eta_expanded_strict_q
 Lean.Expr.getOptParamDefault? = vocab::expr2::get_opt_param_default_q
 Lean.Expr.getAutoParamTactic? = vocab::expr2::get_auto_param_tactic_q
@@ -2243,6 +2246,16 @@ Lean.PersistentArray.findSomeM? = data::persistent_array::find_some_m_q
 Lean.PersistentArray.findSomeRevM? = data::persistent_array::find_some_rev_m_q
 Lean.PersistentArray.forIn = data::persistent_array::for_in
 Lean.PersistentArray.mapM = data::persistent_array::map_m
+Lean.PersistentArray.anyMAux = data::persistent_array::any_m_aux
+Lean.PersistentArray.findSomeMAux = data::persistent_array::find_some_m_aux
+Lean.PersistentArray.findSomeRevMAux = data::persistent_array::find_some_rev_m_aux
+Lean.PersistentArray.forInAux = data::persistent_array::for_in_aux
+Lean.PersistentArray.forMFrom0 = data::persistent_array::for_m_from0
+Lean.PersistentArray.forMFrom0._redArg._lam_0 = data::persistent_array::for_m_from0_lam_0
+Lean.PersistentArray.mapMAux = data::persistent_array::map_m_aux
+_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlMAux = data::persistent_array::foldl_m_aux
+_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlFromMAux = data::persistent_array::foldl_from_m_aux
+_private.Lean.Data.PersistentArray.0.Lean.PersistentArray.forFromMAux = data::persistent_array::for_from_m_aux
 # pending (perf, off until the optimization pass: Lean.Data.PersistentHashMap costs +6.07 G on core/grind against its compiled original, oracle Dec 10): Lean.PersistentHashMap.mapM = data::persistent_hash_map::map_m
 Lean.LocalContext.foldlM = vocab::local_context::lctx_foldl_m
 Lean.LocalContext.findDeclM? = vocab::local_context::lctx_find_decl_m_q
@@ -2397,7 +2410,6 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkData
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkAppData
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprData_1
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.mkAppRangeAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.quickLt
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lt
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.equal
@@ -2413,9 +2425,7 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.abstract
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.abstractRange
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instCoeExprExprStructEq
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.mkAppRevRangeAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.etaExpandedBody
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.etaExpandedAux
 _private.Lean.Expr.0.Lean.Expr.updateConst!Impl = vocab::expr_odb::more_entries::update_const_bang_impl
 _private.Lean.Expr.0.Lean.Expr.updateSort!Impl = vocab::expr_odb::more_entries::update_sort_bang_impl
 _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries::update_forall_bang_impl
@@ -2491,7 +2501,6 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.foldl
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.foldl._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.foldr._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.foldrM._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.forM
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.forM._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.getFromUserName!
@@ -2588,8 +2597,6 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.allM._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.forMAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.forMAux._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.forMFrom0
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.forMFrom0._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.instAppend
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.instAppend._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.instForInOfMonad
@@ -2610,9 +2617,6 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.branching
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.tooBig
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.emptyArray
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlMAux
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlFromMAux
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.forFromMAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.ctorElim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.entry.elim
@@ -3191,11 +3195,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.2256275618._hygCtx
 _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx._hyg.4 = rec_depth_profile_startup::init_fn_profiler_threshold
 
 # runtime's remaining declarations with no live reference (refscan --module --all --mathlib, Dec 11)
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.forInAux
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.findSomeMAux
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.findSomeRevMAux
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.anyMAux
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.mapMAux
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.unreachIsNodeMissing
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.unreachIsNodeAtom
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.unreachIsNodeIdent
