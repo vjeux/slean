@@ -396,3 +396,25 @@ fn one_daemon_per_import_set() {
         let _ = control(&s, Request::Stop);
     }
 }
+
+/// spec 011 FR8, spec 030 FR14: a daemon reads import images but never writes them
+/// (`SLEAN_IMAGES=load`), unless the client set `SLEAN_IMAGES` itself.
+#[test]
+fn daemons_read_images_without_writing_them() {
+    let d = tmp("images");
+    std::fs::create_dir_all(d.join("sockets")).unwrap();
+    std::fs::write(d.join("A.lean"), "out a\n").unwrap();
+    let log = d.join("log").display().to_string();
+    let images = |extra: &[(&str, &str)]| -> serde_json::Value {
+        let mut vars = vec![("SLEAN_DAEMON_LOG", log.as_str())];
+        vars.extend_from_slice(extra);
+        let c = ctx(&d, &vars);
+        assert_eq!(run(&c, &["A.lean"]).0, Route::Done(0));
+        stop(&c);
+        let text = std::fs::read_to_string(&log).unwrap();
+        let last: serde_json::Value = serde_json::from_str(text.lines().last().unwrap()).unwrap();
+        last["stats"]["images"].clone()
+    };
+    assert_eq!(images(&[]), "load");
+    assert_eq!(images(&[("SLEAN_IMAGES", "0")]), "0");
+}

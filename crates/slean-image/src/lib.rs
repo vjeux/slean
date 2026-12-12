@@ -13,7 +13,7 @@
 //! region file's identity (path, size, mtime, ctime, device, inode) and base address, and the identity
 //! of the running binary and its loaded libraries (sorted, and for a save the ones its import's
 //! lookup saw: see [`key_libs`]). Images live in `$SLEAN_IMAGE_DIR`, else
-//! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them,
+//! `$XDG_CACHE_HOME/slean/images`, else `~/.cache/slean/images`; `SLEAN_IMAGES=0` disables them, `SLEAN_IMAGES=load` reads but never writes them,
 //! `SLEAN_IMAGE_STATS` prints what each saved image holds and costs, and `SLEAN_IMAGE_LOG=<file>`
 //! appends one line per lookup and save (hit, miss, reject with its reason, marker, save,
 //! save-failed);
@@ -203,6 +203,13 @@ impl Digest {
             self.file(l.as_bytes());
         }
     }
+}
+
+/// Whether imports write images and markers, given `SLEAN_IMAGES`: not when disabled (`0`), nor
+/// in a process that only reads them (`load`: slean's resident daemon, which may import an import
+/// set again; a second import's snapshot walks the first import's objects too).
+pub fn saving(var: Option<&std::ffi::OsStr>) -> bool {
+    !var.is_some_and(|v| v == "0" || v == "load")
 }
 
 /// The directory of the import cache, or `None` when images are disabled.
@@ -1022,6 +1029,9 @@ pub unsafe extern "C" fn slean_import_image_save(
     // for the call (`env` is not mutated while it is snapshotted: the caller holds it).
     unsafe {
         let saved = (|| {
+            if !saving(std::env::var_os("SLEAN_IMAGES").as_deref()) {
+                return None;
+            }
             let dir = image_dir()?;
             load_aot_libraries();
             let fp = import_fingerprint(

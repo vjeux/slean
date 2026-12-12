@@ -643,3 +643,15 @@ fn digests_are_the_streams_over_what_was_written() {
         format!("{:016x}{:016x}", a.finish(), b.finish())
     );
 }
+
+/// spec 011 FR8: `SLEAN_IMAGES=load` reads images but writes neither images nor markers; `0`
+/// disables both; otherwise imports write them.
+#[test]
+fn load_only_processes_write_no_images() {
+    use std::ffi::OsStr;
+    assert!(slean_image::saving(None));
+    assert!(slean_image::saving(Some(OsStr::new("always"))));
+    assert!(slean_image::saving(Some(OsStr::new("1"))));
+    assert!(!slean_image::saving(Some(OsStr::new("load"))));
+    assert!(!slean_image::saving(Some(OsStr::new("0"))));
+}

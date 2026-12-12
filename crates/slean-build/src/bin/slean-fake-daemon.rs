@@ -56,7 +56,8 @@ impl Engine for Fake {
         CheckResult::Exit {
             code,
             stats: json!({"pid": std::process::id(), "checks": self.checks, "opts": opts,
-                "cwd": req.cwd.display().to_string()}),
+                "cwd": req.cwd.display().to_string(),
+                "images": std::env::var("SLEAN_IMAGES").ok()}),
             read,
         }
     }

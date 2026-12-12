@@ -23,6 +23,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 - **FR5 — Rejections are explained.** An image that is found but not used (damaged, saved for another key, or not relocatable in this process) MUST be logged in `SLEAN_IMAGE_LOG` as `reject <key> <pid> <reason>`, and the import MUST proceed as a miss.
 - **FR6 — Faithful contents.** An image MUST map back the saved object graph exactly: sharing preserved, thunks left unevaluated, and relocation onto .olean regions mapped at other addresses. Objects that can't be saved (external objects) MUST make the save fail instead.
 - **FR7 — Bounded cache.** When the image directory exceeds its budget, the least recently used images MUST be evicted first.
+- **FR8 — Read-only processes.** With `SLEAN_IMAGES=load` a process MUST use images but MUST NOT write images or markers: slean's resident daemon (spec 030 FR17) runs so, since it may import one import set more than once, and a second import's snapshot also walks the first import's objects (Mathlib's Hindman.lean: 55 million objects, 1.4 GB in 36 s instead of 1.9 million, 80 MB in 1 s).
 
 ## Verification plan
 
@@ -35,6 +36,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 | FR5 | `import_cache_hits_only_identical_keys` (a damaged image's reject line names its reason) | unit |
 | FR6 | `graph_round_trips_mapped_and_relocated`; `unevaluated_thunks_stay_unevaluated`; `census_counts_without_forcing`; `external_objects_cannot_be_saved` | unit |
 | FR7 | `eviction_removes_least_recently_used_images` | unit |
+| FR8 | `load_only_processes_write_no_images`; `daemons_read_images_without_writing_them` (slean-build) | unit, integration |
 
 ## Decision log
 
