@@ -1013,12 +1013,12 @@ pub fn elab_unsafe(
         let env = m.inner().inner().env();
         if lean_calls::lean::compiler::meta_attr::is_marked_meta(env, d.clone()) {
             let (f1, f2) = (unsafe_fn.clone(), impl_name.clone());
-            m.inner_mut()
-                .inner_mut()
-                .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, f1));
-            m.inner_mut()
-                .inner_mut()
-                .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, f2));
+            crate::port_util::meta_modify_env(m.inner_mut(), |env| {
+                lean_calls::lean::compiler::meta_attr::mark_meta(env, f1)
+            });
+            crate::port_util::meta_modify_env(m.inner_mut(), |env| {
+                lean_calls::lean::compiler::meta_attr::mark_meta(env, f2)
+            });
         }
     }
     // `InlineAttributeKind.alwaysInline` is constructor 4.
