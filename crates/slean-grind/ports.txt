@@ -2009,7 +2009,6 @@ Lean.Meta.Grind.mkLetOfMap = arith::linear::proof::entry_mk_let_of_map
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.SimpUtil.0.Lean.Meta.Grind.addDeclToUnfold
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.MarkNestedSubsingletons.0.Lean.Meta.Grind.markNestedProof
 # unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.ProveEq.0.Lean.Meta.Grind.withIncOffset
-# unreferenced (oracle refscan f46cdc23: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Action.maxIterationsDefault
 Lean.Meta.Grind.registerSolverExtension = types_solvers::register_solver_extension
 Lean.Meta.Grind.SolverExtension.setMethods = types_solvers::solver_extension_set_methods
 Lean.Grind.CommRing.Expr.denoteAsRingExpr = arith::comm_ring::semiring_m::expr_denote_as_ring_expr
@@ -2138,6 +2137,12 @@ _private.Lean.Meta.Tactic.Grind.0.Lean.initFn._@.Lean.Meta.Tactic.Grind.90183244
 _private.Lean.Meta.Tactic.Grind.0.Lean.initFn._@.Lean.Meta.Tactic.Grind.904368556._hygCtx._hyg.2 = grind_trace_startup::init_fn_grind_debug_theorem_activate
 _private.Lean.Meta.Tactic.Grind.0.Lean.initFn._@.Lean.Meta.Tactic.Grind.942114620._hygCtx._hyg.2 = grind_trace_startup::init_fn_grind_debug_ematch
 _private.Lean.Meta.Tactic.Grind.0.Lean.initFn._@.Lean.Meta.Tactic.Grind.964293774._hygCtx._hyg.2 = grind_trace_startup::init_fn_grind_assert
+
+# Computed constants (kernel perf, abi-gen --init-gaps): Grind.Attr, Finish and Arith.Util initialize through init! steps (spec 016 FR37)
+_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._auto_1 = init_globals::mk_grind_attr_auto_1
+Lean.Meta.Grind.registerAttr._auto_1 = init_globals::register_attr_auto_1
+Lean.Meta.Grind.Action.maxIterationsDefault = init_globals::action_max_iterations_default
+_private.Lean.Meta.Tactic.Grind.Arith.Util.0.Lean.Meta.Grind.Arith.____intModuleMarker____ = init_globals::int_module_marker
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Grind.SolverExtensionStateSpec = gen_constants::c_l_lean_meta_grind_solverextensionstatespec

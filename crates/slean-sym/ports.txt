@@ -1356,6 +1356,12 @@ Lean.Meta.Sym.Arith.denoteRingExpr'._redArg = arith::denote_expr::dict::denote_r
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.instMonadMkVarNormM
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.instMonadGetVarNormM
 
+# Computed constants (kernel perf, abi-gen --init-gaps): Sym.Simp.Attr, Simp.Theorems and Intro initialize through init! steps (spec 016 FR37)
+Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1 = init_globals::mk_sym_simp_attr_auto_1
+Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1 = init_globals::register_sym_simp_attr_auto_1
+Lean.Meta.Sym.Simp.mkSymSimpExt._auto_1 = init_globals::mk_sym_simp_ext_auto_1
+_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = init_globals::huge_nat
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm

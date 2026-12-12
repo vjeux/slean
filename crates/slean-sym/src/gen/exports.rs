@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ec50e1648d796cb5
+//! ports.txt fingerprint: 34f9a82a7bcbb111
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -3784,8 +3784,9 @@ lean_obj::export! {
         l_Lean_Meta_Sym_IntrosResult_goal_elim___redArg(O, O) -> O; // Lean.Meta.Sym.IntrosResult.goal.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
-    globals [l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat "_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat"] meta [];
     port "_private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.introCore" = crate::intro::entry_intro_core value_only {
         fn l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_introCore(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Nat, x2: lean_obj::LArray<lean_types::init::prelude::Name>, x3: bool, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::Prod<lean_obj::LArray<lean_types::lean::expr::FVarId>, lean_types::lean::expr::MVarId> via lean_types::monad::SymM<'_>;
         boxed l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_introCore___boxed;
@@ -3798,6 +3799,7 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_introN(x0: lean_types::lean::expr::MVarId, x1: lean_obj::Nat, x2: bool, x3: slot, x4: slot restored, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::sym::intro::IntrosResult via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_introN___boxed;
     }
+    global l___private_Lean_Meta_Sym_Intro_0__Lean_Meta_Sym_hugeNat = crate::init_globals::huge_nat;
 }
 
 lean_obj::export! {
@@ -4352,8 +4354,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Simp_symSimpExtension, l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1, l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1];
+    globals [l_Lean_Meta_Sym_Simp_symSimpExtension];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Simp_symSimpExtension] meta [constant l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1 "Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1", constant l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1 "Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1"];
     port "_private.Lean.Meta.Sym.Simp.Attr.0.Lean.Meta.Sym.Simp.initFn._@.Lean.Meta.Sym.Simp.Attr.3736676144._hygCtx._hyg.2" = crate::sym_startup::init_fn_sym_simp_extension {
         fn l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Sym_Simp_Attr_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Attr_3736676144____hygCtx___hyg_2____boxed;
@@ -4391,6 +4394,8 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: u8, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Sym_Simp_mkSymSimpAttr___lam__2___boxed;
     }
+    global l_Lean_Meta_Sym_Simp_mkSymSimpAttr___auto__1 = crate::init_globals::mk_sym_simp_attr_auto_1;
+    global l_Lean_Meta_Sym_Simp_registerSymSimpAttr___auto__1 = crate::init_globals::register_sym_simp_attr_auto_1;
 }
 
 lean_obj::export! {
@@ -5140,8 +5145,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef, l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1];
+    globals [l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default "Lean.Meta.Sym.Simp.instInhabitedTheorem.default", constant l_Lean_Meta_Sym_Simp_instInhabitedTheorem "Lean.Meta.Sym.Simp.instInhabitedTheorem", constant l_Lean_Meta_Sym_Simp_instInhabitedTheorems_default "Lean.Meta.Sym.Simp.instInhabitedTheorems.default", constant l_Lean_Meta_Sym_Simp_instInhabitedTheorems "Lean.Meta.Sym.Simp.instInhabitedTheorems", init l___private_Lean_Meta_Sym_Simp_Theorems_0__Lean_Meta_Sym_Simp_initFn_00___x40_Lean_Meta_Sym_Simp_Theorems_3071968463____hygCtx___hyg_2_ -> l_Lean_Meta_Sym_Simp_symSimpExtensionMapRef] meta [constant l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1 "Lean.Meta.Sym.Simp.mkSymSimpExt._auto_1"];
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorem = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem;
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorem_default = crate::derived::lean_meta_sym_simp_inst_inhabited_theorem_default;
     global l_Lean_Meta_Sym_Simp_instInhabitedTheorems = crate::derived::lean_meta_sym_simp_inst_inhabited_theorems;
@@ -5219,6 +5225,7 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_Meta_Sym_Simp_mkSymSimpExt___lam__1___boxed;
     }
+    global l_Lean_Meta_Sym_Simp_mkSymSimpExt___auto__1 = crate::init_globals::mk_sym_simp_ext_auto_1;
 }
 
 lean_obj::export! {
