@@ -27,6 +27,7 @@ mod images_aot_check;
 mod interfaces;
 mod ir;
 mod kbench;
+mod lake_archive_check;
 mod lander;
 mod layout_fields;
 mod lean_build;
@@ -116,6 +117,7 @@ fn usage() -> String {
         ports_check::USAGE,
         perf_tests::USAGE,
         images_aot_check::USAGE,
+        lake_archive_check::USAGE,
         gen_check::USAGE,
         grammar_gen::USAGE,
         batch_check::USAGE,
@@ -205,6 +207,7 @@ fn main() {
         Some("perf-tests") => perf_tests::run(args),
         Some("ra") => ra::main(&args.collect::<Vec<_>>()),
         Some("images-aot-check") => images_aot_check::run(args),
+        Some("lake-archive-check") => lake_archive_check::run(args),
         Some("gen-check") => gen_check::run(args),
         Some("grammar-gen") => grammar_gen::run(args),
         Some("batch-check") => batch_check::run(args),

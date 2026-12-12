@@ -55,7 +55,7 @@ slean's `lake` runs the commands its Rust implementation covers on slean-build's
 | FR15 | `import_cycles_go_to_lake`; `release_builds_go_to_lake`; `precompiled_libraries_and_archives_go_to_lake`; `artifact_caches_go_to_lake`; `oracle lean-tests` | unit, integration |
 | FR16 | `patch_records_follow_every_patch`; `stale_lean_builds_are_refused` | unit |
 | FR17 | `executable_traces_hash_as_lakes`; `executable_commands_are_lakes`; `executables_plan_as_lake_does`; `oracle lean-tests` (tests/lake executables); `xtask corpus` (the executables of Batteries, lean4lean and REPL) | unit, integration |
-| FR18 | `unpacked_archives_lose_their_native_binaries` (shared libraries, versioned ones, static libraries and objects removed, other artifacts kept, a symbolic link removed without following it, the marker written); `oracle lean-tests` (tests/lake: precompiled libraries built from local sources still load) | unit, integration |
+| FR18 | `unpacked_archives_lose_their_native_binaries` (shared libraries, versioned ones, static libraries and objects removed, other artifacts kept, a symbolic link removed without following it, the marker written); `xtask lake-archive-check` (a precompiled path dependency: its library is a plugin of the root module built from sources, neither plugin nor dynlib once its build directory is marked, the root module's eval right each time); `oracle lean-tests` (tests/lake: precompiled libraries built from local sources still load) | unit, integration |
 
 ## Decision log
 
