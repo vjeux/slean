@@ -216,16 +216,134 @@ fn rejects_corrupt_files() {
     assert!(Frozen::open_mapped(aligned(&truncated)).is_err());
 }
 
+/// spec 003 FR14: a string entry outside its arena is refused when the store is opened.
 #[test]
 fn validate_catches_bad_string_offsets() {
     let (frozen, _) = sample();
     let mut bytes = frozen.to_bytes();
     // Section table: 16-byte (offset, len) entries after the 64-byte header; strings' entries
-    // are section 3. Point the first string past its arena.
+    // are section 3. Point the first string past its arena: opening refuses the file
+    // (spec 003 FR14).
     let t = 64 + 16 * 3;
     let off = u64::from_le_bytes(bytes[t..t + 8].try_into().unwrap()) as usize;
     bytes[off..off + 8].copy_from_slice(&(1u64 << 40).to_le_bytes());
-    let mapped = Frozen::open_mapped(aligned(&bytes)).unwrap();
-    let err = mapped.validate().unwrap_err();
+    let err = open_err(&bytes);
     assert!(err.contains("string 0"), "{err}");
+}
+
+/// Why opening `bytes` fails.
+fn open_err(bytes: &[u8]) -> String {
+    match Frozen::open_mapped(aligned(bytes)) {
+        Ok(_) => panic!("the corrupted store opened"),
+        Err(e) => e,
+    }
+}
+
+/// Section `i`'s byte range (the section table follows the 64-byte header).
+fn section(bytes: &[u8], i: usize) -> std::ops::Range<usize> {
+    let t = 64 + 16 * i;
+    let off = u64::from_le_bytes(bytes[t..t + 8].try_into().unwrap()) as usize;
+    let len = u64::from_le_bytes(bytes[t + 8..t + 16].try_into().unwrap()) as usize;
+    off..off + len
+}
+
+/// Sections of the format: the node arrays, then (from 10) one index per kind.
+const S_LEVELS: usize = 1;
+const S_EXPRS: usize = 2;
+const S_STR_INDEX: usize = 10 + 1;
+const S_EXPR_INDEX: usize = 10 + 4;
+
+/// The byte offset of the first expression node of kind `kind` (24-byte nodes, the kind in
+/// the first byte, the first child in bytes 4..8).
+fn first_node(bytes: &[u8], kind: u8) -> usize {
+    let r = section(bytes, S_EXPRS);
+    (r.start..r.end)
+        .step_by(24)
+        .find(|&o| bytes[o] == kind)
+        .expect("a node of that kind")
+}
+
+const APP: u8 = 6;
+
+fn u32_at(bytes: &[u8], o: usize) -> u32 {
+    u32::from_le_bytes(bytes[o..o + 4].try_into().unwrap())
+}
+
+/// spec 003 FR14: a level's or an expression's kind byte outside its enum is refused before
+/// any node is read.
+#[test]
+fn refuses_a_node_kind_outside_its_enum() {
+    let (frozen, _) = sample();
+    let good = frozen.to_bytes();
+    let mut bytes = good.clone();
+    let o = first_node(&bytes, APP);
+    bytes[o] = 200;
+    assert!(open_err(&bytes).contains("node kind"));
+    let mut bytes = good;
+    let r = section(&bytes, S_LEVELS);
+    let o = (r.start..r.end)
+        .step_by(24)
+        .find(|&o| bytes[o] != 0)
+        .unwrap();
+    bytes[o] = 7;
+    assert!(open_err(&bytes).contains("node kind"));
+}
+
+/// spec 003 FR14: a child id past the end of its kind is refused when the store is opened.
+#[test]
+fn refuses_a_child_past_the_end() {
+    let (frozen, _) = sample();
+    let mut bytes = frozen.to_bytes();
+    let o = first_node(&bytes, APP);
+    let past = frozen.counts().exprs + 5;
+    bytes[o + 4..o + 8].copy_from_slice(&past.to_le_bytes());
+    let err = open_err(&bytes);
+    assert!(err.contains("refers to a missing object"), "{err}");
+}
+
+/// spec 003 FR14: a child that is an unused slot (a hole) is refused like a missing one.
+#[test]
+fn refuses_a_child_that_is_an_unused_slot() {
+    let (frozen, _) = sample();
+    let mut bytes = frozen.to_bytes();
+    let o = first_node(&bytes, APP);
+    let child = u32_at(&bytes, o + 4) as usize;
+    let at = section(&bytes, S_EXPRS).start + 24 * child;
+    bytes[at..at + 24].fill(0);
+    let err = open_err(&bytes);
+    assert!(err.contains("refers to a missing object"), "{err}");
+}
+
+/// spec 003 FR14: an index slot holding a string id that is not a string is refused (a
+/// lookup would read the entry it names).
+#[test]
+fn refuses_an_index_slot_of_a_missing_string() {
+    let (frozen, _) = sample();
+    let mut bytes = frozen.to_bytes();
+    let r = section(&bytes, S_STR_INDEX);
+    let slot = (r.start..r.end)
+        .step_by(8)
+        .find(|&o| u32_at(&bytes, o + 4) != 0)
+        .unwrap();
+    let past = frozen.counts().strs + 10;
+    bytes[slot + 4..slot + 8].copy_from_slice(&past.to_le_bytes());
+    let err = open_err(&bytes);
+    assert!(err.contains("string index"), "{err}");
+}
+
+/// spec 003 FR14: an expression index whose every slot is full of ids past the end makes a
+/// lookup miss: it neither loops nor reads past the expressions.
+#[test]
+fn a_corrupted_expression_index_misses() {
+    let (frozen, _) = sample();
+    let mut bytes = frozen.to_bytes();
+    let r = section(&bytes, S_EXPR_INDEX);
+    let past = frozen.counts().exprs + 1;
+    for o in (r.start..r.end).step_by(8) {
+        bytes[o + 4..o + 8].copy_from_slice(&past.to_le_bytes());
+    }
+    let mapped = Frozen::open_mapped(aligned(&bytes)).expect("the slots are bounded at lookup");
+    let mut local = mapped.local();
+    let e = local.mk_bvar(0);
+    assert_ne!(e.0 & LOCAL_BIT, 0, "the lookup missed: a new local node");
 }

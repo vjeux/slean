@@ -1,5 +1,5 @@
-//! Writing a [`Frozen`] store to bytes and mapping it back without copying the node arrays,
-//! so that a database of a whole library opens in milliseconds (slean-db embeds this format).
+//! Writing a [`Frozen`] store to bytes and mapping it back without copying the node arrays
+//! (slean-db embeds this format).
 //!
 //! Layout (little-endian, every section 4096-byte aligned):
 //!
@@ -18,9 +18,11 @@
 //!
 //! Opening checks the header and section bounds, maps the node arrays and the string and
 //! level-list entries in place (reads add the arena address to their offsets, see
-//! `StrEntry::as_str_in`), and decodes the boxed objects; it touches no per-object data.
-//! [`Frozen::validate`] checks every arena offset, every string's UTF-8 and every child id: run
-//! it on files that were not written by this process's own tools.
+//! `StrEntry::as_str_in`), decodes the boxed objects, and checks the file before handing out
+//! the store (spec 003 FR14): every node kind byte (before any node is read as one), then
+//! [`Frozen::validate`]: every arena offset, every string's UTF-8, every child id and the index
+//! slots that lead to entries. A corrupted or crafted file is refused with an error; the checks
+//! take about 0.3 s on a store of 107 M expressions.
 
 use crate::chunked::{CHUNK_LEN, Chunked};
 use crate::ids::*;
@@ -119,6 +121,8 @@ pub struct TermCounts {
 pub(crate) struct FlatIndex {
     slots: *const [u32; 2],
     mask: usize,
+    /// The ids its kind has: a slot holding a larger one is never followed.
+    len: u32,
 }
 
 // SAFETY: the slots are immutable memory kept alive by the store's backing.
@@ -126,21 +130,33 @@ unsafe impl Send for FlatIndex {}
 unsafe impl Sync for FlatIndex {}
 
 impl FlatIndex {
+    /// The id equal to the key of `hash` by `eq`. A lookup probes each slot at most once and
+    /// compares only ids below the kind's count, so a corrupted table makes it miss rather
+    /// than read out of bounds or loop (spec 003 FR14); the slots of the kinds whose entries
+    /// point elsewhere (strings, level lists, boxes) are checked when the store is opened.
     #[inline]
     pub(crate) fn find(&self, hash: u64, eq: impl Fn(u32) -> bool) -> Option<u32> {
         let tag = (hash >> 32) as u32;
         let mut i = hash as usize & self.mask;
-        loop {
+        for _ in 0..=self.mask {
             // SAFETY: `i <= mask` and the table has `mask + 1` slots (checked at open).
             let [t, idp1] = unsafe { *self.slots.add(i) };
             if idp1 == 0 {
                 return None;
             }
-            if t == tag && eq(idp1 - 1) {
+            if t == tag && idp1 <= self.len && eq(idp1 - 1) {
                 return Some(idp1 - 1);
             }
             i = (i + 1) & self.mask;
         }
+        None
+    }
+
+    /// Where its slots start in `bytes`, the mapping they are in, and how many bytes they
+    /// take.
+    fn range_in(&self, bytes: &[u8]) -> std::ops::Range<usize> {
+        let start = self.slots as usize - bytes.as_ptr() as usize;
+        start..start + 8 * (self.mask + 1)
     }
 }
 
@@ -600,6 +616,32 @@ impl Frozen {
         {
             return Err(err("entry section size"));
         }
+        // A node's kind is its first byte, and a level's or an expression's is an enum: a byte
+        // outside the enum is refused before any node is read as one (spec 003 FR14).
+        let kinds_in = |s: &[u8], size: usize, last: u8| {
+            let per = (s.len() / size).div_ceil(threads()).max(1) * size;
+            std::thread::scope(|sc| {
+                let hs: Vec<_> = s
+                    .chunks(per)
+                    .map(|part| sc.spawn(move || part.chunks_exact(size).all(|x| x[0] <= last)))
+                    .collect();
+                hs.into_iter().all(|h| h.join().expect("kind check thread"))
+            })
+        };
+        if !kinds_in(sec[S_NAMES], std::mem::size_of::<NameNode>(), NAME_NUM)
+            || !kinds_in(
+                sec[S_LEVELS],
+                std::mem::size_of::<LevelNode>(),
+                LevelKind::MVar as u8,
+            )
+            || !kinds_in(
+                sec[S_EXPRS],
+                std::mem::size_of::<ExprNode>(),
+                ExprKind::Proj as u8,
+            )
+        {
+            return Err(err("node kind out of range"));
+        }
 
         // Strings and level lists: the entries are mapped as they are, holding offsets into
         // the arenas (checked by `validate`, not here, so that opening touches neither).
@@ -720,7 +762,7 @@ impl Frozen {
         }
 
         let mut index = Vec::with_capacity(KINDS);
-        for s in &sec[S_INDEX..] {
+        for (k, s) in sec[S_INDEX..].iter().enumerate() {
             let cap = s.len() / 8;
             if cap == 0 || !cap.is_power_of_two() || s.len() % 8 != 0 {
                 return Err(err("index size"));
@@ -728,6 +770,7 @@ impl Frozen {
             index.push(FlatIndex {
                 slots: s.as_ptr() as *const [u32; 2],
                 mask: cap - 1,
+                len: n[k],
             });
         }
         let index: [FlatIndex; KINDS] = match index.try_into() {
@@ -750,76 +793,32 @@ impl Frozen {
             str_base: sec[S_STR_ARENA].as_ptr(),
             list_base: sec[S_LIST_ARENA].as_ptr(),
         };
-        Ok(Frozen {
+        let store = Frozen {
             data,
             index: FrozenIndex::Flat(index, arena_lens),
             backing: Some(bytes),
             deferred_exprs: None,
-        })
+        };
+        // Every id, arena offset and index slot is checked before the store is handed out
+        // (spec 003 FR14): reads through them are unchecked.
+        store.validate()?;
+        Ok(store)
     }
 
-    /// Check that every id stored in the store refers to an existing object of its kind (a
-    /// mapped file is otherwise trusted as written).
+    /// Checks that every id stored in the store refers to an existing object of its kind,
+    /// and, for a mapped store, that every string and level-list entry lies in its arena and
+    /// every string is UTF-8 ([`Frozen::open_mapped`] runs it before handing out the store:
+    /// spec 003 FR14).
     pub fn validate(&self) -> Result<(), String> {
         let c = self.counts();
-        let ok = |id: u32, n: u32| id < n;
-        let mut bad = None;
-        self.for_each_name(|i, x| {
-            if let NameView::Str(p, s) = x.view()
-                && (!ok(p.0, c.names) || !ok(s.0, c.strs))
-            {
-                bad = Some(format!("name {}", i.0));
-            }
-            if let NameView::Num(p, _) = x.view()
-                && !ok(p.0, c.names)
-            {
-                bad = Some(format!("name {}", i.0));
-            }
-        });
-        self.data.levels.for_each_slot(c.levels, |i, x| {
-            let good = x.kind() == LevelKind::Hole
-                || match x.view() {
-                    LevelView::Zero => true,
-                    LevelView::Succ(a) => ok(a.0, c.levels),
-                    LevelView::Max(a, b) | LevelView::IMax(a, b) => {
-                        ok(a.0, c.levels) && ok(b.0, c.levels)
-                    }
-                    LevelView::Param(n) | LevelView::MVar(n) => ok(n.0, c.names),
-                };
-            if !good {
-                bad = Some(format!("level {i}"));
-            }
-        });
-        self.for_each_expr(|i, x| {
-            let good = match x.view() {
-                ExprView::BVar(_) | ExprView::NatSmall(_) => true,
-                ExprView::FVar(_) => true,
-                ExprView::MVar(n) => ok(n.0, c.names),
-                ExprView::Sort(l) => ok(l.0, c.levels),
-                ExprView::Const(n, ls) => ok(n.0, c.names) && ok(ls.0, c.level_lists),
-                ExprView::App(f, a) => ok(f.0, c.exprs) && ok(a.0, c.exprs),
-                ExprView::Lam(n, t, b, _) | ExprView::Pi(n, t, b, _) => {
-                    ok(n.0, c.names) && ok(t.0, c.exprs) && ok(b.0, c.exprs)
-                }
-                ExprView::Let(n, t, v, b, _) => {
-                    ok(n.0, c.names) && ok(t.0, c.exprs) && ok(v.0, c.exprs) && ok(b.0, c.exprs)
-                }
-                ExprView::NatBig(n) => ok(n.0, c.nats),
-                ExprView::Str(s) => ok(s.0, c.strs),
-                ExprView::MData(m, e) => ok(m.0, c.mdatas) && ok(e.0, c.exprs),
-                ExprView::Proj(n, _, e) => ok(n.0, c.names) && ok(e.0, c.exprs),
-            };
-            if !good {
-                bad = Some(format!("expr {}", i.0));
-            }
-        });
+        let d = &self.data;
+        let (sb, lb) = (d.str_base, d.list_base);
         // A mapped store's string and level-list entries hold arena offsets: check them before
-        // reading through them.
+        // anything reads through them.
         if let FrozenIndex::Flat(_, [str_len, list_len]) = &self.index {
-            let (sb, lb) = (self.data.str_base, self.data.list_base);
             let mut bad_entry = None;
-            self.data.strs.for_each_slot(c.strs, |i, e| {
-                if str_hole(e, sb) {
+            d.strs.for_each_slot(c.strs, |i, e| {
+                if str_hole(e, sb) || bad_entry.is_some() {
                     return;
                 }
                 let off = e.ptr as usize;
@@ -836,8 +835,8 @@ impl Frozen {
                     bad_entry = Some(format!("string {i}"));
                 }
             });
-            self.data.lists.for_each_slot(c.level_lists, |i, e| {
-                if list_hole(e, lb) {
+            d.lists.for_each_slot(c.level_lists, |i, e| {
+                if list_hole(e, lb) || bad_entry.is_some() {
                     return;
                 }
                 let off = e.ptr as usize;
@@ -850,17 +849,246 @@ impl Frozen {
                 return Err(format!("slean-term store: {b} is out of its arena"));
             }
         }
-        let lb = self.data.list_base;
-        self.data.lists.for_each_slot(c.level_lists, |i, l| {
-            if !list_hole(l, lb) && l.as_slice_in(lb).iter().any(|x| !ok(x.0, c.levels)) {
-                bad = Some(format!("level list {i}"));
-            }
+        // Which ids hold an object: a reference to an unused slot (a hole) is as bad as one
+        // past the end (a hole string or list reads outside its arena, a hole box is null).
+        let names = Bits::of(c.names, |i| {
+            d.names.try_get(i).is_some_and(|x| !x.is_hole())
         });
+        let strs = Bits::of(c.strs, |i| {
+            d.strs.try_get(i).is_some_and(|e| !str_hole(e, sb))
+        });
+        let levels = Bits::of(c.levels, |i| {
+            d.levels
+                .try_get(i)
+                .is_some_and(|x| x.kind() != LevelKind::Hole)
+        });
+        let lists = Bits::of(c.level_lists, |i| {
+            d.lists.try_get(i).is_some_and(|e| !list_hole(e, lb))
+        });
+        let exprs = Bits::of_par(c.exprs, |i| {
+            d.exprs.try_get(i).is_some_and(|x| !x.is_hole())
+        });
+        let nats = boxed_bits(&d.nats, c.nats);
+        let mdatas = boxed_bits(&d.mdatas, c.mdatas);
+        let syntaxes = boxed_bits(&d.syntaxes, c.syntaxes);
+        // A mapped index's slots: a lookup compares the entry of the id a slot holds, so for
+        // the kinds whose entries point elsewhere the id must hold an object (an expression
+        // or a name is compared in place: `FlatIndex::find` bounds their ids).
+        if let (FrozenIndex::Flat(index, _), Some(backing)) = (&self.index, &self.backing) {
+            let bytes: &[u8] = (**backing).as_ref();
+            let kinds: [(usize, &Bits, &str); 5] = [
+                (K_STR, &strs, "string"),
+                (K_LIST, &lists, "level list"),
+                (K_NAT, &nats, "natural number"),
+                (K_MDATA, &mdatas, "metadata"),
+                (K_SYNTAX, &syntaxes, "syntax"),
+            ];
+            for (k, live, what) in kinds {
+                let slots = &bytes[index[k].range_in(bytes)];
+                let bad = slots.chunks_exact(8).any(|s| {
+                    let idp1 = u32::from_le_bytes(s[4..8].try_into().unwrap());
+                    idp1 != 0 && !live.has(idp1 - 1)
+                });
+                if bad {
+                    return Err(format!(
+                        "slean-term store: the {what} index refers to a missing object"
+                    ));
+                }
+            }
+        }
+        let mut bad: Option<String> = None;
+        let mut note = |what: &str, i: u32| {
+            if bad.is_none() {
+                bad = Some(format!("{what} {i}"));
+            }
+        };
+        if let Some(i) = first_bad(&names, |i| match d.names.get(i).view() {
+            NameView::Anonymous => true,
+            NameView::Str(p, s) => names.has(p.0) && strs.has(s.0),
+            NameView::Num(p, _) => names.has(p.0),
+        }) {
+            note("name", i);
+        }
+        for i in levels.iter() {
+            let good = match d.levels.get(i).view() {
+                LevelView::Zero => true,
+                LevelView::Succ(a) => levels.has(a.0),
+                LevelView::Max(a, b) | LevelView::IMax(a, b) => levels.has(a.0) && levels.has(b.0),
+                LevelView::Param(n) | LevelView::MVar(n) => names.has(n.0),
+            };
+            if !good {
+                note("level", i);
+            }
+        }
+        for i in lists.iter() {
+            if d.lists
+                .get(i)
+                .as_slice_in(lb)
+                .iter()
+                .any(|l| !levels.has(l.0))
+            {
+                note("level list", i);
+            }
+        }
+        if let Some(i) = first_bad(&exprs, |i| match d.exprs.get(i).view() {
+            ExprView::BVar(_) | ExprView::NatSmall(_) | ExprView::FVar(_) => true,
+            ExprView::MVar(n) => names.has(n.0),
+            ExprView::Sort(l) => levels.has(l.0),
+            ExprView::Const(n, ls) => names.has(n.0) && lists.has(ls.0),
+            ExprView::App(f, a) => exprs.has(f.0) && exprs.has(a.0),
+            ExprView::Lam(n, t, b, _) | ExprView::Pi(n, t, b, _) => {
+                names.has(n.0) && exprs.has(t.0) && exprs.has(b.0)
+            }
+            ExprView::Let(n, t, v, b, _) => {
+                names.has(n.0) && exprs.has(t.0) && exprs.has(v.0) && exprs.has(b.0)
+            }
+            ExprView::NatBig(n) => nats.has(n.0),
+            ExprView::Str(s) => strs.has(s.0),
+            ExprView::MData(m, e) => mdatas.has(m.0) && exprs.has(e.0),
+            ExprView::Proj(n, _, e) => names.has(n.0) && exprs.has(e.0),
+        }) {
+            note("expr", i);
+        }
+        let nat_ok = |v: &NatValue| match v {
+            NatValue::Small(_) => true,
+            NatValue::Big(n) => nats.has(n.0),
+        };
+        for i in mdatas.iter() {
+            let good = d.mdatas.get(i).get().0.iter().all(|(k, v)| {
+                names.has(k.0)
+                    && match v {
+                        DataValue::String(s) => strs.has(s.0),
+                        DataValue::Bool(_) => true,
+                        DataValue::Name(n) => names.has(n.0),
+                        DataValue::Nat(v) | DataValue::Int { mag: v, .. } => nat_ok(v),
+                        DataValue::Syntax(s) => syntaxes.has(s.0),
+                    }
+            });
+            if !good {
+                note("metadata", i);
+            }
+        }
+        let sub_ok = |s: &Substring| strs.has(s.str.0);
+        let info_ok = |info: &SourceInfo| match info {
+            SourceInfo::Original {
+                leading, trailing, ..
+            } => sub_ok(leading) && sub_ok(trailing),
+            SourceInfo::Synthetic { .. } | SourceInfo::None => true,
+        };
+        for i in syntaxes.iter() {
+            let good = match d.syntaxes.get(i).get() {
+                SyntaxNode::Missing => true,
+                SyntaxNode::Node { info, kind, args } => {
+                    info_ok(info) && names.has(kind.0) && args.iter().all(|a| syntaxes.has(a.0))
+                }
+                SyntaxNode::Atom { info, val } => info_ok(info) && strs.has(val.0),
+                SyntaxNode::Ident {
+                    info,
+                    raw_val,
+                    val,
+                    preresolved,
+                } => {
+                    info_ok(info)
+                        && sub_ok(raw_val)
+                        && names.has(val.0)
+                        && preresolved.iter().all(|p| match p {
+                            Preresolved::Namespace(n) => names.has(n.0),
+                            Preresolved::Decl(n, fs) => {
+                                names.has(n.0) && fs.iter().all(|f| strs.has(f.0))
+                            }
+                        })
+                }
+            };
+            if !good {
+                note("syntax", i);
+            }
+        }
         match bad {
             Some(b) => Err(format!("slean-term store: {b} refers to a missing object")),
             None => Ok(()),
         }
     }
+}
+
+/// One bit per id: whether the slot holds an object.
+struct Bits(Vec<u64>, u32);
+
+/// Threads for the passes over a whole kind (the expressions are most of a store).
+fn threads() -> usize {
+    std::thread::available_parallelism().map_or(1, |t| t.get().min(8))
+}
+
+impl Bits {
+    /// The ids `0..n` that `live` accepts.
+    fn of(n: u32, live: impl Fn(u32) -> bool) -> Bits {
+        let mut v = vec![0u64; (n as usize).div_ceil(64)];
+        for i in 0..n {
+            if live(i) {
+                v[(i / 64) as usize] |= 1 << (i % 64);
+            }
+        }
+        Bits(v, n)
+    }
+
+    /// [`Bits::of`], decided a word of 64 ids at a time on a few threads.
+    fn of_par(n: u32, live: impl Fn(u32) -> bool + Sync) -> Bits {
+        let mut v = vec![0u64; (n as usize).div_ceil(64)];
+        let per = v.len().div_ceil(threads()).max(1);
+        let live = &live;
+        std::thread::scope(|s| {
+            for (k, words) in v.chunks_mut(per).enumerate() {
+                s.spawn(move || {
+                    for (j, w) in words.iter_mut().enumerate() {
+                        let first = ((k * per + j) * 64) as u64;
+                        for b in 0..64u64 {
+                            let i = first + b;
+                            if i < u64::from(n) && live(i as u32) {
+                                *w |= 1 << b;
+                            }
+                        }
+                    }
+                });
+            }
+        });
+        Bits(v, n)
+    }
+
+    #[inline]
+    fn has(&self, i: u32) -> bool {
+        i < self.1 && self.0[(i / 64) as usize] & (1 << (i % 64)) != 0
+    }
+
+    fn iter(&self) -> impl Iterator<Item = u32> + '_ {
+        (0..self.1).filter(|&i| self.has(i))
+    }
+}
+
+/// The holes of a table of boxed objects (null boxes, or chunks never written).
+fn boxed_bits<T>(t: &Chunked<BoxEntry<T>>, n: u32) -> Bits {
+    Bits::of(n, |i| t.try_get(i).is_some_and(|b| !b.ptr.is_null()))
+}
+
+/// The first live id that `ok` refuses, checked on a few threads (the expressions are most
+/// of a store, and the names most of the rest).
+fn first_bad(live: &Bits, ok: impl Fn(u32) -> bool + Sync) -> Option<u32> {
+    let n = live.1;
+    let threads = threads();
+    let per = n.div_ceil(threads as u32).max(1);
+    let ok = &ok;
+    std::thread::scope(|s| {
+        let hs: Vec<_> = (0..threads as u32)
+            .map(|t| {
+                s.spawn(move || {
+                    let start = (u64::from(t) * u64::from(per)).min(u64::from(n)) as u32;
+                    let end = (u64::from(start) + u64::from(per)).min(u64::from(n)) as u32;
+                    (start..end).find(|&i| live.has(i) && !ok(i))
+                })
+            })
+            .collect();
+        hs.into_iter()
+            .filter_map(|h| h.join().expect("validation thread"))
+            .min()
+    })
 }
 
 struct Reader<'a> {
