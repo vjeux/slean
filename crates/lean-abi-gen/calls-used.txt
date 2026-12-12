@@ -1873,6 +1873,12 @@ lean::elab::doc_string::INST_TYPE_NAME_ELAB_FOOTNOTE
 lean::elab::doc_string::INST_TYPE_NAME_ELAB_IMAGE
 lean::elab::doc_string::INST_TYPE_NAME_ELAB_LINK
 lean::elab::doc_string::SUGGESTIONS
+lean::elab::doc_string::add_builtin_code_block_expander
+lean::elab::doc_string::add_builtin_code_block_suggester
+lean::elab::doc_string::add_builtin_code_suggester
+lean::elab::doc_string::add_builtin_command_expander
+lean::elab::doc_string::add_builtin_directive_expander
+lean::elab::doc_string::add_builtin_role_expander
 lean::elab::doc_string::builtin::INST_TYPE_NAME_ATTRIBUTE
 lean::elab::doc_string::builtin::INST_TYPE_NAME_ATTRIBUTES
 lean::elab::doc_string::builtin::INST_TYPE_NAME_CONST
@@ -2133,6 +2139,7 @@ lean::elab::pre_definition::wf::rel::elab_wf_rel
 lean::elab::pre_definition::wf::unfold::mk_binary_unfold_eq
 lean::elab::pre_definition::wf::unfold::mk_unfold_eq
 lean::elab::pre_definition::wf::unfold::mk_unfold_proof
+lean::elab::quotation::precheck::PRECHECK_ATTRIBUTE
 lean::elab::quotation::precheck::precheck
 lean::elab::quotation::precheck::with_new_locals
 lean::elab::quotation::util::get_pattern_vars
@@ -2332,6 +2339,7 @@ lean::elab::tactic::vc_gen::solve::solve
 lean::elab::tactic::vc_gen::spec_db::add_simp_specs
 lean::elab::term::BUILTIN_INCREMENTAL_ELABS
 lean::elab::term::INCREMENTAL_ATTR
+lean::elab::term::add_builtin_incremental_elab
 lean::elab::term::expand_decl_id
 lean::elab::term::term_elab_m::DERIVABLE_REF
 lean::elab::term::term_elab_m::INST_ADD_ERROR_MESSAGE_CONTEXT_TERM_ELAB_M
@@ -2967,6 +2975,7 @@ lean::linter::init::is_linter_message
 lean::linter::init::log_lint
 lean::linter::init::log_lint_if
 lean::linter::init::to_linter_options
+lean::linter::missing_docs::add_builtin_handler
 lean::linter::missing_docs::lint
 lean::linter::missing_docs::lint_named
 lean::linter::unused_variables::is_unused_variable_warning
@@ -5586,6 +5595,7 @@ lean::server::code_actions::attr::insert_builtin
 lean::server::code_actions::basic::BUILTIN_CODE_ACTION_PROVIDERS
 lean::server::code_actions::basic::CODE_ACTION_PROVIDER_EXT
 lean::server::code_actions::basic::INST_FROM_JSON_CODE_ACTION_RESOLVE_DATA
+lean::server::code_actions::basic::add_builtin_code_action_provider
 lean::server::code_actions::basic::from_json
 lean::server::code_actions::basic::to_json
 lean::server::code_actions::unknown_identifier::IMPORT_ALL_UNKNOWN_IDENTIFIERS_PROVIDER
@@ -5970,6 +5980,7 @@ lean::widget::user_widget::BUILTIN_MODULES_REF
 lean::widget::user_widget::INST_TO_JSON_GET_WIDGET_SOURCE_PARAMS
 lean::widget::user_widget::MODULE_REGISTRY
 lean::widget::user_widget::PANEL_WIDGETS_EXT
+lean::widget::user_widget::add_builtin_module
 lean::widget::user_widget::eval_module_unsafe
 lean::widget::user_widget::eval_widget_instance_unsafe
 lean_export::parse::parse_stream

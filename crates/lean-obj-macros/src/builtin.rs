@@ -38,6 +38,19 @@ fn keyed(attr: &str) -> Option<(Tokens, u32)> {
             quote!(::lean_obj::builtin::BuiltinTable::CategoryParenthesizer),
             6,
         ),
+        // `Delab := DelabM Term`: the delaborator's and MetaM's contexts and states, the world.
+        "builtin_delab" => (quote!(::lean_obj::builtin::BuiltinTable::Delab), 7),
+        // `Precheck := Syntax → PrecheckM Unit` over `TermElabM`.
+        "builtin_quot_precheck" => (quote!(::lean_obj::builtin::BuiltinTable::QuotPrecheck), 9),
+        "builtin_do_elem_elab" => (quote!(::lean_obj::builtin::BuiltinTable::DoElem), 10),
+        "builtin_do_elem_control_info" => (
+            quote!(::lean_obj::builtin::BuiltinTable::ControlInfoElem),
+            8,
+        ),
+        // `TryTactic := TSyntax `tactic → TryTacticM (TSyntax `tactic)`.
+        "builtin_try_tactic" => (quote!(::lean_obj::builtin::BuiltinTable::TryTactic), 11),
+        // Descriptors, not closures: the declaration's constant (arity 0).
+        "builtin_inductive_elab" => (quote!(::lean_obj::builtin::BuiltinTable::InductiveElab), 0),
         _ => return None,
     })
 }
@@ -74,6 +87,13 @@ struct Args {
     /// declaration itself): another constant when the declaration is an alias of it
     /// (`def nestedTactic := tacticSeqBracketed`), whose `_regBuiltin` passes that global.
     value: Option<LitStr>,
+    /// Which of the declaration's Declare steps the attribute's key is, from 0 (default 0): a
+    /// declaration Lean registers under several keys carries one attribute per key.
+    ordinal: Option<LitStr>,
+    /// A registrar's name arguments, space-separated, and its value's closure arity (`0`: the
+    /// declaration's constant; absent: no value) (`builtin_registrar`).
+    names: Option<LitStr>,
+    arity: Option<LitStr>,
 }
 
 impl Parse for Args {
@@ -87,6 +107,8 @@ impl Parse for Args {
         let (mut doc, mut pre, mut up, mut down) = (false, false, false, false);
         let mut trailing = false;
         let (mut keys, mut sets, mut phase, mut prio, mut value) = (None, None, None, None, None);
+        let mut ordinal = None;
+        let (mut names, mut arity) = (None, None);
         let mut first = key.is_none();
         while !input.is_empty() {
             if !first {
@@ -121,6 +143,9 @@ impl Parse for Args {
                 "phase" => phase = Some(v),
                 "prio" => prio = Some(v),
                 "value" => value = Some(v),
+                "ordinal" => ordinal = Some(v),
+                "names" => names = Some(v),
+                "arity" => arity = Some(v),
                 n => {
                     return Err(syn::Error::new(
                         name.span(),
@@ -151,6 +176,9 @@ impl Parse for Args {
             trailing,
             prio,
             value,
+            ordinal,
+            names,
+            arity,
         })
     }
 }
@@ -522,6 +550,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             | "builtin_cbv_simproc"
             | "builtin_grind_propagator"
             | "builtin_parser"
+            | "builtin_registrar"
     );
     if keyed.is_none() && !declared && attr != "builtin_doc" {
         return Err(syn::Error::new(
@@ -545,12 +574,27 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     let decl = args.decl.value();
     let fn_ident = &f.sig.ident;
     let upper = fn_ident.to_string().to_uppercase();
+    let ordinal: u32 = match &args.ordinal {
+        Some(o) => o
+            .value()
+            .parse()
+            .map_err(|_| syn::Error::new(o.span(), "`ordinal` is a number"))?,
+        None => 0,
+    };
+    // A Declare entry is the attribute's `ordinal`-th Declare step of the declaration; its doc
+    // string and ranges are the declaration's only ones (ordinal 0).
     let entry = |suffix: &str, data: Tokens| {
-        let name = format_ident!("__BUILTIN_{}_{}", suffix, upper);
+        let ord = if suffix == "DECLARE" { ordinal } else { 0 };
+        let name = if ord == 0 {
+            format_ident!("__BUILTIN_{}_{}", suffix, upper)
+        } else {
+            format_ident!("__BUILTIN_{}{}_{}", suffix, ord, upper)
+        };
         quote! {
             ::lean_obj::builtin_entry!(#name = ::lean_obj::builtin::BuiltinEntry {
                 module: #module,
                 decl: #decl,
+                ordinal: #ord,
                 data: #data,
             });
         }
@@ -598,6 +642,48 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     only(!args.trailing || attr == "builtin_parser", "trailing")?;
     only(args.prio.is_none() || attr == "builtin_parser", "prio")?;
     only(args.value.is_none() || attr == "builtin_parser", "value")?;
+    only(
+        (args.names.is_none() && args.arity.is_none()) || attr == "builtin_registrar",
+        "names/arity",
+    )?;
+    if attr == "builtin_registrar" {
+        let registrar = args.key.as_ref().ok_or_else(|| {
+            syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "`#[builtin_registrar]` needs the registrar first (its Lean name, a string)",
+            )
+        })?;
+        let names: Vec<String> = args
+            .names
+            .as_ref()
+            .map(|n| n.value().split_whitespace().map(str::to_string).collect())
+            .unwrap_or_default();
+        // No `arity`: the call takes no value; `0`: the declaration's constant (its global);
+        // else the closure of its boxed entry.
+        let (boxed, arity) = match &args.arity {
+            None => (String::new(), 0u32),
+            Some(a) => {
+                let n: u32 = a
+                    .value()
+                    .parse()
+                    .map_err(|_| syn::Error::new(a.span(), "`arity` is a number"))?;
+                if n == 0 {
+                    (symbol(&decl), 0)
+                } else {
+                    (boxed_symbol(&decl), n)
+                }
+            }
+        };
+        out.extend(entry(
+            "DECLARE",
+            quote!(::lean_obj::builtin::BuiltinData::Call {
+                registrar: #registrar,
+                names: &[#(#names),*],
+                boxed: #boxed,
+                arity: #arity,
+            }),
+        ));
+    }
     if attr == "builtin_parser" {
         let category = args.key.as_ref().ok_or_else(|| {
             syn::Error::new(
@@ -638,7 +724,12 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     }
     match (keyed, &args.key) {
         (Some((table, arity)), Some(key)) => {
-            let boxed = boxed_symbol(&decl);
+            // Arity 0 (a descriptor table): the declaration's global, its constant.
+            let boxed = if arity == 0 {
+                symbol(&decl)
+            } else {
+                boxed_symbol(&decl)
+            };
             out.extend(entry(
                 "DECLARE",
                 quote!(::lean_obj::builtin::BuiltinData::Keyed {
@@ -655,7 +746,11 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 format!("`#[{attr}]` needs its key first (the full name, a string)"),
             ));
         }
-        (None, Some(_)) if attr == "builtin_grind_propagator" || attr == "builtin_parser" => {}
+        (None, Some(_))
+            if matches!(
+                attr,
+                "builtin_grind_propagator" | "builtin_parser" | "builtin_registrar"
+            ) => {}
         (None, Some(key)) => {
             return Err(syn::Error::new(
                 key.span(),
@@ -702,6 +797,15 @@ mod tests {
         assert_eq!(arity("builtin_macro"), Some(3));
         // `SymSimprocElab := Syntax → GrindTacticM Simproc` (and the DSimproc/Discharger forms).
         assert_eq!(arity("builtin_sym_simproc"), Some(10));
+        // The tables FR19 added on Dec 12: arities read from each sample declaration's IR
+        // parameters (coeDelaborator 7, precheckArrow 9, elabDoIdbg 10, controlInfoIdbg 8,
+        // evalSuggestAttemptAllParTac 11); an inductive-elaborator descriptor is a constant (0).
+        assert_eq!(arity("builtin_delab"), Some(7));
+        assert_eq!(arity("builtin_quot_precheck"), Some(9));
+        assert_eq!(arity("builtin_do_elem_elab"), Some(10));
+        assert_eq!(arity("builtin_do_elem_control_info"), Some(8));
+        assert_eq!(arity("builtin_try_tactic"), Some(11));
+        assert_eq!(arity("builtin_inductive_elab"), Some(0));
         assert_eq!(arity("builtin_sym_dsimproc"), Some(10));
         assert_eq!(arity("builtin_sym_discharger"), Some(10));
         // A parser's formatter and parenthesizer; a category parenthesizer takes the precedence.

@@ -56,6 +56,28 @@ fn table(t: BuiltinTable) -> &'static KeyedDeclsAttribute<Obj> {
         BuiltinTable::CategoryParenthesizer => {
             lean_calls::lean::pretty_printer::parenthesizer::CATEGORY_PARENTHESIZER_ATTRIBUTE.get()
         }
+        BuiltinTable::Delab => {
+            lean_calls::lean::pretty_printer::delaborator::basic::DELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::QuotPrecheck => {
+            lean_calls::lean::elab::quotation::precheck::PRECHECK_ATTRIBUTE.get()
+        }
+        BuiltinTable::DoElem => lean_calls::lean::elab::r#do::basic::DO_ELEM_ELAB_ATTRIBUTE.get(),
+        BuiltinTable::ControlInfoElem => {
+            lean_calls::lean::elab::r#do::infer_control_info::CONTROL_INFO_ELEM_ATTRIBUTE.get()
+        }
+        BuiltinTable::TryTactic => {
+            lean_calls::lean::elab::tactic::r#try::TRY_TACTIC_ELAB_ATTRIBUTE.get()
+        }
+        BuiltinTable::InductiveElab => {
+            // A table of descriptors (`InductiveElabDescr`), read as any table's objects.
+            use lean_obj::Value as _;
+            KeyedDeclsAttribute::<Obj>::cast_ref(
+                lean_calls::lean::elab::mutual_inductive::INDUCTIVE_ELAB_ATTR
+                    .get()
+                    .as_obj(),
+            )
+        }
     }
 }
 
@@ -168,8 +190,13 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
             boxed,
             arity,
         } => {
-            let value = shared(lean_obj::builtin::decl_closure(boxed, *arity));
-            add_builtin(table(*t), shared(name(key)), decl, value.into_obj())
+            // Arity 0: a descriptor table's value, the declaration's constant (its global).
+            let value = if *arity == 0 {
+                shared(lean_obj::builtin::decl_global(boxed))
+            } else {
+                shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
+            };
+            add_builtin(table(*t), shared(name(key)), decl, value)
         }
         BuiltinData::DocString { doc } => {
             let doc = shared(LString::new(doc));
@@ -314,6 +341,90 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 lean_calls::lean::parser::extension::add_builtin_leading_parser(cat, decl, p, prio)
             } else {
                 lean_calls::lean::parser::extension::add_builtin_trailing_parser(cat, decl, p, prio)
+            }
+        }
+        BuiltinData::Call {
+            registrar,
+            names,
+            boxed,
+            arity,
+        } => {
+            use lean_obj::Value as _;
+            let n = |i: usize| shared(name(names[i]));
+            // The declaration's value: its constant (arity 0) or its closure.
+            let value = || {
+                if *arity == 0 {
+                    shared(lean_obj::builtin::decl_global(boxed))
+                } else {
+                    shared(lean_obj::builtin::decl_closure(boxed, *arity)).into_obj()
+                }
+            };
+            match *registrar {
+                "Lean.Elab.addBuiltinIncrementalElab" => {
+                    lean_calls::lean::elab::term::add_builtin_incremental_elab(n(0))
+                }
+                "Lean.Linter.MissingDocs.addBuiltinHandler" => {
+                    lean_calls::lean::linter::missing_docs::add_builtin_handler(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Server.addBuiltinCodeActionProvider" => {
+                    lean_calls::lean::server::code_actions::basic::add_builtin_code_action_provider(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Doc.addBuiltinCodeSuggester" => {
+                    lean_calls::lean::elab::doc_string::add_builtin_code_suggester(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Doc.addBuiltinCodeBlockSuggester" => {
+                    lean_calls::lean::elab::doc_string::add_builtin_code_block_suggester(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Doc.addBuiltinRoleExpander" => {
+                    lean_calls::lean::elab::doc_string::add_builtin_role_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Doc.addBuiltinCodeBlockExpander" => {
+                    lean_calls::lean::elab::doc_string::add_builtin_code_block_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Doc.addBuiltinDirectiveExpander" => {
+                    lean_calls::lean::elab::doc_string::add_builtin_directive_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Doc.addBuiltinCommandExpander" => {
+                    lean_calls::lean::elab::doc_string::add_builtin_command_expander(
+                        n(0),
+                        n(1),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                "Lean.Widget.addBuiltinModule" => {
+                    lean_calls::lean::widget::user_widget::add_builtin_module(
+                        n(0),
+                        lean_obj::Value::from_obj(value()),
+                    )
+                }
+                other => {
+                    eprintln!("slean: {}: no builtin registrar {other}", e.decl);
+                    std::process::abort();
+                }
             }
         }
     };
