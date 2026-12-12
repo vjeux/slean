@@ -1579,6 +1579,24 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+    /// `preprocess e type inv isGlobal` (private, SimpTheorems.lean:319; Mathlib's compiled code
+    /// calls it): `go e type` under `withoutExporting`, its pairs as a list.
+    pub fn preprocess_e(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        ty: Expr,
+        inv: bool,
+        is_global: bool,
+    ) -> R<lean_types::List<lean_types::Prod<Expr, Expr>>> {
+        use lean_types::ProdApi as _;
+        let r = super::preprocess(m, e, ty, inv, is_global)?;
+        Ok(lean_types::List::from_vec(
+            r.into_iter()
+                .map(|(a, b)| lean_types::Prod::new(a, b))
+                .collect(),
+        ))
+    }
+
     /// `preprocess.go inv isGlobal e type` (private, SimpTheorems.lean:319's `go`, over
     /// preprocess's `inv` and `isGlobal`): the crate's `preprocess_go`, its pairs as a list.
     pub fn preprocess_go_e(

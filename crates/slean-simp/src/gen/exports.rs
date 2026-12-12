@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 27fb88a29933cc05
+//! ports.txt fingerprint: 24c3ea87c176e553
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3621,6 +3621,10 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess.go" = crate::simp_theorems::exports::preprocess_go_e {
         fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess_go(x0: bool, x1: bool, x2: lean_types::lean::expr::Expr, x3: lean_types::lean::expr::Expr, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess_go___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Simp.SimpTheorems.0.Lean.Meta.preprocess" = crate::simp_theorems::exports::preprocess_e {
+        fn l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::List<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_preprocess___boxed;
     }
     port "Lean.Meta.instBEqSimpTheorem._lam_0" = crate::simp_theorems::exports::inst_beq_simp_theorem_lam_0 {
         fn l_Lean_Meta_instBEqSimpTheorem___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;

@@ -70,6 +70,64 @@ impl StructCache {
         }
     }
 }
+/// `ExprStructEq`'s `Hashable`/`BEq` over the expression it wraps (a trivial structure):
+/// `Expr.hash`, and pointer equality or `Expr.equal`.
+pub struct ExprStructEqOps;
+impl lean_containers::key::KeyOps for ExprStructEqOps {
+    fn hash(&self, k: &Obj) -> u64 {
+        expr_hash(Expr::cast_ref(k))
+    }
+    fn eq(&self, a: &Obj, b: &Obj) -> bool {
+        a.addr() == b.addr() || equal(Expr::cast_ref(a), Expr::cast_ref(b))
+    }
+}
+/// The cache `visit` reads: Rust's inside a `withFreshCache` scope the machine opened, or the
+/// state's own `Std.HashMap ExprStructEq Expr` for the entries Lean calls at its top scope
+/// (`visit`, `elimApp`, `mkAuxMVarType`), whose cache Lean's `checkCache` reads and extends.
+enum Cache {
+    Rust(StructCache),
+    Lean(Obj),
+}
+impl Default for Cache {
+    fn default() -> Self {
+        Cache::Rust(StructCache::default())
+    }
+}
+impl Cache {
+    fn find(&self, e: &Expr) -> Option<Expr> {
+        match self {
+            Cache::Rust(c) => c.find(e),
+            Cache::Lean(m) => {
+                lean_containers::hash_map::raw::find_entry(&ExprStructEqOps, m, e.as_obj())
+                    .map(|(_, v)| Expr::cast_ref(v).clone())
+            }
+        }
+    }
+    fn insert(&mut self, e: Expr, v: Expr) {
+        match self {
+            Cache::Rust(c) => c.insert(e, v),
+            Cache::Lean(m) => {
+                let map = std::mem::replace(m, Obj::boxed(0));
+                *m = lean_containers::hash_map::raw::insert(
+                    &ExprStructEqOps,
+                    map,
+                    e.into_obj(),
+                    v.into_obj(),
+                    true,
+                );
+            }
+        }
+    }
+    /// The empty cache a `withFreshCache` scope starts with, in the same representation.
+    fn fresh(&self) -> Cache {
+        match self {
+            Cache::Rust(_) => Cache::Rust(StructCache::default()),
+            Cache::Lean(_) => Cache::Lean(lean_containers::hash_map::raw::empty(
+                lean_containers::hash_map::DEFAULT_CAPACITY,
+            )),
+        }
+    }
+}
 /// An `ExprSet`: `Expr` equality (`eqv`) on equal hashes.
 #[derive(Default)]
 struct ExprSet(FxHashMap<u64, Vec<Expr>>);
@@ -258,7 +316,7 @@ fn take_mctx(m: &mut MetavarContext) -> MetavarContext {
 struct Mk<'a> {
     st: St,
     ctx: Ctx<'a>,
-    cache: StructCache,
+    cache: Cache,
     /// The array last passed to `Expr.abstractRange`: `mkBinding` and `mkAuxMVarType` abstract over
     /// the same `xs` once per binder, and Lean passes the same array object each time.
     xs_arr: Option<LArray<Expr>>,
@@ -281,11 +339,15 @@ impl Mk<'_> {
         self.st.next_macro_scope = fresh.add(&nat(1));
         lean_add_macro_scope(self.ctx.quot_context.clone(), X.get().clone(), fresh)
     }
-    /// `withFreshCache x`: `x` with an empty cache, the outer one restored after.
+    /// `withFreshCache x`: `x` with an empty cache, the outer one restored after it returns. On an
+    /// exception Lean's state keeps the inner cache, which matters when it is the state's own.
     fn with_fresh_cache<T>(&mut self, f: impl FnOnce(&mut Self) -> R<T>) -> R<T> {
-        let saved = std::mem::take(&mut self.cache);
+        let fresh = self.cache.fresh();
+        let saved = std::mem::replace(&mut self.cache, fresh);
         let r = f(self);
-        self.cache = saved;
+        if r.is_ok() || matches!(saved, Cache::Rust(_)) {
+            self.cache = saved;
+        }
         r
     }
     fn collect_forward_deps(
@@ -835,7 +897,7 @@ where
             binder_info_for_mvars,
             mvar_ids_to_abstract: to_abstract,
         },
-        cache: StructCache::default(),
+        cache: Cache::default(),
         xs_arr: None,
     };
     let r = f(&mut mk);
@@ -845,6 +907,51 @@ where
         Err(e) => EResult::error(e, s),
     }
 }
+/// [`run`] for the entries Lean calls inside a cache scope (`visit`, `elimApp`, `mkAuxMVarType`):
+/// the machine reads and extends the state's own cache, and the state keeps what it holds after.
+fn run_state_cache<T>(
+    s: MkBindingState,
+    ctx: &lean_types::lean::metavar_context::MkBindingContext,
+    f: impl FnOnce(&mut Mk<'_>) -> R<T>,
+) -> Res<T>
+where
+    T: Value,
+{
+    use lean_types::lean::metavar_context::MkBindingContextApi;
+    let cache = s.cache().clone().into_obj();
+    let st = St {
+        mctx: s.mctx().clone(),
+        next_macro_scope: s.next_macro_scope().clone(),
+        ngen: s.ngen().clone(),
+    };
+    drop(s);
+    let mut mk = Mk {
+        st,
+        ctx: Ctx {
+            quot_context: ctx.quot_context(),
+            preserve_order: ctx.preserve_order(),
+            binder_info_for_mvars: ctx.binder_info_for_m_vars(),
+            mvar_ids_to_abstract: Some(abstracted(ctx)),
+        },
+        cache: Cache::Lean(cache),
+        xs_arr: None,
+    };
+    let r = f(&mut mk);
+    let Cache::Lean(cache) = mk.cache else {
+        unreachable!("a scope restores the state's cache before it returns")
+    };
+    let s = MkBindingState::mk(
+        mk.st.mctx,
+        mk.st.next_macro_scope,
+        mk.st.ngen,
+        Value::from_obj(cache),
+    );
+    match r {
+        Ok(v) => EResult::ok(v, s),
+        Err(e) => EResult::error(e, s),
+    }
+}
+
 /// `MetavarContext.elimMVarDeps xs e preserveOrder` (an `MkBindingM` action).
 pub fn mctx_elim_mvar_deps(
     xs: &LArray<Expr>,
@@ -1177,6 +1284,48 @@ pub fn mctx_collect_forward_deps(
 /// `MkBinding` already runs. Ported by elaborator core.
 pub mod helpers {
     use super::*;
+
+    /// `MkBinding.visit xs e` (private; lean-derive's `elim` calls it): `e` unchanged without
+    /// metavariables, else `elim xs e` through the state's cache (`checkCache`).
+    pub fn visit_entry(
+        xs: &LArray<Expr>,
+        e: Expr,
+        ctx: &lean_types::lean::metavar_context::MkBindingContext,
+        s: MkBindingState,
+    ) -> Res<Expr> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        run_state_cache(s, ctx, |m| m.visit(&xs, &e))
+    }
+
+    /// `MkBinding.elimApp xs f args` (private; lean-derive's `elim` calls it).
+    pub fn elim_app_entry(
+        xs: &LArray<Expr>,
+        f: Expr,
+        args: LArray<Expr>,
+        ctx: &lean_types::lean::metavar_context::MkBindingContext,
+        s: MkBindingState,
+    ) -> Res<Expr> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        let args: Vec<Expr> = args.iter().cloned().collect();
+        run_state_cache(s, ctx, |m| m.elim_app(&xs, f, args))
+    }
+
+    /// `MkBinding.mkAuxMVarType lctx xs kind e usedLetOnly` (private; Mathlib's compiled code
+    /// calls it).
+    pub fn mk_aux_mvar_type_entry(
+        lctx: LocalContext,
+        xs: &LArray<Expr>,
+        kind: MetavarKind,
+        e: Expr,
+        used_let_only: bool,
+        ctx: &lean_types::lean::metavar_context::MkBindingContext,
+        s: MkBindingState,
+    ) -> Res<Expr> {
+        let xs: Vec<Expr> = xs.iter().cloned().collect();
+        run_state_cache(s, ctx, |m| {
+            m.mk_aux_mvar_type(&lctx, &xs, kind, &e, used_let_only)
+        })
+    }
 
     /// `getInScope lctx xs` (both borrowed): the free variables of `xs` the context declares.
     pub fn get_in_scope_entry(lctx: &LocalContext, xs: &LArray<Expr>) -> LArray<Expr> {
