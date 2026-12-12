@@ -614,10 +614,8 @@ fn build(args: &Args) -> Result<(), String> {
     std::fs::create_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
     let t0 = Instant::now();
     copy_tree(&stock, &stage)?;
-    for b in SLEAN_BINARIES {
-        let dst = stage.join("bin").join(b);
-        let _ = std::fs::remove_file(&dst);
-        strip_binary(&toolchain.join("bin").join(b), &dst)?;
+    for b in slean_tools(&toolchain, &stock)? {
+        stage_tool(&toolchain.join("bin").join(&b), &stage.join("bin").join(&b))?;
     }
     for r in [
         util::BUILD_STAMP,
@@ -797,6 +795,34 @@ fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// slean's own tools in the toolchain's `bin`: its six (spec 035 FR4) and any other the stock
+/// release lacks (slean's `kcheck`, ...).
+fn slean_tools(toolchain: &Path, stock: &Path) -> Result<Vec<String>, String> {
+    let mut tools: BTreeSet<String> = SLEAN_BINARIES.iter().map(|s| s.to_string()).collect();
+    for e in sorted_entries(&toolchain.join("bin"))? {
+        let name = e.file_name().to_string_lossy().to_string();
+        let in_stock = std::fs::symlink_metadata(stock.join("bin").join(&name)).is_ok();
+        if !in_stock && !name.ends_with(".tmp") {
+            tools.insert(name);
+        }
+    }
+    Ok(tools.into_iter().collect())
+}
+
+/// One of slean's tools into the stage: a link to a file beside it (`lake -> lean`, the multi-call
+/// binary) as the same link, a binary stripped (and re-signed on Apple), any other link
+/// materialized as the binary it names.
+fn stage_tool(src: &Path, dst: &Path) -> Result<(), String> {
+    let _ = std::fs::remove_file(dst);
+    if let Ok(target) = std::fs::read_link(src)
+        && symlink_is_contained(&target)
+    {
+        return std::os::unix::fs::symlink(&target, dst)
+            .map_err(|e| format!("{}: {e}", dst.display()));
+    }
+    strip_binary(src, dst)
+}
+
 /// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
 /// Dec 12); the dynamic symbol table it resolves Lean's originals through stays.
 fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
@@ -872,8 +898,17 @@ fn check_tree(dir: &Path) -> Result<(), String> {
     for b in SLEAN_BINARIES.iter().chain(HELPER_TOOLS.iter()) {
         let p = dir.join("bin").join(b);
         let md = std::fs::symlink_metadata(&p).map_err(|_| format!("no bin/{b} (spec 035 FR4)"))?;
-        if !md.is_file() || md.permissions().mode() & 0o111 == 0 {
-            return Err(format!("bin/{b}: not an executable file (spec 035 FR4)"));
+        // A tool may be a link to the multi-call binary beside it (`lake -> lean`).
+        let target_ok = || {
+            std::fs::read_link(&p).is_ok_and(|t| symlink_is_contained(&t))
+                && std::fs::metadata(&p)
+                    .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        };
+        let file_ok = md.is_file() && md.permissions().mode() & 0o111 != 0;
+        if !(file_ok || md.file_type().is_symlink() && target_ok()) {
+            return Err(format!(
+                "bin/{b}: not an executable file or a link to one beside it (spec 035 FR4)"
+            ));
         }
     }
     for f in [
@@ -2120,6 +2155,70 @@ mod tests {
             assert!(unpack_like_elan(&bytes[..], &dest, "s").is_err(), "{what}");
             let _ = std::fs::remove_dir_all(dest);
         }
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR4: slean's tools may be links in `bin` to one multi-call binary beside them:
+    /// `stage_tool` keeps such a link a link, and the toolchain check accepts it, but not a link
+    /// leaving `bin`, a dangling one or one to a file that is not executable.
+    #[test]
+    fn tools_may_be_links_to_one_binary() {
+        let d = scratch("multicall");
+        let (tc, stage) = (d.join("tc"), d.join("stage"));
+        for dir in [
+            tc.join("bin"),
+            stage.join("bin"),
+            stage.join("lib/lean"),
+            stage.join("include/lean"),
+        ] {
+            std::fs::create_dir_all(dir).unwrap();
+        }
+        let exec = |p: PathBuf| {
+            std::fs::write(&p, "#!").unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+        };
+        std::os::unix::fs::symlink("lean", tc.join("bin/lake")).unwrap();
+        stage_tool(&tc.join("bin/lake"), &stage.join("bin/lake")).unwrap();
+        assert_eq!(
+            std::fs::read_link(stage.join("bin/lake")).unwrap(),
+            PathBuf::from("lean")
+        );
+        exec(stage.join("bin/lean"));
+        for t in SLEAN_BINARIES
+            .iter()
+            .filter(|t| !["lean", "lake"].contains(t))
+        {
+            std::os::unix::fs::symlink("lean", stage.join("bin").join(t)).unwrap();
+        }
+        for t in HELPER_TOOLS {
+            exec(stage.join("bin").join(t));
+        }
+        for f in [
+            "lib/lean/Init.olean",
+            "lib/lean/Std.olean",
+            "include/lean/lean.h",
+            "LICENSE",
+            MANIFEST,
+        ] {
+            std::fs::write(stage.join(f), "x").unwrap();
+        }
+        check_tree(&stage).unwrap();
+        let relink = |to: &str| {
+            std::fs::remove_file(stage.join("bin/lake")).unwrap();
+            std::os::unix::fs::symlink(to, stage.join("bin/lake")).unwrap();
+        };
+        relink("../lean");
+        assert!(check_tree(&stage).is_err(), "a link leaving bin");
+        relink("missing");
+        assert!(check_tree(&stage).is_err(), "a dangling link");
+        std::fs::write(stage.join("bin/plain"), "x").unwrap();
+        relink("plain");
+        assert!(
+            check_tree(&stage).is_err(),
+            "a link to a file that is not executable"
+        );
+        relink("lean");
+        check_tree(&stage).unwrap();
         let _ = std::fs::remove_dir_all(d);
     }
 
