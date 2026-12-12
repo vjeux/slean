@@ -390,13 +390,16 @@ pub fn get_rev_aliases(env: LeanEnvironment, e: Name) -> List<Name> {
 }
 
 /// `registerReservedNamePredicate p`: appended to `reservedNamePredicatesRef`, only during
-/// initialization (otherwise reported by the original).
+/// initialization (otherwise an IO error).
 pub fn register_reserved_name_predicate(
     p: Obj,
 ) -> Result<Obj, lean_types::init::system::io_error::Error> {
     if !lean_calls::lean::importing_flag::initializing() {
-        return crate::exports::lean_resolvename::originals::register_reserved_name_predicate(p)
-            .map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()));
+        use lean_types::init::system::io_error::{Error, ErrorApi as _};
+        let _ = p;
+        return Err(Error::user_error(lean_obj::LString::new(
+            "failed to register reserved name suffix predicate, this operation can only be performed during initialization",
+        )));
     }
     let r = lean_obj::monad::LeanRef::new(
         lean_calls::lean::resolve_name::RESERVED_NAME_PREDICATES_REF
