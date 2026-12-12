@@ -18,7 +18,6 @@ pub mod ext;
 pub mod helpers;
 pub mod meta;
 pub mod meta_startup;
-pub mod option_startup;
 pub mod quote;
 pub mod tactic_doc_attrs;
 pub mod try_startup;
