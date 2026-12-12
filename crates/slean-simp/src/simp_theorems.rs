@@ -843,17 +843,6 @@ fn mk_simp_theorem_core(
     ))
 }
 
-lean_obj::import! {
-    /// `recordExtraModUseFromDecl declName isMeta` in `CoreM`, as compiled `getSimpExtension?`
-    /// specializes it.
-    fn record_extra_mod_use_from_decl_core(
-        m: &mut slean_core::rt::core_m::CoreM<'_>,
-        decl: Name,
-        is_meta: bool,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_recordExtraModUseFromDecl___at___00Lean_Meta_getSimpExtension_x3f_spec__1"(decl, is_meta, m..2);
-}
-
 /// `getSimpExtension? attrName`: the simp extension registered for the attribute, its
 /// extension's declaration recorded as a meta module use.
 pub fn get_simp_extension_q(
@@ -879,7 +868,7 @@ pub fn get_simp_extension_q(
         lean_obj::Obj,
     >::cast_ref(&ext);
     let name = scoped.ext().name().clone();
-    record_extra_mod_use_from_decl_core(m, name, true)?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &name, true)?;
     Ok(Some(ext))
 }
 
@@ -1597,6 +1586,32 @@ pub fn with_simp_global_config_closure(m: &mut MetaM<'_>, x: lean_obj::Obj) -> R
 
 /// The compiled entries (signatures as the IR has them).
 pub mod exports {
+    /// `preprocess.go inv isGlobal e type` (private, SimpTheorems.lean:319's `go`, over
+    /// preprocess's `inv` and `isGlobal`): the crate's `preprocess_go`, its pairs as a list.
+    pub fn preprocess_go_e(
+        m: &mut MetaM<'_>,
+        inv: bool,
+        is_global: bool,
+        e: Expr,
+        ty: Expr,
+    ) -> R<lean_types::List<lean_types::Prod<Expr, Expr>>> {
+        use lean_types::ProdApi as _;
+        let r = super::preprocess_go(m, e, ty, inv, is_global)?;
+        Ok(lean_types::List::from_vec(
+            r.into_iter()
+                .map(|(a, b)| lean_types::Prod::new(a, b))
+                .collect(),
+        ))
+    }
+
+    /// `instBEqSimpTheorem._lam_0 e₁ e₂` (SimpTheorems.lean:276, the closure FR46's generated
+    /// instance constant is): `e₁.proof == e₂.proof` (`Expr.eqv`).
+    pub fn inst_beq_simp_theorem_lam_0(a: &lean_obj::Obj, b: &lean_obj::Obj) -> u8 {
+        use lean_types::lean::meta::tactic::simp::simp_theorems::{
+            SimpTheorem, SimpTheoremApi as _,
+        };
+        (SimpTheorem::cast_ref(a).proof() == SimpTheorem::cast_ref(b).proof()) as u8
+    }
 
     lean_obj::import! {
         // mkSimpExt's descriptor functions: SimpTheorems.addSimpEntry and the two lambdas below
