@@ -6,7 +6,10 @@
 //! each record into the consumer's overlay.
 //!
 //! Records: a tag byte, then varint fields. An object reference is `id << 1` for an object of
-//! the store and `index << 1 | 1` for the `index`-th record of the blob.
+//! the store and `distance << 1 | 1` for a record of the blob, `distance` counted back from the
+//! record that holds the reference (1: the record just before it); the trailer's reference to the
+//! root counts back from the end. A record's children mostly come right before it, so most
+//! references to records take one byte (Mathlib: 230 MB of absolute indices became 142 MB).
 
 use crate::error::{Error, Result};
 use rustc_hash::FxHashMap;
@@ -65,6 +68,15 @@ enum Key {
     Expr(u32),
 }
 
+/// A field of a record: a reference, in its absolute form (`id << 1` for a store object,
+/// `index << 1 | 1` for the `index`-th record of the blob), written relative to the record; or a
+/// plain number.
+#[derive(Clone, Copy)]
+enum F {
+    R(u64),
+    N(u64),
+}
+
 /// Encodes the local objects reachable from a root.
 struct Enc<'a, T: Terms> {
     t: &'a T,
@@ -79,6 +91,28 @@ impl<T: Terms> Enc<'_, T> {
         self.count += 1;
         self.done.insert(key, i);
         u64::from(i) << 1 | 1
+    }
+
+    /// A reference field of the record about to be recorded (index `self.count`): a record of
+    /// the blob as its distance back from it.
+    fn put_ref(&mut self, r: u64) {
+        let r = if r & 1 == 1 {
+            (u64::from(self.count) - (r >> 1)) << 1 | 1
+        } else {
+            r
+        };
+        var(&mut self.out, r);
+    }
+
+    /// The tag and fields of the record about to be recorded.
+    fn put(&mut self, tag: u8, fields: &[F]) {
+        self.out.push(tag);
+        for &f in fields {
+            match f {
+                F::R(r) => self.put_ref(r),
+                F::N(n) => var(&mut self.out, n),
+            }
+        }
     }
 
     /// The reference to a store or blob object, encoding it first if it is local and new.
@@ -107,16 +141,12 @@ impl<T: Terms> Enc<'_, T> {
             NameView::Anonymous => u64::from(NameId::ANONYMOUS.0) << 1,
             NameView::Str(p, s) => {
                 let (p, s) = (self.name(p), self.str(s));
-                self.out.push(T_NAME_STR);
-                var(&mut self.out, p);
-                var(&mut self.out, s);
+                self.put(T_NAME_STR, &[F::R(p), F::R(s)]);
                 self.record(Key::Name(n.0))
             }
             NameView::Num(p, v) => {
                 let p = self.name(p);
-                self.out.push(T_NAME_NUM);
-                var(&mut self.out, p);
-                var(&mut self.out, v);
+                self.put(T_NAME_NUM, &[F::R(p), F::N(v)]);
                 self.record(Key::Name(n.0))
             }
         }
@@ -133,8 +163,7 @@ impl<T: Terms> Enc<'_, T> {
             LevelView::Zero => u64::from(LevelId::ZERO.0) << 1,
             LevelView::Succ(a) => {
                 let a = self.level(a);
-                self.out.push(T_SUCC);
-                var(&mut self.out, a);
+                self.put(T_SUCC, &[F::R(a)]);
                 self.record(Key::Level(l.0))
             }
             LevelView::Max(a, b) | LevelView::IMax(a, b) => {
@@ -144,9 +173,7 @@ impl<T: Terms> Enc<'_, T> {
                     T_IMAX
                 };
                 let (a, b) = (self.level(a), self.level(b));
-                self.out.push(tag);
-                var(&mut self.out, a);
-                var(&mut self.out, b);
+                self.put(tag, &[F::R(a), F::R(b)]);
                 self.record(Key::Level(l.0))
             }
             LevelView::Param(x) | LevelView::MVar(x) => {
@@ -156,8 +183,7 @@ impl<T: Terms> Enc<'_, T> {
                     T_LMVAR
                 };
                 let x = self.name(x);
-                self.out.push(tag);
-                var(&mut self.out, x);
+                self.put(tag, &[F::R(x)]);
                 self.record(Key::Level(l.0))
             }
         }
@@ -171,12 +197,11 @@ impl<T: Terms> Enc<'_, T> {
             return u64::from(i) << 1 | 1;
         }
         let items: Vec<LevelId> = self.t.levels(ls).to_vec();
-        let refs: Vec<u64> = items.iter().map(|l| self.level(*l)).collect();
-        self.out.push(T_LEVELS);
-        var(&mut self.out, refs.len() as u64);
-        for r in refs {
-            var(&mut self.out, r);
+        let mut fields = vec![F::N(items.len() as u64)];
+        for l in items {
+            fields.push(F::R(self.level(l)));
         }
+        self.put(T_LEVELS, &fields);
         self.record(Key::Levels(ls.0))
     }
 
@@ -196,16 +221,16 @@ impl<T: Terms> Enc<'_, T> {
         self.record(Key::Nat(n.0))
     }
 
-    fn nat_value(&mut self, v: NatValue, fields: &mut Vec<u64>) {
+    fn nat_value(&mut self, v: NatValue, fields: &mut Vec<F>) {
         match v {
             NatValue::Small(x) => {
-                fields.push(0);
-                fields.push(x);
+                fields.push(F::N(0));
+                fields.push(F::N(x));
             }
             NatValue::Big(id) => {
                 let r = self.nat(id);
-                fields.push(1);
-                fields.push(r);
+                fields.push(F::N(1));
+                fields.push(F::R(r));
             }
         }
     }
@@ -218,51 +243,48 @@ impl<T: Terms> Enc<'_, T> {
             return u64::from(i) << 1 | 1;
         }
         let kvs = self.t.mdata(m).0.clone();
-        let mut fields = vec![kvs.len() as u64];
+        let mut fields = vec![F::N(kvs.len() as u64)];
         for (k, v) in kvs {
-            fields.push(self.name(k));
+            fields.push(F::R(self.name(k)));
             match v {
                 DataValue::String(s) => {
-                    fields.push(0);
-                    fields.push(self.str(s));
+                    fields.push(F::N(0));
+                    fields.push(F::R(self.str(s)));
                 }
                 DataValue::Bool(b) => {
-                    fields.push(1);
-                    fields.push(u64::from(b));
+                    fields.push(F::N(1));
+                    fields.push(F::N(u64::from(b)));
                 }
                 DataValue::Name(n) => {
-                    fields.push(2);
-                    fields.push(self.name(n));
+                    fields.push(F::N(2));
+                    fields.push(F::R(self.name(n)));
                 }
                 DataValue::Nat(n) => {
-                    fields.push(3);
+                    fields.push(F::N(3));
                     self.nat_value(n, &mut fields);
                 }
                 DataValue::Int { neg, mag } => {
-                    fields.push(4);
-                    fields.push(u64::from(neg));
+                    fields.push(F::N(4));
+                    fields.push(F::N(u64::from(neg)));
                     self.nat_value(mag, &mut fields);
                 }
                 DataValue::Syntax(s) => {
-                    fields.push(5);
-                    fields.push(self.syntax(s, 0));
+                    fields.push(F::N(5));
+                    fields.push(F::R(self.syntax(s, 0)));
                 }
             }
         }
-        self.out.push(T_MDATA);
-        for f in fields {
-            var(&mut self.out, f);
-        }
+        self.put(T_MDATA, &fields);
         self.record(Key::MData(m.0))
     }
 
-    fn substring(&mut self, s: Substring, fields: &mut Vec<u64>) {
-        fields.push(self.str(s.str));
-        fields.push(s.start);
-        fields.push(s.stop);
+    fn substring(&mut self, s: Substring, fields: &mut Vec<F>) {
+        fields.push(F::R(self.str(s.str)));
+        fields.push(F::N(s.start));
+        fields.push(F::N(s.stop));
     }
 
-    fn source_info(&mut self, i: SourceInfo, fields: &mut Vec<u64>) {
+    fn source_info(&mut self, i: SourceInfo, fields: &mut Vec<F>) {
         match i {
             SourceInfo::Original {
                 leading,
@@ -270,20 +292,25 @@ impl<T: Terms> Enc<'_, T> {
                 trailing,
                 end_pos,
             } => {
-                fields.push(0);
+                fields.push(F::N(0));
                 self.substring(leading, fields);
-                fields.push(pos);
+                fields.push(F::N(pos));
                 self.substring(trailing, fields);
-                fields.push(end_pos);
+                fields.push(F::N(end_pos));
             }
             SourceInfo::Synthetic {
                 pos,
                 end_pos,
                 canonical,
             } => {
-                fields.extend([1, pos, end_pos, u64::from(canonical)]);
+                fields.extend([
+                    F::N(1),
+                    F::N(pos),
+                    F::N(end_pos),
+                    F::N(u64::from(canonical)),
+                ]);
             }
-            SourceInfo::None => fields.push(2),
+            SourceInfo::None => fields.push(F::N(2)),
         }
     }
 
@@ -298,20 +325,20 @@ impl<T: Terms> Enc<'_, T> {
         let node = self.t.syntax(s).clone();
         let mut fields = Vec::new();
         match node {
-            SyntaxNode::Missing => fields.push(0),
+            SyntaxNode::Missing => fields.push(F::N(0)),
             SyntaxNode::Node { info, kind, args } => {
-                fields.push(1);
+                fields.push(F::N(1));
                 self.source_info(info, &mut fields);
-                fields.push(self.name(kind));
-                fields.push(args.len() as u64);
+                fields.push(F::R(self.name(kind)));
+                fields.push(F::N(args.len() as u64));
                 for a in args {
-                    fields.push(self.syntax(a, depth + 1));
+                    fields.push(F::R(self.syntax(a, depth + 1)));
                 }
             }
             SyntaxNode::Atom { info, val } => {
-                fields.push(2);
+                fields.push(F::N(2));
                 self.source_info(info, &mut fields);
-                fields.push(self.str(val));
+                fields.push(F::R(self.str(val)));
             }
             SyntaxNode::Ident {
                 info,
@@ -319,33 +346,30 @@ impl<T: Terms> Enc<'_, T> {
                 val,
                 preresolved,
             } => {
-                fields.push(3);
+                fields.push(F::N(3));
                 self.source_info(info, &mut fields);
                 self.substring(raw_val, &mut fields);
-                fields.push(self.name(val));
-                fields.push(preresolved.len() as u64);
+                fields.push(F::R(self.name(val)));
+                fields.push(F::N(preresolved.len() as u64));
                 for p in preresolved {
                     match p {
                         Preresolved::Namespace(n) => {
-                            fields.push(0);
-                            fields.push(self.name(n));
+                            fields.push(F::N(0));
+                            fields.push(F::R(self.name(n)));
                         }
                         Preresolved::Decl(n, fs) => {
-                            fields.push(1);
-                            fields.push(self.name(n));
-                            fields.push(fs.len() as u64);
+                            fields.push(F::N(1));
+                            fields.push(F::R(self.name(n)));
+                            fields.push(F::N(fs.len() as u64));
                             for f in fs {
-                                fields.push(self.str(f));
+                                fields.push(F::R(self.str(f)));
                             }
                         }
                     }
                 }
             }
         }
-        self.out.push(T_SYNTAX);
-        for f in fields {
-            var(&mut self.out, f);
-        }
+        self.put(T_SYNTAX, &fields);
         self.record(Key::Syntax(s.0))
     }
 
@@ -380,21 +404,21 @@ impl<T: Terms> Enc<'_, T> {
                 continue;
             }
             stack.pop();
-            let r = |s: &Self, k: ExprId| -> u64 {
-                if k.0 & LOCAL == 0 {
+            let r = |s: &Self, k: ExprId| -> F {
+                F::R(if k.0 & LOCAL == 0 {
                     u64::from(k.0) << 1
                 } else {
                     u64::from(s.done[&Key::Expr(k.0)]) << 1 | 1
-                }
+                })
             };
-            let (tag, fields): (u8, Vec<u64>) = match v {
-                ExprView::BVar(i) => (T_BVAR, vec![u64::from(i)]),
-                ExprView::FVar(f) => (T_FVAR, vec![self.name(NameId(f.0))]),
-                ExprView::MVar(n) => (T_MVAR, vec![self.name(n)]),
-                ExprView::Sort(l) => (T_SORT, vec![self.level(l)]),
+            let (tag, fields): (u8, Vec<F>) = match v {
+                ExprView::BVar(i) => (T_BVAR, vec![F::N(u64::from(i))]),
+                ExprView::FVar(f) => (T_FVAR, vec![F::R(self.name(NameId(f.0)))]),
+                ExprView::MVar(n) => (T_MVAR, vec![F::R(self.name(n))]),
+                ExprView::Sort(l) => (T_SORT, vec![F::R(self.level(l))]),
                 ExprView::Const(n, ls) => {
                     let n = self.name(n);
-                    (T_CONST, vec![n, self.levels(ls)])
+                    (T_CONST, vec![F::R(n), F::R(self.levels(ls))])
                 }
                 ExprView::App(f, a) => (T_APP, vec![r(self, f), r(self, a)]),
                 ExprView::Lam(n, t, b, bi) | ExprView::Pi(n, t, b, bi) => {
@@ -404,31 +428,34 @@ impl<T: Terms> Enc<'_, T> {
                         T_PI
                     };
                     let n = self.name(n);
-                    (tag, vec![n, r(self, t), r(self, b), bi as u64])
+                    (tag, vec![F::R(n), r(self, t), r(self, b), F::N(bi as u64)])
                 }
                 ExprView::Let(n, t, x, b, nd) => {
                     let n = self.name(n);
                     (
                         T_LET,
-                        vec![n, r(self, t), r(self, x), r(self, b), u64::from(nd)],
+                        vec![
+                            F::R(n),
+                            r(self, t),
+                            r(self, x),
+                            r(self, b),
+                            F::N(u64::from(nd)),
+                        ],
                     )
                 }
-                ExprView::NatSmall(x) => (T_NAT_SMALL, vec![x]),
-                ExprView::NatBig(n) => (T_NAT_BIG, vec![self.nat(n)]),
-                ExprView::Str(s) => (T_STR_LIT, vec![self.str(s)]),
+                ExprView::NatSmall(x) => (T_NAT_SMALL, vec![F::N(x)]),
+                ExprView::NatBig(n) => (T_NAT_BIG, vec![F::R(self.nat(n))]),
+                ExprView::Str(s) => (T_STR_LIT, vec![F::R(self.str(s))]),
                 ExprView::MData(m, b) => {
                     let m = self.mdata(m);
-                    (T_MDATA_E, vec![m, r(self, b)])
+                    (T_MDATA_E, vec![F::R(m), r(self, b)])
                 }
                 ExprView::Proj(s, i, b) => {
                     let s = self.name(s);
-                    (T_PROJ, vec![s, u64::from(i), r(self, b)])
+                    (T_PROJ, vec![F::R(s), F::N(u64::from(i)), r(self, b)])
                 }
             };
-            self.out.push(tag);
-            for f in fields {
-                var(&mut self.out, f);
-            }
+            self.put(tag, &fields);
             self.record(Key::Expr(e.0));
         }
         u64::from(self.done[&Key::Expr(root.0)]) << 1 | 1
@@ -446,9 +473,9 @@ pub fn encode<T: Terms>(t: &T, root: ExprId) -> Vec<u8> {
         count: 0,
     };
     let r = e.expr(root);
-    // Trailer: the root reference.
+    // Trailer: the root reference (a record counted back from the end).
     e.out.push(0xff);
-    var(&mut e.out, r);
+    e.put_ref(r);
     e.out
 }
 
@@ -483,22 +510,30 @@ impl Dec<'_> {
     }
 }
 
+/// The object a reference names: a store id, or the record `distance` back from the record being
+/// read (`objs.len()` records read so far).
+fn resolve(r: u64, objs: &[u32]) -> Result<u32> {
+    let bad = || Error::Corrupt("bad reference in proof blob".into());
+    if r & 1 == 0 {
+        u32::try_from(r >> 1).map_err(|_| bad())
+    } else {
+        let d = usize::try_from(r >> 1).map_err(|_| bad())?;
+        if d == 0 || d > objs.len() {
+            return Err(bad());
+        }
+        Ok(objs[objs.len() - d])
+    }
+}
+
 /// Decode a proof blob into `t`, returning the root expression.
 pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
     let mut d = Dec { b: blob, pos: 0 };
     let mut objs: Vec<u32> = Vec::new();
-    let bad = || Error::Corrupt("bad reference in proof blob".into());
+    let bad = || Error::Corrupt("bad index in proof blob".into());
     loop {
         let tag = d.byte()?;
         // A reference to a store object or to an earlier record.
-        let get = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<u32> {
-            let r = d.var()?;
-            if r & 1 == 0 {
-                u32::try_from(r >> 1).map_err(|_| bad())
-            } else {
-                objs.get((r >> 1) as usize).copied().ok_or_else(bad)
-            }
-        };
+        let get = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<u32> { resolve(d.var()?, objs) };
         let id = match tag {
             0xff => {
                 let root = get(&mut d, &objs)?;
@@ -573,14 +608,7 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
                     let nat_value = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<NatValue> {
                         Ok(match d.var()? {
                             0 => NatValue::Small(d.var()?),
-                            _ => {
-                                let r = d.var()?;
-                                NatValue::Big(NatId(if r & 1 == 0 {
-                                    u32::try_from(r >> 1).map_err(|_| bad())?
-                                } else {
-                                    *objs.get((r >> 1) as usize).ok_or_else(bad)?
-                                }))
-                            }
+                            _ => NatValue::Big(NatId(resolve(d.var()?, objs)?)),
                         })
                     };
                     let v = match d.var()? {
@@ -604,12 +632,7 @@ pub fn decode<T: TermsMut>(blob: &[u8], t: &mut T) -> Result<ExprId> {
             }
             T_SYNTAX => {
                 let substring = |d: &mut Dec<'_>, objs: &Vec<u32>| -> Result<Substring> {
-                    let r = d.var()?;
-                    let s = if r & 1 == 0 {
-                        u32::try_from(r >> 1).map_err(|_| bad())?
-                    } else {
-                        *objs.get((r >> 1) as usize).ok_or_else(bad)?
-                    };
+                    let s = resolve(d.var()?, objs)?;
                     Ok(Substring {
                         str: StrId(s),
                         start: d.var()?,

@@ -29,7 +29,7 @@ The database stores the data of every module once and resolves an environment at
 | Modules | names, import lists with flags, source fingerprints, per-module ranges | fixed-size records | at open (a few hundred KB) |
 | Interface terms | names, levels, expressions of all types and exposed definitions, hash-consed across the closure, 128-bit fingerprint per constant | a frozen slean-term store, mapped (zero copy): a database term id is a slean-term id | pages on first touch |
 | Constants | name, kind, universe parameters, type, value reference, kind-specific data; exported and private versions | fixed-size records + side tables | pages on first touch |
-| Proofs | theorem values (and other non-exposed values) | per-declaration blobs of nodes referencing interface ids, compressed | on demand, into a slean-term `Local` overlay |
+| Proofs | theorem values (and other non-exposed values) | per-declaration blobs of nodes referencing interface ids, optionally in zstd blocks; in the database file, in a companion `.proofs` file, or left out (below) | on demand, into a slean-term `Local` overlay |
 | Name index | name -> constant records (several for duplicates) | open-addressing hash table on Lean's `Name.hash` | pages on first touch |
 | Extension entries | every module's entries for every extension, as Lean objects | compacted object regions (the `.olean` object layout, rebased into the database) | on demand |
 | Indexes | instances, simp lemmas, unification hints, `ext` lemmas, notations and parser tokens, reducibility, ... | global discrimination tries whose values carry (module, entry index); a query filters and orders by the environment | on demand |
@@ -62,10 +62,30 @@ The database stores the fingerprint of every name, level and expression of its t
 
 slean-db also provides the storage of the build track's store (INCREMENTAL.md §8): a mapped append-only blob file and an action-cache file (an open-addressing index on 128-bit keys whose values are short entry lists), one writer and many readers under a file lock, crash-safe appends. The build track owns their schema.
 
+## Proof tier layouts (spec 018 FR8, DEC-3)
+
+Downstream elaboration never reads a theorem's proof, so the proof tier can live apart from the interface: in the database file (`inline`), in a companion file next to it (`<db>.proofs`, attached with `Db::attach_proofs`), or nowhere (`omit`: an interface-only database, whose proof requests fail with `Error::NoProofs`). Either way the blobs can be compressed in zstd blocks of about 256 KiB (pure Rust, `ruzstd`'s fastest level), decompressed on demand into a cache bounded by `SLEAN_DB_PROOF_CACHE_MB` (256 MB by default). A companion file records the interface it belongs to (`ProofMetaRec::interface_id`, BLAKE3 of the module and constant tables) and the fingerprint of its own sections, and attaches only to that database. `slean-db relayout` converts a database between layouts without rebuilding, copying every other section byte for byte.
+
+Inside a blob, a reference to one of its own records is its distance back from the record holding it (1 for the record just before), so the children a record follows take one byte: Mathlib's proof blobs went from 577.7 MB (absolute record indices) to 492.2 MB, and compress 1.83x instead of 1.32x.
+
+Mathlib v4.36.0 (11,125 modules, 554,342 proofs; measured Dec 11 2026, same machine):
+
+| Layout | Database file | Proofs file | Total |
+|---|--:|--:|--:|
+| inline, plain | 3,401 MB | | 3,401 MB |
+| inline, zstd | 3,176 MB | | 3,176 MB |
+| companion, plain | 2,905 MB | 497 MB | 3,401 MB |
+| companion, zstd | 2,905 MB | 271 MB | 3,176 MB |
+| interface only | 2,905 MB | | 2,905 MB |
+
+The interface file is the term store (1,900 MB), the fingerprint tables (772 MB, for the build track) and the records and indexes (232 MB). Decoding every proof (30 threads): 0.33 s plain, 0.77 s from zstd blocks with the default cache (1,889 block decompressions), 0.85 s with a 16 MB cache.
+
 ## Commands
 
-- `slean db build --out <file> --roots <modules> <search path>`: build a database from `.olean` files.
-- `slean db stats <file>`, `slean db find <file> <name>`: inspect.
+- `slean db build --out <file> --roots <modules> <search path>`: build a database from `.olean` files (development tool `slean-db build --out=<file> --roots=A,B [--layout=inline|companion|omit] [--compress[=BYTES]] <search path>`).
+- `slean-db relayout <db> --out=<file> [--layout=...] [--compress[=BYTES]]`: the same database with its proofs laid out anew.
+- `slean db stats <file>`, `slean db find <file> <name>`: inspect (`slean-db stats <file> --sections`: the size of every section).
+- `slean-db proofs <db> [--cache-mb=N] [--release]`: decode every proof, reporting time, the block cache and peak memory.
 - `slean check --olean <project>` (O2) re-verifies every declaration with slean-kernel, reading constants from `.olean` files or from a database.
 
 ## Milestones

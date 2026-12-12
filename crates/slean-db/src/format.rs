@@ -5,11 +5,15 @@
 //!                      section table: (id u32, 0 u32, offset u64, len u64) per section
 //! sections             4096-byte aligned, little-endian
 //! ```
+//!
+//! A companion proofs file (spec 018 FR8, `slean-db build --proofs=companion`) has the same
+//! layout and holds only the proof tier's sections, `PROOF_META` naming the database it belongs
+//! to.
 
 use crate::error::{Error, Result};
 
 pub const MAGIC: &[u8; 8] = b"SLEANDB1";
-pub const VERSION: u32 = 3;
+pub const VERSION: u32 = 4;
 pub const HEADER_SIZE: usize = 4096;
 pub const ALIGN: usize = 4096;
 pub const NONE: u32 = u32::MAX;
@@ -31,10 +35,16 @@ pub mod sec {
     pub const NAME_FIRST: u32 = 6;
     /// `u64` byte offsets of the proof blobs, one more than the number of proofs.
     pub const PROOF_OFFSETS: u32 = 7;
-    /// Proof blobs (see `crate::proof`).
+    /// Proof blobs (see `crate::proof`), uncompressed.
     pub const PROOFS: u32 = 8;
     /// Root modules the database was built for (module indices, `u32`).
     pub const ROOTS: u32 = 9;
+    /// The proof tier's descriptor ([`crate::proofs::ProofMetaRec`]): whether the proofs are in
+    /// this file, in a companion file or left out (spec 018 FR8). A companion file has it too.
+    pub const PROOF_META: u32 = 10;
+    /// Compressed proof blocks: [`crate::proofs::BlockRec`] per block, and their bytes.
+    pub const PROOF_BLOCKS: u32 = 11;
+    pub const PROOFS_Z: u32 = 12;
     /// Instance index (`Lean.Meta.instanceExtension`): [`super::InstRec`] per entry, in
     /// module order then entry order.
     pub const INST_ENTRIES: u32 = 20;
@@ -80,6 +90,52 @@ pub mod sec {
     pub const EXT_ARRAYS: u32 = 47;
     /// Fingerprint of every entry (`u128`), array by array.
     pub const EXT_FPS: u32 = 48;
+}
+
+/// The name of section `id` (as in [`sec`]), for statistics.
+pub fn section_name(id: u32) -> &'static str {
+    match id {
+        sec::TERMS => "TERMS",
+        sec::MODULES => "MODULES",
+        sec::IMPORTS => "IMPORTS",
+        sec::CONSTS => "CONSTS",
+        sec::EXTRA => "EXTRA",
+        sec::NAME_FIRST => "NAME_FIRST",
+        sec::PROOF_OFFSETS => "PROOF_OFFSETS",
+        sec::PROOFS => "PROOFS",
+        sec::ROOTS => "ROOTS",
+        sec::PROOF_META => "PROOF_META",
+        sec::PROOF_BLOCKS => "PROOF_BLOCKS",
+        sec::PROOFS_Z => "PROOFS_Z",
+        sec::INST_ENTRIES => "INST_ENTRIES",
+        sec::INST_KEYS => "INST_KEYS",
+        sec::INST_SYNTH => "INST_SYNTH",
+        sec::INST_NODES => "INST_NODES",
+        sec::INST_CHILDREN => "INST_CHILDREN",
+        sec::INST_VALUES => "INST_VALUES",
+        sec::INST_MODS => "INST_MODS",
+        sec::INST_ROOTS => "INST_ROOTS",
+        sec::INST_DEFAULTS => "INST_DEFAULTS",
+        sec::SIMP_SETS => "SIMP_SETS",
+        sec::SIMP_ENTRIES => "SIMP_ENTRIES",
+        sec::SIMP_KEYS => "SIMP_KEYS",
+        sec::SIMP_EXTRA => "SIMP_EXTRA",
+        sec::SIMP_NODES => "SIMP_NODES",
+        sec::SIMP_CHILDREN => "SIMP_CHILDREN",
+        sec::SIMP_VALUES => "SIMP_VALUES",
+        sec::SIMP_MODS => "SIMP_MODS",
+        sec::SIMP_ROOTS => "SIMP_ROOTS",
+        sec::FP_NAMES => "FP_NAMES",
+        sec::FP_LEVELS => "FP_LEVELS",
+        sec::FP_EXPRS => "FP_EXPRS",
+        sec::FP_CONSTS => "FP_CONSTS",
+        sec::FP_META => "FP_META",
+        sec::EXT_NAMES => "EXT_NAMES",
+        sec::EXT_MODS => "EXT_MODS",
+        sec::EXT_ARRAYS => "EXT_ARRAYS",
+        sec::EXT_FPS => "EXT_FPS",
+        _ => "?",
+    }
 }
 
 /// A module.

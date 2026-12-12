@@ -26,6 +26,8 @@ pub struct BuildStats {
     pub constants: usize,
     pub proofs: usize,
     pub proof_bytes: usize,
+    /// The bytes the proof tier's sections take (compressed or not), wherever they go.
+    pub proof_stored_bytes: usize,
     pub instances: usize,
     pub simp_sets: usize,
     pub simp_entries: usize,
@@ -186,8 +188,43 @@ fn small(v: u64, what: &str) -> Result<u32> {
     u32::try_from(v).map_err(|_| Error::Unsupported(format!("{what} {v} exceeds 32 bits")))
 }
 
-/// Build a database for the closure of `roots`. Returns the file's bytes.
+/// Where a build puts the proofs (spec 018 FR8).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ProofsMode {
+    /// In the database file.
+    #[default]
+    Inline,
+    /// In a companion file ([`Built::proofs`]), which [`crate::Db::attach_proofs`] attaches.
+    Companion,
+    /// Nowhere: an interface-only database.
+    Omit,
+}
+
+/// How to build a database.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct BuildOptions {
+    pub proofs: ProofsMode,
+    /// Compress the proofs in zstd blocks of at least this many bytes (0: uncompressed; see
+    /// [`crate::proofs::DEFAULT_BLOCK`]).
+    pub block_size: usize,
+}
+
+/// What [`build_with`] wrote: the database file, and its companion proofs file.
+pub struct Built {
+    pub main: Vec<u8>,
+    pub proofs: Option<Vec<u8>>,
+    pub stats: BuildStats,
+}
+
+/// Build a database for the closure of `roots`, proofs inline and uncompressed. Returns the
+/// file's bytes.
 pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildStats)> {
+    let b = build_with(search, roots, BuildOptions::default())?;
+    Ok((b.main, b.stats))
+}
+
+/// Build a database for the closure of `roots`.
+pub fn build_with(search: &SearchPath, roots: &[ModName], opts: BuildOptions) -> Result<Built> {
     let mut stats = BuildStats::default();
     let t = Instant::now();
     let closure = open_closure(search, roots)?;
@@ -440,14 +477,13 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     let mut imports: Vec<u8> = Vec::new();
     let mut consts: Vec<ConstRec> = Vec::new();
     let mut extra: Vec<u32> = Vec::new();
-    let mut proof_offsets: Vec<u8> = Vec::new();
+    let mut proof_offsets: Vec<u64> = vec![0];
     let mut proofs: Vec<u8> = Vec::new();
     let mut nproofs = 0u32;
     let mut const_fps: Vec<u8> = Vec::new();
     let counts = frozen.counts();
     let mut name_first = vec![0u32; counts.names as usize];
     let mut name_last = vec![NONE; counts.names as usize];
-    format::put_u64(&mut proof_offsets, 0);
     for (mi, (out, mod_blobs)) in outs.iter().zip(&blobs).enumerate() {
         let imports_off = (imports.len() / 8) as u32;
         for (n, f) in &out.imports {
@@ -468,7 +504,7 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
                 let (blob, pf) = blob_iter.next().expect("one blob per proof");
                 proof_fp = Some(*pf);
                 proofs.extend_from_slice(blob);
-                format::put_u64(&mut proof_offsets, proofs.len() as u64);
+                proof_offsets.push(proofs.len() as u64);
                 nproofs += 1;
                 nproofs - 1
             } else {
@@ -650,57 +686,162 @@ pub fn build(search: &SearchPath, roots: &[ModName]) -> Result<(Vec<u8>, BuildSt
     for x in name_first {
         format::put_u32(&mut name_first_bytes, x);
     }
-    let file = format::assemble(
-        &lean_version,
-        &githash,
-        &[
-            (sec::TERMS, terms),
-            (sec::MODULES, format::records_bytes(&modules)),
-            (sec::IMPORTS, imports),
-            (sec::CONSTS, format::records_bytes(&consts)),
-            (sec::EXTRA, extra_bytes),
-            (sec::NAME_FIRST, name_first_bytes),
-            (sec::PROOF_OFFSETS, proof_offsets),
-            (sec::PROOFS, proofs),
-            (sec::ROOTS, roots_sec),
-            (sec::INST_ENTRIES, format::records_bytes(&inst_recs)),
-            (sec::INST_KEYS, format::records_bytes(&inst_keys)),
-            (sec::INST_SYNTH, format::records_bytes(&inst_synth)),
-            (sec::INST_NODES, format::records_bytes(&inst_trie.nodes)),
-            (
-                sec::INST_CHILDREN,
-                format::records_bytes(&inst_trie.children),
-            ),
-            (sec::INST_VALUES, format::records_bytes(&inst_trie.values)),
-            (sec::INST_MODS, format::records_bytes(&inst_trie.mods)),
-            (sec::INST_ROOTS, format::records_bytes(&inst_trie.roots)),
-            (sec::INST_DEFAULTS, format::records_bytes(&defaults)),
-            (sec::SIMP_SETS, format::records_bytes(&simp_sets)),
-            (sec::SIMP_ENTRIES, format::records_bytes(&simp_recs)),
-            (sec::SIMP_KEYS, format::records_bytes(&simp_keys)),
-            (sec::SIMP_EXTRA, format::records_bytes(&simp_extra)),
-            (sec::SIMP_NODES, format::records_bytes(&simp_tries.nodes)),
-            (
-                sec::SIMP_CHILDREN,
-                format::records_bytes(&simp_tries.children),
-            ),
-            (sec::SIMP_VALUES, format::records_bytes(&simp_tries.values)),
-            (sec::SIMP_MODS, format::records_bytes(&simp_tries.mods)),
-            (sec::SIMP_ROOTS, format::records_bytes(&simp_tries.roots)),
-            (sec::FP_NAMES, format::records_bytes(&fps.names)),
-            (sec::FP_LEVELS, format::records_bytes(&fps.levels)),
-            (sec::FP_EXPRS, format::records_bytes(&fps.exprs)),
-            (sec::FP_CONSTS, const_fps),
-            (sec::FP_META, crate::fp::FP_VERSION.to_le_bytes().to_vec()),
-            (sec::EXT_NAMES, format::records_bytes(&ext_names)),
-            (sec::EXT_MODS, format::records_bytes(&ext_mods)),
-            (sec::EXT_ARRAYS, format::records_bytes(&ext_arrays)),
-            (sec::EXT_FPS, format::records_bytes(&ext_fps)),
-        ],
-    );
+    let modules_bytes = format::records_bytes(&modules);
+    let consts_bytes = format::records_bytes(&consts);
+    // The proof tier (spec 018 FR8): its sections, then where they go.
+    let interface_id =
+        crate::proofs::interface_id(terms.len(), &modules_bytes, &consts_bytes, &extra_bytes);
+    let tier = crate::proofs::sections(proofs, &proof_offsets, opts.block_size);
+    let mut meta = tier.meta;
+    meta.interface_id = interface_id;
+    meta.kind = match opts.proofs {
+        ProofsMode::Inline => crate::proofs::kind::INLINE,
+        ProofsMode::Companion => crate::proofs::kind::COMPANION,
+        ProofsMode::Omit => crate::proofs::kind::OMITTED,
+    };
+    stats.proof_stored_bytes = tier.offsets.len() + tier.blocks.len() + tier.data.len();
+    let tier_sections = tier.into_list(meta);
+    let mut sections: Vec<(u32, Vec<u8>)> = vec![
+        (sec::TERMS, terms),
+        (sec::MODULES, modules_bytes),
+        (sec::IMPORTS, imports),
+        (sec::CONSTS, consts_bytes),
+        (sec::EXTRA, extra_bytes),
+        (sec::NAME_FIRST, name_first_bytes),
+        (sec::ROOTS, roots_sec),
+        (sec::INST_ENTRIES, format::records_bytes(&inst_recs)),
+        (sec::INST_KEYS, format::records_bytes(&inst_keys)),
+        (sec::INST_SYNTH, format::records_bytes(&inst_synth)),
+        (sec::INST_NODES, format::records_bytes(&inst_trie.nodes)),
+        (
+            sec::INST_CHILDREN,
+            format::records_bytes(&inst_trie.children),
+        ),
+        (sec::INST_VALUES, format::records_bytes(&inst_trie.values)),
+        (sec::INST_MODS, format::records_bytes(&inst_trie.mods)),
+        (sec::INST_ROOTS, format::records_bytes(&inst_trie.roots)),
+        (sec::INST_DEFAULTS, format::records_bytes(&defaults)),
+        (sec::SIMP_SETS, format::records_bytes(&simp_sets)),
+        (sec::SIMP_ENTRIES, format::records_bytes(&simp_recs)),
+        (sec::SIMP_KEYS, format::records_bytes(&simp_keys)),
+        (sec::SIMP_EXTRA, format::records_bytes(&simp_extra)),
+        (sec::SIMP_NODES, format::records_bytes(&simp_tries.nodes)),
+        (
+            sec::SIMP_CHILDREN,
+            format::records_bytes(&simp_tries.children),
+        ),
+        (sec::SIMP_VALUES, format::records_bytes(&simp_tries.values)),
+        (sec::SIMP_MODS, format::records_bytes(&simp_tries.mods)),
+        (sec::SIMP_ROOTS, format::records_bytes(&simp_tries.roots)),
+        (sec::FP_NAMES, format::records_bytes(&fps.names)),
+        (sec::FP_LEVELS, format::records_bytes(&fps.levels)),
+        (sec::FP_EXPRS, format::records_bytes(&fps.exprs)),
+        (sec::FP_CONSTS, const_fps),
+        (sec::FP_META, crate::fp::FP_VERSION.to_le_bytes().to_vec()),
+        (sec::EXT_NAMES, format::records_bytes(&ext_names)),
+        (sec::EXT_MODS, format::records_bytes(&ext_mods)),
+        (sec::EXT_ARRAYS, format::records_bytes(&ext_arrays)),
+        (sec::EXT_FPS, format::records_bytes(&ext_fps)),
+    ];
+    let companion = match opts.proofs {
+        ProofsMode::Inline => {
+            sections.extend(tier_sections);
+            None
+        }
+        ProofsMode::Companion => {
+            sections.push((sec::PROOF_META, format::records_bytes(&[meta])));
+            Some(format::assemble(&lean_version, &githash, &tier_sections))
+        }
+        ProofsMode::Omit => {
+            sections.push((sec::PROOF_META, format::records_bytes(&[meta])));
+            None
+        }
+    };
+    let file = format::assemble(&lean_version, &githash, &sections);
     stats.assemble = t.elapsed();
     stats.total_bytes = file.len();
-    Ok((file, stats))
+    Ok(Built {
+        main: file,
+        proofs: companion,
+        stats,
+    })
+}
+
+/// The proof tier's section ids (`PROOF_META` and the sections it locates).
+const PROOF_SECTIONS: [u32; 5] = [
+    sec::PROOF_META,
+    sec::PROOF_OFFSETS,
+    sec::PROOFS,
+    sec::PROOF_BLOCKS,
+    sec::PROOFS_Z,
+];
+
+/// The same database with its proofs laid out as `opts` says (spec 018 FR8): inline, in a
+/// companion file or left out, plain or in zstd blocks. Every other section is copied unchanged,
+/// so the result resolves every module, constant, extension entry and index as `db` does, and
+/// a companion file it writes attaches to it. `db` needs its proofs (inline or attached) unless
+/// they are left out.
+pub fn relayout(db: &crate::Db, opts: BuildOptions) -> Result<Built> {
+    let t = Instant::now();
+    let mut stats = BuildStats::default();
+    let mut sections: Vec<(u32, Vec<u8>)> = db
+        .sections()
+        .iter()
+        .filter(|(id, _)| !PROOF_SECTIONS.contains(id))
+        .map(|(id, _)| (*id, db.section_bytes(*id).unwrap_or_default().to_vec()))
+        .collect();
+    let old = db.proof_meta;
+    let mut meta = crate::proofs::ProofMetaRec {
+        count: old.count,
+        interface_id: old.interface_id,
+        ..Default::default()
+    };
+    let tier = if opts.proofs == ProofsMode::Omit {
+        None
+    } else {
+        let mut stream = Vec::new();
+        let mut offsets = Vec::with_capacity(old.count as usize + 1);
+        offsets.push(0u64);
+        for i in 0..old.count {
+            stream.extend_from_slice(&db.proof_blob(i)?);
+            offsets.push(stream.len() as u64);
+        }
+        stats.proof_bytes = stream.len();
+        let tier = crate::proofs::sections(stream, &offsets, opts.block_size);
+        meta.compressed = tier.meta.compressed;
+        meta.proofs_id = tier.meta.proofs_id;
+        stats.proof_stored_bytes = tier.offsets.len() + tier.blocks.len() + tier.data.len();
+        Some(tier)
+    };
+    meta.kind = match opts.proofs {
+        ProofsMode::Inline => crate::proofs::kind::INLINE,
+        ProofsMode::Companion => crate::proofs::kind::COMPANION,
+        ProofsMode::Omit => crate::proofs::kind::OMITTED,
+    };
+    let mut companion = None;
+    match (opts.proofs, tier) {
+        (ProofsMode::Inline, Some(tier)) => sections.extend(tier.into_list(meta)),
+        (ProofsMode::Companion, Some(tier)) => {
+            sections.push((sec::PROOF_META, format::records_bytes(&[meta])));
+            companion = Some(format::assemble(
+                &db.lean_version,
+                &db.githash,
+                &tier.into_list(meta),
+            ));
+        }
+        _ => sections.push((sec::PROOF_META, format::records_bytes(&[meta]))),
+    }
+    let main = format::assemble(&db.lean_version, &db.githash, &sections);
+    stats.modules = db.modules().len();
+    stats.constants = db.consts().len();
+    stats.proofs = old.count as usize;
+    stats.total_bytes = main.len();
+    stats.assemble = t.elapsed();
+    Ok(Built {
+        main,
+        proofs: companion,
+        stats,
+    })
 }
 
 fn names(out: &mut Vec<u32>, ns: &[NameId]) {
