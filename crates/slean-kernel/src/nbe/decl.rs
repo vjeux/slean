@@ -29,7 +29,7 @@ fn debug_decl() -> bool {
     *S.get_or_init(|| std::env::var_os("SLEAN_DEBUG_DECL").is_some())
 }
 
-impl Vk<'_> {
+impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
     /// Starts checking a declaration with universe parameters `ps`.
     fn begin(&mut self, ps: &[NameId]) {
         let levels: smallvec::SmallVec<[LevelId; 4]> =
@@ -162,7 +162,8 @@ impl Vk<'_> {
                         self.name_str(t.cval.name)
                     ));
                 }
-                self.check_value(&t.cval, t.value)
+                let v = self.theorem_value(t.cval.name, t.value)?;
+                self.check_value(&t.cval, v)
             }
             ConstantInfo::Opaque(o) => {
                 self.check_header(&o.cval)?;
@@ -178,7 +179,7 @@ impl Vk<'_> {
 /// checks each in: the constants before the block for the types of its types, those and its
 /// inductive types for its constructors' types, the whole block for its recursors' types.
 /// A term the evaluation-based checker declines on is left to the reference port.
-impl crate::inductive::BlockChecker for Vk<'_> {
+impl<const OVERLAY: bool> crate::inductive::BlockChecker for Vk<'_, OVERLAY> {
     fn check_block_term(
         &mut self,
         e: ExprId,
@@ -229,21 +230,27 @@ fn handled(d: &ExportDecl) -> bool {
 }
 
 /// One kernel thread: the evaluation-based checker and the reference port.
-pub struct Worker<'a> {
-    pub(crate) vk: Vk<'a>,
+pub struct Worker<'a, const OVERLAY: bool = false> {
+    pub(crate) vk: Vk<'a, OVERLAY>,
     pub(crate) tc: Checker<'a>,
 }
 
 /// Local terms the reference port keeps before starting a new session.
 const REF_SESSION_EXPRS: usize = 1 << 22;
 
-impl<'a> Worker<'a> {
+impl<'a, const OVERLAY: bool> Worker<'a, OVERLAY> {
     /// A worker for the declarations of `env` (built by [`crate::build_env`]).
-    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a> {
+    pub fn new(store: &'a Frozen, env: &'a Env) -> Worker<'a, OVERLAY> {
         Worker {
             vk: Vk::new(store, env),
             tc: Checker::new(store, env),
         }
+    }
+
+    /// Uses `values` for the theorem values left out of the store (spec 014 FR12).
+    pub fn set_theorem_values(&mut self, values: Option<crate::TheoremSource>) {
+        self.vk.set_theorem_values(values.clone());
+        self.tc.set_theorem_values(values);
     }
 
     /// Declares the room left on the current thread's stack.
@@ -286,7 +293,9 @@ impl<'a> Worker<'a> {
             };
             if debug_decl() {
                 eprintln!("type: {}", self.tc.pp(c.cval().ty));
-                if let Some(v) = c.value() {
+                if let Some(v) = c.value()
+                    && v != ExprId::NONE
+                {
                     eprintln!("value: {}", self.tc.pp(v));
                 }
             }
@@ -358,6 +367,20 @@ pub fn check_export_nbe(store: &Frozen, decls: &[ExportDecl], opts: &CheckOption
 /// [`check_export_nbe`] in an environment already built from `decls`
 /// ([`crate::build_env`]).
 pub fn check_nbe_with_env(
+    store: &Frozen,
+    env: &Env,
+    decls: &[ExportDecl],
+    opts: &CheckOptions,
+) -> CheckReport {
+    // Only a check with theorem values outside the store reads overlay terms (spec 014 FR12).
+    if opts.theorem_values.is_some() {
+        check_nbe_impl::<true>(store, env, decls, opts)
+    } else {
+        check_nbe_impl::<false>(store, env, decls, opts)
+    }
+}
+
+fn check_nbe_impl<const OVERLAY: bool>(
     store: &Frozen,
     env: &Env,
     decls: &[ExportDecl],
@@ -463,7 +486,8 @@ pub fn check_nbe_with_env(
                 .name(format!("slean-kernel-{i}"))
                 .stack_size(crate::tc::STACK_SIZE)
                 .spawn_scoped(s, move || {
-                    let mut w = Worker::new(store, env);
+                    let mut w = Worker::<OVERLAY>::new(store, env);
+                    w.set_theorem_values(opts.theorem_values.clone());
                     w.set_stack_room(crate::tc::STACK_SIZE);
                     let mut mine: Vec<(f64, usize)> = Vec::new();
                     // The latest declaration (in file order) this worker checked since it last
@@ -499,7 +523,8 @@ pub fn check_nbe_with_env(
                             && (decl_terms(&decls[k])
                                 .iter()
                                 .any(|&e| orders.of(store, env, e) > k as u32 + own)
-                                || names_own_ctor_or_rec(store, &decls[k]))
+                                || names_own_ctor_or_rec(store, &decls[k])
+                                || value_left_out(&decls[k]))
                         {
                             w.reset();
                             latest = None;
@@ -764,7 +789,8 @@ pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
     match d {
         ExportDecl::Constant(c) => {
             v.push(c.cval().ty);
-            v.extend(c.value());
+            // A theorem value left out of the store is checked when it is loaded.
+            v.extend(c.value().filter(|&v| v != ExprId::NONE));
         }
         ExportDecl::Inductive { types, ctors, recs } => {
             v.extend(types.iter().map(|t| t.cval.ty));
@@ -776,4 +802,11 @@ pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
         }
     }
     v
+}
+
+/// Whether `d` is a theorem whose value the store left out (spec 014 FR12): what its value
+/// names is not known before it is loaded, so a worker drops what it learnt before checking it
+/// after a later declaration.
+fn value_left_out(d: &ExportDecl) -> bool {
+    matches!(d, ExportDecl::Constant(ConstantInfo::Thm(t)) if t.value == ExprId::NONE)
 }

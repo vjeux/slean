@@ -167,7 +167,7 @@ pub fn to_kernel(c: &CI) -> Result<decl::ConstantInfo> {
 }
 
 /// The constants an expression refers to (`visited` is a scratch set).
-fn collect_consts(
+pub fn collect_consts(
     t: &impl Terms,
     e: ExprId,
     visited: &mut FxHashSet<u32>,
@@ -206,10 +206,13 @@ fn collect_consts(
     }
 }
 
-/// The terms of a kernel constant.
+/// The terms of a kernel constant that are in the store (not a theorem value left out:
+/// `ExprId::NONE`).
 fn exprs_of(c: &decl::ConstantInfo, out: &mut Vec<ExprId>) {
     out.push(c.cval().ty);
-    if let Some(v) = c.value() {
+    if let Some(v) = c.value()
+        && v != ExprId::NONE
+    {
         out.push(v);
     }
     if let decl::ConstantInfo::Rec(r) = c {
@@ -252,14 +255,54 @@ pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
         )
         .collect::<Result<_>>()?;
     let store = store.freeze();
+    let kernel: Vec<Vec<decl::ConstantInfo>> = decoded
+        .par_iter()
+        .map(|cs| cs.iter().map(to_kernel).collect::<Result<_>>())
+        .collect::<Result<_>>()?;
+    drop(decoded);
+    let OrderedDecls {
+        decls,
+        module_of,
+        duplicates,
+    } = order_decls(&store, &kernel, &|_, _, _| {})?;
+    Ok(ClosureDecls {
+        store,
+        decls,
+        module_of,
+        duplicates,
+    })
+}
 
+/// Declaration records in the kernel's order ([`order_decls`]).
+pub struct OrderedDecls {
+    /// Declaration records in an order where each refers only to earlier ones.
+    pub decls: Vec<ExportDecl>,
+    /// For each record, the index of its module.
+    pub module_of: Vec<u32>,
+    /// Constants seen again in a later module (Lean keeps one; so does `decls`), with the
+    /// module that repeats them.
+    pub duplicates: Vec<(NameId, u32)>,
+}
+
+/// Groups the constants of the modules (`infos[m]`: module `m`'s, modules in import order)
+/// into declaration records (inductive blocks with their constructors and recursors, quotient
+/// constants one by one), in an order where each refers only to earlier ones: modules in
+/// order, each module's records depth-first by references. The constants' terms are in
+/// `store`, except a theorem value that is `ExprId::NONE` (a slean-db database keeps proofs
+/// apart, spec 018 FR8): `outside_refs(m, i, out)` adds to `out` the constants the terms of
+/// constant `i` of module `m` that are not in `store` refer to.
+pub fn order_decls(
+    store: &Frozen,
+    infos: &[Vec<decl::ConstantInfo>],
+    outside_refs: &(dyn Fn(u32, usize, &mut FxHashSet<NameId>) + Sync),
+) -> Result<OrderedDecls> {
     // The first occurrence of each name wins, as in Lean (a later copy may only replace it if
     // it subsumes it, and then the two have alpha-equivalent types).
     let mut owner: FxHashMap<NameId, (u32, u32)> = FxHashMap::default();
     let mut duplicates = Vec::new();
-    for (mi, cs) in decoded.iter().enumerate() {
+    for (mi, cs) in infos.iter().enumerate() {
         for (ci, c) in cs.iter().enumerate() {
-            let n = *c.name();
+            let n = c.name();
             if owner.contains_key(&n) {
                 duplicates.push((n, mi as u32));
             } else {
@@ -269,26 +312,25 @@ pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
     }
 
     // Per module: records, then a depth-first order by same-module references.
-    let per_module: Vec<Vec<ExportDecl>> = decoded
+    let per_module: Vec<Vec<ExportDecl>> = infos
         .par_iter()
         .enumerate()
         .map(|(mi, cs)| -> Result<Vec<ExportDecl>> {
             let mi = mi as u32;
-            let kernel: Vec<decl::ConstantInfo> =
-                cs.iter().map(to_kernel).collect::<Result<_>>()?;
+            let kernel = cs;
             let local_index: FxHashMap<NameId, usize> = cs
                 .iter()
                 .enumerate()
-                .filter(|(ci, c)| owner.get(c.name()) == Some(&(mi, *ci as u32)))
-                .map(|(ci, c)| (*c.name(), ci))
+                .filter(|(ci, c)| owner.get(&c.name()) == Some(&(mi, *ci as u32)))
+                .map(|(ci, c)| (c.name(), ci))
                 .collect();
             let mut unit_of: Vec<usize> = vec![usize::MAX; cs.len()];
             let mut units: Vec<Unit> = Vec::new();
             // Inductive blocks, keyed by their first type.
             let mut blocks: FxHashMap<NameId, usize> = FxHashMap::default();
             for (ci, k) in kernel.iter().enumerate() {
-                if !local_index.contains_key(&k.name()) {
-                    continue; // a duplicate
+                if local_index.get(&k.name()) != Some(&ci) {
+                    continue; // a duplicate (of another module's constant, or of this one's)
                 }
                 let block_key = match k {
                     decl::ConstantInfo::Induct(v) => v.all.first().copied(),
@@ -416,8 +458,9 @@ pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
                     exprs.clear();
                     exprs_of(&kernel[ci], &mut exprs);
                     for &e in &exprs {
-                        collect_consts(&store, e, &mut visited, &mut refs);
+                        collect_consts(store, e, &mut visited, &mut refs);
                     }
+                    outside_refs(mi, ci, &mut refs);
                     own.insert(kernel[ci].name());
                     // Members of an unsafe or partial mutual block see each other.
                     if let decl::ConstantInfo::Defn(d) = &kernel[ci] {
@@ -509,8 +552,7 @@ pub fn closure_decls(closure: &[ClosureModule]) -> Result<ClosureDecls> {
     // Quotient constants: `Quot` first (they come from one module, whose order puts their
     // dependencies before them, but the kernel wants `Quot` before the other three).
     order_quot(&mut decls);
-    Ok(ClosureDecls {
-        store,
+    Ok(OrderedDecls {
         decls,
         module_of,
         duplicates,

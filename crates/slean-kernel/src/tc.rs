@@ -181,6 +181,10 @@ pub struct Checker<'a> {
     whnf_core_cache: FxHashMap<u32, ExprId>,
     whnf_cache: FxHashMap<u32, ExprId>,
     unfold_cache: FxHashMap<u32, ExprId>,
+    /// Where theorem values left out of the store come from, and those loaded into `st` this
+    /// session (spec 014 FR12).
+    theorem_values: Option<crate::TheoremSource>,
+    loaded: FxHashMap<NameId, ExprId>,
     success: FxHashSet<u64>,
     failure: FxHashSet<u64>,
     depth: u32,
@@ -267,6 +271,8 @@ impl<'a> Checker<'a> {
             whnf_core_cache: FxHashMap::default(),
             whnf_cache: FxHashMap::default(),
             unfold_cache: FxHashMap::default(),
+            theorem_values: None,
+            loaded: FxHashMap::default(),
             success: FxHashSet::default(),
             failure: FxHashSet::default(),
             depth: 0,
@@ -278,6 +284,34 @@ impl<'a> Checker<'a> {
         c
     }
 
+    /// Uses `values` for the theorem values left out of the store.
+    pub fn set_theorem_values(&mut self, values: Option<crate::TheoremSource>) {
+        self.theorem_values = values;
+    }
+
+    /// The value `v` of theorem `name`, or, when the store left it out (`ExprId::NONE`), its
+    /// value loaded into the overlay (once a session).
+    pub(crate) fn theorem_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
+        if v != ExprId::NONE {
+            return Ok(v);
+        }
+        if let Some(&e) = self.loaded.get(&name) {
+            return Ok(e);
+        }
+        let Some(src) = self.theorem_values.clone() else {
+            return decline("the value of a theorem is not available");
+        };
+        let e = match src.0.value(name, &mut self.st) {
+            Ok(e) => e,
+            Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
+        };
+        if self.st.expr(e).loose_bvar_range() == u32::MAX {
+            return decline(crate::TOO_DEEP);
+        }
+        self.loaded.insert(name, e);
+        Ok(e)
+    }
+
     /// Drops every local term and every cache (local ids become invalid).
     pub fn reset_session(&mut self) {
         self.clear_caches();
@@ -285,6 +319,7 @@ impl<'a> Checker<'a> {
         self.fvar_exprs.clear();
         self.fvar_cache.clear();
         self.overlay.clear();
+        self.loaded.clear();
         self.st.clear();
         self.names = Names::new(&mut self.st);
         self.e = WellKnown::new(&mut self.st, &self.names);
@@ -1481,7 +1516,11 @@ impl<'a> Checker<'a> {
             return None;
         };
         let d = self.is_delta(e)?;
-        let value = d.value().expect("delta constants have values");
+        let value = match &*d {
+            // A theorem value left out of the store that cannot be loaded is not unfolded.
+            ConstantInfo::Thm(t) => self.theorem_value(t.cval.name, t.value).ok()?,
+            _ => d.value().expect("delta constants have values"),
+        };
         let ls: Vec<LevelId> = self.st.levels(us).to_vec();
         if ls.is_empty() {
             return Some(value);

@@ -50,14 +50,14 @@ fn proj_slot(e: ExprId, sub: Sub) -> usize {
     (mix2(u64::from(e.0), u64::from(sub.0)) as usize) & (INFER_PROJ - 1)
 }
 
-impl Vk<'_> {
+impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
     /// The type of term `e` in `env` with substitution `sub`. In check mode
     /// (`infer_only == false`) the term is also checked. The cache lookup is inlined; a
     /// miss calls [`Vk::infer_slow`].
     #[inline(always)]
     pub(super) fn infer(&mut self, e: ExprId, env: EnvId, sub: Sub, infer_only: bool) -> R<V> {
         let n = self.ex(e);
-        self.infer_node(e, n, env, sub, infer_only)
+        self.infer_node(e, &n, env, sub, infer_only)
     }
 
     /// [`Vk::infer`] of term `e`, whose node `n` the caller has read.
@@ -149,7 +149,7 @@ impl Vk<'_> {
         stat!(self.infer_misses);
         self.guard()?;
         let mark = self.scoped;
-        let t = self.infer_miss(e, n, env, sub, infer_only)?;
+        let t = self.infer_miss(e, &n, env, sub, infer_only)?;
         let tag = if infer_only || self.scoped == mark {
             LevelsId::EMPTY
         } else {
@@ -294,7 +294,7 @@ impl Vk<'_> {
             }
             ExprView::NatSmall(_) => Ok(self.w.nat),
             ExprView::NatBig(id) => {
-                if self.base.nat(id).bits() > 8 * 128 * 1024 * 1024 {
+                if self.st.nat(id).bits() > 8 * 128 * 1024 * 1024 {
                     return reject(
                         "the kernel refused a `Nat` numeral because its size exceeds the maximum",
                     );
@@ -335,10 +335,10 @@ impl Vk<'_> {
                 let a = args[i];
                 let an = self.ex(a);
                 if !infer_only {
-                    self.check_arg(a, an, env, sub, V(pn.d))?;
+                    self.check_arg(a, &an, env, sub, V(pn.d))?;
                 }
                 let x = if self.uses_arg(p) {
-                    self.eval_node(a, an, env, sub)?
+                    self.eval_node(a, &an, env, sub)?
                 } else {
                     self.w.dummy
                 };
@@ -359,12 +359,12 @@ impl Vk<'_> {
                 let a = args[i];
                 let an = self.ex(a);
                 if !infer_only {
-                    self.check_arg(a, an, env, sub, d)?;
+                    self.check_arg(a, &an, env, sub, d)?;
                 }
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
-                let x = if self.reads_binder(body, bn) {
-                    self.eval_node(a, an, env, sub)?
+                let x = if self.reads_binder(body, &bn) {
+                    self.eval_node(a, &an, env, sub)?
                 } else {
                     self.w.dummy
                 };
@@ -378,7 +378,7 @@ impl Vk<'_> {
                     }
                     continue;
                 }
-                ft = self.eval_node(body, bn, tenv, s)?;
+                ft = self.eval_node(body, &bn, tenv, s)?;
                 break;
             }
         }
@@ -470,7 +470,7 @@ impl Vk<'_> {
                 env = self.push(env, x);
                 let wbody = self.ex(wt).binder_body();
                 let wbn = self.ex(wbody);
-                let wx = if self.reads_binder(wbody, wbn) {
+                let wx = if self.reads_binder(wbody, &wbn) {
                     x
                 } else {
                     self.w.dummy
@@ -482,7 +482,7 @@ impl Vk<'_> {
                     wd = self.eval(wbn.binder_type(), wenv, ws)?;
                     continue;
                 }
-                want = self.eval_node(wbody, wbn, wenv, ws)?;
+                want = self.eval_node(wbody, &wbn, wenv, ws)?;
                 break;
             }
         }
@@ -614,7 +614,7 @@ impl Vk<'_> {
             loop {
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
-                let x = if self.reads_binder(body, bn) {
+                let x = if self.reads_binder(body, &bn) {
                     xs[i]
                 } else {
                     self.w.dummy
@@ -625,7 +625,7 @@ impl Vk<'_> {
                     t = body;
                     continue;
                 }
-                ft = self.eval_node(body, bn, tenv, s)?;
+                ft = self.eval_node(body, &bn, tenv, s)?;
                 break;
             }
         }

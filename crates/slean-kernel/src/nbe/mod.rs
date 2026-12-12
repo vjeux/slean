@@ -390,7 +390,7 @@ fn table<T: Clone, const N: usize>(x: T) -> Box<[T; N]> {
 }
 
 /// One worker of the evaluation-based checker.
-pub(crate) struct Vk<'a> {
+pub(crate) struct Vk<'a, const OVERLAY: bool = false> {
     base: &'a Frozen,
     /// `base`'s expressions, read without synchronization.
     exprs: ExprTable<'a>,
@@ -462,14 +462,20 @@ pub(crate) struct Vk<'a> {
     /// with the universe parameters a check-mode result depends on.
     infer_memo: [FxHashMap<MemoKey, (V, LevelsId)>; 2],
     deq_memo: FxHashMap<(u32, u32), bool>,
-    /// The loose bound variables of the store's terms whose node does not keep them
-    /// ([`Vk::support`]), kept for the worker's life, with a direct-mapped cache in front.
+    /// The loose bound variables of the terms whose node does not keep them ([`Vk::support`]):
+    /// the store's, kept for the worker's life, and the overlay's (theorem values decoded into
+    /// it), dropped with them at each session; a direct-mapped cache in front of both.
     support_memo: FxHashMap<u32, u64>,
+    support_local: FxHashMap<u32, u64>,
     support_cache: Box<[(u32, u64); SUPPORT_CACHE]>,
     /// Trimmed environments by environment and support ([`Vk::trim`]), direct-mapped.
     trim_cache: Box<[(u32, u64, u32); TRIM_CACHE]>,
     /// Same-head applications whose arguments were found different (lazy delta).
     deq_fail: rustc_hash::FxHashSet<(u32, u32)>,
+    /// Where theorem values left out of the store come from, and those loaded into the
+    /// overlay this session (spec 014 FR12).
+    theorem_values: Option<crate::TheoremSource>,
+    loaded: FxHashMap<NameId, ExprId>,
     /// The arguments two applications of a constant must agree on, by (constant,
     /// number of arguments) ([`Vk::relevant_args`]); kept across sessions.
     arg_masks: FxHashMap<(u32, u32), u64>,
@@ -524,9 +530,9 @@ struct WellKnown {
     sort1: V,
 }
 
-impl<'a> Vk<'a> {
+impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// A worker for the declarations of `env`, whose terms are in `base`.
-    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a> {
+    pub fn new(base: &'a Frozen, env: &'a Env) -> Vk<'a, OVERLAY> {
         let mut st = base.local();
         let names = Names::new(&mut st);
         let mut vk = Vk {
@@ -566,9 +572,12 @@ impl<'a> Vk<'a> {
             infer_memo: [FxHashMap::default(), FxHashMap::default()],
             deq_memo: FxHashMap::default(),
             support_memo: FxHashMap::default(),
+            support_local: FxHashMap::default(),
             support_cache: table((u32::MAX, 0)),
             trim_cache: table((u32::MAX, 0, 0)),
             deq_fail: Default::default(),
+            theorem_values: None,
+            loaded: FxHashMap::default(),
             arg_masks: FxHashMap::default(),
             const_ty: FxHashMap::default(),
             delta: FxHashMap::default(),
@@ -657,6 +666,14 @@ impl<'a> Vk<'a> {
         self.infer_memo[1].clear();
         self.deq_memo.clear();
         self.deq_fail.clear();
+        self.loaded.clear();
+        // The overlay's ids are handed out again from the first.
+        self.support_local.clear();
+        for c in self.support_cache.iter_mut() {
+            if c.0 & LOCAL_BIT != 0 && c.0 != u32::MAX {
+                *c = (u32::MAX, 0);
+            }
+        }
         // Tables grown by a large session go back to the size of a normal one: a probe
         // into a sparse table of many megabytes misses the caches however few its entries.
         let keep = session_values();
@@ -731,9 +748,49 @@ impl<'a> Vk<'a> {
     // Terms and constants
     // -------------------------------------------------------------------------------------
 
+    /// The node of term `e`: the store's, or the overlay's for a term decoded into it (a
+    /// theorem value left out of the store, spec 014 FR12).
     #[inline(always)]
-    fn ex(&self, e: ExprId) -> &'a ExprNode {
-        self.exprs.get(e)
+    fn ex(&self, e: ExprId) -> ExprRef<'a> {
+        if OVERLAY && e.0 & LOCAL_BIT != 0 {
+            ExprRef::Overlay(*self.st.expr(e))
+        } else {
+            ExprRef::Store(self.exprs.get(e))
+        }
+    }
+
+    /// Uses `values` for the theorem values left out of the store.
+    pub(crate) fn set_theorem_values(&mut self, values: Option<crate::TheoremSource>) {
+        self.theorem_values = values;
+    }
+
+    /// The value `v` of theorem `name`, or, when the store left it out (`ExprId::NONE`), its
+    /// value loaded into the overlay (once a session).
+    pub(crate) fn theorem_value(&mut self, name: NameId, v: ExprId) -> R<ExprId> {
+        if v != ExprId::NONE {
+            return Ok(v);
+        }
+        if let Some(&e) = self.loaded.get(&name) {
+            return Ok(e);
+        }
+        let Some(src) = self.theorem_values.clone() else {
+            return decline("the value of a theorem is not available");
+        };
+        if !OVERLAY {
+            // This checker reads only the store's nodes ([`Vk::ex`]).
+            return decline(
+                "the value of a theorem outside the store needs a checker that reads overlay terms",
+            );
+        }
+        let e = match src.0.value(name, &mut self.st) {
+            Ok(e) => e,
+            Err(m) => return decline(format!("the value of a theorem could not be loaded: {m}")),
+        };
+        if self.st.expr(e).loose_bvar_range() == u32::MAX {
+            return decline(crate::TOO_DEEP);
+        }
+        self.loaded.insert(name, e);
+        Ok(e)
     }
 
     /// The constant named `n`, if visible.
@@ -1243,7 +1300,13 @@ impl<'a> Vk<'a> {
         if id == e.0 {
             return m;
         }
-        if let Some(&m) = self.support_memo.get(&e.0) {
+        let local = e.0 & LOCAL_BIT != 0;
+        let memo = if local {
+            &self.support_local
+        } else {
+            &self.support_memo
+        };
+        if let Some(&m) = memo.get(&e.0) {
             self.support_cache[slot] = (e.0, m);
             return m;
         }
@@ -1273,7 +1336,11 @@ impl<'a> Vk<'a> {
             _ => 0,
         };
         stat!(self.support_computed);
-        self.support_memo.insert(e.0, m);
+        if local {
+            self.support_local.insert(e.0, m);
+        } else {
+            self.support_memo.insert(e.0, m);
+        }
         self.support_cache[slot] = (e.0, m);
         m
     }
@@ -1572,6 +1639,27 @@ impl<'a> Vk<'a> {
                 s.push(')');
                 s
             }
+        }
+    }
+}
+
+/// A term's node as the evaluation-based checker reads it: the store's in place, or a copy of
+/// an overlay term's (a theorem value decoded into the overlay, spec 014 FR12). A checker
+/// without overlay terms (`Vk<'_, false>`) only ever makes the first, so reading a node costs
+/// what reading the store's does.
+#[derive(Clone, Copy)]
+pub(crate) enum ExprRef<'a> {
+    Store(&'a ExprNode),
+    Overlay(ExprNode),
+}
+
+impl std::ops::Deref for ExprRef<'_> {
+    type Target = ExprNode;
+    #[inline(always)]
+    fn deref(&self) -> &ExprNode {
+        match self {
+            ExprRef::Store(n) => n,
+            ExprRef::Overlay(n) => n,
         }
     }
 }

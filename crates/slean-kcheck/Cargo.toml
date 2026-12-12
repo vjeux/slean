@@ -15,3 +15,5 @@ slean-export = { path = "../slean-export" }
 slean-kernel = { path = "../slean-kernel" }
 slean-term = { path = "../slean-term" }
 slean-olean = { path = "../slean-olean" }
+slean-db = { path = "../slean-db" }
+rustc-hash = "2"

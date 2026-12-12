@@ -25,13 +25,13 @@ fn open_slot(e: ExprId, env: EnvId, sub: Sub) -> usize {
     (h as usize) & (EVAL_OPEN - 1)
 }
 
-impl Vk<'_> {
+impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
     /// The value of the term `e` in `env`, with universe substitution `sub`. The lookups
     /// are inlined; a miss calls [`Vk::eval_slow`], so the fast paths pay no frame.
     #[inline(always)]
     pub(super) fn eval(&mut self, e: ExprId, env: EnvId, sub: Sub) -> R<V> {
         let n = self.ex(e);
-        self.eval_node(e, n, env, sub)
+        self.eval_node(e, &n, env, sub)
     }
 
     /// [`Vk::eval`] of term `e`, whose node `n` the caller has read.
@@ -75,7 +75,7 @@ impl Vk<'_> {
         stat!(self.eval_misses);
         stat!(self.misses_by_kind[(n.kind() as usize).min(15)]);
         self.guard()?;
-        let v = self.eval_miss(e, n, env, sub)?;
+        let v = self.eval_miss(e, &n, env, sub)?;
         if env == EnvId::EMPTY {
             self.eval_memo.insert((e.0, env.0, sub.0), v);
             self.eval_closed[(e.0 as usize) & (EVAL_CLOSED - 1)] = (e.0, sub.0, v.0);
@@ -161,11 +161,16 @@ impl Vk<'_> {
             }
             ExprView::NatSmall(v) => self.mk_nat_small(v),
             ExprView::NatBig(id) => {
-                let v = self.base.nat(id).clone();
+                let v = self.st.nat(id).clone();
                 self.mk_nat(&v)
             }
             ExprView::Str(s) => {
-                let s = self.st.intern_str(self.base.str(s));
+                // A string of a theorem value decoded into the overlay is already there.
+                let s = if s.0 & LOCAL_BIT != 0 {
+                    s
+                } else {
+                    self.st.intern_str(self.base.str(s))
+                };
                 self.mk_str(s)
             }
             ExprView::MData(_, x) => self.eval(x, env, sub)?,
@@ -266,7 +271,7 @@ impl Vk<'_> {
         let n = self.node(clo);
         let body = self.ex(ExprId(n.a)).binder_body();
         let bn = self.ex(body);
-        self.reads_binder(body, bn)
+        self.reads_binder(body, &bn)
     }
 
     /// Whether `body` (node `bn`), the body of a binder, reads that binder's variable.

@@ -1,6 +1,8 @@
-//! `slean check --olean --roots=A,B <search dir>... [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--stats]`:
+//! `slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--stats]`:
 //! re-verify every declaration of the .olean files of an import closure with slean's kernel
-//! (with `--modules`, only the declarations of those modules; the others are trusted).
+//! (with `--modules`, only the declarations of those modules; the others are trusted). With
+//! `--db`, the declarations are a slean-db database's: its mapped store, and its proofs loaded
+//! one theorem at a time (spec 014 FR12), so the check holds only the proofs in flight.
 //!
 //! The constants are decoded from the .olean files (slean-olean), grouped into declaration
 //! records in an order where each refers only to earlier ones, and checked in parallel. Unlike
@@ -24,7 +26,7 @@ const CHUNK: usize = 16;
 
 fn usage(msg: &str) -> i32 {
     eprintln!(
-        "usage: slean check --olean --roots=A,B <search dir>... [-j THREADS] [--kernel nbe|ref] [--stats]"
+        "usage: slean check --olean (--roots=A,B <search dir>... | --db=PATH) [--modules=X,Y] [-j THREADS] [--kernel nbe|ref] [--stats]"
     );
     eprintln!("slean: unsupported: {msg}");
     2
@@ -48,6 +50,7 @@ pub fn main(args: &[String]) -> i32 {
     // The evaluation-based checker (`--kernel nbe`, the default) or the reference port.
     let mut nbe = true;
     let mut only: Option<Vec<slean_olean::closure::ModName>> = None;
+    let mut db_path: Option<PathBuf> = None;
     let mut it = args.iter();
     while let Some(a) = it.next() {
         match a.as_str() {
@@ -70,6 +73,7 @@ pub fn main(args: &[String]) -> i32 {
             s if s.starts_with("--roots=") => {
                 roots.extend(s["--roots=".len()..].split(',').map(mod_name));
             }
+            s if s.starts_with("--db=") => db_path = Some(PathBuf::from(&s["--db=".len()..])),
             s if s.starts_with("--modules=") => {
                 only = Some(s["--modules=".len()..].split(',').map(mod_name).collect());
             }
@@ -77,30 +81,91 @@ pub fn main(args: &[String]) -> i32 {
             s => dirs.push(PathBuf::from(s)),
         }
     }
-    if roots.is_empty() || dirs.is_empty() {
-        return usage("--roots and at least one search directory are required");
-    }
     let threads = threads.clamp(1, 1024);
 
     let t0 = Instant::now();
-    let closure = match open_closure(&SearchPath::new(dirs), &roots) {
-        Ok(c) => c,
-        Err(e) => {
-            println!("rejected: {e}");
+    // The declarations, their store, their modules' names and where theorem values left out
+    // of the store come from: decoded from the closure's .olean files, or read from a
+    // slean-db database (spec 014 FR12).
+    let closure;
+    let input;
+    let db;
+    let db_decls;
+    let (store, decls, module_of, module_names, duplicates, values): (
+        &slean_term::Frozen,
+        &[ExportDecl],
+        &[u32],
+        Vec<String>,
+        usize,
+        Option<slean_kernel::TheoremSource>,
+    );
+    let (t_open, t_decode);
+    if let Some(path) = &db_path {
+        let mut d = match slean_db::Db::open(path) {
+            Ok(d) => d,
+            Err(e) => {
+                println!("rejected: {}: {e}", path.display());
+                return 1;
+            }
+        };
+        let companion = slean_db::Db::companion_path(path);
+        if d.proof_store().is_none()
+            && companion.exists()
+            && let Err(e) = d.attach_proofs(&companion)
+        {
+            println!("rejected: {}: {e}", companion.display());
             return 1;
         }
-    };
-    let t_open = t0.elapsed();
-    let t1 = Instant::now();
-    let input = match closure_decls(&closure) {
-        Ok(d) => d,
-        Err(e) => {
-            println!("rejected: {e}");
-            return 1;
+        db = std::sync::Arc::new(d);
+        t_open = t0.elapsed();
+        let t1 = Instant::now();
+        db_decls = match db_input(&db) {
+            Ok(d) => d,
+            Err(e) => {
+                println!("rejected: {e}");
+                return 1;
+            }
+        };
+        t_decode = t1.elapsed();
+        store = db.terms();
+        decls = &db_decls.decls;
+        module_of = &db_decls.module_of;
+        module_names = (0..db.modules().len() as u32)
+            .map(|m| db.module_name(m))
+            .collect();
+        duplicates = db_decls.duplicates;
+        values = Some(db_decls.values.clone());
+    } else {
+        if roots.is_empty() || dirs.is_empty() {
+            return usage("--roots and at least one search directory, or --db, are required");
         }
-    };
-    let t_decode = t1.elapsed();
-    let (store, decls) = (&input.store, &input.decls);
+        closure = match open_closure(&SearchPath::new(dirs), &roots) {
+            Ok(c) => c,
+            Err(e) => {
+                println!("rejected: {e}");
+                return 1;
+            }
+        };
+        t_open = t0.elapsed();
+        let t1 = Instant::now();
+        input = match closure_decls(&closure) {
+            Ok(d) => d,
+            Err(e) => {
+                println!("rejected: {e}");
+                return 1;
+            }
+        };
+        t_decode = t1.elapsed();
+        store = &input.store;
+        decls = &input.decls;
+        module_of = &input.module_of;
+        module_names = closure
+            .iter()
+            .map(|m| slean_olean::closure::mod_name_string(&m.name))
+            .collect();
+        duplicates = input.duplicates.len();
+        values = None;
+    }
     let t2 = Instant::now();
     let env = match slean_kernel::build_env(store, decls) {
         Ok(env) => env,
@@ -112,10 +177,9 @@ pub fn main(args: &[String]) -> i32 {
     let t_env = t2.elapsed();
     if stats {
         eprintln!(
-            "{} modules opened in {t_open:.2?}; {} declarations ({} repeated constants skipped), {} expression ids decoded and ordered in {t_decode:.2?}; environment in {t_env:.2?}",
-            closure.len(),
+            "{} modules opened in {t_open:.2?}; {} declarations ({duplicates} repeated constants skipped), {} expression ids decoded and ordered in {t_decode:.2?}; environment in {t_env:.2?}",
+            module_names.len(),
             decls.len(),
-            input.duplicates.len(),
             store.expr_capacity(),
         );
     }
@@ -124,17 +188,21 @@ pub fn main(args: &[String]) -> i32 {
     let todo: Vec<usize> = match &only {
         None => (0..decls.len()).collect(),
         Some(ms) => {
-            let wanted: Vec<u32> = closure
+            let ms: Vec<String> = ms
+                .iter()
+                .map(slean_olean::closure::mod_name_string)
+                .collect();
+            let wanted: Vec<u32> = module_names
                 .iter()
                 .enumerate()
-                .filter(|(_, m)| ms.contains(&m.name))
+                .filter(|(_, m)| ms.contains(m))
                 .map(|(i, _)| i as u32)
                 .collect();
             if wanted.len() != ms.len() {
                 return usage("a --modules entry is not in the closure");
             }
             (0..decls.len())
-                .filter(|&k| wanted.contains(&input.module_of[k]))
+                .filter(|&k| wanted.contains(&module_of[k]))
                 .collect()
         }
     };
@@ -152,6 +220,7 @@ pub fn main(args: &[String]) -> i32 {
             slowest: 10,
             progress: None,
             keep_going: true,
+            theorem_values: values.clone(),
         };
         let report = slean_kernel::nbe::check_nbe_with_env(store, &env, decls, &opts);
         let mut f = failures.lock().unwrap_or_else(|p| p.into_inner());
@@ -168,11 +237,13 @@ pub fn main(args: &[String]) -> i32 {
             let mut handles = Vec::new();
             for i in 0..threads {
                 let (env, next, failures, slowest) = (&env, &next, &failures, &slowest);
+                let values = values.clone();
                 let h = std::thread::Builder::new()
                     .name(format!("slean-kernel-{i}"))
                     .stack_size(tc::STACK_SIZE)
                     .spawn_scoped(s, move || {
                         let mut tc = Checker::new(store, env);
+                        tc.set_theorem_values(values.clone());
                         tc.set_stack_room(tc::STACK_SIZE - tc::STACK_MARGIN);
                         let mut mine: Vec<(Duration, usize)> = Vec::new();
                         loop {
@@ -231,9 +302,9 @@ pub fn main(args: &[String]) -> i32 {
         let name = decls
             .get(*k)
             .map_or_else(String::new, |d| decl_name(store, d));
-        let module = input.module_of.get(*k).map_or_else(String::new, |&m| {
-            slean_olean::closure::mod_name_string(&closure[m as usize].name)
-        });
+        let module = module_of
+            .get(*k)
+            .map_or_else(String::new, |&m| module_names[m as usize].clone());
         let what = if *f == Failure::Reject {
             "rejected"
         } else {
@@ -266,4 +337,92 @@ pub fn main(args: &[String]) -> i32 {
         println!("accepted {} declarations", todo.len());
         0
     }
+}
+
+/// The kernel input of a slean-db database (spec 014 FR12): the declarations of every module,
+/// whose terms are the database's mapped store, and the theorem values it keeps apart.
+struct DbInput {
+    decls: Vec<ExportDecl>,
+    module_of: Vec<u32>,
+    duplicates: usize,
+    values: slean_kernel::TheoremSource,
+}
+
+/// The proofs of a database's theorems, decoded on demand into the overlay of the checker
+/// that needs them.
+struct DbProofs {
+    db: std::sync::Arc<slean_db::Db>,
+    /// The record of each theorem, by name (the first record of a name, as the declarations).
+    record: rustc_hash::FxHashMap<slean_term::NameId, u32>,
+    /// Proofs loaded so far: every 4096 the stored proof pages are dropped, so that memory
+    /// holds only the proofs in flight.
+    loaded: AtomicUsize,
+}
+
+impl slean_kernel::TheoremValues for DbProofs {
+    fn value(
+        &self,
+        name: slean_term::NameId,
+        local: &mut slean_term::Local<'_>,
+    ) -> Result<slean_term::ExprId, String> {
+        let &c = self
+            .record
+            .get(&name)
+            .ok_or_else(|| "no theorem record of that name".to_string())?;
+        let e = self.db.load_proof(c, local).map_err(|e| e.to_string())?;
+        if self.loaded.fetch_add(1, Ordering::Relaxed) % 4096 == 4095
+            && let Some(s) = self.db.proof_store()
+        {
+            s.release_pages();
+        }
+        Ok(e)
+    }
+}
+
+/// Reads the declarations of database `db` in the kernel's order. A theorem's proof is
+/// decoded once here, into a scratch overlay, for the constants it refers to (records are
+/// ordered by references), and again when it is checked.
+fn db_input(db: &std::sync::Arc<slean_db::Db>) -> Result<DbInput, String> {
+    let terms = db.terms();
+    let mut infos: Vec<Vec<slean_term::decl::ConstantInfo>> = Vec::new();
+    let mut records: Vec<Vec<u32>> = Vec::new();
+    for m in db.modules() {
+        let range = m.consts_off..m.consts_off + m.consts_len;
+        let mut ks = Vec::with_capacity(range.len());
+        for c in range.clone() {
+            let ci = db.constant(c).map_err(|e| e.to_string())?;
+            ks.push(slean_olean::decls::to_kernel(&ci).map_err(|e| e.to_string())?);
+        }
+        infos.push(ks);
+        records.push(range.collect());
+    }
+    let refs = |m: u32, i: usize, out: &mut rustc_hash::FxHashSet<slean_term::NameId>| {
+        if !matches!(infos[m as usize][i], slean_term::decl::ConstantInfo::Thm(_)) {
+            return;
+        }
+        let mut local = terms.local();
+        if let Ok(e) = db.load_proof(records[m as usize][i], &mut local) {
+            let mut visited = rustc_hash::FxHashSet::default();
+            slean_olean::decls::collect_consts(&local, e, &mut visited, out);
+        }
+    };
+    let o = slean_olean::decls::order_decls(terms, &infos, &refs).map_err(|e| e.to_string())?;
+    let mut record = rustc_hash::FxHashMap::default();
+    for (m, ks) in infos.iter().enumerate() {
+        for (i, k) in ks.iter().enumerate() {
+            if matches!(k, slean_term::decl::ConstantInfo::Thm(_)) {
+                record.entry(k.name()).or_insert(records[m][i]);
+            }
+        }
+    }
+    Ok(DbInput {
+        decls: o.decls,
+        module_of: o.module_of,
+        duplicates: o.duplicates.len(),
+        values: slean_kernel::TheoremSource(std::sync::Arc::new(DbProofs {
+            db: db.clone(),
+            record,
+            loaded: AtomicUsize::new(0),
+        })),
+    })
 }

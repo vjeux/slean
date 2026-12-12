@@ -20,7 +20,7 @@ fn nat_bytes(v: &BigUint) -> usize {
     (v.bits() as usize).div_ceil(8)
 }
 
-impl<'a> Vk<'a> {
+impl<'a, const OVERLAY: bool> Vk<'a, OVERLAY> {
     /// `whnf_core`: projections, iota, quotients and `let` variables, no delta. The
     /// structure of a projection is brought to `whnf`: Lean's `cheap_proj` (only
     /// `whnf_core`, in definitional equality) is not used, as in nano-lean: it repeats
@@ -229,7 +229,10 @@ impl<'a> Vk<'a> {
                 }
             }
         }
-        let value = d.value().expect("definitions and theorems have values");
+        let value = match d {
+            ConstantInfo::Thm(t) => self.theorem_value(t.cval.name, t.value)?,
+            _ => d.value().expect("definitions and theorems have values"),
+        };
         let f = match self.delta.get(&(c, ls)) {
             Some(&f) => f,
             None => {
@@ -295,7 +298,7 @@ impl<'a> Vk<'a> {
         let ExprView::Pi(_, d, _, _) = self.ex(t).view() else {
             return None;
         };
-        match self.ex(self.base.app_head(d)).view() {
+        match self.ex(self.st.app_head(d)).view() {
             ExprView::Const(c, _) => Some(c),
             _ => None,
         }

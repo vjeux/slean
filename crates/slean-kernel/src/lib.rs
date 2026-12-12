@@ -141,6 +141,27 @@ pub struct CheckOptions {
     /// Check every declaration even after a rejection, and report every failure
     /// ([`CheckReport::errors`]; evaluation-based checker).
     pub keep_going: bool,
+    /// Where the values of theorems left out of the store (`ExprId::NONE`) come from.
+    pub theorem_values: Option<TheoremSource>,
+}
+
+/// Theorem values kept outside the store the declarations' terms are in (a slean-db database
+/// keeps proofs apart, spec 018 FR8): a theorem whose value is `ExprId::NONE` gets it from
+/// here, decoded into the overlay of the checker that needs it, which drops it with its
+/// session, so a check holds only the proofs of the declarations in flight (spec 014 FR12).
+pub trait TheoremValues: Send + Sync {
+    /// The value of theorem `name`, decoded into `local`.
+    fn value(&self, name: NameId, local: &mut slean_term::Local<'_>) -> Result<ExprId, String>;
+}
+
+/// A shared [`TheoremValues`].
+#[derive(Clone)]
+pub struct TheoremSource(pub std::sync::Arc<dyn TheoremValues>);
+
+impl std::fmt::Debug for TheoremSource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TheoremSource")
+    }
 }
 
 impl Default for CheckOptions {
@@ -151,6 +172,7 @@ impl Default for CheckOptions {
             slowest: 0,
             progress: None,
             keep_going: false,
+            theorem_values: None,
         }
     }
 }
@@ -339,14 +361,15 @@ pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usi
 /// loose bound variable ranges up to 65,534 and saturates beyond (`ExprNode`), so the
 /// closedness of such a term cannot be read off its nodes (spec 014 FR6). Lean itself keeps
 /// ranges below 2^20.
+/// Why a declaration with a term nested too deep is declined.
+pub(crate) const TOO_DEEP: &str = "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep";
+
 pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
     if nbe::decl_terms(d)
         .iter()
         .any(|&e| st.expr(e).loose_bvar_range() == u32::MAX)
     {
-        return tc::decline(
-            "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep",
-        );
+        return tc::decline(TOO_DEEP);
     }
     Ok(())
 }

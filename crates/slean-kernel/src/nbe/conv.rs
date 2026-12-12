@@ -63,7 +63,7 @@ const PAST_PROBE: u64 = 1 << 10;
 /// (`true`: the right).
 type Past = smallvec::SmallVec<[(bool, V); PAST]>;
 
-impl Vk<'_> {
+impl<const OVERLAY: bool> Vk<'_, OVERLAY> {
     /// Definitional equality.
     pub(super) fn def_eq(&mut self, t: V, s: V) -> R<bool> {
         if t == s {
@@ -167,8 +167,8 @@ impl Vk<'_> {
                         ds = self.eval(sbn.binder_type(), se, ssub)?;
                         continue;
                     }
-                    t = self.eval_node(tb, tbn, te, tsub)?;
-                    s = self.eval_node(sb, sbn, se, ssub)?;
+                    t = self.eval_node(tb, &tbn, te, tsub)?;
+                    s = self.eval_node(sb, &sbn, se, ssub)?;
                     break;
                 }
             }
@@ -182,7 +182,8 @@ impl Vk<'_> {
                 break self.def_eq(t, s);
             }
         };
-        for x in opened {
+        // Locals close in the reverse order of their opening (the scope is a stack).
+        for x in opened.into_iter().rev() {
             self.close(x);
         }
         r
@@ -678,7 +679,8 @@ impl Vk<'_> {
         };
         let value = match d {
             ConstantInfo::Defn(x) if self.nat_op(c).is_none() => Some(x.value),
-            ConstantInfo::Thm(x) => Some(x.value),
+            // A theorem value left out of the store: every argument may matter.
+            ConstantInfo::Thm(x) if x.value != ExprId::NONE => Some(x.value),
             _ => None,
         };
         if let Some(mut body) = value {

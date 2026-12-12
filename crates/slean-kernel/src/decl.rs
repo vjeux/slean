@@ -80,7 +80,8 @@ impl Checker<'_> {
                         self.st.name_to_string(t.cval.name)
                     ));
                 }
-                self.check_value(&t.cval, t.value)
+                let v = self.theorem_value(t.cval.name, t.value)?;
+                self.check_value(&t.cval, v)
             }
             ConstantInfo::Opaque(o) => {
                 self.begin_declaration(None, DefinitionSafety::Safe);
