@@ -15,6 +15,12 @@
 //! With `SLEAN_SAT_INPROCESS_LOG=<file>` too, the command line runs as well (its proof written next
 //! to `proofOutput`) and a JSON line saying whether the verdict, witness and LRAT bytes are
 //! identical is appended to the file: the evidence for switching this on.
+//!
+//! `SLEAN_SAT_PORTFOLIO=N` (spec 028 FR6, opt-in; `1` means 4) solves in process with `N` racing
+//! instances: instance 0 is the binary's run, instance `k` adds `--seed=k`. The first refutation
+//! wins once slean-sat's checker accepts its proof against the problem; a satisfiable verdict is
+//! instance 0's, so counterexamples stay the binary's. Proofs, and so certificates and `.olean`
+//! files, may then differ from the default mode's.
 
 use super::external::{sat_options_to_args, throw_sat_timeout};
 use lean_obj::{LArray, Nat};
@@ -30,21 +36,33 @@ use std::sync::OnceLock;
 
 type Res<T> = Result<T, Exception>;
 
-/// `SLEAN_SAT_INPROCESS` and `SLEAN_SAT_INPROCESS_LOG`, read once.
+/// `SLEAN_SAT_INPROCESS`, `SLEAN_SAT_INPROCESS_LOG` and `SLEAN_SAT_PORTFOLIO`, read once.
 struct Config {
     on: bool,
     log: Option<PathBuf>,
+    /// Solver instances raced per query (1: no portfolio).
+    portfolio: usize,
 }
 
 fn config() -> &'static Config {
     static C: OnceLock<Config> = OnceLock::new();
-    C.get_or_init(|| Config {
-        on: std::env::var_os("SLEAN_SAT_INPROCESS").is_some_and(|v| v == "1"),
-        log: std::env::var_os("SLEAN_SAT_INPROCESS_LOG").map(PathBuf::from),
+    C.get_or_init(|| {
+        // `SLEAN_SAT_PORTFOLIO=1` races 4 instances; `=N` (N >= 2) races N, at most 64.
+        let portfolio = match std::env::var("SLEAN_SAT_PORTFOLIO").ok().as_deref() {
+            None | Some("") | Some("0") => 1,
+            Some("1") => 4,
+            Some(n) => n.parse::<usize>().map_or(1, |n| n.clamp(1, 64)),
+        };
+        Config {
+            on: portfolio > 1 || std::env::var_os("SLEAN_SAT_INPROCESS").is_some_and(|v| v == "1"),
+            log: std::env::var_os("SLEAN_SAT_INPROCESS_LOG").map(PathBuf::from),
+            portfolio,
+        }
     })
 }
 
-/// Whether in-process solving is switched on (one cached environment read).
+/// Whether in-process solving is switched on (one cached environment read): by
+/// `SLEAN_SAT_INPROCESS=1`, or by `SLEAN_SAT_PORTFOLIO`, which solves in process.
 pub fn enabled() -> bool {
     config().on
 }
@@ -87,73 +105,145 @@ fn configure(s: &mut slean_cadical::Solver, args: &[String]) -> Option<()> {
     Some(())
 }
 
-/// The search, watched like `runInterruptible`'s process: `None` when the binary would have to
-/// report something itself (a rejected option or DIMACS file).
+/// The search on `n` solver instances, watched like `runInterruptible`'s process. Instance 0 runs
+/// `args` alone, the binary's run; with `SLEAN_SAT_PORTFOLIO` (spec 028 FR6), instance `k > 0`
+/// also gets `--seed=k`. The verdict is the first refutation, or instance 0's verdict when it
+/// comes first or the problem is satisfiable (so that a counterexample is the binary's); a seeded
+/// instance's proof stands only once `check_dimacs` accepts it. Returns the outcome, the proof and
+/// the instance it comes from; `None` when the binary would have to report something itself (a
+/// rejected option or DIMACS file).
 fn run(
     args: &[String],
+    n: usize,
     dimacs: &[u8],
     budget_ms: u64,
     cancelled: &mut dyn FnMut() -> bool,
-) -> Option<(Outcome, Vec<u8>)> {
-    let mut s = slean_cadical::Solver::new();
-    configure(&mut s, args)?;
-    if !s.trace_proof_to_memory() {
-        return None;
+) -> Option<(Outcome, Vec<u8>, usize)> {
+    let mut solvers = Vec::with_capacity(n);
+    let mut vars = 0;
+    for k in 0..n {
+        let mut s = slean_cadical::Solver::new();
+        configure(&mut s, args)?;
+        if k > 0 && !s.set_long_option(&format!("--seed={k}")) {
+            return None;
+        }
+        if !s.trace_proof_to_memory() {
+            return None;
+        }
+        // `force_strict_parsing = 1`, the binary's default.
+        let v = s.read_dimacs(dimacs, 1).ok()?;
+        if k == 0 {
+            vars = v;
+        }
+        solvers.push(s);
     }
-    // `force_strict_parsing = 1`, the binary's default.
-    let vars = s.read_dimacs(dimacs, 1).ok()?;
     let ended = std::thread::scope(|scope| {
-        let mut solving = s.solving();
-        let terminator = solving.terminator();
-        let (tx, rx) = std::sync::mpsc::channel();
-        scope.spawn(move || {
-            let _ = tx.send(solving.solve());
-        });
+        let (tx, rx) = std::sync::mpsc::channel::<(usize, i32)>();
+        let mut terminators = Vec::with_capacity(n);
+        let mut running = 0;
+        for (k, s) in solvers.iter_mut().enumerate() {
+            let mut solving = s.solving();
+            terminators.push(solving.terminator());
+            let tx = tx.clone();
+            // The binary searches on its main thread (an 8 MiB stack, the usual limit); a search
+            // thread gets more than that, and Rust's 2 MiB default would be less.
+            let spawned = std::thread::Builder::new()
+                .name(format!("cadical-{k}"))
+                .stack_size(64 << 20)
+                .spawn_scoped(scope, move || {
+                    let _ = tx.send((k, solving.solve()));
+                });
+            match spawned {
+                Ok(_) => running += 1,
+                // No thread for instance 0 (the first spawned): the binary runs instead.
+                Err(_) if k == 0 => return Err(None),
+                // A seeded instance without a thread sits the race out.
+                Err(_) => {}
+            }
+        }
+        drop(tx);
+        // Stops every search still running and waits for them all.
+        let stop = |running: &mut usize| {
+            for t in &terminators {
+                t.terminate();
+            }
+            while *running > 0 && rx.recv().is_ok() {
+                *running -= 1;
+            }
+        };
         // `runInterruptible.go (timeout * 1000) 1 64`: each round checks the budget, then the
         // cancellation token, then whether the search ended; otherwise it sleeps and spends.
         let (mut budget, mut sleep) = (budget_ms, 1u64);
-        let stop = |o: Outcome| {
-            terminator.terminate();
-            let _ = rx.recv();
-            o
-        };
+        let mut seeded_model = false;
         loop {
             if budget == 0 {
-                return Err(stop(Outcome::Timeout));
+                stop(&mut running);
+                return Err(Some(Outcome::Timeout));
             }
             if cancelled() {
-                return Err(stop(Outcome::Interrupted));
+                stop(&mut running);
+                return Err(Some(Outcome::Interrupted));
             }
             match rx.recv_timeout(std::time::Duration::from_millis(sleep)) {
-                Ok(code) => {
+                Ok((k, code)) => {
+                    running -= 1;
+                    if k != 0 && code != slean_cadical::UNSATISFIABLE {
+                        // A seeded instance's model: the verdict waits for instance 0's, the
+                        // binary's; the other seeded searches stop.
+                        if !seeded_model {
+                            seeded_model = true;
+                            for t in &terminators[1..] {
+                                t.terminate();
+                            }
+                        }
+                        continue;
+                    }
                     // The binary's exit is seen at the next round, after the sleep is spent and
                     // after that round's budget and cancellation checks.
                     budget = budget.saturating_sub(sleep);
-                    if budget == 0 {
-                        return Err(Outcome::Timeout);
-                    }
-                    if cancelled() {
-                        return Err(Outcome::Interrupted);
-                    }
-                    return Ok(code);
+                    let early = if budget == 0 {
+                        Some(Outcome::Timeout)
+                    } else if cancelled() {
+                        Some(Outcome::Interrupted)
+                    } else {
+                        None
+                    };
+                    stop(&mut running);
+                    return match early {
+                        Some(o) => Err(Some(o)),
+                        None => Ok((k, code)),
+                    };
                 }
-                Err(_) => {
+                Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
                     budget = budget.saturating_sub(sleep);
                     sleep = if sleep >= 64 { sleep } else { sleep * 2 };
+                }
+                // Every search ended undecided (instance 0 always decides).
+                Err(std::sync::mpsc::RecvTimeoutError::Disconnected) => {
+                    return Err(Some(Outcome::Unknown));
                 }
             }
         }
     });
-    let outcome = match ended {
-        Err(o) => o,
-        Ok(slean_cadical::UNSATISFIABLE) => Outcome::Unsat,
-        Ok(slean_cadical::SATISFIABLE) => {
-            Outcome::Sat((1..=vars).map(|i| (s.val(i) >= 0, i as u64)).collect())
+    let (winner, outcome) = match ended {
+        Err(None) => return None,
+        Err(Some(o)) => (0, o),
+        Ok((k, slean_cadical::UNSATISFIABLE)) => (k, Outcome::Unsat),
+        Ok((k, slean_cadical::SATISFIABLE)) => {
+            let model = (1..=vars)
+                .map(|i| (solvers[k].val(i) >= 0, i as u64))
+                .collect();
+            (k, Outcome::Sat(model))
         }
-        Ok(_) => Outcome::Unknown,
+        Ok((k, _)) => (k, Outcome::Unknown),
     };
-    let proof = s.take_proof();
-    Some((outcome, proof))
+    let proof = solvers[winner].take_proof();
+    if winner != 0 && slean_sat::lrat::check_dimacs(dimacs, &proof) != Some(true) {
+        // A seeded refutation the checker rejects (never seen): the binary's own run alone.
+        drop(solvers);
+        return run(args, 1, dimacs, budget_ms, cancelled);
+    }
+    Some((outcome, proof, winner))
 }
 
 /// The search's verdict as `satQuery` returns or throws it.
@@ -207,14 +297,18 @@ pub fn sat_query(
             .clone()
             .is_some_and(lean_calls::init::system::cancel_token::is_set_export)
     };
-    let Some((outcome, proof)) = run(&args, &dimacs, budget_ms, &mut cancelled) else {
+    let portfolio = config().portfolio;
+    let Some((outcome, proof, _instance)) =
+        run(&args, portfolio, &dimacs, budget_ms, &mut cancelled)
+    else {
         return Ok(None);
     };
     // The binary writes its proof file, whatever the verdict.
     if std::fs::write(proof_output, &proof).is_err() {
         return Ok(None);
     }
-    if let Some(log) = &config().log {
+    // The identity log compares the binary's run with its in-process twin, not with a portfolio.
+    if let (Some(log), 1) = (&config().log, portfolio) {
         log_both(m, log, &outcome, &proof, proof_output, external);
     }
     verdict(m, outcome).map(Some)
