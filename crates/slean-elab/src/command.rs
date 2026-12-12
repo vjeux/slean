@@ -1082,32 +1082,42 @@ impl slean_env::extra_mod_uses::ExtraModUseHost for CmdExtraModUseHost<'_, '_> {
 /// `recordUsedSyntaxKinds stx` (private in Lean): every non-builtin syntax kind in `stx` recorded
 /// as a meta use of its declaring module.
 pub fn record_used_syntax_kinds(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<Obj> {
+    // `builtinSyntaxNodeKindSetRef` is filled at initialization only: read once for the whole
+    // traversal instead of at every node
+    let set = lean_obj::monad::LeanRef::<Obj>::new(
+        lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF
+            .get()
+            .clone(),
+    )
+    .expect("builtinSyntaxNodeKindSetRef is a reference")
+    .get();
+    record_used_syntax_kinds_in(
+        m,
+        lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::cast_ref(&set),
+        &stx,
+    )?;
+    Ok(Obj::boxed(0))
+}
+
+fn record_used_syntax_kinds_in(
+    m: &mut CommandM<'_>,
+    builtin: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<Name, Obj>,
+    stx: &Syntax,
+) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
-    if let SyntaxView::Node { kind, .. } = stx.view() {
-        let set = lean_obj::monad::LeanRef::<Obj>::new(
-            lean_calls::lean::parser::extension::BUILTIN_SYNTAX_NODE_KIND_SET_REF
-                .get()
-                .clone(),
-        )
-        .expect("builtinSyntaxNodeKindSetRef is a reference")
-        .get();
-        if !lean_containers::phash_map::PersistentHashMapExt::contains(
-            lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, Obj>::cast_ref(
-                &set,
-            ),
-            kind,
-        ) {
+    if let SyntaxView::Node { kind, args, .. } = stx.view() {
+        if !lean_containers::phash_map::PersistentHashMapExt::contains(builtin, kind) {
             slean_env::extra_mod_uses::record_extra_mod_use_from_decl_in(
                 &mut CmdExtraModUseHost(m),
                 kind,
                 true,
             )?;
         }
+        for a in args.iter() {
+            record_used_syntax_kinds_in(m, builtin, a)?;
+        }
     }
-    for a in crate::quot::args(&stx) {
-        record_used_syntax_kinds(m, a)?;
-    }
-    Ok(Obj::boxed(0))
+    Ok(())
 }
 
 /// `liftAttrM x` (private in Lean): the `AttrM` (`CoreM`) action lifted with `liftCoreM`.
