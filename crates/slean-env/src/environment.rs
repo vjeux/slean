@@ -526,6 +526,16 @@ pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Const
     find_info(env, n, skip_realize)
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
+    if skip_realize {
+        return find_info_uncached(env, n, true);
+    }
+    // A pure function of the environment object and the name (immutable maps and `Task` values;
+    // the reserved-name predicates are pure Lean functions): memoized by their identities.
+    id_memoized(&ENV_FIND_MEMO, env.as_obj(), n.obj(), || {
+        find_info_uncached(env, n, false)
+    })
+}
+fn find_info_uncached(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
     if let Some(c) = map1_find_memo(env, n) {
         return Some(c);
     }
@@ -552,6 +562,19 @@ pub fn find_async_info(
     find_async(env, n, skip_realize)
 }
 fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConstantInfo> {
+    if skip_realize {
+        return find_async_uncached(env, n, true);
+    }
+    // Memoized by the identities of the environment and the name, as `find_info`.
+    id_memoized(&ENV_FIND_ASYNC_MEMO, env.as_obj(), n.obj(), || {
+        find_async_uncached(env, n, false)
+    })
+}
+fn find_async_uncached(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<AsyncConstantInfo> {
     if let Some(c) = map1_find_memo(env, n) {
         return Some(aci_of(c));
     }
@@ -580,6 +603,19 @@ pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> boo
     find_async_info(env, n, skip_realize).is_some()
 }
 fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
+    if skip_realize {
+        return find_const_val_uncached(env, n, true);
+    }
+    // Memoized by the identities of the environment and the name, as `find_info`.
+    id_memoized(&ENV_FIND_CONST_VAL_MEMO, env.as_obj(), n.obj(), || {
+        find_const_val_uncached(env, n, false)
+    })
+}
+fn find_const_val_uncached(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<ConstantVal> {
     if let Some(c) = map1_find_memo(env, n) {
         return Some(decl::to_constant_val(&c));
     }
@@ -748,6 +784,13 @@ thread_local! {
     static ASYNC_FIND_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConst>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
     static MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    // The whole lookups, keyed by the environment object (with `skipRealize := false`).
+    static ENV_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    static ENV_FIND_ASYNC_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    static ENV_FIND_CONST_VAL_MEMO: std::cell::RefCell<IdMemo<Option<ConstantVal>>> =
         const { std::cell::RefCell::new(IdMemo::new()) };
 }
 
