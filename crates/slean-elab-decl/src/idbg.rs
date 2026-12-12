@@ -465,6 +465,11 @@ fn io_err(
 }
 
 /// `controlInfoIdbg` (`@[builtin_doElem_control_info Lean.Parser.Term.doIdbg]`): `return default`.
+#[lean_obj::builtin_do_elem_control_info(
+    "Lean.Parser.Term.doIdbg",
+    decl = "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.controlInfoIdbg",
+    lean_src = "Lean/Elab/Idbg.lean:271"
+)]
 pub fn control_info_idbg(
     _m: &mut TermM<'_>,
     _stx: &TSyntax,
@@ -501,6 +506,11 @@ pub fn elab_idbg_term(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<E
 
 /// `elabDoIdbg` (`@[builtin_doElem_elab Lean.Parser.Term.doIdbg]`): `idbg e` as a `do` element,
 /// the rest of the block as its body.
+#[lean_obj::builtin_do_elem_elab(
+    "Lean.Parser.Term.doIdbg",
+    decl = "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabDoIdbg",
+    lean_src = "Lean/Elab/Idbg.lean:366"
+)]
 pub fn elab_do_idbg(
     m: &mut lean_types::monad::DoElabM<'_>,
     stx: TSyntax,

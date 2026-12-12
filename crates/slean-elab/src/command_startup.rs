@@ -72,10 +72,21 @@ pub fn init_fn_trace_elab_info() -> Result<Obj, IoError> {
     register_trace_classes(1499345300, &[&["Elab", "info"], &["Elab", "snapshotTree"]])
 }
 
-/// `unsafe builtin_initialize commandElabAttribute : KeyedDeclsAttribute CommandElab ←
-/// mkElabAttribute CommandElab `builtin_command_elab `command_elab `Lean.Parser.Command
-/// `Lean.Elab.Command.CommandElab "command"` (`attrDeclName := decl_name%`): its `initFn`. The
-/// names and kind are stored in the attribute tables, so they are shared objects.
+/// Registers a command elaborator for the given syntax node kind.
+///
+/// A command elaborator should have type `Lean.Elab.Command.CommandElab` (which is
+/// `Lean.Syntax → Lean.Elab.Term.CommandElabM Unit`), i.e. should take syntax of the given syntax
+/// node kind as a parameter and perform an action.
+///
+/// The `elab_rules` and `elab` commands should usually be preferred over using this attribute
+/// directly.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Command.commandElabAttribute",
+    lean_src = "Lean/Elab/Command.lean:664",
+    doc,
+    range = "664:0-676:127",
+    selection = "675:26-675:46"
+)]
 pub fn init_fn_command_elab_attribute() -> Result<Obj, IoError> {
     use slean_core::rt::names::name;
     lean_calls::lean::elab::util::mk_elab_attribute::<Obj>(

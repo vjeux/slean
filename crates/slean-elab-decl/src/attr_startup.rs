@@ -11,10 +11,20 @@ lean_obj::import! {
     pap fn inductive_elab_on_added() -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualInductive_0__Lean_Elab_Command_initFn___lam__1_00___x40_Lean_Elab_MutualInductive_3413988523____hygCtx___hyg_2____boxed" / 6;
 }
 
-/// `builtin_initialize inductiveElabAttr : KeyedDeclsAttribute InductiveElabDescr ← unsafe
-/// KeyedDeclsAttribute.init { builtinName := `builtin_inductive_elab, name := `inductive_elab,
-/// descr := "Register an elaborator for inductive types", valueTypeName := ``InductiveElabDescr }`:
-/// its `initFn` (`attrDeclName := decl_name%`).
+/// Registers an inductive type elaborator for the given syntax node kind.
+///
+/// Commands registered using this attribute are allowed to be used together in mutual blocks with
+/// other inductive type commands. This attribute is mostly used internally for `inductive` and
+/// `structure`.
+///
+/// An inductive type elaborator should have type `Lean.Elab.Command.InductiveElabDescr`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Command.inductiveElabAttr",
+    lean_src = "Lean/Elab/MutualInductive.lean:183",
+    doc,
+    range = "183:0-199:3",
+    selection = "193:19-193:36"
+)]
 pub fn init_fn_inductive_elab_attr() -> Result<Obj, IoError> {
     use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
     let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
