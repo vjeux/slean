@@ -30,8 +30,3 @@ lean_obj::global! {
     /// `Lean.Doc.docBlockMdExt`
     pub static DOC_BLOCK_MD_EXT: lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::lean::doc_string::markdown::MdRendererState> = "l_Lean_Doc_docBlockMdExt";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.evalConst._at_._private.Lean.DocString.Markdown.0.Lean.Doc.inlineRendererForUnsafe.spec_0` (calls-aux.txt)
-    pub fn md_eval_const_inline(m: &mut lean_types::monad::CoreM<'_>, const_name: lean_types::init::prelude::Name, check_meta: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_evalConst___at___00__private_Lean_DocString_Markdown_0__Lean_Doc_inlineRendererForUnsafe_spec__0"(_, const_name, check_meta, m..2);
-}

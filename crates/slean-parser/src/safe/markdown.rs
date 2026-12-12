@@ -1040,9 +1040,9 @@ pub mod render {
         }
     }
 
-    /// `evalConst α d` in `CoreM` (Lean/MonadEnv.lean; the module's compiled specialization).
+    /// `evalConst α d` in `CoreM` (Lean/MonadEnv.lean): slean-core's shared port.
     fn eval_const(m: &mut CoreM<'_>, d: &Name) -> Res<Obj> {
-        lean_calls::lean::doc_string::markdown::md_eval_const_inline(m, d.clone(), true)
+        slean_core::rt::monad_env::eval_const(m, d, true)
     }
 
     /// `inlineRendererForUnsafe type` (private).

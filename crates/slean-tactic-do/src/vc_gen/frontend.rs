@@ -1077,7 +1077,7 @@ fn elab_frame_db_body(
         if !crate::util::is_of_kind(alt, KIND_FRAME_ALT.get())
             || !crate::util::is_of_kind(&head, KIND_IDENT.get())
         {
-            return lean_calls::lean::elab::tactic::vc_gen::frontend::throw_error_at_term(
+            return slean_core::rt::monad_env::throw_error_at(
                 m,
                 alt,
                 m!("Expected a `frames` alternative `| f a _ c => frame`."),

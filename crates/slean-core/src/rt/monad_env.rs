@@ -379,6 +379,48 @@ get_const_info_of_kind! {
         Recursor, RecInfo, "` is not a recursor";
 }
 
+/// `Elab.throwAbortCommand` (src/Lean/Elab/Exception.lean): the internal abort-command exception
+/// (an error already reported).
+pub fn throw_abort_command<T>() -> CoreResult<T> {
+    use lean_types::lean::exception::ExceptionApi as _;
+    Err(lean_types::lean::exception::Exception::internal(
+        lean_calls::lean::elab::exception::ABORT_COMMAND_EXCEPTION_ID
+            .get()
+            .clone(),
+        lean_calls::lean::data::kv_map::EMPTY.get().clone(),
+    ))
+}
+
+/// `evalConst α constName checkMeta` (src/Lean/MonadEnv.lean) at a monad at or above `CoreM`: an
+/// aborted command when the constant's compilation already failed (`hasCompileError`), else
+/// `ofExcept` of the environment's value (its error message thrown).
+pub fn eval_const<'a, H: TraceM<'a>>(
+    h: &mut H,
+    const_name: &Name,
+    check_meta: bool,
+) -> CoreResult<lean_obj::Obj> {
+    use lean_types::init::prelude::ExceptView;
+    let env = env_of(h);
+    if lean_calls::lean::monad_env::has_compile_error(env.clone(), const_name.clone()) {
+        return throw_abort_command();
+    }
+    let opts = {
+        use super::core_m::CoreOps as _;
+        h.trace_core().options().clone()
+    };
+    let r = lean_calls::lean::environment::eval_const::<lean_obj::Obj>(
+        &env, &opts, const_name, check_meta,
+    );
+    match r.view() {
+        ExceptView::Ok { a0 } => Ok(a0.clone()),
+        ExceptView::Error { a0 } => throw_error(
+            h,
+            lean_calls::lean::message::string_to_message_data(a0.clone()),
+        ),
+        ExceptView::_Phantom(n, ..) => match n {},
+    }
+}
+
 /// `panic! msg` at a monad whose `Inhabited` default is `throw default` (`CoreM`, `MetaM`,
 /// `TermElabM` and the layers above them): Lean's panic report (`panicCore`), then that default's
 /// exception (`Exception.error default default`).
