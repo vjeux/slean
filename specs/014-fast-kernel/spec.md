@@ -60,6 +60,10 @@ A worker starts a new session after 2^18 values. Its tables (values, their memos
 
 The reader parses chunks on the workers and interns names, levels and declarations in file order on one thread. Two fixers translate each chunk's expressions to store ids once the records before them are interned, and a builder computes the expressions' cached data in id order, so all of this happens while later chunks are still being parsed. The store's index is built at the end. On the arena Mathlib export the read takes 2.7 s instead of 4.8 s. Dec 8, 2026.
 
+### DEC-6 — Function types are instantiated along their Pi terms
+
+The type of an application comes from the function's type, a Pi closure, instantiated with one argument after another; so does the expected type a lambda is checked against, binder by binder, and the type of an application value. While the closure's body is itself a Pi term, the checker walks the chain of Pi terms as a term and an environment, pushing each argument and evaluating each domain where it is compared, and makes a value only for the type left after the last argument. Making a closure for every intermediate type, only to instantiate it at once, was a third of the values the checker made. On the arena Mathlib export: 28% fewer values (205.5 M to 147.7 M), 17% fewer evaluation misses, 5.5% fewer instructions and about 6% fewer cycles. The instantiation cache that those closures fed still serves the comparison of binders and the types of lambdas. Dec 11, 2026.
+
 ## Open questions
 
 - **OQ1 — `eta-struct-major-and-no-whnf`.** The one arena timeout: a structure-eta comparison whose major premise the kernel does not put in weak head normal form first. Decide whether to fix it or to keep it as a documented timeout.
