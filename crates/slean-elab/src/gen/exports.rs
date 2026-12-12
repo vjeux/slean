@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 211d40cdf5a9c220
+//! ports.txt fingerprint: b285dafe3be1e9ac
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -642,6 +642,14 @@ lean_obj::export! {
     port "Lean.throwErrorAt._at_.Lean.Elab.Term.throwInvalidNamedArg.spec_0._redArg" = crate::app::throw_error_at_term_spec {
         fn l_Lean_throwErrorAt___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__0___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
         boxed l_Lean_throwErrorAt___at___00Lean_Elab_Term_throwInvalidNamedArg_spec__0___redArg___boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.3092713055._hygCtx._hyg.2" = crate::frontend_startup::init_fn_elab_as_elim {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._lam_1._@.Lean.Elab.App.3092713055._hygCtx._hyg.2" = crate::frontend_startup::elab_as_elim_validate {
+        fn l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn___lam__1_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn___lam__1_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.Elab.App.0.Lean.Elab.Term.initFn._@.Lean.Elab.App.86049619._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_app_86049619 {
         fn l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_App_86049619____hygCtx___hyg_2_(x0: void) -> eio ();

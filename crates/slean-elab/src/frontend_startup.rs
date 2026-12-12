@@ -119,3 +119,55 @@ slean_data::builtin_options! {
     init_fn_linter_deprecated_arg = "linter.deprecated.arg": Bool = true,
         "if true, generate deprecation warnings and errors for deprecated parameters";
 }
+
+// ---------------------------------------------------------------------------------------------
+// src/Lean/Elab/App.lean: `@[builtin_doc] builtin_initialize elabAsElim : TagAttribute ←
+// registerTagAttribute `elab_as_elim "…" (applicationTime := .afterCompilation) validate`
+
+lean_obj::import! {
+    pap fn elab_as_elim_validate_pap(c0: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn___lam__1_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2____boxed" / 5;
+}
+
+/// `elabAsElim`'s `initFn`: the tag attribute `elab_as_elim`, applied after compilation (the
+/// structural and well-founded recursion modules' auxiliary declarations do not get it).
+pub fn init_fn_elab_as_elim() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    // The compiled closure's capture (a closed term); the port reads none of it.
+    let validate = elab_as_elim_validate_pap(Obj::boxed(0));
+    lean_calls::lean::attributes::register_tag_attribute(
+        lean_obj::Shared::new(name(&["elab_as_elim"])).into_inner(),
+        lean_obj::Shared::new(LString::new(
+            "instructs elaborator that the arguments of the function application should be elaborated as were an eliminator",
+        ))
+        .into_inner(),
+        shared(validate.into_obj()),
+        lean_obj::Shared::new(name(&["Lean", "Elab", "Term", "elabAsElim"])).into_inner(),
+        1,
+        AsyncMode::main_only(),
+        false,
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `elab_as_elim`'s `validate declName` (the `initFn`'s `_lam_1`, its leading argument a closed
+/// term): in `MetaM` from the default context and state, no optional or auto parameters, and an
+/// eliminator `getElabElimInfo` accepts.
+pub fn elab_as_elim_validate(m: &mut CoreM<'_>, _c0: Obj, decl: Obj) -> CoreResult<Obj> {
+    let decl = Name::from_obj(decl);
+    slean_meta::startup::run_meta(m, |meta| {
+        let info = slean_core::rt::monad_env::get_const_info(meta, decl.clone())?;
+        let ty = lean_calls::lean::declaration::r_type(&info);
+        if crate::app::has_opt_auto_params(meta, ty)? {
+            return slean_core::rt::monad_env::throw_error(
+                meta,
+                lean_calls::lean::message::string_to_message_data(LString::new(
+                    "`[elab_as_elim]` attribute cannot be used in declarations containing optional and auto parameters",
+                )),
+            );
+        }
+        crate::app::get_elab_elim_info(meta, decl)?;
+        Ok(Obj::boxed(0))
+    })
+}
