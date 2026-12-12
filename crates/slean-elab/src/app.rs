@@ -4825,7 +4825,7 @@ pub fn throw_invalid_named_arg(
         let span = crate::quot::arg(&r#ref, 1);
         let head = lean_calls::init::prelude::get_head_info(&span);
         if matches!(head.view(), SourceInfoView::Original { .. }) {
-            let suggestions = invalid_named_arg_suggestions(&named_arg, &span, &valid_names);
+            let suggestions = named_arg_hint_suggestions(&named_arg, &span, &valid_names);
             let header = lean_calls::lean::message::of_format(
                 lean_types::init::data::format::basic::Format::text(LString::new(
                     "Perhaps you meant one of the following parameter names:",
@@ -4907,7 +4907,7 @@ pub fn resolve_dotted_ident_fn_throw_no_expected_type(m: &mut TermM<'_>, id: Nam
             MessageData::compose(text("Using "), one_of_these),
             text(" would be unambiguous:"),
         );
-        let items = dotted_ident_suggestions(&suggestions);
+        let items = dotted_ident_hint_suggestions(&suggestions);
         lean_calls::lean::meta::hint::hint(
             m.inner_mut().inner_mut(),
             header,
@@ -5036,7 +5036,7 @@ pub fn elab_app_fn_id_throw_unknown_id_with_suggestions(
 
 /// `findDeprecatedBinderName? namedArgs f binderName` (private in Lean): the named argument whose
 /// deprecated name was renamed to `binderName`, with its deprecation warning logged
-/// ([`find_deprecated_binder_name_loop`]).
+/// ([`deprecated_binder_name_loop`]).
 pub fn find_deprecated_binder_name_q(
     m: &mut TermM<'_>,
     named_args: &List<NamedArg>,
@@ -5054,7 +5054,7 @@ pub fn find_deprecated_binder_name_q(
     }
     let decl_name = lean_calls::lean::expr::const_name_bang(&head);
     let env = m.inner().inner().with_state(|s| s.env().clone());
-    find_deprecated_binder_name_loop(m, env, &decl_name, &binder_name, named_args)
+    deprecated_binder_name_loop(m, env, &decl_name, &binder_name, named_args)
 }
 
 /// `mkTupleHint`'s code-action title `s!"Change projection `{idx}` to `{s}`"`.
@@ -5215,7 +5215,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         .into_iter()
         .reduce(MessageData::compose)
         .expect("nonempty");
-        let items = invalid_field_suggestions(&LArray::from_vec(suggestions), true);
+        let items = field_hint_suggestions(&LArray::from_vec(suggestions), true);
         lean_calls::lean::meta::hint::hint(
             m.inner_mut().inner_mut(),
             header,
@@ -5233,7 +5233,7 @@ pub fn resolve_lval_aux_throw_invalid_field_at(
         .into_iter()
         .reduce(MessageData::compose)
         .expect("nonempty");
-        let items = invalid_field_suggestions(&LArray::from_vec(suggestions), false);
+        let items = field_hint_suggestions(&LArray::from_vec(suggestions), false);
         lean_calls::lean::meta::hint::hint(
             m.inner_mut().inner_mut(),
             header,
@@ -6548,7 +6548,7 @@ fn hint_suggestion(
 
 /// `throwInvalidNamedArg`'s suggestions: each valid name, shown as `` `name`: `` and offered as a
 /// replacement of the argument name at `span`.
-fn invalid_named_arg_suggestions(
+fn named_arg_hint_suggestions(
     named_arg: &NamedArg,
     span: &Syntax,
     names: &LArray<Name>,
@@ -6586,7 +6586,7 @@ fn invalid_named_arg_suggestions(
 
 /// `resolveDottedIdentFn.throwNoExpectedType`'s suggestions: each candidate as an identifier,
 /// described by its name.
-fn dotted_ident_suggestions(
+fn dotted_ident_hint_suggestions(
     names: &LArray<Name>,
 ) -> LArray<lean_types::lean::meta::hint::Suggestion> {
     use lean_types::lean::meta::try_this::{
@@ -6617,7 +6617,7 @@ fn dotted_ident_suggestions(
 
 /// `throwInvalidFieldAt`'s suggestions: each field name, as `.name` when there is one
 /// (`diffGranularity := .all`) or described by its full name when there are several.
-fn invalid_field_suggestions(
+fn field_hint_suggestions(
     names: &LArray<Name>,
     one: bool,
 ) -> LArray<lean_types::lean::meta::hint::Suggestion> {
@@ -6752,7 +6752,7 @@ fn named_args_not_applicable(
 /// `findDeprecatedBinderName?`'s loop: the first named argument whose deprecated name was renamed
 /// to `binderName`, its deprecation warning (tagged `deprecatedArgExt`, with a rename hint)
 /// logged at it.
-fn find_deprecated_binder_name_loop(
+fn deprecated_binder_name_loop(
     m: &mut TermM<'_>,
     env: lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
