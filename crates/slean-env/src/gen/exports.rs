@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 20b94e5378849cae
+//! ports.txt fingerprint: a6a9d4efa496d6a2
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1448,6 +1448,22 @@ lean_obj::export! {
         fn l_Lean_mkMapDeclarationExtension(x0: _ O, x1: lean_types::init::prelude::Name, x2: lean_types::lean::environment::AsyncMode, x3: bool, x4: lean_obj::Obj, x5: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::Obj>;
         boxed l_Lean_mkMapDeclarationExtension___boxed;
         red_arg l_Lean_mkMapDeclarationExtension___redArg(x1, x2, x3, x4, void) boxed l_Lean_mkMapDeclarationExtension___redArg___boxed;
+    }
+    port "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0" = crate::env_extension::imde_lam_0 {
+        fn l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__0___boxed;
+    }
+    port "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_1" = crate::env_extension::imde_lam_1 {
+        fn l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__1___boxed;
+    }
+    port "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_2" = crate::env_extension::imde_lam_2 {
+        fn l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__2___boxed;
+    }
+    port "Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_3" = crate::env_extension::imde_lam_3 {
+        fn l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_instInhabitedMapDeclarationExtension_default___redArg___lam__3___boxed;
     }
     port "Lean.SimplePersistentEnvExtension.setState._redArg._lam_0" = crate::env_extension::spes_lam_0 {
         fn l_Lean_SimplePersistentEnvExtension_setState___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;

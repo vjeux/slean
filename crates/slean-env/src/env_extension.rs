@@ -877,3 +877,33 @@ pub fn tde_inhabited_lam_3(_s: &Obj) -> Obj {
     use lean_types::init::data::format::basic::{Format, FormatApi as _};
     Format::nil().into_obj()
 }
+
+// ----- `instInhabitedMapDeclarationExtension`'s default extension (Lean/EnvExtension.lean) -----
+// Its functions, which the derived default's closed term holds as paps of these lambdas.
+
+/// The default's `addImportedFn` (`_lam_0`): `throw default`, `IO.Error`'s default user error.
+pub fn imde_lam_0(_entries: &Obj, _ctx: &Obj) -> Obj {
+    use lean_types::init::system::io_error::{Error, ErrorApi as _};
+    let e = Error::user_error(lean_obj::LString::new(
+        "(`Inhabited.default` for `IO.Error`)",
+    ));
+    lean_obj::closure::est_out(Err(lean_obj::Value::into_obj(e)))
+}
+
+/// The default's `addEntryFn` (`_lam_1`): the state unchanged.
+pub fn imde_lam_1(s: &Obj, _entry: &Obj) -> Obj {
+    s.clone()
+}
+
+/// The default's `exportEntriesFn` (`_lam_2`): no entries at any level.
+pub fn imde_lam_2(_env: &Obj, _s: &Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let empty = || lean_obj::Value::into_obj(lean_obj::LArray::<Obj>::new());
+    lean_obj::Value::into_obj(OLeanEntries::<Obj>::mk(empty(), empty(), empty()))
+}
+
+/// The default's `statsFn` (`_lam_3`): `Format.nil`.
+pub fn imde_lam_3(_s: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    lean_obj::Value::into_obj(Format::nil())
+}
