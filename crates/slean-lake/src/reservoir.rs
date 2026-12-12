@@ -1,7 +1,7 @@
 //! Port of Lake's `Lake.Reservoir` (`src/lake/Lake/Reservoir.lean`, Copyright Mac Malone; Apache
-//! 2.0): package and version metadata fetched from a Lake registry (Reservoir). The JSON decoders
-//! of `RegistrySrc`, `RegistryPkg` and `RegistryVer` stay compiled (evidenced unreferenced in
-//! ports.txt); the instances over them, the URLs and the fetches are here.
+//! 2.0): package and version metadata fetched from a Lake registry (Reservoir): the JSON decoders
+//! of `RegistrySrc`, `RegistryPkg` and `RegistryVer`, the instances over them, the URLs and the
+//! fetches.
 
 use crate::util::elog::{ERROR, Failed, Log, TRACE, error_with_log, trim_ascii};
 use lean_obj::closure::Closure;
@@ -224,4 +224,115 @@ fn reservoir_resp_from_json_q_vers(json: Obj) -> Obj {
         Json::from_obj(json),
     )
     .into_obj()
+}
+
+// ----- The JSON codecs of `RegistrySrc`, `RegistryPkg` and `RegistryVer` (their typed lookups
+// inlined, as compiled Lean has them).
+
+use crate::util::json_object as jo;
+use lean_types::Option as LOption;
+use lean_types::containers::OptionApi as _;
+use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
+use lean_types::lean::data::json::basic::Json;
+use lean_types::lean_std::data::tree_map::raw::basic::Raw;
+
+/// `try … catch e => throw s!"{what}: {e}"` around a decoder.
+fn caught(what: &str, r: Result<Obj, String>) -> Except<LString, Obj> {
+    match r {
+        Ok(v) => Except::ok(v),
+        Err(e) => Except::error(LString::new(&format!("{what}: {e}"))),
+    }
+}
+
+fn str_obj(j: &Obj) -> Result<Obj, String> {
+    jo::json_str(j).map(|s| s.into_obj())
+}
+
+fn opt(o: Option<Obj>) -> Obj {
+    LOption::from_option(o).into_obj()
+}
+
+/// `RegistrySrc.toJson src`: the source's data (`Json.obj`).
+pub fn registry_src_to_json(src: Obj) -> Json {
+    let data = src.ctor().expect("a RegistrySrc").field(0).clone();
+    jo::to_json(Raw::from_obj(data))
+}
+
+/// `RegistrySrc.fromJson?` past the error context.
+fn decode_src(val: &Json) -> Result<Obj, String> {
+    let obj = jo::json_object(val)?;
+    let Some(url) = jo::get_q_with(&obj, "gitUrl", str_obj)? else {
+        return Ok(Obj::new_ctor(1, [obj], 0).finish());
+    };
+    let github_url = match jo::get_q_with(&obj, "host", jo::json_str)? {
+        Some(host) if host.as_str() == "github" => jo::get_q_with(&obj, "repoUrl", str_obj)?,
+        _ => None,
+    };
+    let default_branch = jo::get_q_with(&obj, "defaultBranch", str_obj)?;
+    // `FromJson FilePath`: `FilePath.mk <$> Json.getStr?`.
+    let sub_dir = jo::get_q_with(&obj, "subDir", str_obj)?;
+    let fields = [obj, url, opt(github_url), opt(default_branch), opt(sub_dir)];
+    Ok(Obj::new_ctor(0, fields, 0).finish())
+}
+
+/// `RegistrySrc.fromJson? val`: a Git source when `gitUrl` is set (with `repoUrl` as its GitHub
+/// URL when `host` is `github`, its default branch and subdirectory), another source otherwise.
+pub fn registry_src_from_json_q(val: Json) -> Except<LString, Obj> {
+    caught("invalid registry source", decode_src(&val))
+}
+
+/// `fromJson? j` at `Array Json` (`Array.fromJson?`, whose error renders `j`).
+fn json_array(j: &Obj) -> Result<Obj, String> {
+    use lean_calls::lean::data::json::from_to_json::basic as fj;
+    match fj::array_from_json_q::<Json>(
+        fj::INST_FROM_JSON_JSON.get().clone(),
+        Json::from_obj(j.clone()),
+    )
+    .view()
+    {
+        ExceptView::Ok { a0 } => Ok(a0.clone().into_obj()),
+        ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+        _ => unreachable!("an Except is `error` or `ok`"),
+    }
+}
+
+/// `RegistryPkg.fromJson? val`: the package's `name`, `fullName` and `sources` (none when
+/// missing), its data the whole object.
+pub fn registry_pkg_from_json_q(val: Json) -> Except<LString, Obj> {
+    let decode = || {
+        let obj = jo::json_object(&val)?;
+        let name = jo::get_with(&obj, "name", str_obj)?;
+        let full_name = jo::get_with(&obj, "fullName", str_obj)?;
+        let jsons = jo::get_q_with(&obj, "sources", json_array)?
+            .unwrap_or_else(|| LArray::<Obj>::new().into_obj());
+        let mut sources = Vec::new();
+        for s in LArray::<Obj>::cast_ref(&jsons).iter() {
+            let src = decode_src(Json::cast_ref(s))
+                .map_err(|e| format!("invalid registry source: {e}"))?;
+            sources.push(src);
+        }
+        let data = jo::to_json(Raw::from_obj(obj)).into_obj();
+        let fields = [name, full_name, LArray::from_vec(sources).into_obj(), data];
+        Ok(Obj::new_ctor(0, fields, 0).finish())
+    };
+    caught("invalid registry package", decode())
+}
+
+/// `RegistryVer.fromJson? val`: the version's `version` (a `StdVer`, `StdVer.parse` of a string)
+/// and `revision`.
+pub fn registry_ver_from_json_q(val: Json) -> Except<LString, Obj> {
+    let decode = || {
+        let obj = jo::json_object(&val)?;
+        let version = jo::get_with(&obj, "version", |j| {
+            let s = jo::json_str(j)?;
+            match crate::util::version::std_ver_parse(s).view() {
+                ExceptView::Ok { a0 } => Ok(a0.clone().into_obj()),
+                ExceptView::Error { a0 } => Err(a0.as_str().to_string()),
+                _ => unreachable!("an Except is `error` or `ok`"),
+            }
+        })?;
+        let revision = jo::get_with(&obj, "revision", str_obj)?;
+        Ok(Obj::new_ctor(0, [version, revision], 0).finish())
+    };
+    caught("invalid registry version", decode())
 }

@@ -6974,6 +6974,14 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.uiVersionString
 # unreferenced (oracle refscan 9a1b3704: no reference in slean or Mathlib's compiled code): Lake.decodeVersionTags
 
+# pending (runtime batch 28): Lake.RegistrySrc.toJson = reservoir::registry_src_to_json
+# pending (runtime batch 28): Lake.RegistrySrc.fromJson? = reservoir::registry_src_from_json_q
+# pending (runtime batch 28): Lake.RegistryPkg.fromJson? = reservoir::registry_pkg_from_json_q
+# pending (runtime batch 28): Lake.RegistryVer.fromJson? = reservoir::registry_ver_from_json_q
+# pending (runtime batch 28): Lake.PathPatDescr.decodeToml = load::toml::path_pat_descr_decode_toml
+# pending (runtime batch 28): Lake.decodeRoots = load::toml::decode_roots
+# pending (runtime batch 28): _private.Lake.Load.Manifest.0.Lake.PackageEntry.ofV6 = load::manifest::package_entry_of_v6
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lake.instSmartInsertBackend = gen_constants::c_l_lake_instsmartinsertbackend
 Lake.instToTomlArrayLeanOption = gen_constants::c_l_lake_insttotomlarrayleanoption

@@ -475,3 +475,32 @@ pub fn manifest_try_load_entries(file: FilePath) -> Result<LArray<Obj>, IoError>
         }
     }
 }
+
+/// `PackageEntry.ofV6 e` (private): a manifest 0.6.0 entry as a current one, its options dropped
+/// (an empty scope, the default configuration file, no manifest file; a path source not copied).
+pub fn package_entry_of_v6(e: &Obj) -> Obj {
+    let c = e.ctor().expect("a PackageEntryV6");
+    let src = if c.tag() == 0 {
+        // `.path name opts inherited dir`
+        Obj::new_ctor(0, [c.field(2).clone()], 1).u8(0, 0).finish()
+    } else {
+        // `.git name opts inherited url rev inputRev? subDir?`
+        let fields = [
+            c.field(2).clone(),
+            c.field(3).clone(),
+            c.field(4).clone(),
+            c.field(5).clone(),
+        ];
+        Obj::new_ctor(1, fields, 0).finish()
+    };
+    let fields = [
+        c.field(0).clone(),
+        LString::new("").into_obj(),
+        crate::build::consts::cli_load::DEFAULT_CONFIG_FILE
+            .get()
+            .clone(),
+        Obj::boxed(0),
+        src,
+    ];
+    Obj::new_ctor(0, fields, 1).u8(0, c.u8(0)).finish()
+}
