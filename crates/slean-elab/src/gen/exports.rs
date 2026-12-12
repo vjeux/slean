@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f389df488c8a2e7d
+//! ports.txt fingerprint: 45d2490f0067f6ae
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -1508,6 +1508,10 @@ lean_obj::export! {
     port "Lean.Elab.Command.elabRunMeta" = crate::builtin_eval_command::entries::elab_run_meta {
         fn l_Lean_Elab_Command_elabRunMeta(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_elabRunMeta___boxed;
+    }
+    port "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkDeltaInstProj" = crate::builtin_eval_command::mk_delta_inst_proj {
+        fn l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj(x0: lean_types::init::prelude::Name, x1: lean_types::init::prelude::Name, x2: lean_types::lean::expr::Expr, x3: lean_types::Option<lean_types::lean::expr::Expr>, x4: bool, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkDeltaInstProj___boxed;
     }
     port "_private.Lean.Elab.BuiltinEvalCommand.0.Lean.Elab.Command.mkToString" = crate::builtin_eval_command::proj_entries::mk_to_string {
         fn l___private_Lean_Elab_BuiltinEvalCommand_0__Lean_Elab_Command_mkToString(x0: lean_types::lean::expr::Expr, x1: lean_types::Option<lean_types::lean::expr::Expr>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;

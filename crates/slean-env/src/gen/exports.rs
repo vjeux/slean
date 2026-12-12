@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4c12bb4ea00ff04f
+//! ports.txt fingerprint: 814c41ac825ded8a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -70,6 +70,10 @@ lean_obj::export! {
     port "Lean.warnIfUsesSorry" = crate::add_decl::warn_if_uses_sorry {
         fn l_Lean_warnIfUsesSorry(x0: lean_types::lean::declaration::Declaration, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_warnIfUsesSorry___boxed;
+    }
+    port "_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.337188874._hygCtx._hyg.2" = crate::env_startup::init_fn_trace_add_decl {
+        fn l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_337188874____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_AddDecl_0__Lean_initFn_00___x40_Lean_AddDecl_337188874____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1097,6 +1101,14 @@ lean_obj::export! {
     }
     port "Lean.Environment.setDeprecatedModule" = crate::deprecated_module::set_deprecated_module {
         fn l_Lean_Environment_setDeprecatedModule(x0: lean_types::Option<lean_types::lean::deprecated_module::DeprecatedModuleEntry>, x1: lean_types::lean::environment::LeanEnvironment) -> lean_types::lean::environment::LeanEnvironment;
+    }
+    port "_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2" = crate::env_startup::init_fn_deprecated_module_ext {
+        fn l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_DeprecatedModule_0__Lean_initFn_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DeprecatedModule.0.Lean.initFn._lam_0._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2" = crate::env_startup::deprecated_module_ext_mk_initial_l {
+        fn l___private_Lean_DeprecatedModule_0__Lean_initFn___lam__0_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_DeprecatedModule_0__Lean_initFn___lam__0_00___x40_Lean_DeprecatedModule_3390955509____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2237,6 +2249,14 @@ lean_obj::export! {
     port "_private.Lean.Environment.0.Lean.Environment.lakeAdd" = crate::environment::lake_add {
         fn lake_environment_add(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::lean::declaration::ConstantInfo) -> lean_types::lean::environment::LeanEnvironment;
     }
+    global l___private_Lean_Environment_0__Lean_EnvExtension_invalidExtMsg = crate::globals::invalid_ext_msg;
+    port "_private.Lean.Environment.0.Lean.ensureExtensionsArraySize" = crate::environment::ensure_extensions_array_size {
+        fn l___private_Lean_Environment_0__Lean_ensureExtensionsArraySize(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio lean_types::lean::environment::LeanEnvironment;
+        boxed l___private_Lean_Environment_0__Lean_ensureExtensionsArraySize___boxed;
+    }
+    port "_private.Lean.Environment.0.Lean.ensureExtensionsArraySize._lam_0" = crate::environment::ensure_extensions_array_size_lam_0 {
+        fn l___private_Lean_Environment_0__Lean_ensureExtensionsArraySize___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.instMonadEnvOfMonadLift" = crate::environment::inst_monad_env_of_monad_lift {
         fn l_Lean_instMonadEnvOfMonadLift(x0: _ O, x1: _ O, x2: lean_types::init::prelude::MonadLift<lean_obj::Obj>, x3: lean_types::lean::environment::MonadEnv<lean_obj::Obj>) -> lean_types::lean::environment::MonadEnv<lean_obj::Obj>;
         red_arg l_Lean_instMonadEnvOfMonadLift___redArg(x2, x3);
@@ -2417,6 +2437,10 @@ lean_obj::export! {
         red_arg l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg(x1, x2);
     }
     global l_Lean_instInhabitedException = crate::globals::inst_inhabited_exception;
+    port "_private.Lean.Exception.0.Lean.initFn._@.Lean.Exception.2633972168._hygCtx._hyg.2" = crate::env_startup::init_fn_interrupt_exception_id {
+        fn l___private_Lean_Exception_0__Lean_initFn_00___x40_Lean_Exception_2633972168____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_Exception_0__Lean_initFn_00___x40_Lean_Exception_2633972168____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_unknownIdentifierMessageTag = crate::globals::unknown_identifier_message_tag;
 }
 
