@@ -1355,6 +1355,34 @@ fn registry_entries(text: &str) -> Vec<(String, String, String)> {
 
 #[cfg(test)]
 mod registry_tests {
+    /// spec 002 FR19: the n-th step of a kind for a declaration reads the registry entry of
+    /// ordinal n (`kind#n`), and an attribute's `ordinal = "N"` registers that one (positive
+    /// control: the first step and an attribute without an ordinal are `kind`).
+    #[test]
+    fn steps_and_attributes_count_by_ordinal() {
+        let s = |sym: &str, decl: &str, kind: &str| (sym.into(), decl.into(), kind.into());
+        let steps: Vec<(String, String, String)> = vec![
+            s("a1", "D", "Declare"),
+            s("a2", "D", "DeclRange"),
+            s("a3", "D", "Declare"),
+            s("b1", "E", "Declare"),
+            s("a4", "D", "Declare"),
+        ];
+        let kinds: Vec<String> = super::with_ordinals(&steps)
+            .into_iter()
+            .map(|(_, _, _, k)| k)
+            .collect();
+        assert_eq!(
+            kinds,
+            ["Declare", "DeclRange", "Declare#1", "Declare", "Declare#2"]
+        );
+        let text = "#[lean_obj::builtin_term_elab(\"k1\", decl = \"M.d\", lean_src = \"M.lean:1\")]\nfn d() {}\n#[lean_obj::builtin_term_elab(\"k2\", decl = \"M.d\", lean_src = \"M.lean:1\", ordinal = \"1\")]\nfn e() {}\n";
+        let e = super::registry_entries(text);
+        assert!(e.contains(&("M".into(), "M.d".into(), "Declare".into())));
+        assert!(e.contains(&("M".into(), "M.d".into(), "Declare#1".into())));
+        assert_eq!(e.len(), 2);
+    }
+
     /// spec 040 FR36: a builtin step is satisfied by a registry entry for (module, decl, kind):
     /// `builtin_doc` with `doc` registers DocString, not Declare; a keyed attribute registers
     /// Declare and, with `range` and `selection`, DeclRange (positive controls: other kinds and
