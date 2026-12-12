@@ -848,12 +848,17 @@ fn run_module(
             }
         }
     }
+    let exported = all_src
+        .map(|s| exported_declarations(s, module))
+        .unwrap_or_default();
     let mut unreferenced = 0;
     let mut newly = vec![];
     for n in &judged {
         let sym = c_symbol(n);
         let o = code_owner(&sym);
-        if rust_named.contains(n) {
+        if exported.contains(n) {
+            println!("{n} ({sym}): live (@[export]: called by its C name)");
+        } else if rust_named.contains(n) {
             println!("{n} ({sym}): live (named by hand-written Rust)");
         } else if live.contains_key(&o) {
             // The chain back to its root (at most 12 steps).
@@ -1044,9 +1049,22 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
             }
         }
         let live = module_live_nodes(parsed[i].clone(), &outside, &on);
+        // `@[export]` declarations: called by their C name, never unreferenced (spec 040 FR33).
+        let module = files[i]
+            .strip_prefix(lean_c)
+            .ok()
+            .map(|r| r.with_extension("").to_string_lossy().replace('/', "."))
+            .unwrap_or_default();
+        let exported = lean_sources()
+            .map(|s| exported_declarations(&s, &module))
+            .unwrap_or_default();
         for (krate, name) in names {
             let o = code_owner(&c_symbol(name));
-            if live.contains_key(&o) {
+            if exported.contains(name) {
+                live_lines.push(format!(
+                    "{krate}: {name}: live: @[export] (called by its C name)"
+                ));
+            } else if live.contains_key(&o) {
                 let mut chain = vec![];
                 let mut cur = o.clone();
                 for _ in 0..8 {
@@ -1673,5 +1691,60 @@ mod named_tests {
             n,
             m
         ));
+    }
+}
+
+/// The declarations of `module` carrying `@[export NAME]` (plain and private forms), from its Lean
+/// source under `src` (or `src/lake`): Lean compiles them under NAME, which C (the runtime, an
+/// `@[extern]` declaration elsewhere) calls directly, so the scan of `l_` symbols cannot see their
+/// uses and they are never judged unreferenced (spec 040 FR33; compiler-ir, Dec 11: InitAttr's
+/// runInitAttrs is `lean_run_init_attrs`, called by Environment's extern and slean-env).
+pub fn exported_declarations(src: &Path, module: &str) -> std::collections::HashSet<String> {
+    let rel = module.replace('.', "/") + ".lean";
+    let Some(text) = [src.join(&rel), src.join("lake").join(&rel)]
+        .into_iter()
+        .find_map(|p| std::fs::read_to_string(p).ok())
+    else {
+        return Default::default();
+    };
+    exported_in(&text, module)
+}
+
+fn exported_in(text: &str, module: &str) -> std::collections::HashSet<String> {
+    let mut out = std::collections::HashSet::new();
+    for c in crate::port_context::chunks(text) {
+        let exported = c.text.lines().any(|l| {
+            let l = l.trim_start();
+            l.starts_with("@[")
+                && l.split(['[', ',', ']'])
+                    .any(|a| a.trim_start().starts_with("export "))
+        });
+        if exported && !c.name.contains('<') {
+            out.insert(c.name.clone());
+            out.insert(format!("_private.{module}.0.{}", c.name));
+        }
+    }
+    out
+}
+
+/// Lean's sources for `--verify`: `$LEAN_SRC`, else the toolchain's (`$LEAN_SYSROOT/src/lean`).
+fn lean_sources() -> Option<PathBuf> {
+    std::env::var_os("LEAN_SRC")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("LEAN_SYSROOT").map(|s| PathBuf::from(s).join("src/lean")))
+        .filter(|p| p.is_dir())
+}
+
+#[cfg(test)]
+mod export_tests {
+    /// spec 040 FR33: `@[export]` declarations are found, in an attribute list too (positive
+    /// control: a plain declaration is not).
+    #[test]
+    fn exported_declarations_are_found() {
+        let src = "namespace Lean\n\n@[export lean_run_init_attrs]\nprivate def runInitAttrs (env : Environment) : IO Unit := pure ()\n\n@[inline, export lean_other] def other : Nat := 1\n\ndef plain : Nat := 2\n\nend Lean\n";
+        let e = super::exported_in(src, "Lean.Compiler.InitAttr");
+        assert!(e.iter().any(|n| n.ends_with("runInitAttrs")), "{e:?}");
+        assert!(e.iter().any(|n| n.ends_with("other")), "{e:?}");
+        assert!(!e.iter().any(|n| n.ends_with("plain")), "{e:?}");
     }
 }
