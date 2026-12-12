@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 086aa7afeb158f92
+//! ports.txt fingerprint: b709ca4c237c1006
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -513,6 +513,45 @@ lean_obj::export! {
     port "Lean.Doc.instToMarkdownSnippet._lam_1" = crate::safe::markdown::instance_entries::inst_to_markdown_snippet_lam_1 {
         fn l_Lean_Doc_instToMarkdownSnippet___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
         boxed l_Lean_Doc_instToMarkdownSnippet___lam__1___boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::init_fn_doc_inline_md_ext {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::lean::doc_string::markdown::MdRendererState>;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._@.Lean.DocString.Markdown.1277071390._hygCtx._hyg.2" = crate::safe::markdown::startup::init_fn_doc_block_md_ext {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_1277071390____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::lean::doc_string::markdown::MdRendererState>;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_1277071390____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._@.Lean.DocString.Markdown.2917630591._hygCtx._hyg.2" = crate::safe::markdown::startup::init_fn_builtin_inline_md_renderers {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_2917630591____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_2917630591____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._@.Lean.DocString.Markdown.2639420957._hygCtx._hyg.2" = crate::safe::markdown::startup::init_fn_builtin_block_md_renderers {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_2639420957____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn_00___x40_Lean_DocString_Markdown_2639420957____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._lam_0._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::md_ext_lam_0 {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._lam_1._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::md_ext_lam_1 {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._lam_2._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::md_ext_lam_2 {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._lam_3._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::md_ext_lam_3 {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__3_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._lam_4._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::md_ext_lam_4 {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Markdown.0.Lean.Doc.initFn._lam_5._@.Lean.DocString.Markdown.92810654._hygCtx._hyg.2" = crate::safe::markdown::startup::md_ext_lam_5 {
+        fn l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2____boxed;
     }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces" = crate::safe::markdown::entries::trim_end_spaces {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimEndSpaces(x0: lean_obj::LString) -> lean_obj::LString;

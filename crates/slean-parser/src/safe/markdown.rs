@@ -1498,3 +1498,133 @@ pub mod instance_entries {
         .map(Value::into_obj)
     }
 }
+
+/// Startup code of `src/Lean/DocString/Markdown.lean`: the `docInlineMdExt` and `docBlockMdExt`
+/// registrations (`registerPersistentEnvExtension` with the descriptor the compiled code builds:
+/// both share one set of lambdas, `asyncMode := .mainOnly`) and the builtin renderer refs.
+pub mod startup {
+    use lean_obj::{LArray, Obj, Value};
+    use lean_types::init::prelude::Name;
+
+    type IoError = lean_types::init::system::io_error::Error;
+
+    lean_obj::import! {
+        fn register_persistent_env_extension_red_arg(descr: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> =
+            "l_Lean_registerPersistentEnvExtensionUnsafe___redArg"(descr);
+        pap fn export_entries() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__0_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 1;
+        pap fn stats() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__1_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 1;
+        pap fn export_entries_ex() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__2_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 2;
+        pap fn add_entry() -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__3_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2_" / 2;
+        pap fn add_imported(empty: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__4_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 4;
+        pap fn mk_initial(dflt: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_DocString_Markdown_0__Lean_Doc_initFn___lam__5_00___x40_Lean_DocString_Markdown_92810654____hygCtx___hyg_2___boxed" / 2;
+    }
+
+    /// `s.current.toArray` (`exportEntriesFn`, `_lam_0`): the current module's entries in order.
+    pub fn md_ext_lam_0(s: &Obj) -> Obj {
+        let current = s.ctor().expect("an MdRendererState").field(1).clone();
+        let entries =
+            lean_containers::tree_map::raw::foldl(&current, Vec::new(), |mut acc, k, v| {
+                acc.push(Obj::new_ctor(0, [k.clone(), v.clone()], 0).finish());
+                acc
+            });
+        LArray::from_vec(entries).into_obj()
+    }
+
+    /// `statsFn` (`_lam_1`): the default, `Format.nil`.
+    pub fn md_ext_lam_1(_s: &Obj) -> Obj {
+        Obj::boxed(0)
+    }
+
+    /// `exportEntriesFnEx` (`_lam_2`): the default, `exportEntriesFn`'s entries at every level.
+    pub fn md_ext_lam_2(_env: &Obj, s: &Obj) -> Obj {
+        let e = md_ext_lam_0(s);
+        Obj::new_ctor(0, [e.clone(), e.clone(), e], 0).finish()
+    }
+
+    /// `addEntryFn` (`_lam_3`): `fun s (tag, w) => { s with current := s.current.insert tag w }`.
+    pub fn md_ext_lam_3(s: Obj, entry: Obj) -> Obj {
+        let p = entry.ctor().expect("a Prod");
+        let (tag, w) = (Name::from_obj(p.field(0).clone()), p.field(1).clone());
+        let f = s.ctor().expect("an MdRendererState");
+        let imported = f.field(0).clone();
+        let current =
+            slean_data::data::name_map::basic::name_map_insert(f.field(1).clone(), tag, w);
+        Obj::new_ctor(0, [imported, current.into_obj()], 0).finish()
+    }
+
+    /// `addImportedFn` (`_lam_4`): `fun es => return { imported := foldEntries {} es }` (`empty` is
+    /// the empty `NameMap` it closes over, also the state's `current`).
+    pub fn md_ext_lam_4(empty: Obj, es: &Obj, _ctx: &Obj) -> Obj {
+        let imported = super::fold_entries(
+            lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Name>::from_obj(
+                empty.clone(),
+            ),
+            LArray::<LArray<lean_types::Prod<Name, Name>>>::cast_ref(es),
+        );
+        lean_obj::closure::est_out(Ok(
+            Obj::new_ctor(0, [imported.into_obj(), empty], 0).finish()
+        ))
+    }
+
+    /// `mkInitial` (`_lam_5`): `pure {}` (the default state it closes over).
+    pub fn md_ext_lam_5(dflt: Obj) -> Obj {
+        lean_obj::closure::est_out(Ok(dflt))
+    }
+
+    fn register(name: &[&str]) -> Result<Obj, IoError> {
+        use lean_types::lean::environment::{
+            AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+            PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
+            PersistentEnvExtensionDescrCoreApi as _,
+        };
+        use lean_types::{Option as LOption, OptionApi as _};
+        let empty = lean_containers::tree_map::raw::empty();
+        let dflt = Obj::new_ctor(0, [empty.clone(), empty.clone()], 0).finish();
+        let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+            slean_core::rt::names::name(name),
+            mk_initial(dflt).into_obj(),
+            add_imported(empty).into_obj(),
+            add_entry().into_obj(),
+            export_entries_ex().into_obj(),
+            stats().into_obj(),
+            AsyncMode::main_only(),
+            LOption::none(),
+            false,
+            false,
+        );
+        let descr =
+            PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries().into_obj());
+        register_persistent_env_extension_red_arg(
+            lean_obj::Shared::new(descr).into_inner().into_obj(),
+        )
+    }
+
+    /// `builtin_initialize docInlineMdExt ← registerPersistentEnvExtension { … }`: its `initFn`.
+    pub fn init_fn_doc_inline_md_ext() -> Result<Obj, IoError> {
+        register(&["Lean", "Doc", "docInlineMdExt"])
+    }
+
+    /// `builtin_initialize docBlockMdExt ← registerPersistentEnvExtension { … }`: its `initFn`.
+    pub fn init_fn_doc_block_md_ext() -> Result<Obj, IoError> {
+        register(&["Lean", "Doc", "docBlockMdExt"])
+    }
+
+    fn empty_ref() -> Obj {
+        let empty = lean_containers::tree_map::raw::empty();
+        lean_obj::monad::LeanRef::<Obj>::alloc(empty)
+            .as_obj()
+            .clone()
+    }
+
+    /// `builtin_initialize builtinInlineMdRenderers : IO.Ref (NameMap InlineMdRenderer) ← IO.mkRef
+    /// {}`: its `initFn`.
+    pub fn init_fn_builtin_inline_md_renderers() -> Result<Obj, IoError> {
+        Ok(empty_ref())
+    }
+
+    /// `builtin_initialize builtinBlockMdRenderers : IO.Ref (NameMap BlockMdRenderer) ← IO.mkRef
+    /// {}`: its `initFn`.
+    pub fn init_fn_builtin_block_md_renderers() -> Result<Obj, IoError> {
+        Ok(empty_ref())
+    }
+}
