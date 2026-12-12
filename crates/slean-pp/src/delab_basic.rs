@@ -1410,6 +1410,8 @@ pub fn delab_core<T>(
     use lean_types::lean::pretty_printer::delaborator::sub_expr::{HoleIterator, HoleIteratorApi};
     use lean_types::lean::sub_expr::SubExpr;
     use slean_meta::basic::MetaOps;
+    // one delaboration's `unresolveNameGlobalAvoidingLocals?` answers (`crate::delab_memo`)
+    let _memo = crate::delab_memo::Scope::enter();
     let e = lean_calls::lean::meta::transform::erase_pattern_ref_annotations(m.inner_mut(), e)?;
     let cls = name(&["PrettyPrinter", "delab", "input"]);
     let e2 = e.clone();

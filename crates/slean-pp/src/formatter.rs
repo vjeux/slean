@@ -30,8 +30,12 @@ fn unit() -> FResult<Obj> {
     Ok(Obj::boxed(0))
 }
 
-/// Runs a `Formatter` closure.
+/// Runs a `Formatter` closure: a registered persistent one's body directly (`crate::direct`),
+/// any other through Lean's closure application.
 pub fn run(m: &mut FormatterM<'_>, f: &Closure) -> FResult<Obj> {
+    if let Some(d) = crate::direct::formatter(f.as_obj()) {
+        return d(m).map(|()| Obj::boxed(0));
+    }
     f.call(m, Vec::new()).map_err(Exception::from_obj)
 }
 
@@ -395,6 +399,29 @@ pub fn orelse_formatter(m: &mut FormatterM<'_>, p1: Obj, p2: Obj) -> FResult<Obj
         visit_args_with(m, |m| orelse_formatter(m, p1, p2))
     } else {
         or_else(m, |m| run(m, &closure(&p1)), |m| run(m, &closure(&p2)))
+    }
+}
+
+/// `orelse.formatter p1 p2` over formatters given as Rust code (the generated formatters'
+/// inline arguments: no closure object for either).
+pub fn orelse_formatter_with(
+    m: &mut FormatterM<'_>,
+    p1: &dyn Fn(&mut FormatterM<'_>) -> FResult<()>,
+    p2: &dyn Fn(&mut FormatterM<'_>) -> FResult<()>,
+) -> FResult<()> {
+    let stx = get_cur(m);
+    if kind(&stx) == *CHOICE_KIND.get() {
+        visit_args_with(m, |m| {
+            orelse_formatter_with(m, p1, p2).map(|()| Obj::boxed(0))
+        })
+        .map(drop)
+    } else {
+        or_else(
+            m,
+            |m| p1(m).map(|()| Obj::boxed(0)),
+            |m| p2(m).map(|()| Obj::boxed(0)),
+        )
+        .map(drop)
     }
 }
 

@@ -25,8 +25,12 @@ fn unit() -> PResult<Obj> {
     Ok(Obj::boxed(0))
 }
 
-/// Runs a `Parenthesizer` closure.
+/// Runs a `Parenthesizer` closure: a registered persistent one's body directly
+/// (`crate::direct`), any other through Lean's closure application.
 pub fn run(m: &mut ParenthesizerM<'_>, p: &Closure) -> PResult<Obj> {
+    if let Some(d) = crate::direct::parenthesizer(p.as_obj()) {
+        return d(m).map(|()| Obj::boxed(0));
+    }
     p.call(m, Vec::new()).map_err(Exception::from_obj)
 }
 
@@ -196,6 +200,33 @@ pub fn orelse_parenthesizer(m: &mut ParenthesizerM<'_>, p1: Obj, p2: Obj) -> PRe
         })
     } else {
         or_else(m, |m| run(m, &closure(&p1)), |m| run(m, &closure(&p2)))
+    }
+}
+
+/// `orelse.parenthesizer p1 p2` over parenthesizers given as Rust code (the generated
+/// parenthesizers' inline arguments: no closure object for either).
+pub fn orelse_parenthesizer_with(
+    m: &mut ParenthesizerM<'_>,
+    p1: &dyn Fn(&mut ParenthesizerM<'_>) -> PResult<()>,
+    p2: &dyn Fn(&mut ParenthesizerM<'_>) -> PResult<()>,
+) -> PResult<()> {
+    let stx = get_cur(m);
+    if kind(&stx) == static_name!("choice").clone() {
+        let n = args_len(&stx);
+        visit_args_with(m, |m| {
+            for _ in 0..n {
+                orelse_parenthesizer_with(m, p1, p2)?;
+            }
+            unit()
+        })
+        .map(drop)
+    } else {
+        or_else(
+            m,
+            |m| p1(m).map(|()| Obj::boxed(0)),
+            |m| p2(m).map(|()| Obj::boxed(0)),
+        )
+        .map(drop)
     }
 }
 
