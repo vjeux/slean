@@ -43,9 +43,186 @@ use lean_types::{Boxed, Option as LOption, Prod};
 use slean_rt_std::string as rstr;
 
 lean_obj::import! {
-    /// `importModulesWithImage imports opts trustLevel plugins leakEnv level arts` (private, from
-    /// lean-patches 0040; the level is `OLeanLevel`'s index).
-    fn import_modules_with_image(imports: LArray<Import>, opts: Options, trust_level: u32, plugins: LArray<Plugin>, leak_env: bool, level: u8, arts: Obj) -> core::result::Result<LeanEnvironment, IoError> = "l___private_Lean_Elab_Import_0__Lean_Elab_importModulesWithImage";
+    /// `importImageLoad imports opts trustLevel flags moduleNames regions` (src/Lean/Environment.lean,
+    /// slean's lean-patches 0040): the environment slean-image's heap image cache saved for an
+    /// identical import, if any.
+    fn import_image_load(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>) -> core::result::Result<LOption<LeanEnvironment>, IoError> = "slean_import_image_load";
+    /// `importImageSave imports opts trustLevel flags moduleNames regions env`: offers `env` to the
+    /// image cache under the same key.
+    fn import_image_save(imports: &LArray<Import>, opts: &Options, trust_level: u32, flags: u32, module_names: &LArray<Name>, regions: &LArray<lean_types::lean::compacted_region::CompactedRegion>, env: &LeanEnvironment) -> core::result::Result<bool, IoError> = "slean_import_image_save";
+    /// `importImageNativeInits` (private): whether shared libraries holding compiled modules were
+    /// loaded, so that a hit runs every module's native initializer.
+    fn import_image_native_inits() -> core::result::Result<bool, IoError> = "slean_import_image_native_inits";
+}
+
+/// `ImportState.imageKey s` (src/Lean/Environment.lean, lean-patches 0040): the import closure's
+/// module names and its modules' regions (data parts, then IR parts), the image cache's key.
+fn image_key(
+    s: &lean_types::lean::environment::ImportState,
+) -> (
+    LArray<Name>,
+    LArray<lean_types::lean::compacted_region::CompactedRegion>,
+) {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::environment::{ImportStateApi as _, ImportedModuleApi as _};
+    let modules: Vec<_> = s
+        .module_names()
+        .iter()
+        .filter_map(|n| {
+            use lean_containers::HashMapExt as _;
+            s.module_name_map().get(n).cloned()
+        })
+        .collect();
+    let mut regions = Vec::new();
+    for m in &modules {
+        regions.extend(m.parts().iter().map(|p| p.snd().clone()));
+    }
+    for m in &modules {
+        regions.extend(m.ir_parts().iter().map(|p| p.snd().clone()));
+    }
+    (s.module_names().clone(), LArray::from_vec(regions))
+}
+
+/// `importModulesWithImage imports opts trustLevel plugins leakEnv level arts` (private, from
+/// lean-patches 0040; the level is `OLeanLevel`'s index): `importModules (loadExts := true)`, the
+/// environment mapped back from slean's heap image cache when an identical import was saved
+/// earlier and offered to it otherwise. Only persistent environments (`leakEnv`, with initializer
+/// execution on) are cached; on a hit the imported modules' initializers still run.
+fn import_modules_with_image(
+    imports: LArray<Import>,
+    opts: Options,
+    trust_level: u32,
+    plugins: LArray<Plugin>,
+    leak_env: bool,
+    level: u8,
+    arts: Obj,
+) -> Result<LeanEnvironment, IoError> {
+    if !leak_env || !lean_calls::lean::importing_flag::is_initializer_execution_enabled() {
+        return lean_calls::lean::environment::import_modules(
+            imports,
+            opts,
+            trust_level,
+            plugins,
+            leak_env,
+            true,
+            level,
+            arts,
+        );
+    }
+    let profiler = {
+        let n = Name::str(Name::anonymous(), LString::new("profiler"));
+        options_get_bool(&opts, &n, false)
+    };
+    let prof_opts = opts.clone();
+    let body = move || -> Result<LeanEnvironment, IoError> {
+        for imp in imports.iter() {
+            if matches!(
+                imp.module().view(),
+                lean_types::init::prelude::NameView::Anonymous
+            ) {
+                return Err(lean_calls::init::system::io_error::user_error(
+                    LString::new("import failed, trying to import module with anonymous name"),
+                ));
+            }
+        }
+        // `withImporting x`: `try importingRef.set true; x finally importingRef.set false;
+        // runInitializersRef.set false`
+        let flag =
+            |g: &Obj| lean_obj::monad::LeanRef::<Obj>::new(g.clone()).expect("an IO.Ref Bool");
+        let importing = flag(lean_calls::lean::importing_flag::IMPORTING_REF.get());
+        let run_init = flag(lean_calls::lean::importing_flag::RUN_INITIALIZERS_REF.get());
+        importing.set(Obj::boxed(1));
+        let r = (|| {
+            use lean_types::lean::setup::PluginApi as _;
+            for p in plugins.iter() {
+                lean_calls::lean::load_dynlib::load_plugin(
+                    p.path().clone(),
+                    p.init_fn_q().clone(),
+                )?;
+            }
+            // `importModulesCore (globalLevel := level) imports arts |>.run` from `{}`
+            let st = lean_calls::init::system::st::prim_mk_ref::<Obj, _>(
+                lean_types::lean::environment::ImportState::mk(
+                    lean_containers::HashMapExt::empty(),
+                    LArray::new(),
+                ),
+            );
+            lean_calls::lean::environment::import_modules_core(
+                &imports,
+                level,
+                arts,
+                level < 2,
+                false,
+                &st,
+            )?;
+            let s = lean_calls::init::system::st::r_ref_get_(&st);
+            let (module_names, regions) = image_key(&s);
+            // the import level; `leakEnv` and `loadExts` are set
+            let flags = 0x300 | level as u32;
+            if let Some(env) =
+                import_image_load(&imports, &opts, trust_level, flags, &module_names, &regions)?
+                    .get()
+                    .cloned()
+            {
+                let mods = if import_image_native_inits()? {
+                    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+                    let n = lean_calls::lean::environment::header(&env).modules().len();
+                    LArray::from_vec((0..n).map(Nat::small).collect())
+                } else {
+                    lean_calls::lean::compiler::init_attr::get_regular_init_attr_mod_idxs(&env)
+                };
+                lean_calls::lean::compiler::init_attr::run_init_attrs_for_modules(
+                    env.clone(),
+                    &mods,
+                    &opts,
+                )?;
+                return Ok(env);
+            }
+            let env = lean_calls::lean::environment::finalize_import(
+                &s,
+                imports.clone(),
+                opts.clone(),
+                trust_level,
+                true,
+                true,
+                level,
+                level != 2,
+                false,
+            )?;
+            import_image_save(
+                &imports,
+                &opts,
+                trust_level,
+                flags,
+                &module_names,
+                &regions,
+                &env,
+            )?;
+            Ok(env)
+        })();
+        importing.set(Obj::boxed(0));
+        run_init.set(Obj::boxed(0));
+        r
+    };
+    if !profiler {
+        return body();
+    }
+    // `profileitIO "import" opts`: the body as an `IO` action timed under "import".
+    let body = std::sync::Mutex::new(Some(body));
+    let act = lean_obj::closure::Closure::from_fn(1, move |_| {
+        let f = body
+            .lock()
+            .expect("the import body")
+            .take()
+            .expect("run once");
+        lean_obj::closure::est_out(f().map(Value::into_obj).map_err(Value::into_obj))
+    });
+    lean_calls::lean::util::profile::profileit_io_unsafe::<IoError, LeanEnvironment>(
+        &LString::new("import"),
+        &prof_opts,
+        act.into_obj(),
+        Name::anonymous(),
+    )
 }
 
 fn nat(n: usize) -> Nat {
