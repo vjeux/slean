@@ -13,6 +13,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 ## Terms
 
 - **Flat checker**: `slean_sat::lrat::check`, an LRAT checker over one `u32` buffer holding the formula and the proof, with one byte per atom for the assignment and an undo trail.
+- **Bundled `cadical`**: the solver binary next to `lean` in the toolchain, `determineSolver`'s default.
 
 ## Requirements
 
@@ -20,6 +21,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 - **FR2 — Lean's parsers.** `slean_sat::lrat::parse` MUST accept exactly the inputs Lean's `Std.Tactic.BVDecide.LRAT.parseLRATProof` accepts, in both the text and the binary format, and report the same actions with the same fields in the same order.
 - **FR3 — Compiled `Std` code replaced, verdicts kept.** `Std.Tactic.BVDecide.LRAT.Internal.check` (behind `LRAT.check`) and `Std.Tactic.BVDecide.Reflect.verifyCert` (behind `bv_decide`'s proof term, via `verifyBVExpr`) MUST run the flat checker, `verifyCert` parsing the certificate with FR2's parser, and MUST give Lean's verdict on every input: what the flat encoding refuses or the parser rejects goes to the compiled original (kept as `slean_lean_<symbol>`). The replacements MUST be switchable and cross-checkable like any port (`SLEAN_RUST`, `SLEAN_RUST_CHECK`).
 - **FR4 — Certificate loading.** `Lean.Meta.Tactic.BVDecide.LratCert.ofFile` MUST return exactly the text of Lean's `LRAT.lratProofToString` of the parsed proof (trimmed by `LRAT.trim` when `trimProofs`), with the same trace nodes and messages in the same order, step counts included. `slean_sat::lrat::cert_of_lrat` parses, trims and prints solvers' proofs over flat buffers: steps with consecutive ids from the first, hints naming earlier clauses, numbers within 32 bits. It MUST refuse every other input (`None`), which then goes through the ported code with Lean's own errors.
+- **FR5 — CaDiCaL in process, opt-in.** With `SLEAN_SAT_INPROCESS=1`, `External.satQuery` on the bundled `cadical` (by resolved path) MUST give the verdict, the witness, the LRAT file and the exceptions the binary gives with the same arguments, watched with `runInterruptible`'s timeout and interrupt semantics; anything the binary itself would report (a rejected option or DIMACS file) runs the binary. The environment is read once, and without the variable nothing else changes. `SLEAN_SAT_INPROCESS_LOG=<file>` also runs the binary and records whether verdict, witness and LRAT bytes are identical; the mode stays opt-in until that identity holds on every `bv_decide` test.
 
 ## Verification plan
 
@@ -29,6 +31,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 | FR2 | `lrat_text_format_cases`; `lrat_binary_format_cases`; `lrat_formats_round_trip`; `lrat_random_bytes_parse_or_reject`; `lrat_parser_matches_lean` | unit, integration |
 | FR3 | `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Std.Tactic.BVDecide.LRAT.Internal.Checker,Std.Tactic.BVDecide.Reflect`) | integration |
 | FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert`) | unit, integration |
+| FR5 | `oracle lean-tests` (the `bv_decide` tests) with `SLEAN_SAT_INPROCESS=1` and the `SLEAN_SAT_INPROCESS_LOG` identity log | integration |
 
 ## Decision log
 
@@ -39,3 +42,7 @@ The flat checker is compared with a reference model written line by line from Le
 ### DEC-2 — `Std` modules swap like ported ones
 
 `cargo xtask slean` swaps a `Std` module listed in `STD_REPLACED` (xtask/src/stdlib.rs) exactly as it swaps a ported module of Lean's: the symbols Rust defines bind for every caller, the originals stay linked as `slean_lean_<symbol>`, and the generated exports forward the module's other public functions to them (`verifyBVExpr` stays compiled and calls the replaced `verifyCert`). Only the executable code moves; the declarations stay Lean (spec 002 DEC-5). Dec 11, 2026.
+
+### DEC-3 — CaDiCaL in process through its C++ API
+
+The C API (`ccadical_*`) has no `read_dimacs`, and only `read_dimacs` reserves the header's variables and clause ids the way the binary does (`reserve_ids` is internal), which fixes the input clauses' ids `1..=n` that the proof's hints name. So slean-cadical (tier 1, spec 003) calls the solver's C++ member functions by their symbols, on a solver made by Lean's own binding, with the problem and the proof in memory streams. Dec 12, 2026.
