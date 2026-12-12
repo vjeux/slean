@@ -846,6 +846,26 @@ pub mod exports {
         super::get_simp_context(m)
     }
 
+    pub fn reduce_ite_prime(
+        s: &mut lean_types::monad::MetaSimpM<'_>,
+        num_indices: &lean_obj::Nat,
+        use_decide: bool,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        crate::init_ports();
+        super::reduce_ite_prime(s, num_indices, use_decide, e)
+    }
+
+    pub fn reduce_d_ite_prime(
+        s: &mut lean_types::monad::MetaSimpM<'_>,
+        num_indices: &lean_obj::Nat,
+        use_decide: bool,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        crate::init_ports();
+        super::reduce_d_ite_prime(s, num_indices, use_decide, e)
+    }
+
     pub fn discharge_q(
         s: &mut lean_types::monad::MetaSimpM<'_>,
         num_indices: &lean_obj::Nat,
@@ -953,6 +973,164 @@ pub mod exports {
     fn _value_in_scope(e: &Expr) -> &lean_obj::Obj {
         e.as_obj()
     }
+}
+
+/// `let_expr f@c a₁ … aₙ ← e`: `e` (through `instantiateMVarsIfMVarApp`) an application of the
+/// constant `c` to `n` arguments: the constant's levels and the arguments.
+fn let_expr_const(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    c: &str,
+    n: usize,
+) -> Option<(lean_types::List<lean_types::lean::level::Level>, Vec<Expr>)> {
+    let e = slean_meta::offset::instantiate_mvars_if_mvar_app(m, e);
+    let f = lean_calls::lean::expr::get_app_fn(&e);
+    let lean_types::lean::expr::ExprView::Const { decl_name, us } = f.view() else {
+        return None;
+    };
+    if !calls::name_beq(decl_name, &slean_core::rt::names::name(&[c])) {
+        return None;
+    }
+    let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(e.clone())
+        .iter()
+        .cloned()
+        .collect();
+    (args.len() == n).then(|| (us.clone(), args))
+}
+
+fn cnst(n: &[&str], us: &lean_types::List<lean_types::lean::level::Level>) -> Expr {
+    Expr::r#const(slean_core::rt::names::name(n), us.clone())
+}
+
+fn app_n(f: Expr, args: &[&Expr]) -> Expr {
+    args.iter().fold(f, |f, a| Expr::app(f, (*a).clone()))
+}
+
+fn mk_not(c: &Expr) -> Expr {
+    Expr::app(cnst(&["Not"], &lean_types::List::nil()), c.clone())
+}
+
+fn simp_done(expr: Expr, proof: Option<Expr>) -> lean_types::lean::meta::tactic::simp::types::Step {
+    use lean_types::lean::meta::tactic::simp::types::{Result as SimpResult, ResultApi as _, Step};
+    Step::done(SimpResult::mk(
+        expr,
+        lean_types::Option::from_option(proof),
+        true,
+    ))
+}
+
+/// `reduceIte' numIndices useDecideBool` (private simproc): an `ite` whose condition (or its
+/// negation) `discharge?` proves reduces to its branch; otherwise the condition simplified, its
+/// `Decidable` instance synthesized again (`ite_cond_congr`), or the term left done.
+pub fn reduce_ite_prime(
+    sm: &mut lean_types::monad::MetaSimpM<'_>,
+    num_indices: &lean_obj::Nat,
+    use_decide: bool,
+    e: Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+    use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, Step};
+    let m = sm.inner_mut().inner_mut();
+    let Some((us, a)) = let_expr_const(m, &e, "ite", 5) else {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    };
+    let (alpha, c, i, tb, eb) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
+    if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
+        let h = app_n(cnst(&["ite_eq_left"], &us), &[c, i, &h, alpha, tb, eb]);
+        return Ok(simp_done(tb.clone(), Some(h)));
+    }
+    if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
+        let h = app_n(cnst(&["ite_eq_right"], &us), &[c, i, &h, alpha, tb, eb]);
+        return Ok(simp_done(eb.clone(), Some(h)));
+    }
+    // `split` may have selected an `if-then-else` nested in `c`.
+    let r = slean_simp::types::simp(sm, c.clone())?;
+    let m = sm.inner_mut().inner_mut();
+    if calls::expr_eqv(r.expr(), c) {
+        return Ok(simp_done(e, None));
+    }
+    let c2 = r.expr().clone();
+    let dec = Expr::app(cnst(&["Decidable"], &lean_types::List::nil()), c2.clone());
+    let slean_meta::basic::LOption::Some(i2) =
+        slean_meta::synth_instance::try_synth_instance(m, dec, None)?
+    else {
+        return Ok(simp_done(e, None));
+    };
+    let proof = slean_simp::types::result_get_proof(m, &r)?;
+    let h = app_n(
+        cnst(&["ite_cond_congr"], &us),
+        &[alpha, c, &c2, i, &i2, tb, eb, &proof],
+    );
+    let e2 = app_n(cnst(&["ite"], &us), &[alpha, &c2, &i2, tb, eb]);
+    Ok(simp_done(e2, Some(h)))
+}
+
+/// `reduceDIte' numIndices useDecideBool` (private simproc): `reduceIte'` for `dite`, the branch
+/// applied to the proof; with a simplified condition, both branches rewrapped over it
+/// (`Eq.mpr_prop`/`Eq.mpr_not`, `dite_cond_congr`).
+pub fn reduce_d_ite_prime(
+    sm: &mut lean_types::monad::MetaSimpM<'_>,
+    num_indices: &lean_obj::Nat,
+    use_decide: bool,
+    e: Expr,
+) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+    use lean_types::lean::meta::tactic::simp::types::{ResultApi as _, Step};
+    let m = sm.inner_mut().inner_mut();
+    let Some((us, a)) = let_expr_const(m, &e, "dite", 5) else {
+        return Ok(Step::r#continue(lean_types::Option::none()));
+    };
+    let (alpha, c, i, tb, eb) = (&a[0], &a[1], &a[2], &a[3], &a[4]);
+    if let Some(h) = discharge(m, num_indices, use_decide, c.clone())? {
+        let e2 = lean_calls::lean::expr::head_beta(Expr::app(tb.clone(), h.clone()));
+        let h = app_n(cnst(&["dite_eq_left"], &us), &[c, i, &h, alpha, tb, eb]);
+        return Ok(simp_done(e2, Some(h)));
+    }
+    if let Some(h) = discharge(m, num_indices, use_decide, mk_not(c))? {
+        let e2 = lean_calls::lean::expr::head_beta(Expr::app(eb.clone(), h.clone()));
+        let h = app_n(cnst(&["dite_eq_right"], &us), &[c, i, &h, alpha, tb, eb]);
+        return Ok(simp_done(e2, Some(h)));
+    }
+    // `split` may have selected an `if-then-else` nested in `c`.
+    let r = slean_simp::types::simp(sm, c.clone())?;
+    let m = sm.inner_mut().inner_mut();
+    if calls::expr_eqv(r.expr(), c) {
+        return Ok(simp_done(e, None));
+    }
+    let c2 = r.expr().clone();
+    let h = slean_simp::types::result_get_proof(m, &r)?;
+    let dec = Expr::app(cnst(&["Decidable"], &lean_types::List::nil()), c2.clone());
+    let slean_meta::basic::LOption::Some(i2) =
+        slean_meta::synth_instance::try_synth_instance(m, dec, None)?
+    else {
+        return Ok(simp_done(e, None));
+    };
+    let none = lean_types::List::nil();
+    let bvar0 = Expr::bvar(lean_obj::Nat::small(0));
+    let tb2 = lean_calls::lean::expr::head_beta(Expr::app(
+        tb.clone(),
+        app_n(cnst(&["Eq", "mpr_prop"], &none), &[c, &c2, &h, &bvar0]),
+    ));
+    let tb2 = Expr::lam(
+        get_binder_name(m, tb)?,
+        c2.clone(),
+        tb2,
+        lean_types::lean::expr::BinderInfo::Default,
+    );
+    let eb2 = lean_calls::lean::expr::head_beta(Expr::app(
+        eb.clone(),
+        app_n(cnst(&["Eq", "mpr_not"], &none), &[c, &c2, &h, &bvar0]),
+    ));
+    let eb2 = Expr::lam(
+        get_binder_name(m, eb)?,
+        mk_not(&c2),
+        eb2,
+        lean_types::lean::expr::BinderInfo::Default,
+    );
+    let e2 = app_n(cnst(&["dite"], &us), &[alpha, &c2, &i2, &tb2, &eb2]);
+    let h = app_n(
+        cnst(&["dite_cond_congr"], &us),
+        &[alpha, c, &c2, i, &i2, tb, eb, &h],
+    );
+    Ok(simp_done(e2, Some(h)))
 }
 
 mod simproc_paps {
