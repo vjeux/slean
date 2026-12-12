@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 8d60b4705bcbc6d0
+//! ports.txt fingerprint: 493b3146acfd4938
 
 lean_obj::export! {
     module lean = "Lean";
@@ -14231,8 +14231,9 @@ lean_obj::export! {
         l_Lean_instExceptToTraceResultExpr___redArg___lam__0___boxed(O) -> O; // Lean.instExceptToTraceResultExpr._redArg._lam_0 (boxed)
     ];
     aliases [];
-    globals [l_Lean_inheritedTraceOptions, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats, l_Lean_MonadTrace_getInheritedTraceOptions___autoParam, l_Lean_registerTraceClass___auto__1];
+    globals [l_Lean_inheritedTraceOptions, l_Lean_trace_profiler, l_Lean_trace_profiler_output, l_Lean_trace_profiler_output_pp, l_Lean_trace_profiler_serve, l_Lean_trace_profiler_threshold, l_Lean_trace_profiler_useHeartbeats];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedTraceElem_default "Lean.instInhabitedTraceElem.default", constant l_Lean_instInhabitedTraceElem "Lean.instInhabitedTraceElem", constant l_Lean_instInhabitedTraceState_default "Lean.instInhabitedTraceState.default", constant l_Lean_instInhabitedTraceState "Lean.instInhabitedTraceState", init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3842689300____hygCtx___hyg_2_ -> l_Lean_inheritedTraceOptions, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1728529786____hygCtx___hyg_4_ -> l_Lean_trace_profiler, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2834694386____hygCtx___hyg_4_ -> l_Lean_trace_profiler_threshold, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3737982518____hygCtx___hyg_4_ -> l_Lean_trace_profiler_useHeartbeats, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_545552135____hygCtx___hyg_4_ -> l_Lean_trace_profiler_output, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1925802394____hygCtx___hyg_4_ -> l_Lean_trace_profiler_serve, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_4169215340____hygCtx___hyg_4_ -> l_Lean_trace_profiler_output_pp, init l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2826257906____hygCtx___hyg_2_] meta [constant l_Lean_MonadTrace_getInheritedTraceOptions___autoParam "Lean.MonadTrace.getInheritedTraceOptions._autoParam", constant l_Lean_registerTraceClass___auto__1 "Lean.registerTraceClass._auto_1"];
     global l_Lean_instInhabitedTraceElem = crate::derived::lean_inst_inhabited_trace_elem;
     global l_Lean_instInhabitedTraceElem_default = crate::derived::lean_inst_inhabited_trace_elem_default;
     global l_Lean_instInhabitedTraceState = crate::derived::lean_inst_inhabited_trace_state;
@@ -14427,6 +14428,8 @@ lean_obj::export! {
         fn l___private_Lean_Util_Trace_0__Lean_expandTraceMacro(x0: &lean_types::init::prelude::Syntax, x1: lean_types::init::prelude::Syntax, x2: &lean_types::init::prelude::Context, x3: lean_types::init::prelude::State) -> lean_types::init::prelude::Result<lean_types::init::prelude::Exception, lean_types::init::prelude::State, lean_types::init::prelude::TSyntax>;
         boxed l___private_Lean_Util_Trace_0__Lean_expandTraceMacro___boxed;
     }
+    global l_Lean_MonadTrace_getInheritedTraceOptions___autoParam = crate::gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam;
+    global l_Lean_registerTraceClass___auto__1 = crate::gen_constants::c_l_lean_registertraceclass_auto_1;
 }
 
 lean_obj::export! {
@@ -14784,12 +14787,6 @@ lean_obj::export! {
     global l_Lean_instEmptyCollectionLMVarIdSet___aux__1 = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset_aux_1;
     global l_Lean_instInhabitedData: u64 = crate::gen_constants::c_l_lean_instinhabiteddata;
     global l_Lean_instInhabitedData___aux__1: u64 = crate::gen_constants::c_l_lean_instinhabiteddata_aux_1;
-}
-
-lean_obj::export! {
-    pending lean_util_trace_pending;
-    global l_Lean_MonadTrace_getInheritedTraceOptions___autoParam = crate::gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam;
-    global l_Lean_registerTraceClass___auto__1 = crate::gen_constants::c_l_lean_registertraceclass_auto_1;
 }
 
 lean_obj::export! {

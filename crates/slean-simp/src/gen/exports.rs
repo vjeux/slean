@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ec8494a18301c544
+//! ports.txt fingerprint: 647b8598726bec40
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -432,8 +432,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_sevalSimpExtension, l_Lean_Meta_simpExtension, l_Lean_Meta_mkSimpAttr___auto__1, l_Lean_Meta_registerSimpAttr___auto__1];
+    globals [l_Lean_Meta_sevalSimpExtension, l_Lean_Meta_simpExtension];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2_ -> l_Lean_Meta_simpExtension, init l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_1436443379____hygCtx___hyg_2_ -> l_Lean_Meta_sevalSimpExtension] meta [constant l_Lean_Meta_mkSimpAttr___auto__1 "Lean.Meta.mkSimpAttr._auto_1", constant l_Lean_Meta_registerSimpAttr___auto__1 "Lean.Meta.registerSimpAttr._auto_1"];
     port "Lean.Meta.addDeclToUnfold" = crate::attr::exports::add_decl_to_unfold {
         fn l_Lean_Meta_addDeclToUnfold(x0: lean_obj::Obj, x1: lean_types::init::prelude::Name, x2: bool, x3: bool, x4: lean_obj::Nat, x5: u8 as lean_types::lean::attributes::AttributeKind, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio bool via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_addDeclToUnfold___boxed;
@@ -481,6 +482,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Tactic_Simp_Attr_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_Attr_3725168437____hygCtx___hyg_2____boxed;
     }
+    global l_Lean_Meta_mkSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpattr_auto_1;
+    global l_Lean_Meta_registerSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_registersimpattr_auto_1;
 }
 
 lean_obj::export! {
@@ -3436,8 +3439,9 @@ lean_obj::export! {
         l_Lean_Meta_SimpTheorems_registerDeclToUnfoldThms(O, O, O) -> O; // Lean.Meta.SimpTheorems.registerDeclToUnfoldThms def (Object, TObject, Object) : Object
     ];
     aliases [];
-    globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simpGlobalConfig, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead, l_Lean_Meta_mkSimpExt___auto__1];
+    globals [l_Lean_Meta_backward_dsimp_useDefEqAttr, l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, l_Lean_Meta_simpExtensionMapRef, l_Lean_Meta_simp_rfl_checkTransparency, l_Lean_Meta_warning_simp_otherHead, l_Lean_Meta_warning_simp_varHead];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_838478111____hygCtx___hyg_4_ -> l_Lean_Meta_backward_dsimp_useDefEqAttr, init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_1566985679____hygCtx___hyg_4_ -> l_Lean_Meta_debug_tactic_simp_checkDefEqAttr, init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_3342137799____hygCtx___hyg_4_ -> l_Lean_Meta_warning_simp_varHead, init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_1130199362____hygCtx___hyg_4_ -> l_Lean_Meta_warning_simp_otherHead, constant l_Lean_Meta_instLTOrigin "Lean.Meta.instLTOrigin", constant l_Lean_Meta_instInhabitedSimpTheorem_default "Lean.Meta.instInhabitedSimpTheorem.default", constant l_Lean_Meta_instInhabitedSimpTheorem "Lean.Meta.instInhabitedSimpTheorem", constant l_Lean_Meta_simpGlobalConfig "Lean.Meta.simpGlobalConfig", init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_4199954707____hygCtx___hyg_4_ -> l_Lean_Meta_simp_rfl_checkTransparency, constant l_Lean_Meta_instInhabitedSimpEntry_default "Lean.Meta.instInhabitedSimpEntry.default", constant l_Lean_Meta_instInhabitedSimpEntry "Lean.Meta.instInhabitedSimpEntry", constant l_Lean_Meta_instInhabitedSimpTheorems_default "Lean.Meta.instInhabitedSimpTheorems.default", constant l_Lean_Meta_instInhabitedSimpTheorems "Lean.Meta.instInhabitedSimpTheorems", init l___private_Lean_Meta_Tactic_Simp_SimpTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpTheorems_2970893097____hygCtx___hyg_2_ -> l_Lean_Meta_simpExtensionMapRef] meta [constant l_Lean_Meta_mkSimpExt___auto__1 "Lean.Meta.mkSimpExt._auto_1"];
     global l_Lean_Meta_instInhabitedOrigin = crate::derived::lean_meta_inst_inhabited_origin;
     global l_Lean_Meta_instInhabitedOrigin_default = crate::derived::lean_meta_inst_inhabited_origin_default;
     port "Lean.Meta.instReprOrigin.repr" = crate::derived::lean_meta_inst_repr_origin_repr {
@@ -3676,6 +3680,8 @@ lean_obj::export! {
         boxed l_Lean_Meta_mkSimpExt___lam__1___boxed;
     }
     global l_Lean_Meta_instBEqSimpTheorem = crate::gen_constants::c_l_lean_meta_instbeqsimptheorem;
+    global l_Lean_Meta_simpGlobalConfig = crate::gen_constants::c_l_lean_meta_simpglobalconfig;
+    global l_Lean_Meta_mkSimpExt___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpext_auto_1;
 }
 
 lean_obj::export! {
@@ -4347,12 +4353,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_tactic_simp_attr_pending;
-    global l_Lean_Meta_mkSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpattr_auto_1;
-    global l_Lean_Meta_registerSimpAttr___auto__1 = crate::gen_constants::c_l_lean_meta_registersimpattr_auto_1;
-}
-
-lean_obj::export! {
     pending lean_meta_tactic_simp_simptheorems_pending;
     port "Lean.Meta.SimpTheorems.addSimpTheorem" = crate::simp_theorems::exports::add_simp_theorem {
         fn l_Lean_Meta_SimpTheorems_addSimpTheorem(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
@@ -4366,8 +4366,6 @@ lean_obj::export! {
     port "Lean.Meta.SimpTheorems.addSimpEntry" = crate::simp_theorems::exports::add_simp_entry {
         fn l_Lean_Meta_SimpTheorems_addSimpEntry(x0: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems, x1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry) -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems;
     }
-    global l_Lean_Meta_simpGlobalConfig = crate::gen_constants::c_l_lean_meta_simpglobalconfig;
-    global l_Lean_Meta_mkSimpExt___auto__1 = crate::gen_constants::c_l_lean_meta_mksimpext_auto_1;
 }
 
 lean_obj::export! {

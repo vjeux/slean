@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d8fa3edfe11aa970
+//! ports.txt fingerprint: 0416b8187185fa2c
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -1436,8 +1436,9 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Do_withLetDeclShared___redArg(O, O, O, O, u8, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Do.withLetDeclShared._redArg def (TObject, Object, Object, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
     ];
     aliases [];
-    globals [l_Lean_Elab_Tactic_Do_mvcgen_warning, l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig];
+    globals [l_Lean_Elab_Tactic_Do_mvcgen_warning];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_540456248____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_4153898153____hygCtx___hyg_2_, init l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_1636623291____hygCtx___hyg_4_ -> l_Lean_Elab_Tactic_Do_mvcgen_warning, constant l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig "_private.Lean.Elab.Tactic.Do.VCGen.Basic.0.Lean.Elab.Tactic.Do.instEvalExprConfig"] meta [];
     port "Lean.Elab.Tactic.Do.instDecidableEqFuel.decEq" = crate::derived::lean_elab_tactic_do_inst_decidable_eq_fuel_dec_eq {
         fn l_Lean_Elab_Tactic_Do_instDecidableEqFuel_decEq(x0: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel, x1: &lean_types::lean::elab::tactic::r#do::vc_gen::basic::Fuel) -> bool;
         boxed l_Lean_Elab_Tactic_Do_instDecidableEqFuel_decEq___boxed;
@@ -1503,6 +1504,7 @@ lean_obj::export! {
         boxed l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_initFn_00___x40_Lean_Elab_Tactic_Do_VCGen_Basic_540456248____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Elab_Tactic_Do_instMonadLiftSimpMVCGenM = crate::gen_constants::c_l_lean_elab_tactic_do_instmonadliftsimpmvcgenm;
+    global l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig;
 }
 
 lean_obj::export! {
@@ -2696,11 +2698,6 @@ lean_obj::export! {
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem = crate::do_::attr::inst_beq_spec_theorem;
     global l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt = crate::gen_constants::c_l_lean_elab_tactic_do_specattr_mkspecext;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt = crate::gen_constants::c_l_lean_elab_tactic_vcgen_specattr_mkspecext;
-}
-
-lean_obj::export! {
-    pending lean_elab_tactic_do_vcgen_basic_pending;
-    global l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig;
 }
 
 lean_obj::export! {

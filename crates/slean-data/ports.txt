@@ -3911,8 +3911,8 @@ Lean.instToJsonLeanOptions = gen_constants::c_l_lean_insttojsonleanoptions
 Lean.instValueLeanOptionValue = gen_constants::c_l_lean_instvalueleanoptionvalue
 Lean.instEmptyCollectionLeanOptions = gen_constants::c_l_lean_instemptycollectionleanoptions
 Lean.Firefox.categories = gen_constants::c_l_lean_firefox_categories
-# pending (generated constants, off until their landing gate): Lean.MonadTrace.getInheritedTraceOptions._autoParam = gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam
-# pending (generated constants, off until their landing gate): Lean.registerTraceClass._auto_1 = gen_constants::c_l_lean_registertraceclass_auto_1
+Lean.MonadTrace.getInheritedTraceOptions._autoParam = gen_constants::c_l_lean_monadtrace_getinheritedtraceoptions_autoparam
+Lean.registerTraceClass._auto_1 = gen_constants::c_l_lean_registertraceclass_auto_1
 # ---- end of generated constants ----
 Lean.Data.Json.FromToJson = module
 Lean.instToFormatDataValue._lam_0 = data::kv_map::instance_lambdas::inst_to_format_data_value

@@ -2113,7 +2113,7 @@ Lean.Meta.TransparencyMode.instHashable_lean = gen_constants::c_l_lean_meta_tran
 Lean.Meta.Tactic.TryThis.instImpl._@.Lean.Meta.TryThis.3141183573._hygCtx._hyg.12 = gen_constants::c_l_lean_meta_tactic_trythis_instimpl_00_x40_lean_meta_trythis_3141183573_hygctx_hyg_12
 Lean.Meta.Tactic.TryThis.instToJsonSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_insttojsonsuggestionstyle
 Lean.Meta.Tactic.TryThis.instTypeNameTryThisInfo = gen_constants::c_l_lean_meta_tactic_trythis_insttypenametrythisinfo
-# pending (generated constants, off until their landing gate): Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle
-# pending (generated constants, off until their landing gate): Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1 = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1
+Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle
+Lean.Meta.Tactic.TryThis.instInhabitedSuggestionStyle._aux_1 = gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1
 Lean.Meta.instToFormatUnificationHints = gen_constants::c_l_lean_meta_insttoformatunificationhints
 # ---- end of generated constants ----
