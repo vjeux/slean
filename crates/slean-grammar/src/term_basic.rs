@@ -144,7 +144,18 @@ pub fn term_inst_binder() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.implicitBinder`
+/// Implicit binder, like `{x y : A}` or `{x y}`.
+/// In regular applications, whenever all parameters before it have been specified,
+/// then a `_` placeholder is automatically inserted for this parameter.
+/// Implicit parameters should be able to be determined from the other arguments and the return type
+/// by unification.
+///
+/// In `@` explicit mode, implicit binders behave like explicit binders.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.implicitBinder",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn term_implicit_binder(require_type: bool) -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -263,7 +274,20 @@ pub fn term_struct_inst_array_ref() -> Parser {
     )
 }
 
-/// `Lean.Parser.Tactic.sepByIndentSemicolon`
+/// `sepByIndentSemicolon(p)` parses a sequence of `p` optionally followed by `;`,
+/// similar to `manyIndent(p ";"?)`, except that if two occurrences of `p` occur on the same line,
+/// the `;` is mandatory. This is used by tactic parsing, so that
+/// ```
+/// example := by
+///   skip
+///   skip
+/// ```
+/// is legal, but `by skip skip` is not - it must be written as `by skip; skip`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Tactic.sepByIndentSemicolon",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn tactic_sep_by_indent_semicolon(p: Parser) -> Parser {
     lean_calls::lean::parser::extra::sep_by_indent(
         p.clone(),
@@ -326,7 +350,16 @@ pub fn term_type_spec() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.bracketedBinder`
+/// A `bracketedBinder` matches any kind of binder group that uses some kind of brackets:
+/// * An explicit binder like `(x y : A)`
+/// * An implicit binder like `{x y : A}`
+/// * A strict implicit binder, `⦃y z : A⦄` or its ASCII alternative `{{y z : A}}`
+/// * An instance binder `[A]` or `[x : A]` (multiple variables are not allowed here)
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.bracketedBinder",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn term_bracketed_binder(require_type: bool) -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -417,7 +450,13 @@ pub fn term_binder_tactic() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.explicitBinder`
+/// Explicit binder, like `(x y : A)` or `(x y)`.
+/// Default values can be specified using `(x : A := v)` syntax, and tactics using `(x : A := by tac)`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.explicitBinder",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn term_explicit_binder(require_type: bool) -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -746,7 +785,22 @@ pub fn term_synthetic_hole() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.strictImplicitBinder`
+/// Strict-implicit binder, like `⦃x y : A⦄` or `⦃x y⦄`.
+/// In contrast to `{ ... }` implicit binders, strict-implicit binders do not automatically insert
+/// a `_` placeholder until at least one subsequent explicit parameter is specified.
+/// Do *not* use strict-implicit binders unless there is a subsequent explicit parameter.
+/// Assuming this rule is followed, for fully applied expressions implicit and strict-implicit binders have the same behavior.
+///
+/// Example: If `h : ∀ ⦃x : A⦄, x ∈ s → p x` and `hs : y ∈ s`,
+/// then `h` by itself elaborates to itself without inserting `_` for the `x : A` parameter,
+/// and `h hs` has type `p y`.
+/// In contrast, if `h' : ∀ {x : A}, x ∈ s → p x`, then `h` by itself elaborates to have type `?m ∈ s → p ?m`
+/// with `?m` a fresh metavariable.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Term.strictImplicitBinder",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
     lean_calls::lean::parser::basic::with_antiquot(
         lean_calls::lean::parser::basic::mk_antiquot(
@@ -780,7 +834,20 @@ pub fn term_strict_implicit_binder(require_type: bool) -> Parser {
     )
 }
 
-/// `Lean.Parser.Tactic.sepBy1IndentSemicolon`
+/// `sepBy1IndentSemicolon(p)` parses a (nonempty) sequence of `p` optionally followed by `;`,
+/// similar to `many1Indent(p ";"?)`, except that if two occurrences of `p` occur on the same line,
+/// the `;` is mandatory. This is used by tactic parsing, so that
+/// ```
+/// example := by
+///   skip
+///   skip
+/// ```
+/// is legal, but `by skip skip` is not - it must be written as `by skip; skip`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.Tactic.sepBy1IndentSemicolon",
+    lean_src = "Lean/Parser/Term/Basic.lean:0",
+    doc
+)]
 pub fn tactic_sep_by1_indent_semicolon(p: Parser) -> Parser {
     lean_calls::lean::parser::extra::sep_by1_indent(
         p.clone(),

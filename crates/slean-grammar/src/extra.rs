@@ -17,7 +17,12 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-/// `Lean.Parser.ppRealFill`
+/// No-op parser combinator that advises the pretty printer to emit a `Format.fill` node.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppRealFill",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_real_fill(p0: Parser) -> Parser {
     p0.clone()
 }
@@ -37,7 +42,13 @@ pub fn pp_line() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
 
-/// `Lean.Parser.ppGroup`
+/// No-op parser combinator that advises the pretty printer to group and indent the given syntax.
+/// By default, only syntax categories are grouped.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppGroup",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_group(p: Parser) -> Parser {
     pp_real_fill(pp_indent(p.clone()))
 }
@@ -83,7 +94,14 @@ pub fn ident_with_partial_trailing_dot() -> Parser {
     )
 }
 
-/// `Lean.Parser.ppDedentIfGrouped`
+/// No-op parser combinator that advises the pretty printer to dedent the given syntax,
+/// if it was grouped by the category parser.
+/// Dedenting can in particular be used to counteract automatic indentation.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppDedentIfGrouped",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_dedent_if_grouped(p0: Parser) -> Parser {
     p0.clone()
 }
@@ -93,7 +111,12 @@ pub fn pp_dedent_if_grouped_entry(p0: &Parser) -> Parser {
     pp_dedent_if_grouped(p0.clone())
 }
 
-/// `Lean.Parser.patternIgnore`
+/// No-op parser combinator that annotates subtrees to be ignored in syntax patterns.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.patternIgnore",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pattern_ignore(p0: Parser) -> Parser {
     lean_calls::lean::parser::basic::node(name(&["patternIgnore"]), p0.clone())
 }
@@ -165,7 +188,12 @@ pub fn char_lit() -> Parser {
     )
 }
 
-/// `Lean.Parser.ppRealGroup`
+/// No-op parser combinator that advises the pretty printer to emit a `Format.group` node.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppRealGroup",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_real_group(p0: Parser) -> Parser {
     p0.clone()
 }
@@ -199,7 +227,14 @@ pub fn scientific_lit() -> Parser {
     )
 }
 
-/// `Lean.Parser.many`
+/// The parser `many(p)`, or `p*`, repeats `p` until it fails, and returns the list of results.
+///
+/// The argument `p` is "auto-grouped", meaning that if the arity is greater than 1 it will be
+/// automatically replaced by `group(p)` to ensure that it produces exactly 1 value.
+///
+/// This parser has arity 1: it produces a `nullKind` node containing one argument for each
+/// invocation of `p` (or `group(p)`).
+#[lean_obj::builtin_doc(decl = "Lean.Parser.many", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn many(p: Parser) -> Parser {
     lean_calls::lean::parser::basic::many_no_antiquot(
         lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
@@ -210,7 +245,20 @@ pub fn many(p: Parser) -> Parser {
     )
 }
 
-/// `Lean.Parser.optional`
+/// The parser `optional(p)`, or `(p)?`, parses `p` if it succeeds,
+/// otherwise it succeeds with no value.
+///
+/// Note that because `?` is a legal identifier character, one must write `(p)?` or `p ?` for
+/// it to parse correctly. `ident?` will not work; one must write `(ident)?` instead.
+///
+/// This parser has arity 1: it produces a `nullKind` node containing either zero arguments
+/// (for the `none` case) or the list of arguments produced by `p`.
+/// (In particular, if `p` has arity 0 then the two cases are not differentiated!)
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.optional",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn optional(p: Parser) -> Parser {
     lean_calls::lean::parser::basic::optional_no_antiquot(
         lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
@@ -221,7 +269,13 @@ pub fn optional(p: Parser) -> Parser {
     )
 }
 
-/// `Lean.Parser.ppDedent`
+/// No-op parser combinator that advises the pretty printer to dedent the given syntax.
+/// Dedenting can in particular be used to counteract automatic indentation.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppDedent",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_dedent(p0: Parser) -> Parser {
     p0.clone()
 }
@@ -273,7 +327,13 @@ pub fn hygiene_info() -> Parser {
     )
 }
 
-/// `Lean.Parser.group`
+/// The parser `group(p)` parses the same thing as `p`, but it wraps the results in a `groupKind`
+/// node.
+///
+/// This parser always has arity 1, even if `p` does not. Parsers like `p*` are automatically
+/// rewritten to `group(p)*` if `p` does not have arity 1, so that the results from separate invocations
+/// of `p` can be differentiated.
+#[lean_obj::builtin_doc(decl = "Lean.Parser.group", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn group(p: Parser) -> Parser {
     lean_calls::lean::parser::basic::node(
         lean_calls::init::prelude::GROUP_KIND.get().clone(),
@@ -281,7 +341,19 @@ pub fn group(p: Parser) -> Parser {
     )
 }
 
-/// `Lean.Parser.many1`
+/// The parser `many1(p)`, or `p+`, repeats `p` until it fails, and returns the list of results.
+/// `p` must succeed at least once, or this parser will fail.
+///
+/// Note that this parser produces the same parse tree as the `many(p)` / `p*` combinator,
+/// and one matches both `p*` and `p+` using `$[ .. ]*` syntax in a syntax match.
+/// (There is no `$[ .. ]+` syntax.)
+///
+/// The argument `p` is "auto-grouped", meaning that if the arity is greater than 1 it will be
+/// automatically replaced by `group(p)` to ensure that it produces exactly 1 value.
+///
+/// This parser has arity 1: it produces a `nullKind` node containing one argument for each
+/// invocation of `p` (or `group(p)`).
+#[lean_obj::builtin_doc(decl = "Lean.Parser.many1", lean_src = "Lean/Parser/Extra.lean:0", doc)]
 pub fn many1(p: Parser) -> Parser {
     lean_calls::lean::parser::basic::many1_no_antiquot(
         lean_calls::lean::parser::basic::with_antiquot_splice_and_suffix(
@@ -292,7 +364,17 @@ pub fn many1(p: Parser) -> Parser {
     )
 }
 
-/// `Lean.Parser.manyIndent`
+/// The parser `manyIndent(p)` is equivalent to `withPosition((colGe p)*)`. This has the effect of
+/// parsing zero or more occurrences of `p`, where each subsequent `p` parse needs to be indented
+/// the same or more than the first parse.
+///
+/// This parser has arity 1, and returns a list of the results from `p`.
+/// `p` is "auto-grouped" if it is not arity 1.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.manyIndent",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn many_indent(p: Parser) -> Parser {
     lean_calls::lean::parser::basic::with_position(many(lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
@@ -351,7 +433,17 @@ pub fn hexnum() -> Parser {
     )
 }
 
-/// `Lean.Parser.many1Indent`
+/// The parser `many1Indent(p)` is equivalent to `withPosition((colGe p)+)`. This has the effect of
+/// parsing one or more occurrences of `p`, where each subsequent `p` parse needs to be indented
+/// the same or more than the first parse.
+///
+/// This parser has arity 1, and returns a list of the results from `p`.
+/// `p` is "auto-grouped" if it is not arity 1.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.many1Indent",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn many1_indent(p: Parser) -> Parser {
     lean_calls::lean::parser::basic::with_position(many1(lean_calls::lean::parser::basic::andthen(
         lean_calls::lean::parser::basic::check_col_ge(LString::new("irrelevant")),
@@ -434,7 +526,12 @@ pub fn pp_space() -> Parser {
     lean_calls::lean::parser::basic::SKIP.get().clone()
 }
 
-/// `Lean.Parser.ppIndent`
+/// No-op parser combinator that advises the pretty printer to indent the given syntax without grouping it.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.ppIndent",
+    lean_src = "Lean/Parser/Extra.lean:0",
+    doc
+)]
 pub fn pp_indent(p0: Parser) -> Parser {
     p0.clone()
 }
