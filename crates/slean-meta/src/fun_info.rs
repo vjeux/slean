@@ -281,12 +281,85 @@ pub fn get_fun_info_aux_ported(
             Err(e) => Err(e.into_obj()),
         },
     );
-    lc::meta::fun_info::check_fun_info_cache(
+    check_fun_info_cache(
         m,
-        f.clone(),
+        f,
         lean_types::Option::from_option(max_args),
         k.into_obj(),
     )
+}
+
+lean_obj::global! {
+    /// `instBEqFunInfoEnvCacheKey` (private, FunInfo.lean:20, derived).
+    pub static INST_BEQ_FUN_INFO_ENV_CACHE_KEY: Obj =
+        "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instBEqFunInfoEnvCacheKey";
+    /// `instHashableFunInfoEnvCacheKey` (private, derived).
+    pub static INST_HASHABLE_FUN_INFO_ENV_CACHE_KEY: Obj =
+        "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instHashableFunInfoEnvCacheKey";
+    /// `instTypeNameFunInfoEnvCacheKey` (private, derived).
+    pub static INST_TYPE_NAME_FUN_INFO_ENV_CACHE_KEY: Obj =
+        "l___private_Lean_Meta_FunInfo_0__Lean_Meta_instTypeNameFunInfoEnvCacheKey";
+    /// `instTypeNameFunInfo` (Meta/Basic.lean, derived).
+    pub static INST_TYPE_NAME_FUN_INFO: Obj = "l_Lean_Meta_instTypeNameFunInfo";
+}
+
+/// `checkFunInfoCache fn maxArgs? k` (private, `@[inline]`, FunInfo.lean:22): the cached info
+/// for `mkInfoCacheKey fn maxArgs?`, else `k`. For a constant without level metavariables, `k`
+/// runs through `realizeValue c { c, ls, maxArgs? }` (shared with every thread that sees `c`).
+/// The result is cached either way.
+pub fn check_fun_info_cache(
+    m: &mut MetaM<'_>,
+    f: &Expr,
+    max_args: lean_types::Option<Nat>,
+    k: lean_obj::Obj,
+) -> MetaResult<FunInfo> {
+    use lean_obj::closure::Closure;
+    let key = crate::basic_state::mk_info_cache_key(m, f.clone(), max_args.clone());
+    if let Some(info) = m.with_state(|s| s.cache().fun_info().find(&key).cloned()) {
+        return Ok(info);
+    }
+    let run_k = |m: &mut MetaM<'_>, k: &lean_obj::Obj| {
+        Closure::cast_ref(k)
+            .call(m, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    };
+    let finfo = match f.view() {
+        ExprView::Const { decl_name, us } => {
+            if us.iter().any(|l| l.has_mvar()) {
+                run_k(m, &k)?
+            } else {
+                // `{ c, ls, maxArgs? : FunInfoEnvCacheKey }`.
+                let env_key = lean_obj::Obj::new_ctor(
+                    0,
+                    [
+                        decl_name.clone().into_obj(),
+                        us.clone().into_obj(),
+                        max_args.clone().into_obj(),
+                    ],
+                    0,
+                )
+                .finish();
+                crate::realize::realize_value(
+                    m,
+                    Value::from_obj(INST_BEQ_FUN_INFO_ENV_CACHE_KEY.get().clone()),
+                    Value::from_obj(INST_HASHABLE_FUN_INFO_ENV_CACHE_KEY.get().clone()),
+                    Value::from_obj(INST_TYPE_NAME_FUN_INFO_ENV_CACHE_KEY.get().clone()),
+                    Value::from_obj(INST_TYPE_NAME_FUN_INFO.get().clone()),
+                    decl_name.clone(),
+                    env_key,
+                    k,
+                )?
+            }
+        }
+        _ => run_k(m, &k)?,
+    };
+    let finfo = FunInfo::from_obj(finfo);
+    let fi = finfo.clone();
+    crate::basic_state::modify_cache(m, |c| {
+        let map = c.fun_info().clone().insert(key, fi);
+        c.with_fun_info(map)
+    });
+    Ok(finfo)
 }
 
 /// `getFunInfo fn maxArgs?`.
