@@ -276,6 +276,14 @@ _private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.initFn._@.Lean.Linter.UnusedSi
 _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2 = linter_init::init_fn_missing_docs_builtin_handlers_ref
 
 _private.Lean.Linter.Extra.0.Lean.Linter.initFn._@.Lean.Linter.Extra.4111276407._hygCtx._hyg.2 = linter_init::init_fn_linter_extra_set
+_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.initFn._@.Lean.Linter.DocsOnAlt.3556210182._hygCtx._hyg.2 = compiler_ir_startup::init_fn_add_docs_on_alt
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::init_fn_missing_docs_ext
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_0
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_1._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_1
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_2
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_3._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_3
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_4._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_4
+_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_5._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2 = compiler_ir_startup::missing_docs_ext_lam_5
 # Computed constants (kernel perf, abi-gen --init-gaps): Linter.Sets initializes through init! steps (spec 016 FR37)
 Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
 _private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.warnUnused = unused_simp_args::warn_unused
