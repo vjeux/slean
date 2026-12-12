@@ -3878,7 +3878,7 @@ Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec
 _private.Lean.Syntax.0.Lean.Syntax.chooseNiceTrailStop = vocab::syntax::choose_nice_trail_stop
 
 
-# pending (runtime batch 47): _private.Lean.Syntax.0.Lean.Syntax.updateInfo = vocab::syntax::update_info
+_private.Lean.Syntax.0.Lean.Syntax.updateInfo = vocab::syntax::update_info
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange
