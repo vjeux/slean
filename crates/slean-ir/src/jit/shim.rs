@@ -171,6 +171,7 @@ pub fn build(
     search_path: &[PathBuf],
     cache: &Path,
     has: &dyn Fn(&str) -> bool,
+    key: &crate::jit::seal::Key,
 ) -> Result<Option<(PathBuf, Name)>, String> {
     let undefined = undefined_symbols(plugin)?;
     let lacked = |prefix: &str| -> BTreeSet<String> {
@@ -184,12 +185,14 @@ pub fn build(
     if wanted.is_empty() && inits.is_empty() {
         return Ok(None);
     }
-    let key = crate::jit::aot::compiler_key();
-    let mut parts = vec![key.as_str()];
+    let compiler = crate::jit::aot::compiler_key();
+    let mut parts = vec![compiler.as_str()];
     parts.extend(wanted.iter().chain(&inits).map(String::as_str));
     let name = Name::from_dotted(&format!("SleanPluginShim_{:016x}", fnv(&parts)));
     let lib = cache.join(format!("{name}.so"));
-    if lib.exists() {
+    // spec 003 FR14: a cached shim is used only when its seal holds; anything else in its place is
+    // rebuilt over.
+    if lib.exists() && crate::jit::seal::verify_with(key, &lib).is_ok() {
         return Ok(Some((lib, name)));
     }
     let roots = imported_modules(&undefined, search_path);
@@ -217,14 +220,13 @@ pub fn build(
     }));
     let pid = std::process::id();
     let dir = cache.join(format!("{name}.{pid}.d"));
-    let tmp = cache.join(format!("{name}.{pid}.so"));
     let env: Arc<dyn JitEnv> = Arc::new(env);
     let jobs = std::thread::available_parallelism().map_or(1, |n| n.get().min(16));
+    // Linked into place, sealed under `key` (spec 003 FR14).
     let built = crate::jit::aot::compile_modules(env, &mods, &dir, jobs)
-        .and_then(|(objs, _)| crate::jit::aot::link_shared(&objs, &tmp));
+        .and_then(|(objs, _)| crate::jit::aot::link_shared_sealed(&objs, &lib, key));
     let _ = std::fs::remove_dir_all(&dir);
     built?;
-    std::fs::rename(&tmp, &lib).map_err(|e| format!("{}: {e}", lib.display()))?;
     Ok(Some((lib, name)))
 }
 
@@ -263,11 +265,11 @@ pub const LEAN_SONAMES: &[&str] = &[
     "libLake_shared.so",
 ];
 
-/// The SONAME-only stub `name` in `dir` (built there unless it is already): a shared library
-/// with that SONAME, no needs and no symbols, linked from an empty object.
-pub fn soname_stub(dir: &Path, name: &str) -> Result<PathBuf, String> {
+/// The SONAME-only stub `name` in `dir` (built there unless it is already, sealed): a shared
+/// library with that SONAME, no needs and no symbols, linked from an empty object.
+pub fn soname_stub(dir: &Path, name: &str, key: &crate::jit::seal::Key) -> Result<PathBuf, String> {
     let lib = dir.join(name);
-    if lib.exists() {
+    if lib.exists() && crate::jit::seal::verify_with(key, &lib).is_ok() {
         return Ok(lib);
     }
     std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
@@ -298,15 +300,16 @@ pub fn soname_stub(dir: &Path, name: &str) -> Result<PathBuf, String> {
         Ok(s) if s.success() => {}
         _ => return Err(format!("linking the SONAME stub {name} failed")),
     }
+    crate::jit::seal::seal_as_with(key, &tmp, &lib)?;
     std::fs::rename(&tmp, &lib).map_err(|e| format!("{}: {e}", lib.display()))?;
     Ok(lib)
 }
 
 /// Loads the SONAME-only stub of each of Lean's shared libraries that is not loaded already.
-fn load_soname_stubs(cache: &Path) -> Result<(), String> {
+fn load_soname_stubs(cache: &Path, key: &crate::jit::seal::Key) -> Result<(), String> {
     for name in LEAN_SONAMES {
         if !crate::abi::is_loaded(name) {
-            crate::abi::open_library(&soname_stub(&cache.join("sonames"), name)?)?;
+            crate::jit::seal::open_with(key, &soname_stub(&cache.join("sonames"), name, key)?)?;
         }
     }
     Ok(())
@@ -323,11 +326,13 @@ pub fn prepare(plugin: &Path) -> Result<Option<PathBuf>, String> {
     crate::abi::load_process()?;
     let has = |s: &str| !crate::abi::lookup_symbol(s).is_null();
     let cache = cache_dir().ok_or("no cache directory for plugin shims")?;
-    load_soname_stubs(&cache)?;
-    let Some((lib, name)) = build(plugin, &search_path(), &cache, &has)? else {
+    // spec 003 FR14: every library loaded from the cache is sealed under this user's key.
+    let key = crate::jit::seal::key()?;
+    load_soname_stubs(&cache, &key)?;
+    let Some((lib, name)) = build(plugin, &search_path(), &cache, &has, &key)? else {
         return Ok(None);
     };
-    crate::abi::load_library(&lib)?;
+    crate::jit::seal::load_with(&key, &lib)?;
     let init = crate::name::module_init_fn_name(&name, None, IrPhases::All);
     match crate::abi::run_initializer(&init, true) {
         None => Err(format!("{}: no {init}", lib.display())),
@@ -378,6 +383,9 @@ mod tests {
 mod soname_tests {
     use super::*;
 
+    /// A seal key of the tests (never the user's).
+    const TEST_KEY: crate::jit::seal::Key = [0x5e; 32];
+
     /// spec 015 FR18: asking whether a library is loaded answers for one that is not, also when
     /// its file exists, so that the `RTLD_NOLOAD` miss sets no `dlerror` (reading it crashed
     /// `Dynlib.load` under `lake env`, whose library path holds Lean's libraries), and for one
@@ -386,7 +394,7 @@ mod soname_tests {
     fn is_loaded_answers_without_a_pending_error() {
         let dir = std::env::temp_dir().join(format!("slean-isloaded-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let lib = soname_stub(&dir, "libslean_isloaded_probe.so").expect("a library");
+        let lib = soname_stub(&dir, "libslean_isloaded_probe.so", &TEST_KEY).expect("a library");
         let name = lib.to_string_lossy().to_string();
         for _ in 0..3 {
             assert!(!crate::abi::is_loaded(&name));
@@ -405,7 +413,7 @@ mod soname_tests {
         use object::read::{Object, ObjectSymbol};
         let dir = std::env::temp_dir().join(format!("slean-soname-test-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
-        let lib = soname_stub(&dir, "libLake_shared.so").expect("the stub");
+        let lib = soname_stub(&dir, "libLake_shared.so", &TEST_KEY).expect("the stub");
         let data = std::fs::read(&lib).unwrap();
         let header = object::elf::FileHeader64::<object::Endianness>::parse(&*data).unwrap();
         let endian = header.endian().unwrap();
@@ -431,7 +439,10 @@ mod soname_tests {
             .collect();
         assert!(defined.is_empty(), "{defined:?}");
         let modified = std::fs::metadata(&lib).unwrap().modified().unwrap();
-        assert_eq!(soname_stub(&dir, "libLake_shared.so").unwrap(), lib);
+        assert_eq!(
+            soname_stub(&dir, "libLake_shared.so", &TEST_KEY).unwrap(),
+            lib
+        );
         assert_eq!(
             std::fs::metadata(&lib).unwrap().modified().unwrap(),
             modified

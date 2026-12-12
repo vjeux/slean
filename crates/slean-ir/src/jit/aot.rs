@@ -1340,7 +1340,19 @@ fn lazily_reached(sym: &str) -> bool {
 /// symbol stays exported for `dlsym`). Every other symbol stays preemptible, as before: those of
 /// Lake's modules (slean's `lake` defines them too, and its own definitions interpose) and the
 /// rest (`@[export]` names, the heartbeat switch).
+///
+/// spec 003 FR14: the library is sealed under this user's key ([`crate::jit::seal`]) as it is
+/// renamed into place, since slean loads a cached library only with its seal.
 pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
+    link_shared_sealed(objs, out, &crate::jit::seal::key()?)
+}
+
+/// [`link_shared`], sealed under `key`.
+pub fn link_shared_sealed(
+    objs: &[PathBuf],
+    out: &Path,
+    key: &crate::jit::seal::Key,
+) -> Result<(), String> {
     // A response file: Mathlib has thousands of modules.
     let rsp = out.with_extension("rsp");
     let mut args = String::new();
@@ -1405,6 +1417,10 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     if !status.success() {
         let _ = std::fs::remove_file(&tmp);
         return Err(format!("cc -shared failed: {status}"));
+    }
+    if let Err(e) = crate::jit::seal::seal_as_with(key, &tmp, out) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e);
     }
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
 }
@@ -1983,8 +1999,9 @@ pub fn note_import(olean: &Path) {
 
 /// At the first use of native code (a module initializer, or the interpreter looking up a native
 /// symbol) after members were imported: loads each such library if every imported member is
-/// current and this slean built it. `SLEAN_AOT_VERBOSE=1` says what was decided on stderr,
-/// `SLEAN_AOT_LOG=<file>` appends it to a file.
+/// current, this slean built it and its seal holds under this user's key (spec 003 FR14).
+/// `SLEAN_AOT_VERBOSE=1` says what was decided on stderr, `SLEAN_AOT_LOG=<file>` appends it to a
+/// file.
 pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
     if !PENDING.load(std::sync::atomic::Ordering::Acquire) {
         return Vec::new();
@@ -2014,7 +2031,7 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
                 }
             })
             .map_err(|why| format!("{}: not loaded: {why}", l.lib.display()))
-            .and_then(|()| crate::abi::load_library(&l.lib));
+            .and_then(|()| crate::jit::seal::load(&l.lib));
         l.loaded = Some(r.is_ok());
         let line = match &r {
             Ok(()) => format!("slean: loaded {}", l.lib.display()),
@@ -2040,8 +2057,8 @@ pub fn ensure_loaded() -> Vec<Result<PathBuf, String>> {
 }
 
 /// Loads (`dlopen`, globally) the ahead-of-time libraries whose manifests sit next to the Lean
-/// library directories of `search_path`, when they are up to date. Returns, per manifest found,
-/// the library loaded or why it was not.
+/// library directories of `search_path`, when they are up to date and sealed under this user's
+/// key (spec 003 FR14). Returns, per manifest found, the library loaded or why it was not.
 pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
     let mut seen = std::collections::HashSet::new();
     let mut libs = std::collections::HashSet::new();
@@ -2068,7 +2085,7 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
             if let Some(why) = manifest.stale() {
                 return Err(format!("{}: not loaded: {why}", manifest.lib.display()));
             }
-            crate::abi::load_library(&manifest.lib)?;
+            crate::jit::seal::load(&manifest.lib)?;
             Ok(manifest.lib.clone())
         })());
     }
@@ -2303,7 +2320,7 @@ mod tests {
         std::fs::create_dir_all(lib_dir.join("A")).unwrap();
         std::fs::create_dir_all(&slean_dir).unwrap();
         std::fs::write(slean_dir.join("manifest.toml"), "").unwrap();
-        // Not a shared library: loading it fails, which shows it was attempted.
+        // Not a shared library, and not sealed.
         let lib = dir.join("libpkg.slean.so");
         std::fs::write(&lib, b"").unwrap();
         let library = |compiler: &str, hash: &str| {
@@ -2324,11 +2341,12 @@ mod tests {
             note_import(path);
             ensure_loaded()
         };
-        // A current member: the library is loaded.
+        // A current member: the library is loaded if its seal holds; this one has none, so it is
+        // refused before any `dlopen` (spec 003 FR14), which shows it was attempted.
         library(&compiler_key(), "0123456789abcdef");
         let r = decide(&olean);
         assert_eq!(r.len(), 1);
-        assert!(r[0].as_ref().unwrap_err().contains("cannot load"), "{r:?}");
+        assert!(r[0].as_ref().unwrap_err().contains("not sealed"), "{r:?}");
         // A member that changed since: not loaded.
         library(&compiler_key(), "fedcba9876543210");
         let r = decide(&olean);

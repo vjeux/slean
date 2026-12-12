@@ -3,7 +3,10 @@
 use std::collections::HashSet;
 
 use slean_ir::abi;
-use slean_ir::jit::shim;
+use slean_ir::jit::{seal, shim};
+
+/// The tests' seal key (never the user's).
+const KEY: seal::Key = [0x5e; 32];
 
 /// The names of the dynamic symbols the ELF shared object `path` defines and those it imports.
 fn dynamic_symbols(path: &std::path::Path) -> (HashSet<String>, HashSet<String>) {
@@ -47,7 +50,7 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     let out = std::env::temp_dir().join(format!("slean-shim-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     let search = [dir.join("lib/lean")];
-    let (lib, name) = shim::build(&plugin, &search, &out, &has)
+    let (lib, name) = shim::build(&plugin, &search, &out, &has, &KEY)
         .expect("the shim")
         .expect("a shim is needed");
     let (defined, imported) = dynamic_symbols(&lib);
@@ -60,14 +63,35 @@ fn a_shim_defines_what_the_process_lacks_and_imports_what_it_has() {
     {
         assert!(has(s), "{s}: imported, but the process lacks it");
     }
-    abi::load_library(&lib).expect("the shim loads");
+    seal::load_with(&KEY, &lib).expect("the sealed shim loads");
     // Cached: the same symbols give the same library, not rebuilt.
     let modified = std::fs::metadata(&lib).unwrap().modified().unwrap();
-    let (again, again_name) = shim::build(&plugin, &search, &out, &has).unwrap().unwrap();
+    let (again, again_name) = shim::build(&plugin, &search, &out, &has, &KEY)
+        .unwrap()
+        .unwrap();
     assert_eq!((&again, &again_name), (&lib, &name));
     assert_eq!(
         std::fs::metadata(&again).unwrap().modified().unwrap(),
         modified
     );
+    // spec 003 FR14: a cached shim that changed after it was sealed is refused, and rebuilt
+    // over (sealed again).
+    let mut bytes = std::fs::read(&lib).unwrap();
+    let last = bytes.len() - 1;
+    bytes[last] ^= 0xff;
+    // A new file renamed over it: the loaded library's pages stay as they were.
+    let edited = out.join("edited.so");
+    std::fs::write(&edited, &bytes).unwrap();
+    std::fs::rename(&edited, &lib).unwrap();
+    assert!(
+        seal::verify_with(&KEY, &lib)
+            .unwrap_err()
+            .contains("does not match")
+    );
+    let (rebuilt, _) = shim::build(&plugin, &search, &out, &has, &KEY)
+        .unwrap()
+        .unwrap();
+    assert_eq!(rebuilt, lib);
+    seal::verify_with(&KEY, &rebuilt).expect("rebuilt and sealed");
     let _ = std::fs::remove_dir_all(&out);
 }

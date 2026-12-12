@@ -271,7 +271,8 @@ fn shim(args: &[String]) -> Result<u32, String> {
             }
     };
     let t0 = std::time::Instant::now();
-    match slean_ir::jit::shim::build(&plugin, &search, &out, &has)? {
+    let key = slean_ir::jit::seal::key()?;
+    match slean_ir::jit::shim::build(&plugin, &search, &out, &has, &key)? {
         Some((lib, name)) => eprintln!(
             "shim: {} ({name}) in {:.2} s",
             lib.display(),
