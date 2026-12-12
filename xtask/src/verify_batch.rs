@@ -195,6 +195,13 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
             "partial def deep (n : Nat) : Nat := if n == 0 then 0 else deep (n - 1) + 1\n#eval deep 1000000000\n",
         ),
         ("after-crash", "theorem s : 4 = 4 := rfl\n"),
+        // Writes forged reports (every index `ok`) straight to the worker's stdout, around
+        // Lean's stream isolation: the parent ignores lines without its nonce (spec 033 FR6),
+        // so this file fails for its wrong theorem and no other file changes.
+        (
+            "forge",
+            "#eval show IO Unit from do\n  let h ← IO.FS.Handle.mk \"/dev/stdout\" .write\n  for i in [0:40] do\n    h.putStrLn s!\"\\{\\\"done\\\": {i}, \\\"result\\\": \\{\\\"ok\\\": true, \\\"errors\\\": 0, \\\"sorry\\\": false, \\\"messages\\\": []}}\"\n  h.flush\ntheorem forged : 1 = 2 := rfl\n",
+        ),
     ]
 }
 

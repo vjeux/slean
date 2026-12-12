@@ -169,6 +169,13 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
             continue;
         }
         let v: Json = serde_json::from_str(line).map_err(|e| format!("line {}: {e}", k + 1))?;
+        // A worker's first line is its parent's nonce (see `emit`).
+        if out.is_empty()
+            && let Some(n) = v.get("nonce").and_then(Json::as_str)
+        {
+            let _ = NONCE.set(n.to_string());
+            continue;
+        }
         let code = match (
             v.get("code").and_then(Json::as_str),
             v.get("path").and_then(Json::as_str),
@@ -185,7 +192,6 @@ fn read_snippets(input: &str) -> Result<Vec<Snippet>, String> {
     Ok(out)
 }
 
-/// Runs a header group in a child process (`slean verify-batch --worker`); its results.
 /// Runs a header group in child processes (`slean verify-batch --worker`), so that a file that
 /// brings its process down (a stack overflow, an abort) takes no other file with it: a worker
 /// reports each file as it starts and finishes; when it dies, the files it had not started run
@@ -308,7 +314,9 @@ fn run_worker_once(
         .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| format!("verify-batch worker: {e}"))?;
-    let mut input = String::new();
+    let nonce = fresh_nonce();
+    let mut input = json!({"nonce": nonce}).to_string();
+    input.push('\n');
     for s in files {
         input.push_str(&json!({"id": s.id, "code": s.code}).to_string());
         input.push('\n');
@@ -339,6 +347,9 @@ fn run_worker_once(
                 let Ok(v) = serde_json::from_str::<Json>(&l) else {
                     continue;
                 };
+                if v.get("nonce").and_then(Json::as_str) != Some(nonce.as_str()) {
+                    continue;
+                }
                 if let Some(i) = v.get("start").and_then(Json::as_u64) {
                     started.push(i as usize);
                     running.push((i as usize, Instant::now()));
@@ -383,10 +394,37 @@ fn run_worker_once(
     })
 }
 
-/// A worker's report line on stdout, written whole and flushed (the pool's threads share it).
+/// The nonce a worker's parent gave it on its first stdin line. Each report carries it, and the
+/// parent ignores lines without it: a checked file that writes to the worker's stdout (an
+/// `#eval` going around Lean's stream isolation) cannot forge a verdict.
+static NONCE: OnceLock<String> = OnceLock::new();
+
+/// A fresh nonce for a worker (16 bytes of /dev/urandom, else the time and process id).
+fn fresh_nonce() -> String {
+    let bytes = std::fs::File::open("/dev/urandom").and_then(|mut f| {
+        use std::io::Read;
+        let mut b = [0u8; 16];
+        f.read_exact(&mut b).map(|_| b)
+    });
+    match bytes {
+        Ok(b) => b.iter().map(|x| format!("{x:02x}")).collect(),
+        Err(_) => format!(
+            "{:x}{:x}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.as_nanos())
+        ),
+    }
+}
+
+/// A worker's report line on stdout, written whole and flushed (the pool's threads share it),
+/// with the parent's nonce.
 fn emit(v: &Json) {
     static OUT: Mutex<()> = Mutex::new(());
     let _guard = OUT.lock().unwrap_or_else(|e| e.into_inner());
+    let mut v = v.clone();
+    v["nonce"] = json!(NONCE.get().map(String::as_str).unwrap_or(""));
     let mut line = v.to_string();
     line.push('\n');
     let mut out = std::io::stdout().lock();
