@@ -1405,7 +1405,13 @@ pub fn unfold_definition_q(m: &mut MetaM<'_>, e: &Expr, ignore: bool) -> MetaRes
                 return Ok(None);
             };
             if option_flags(m) & FLAG_SMART_UNFOLDING != 0
-                && lc::environment::contains(m.env(), mk_smart_unfolding_name_for(decl_name), true)
+                && m.with_env_ref(|env| {
+                    slean_env::environment::contains_name(
+                        env,
+                        &mk_smart_unfolding_name_for(decl_name),
+                        true,
+                    )
+                })
             {
                 return Ok(None);
             }

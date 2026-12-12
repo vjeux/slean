@@ -526,8 +526,8 @@ pub fn find(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Const
     find_info(env, n, skip_realize)
 }
 fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantInfo> {
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return Some(c.clone());
+    if let Some(c) = map1_find_memo(env, n) {
+        return Some(c);
     }
     find_found(env, n, skip_realize).map(|f| f.constant_info())
 }
@@ -552,8 +552,8 @@ pub fn find_async_info(
     find_async(env, n, skip_realize)
 }
 fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConstantInfo> {
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return Some(aci_of(c.clone()));
+    if let Some(c) = map1_find_memo(env, n) {
+        return Some(aci_of(c));
     }
     find_async_core(env, n, skip_realize)
 }
@@ -563,9 +563,25 @@ pub fn find_const_val_q(env: LeanEnvironment, n: Name, skip_realize: bool) -> LO
     record_local(&env, &n, ConstPart::Interface);
     LOption::from_option(find_const_val(&env, &n, skip_realize))
 }
+/// `env.findConstVal? n skipRealize` for Rust callers (slean-meta's `getConstVal`, behind
+/// `inferType` of every constant): borrowed, no `Option` object, the same read recorded as
+/// [`find_const_val_q`]'s.
+pub fn find_const_val_info(
+    env: &LeanEnvironment,
+    n: &Name,
+    skip_realize: bool,
+) -> Option<ConstantVal> {
+    record_local(env, n, ConstPart::Interface);
+    find_const_val(env, n, skip_realize)
+}
+/// `env.contains n skipRealize` (`(env.findAsync? n skipRealize).isSome`) for Rust callers:
+/// borrowed, the same read recorded as [`contains`]'s.
+pub fn contains_name(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> bool {
+    find_async_info(env, n, skip_realize).is_some()
+}
 fn find_const_val(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<ConstantVal> {
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return Some(decl::to_constant_val(c));
+    if let Some(c) = map1_find_memo(env, n) {
+        return Some(decl::to_constant_val(&c));
     }
     find_found(env, n, skip_realize).map(|f| f.constant_val())
 }
@@ -692,6 +708,124 @@ fn async_consts_find<'a>(ac: &'a AsyncConsts, n: &Name) -> Option<&'a AsyncConst
     // the current file).
     lean_containers::tree_map::get_entry_name(ac.map(), n).map(|(_, v)| AsyncConst::cast_ref(v))
 }
+
+/// A per-thread memo of a pure lookup in an immutable map, by the identities of the map and of
+/// the key: per way, the map version it answers for, held, and per slot a key, held, with the
+/// lookup's result. Identity keys are safe only because the memo holds both objects: no address
+/// can be reused while an entry lives, and a shared map is never updated in place (Lean updates
+/// only exclusive objects), so a hit returns exactly what the lookup returns. Two ways, so that
+/// two map versions can alternate (the environment's private and public `AsyncConsts`); a third
+/// map replaces the way used least recently, so a long-lived thread keeps at most two map
+/// versions alive.
+struct IdMemoWay<V> {
+    map: Obj,
+    entries: Vec<Option<(Obj, V)>>,
+}
+struct IdMemo<V> {
+    ways: [Option<IdMemoWay<V>>; 2],
+    last: usize,
+}
+const ID_MEMO_SLOTS: usize = 256;
+
+impl<V> IdMemo<V> {
+    const fn new() -> Self {
+        IdMemo {
+            ways: [None, None],
+            last: 0,
+        }
+    }
+}
+
+impl<V> Drop for IdMemo<V> {
+    fn drop(&mut self) {
+        // At thread exit the Lean runtime may already be finalized: the held objects are leaked
+        // rather than released.
+        std::mem::forget(std::mem::take(&mut self.ways));
+    }
+}
+
+thread_local! {
+    static ASYNC_FIND_MEMO: std::cell::RefCell<IdMemo<Option<AsyncConst>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+    static MAP1_FIND_MEMO: std::cell::RefCell<IdMemo<Option<ConstantInfo>>> =
+        const { std::cell::RefCell::new(IdMemo::new()) };
+}
+
+/// `lookup()`, the pure lookup of `key` in `map`, through the per-thread memo `memo` (see
+/// [`IdMemo`]).
+fn id_memoized<V: Clone + 'static>(
+    memo: &'static std::thread::LocalKey<std::cell::RefCell<IdMemo<V>>>,
+    map: &Obj,
+    key: &Obj,
+    lookup: impl FnOnce() -> V,
+) -> V {
+    let slot = (key.addr() >> 4).wrapping_mul(0x9E37_79B9_7F4A_7C15) % ID_MEMO_SLOTS;
+    let hit = memo
+        .try_with(|memo| {
+            let mut memo = memo.borrow_mut();
+            for w in 0..2 {
+                if let Some(way) = &memo.ways[w]
+                    && way.map.ptr_eq(map)
+                {
+                    let r = match &way.entries[slot] {
+                        Some((k, r)) if k.ptr_eq(key) => Some(r.clone()),
+                        _ => None,
+                    };
+                    memo.last = w;
+                    return r;
+                }
+            }
+            None
+        })
+        .ok()
+        .flatten();
+    if let Some(r) = hit {
+        return r;
+    }
+    let r = lookup();
+    let entry = (key.clone(), r.clone());
+    let _ = memo.try_with(|memo| {
+        let mut memo = memo.borrow_mut();
+        let w = (0..2)
+            .find(|&w| memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)))
+            .unwrap_or(1 - memo.last);
+        let mut released = None;
+        if !memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)) {
+            let mut entries = Vec::with_capacity(ID_MEMO_SLOTS);
+            entries.resize_with(ID_MEMO_SLOTS, || None);
+            released = memo.ways[w].replace(IdMemoWay {
+                map: map.clone(),
+                entries,
+            });
+        }
+        memo.last = w;
+        let way = memo.ways[w].as_mut().expect("the way was just set");
+        let old = way.entries[slot].replace(entry);
+        drop(memo);
+        // Released outside the borrow (a release can free objects but never looks up constants).
+        drop((released, old));
+    });
+    r
+}
+
+/// `AsyncConsts.find? aconsts declName` through the per-thread [`IdMemo`]. An elaboration looks
+/// up the same few constants of the file over and over (lean-bench core/simp spent about 15% of
+/// its instructions walking this tree), each lookup O(log n) name comparisons where a hit is two
+/// pointer comparisons. A new map version (a constant added) starts its way over.
+fn async_consts_find_memo(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
+    id_memoized(&ASYNC_FIND_MEMO, ac.map(), n.obj(), || {
+        async_consts_find(ac, n).cloned()
+    })
+}
+
+/// `env.constants.map₁.get? n` (the imported constants' hash map, which every lookup tries
+/// first) through the per-thread [`IdMemo`]: the map is the same object for a whole file.
+fn map1_find_memo(env: &LeanEnvironment, n: &Name) -> Option<ConstantInfo> {
+    let map1 = base_get(env).constants().map1();
+    id_memoized(&MAP1_FIND_MEMO, map1.obj(), n.obj(), || {
+        map1.get(n).cloned()
+    })
+}
 /// `AsyncConsts.findPrefix? aconsts declName`: the constant whose user name is the longest
 /// prefix of `declName`'s.
 fn async_consts_find_prefix(ac: &AsyncConsts, n: &Name) -> Option<AsyncConst> {
@@ -758,8 +892,8 @@ fn find_async_const<'a>(
     skip_realize: bool,
 ) -> Option<Found<'a>> {
     let ac = async_consts(env);
-    if let Some(c) = async_consts_find(ac, n) {
-        return Some(Found::Async(c));
+    if let Some(c) = async_consts_find_memo(ac, n) {
+        return Some(Found::AsyncOwned(c));
     }
     if let Some(c) = async_consts_find_rec(ac, n) {
         return Some(Found::AsyncOwned(c));
@@ -1046,8 +1180,8 @@ fn defn_height(c: &ConstantInfo) -> Option<u32> {
 /// `findAsync?` records).
 fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
     record_local(env, n, ConstPart::Kind);
-    if let Some(c) = base_get(env).constants().map1().get(n) {
-        return defn_height(c);
+    if let Some(c) = map1_find_memo(env, n) {
+        return defn_height(&c);
     }
     let aci_height = |aci: &AsyncConstantInfo| match aci.kind() {
         ConstantKind::Defn => defn_height(aci.const_info().get()),
