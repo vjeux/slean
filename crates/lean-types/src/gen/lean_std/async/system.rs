@@ -916,10 +916,11 @@ pub mod kinds {
     #[lean(raw = idle_time)]
     #[lean(raw = interrupt_time)]
     pub struct CPUTimes;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean_std::r#async::system::Environment as crate::lean_std::r#async::system::EnvironmentApi>::mk(<crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::LString> as crate::lean_std::data::hash_map::basic::HashMapApi<lean_obj::LString, lean_obj::LString>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<lean_obj::LString, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<lean_obj::LString, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<lean_obj::LString, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<lean_obj::LString, lean_obj::Obj>>::nil(); 16]))))))]
     #[lean(name = "Std.Async.System.Environment", rust = crate::lean_std::r#async::system::Environment, structure)]
     #[lean(field = "toHashMap", get = to_hash_map, ty = crate::lean_std::data::hash_map::basic::HashMap<lean_obj::LString, lean_obj::LString>)]
+    #[lean(reprfield = "toHashMap", get = to_hash_map)]
     pub struct Environment;
     #[derive(lean_derive::Inhabited, lean_derive::DecidableEq, lean_derive::Ord)]
     #[lean(default = <crate::lean_std::r#async::system::GroupId as crate::lean_std::r#async::system::GroupIdApi>::mk(lean_obj::Nat::from_u64(0)))]

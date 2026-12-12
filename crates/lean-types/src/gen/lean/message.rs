@@ -1610,6 +1610,18 @@ pub mod kinds {
     #[lean(field = "loggedKinds", get = logged_kinds, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
     pub struct MessageLog;
     pub struct NamingContext;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.SerialMessage", rust = crate::lean::message::SerialMessage, structure)]
+    #[lean(field = "fileName", get = to_base_message.file_name, ty = lean_obj::LString)]
+    #[lean(field = "pos", get = to_base_message.pos, ty = crate::lean::data::position::Position)]
+    #[lean(field = "endPos", get = to_base_message.end_pos, ty = crate::Option<crate::lean::data::position::Position>)]
+    #[lean(field = "keepFullRange", get = to_base_message.keep_full_range, ty = bool)]
+    #[lean(field = "severity", get = to_base_message.severity, ty = crate::lean::message::MessageSeverity)]
+    #[lean(field = "isSilent", get = to_base_message.is_silent, ty = bool)]
+    #[lean(field = "caption", get = to_base_message.caption, ty = lean_obj::LString)]
+    #[lean(field = "data", get = to_base_message.data, ty = lean_obj::LString)]
+    #[lean(field = "kind", get = kind, ty = crate::init::prelude::Name)]
+    #[lean(mk = <crate::lean::message::SerialMessage as crate::lean::message::SerialMessageApi>::mk(<crate::lean::message::BaseMessage<lean_obj::LString> as crate::lean::message::BaseMessageApi<lean_obj::LString>>::mk(file_name, pos, end_pos, keep_full_range, severity, is_silent, caption, data), kind))]
     pub struct SerialMessage;
     pub struct ToMessageData<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct TraceData;

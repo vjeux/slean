@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d0c3a490fa2d8828
+//! ports.txt fingerprint: c9256f0124790679
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3358,12 +3358,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Util_Recognizers, runtime_initialize_Lean_Util_CollectMVars, runtime_initialize_Lean_Meta_Basic] meta [];
     forward [
-        l_Lean_Meta_instReprSimpCongrTheorems_repr(O, O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr def (@& Object, @& TObject) : TObject
-        l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed(O, O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr (boxed)
-        l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg(O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr._redArg def (@& Object) : TObject
-        l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg___boxed(O) -> O; // Lean.Meta.instReprSimpCongrTheorems.repr._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_instReprSimpCongrTheorems];
+    aliases [];
     globals [l_Lean_Meta_congrExtension];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_instInhabitedSimpCongrTheorems_default "Lean.Meta.instInhabitedSimpCongrTheorems.default", constant l_Lean_Meta_instInhabitedSimpCongrTheorems "Lean.Meta.instInhabitedSimpCongrTheorems", init l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3898756595____hygCtx___hyg_2_ -> l_Lean_Meta_congrExtension, init l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Tactic_Simp_SimpCongrTheorems_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Tactic_Simp_SimpCongrTheorems_3428004144____hygCtx___hyg_2_] meta [];
@@ -3377,6 +3373,12 @@ lean_obj::export! {
     global l_Lean_Meta_instReprSimpCongrTheorem = crate::derived::lean_meta_inst_repr_simp_congr_theorem;
     global l_Lean_Meta_instInhabitedSimpCongrTheorems = crate::derived::lean_meta_inst_inhabited_simp_congr_theorems;
     global l_Lean_Meta_instInhabitedSimpCongrTheorems_default = crate::derived::lean_meta_inst_inhabited_simp_congr_theorems_default;
+    port "Lean.Meta.instReprSimpCongrTheorems.repr" = crate::derived::lean_meta_inst_repr_simp_congr_theorems_repr {
+        fn l_Lean_Meta_instReprSimpCongrTheorems_repr(x0: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed;
+        red_arg l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg(x0 borrowed) boxed l_Lean_Meta_instReprSimpCongrTheorems_repr___redArg___boxed;
+    }
+    global l_Lean_Meta_instReprSimpCongrTheorems = crate::derived::lean_meta_inst_repr_simp_congr_theorems;
     port "Lean.Meta.SimpCongrTheorems.get" = crate::simp_congr_theorems::exports::get {
         fn l_Lean_Meta_SimpCongrTheorems_get(x0: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems, x1: &lean_types::init::prelude::Name) -> lean_types::List<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorem>;
         boxed l_Lean_Meta_SimpCongrTheorems_get___boxed;

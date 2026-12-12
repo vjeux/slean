@@ -2633,6 +2633,7 @@ Lean.Compiler.LCNF.instInhabitedCtorInfo = derived::lean_compiler_lcnf_inst_inha
 Lean.Compiler.LCNF.instInhabitedCtorInfo.default = derived::lean_compiler_lcnf_inst_inhabited_ctor_info_default
 Lean.Compiler.LCNF.instReprCtorInfo.repr = derived::lean_compiler_lcnf_inst_repr_ctor_info_repr
 Lean.Compiler.LCNF.instReprCtorInfo = derived::lean_compiler_lcnf_inst_repr_ctor_info
+Lean.Compiler.LCNF.instInhabitedDecl.default = derived::lean_compiler_lcnf_inst_inhabited_decl_default
 Lean.Compiler.LCNF.instInhabitedDeclValue.default = derived::lean_compiler_lcnf_inst_inhabited_decl_value_default
 Lean.Compiler.LCNF.FixedParams.instBEqAbsValue.beq = derived::lean_compiler_lcnf_fixed_params_inst_beq_abs_value_beq
 Lean.Compiler.LCNF.FixedParams.instBEqAbsValue = derived::lean_compiler_lcnf_fixed_params_inst_beq_abs_value

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 445dc949c21b8b25
+//! ports.txt fingerprint: b83d8644c7ee12e6
 
 lean_obj::export! {
     module lean = "Lean";
@@ -800,7 +800,7 @@ lean_obj::export! {
         l_Lean_Html_Syntax_text_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.text.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_text_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.text.formatter (boxed)
     ];
-    aliases [l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView, l_Lean_Html_Syntax_instReprTextCommentsView];
+    aliases [l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__3___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_3._boxed_const_1" box u32 123, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__2___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_2._boxed_const_1" box u32 125, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_text_isTextChar___closed__1___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.text.isTextChar._closed_1._boxed_const_1" box u32 60, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__1___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_1._boxed_const_1" box u32 47, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_tagName_isTagNameChar___closed__0___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.tagName.isTagNameChar._closed_0._boxed_const_1" box u32 62, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__5___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_5._boxed_const_1" box u32 32, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__4___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1" box u32 34, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__3___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1" box u32 39, constant l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_attrName_isAttrNameChar___closed__0___boxed__const__1 "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1" box u32 61] meta [constant l_Lean_Html_Syntax_text "Lean.Html.Syntax.text", constant l_Lean_Html_Syntax_comment "Lean.Html.Syntax.comment", constant l_Lean_Html_Syntax_tagName "Lean.Html.Syntax.tagName", constant l_Lean_Html_Syntax_attrName "Lean.Html.Syntax.attrName", constant l_Lean_Html_Syntax_attrVal "Lean.Html.Syntax.attrVal", constant l_Lean_Html_Syntax_attr "Lean.Html.Syntax.attr", constant l_Lean_Html_Syntax_content "Lean.Html.Syntax.content", constant l_Lean_Html_Syntax_element "Lean.Html.Syntax.element", constant l_Lean_Html_Syntax_html_x25 "Lean.Html.Syntax.«html%»"];
@@ -858,6 +858,12 @@ lean_obj::export! {
     global l_Lean_Html_Syntax_instBEqTextCommentsView = crate::derived::lean_html_syntax_inst_beq_text_comments_view;
     global l_Lean_Html_Syntax_instInhabitedTextCommentsView = crate::derived::lean_html_syntax_inst_inhabited_text_comments_view;
     global l_Lean_Html_Syntax_instInhabitedTextCommentsView_default = crate::derived::lean_html_syntax_inst_inhabited_text_comments_view_default;
+    port "Lean.Html.Syntax.instReprTextCommentsView.repr" = crate::derived::lean_html_syntax_inst_repr_text_comments_view_repr {
+        fn l_Lean_Html_Syntax_instReprTextCommentsView_repr(x0: lean_types::lean::data::html::syntax::TextCommentsView, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Html_Syntax_instReprTextCommentsView_repr___boxed;
+        red_arg l_Lean_Html_Syntax_instReprTextCommentsView_repr___redArg(x0);
+    }
+    global l_Lean_Html_Syntax_instReprTextCommentsView = crate::derived::lean_html_syntax_inst_repr_text_comments_view;
     port "Lean.Html.Syntax.instBEqValAttrView.beq" = crate::derived::lean_html_syntax_inst_beq_val_attr_view_beq {
         fn l_Lean_Html_Syntax_instBEqValAttrView_beq(x0: &lean_types::lean::data::html::syntax::ValAttrView, x1: &lean_types::lean::data::html::syntax::ValAttrView) -> bool;
         boxed l_Lean_Html_Syntax_instBEqValAttrView_beq___boxed;
@@ -10421,9 +10427,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Slice_Array, runtime_initialize_Lean_Util_PPExt, runtime_initialize_Lean_Util_Sorry, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Init_Data_Iterators_Consumers_Collect, runtime_initialize_Init_Data_String_Length] meta [];
     forward [
-        l_Lean_instFromJsonSerialMessage_fromJson(O) -> O; // Lean.instFromJsonSerialMessage.fromJson def (TObject) : Object
     ];
-    aliases [l_Lean_instFromJsonSerialMessage, l_Lean_instToJsonSerialMessage];
+    aliases [];
     globals [l_Lean_MessageData_maxTraceChildren];
     scalar_globals [];
     init_steps runtime [constant l_Lean_instInhabitedMessageSeverity_default "Lean.instInhabitedMessageSeverity.default" u8, constant l_Lean_instInhabitedMessageSeverity "Lean.instInhabitedMessageSeverity" u8, constant l_Lean_instInhabitedTraceResult_default "Lean.instInhabitedTraceResult.default" u8, constant l_Lean_instInhabitedTraceResult "Lean.instInhabitedTraceResult" u8, constant l_Lean_MessageData_nil "Lean.MessageData.nil", init l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4_ -> l_Lean_MessageData_maxTraceChildren, constant l_Lean_instInhabitedMessageLog_default "Lean.instInhabitedMessageLog.default", constant l_Lean_instInhabitedMessageLog "Lean.instInhabitedMessageLog", constant l_Lean_MessageLog_empty "Lean.MessageLog.empty"] meta [];
@@ -10447,6 +10452,14 @@ lean_obj::export! {
         boxed l_Lean_instToJsonMessageSeverity_toJson___boxed;
     }
     global l_Lean_instToJsonMessageSeverity = crate::derived::lean_inst_to_json_message_severity;
+    port "Lean.instFromJsonSerialMessage.fromJson" = crate::derived::lean_inst_from_json_serial_message_from_json {
+        fn l_Lean_instFromJsonSerialMessage_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::message::SerialMessage>;
+    }
+    global l_Lean_instFromJsonSerialMessage = crate::derived::lean_inst_from_json_serial_message;
+    port "Lean.instToJsonSerialMessage.toJson" = crate::derived::lean_inst_to_json_serial_message_to_json {
+        fn l_Lean_instToJsonSerialMessage_toJson(x0: lean_types::lean::message::SerialMessage) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_instToJsonSerialMessage = crate::derived::lean_inst_to_json_serial_message;
     port "Lean.instBEqTraceResult.beq" = crate::derived::lean_inst_beq_trace_result_beq {
         fn l_Lean_instBEqTraceResult_beq(x0: u8 as lean_types::lean::message::TraceResult, x1: u8 as lean_types::lean::message::TraceResult) -> bool;
         boxed l_Lean_instBEqTraceResult_beq___boxed;

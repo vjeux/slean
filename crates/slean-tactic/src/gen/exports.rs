@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a07f889fbe57af6e
+//! ports.txt fingerprint: c7a6bada6a42c75d
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -5047,12 +5047,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Check, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
     forward [
-        l_Lean_Meta_instReprCustomEliminators_repr(O, O) -> O; // Lean.Meta.instReprCustomEliminators.repr def (@& Object, @& TObject) : TObject
-        l_Lean_Meta_instReprCustomEliminators_repr___boxed(O, O) -> O; // Lean.Meta.instReprCustomEliminators.repr (boxed)
-        l_Lean_Meta_instReprCustomEliminators_repr___redArg(O) -> O; // Lean.Meta.instReprCustomEliminators.repr._redArg def (@& Object) : TObject
-        l_Lean_Meta_instReprCustomEliminators_repr___redArg___boxed(O) -> O; // Lean.Meta.instReprCustomEliminators.repr._redArg (boxed)
     ];
-    aliases [l_Lean_Meta_instReprCustomEliminators];
+    aliases [];
     globals [l_Lean_Meta_customEliminatorExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Meta_instInhabitedElimInfo_default "Lean.Meta.instInhabitedElimInfo.default", constant l_Lean_Meta_instInhabitedElimInfo "Lean.Meta.instInhabitedElimInfo", constant l_Lean_Meta_instInhabitedCustomEliminators_default "Lean.Meta.instInhabitedCustomEliminators.default", constant l_Lean_Meta_instInhabitedCustomEliminators "Lean.Meta.instInhabitedCustomEliminators", init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_1692558223____hygCtx___hyg_2_ -> l_Lean_Meta_customEliminatorExt, init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Tactic_ElimInfo_2729305610____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn___regBuiltin___private_Lean_Meta_Tactic_ElimInfo_0__Lean_Meta_initFn_docString__1_00___x40_Lean_Meta_Tactic_ElimInfo_913872705____hygCtx___hyg_2_] meta [];
@@ -5066,6 +5062,12 @@ lean_obj::export! {
     global l_Lean_Meta_instReprCustomEliminator = crate::derived::lean_meta_inst_repr_custom_eliminator;
     global l_Lean_Meta_instInhabitedCustomEliminators = crate::derived::lean_meta_inst_inhabited_custom_eliminators;
     global l_Lean_Meta_instInhabitedCustomEliminators_default = crate::derived::lean_meta_inst_inhabited_custom_eliminators_default;
+    port "Lean.Meta.instReprCustomEliminators.repr" = crate::derived::lean_meta_inst_repr_custom_eliminators_repr {
+        fn l_Lean_Meta_instReprCustomEliminators_repr(x0: &lean_types::lean::meta::tactic::elim_info::CustomEliminators, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_instReprCustomEliminators_repr___boxed;
+        red_arg l_Lean_Meta_instReprCustomEliminators_repr___redArg(x0 borrowed) boxed l_Lean_Meta_instReprCustomEliminators_repr___redArg___boxed;
+    }
+    global l_Lean_Meta_instReprCustomEliminators = crate::derived::lean_meta_inst_repr_custom_eliminators;
     global l_Lean_Meta_instInhabitedElimAltInfo = crate::derived::lean_meta_inst_inhabited_elim_alt_info;
     global l_Lean_Meta_instInhabitedElimAltInfo_default = crate::derived::lean_meta_inst_inhabited_elim_alt_info_default;
     port "Lean.Meta.instReprElimAltInfo.repr" = crate::derived::lean_meta_inst_repr_elim_alt_info_repr {

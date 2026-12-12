@@ -68,6 +68,11 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         "lean::data::lsp::basic::DocumentChange",
         &["ToJson", "FromJson"],
     ),
+    ("init::core::Sum", &["Repr"]),
+    ("lean_std::data::hash_map::basic::HashMap", &["Repr"]),
+    ("lean_std::data::tree_set::basic::TreeSet", &["Repr"]),
+    ("lean::data::s_map::SMap", &["Repr"]),
+    ("lean::metavar_context::LocalInstance", &["BEq", "Hashable"]),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -735,13 +740,12 @@ impl TypeDb {
         (p.ctors.len() == 1 && p.num_params == 0).then_some(p)
     }
 
-    /// Whether field `i` is a subobject over a generic parent (`SerialMessage extends BaseMessage
-    /// String`): the JSON and `Repr` flatten it, which [`Self::flattened`] does not do for a
-    /// generic parent yet.
-    fn generic_parent(&self, ind: &Inductive, ctor: &str, i: usize) -> bool {
-        let Some((name, Some(head))) = self.ctor_field_heads(ind, ctor).into_iter().nth(i) else {
-            return false;
-        };
+    /// The generic parent structure of field `i`, a subobject (`SerialMessage extends
+    /// BaseMessage String`): the JSON and `Repr` flatten it with the parent's type parameters
+    /// replaced by the arguments ([`Self::flattened`]).
+    fn generic_parent_ind(&self, ind: &Inductive, ctor: &str, i: usize) -> Option<Inductive> {
+        let (name, head) = self.ctor_field_heads(ind, ctor).into_iter().nth(i)?;
+        let head = head?;
         let parent = match self.subobject_parent(ind, &name) {
             Some(p) => p,
             None => {
@@ -751,7 +755,7 @@ impl TypeDb {
         };
         parent
             .and_then(|p| self.inductive(&p))
-            .is_some_and(|p| p.num_params > 0)
+            .filter(|p| p.num_params > 0 && p.ctors.len() == 1)
     }
 
     /// The structure's fields with its parents' flattened in (`getStructureFieldsFlattened`
@@ -772,8 +776,20 @@ impl TypeDb {
             let expr = exprs.get(i).map(|(_, e)| *e);
             let mut get = prefix.to_vec();
             get.push(f.ident.clone());
-            if self.generic_parent(ind, &cv.lean_name, i) {
-                return None;
+            // A generic parent at concrete arguments (`SerialMessage extends BaseMessage
+            // String`): its fields, its type parameters replaced by the arguments.
+            if let Some(p) = self.generic_parent_ind(ind, &cv.lean_name, i) {
+                let RustTy::View { args, .. } = &f.ty else {
+                    return None;
+                };
+                let g = self.type_params(&p);
+                let pcv = self.ctor_view(&p, &p.ctors[0], &g);
+                let flat = self.flattened(&p, &pcv, &get, depth + 1)?;
+                out.extend(flat.into_iter().map(|mut fl| {
+                    fl.ty = crate::derive_default::subst(&fl.ty, &g, args);
+                    fl
+                }));
+                continue;
             }
             if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
                 if self.trivial.contains_key(&p.name) {
@@ -822,6 +838,18 @@ impl TypeDb {
     ) -> Option<String> {
         let mut args = Vec::new();
         for (i, f) in cv.fields.iter().enumerate() {
+            if let Some(p) = self.generic_parent_ind(ind, &cv.lean_name, i) {
+                let RustTy::View { args: targs, .. } = &f.ty else {
+                    return None;
+                };
+                let g = self.type_params(&p);
+                let pcv = self.ctor_view(&p, &p.ctors[0], &g);
+                let prust = format!("crate::{}", self.view_path(&p.name)?);
+                let pargs: Vec<String> = targs.iter().map(crate::derive_default::want_ty).collect();
+                let pargs = format!("<{}>", pargs.join(", "));
+                args.push(self.structure_mk(&p, &prust, &pargs, &pcv)?);
+                continue;
+            }
             if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
                 if !self.trivial.contains_key(&p.name) {
                     let pcv = self.ctor_view(&p, &p.ctors[0], &[]);
@@ -1099,7 +1127,13 @@ impl TypeDb {
                 args,
                 trivial: true,
             } => {
-                args.is_empty()
+                // A hand-written base's generic type (`Std.HashMap α β`): its arguments too.
+                (args.is_empty()
+                    || (hand_base(class, path)
+                        && args
+                            .iter()
+                            .enumerate()
+                            .all(|(i, a)| self.derive_ty_ok(class, a, arg(i), ok))))
                     && (ok.contains(path)
                         || hand_base(class, path)
                         // `ToJson` and `FromJson`: Lean's are hand-written, and so are
@@ -1117,9 +1151,10 @@ impl TypeDb {
                 args,
                 trivial: false,
             } => {
-                // A generic type's application (`TaggedText SubexprInfo`): its arguments too.
+                // A generic type's application (`TaggedText SubexprInfo`, a hand-written base's
+                // `Sum α β`): its arguments too.
                 (args.is_empty()
-                    || (ok.contains(path)
+                    || ((ok.contains(path) || hand_base(class, path))
                         && args
                             .iter()
                             .enumerate()

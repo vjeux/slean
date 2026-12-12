@@ -959,7 +959,7 @@ impl TypeDb {
 }
 
 /// `ty` with the view's type parameters (`generics`) replaced by its arguments.
-fn subst(ty: &RustTy, generics: &[u32], args: &[RustTy]) -> RustTy {
+pub(crate) fn subst(ty: &RustTy, generics: &[u32], args: &[RustTy]) -> RustTy {
     let s = |t: &RustTy| Box::new(subst(t, generics, args));
     match ty {
         RustTy::Param(i) => generics
@@ -985,7 +985,7 @@ fn subst(ty: &RustTy, generics: &[u32], args: &[RustTy]) -> RustTy {
 }
 
 /// The Rust type `want` spelled inside lean-types.
-fn want_ty(want: &RustTy) -> String {
+pub(crate) fn want_ty(want: &RustTy) -> String {
     fty(want, &[])
 }
 

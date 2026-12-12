@@ -851,3 +851,154 @@ impl FromJson for DocumentChange {
         op().or_else(|_| FromJson::from_json::<R>(j).map(<Self as DocumentChangeApi>::edit))
     }
 }
+
+use crate::init::core::{Sum, SumView};
+/// `instance [Repr α] [Repr β] : Repr (Sum α β) where reprPrec := Sum.repr` (Init/Data/Repr.lean):
+/// `Sum.inl a`/`Sum.inr b`, the argument at `max_prec`, parenthesized past application.
+impl<A: Repr + lean_obj::Value, B: Repr + lean_obj::Value> Repr for Sum<A, B> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        match self.view() {
+            SumView::Inl { val } => crate::derive::add_app_paren(
+                app(
+                    text("Sum.inl "),
+                    val.repr_prec::<R>(crate::derive::MAX_PREC),
+                ),
+                prec,
+            ),
+            SumView::Inr { val } => crate::derive::add_app_paren(
+                app(
+                    text("Sum.inr "),
+                    val.repr_prec::<R>(crate::derive::MAX_PREC),
+                ),
+                prec,
+            ),
+            SumView::_Phantom(n, _) => match n {},
+        }
+    }
+}
+
+use crate::lean::metavar_context::{LocalInstance, LocalInstanceApi as _};
+/// `instance : BEq LocalInstance where beq i₁ i₂ := i₁.fvar == i₂.fvar` (Lean/MetavarContext.lean).
+impl BEq for LocalInstance {
+    fn beq(&self, other: &Self) -> bool {
+        BEq::beq(self.fvar(), other.fvar())
+    }
+}
+/// `instance : Hashable LocalInstance where hash i := hash i.fvar` (Lean/MetavarContext.lean).
+impl Hashable for LocalInstance {
+    fn hash(&self) -> u64 {
+        Hashable::hash(self.fvar())
+    }
+}
+
+use crate::lean_std::data::d_hash_map::basic::DHashMapApi as _;
+use crate::lean_std::data::d_hash_map::internal::assoc_list::basic::{AssocList, AssocListView};
+use crate::lean_std::data::d_hash_map::raw_def::RawApi as _;
+use crate::lean_std::data::hash_map::basic::{HashMap, HashMapApi as _};
+use crate::{List, ListApi as _, Prod, ProdApi as _};
+/// `instance [BEq α] [Hashable α] [Repr α] [Repr β] : Repr (HashMap α β)` (Std/Data/HashMap/
+/// Basic.lean): `Std.HashMap.ofList` of `m.toList`, its argument at `max_prec`. `toList` is
+/// `foldRev` consing each mapping: the buckets in order, each bucket's list in order.
+impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for HashMap<K, V> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        let mut pairs: Vec<Prod<K, V>> = Vec::new();
+        for bucket in self.inner().inner().buckets().iter() {
+            let mut l: &AssocList<K, lean_obj::Obj> = bucket;
+            while let AssocListView::Cons { key, value, tail } = l.view() {
+                pairs.push(Prod::new(
+                    key.clone(),
+                    <V as lean_obj::Value>::cast_ref(value).clone(),
+                ));
+                l = tail;
+            }
+        }
+        crate::derive::add_app_paren(
+            app(
+                text("Std.HashMap.ofList "),
+                List::from_vec(pairs).repr_prec::<R>(crate::derive::MAX_PREC),
+            ),
+            prec,
+        )
+    }
+}
+
+use crate::lean_std::data::tree_set::basic::{TreeSet, TreeSetApi as _};
+/// `instance [Repr α] : Repr (TreeSet α cmp)` (Std/Data/TreeSet/Basic.lean): `Std.TreeSet.ofList`
+/// of `repr m.toList` (at precedence 0), the elements in order.
+impl<T: Repr + lean_obj::Value> Repr for TreeSet<T> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        fn keys<T: lean_obj::Value>(t: &Impl<T, lean_obj::Obj>, out: &mut Vec<T>) {
+            if let ImplView::Inner { k, l, r, .. } = t.view() {
+                keys(l, out);
+                out.push(k.clone());
+                keys(r, out);
+            }
+        }
+        let mut ks = Vec::new();
+        keys(self.inner().inner().inner(), &mut ks);
+        crate::derive::add_app_paren(
+            app(
+                text("Std.TreeSet.ofList "),
+                List::from_vec(ks).repr_prec::<R>(0),
+            ),
+            prec,
+        )
+    }
+}
+
+use crate::lean::data::persistent_hash_map::{
+    EntryView, Node, NodeView, PersistentHashMap, PersistentHashMapApi as _,
+};
+use crate::lean::data::s_map::{SMap, SMapApi as _};
+/// `instance [Repr α] [Repr β] : Repr (SMap α β)` (Lean/Data/SMap.lean): `reprArg v.toList ++
+/// ".toSMap"`, parenthesized past application. `toList` conses each mapping `fold` visits (stage
+/// 1's hash map, buckets and lists in order, then stage 2's persistent map, entries in order with
+/// a node's in place and a collision node's keys in order): the reverse of that order.
+impl<K: Repr + lean_obj::Value, V: Repr + lean_obj::Value> Repr for SMap<K, V> {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        fn node<K: lean_obj::Value, V: lean_obj::Value>(n: &Node<K, V>, out: &mut Vec<Prod<K, V>>) {
+            match n.view() {
+                NodeView::Entries { es } => {
+                    for e in es.iter() {
+                        match e.view() {
+                            EntryView::Entry { key, val } => {
+                                out.push(Prod::new(key.clone(), val.clone()))
+                            }
+                            EntryView::Ref { node: n } => node(n, out),
+                            _ => {}
+                        }
+                    }
+                }
+                NodeView::Collision { ks, vs, .. } => {
+                    for (k, v) in ks.iter().zip(vs.iter()) {
+                        out.push(Prod::new(k.clone(), v.clone()));
+                    }
+                }
+                NodeView::_Phantom(n, _) => match n {},
+            }
+        }
+        let mut pairs: Vec<Prod<K, V>> = Vec::new();
+        for bucket in self.map1().inner().inner().buckets().iter() {
+            let mut l: &AssocList<K, lean_obj::Obj> = bucket;
+            while let AssocListView::Cons { key, value, tail } = l.view() {
+                pairs.push(Prod::new(
+                    key.clone(),
+                    <V as lean_obj::Value>::cast_ref(value).clone(),
+                ));
+                l = tail;
+            }
+        }
+        node(
+            <PersistentHashMap<K, V> as lean_obj::Value>::cast_ref(self.map2()).root(),
+            &mut pairs,
+        );
+        pairs.reverse();
+        crate::derive::add_app_paren(
+            app(
+                List::from_vec(pairs).repr_prec::<R>(crate::derive::MAX_PREC),
+                text(".toSMap"),
+            ),
+            prec,
+        )
+    }
+}

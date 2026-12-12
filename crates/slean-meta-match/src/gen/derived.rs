@@ -132,6 +132,22 @@ pub fn lean_meta_match_inst_inhabited_match_eqns()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns>>::mk(<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns as Inhabited>::default_value())
 }
+/// `Lean.Meta.Match.instReprMatchEqns.repr`.
+pub fn lean_meta_match_inst_repr_match_eqns_repr(
+    x: lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Match.instReprMatchEqns.repr`.
+    pap fn lean_meta_match_inst_repr_match_eqns_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprMatchEqns_repr___boxed" / 2;
+}
+/// `Lean.Meta.Match.instReprMatchEqns`: the closure over its one method.
+pub fn lean_meta_match_inst_repr_match_eqns()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns>>::mk(lean_obj::Value::into_obj(lean_meta_match_inst_repr_match_eqns_closure()))
+}
 /// `Lean.Meta.Match.instInhabitedMatchEqnsExtState.default`.
 pub fn lean_meta_match_inst_inhabited_match_eqns_ext_state_default()
 -> lean_types::lean::meta::r#match::match_eqs_ext::MatchEqnsExtState {
@@ -155,6 +171,22 @@ pub fn lean_meta_match_inst_inhabited_matcher_info()
 {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>::mk(<lean_types::lean::meta::r#match::matcher_info::MatcherInfo as Inhabited>::default_value())
 }
+/// `Lean.Meta.Match.instReprMatcherInfo.repr`.
+pub fn lean_meta_match_inst_repr_matcher_info_repr(
+    x: lean_types::lean::meta::r#match::matcher_info::MatcherInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Match.instReprMatcherInfo.repr`.
+    pap fn lean_meta_match_inst_repr_matcher_info_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprMatcherInfo_repr___boxed" / 2;
+}
+/// `Lean.Meta.Match.instReprMatcherInfo`: the closure over its one method.
+pub fn lean_meta_match_inst_repr_matcher_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::MatcherInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::MatcherInfo>>::mk(lean_obj::Value::into_obj(lean_meta_match_inst_repr_matcher_info_closure()))
+}
 /// `Lean.Meta.Match.instInhabitedOverlaps.default`.
 pub fn lean_meta_match_inst_inhabited_overlaps_default()
 -> lean_types::lean::meta::r#match::matcher_info::Overlaps {
@@ -164,6 +196,22 @@ pub fn lean_meta_match_inst_inhabited_overlaps_default()
 pub fn lean_meta_match_inst_inhabited_overlaps()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::Overlaps> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::r#match::matcher_info::Overlaps> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::r#match::matcher_info::Overlaps>>::mk(<lean_types::lean::meta::r#match::matcher_info::Overlaps as Inhabited>::default_value())
+}
+/// `Lean.Meta.Match.instReprOverlaps.repr`.
+pub fn lean_meta_match_inst_repr_overlaps_repr(
+    x: lean_types::lean::meta::r#match::matcher_info::Overlaps,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Match.instReprOverlaps.repr`.
+    pap fn lean_meta_match_inst_repr_overlaps_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Match_instReprOverlaps_repr___boxed" / 2;
+}
+/// `Lean.Meta.Match.instReprOverlaps`: the closure over its one method.
+pub fn lean_meta_match_inst_repr_overlaps()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::Overlaps> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::r#match::matcher_info::Overlaps> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::r#match::matcher_info::Overlaps>>::mk(lean_obj::Value::into_obj(lean_meta_match_inst_repr_overlaps_closure()))
 }
 /// `Lean.Meta.Match.instInhabitedPattern.default`.
 pub fn lean_meta_match_inst_inhabited_pattern_default()

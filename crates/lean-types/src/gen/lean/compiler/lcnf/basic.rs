@@ -2844,6 +2844,17 @@ pub mod kinds {
     #[lean(reprfield = "usize", get = usize)]
     #[lean(reprfield = "ssize", get = ssize)]
     pub struct CtorInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::basic::Decl as crate::lean::compiler::lcnf::basic::DeclApi>::mk(<crate::lean::compiler::lcnf::basic::Signature as crate::lean::compiler::lcnf::basic::SignatureApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::List<crate::init::prelude::Name> as crate::ListApi<_>>::nil(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Param>>::new(), true), <crate::lean::compiler::lcnf::basic::DeclValue as crate::lean::compiler::lcnf::basic::DeclValueApi>::code(<crate::lean::compiler::lcnf::basic::Code as crate::lean::compiler::lcnf::basic::CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Arg>>::new())), false, <crate::Option<crate::Boxed<crate::lean::compiler::inline_attrs::InlineAttributeKind>> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Lean.Compiler.LCNF.Decl", rust = crate::lean::compiler::lcnf::basic::Decl, structure)]
+    #[lean(field = "name", get = to_signature.name, ty = crate::init::prelude::Name)]
+    #[lean(field = "levelParams", get = to_signature.level_params, ty = crate::List<crate::init::prelude::Name>)]
+    #[lean(field = "type", get = to_signature.r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "params", get = to_signature.params, ty = lean_obj::LArray<crate::lean::compiler::lcnf::basic::Param>)]
+    #[lean(field = "safe", get = to_signature.safe, ty = bool)]
+    #[lean(field = "value", get = value, ty = crate::lean::compiler::lcnf::basic::DeclValue)]
+    #[lean(field = "recursive", get = recursive, ty = bool)]
+    #[lean(field = "inlineAttr?", get = inline_attr_q, ty = crate::Option<crate::Boxed<crate::lean::compiler::inline_attrs::InlineAttributeKind>>)]
     pub struct Decl;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::compiler::lcnf::basic::DeclValue as crate::lean::compiler::lcnf::basic::DeclValueApi>::code(<crate::lean::compiler::lcnf::basic::Code as crate::lean::compiler::lcnf::basic::CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Arg>>::new())))]

@@ -146,6 +146,23 @@ pub fn lean_meta_inst_inhabited_custom_eliminators() -> lean_types::init::prelud
         ),
     )
 }
+/// `Lean.Meta.instReprCustomEliminators.repr`.
+pub fn lean_meta_inst_repr_custom_eliminators_repr(
+    x: &lean_types::lean::meta::tactic::elim_info::CustomEliminators,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instReprCustomEliminators.repr`.
+    pap fn lean_meta_inst_repr_custom_eliminators_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprCustomEliminators_repr___boxed" / 2;
+}
+/// `Lean.Meta.instReprCustomEliminators`: the closure over its one method.
+pub fn lean_meta_inst_repr_custom_eliminators()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminators>
+{
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::elim_info::CustomEliminators> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::elim_info::CustomEliminators>>::mk(lean_obj::Value::into_obj(lean_meta_inst_repr_custom_eliminators_closure()))
+}
 /// `Lean.Meta.instInhabitedElimAltInfo.default`.
 pub fn lean_meta_inst_inhabited_elim_alt_info_default()
 -> lean_types::lean::meta::tactic::elim_info::ElimAltInfo {

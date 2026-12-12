@@ -242,6 +242,29 @@ pub fn lean_meta_inst_inhabited_simp_congr_theorems() -> lean_types::init::prelu
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems>>::mk(<lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems as Inhabited>::default_value())
 }
+/// `Lean.Meta.instReprSimpCongrTheorems.repr`.
+pub fn lean_meta_inst_repr_simp_congr_theorems_repr(
+    x: &lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.instReprSimpCongrTheorems.repr`.
+    pap fn lean_meta_inst_repr_simp_congr_theorems_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_instReprSimpCongrTheorems_repr___boxed" / 2;
+}
+/// `Lean.Meta.instReprSimpCongrTheorems`: the closure over its one method.
+pub fn lean_meta_inst_repr_simp_congr_theorems() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::meta::tactic::simp::simp_congr_theorems::SimpCongrTheorems,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_inst_repr_simp_congr_theorems_closure(),
+    ))
+}
 /// `Lean.Meta.instInhabitedSimpEntry.default`.
 pub fn lean_meta_inst_inhabited_simp_entry_default()
 -> lean_types::lean::meta::tactic::simp::simp_theorems::SimpEntry {
