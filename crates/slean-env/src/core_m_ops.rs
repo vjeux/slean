@@ -586,6 +586,43 @@ pub fn with_curr_heartbeats_imp(m: &mut CoreM<'_>, x: Obj) -> Result<Obj, Except
     })
 }
 
+/// `withCurrHeartbeats x` (`controlAt CoreM fun runInBase => withCurrHeartbeatsImp (runInBase x)`),
+/// its `_redArg`: `liftWith` over [`with_curr_heartbeats_lam_0`] bound to `restoreM`, with the
+/// monad's `bind` and the `MonadControlT CoreM m` instance's functions.
+pub fn with_curr_heartbeats_red_arg(inst_monad: Obj, inst_control: Obj, x: Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_obj::closure::Closure;
+    lean_obj::import! {
+        pap fn lam_0(x: Obj) -> Closure = "l_Lean_Core_withCurrHeartbeats___redArg___lam__0___boxed" / 5;
+    }
+    let field = |o: &Obj, i: usize| o.ctor().expect("an instance").field(i).clone();
+    let to_bind = field(&inst_monad, 1);
+    let (lift_with, restore_m) = (field(&inst_control, 0), field(&inst_control, 1));
+    let lifted = Closure::cast_ref(&lift_with).apply2(Obj::boxed(0), lam_0(x).into_obj());
+    let restore = Closure::cast_ref(&restore_m).apply1(Obj::boxed(0));
+    Closure::cast_ref(&to_bind).apply4(Obj::boxed(0), Obj::boxed(0), lifted, restore)
+}
+
+/// `withCurrHeartbeats x` (its erased arguments dropped): [`with_curr_heartbeats_red_arg`].
+pub fn with_curr_heartbeats(
+    inst_monad: lean_types::init::prelude::Monad<Obj>,
+    inst_control: lean_types::init::control::basic::MonadControlT<Obj, Obj>,
+    x: Obj,
+) -> Obj {
+    with_curr_heartbeats_red_arg(inst_monad.into_obj(), inst_control.into_obj(), x)
+}
+
+/// `withCurrHeartbeats`' `fun runInBase => withCurrHeartbeatsImp (runInBase x)` (its `_lam_0`).
+pub fn with_curr_heartbeats_lam_0(
+    m: &mut CoreM<'_>,
+    x: Obj,
+    run_in_base: Obj,
+) -> Result<Obj, Exception> {
+    use lean_obj::Value as _;
+    let act = lean_obj::closure::Closure::cast_ref(&run_in_base).apply2(Obj::boxed(0), x);
+    with_curr_heartbeats_imp(m, act)
+}
+
 lean_obj::import! {
     /// `IO.getTaskState t` (`.waiting`, `.running`, `.finished` = 2).
     fn io_get_task_state_c(t: &Obj) -> u8 = "lean_io_get_task_state";

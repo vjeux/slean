@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3d62af9853460e9f
+//! ports.txt fingerprint: eb580597ab4c846a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -734,7 +734,6 @@ lean_obj::export! {
         l_Lean_Core_setMessageLog___boxed(O, O, O, O) -> O; // Lean.Core.setMessageLog (boxed)
         l_Lean_Core_setMessageLog___redArg(O, O) -> O; // Lean.Core.setMessageLog._redArg def (Object, @& TObject, Void) : Object
         l_Lean_Core_setMessageLog___redArg___boxed(O, O, O) -> O; // Lean.Core.setMessageLog._redArg (boxed)
-        l_Lean_Core_withCurrHeartbeats___redArg(O, O, O) -> O; // Lean.Core.withCurrHeartbeats._redArg def (Object, Object, TObject) : TObject
         l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
         l_Lean_OptionFlags_ofOptions(O) -> u16; // Lean.OptionFlags.ofOptions def (@& Object) : UInt16
@@ -871,6 +870,16 @@ lean_obj::export! {
         fn l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___boxed;
         red_arg l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___redArg(x1, x2 borrowed, x3 borrowed, void) boxed l___private_Lean_CoreM_0__Lean_Core_withCurrHeartbeatsImp___redArg___boxed;
+    }
+    port "Lean.Core.withCurrHeartbeats._redArg._lam_0" = crate::core_m_ops::with_curr_heartbeats_lam_0 {
+        fn l_Lean_Core_withCurrHeartbeats___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_Core_withCurrHeartbeats___redArg___lam__0___boxed;
+    }
+    port "Lean.Core.withCurrHeartbeats._redArg" = crate::core_m_ops::with_curr_heartbeats_red_arg {
+        fn l_Lean_Core_withCurrHeartbeats___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Core.withCurrHeartbeats" = crate::core_m_ops::with_curr_heartbeats {
+        fn l_Lean_Core_withCurrHeartbeats(x0: _ O, x1: _ O, x2: lean_types::init::prelude::Monad<lean_obj::Obj>, x3: lean_types::init::control::basic::MonadControlT<lean_obj::Obj, lean_obj::Obj>, x4: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.traceBlock" = crate::core_m_ops::trace_block {
         fn l_Lean_traceBlock(x0: _ O, x1: lean_obj::LString, x2: lean_types::Task<lean_obj::Obj>, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
