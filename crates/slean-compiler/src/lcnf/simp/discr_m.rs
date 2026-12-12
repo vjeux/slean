@@ -35,9 +35,6 @@ fn compiler<'a, 'b>(d: &'a mut LcnfDiscrM<'b>) -> &'a mut CompilerM<'b> {
 
 mod imports {
     lean_obj::import! {
-        /// `getConstInfoCtor ctorName` at `DiscrM` (`withDiscrCtorImp.updateCtx`'s specialization).
-        pub fn get_const_info_ctor(m: &mut lean_types::monad::LcnfDiscrM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstructorVal, lean_types::lean::exception::Exception> =
-            "l_Lean_getConstInfoCtor___at___00__private_Lean_Compiler_LCNF_Simp_DiscrM_0__Lean_Compiler_LCNF_Simp_withDiscrCtorImp_updateCtx_spec__0"(n, m..5);
         /// `withDiscrCtor`'s `withDiscrCtorImp discr ctorName ctorFields` (its exported lambda).
         pub pap fn with_discr_ctor_lam_0_pap(discr: lean_obj::Obj, ctor_name: lean_obj::Obj, fields: lean_obj::Obj) -> lean_obj::closure::Closure =
             "l_Lean_Compiler_LCNF_Simp_withDiscrCtor___redArg___lam__0___boxed" / 11;
@@ -96,7 +93,9 @@ pub fn with_discr_ctor_imp_update_ctx(
     ctor_name: &Name,
     ctor_fields: &LArray<Param>,
 ) -> Res<Context> {
-    let ctor_val = imports::get_const_info_ctor(d, ctor_name.clone())?;
+    // `getConstInfoCtor ctorName` (Lean.getConstInfoCtor at DiscrM).
+    let ctor_val =
+        slean_core::rt::monad_env::get_const_info_ctor(compiler(d).inner_mut(), ctor_name.clone())?;
     let field_args: Vec<Arg> = ctor_fields
         .iter()
         .map(|p| Arg::fvar(p.fvar_id().clone()))
