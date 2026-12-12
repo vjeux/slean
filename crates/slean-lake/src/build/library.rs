@@ -263,6 +263,15 @@ struct Collection {
     has_errors: bool,
 }
 
+/// Whether the module `m` belongs to the library named `lib_name` (`mod.lib.name = self.name`).
+fn same_lib(m: &Obj, lib_name: &Obj) -> bool {
+    let lib = m.ctor().expect("a Module").field(0);
+    lean_calls::init::prelude::name_beq(
+        lean_types::init::prelude::Name::cast_ref(lib.ctor().expect("a LeanLib").field(1)),
+        lean_types::init::prelude::Name::cast_ref(lib_name),
+    )
+}
+
 fn mod_name(m: &Obj) -> lean_types::init::prelude::Name {
     lean_types::init::prelude::Name::cast_ref(m.ctor().expect("a Module").field(1)).clone()
 }
@@ -315,6 +324,22 @@ fn collect_go(
         return Ok(log);
     }
     let mut log = log;
+    // The parses of the imports about to be visited start first (`leanprover/lean4#16969`;
+    // matters for libraries whose modules are found from their roots).
+    for m in LArray::<Obj>::cast_ref(rc.field(0)).iter() {
+        if same_lib(m, lib_name) && !col.seen.contains(&ModKey(mod_name(m))) {
+            let r = build_info_fetch(
+                infos::imports(m.clone()),
+                c.fetch.clone(),
+                c.pkg,
+                c.stack,
+                c.store,
+                c.ctx,
+                log,
+            );
+            log = parts(r)?.1;
+        }
+    }
     for m in LArray::<Obj>::cast_ref(rc.field(0)).iter() {
         let lib = m.ctor().expect("a Module").field(0);
         if lean_calls::init::prelude::name_beq(
@@ -355,6 +380,23 @@ pub fn lean_lib_rec_collect_local_modules(
             Err(f) => return l.finish(Err(f)),
         };
         let mut log = l.take();
+        // Every header parse starts up front, so the walk below does not run them one at a time
+        // (`leanprover/lean4#16969`): the fetches are memoized, the walk then finds them started.
+        for m in mods.iter() {
+            let r = build_info_fetch(
+                infos::imports(m.clone()),
+                c.fetch.clone(),
+                c.pkg,
+                c.stack,
+                c.store,
+                c.ctx,
+                log,
+            );
+            match parts(r) {
+                Ok((_, l)) => log = l,
+                Err(r) => return r,
+            }
+        }
         let mut col = Collection::default();
         for m in mods.iter() {
             match collect_go(&c, &lib_name, m, &mut col, false, log) {

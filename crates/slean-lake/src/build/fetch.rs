@@ -35,6 +35,8 @@ lean_obj::import! {
     fn st_ref_take_f(r: &Obj) -> Obj = "lean_st_ref_take";
     /// `ST.Prim.Ref.set` (the runtime's `lean_st_ref_put`).
     fn st_ref_put_f(r: &Obj, a: Obj) -> Obj = "lean_st_ref_put";
+    /// `ST.Prim.Ref.get`.
+    fn st_ref_get_f(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
 /// `error msg` in a log monad: the message logged at error level, failing at its position.
@@ -166,15 +168,15 @@ fn key_cmp(a: &Obj, b: &Obj) -> Ordering {
 }
 
 /// `fetchOrCreate key create` in `FetchM`: the store's job of the key, else `create` run and its
-/// job stored. Both store accesses take the reference and put it back (`modifyGet`, `modify`).
+/// job stored. The lookup only reads the reference (`get`); only the insert takes it and puts it
+/// back (`modify`). Taking it for the lookup (`modifyGet`, as v4.36.0's `MonadDStore` instance of
+/// `StateRefT'` does) holds the cell for the whole tree search, so every fetch of every build
+/// thread would queue on one cell; upstream changed the instance the same way after v4.36.0
+/// (`leanprover/lean4#15712`). The jobs found and created are the same.
 #[allow(clippy::too_many_arguments)]
 fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log: Obj) -> Obj {
     let r = store.as_obj();
-    let map = st_ref_take_f(r);
-    let found =
-        lean_containers::tree_map::raw::get_entry(&key_cmp, &map, &key).map(|(_, v)| v.clone());
-    let _ = st_ref_put_f(r, map);
-    if let Some(job) = found {
+    if let Some(job) = store_lookup(store, &key) {
         return eresult(0, job, log);
     }
     let res = create(log);
@@ -187,6 +189,23 @@ fn fetch_or_create(key: Obj, create: impl FnOnce(Obj) -> Obj, store: &Store, log
     let map = lean_containers::tree_map::raw::insert(&key_cmp, map, key, job);
     let _ = st_ref_put_f(r, map);
     res
+}
+
+/// The job the build store holds for `key`, read without taking the store's reference
+/// (`(·.get? key) <$> get`).
+pub(crate) fn store_lookup(store: &Store, key: &Obj) -> Option<Obj> {
+    store_snapshot_lookup(&st_ref_get_f(store.as_obj()), key)
+}
+
+/// The job a snapshot of the build store (its map, read once) holds for `key`.
+pub(crate) fn store_snapshot_lookup(map: &Obj, key: &Obj) -> Option<Obj> {
+    lean_containers::tree_map::raw::get_entry(&key_cmp, map, key).map(|(_, v)| v.clone())
+}
+
+/// One snapshot of the build store: its map, read once (`ST.Ref.get`), for a lookup-only pass
+/// over many memoized facets (`leanprover/lean4#15714`).
+pub(crate) fn store_snapshot(store: &Store) -> Obj {
+    st_ref_get_f(store.as_obj())
 }
 
 /// `recBuildWithIndex info`: a target's declaration (an opaque target's fetch function,

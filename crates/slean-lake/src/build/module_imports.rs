@@ -1641,7 +1641,18 @@ fn trans_import_arts(
     ctx: &Obj,
     log: Obj,
 ) -> Result<(Obj, Obj), Obj> {
-    let fetch_await_m = |info: Obj, log: Obj| fetch_await(info, fetch, pkg, stack, store, ctx, log);
+    // One snapshot of the build store serves the walk (`getBuildStoreSnapshot`,
+    // `leanprover/lean4#15714`): each import's `input` and `metaExportInfo` are memoized there
+    // already (a module's imports are built before it), so the walk reads their jobs from it
+    // instead of taking the store's shared cell twice per transitive import; a miss fetches.
+    let snap = crate::build::fetch::store_snapshot(store);
+    let fetch_await_m = |info: Obj, log: Obj| {
+        let key = crate::build::fetch::build_info_key(&info);
+        match crate::build::fetch::store_snapshot_lookup(&snap, &key) {
+            Some(job) => parts(crate::build::job_monad::job_await(job, log)),
+            None => fetch_await(info, fetch, pkg, stack, store, ctx, log),
+        }
+    };
     let mut q = Vec::new();
     let mut log = log;
     for imp in direct_imports.iter().collect::<Vec<_>>().into_iter().rev() {
