@@ -946,6 +946,22 @@ pub fn eval_enter(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    /// `evalArg tacticName i explicit` (user code that inlines `evalLhs`/`evalRhs` calls it).
+    pub fn eval_arg(
+        t: &mut TacticM<'_>,
+        tactic_name: lean_obj::LString,
+        i: lean_obj::Int,
+        explicit: bool,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        let i = i.to_i64().unwrap_or(if i < lean_obj::Int::from_i64(0) {
+            i64::MIN
+        } else {
+            i64::MAX
+        });
+        super::eval_arg(t, tactic_name.as_str(), i, explicit)
+    }
+
     #[lean_obj::builtin_tactic(
         "Lean.Parser.Tactic.Conv.skip",
         decl = "Lean.Elab.Tactic.Conv.evalSkip",
