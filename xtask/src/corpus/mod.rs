@@ -688,16 +688,25 @@ fn run_package(
     if res.verdict == Verdict::Differs {
         res.olean_diffs = olean_diffs(cache, reference, &prepared, &r0, &s0);
     }
-    // Trees: slean's of an agreeing package go; everything goes with --prune.
+    // Trees: slean's of an agreeing package go; everything goes with --prune, except the first
+    // round's trees of a package that differs, which `corpus bisect` replays.
     let agree = matches!(res.verdict, Verdict::Identical | Verdict::SameFailure);
+    let differs = res.verdict == Verdict::Differs;
+    let first: Vec<&Option<PathBuf>> = [res.reference.first(), res.slean.first()]
+        .into_iter()
+        .flatten()
+        .map(|r| &r.tree)
+        .collect();
     for r in res
         .slean
         .iter()
         .chain(res.reference.iter().skip(if a.prune { 0 } else { 1 }))
     {
         let is_slean = res.slean.iter().any(|s| std::ptr::eq(s, r));
+        let kept_for_bisect = differs && first.iter().any(|t| std::ptr::eq(*t, &r.tree));
         if let Some(t) = &r.tree
             && !a.keep_trees
+            && !kept_for_bisect
             && (a.prune || (is_slean && agree) || !is_slean)
         {
             let _ = prepare::remove(t);
