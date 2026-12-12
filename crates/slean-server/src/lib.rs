@@ -13,6 +13,8 @@ pub mod derived;
 pub mod compiler;
 pub mod library_suggestions;
 pub mod server;
+/// Proof-state snapshot RPC for AI tactic search (spec 032; perf-snapshot track).
+pub mod snapshot_rpc;
 pub mod support;
 pub mod widget;
 

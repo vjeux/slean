@@ -2244,6 +2244,22 @@ pub fn forward_request_to_worker(
             .get()
             .clone();
         LString::from_obj(Closure::from_obj(fs.into_obj()).apply1(ps))
+    } else if crate::snapshot_rpc::is_snapshot_method(method.as_str()) {
+        // slean's proof-state snapshot RPC (spec 032 FR6): routed by its `textDocument.uri`.
+        match crate::snapshot_rpc::route(method.as_str(), &params) {
+            crate::snapshot_rpc::Route::Worker(uri) => uri,
+            crate::snapshot_rpc::Route::Answer(j) => {
+                write_message(Message::response(id, j), ctx)?;
+                return Ok(Obj::boxed(0));
+            }
+            crate::snapshot_rpc::Route::Invalid(msg) => {
+                write_message(
+                    response_error(id, ErrorCode::InvalidParams, LString::new(&msg)),
+                    ctx,
+                )?;
+                return Ok(Obj::boxed(0));
+            }
+        }
     } else {
         match crate::server::requests::route_lsp_request(&method, params.clone())?.view() {
             ExceptView::Error { a0: e } => {

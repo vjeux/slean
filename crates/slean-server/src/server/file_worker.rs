@@ -1694,6 +1694,10 @@ pub fn handle_pre_request_special_cases_q(
     rc: &RequestContext,
 ) -> Result<LOption<Obj>, RequestError> {
     use lean_calls::lean::data::lsp as lsp_calls;
+    // slean's proof-state snapshot RPC (spec 032, not a Lean method): `crate::snapshot_rpc`.
+    if crate::snapshot_rpc::is_snapshot_method(method.as_str()) {
+        return crate::snapshot_rpc::handle_request(method.as_str(), params, rc).map(LOption::some);
+    }
     match method.as_str() {
         "$/lean/rpc/call" => {
             let p = lean_types::lean::data::lsp::extra::RpcCallParams::from_obj(parse_rm(
