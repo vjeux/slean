@@ -2372,8 +2372,8 @@ Lean.Parser.Term.elabToSyntax.parenthesizer = term::gen_pp::term_elab_to_syntax_
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter.default
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter.default._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadCommandElabM._lam_0
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadCommandElabM._lam_1
+Lean.Elab.Command.instMonadCommandElabM._lam_0 = command_instances::inst_monad_command_elab_m_lam_0 (via Lean.Elab.Command.CommandElabM)
+Lean.Elab.Command.instMonadCommandElabM._lam_1 = command_instances::inst_monad_command_elab_m_lam_1 (via Lean.Elab.Command.CommandElabM)
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedLinterState
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.prevStateImpl
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.preStateImpl

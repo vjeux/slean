@@ -4248,3 +4248,135 @@ pub fn list_to_string_names(xs: lean_obj::Obj) -> lean_obj::LString {
     s.push(']');
     lean_obj::LString::new(&s)
 }
+
+/// `Environment.displayStats env` (Lean/Environment.lean): the direct imports, the imported
+/// modules (memory-mapped ones and bytes), the imported constants and buckets, the trust level and
+/// the number of extensions, then per persistent extension its name, its statistics (when not
+/// `Format.nil`, nested by 2) and its number of imported entries, each line on stdout. An
+/// extension's state is read with `async` mode as `sync`.
+pub fn display_stats(
+    env: LeanEnvironment,
+) -> Result<(), lean_types::init::system::io_error::Error> {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _, FormatView};
+    use lean_types::lean::compacted_region::CompactedRegionApi as _;
+    use lean_types::lean::environment::EnvironmentHeaderApi as _;
+    use lean_types::lean::setup::ImportApi as _;
+    let println = |s: String| {
+        lean_calls::init::system::io::stream_put_str_ln(
+            lean_calls::init::system::io::get_stdout(),
+            lean_obj::LString::new(&s),
+        )
+        .map(drop)
+    };
+    let field = |o: &Obj, i: usize| o.ctor().expect("a structure").field(i).clone();
+    let descrs: LArray<Obj> = LArray::from_obj(
+        lean_obj::monad::LeanRef::<Obj>::new(
+            lean_calls::lean::environment::PERSISTENT_ENV_EXTENSIONS_REF
+                .get()
+                .clone(),
+        )
+        .expect("persistentEnvExtensionsRef is a reference")
+        .get(),
+    );
+    let header = header(&env);
+    // `toString env.header.imports`: `#[…]` of each import's `toString`
+    let imports: Vec<String> = header
+        .imports()
+        .iter()
+        .map(|i| {
+            format!(
+                "{}{}import {}{}",
+                if i.is_exported() { "public " } else { "" },
+                if i.is_meta() { "meta " } else { "" },
+                if i.import_all() { "all " } else { "" },
+                lean_calls::init::data::to_string::name::to_string(i.module().clone(), true)
+                    .as_str()
+            )
+        })
+        .collect();
+    println(format!(
+        "direct imports:                        #[{}]",
+        imports.join(", ")
+    ))?;
+    let regions = header.regions();
+    println(format!(
+        "number of imported modules:            {}",
+        regions.len()
+    ))?;
+    println(format!(
+        "number of memory-mapped modules:       {}",
+        regions.iter().filter(|r| r.is_memory_mapped()).count()
+    ))?;
+    // `(regions.map (·.size)).sum` in `USize`
+    let bytes = regions
+        .iter()
+        .fold(0usize, |acc, r| r.size().wrapping_add(acc));
+    println(format!("number of imported bytes:              {bytes}"))?;
+    // `env.constants.map₁`: its size and its number of buckets
+    let map1 = field(constants(env.clone()).as_obj(), 0);
+    println(format!(
+        "number of imported consts:             {}",
+        Nat::cast_ref(&field(&map1, 0))
+    ))?;
+    println(format!(
+        "number of buckets for imported consts: {}",
+        LArray::<Obj>::cast_ref(&field(&map1, 1)).len()
+    ))?;
+    println(format!(
+        "trust level:                           {}",
+        header.trust_level()
+    ))?;
+    // `env.base.private.extensions`
+    let extensions = field(&field(&field(env.as_obj(), 0), 0), 3);
+    println(format!(
+        "number of extensions:                  {}",
+        LArray::<Obj>::cast_ref(&extensions).len()
+    ))?;
+    let inst =
+        lean_calls::lean::environment::inst_inhabited_persistent_env_extension_state::<Obj, Obj>(
+            lean_calls::lean::environment::INST_INHABITED_ENV_EXTENSION_STATE
+                .get()
+                .clone(),
+        );
+    let inst = Inhabited::<Obj>::from_obj(inst.into_obj());
+    for descr in descrs.iter() {
+        let ext = EnvExtension::<Obj>::from_obj(field(descr, 0));
+        let name = Name::from_obj(field(descr, 1));
+        println(format!(
+            "extension '{}'",
+            lean_calls::init::data::to_string::name::to_string(name, true).as_str()
+        ))?;
+        // `.async _` read as `.sync`
+        let mode = field(ext.as_obj(), 2);
+        let mode = if mode.ctor().is_some_and(|c| c.tag() == 3) {
+            Obj::boxed(0)
+        } else {
+            mode
+        };
+        let s = get_state_unsafe(
+            &inst,
+            &ext,
+            env.clone(),
+            AsyncMode::cast_ref(&mode),
+            Name::anonymous(),
+            false,
+        );
+        let fmt = lean_obj::closure::Closure::cast_ref(&field(descr, 5)).apply1(field(&s, 1));
+        let fmt = Format::from_obj(fmt);
+        if !matches!(fmt.view(), FormatView::Nil) {
+            let nested = Format::nest(lean_obj::Int::from_i64(2), fmt);
+            let text = lean_calls::init::data::format::basic::pretty(
+                nested,
+                lean_calls::init::data::format::basic::DEF_WIDTH.get(),
+                Nat::small(0),
+                Nat::small(0),
+            );
+            println(format!("  {}", text.as_str()))?;
+        }
+        let entries = LArray::<Obj>::cast_ref(&field(&s, 0))
+            .iter()
+            .fold(0u64, |n, es| n + LArray::<Obj>::cast_ref(es).len() as u64);
+        println(format!("  number of imported entries: {entries}"))?;
+    }
+    Ok(())
+}
