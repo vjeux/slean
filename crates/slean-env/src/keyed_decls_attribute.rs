@@ -113,9 +113,11 @@ pub fn add_builtin(
 ) -> Result<(), lean_types::init::system::io_error::Error> {
     use lean_types::lean::keyed_decls_attribute::OLeanEntry;
     let r = lean_obj::monad::LeanRef::new(attr.table_ref().clone()).expect("tableRef: an IO.Ref");
-    let table = Table::from_obj(r.get());
     let v = Entry::mk(OLeanEntry::mk(key, decl_name), true, value);
-    r.set(table_insert(table, v).into_obj());
+    // `tableRef.modify (·.insert v)`: the table taken out of the reference while it is updated,
+    // so that the insert is in place. Reading it with `get` and setting it back held a second
+    // reference and copied the stage-1 hash map on every registration.
+    r.modify(|t| table_insert(Table::from_obj(t), v).into_obj());
     Ok(())
 }
 
