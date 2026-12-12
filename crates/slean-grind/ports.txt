@@ -2715,4 +2715,5 @@ _private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey.hash = de
 _private.Lean.Meta.Tactic.Grind.MBTC.0.Lean.Meta.Grind.instHashableKey = derived::_private_lean_meta_tactic_grind_mbtc_0_lean_meta_grind_inst_hashable_key
 _private.Lean.Meta.Tactic.Grind.PP.0.Lean.Meta.Grind.instInhabitedResult = derived::_private_lean_meta_tactic_grind_pp_0_lean_meta_grind_inst_inhabited_result
 Lean.Meta.Grind.instInhabitedResult.default = derived::lean_meta_grind_inst_inhabited_result_default
+Lean.Meta.Grind.instInhabitedMethods.default._lam_0 = derived::lean_meta_grind_inst_inhabited_methods_default_lam_0
 # ---- end of derived instances ----

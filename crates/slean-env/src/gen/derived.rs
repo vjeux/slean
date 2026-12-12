@@ -1076,3 +1076,173 @@ pub fn _private_lean_environment_0_lean_inst_type_name_async_consts()
 -> lean_types::init::prelude::Name {
     <lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::num(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::str(<lean_types::init::prelude::Name as lean_types::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_private")), lean_obj::LString::new("Lean")), lean_obj::LString::new("Environment")), lean_obj::Nat::from_u64(0)), lean_obj::LString::new("Lean")), lean_obj::LString::new("AsyncConsts"))
 }
+/// `Lean.instInhabitedAttributeImpl.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_attribute_impl_default_lam_0(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+    _x_3: u8,
+    _x_4: &lean_obj::Obj,
+    _x_5: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_7: lean_obj::Obj = K_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT___LAM__0___CLOSED__0
+        .get()
+        .clone();
+    let x_8: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_7.clone()], 0).finish();
+    x_8
+}
+/// `Lean.instInhabitedPPFns.default._lam_3`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_ppfns_default_lam_3(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedPPFns.default._lam_1`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_ppfns_default_lam_1(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedPPFns.default._lam_4`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_ppfns_default_lam_4(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedPPFns.default._lam_2`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_ppfns_default_lam_2(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedPPFns.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_ppfns_default_lam_0(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedTagAttribute.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_tag_attribute_default_lam_0(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_4: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1
+        .get()
+        .clone();
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(1, [x_4.clone()], 0).finish();
+    x_5
+}
+/// `Lean.instInhabitedTagAttribute.default._lam_3`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_tag_attribute_default_lam_3(_x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    x_2
+}
+/// `Lean.instInhabitedTagAttribute.default._lam_2`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_tag_attribute_default_lam_2(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_3: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__1
+        .get()
+        .clone();
+    x_3
+}
+/// `Lean.instInhabitedTagAttribute.default._lam_1`: a derived default's closure (its IR, straight-line).
+pub fn lean_inst_inhabited_tag_attribute_default_lam_1(
+    x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    x_1.clone()
+}
+/// `Lean.instInhabitedAttributeImpl.default._lam_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDATTRIBUTEIMPL_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT.get().clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_3: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish();
+    x_3
+});
+/// `Lean.instInhabitedPPFns.default._lam_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+            "(`Inhabited.default` for `IO.Error`)",
+        ));
+        x_1
+    });
+/// `Lean.instInhabitedPPFns.default._lam_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__1: lean_obj::LeanLazy<lean_obj::Obj> =
+    lean_obj::LeanLazy::new(|| {
+        let x_1: lean_obj::Obj = K_L_LEAN_INSTINHABITEDPPFNS_DEFAULT___LAM__0___CLOSED__0
+            .get()
+            .clone();
+        let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(18, [x_1.clone()], 0).finish();
+        x_2
+    });
+/// `Lean.instInhabitedTagAttribute.default._lam_0._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LString::new(
+        "(`Inhabited.default` for `IO.Error`)",
+    ));
+    x_1
+});
+/// `Lean.instInhabitedTagAttribute.default._lam_0._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__0___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj = lean_obj::Obj::new_ctor(18, [x_1.clone()], 0).finish();
+    x_2
+});
+/// `Lean.instInhabitedTagAttribute.default._lam_2._closed_0`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__0: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_2: lean_obj::Obj = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
+    x_2
+});
+/// `Lean.instInhabitedTagAttribute.default._lam_2._closed_1`, a closed term the lambdas read, built once.
+static K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__1: lean_obj::LeanLazy<
+    lean_obj::Obj,
+> = lean_obj::LeanLazy::new(|| {
+    let x_1: lean_obj::Obj = K_L_LEAN_INSTINHABITEDTAGATTRIBUTE_DEFAULT___LAM__2___CLOSED__0
+        .get()
+        .clone();
+    let x_2: lean_obj::Obj =
+        lean_obj::Obj::new_ctor(0, [x_1.clone(), x_1.clone(), x_1.clone()], 0).finish();
+    x_2
+});
+lean_obj::global! {
+    /// The constant `l_Lean_instInhabitedMessageData_default`.
+    pub static G_L_LEAN_INSTINHABITEDMESSAGEDATA_DEFAULT: lean_obj::Obj = "l_Lean_instInhabitedMessageData_default";
+}

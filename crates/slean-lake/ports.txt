@@ -7267,6 +7267,11 @@ _private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedElabState = derived:
 Lake.Toml.instInhabitedElabState.default = derived::lake_toml_inst_inhabited_elab_state_default
 _private.Lake.Toml.Elab.Expression.0.Lake.Toml.instInhabitedKeyTy = derived::_private_lake_toml_elab_expression_0_lake_toml_inst_inhabited_key_ty
 Lake.Toml.instInhabitedKeyTy.default = derived::lake_toml_inst_inhabited_key_ty_default
+Lake.instInhabitedOrderedTagAttribute.default._lam_3 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_3
+Lake.instInhabitedOrderedTagAttribute.default._lam_2 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_2
+Lake.instInhabitedOrderedTagAttribute.default._lam_0 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_0
+Lake.instInhabitedOrderedTagAttribute.default._lam_1 = derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_1
+Lake.instInhabitedScript.default._lam_0 = derived::lake_inst_inhabited_script_default_lam_0
 # ---- end of derived instances ----
 
 # ---- generated decoders: `cargo xtask abi-gen --exports --decoders` (spec 016 FR51); do not edit ----

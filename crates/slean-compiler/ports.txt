@@ -2707,6 +2707,7 @@ _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCache
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instHashableCacheKey = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_hashable_cache_key
 _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.instInhabitedElement = derived::_private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_inhabited_element
 Lean.Compiler.LCNF.ToLCNF.instInhabitedElement.default = derived::lean_compiler_lcnf_to_lcnf_inst_inhabited_element_default
+Lean.Compiler.LCNF.instInhabitedPassInstaller.default._lam_0 = derived::lean_compiler_lcnf_inst_inhabited_pass_installer_default_lam_0
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

@@ -651,3 +651,12 @@ pub fn _private_lean_compiler_lcnf_to_lcnf_0_lean_compiler_lcnf_to_lcnf_inst_inh
 -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::to_lcnf::Element> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::to_lcnf::Element>>::mk(<lean_types::lean::compiler::lcnf::to_lcnf::Element as Inhabited>::default_value())
 }
+/// `Lean.Compiler.LCNF.instInhabitedPassInstaller.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lean_compiler_lcnf_inst_inhabited_pass_installer_default_lam_0(
+    x_1: lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+    _x_3: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_5: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+    x_5
+}

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cb3318746278f1d2
+//! ports.txt fingerprint: 6c0146a6f4ec7392
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -8034,6 +8034,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lake.instInhabitedScript.default._lam_0" = crate::derived::lake_inst_inhabited_script_default_lam_0 {
+        fn l_Lake_instInhabitedScript_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedScript_default___lam__0___boxed;
+    }
     port "Lake.Script.run" = crate::config::script::script_run {
         fn l_Lake_Script_run(x0: lean_types::List<lean_obj::LString>, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> eio u32;
         boxed l_Lake_Script_run___boxed;
@@ -13725,6 +13729,22 @@ lean_obj::export! {
     aliases [];
     globals [l_Lake_instInhabitedOrderedTagAttribute, l_Lake_instInhabitedOrderedTagAttribute_default, l_Lake_registerOrderedTagAttribute___auto__1];
     scalar_globals [];
+    port "Lake.instInhabitedOrderedTagAttribute.default._lam_3" = crate::derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_3 {
+        fn l_Lake_instInhabitedOrderedTagAttribute_default___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedOrderedTagAttribute_default___lam__3___boxed;
+    }
+    port "Lake.instInhabitedOrderedTagAttribute.default._lam_2" = crate::derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_2 {
+        fn l_Lake_instInhabitedOrderedTagAttribute_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedOrderedTagAttribute_default___lam__2___boxed;
+    }
+    port "Lake.instInhabitedOrderedTagAttribute.default._lam_0" = crate::derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_0 {
+        fn l_Lake_instInhabitedOrderedTagAttribute_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedOrderedTagAttribute_default___lam__0___boxed;
+    }
+    port "Lake.instInhabitedOrderedTagAttribute.default._lam_1" = crate::derived::lake_inst_inhabited_ordered_tag_attribute_default_lam_1 {
+        fn l_Lake_instInhabitedOrderedTagAttribute_default___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instInhabitedOrderedTagAttribute_default___lam__1___boxed;
+    }
     port "Lake.OrderedTagAttribute.hasTag" = crate::util::ordered_tag_attribute::has_tag {
         fn l_Lake_OrderedTagAttribute_hasTag(x0: &lean_obj::Obj, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> bool;
         boxed l_Lake_OrderedTagAttribute_hasTag___boxed;

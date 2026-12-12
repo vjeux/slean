@@ -2417,7 +2417,7 @@ fn safe_views(sysroot: &std::path::Path) -> Result<(), String> {
         out.display(),
         t0.elapsed().as_secs_f64()
     );
-    derived_exports(&tdb)?;
+    derived_exports(&tdb, &lib)?;
     Ok(())
 }
 
@@ -2479,7 +2479,7 @@ fn fr17_violations(
         .collect()
 }
 
-fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
+fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     {
         let skipped = tdb.inhabited_skipped.lock().expect("inhabited");
         if !skipped.is_empty() {
@@ -3062,6 +3062,156 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             .expect("a derived crate")
             .push(format!("{decl} = derived::{f}"));
         globals.insert(format!("{decl} = derived::{f}"));
+    }
+    // spec 002 FR17 with spec 016 FR46: a derived default whose value holds closures (the kernel
+    // translation's "a function", or a monadic default past its lambdas) is left out above; its
+    // crate's derived-left-out.txt names it and its instance object for FR46, which generates
+    // its closed term with closures over the compiled lambdas `<default>._lam_N`, and each
+    // lambda whose IR is straight-line is written here (derive_lams.rs), a derived entry.
+    let mut left_out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    // Module IR, read once each; a closed term a lambda reads may be another module's.
+    let irs: std::cell::RefCell<
+        std::collections::HashMap<String, Option<std::rc::Rc<slean_ir::load::ModuleIr>>>,
+    > = Default::default();
+    let module_ir = |module: &str| -> Option<std::rc::Rc<slean_ir::load::ModuleIr>> {
+        irs.borrow_mut()
+            .entry(module.to_string())
+            .or_insert_with(|| {
+                let rel: PathBuf = module.split('.').collect();
+                slean_ir::load::read_ir_file(&lib.join(rel).with_extension("ir"))
+                    .ok()
+                    .map(std::rc::Rc::new)
+            })
+            .clone()
+    };
+    // A declaration's IR by name: its module is the nearest constant's it is named under.
+    let lookup = |n: &slean_ir::name::Name| -> Option<slean_ir::types::Decl> {
+        let full = n.to_string();
+        let mut base = full.as_str();
+        let module = loop {
+            if let Some(m) = tdb.module_of(base) {
+                break m;
+            }
+            base = base.rsplit_once('.')?.0;
+        };
+        module_ir(&module)?
+            .decls
+            .iter()
+            .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name == n))
+            .cloned()
+    };
+    let mut lams: std::collections::BTreeMap<String, lean_abi_gen::derive_lams::Lams<'_>> =
+        Default::default();
+    let skipped_defaults = tdb.inhabited_skipped.lock().expect("inhabited").clone();
+    for s in &skipped_defaults {
+        let Some((name, reason)) = s.split_once(" (") else {
+            continue;
+        };
+        let reason = reason.strip_suffix(')').unwrap_or(reason);
+        if reason != "a function" && reason != "Pure.pure: applied past its lambdas" {
+            continue;
+        }
+        let (ns, last) = match name.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), name.to_string()),
+        };
+        let default = tdb
+            .derived_decl
+            .get(&(name.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}.default"));
+        let inst = tdb
+            .derived_inst
+            .get(&(name.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}"));
+        let Some(module) = tdb.module_of(&default) else {
+            continue;
+        };
+        if ["Init", "Std"]
+            .iter()
+            .any(|l| module == *l || module.starts_with(&format!("{l}.")))
+        {
+            continue;
+        }
+        let Some(c) = owners
+            .get(&module)
+            .cloned()
+            .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+        else {
+            continue;
+        };
+        let Some(c) = derived_crates.iter().map(|s| s.as_str()).find(|d| *d == c) else {
+            continue;
+        };
+        let names = left_out.entry(c.to_string()).or_default();
+        names.push(default.clone());
+        names.push(inst);
+        let Some(ir) = module_ir(&module) else {
+            continue;
+        };
+        let prefix = format!("{default}._lam_");
+        for d in &ir.decls {
+            let slean_ir::types::Decl::Fdecl { name: n, .. } = d else {
+                continue;
+            };
+            let lam = n.to_string();
+            let is_lam = lam
+                .strip_prefix(&prefix)
+                .is_some_and(|k| !k.is_empty() && k.chars().all(|ch| ch.is_ascii_digit()));
+            if !is_lam || hand_ported.contains(&lam) {
+                continue;
+            }
+            // `default._lam_0`: one underscore between words (snake case).
+            let f = snake_decl(&lam)
+                .split('_')
+                .enumerate()
+                .filter(|(i, w)| *i == 0 || !w.is_empty())
+                .map(|(_, w)| w)
+                .collect::<Vec<_>>()
+                .join("_");
+            let l = lams
+                .entry(c.to_string())
+                .or_insert_with(|| lean_abi_gen::derive_lams::Lams::new(&lookup));
+            match l.lambda_fn(d, &f) {
+                Ok(src) => {
+                    code.get_mut(c).expect("a derived crate").push_str(&src);
+                    entries
+                        .get_mut(c)
+                        .expect("a derived crate")
+                        .push(format!("{lam} = derived::{f}"));
+                }
+                Err(why) => {
+                    if std::env::var_os("SLEAN_DERIVE_DEBUG").is_some() {
+                        eprintln!("derive lambda left compiled: {why}");
+                    }
+                }
+            }
+        }
+    }
+    for (c, l) in &lams {
+        if let Some(text) = code.get_mut(c.as_str()) {
+            text.push_str(&l.statics_block());
+        }
+    }
+    for c in &derived_crates {
+        let path = PathBuf::from(format!("crates/{c}/derived-left-out.txt"));
+        match left_out.get_mut(c) {
+            Some(names) => {
+                names.sort();
+                names.dedup();
+                let text = format!(
+                    "# Generated by `cargo xtask abi-gen --safe`; do not edit. Derived `Inhabited` defaults whose\n# values hold closures, and their instance objects (spec 002 FR17): spec 016 FR46 generates\n# them, closures over the lambdas lean-derive writes.\n{}\n",
+                    names.join("\n")
+                );
+                std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            None => {
+                if path.exists() {
+                    std::fs::remove_file(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+                }
+            }
+        }
     }
     for text in code.values_mut() {
         for (f, extra) in &extra_params {

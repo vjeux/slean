@@ -1384,3 +1384,21 @@ pub fn lean_meta_grind_inst_inhabited_result_default() -> u8 {
 pub fn _private_lean_meta_tactic_grind_pp_0_lean_meta_grind_inst_inhabited_result() -> u8 {
     lean_meta_grind_inst_inhabited_result_default()
 }
+/// `Lean.Meta.Grind.instInhabitedMethods.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lean_meta_grind_inst_inhabited_methods_default_lam_0(
+    _x_1: &lean_obj::Obj,
+    _x_2: &lean_obj::Obj,
+    _x_3: &lean_obj::Obj,
+    _x_4: &lean_obj::Obj,
+    _x_5: &lean_obj::Obj,
+    _x_6: &lean_obj::Obj,
+    _x_7: &lean_obj::Obj,
+    _x_8: &lean_obj::Obj,
+    _x_9: &lean_obj::Obj,
+    _x_10: &lean_obj::Obj,
+    _x_11: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let x_13: lean_obj::Obj = lean_obj::Obj::boxed(0);
+    let x_14: lean_obj::Obj = lean_obj::Obj::new_ctor(0, [x_13.clone()], 0).finish();
+    x_14
+}
