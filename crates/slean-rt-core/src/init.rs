@@ -33,10 +33,64 @@ pub unsafe extern "C-unwind" fn lean_initialize_runtime_module() {
 #[abi]
 pub extern "C-unwind" fn lean_initialize_thread() {}
 
-/// Ends Lean code on such a thread (Lean runs its C++ thread finalizers, which slean-rt does not
-/// have: a thread's heap is handed over when the thread exits).
+/// Ends Lean code on a thread (`lean_finalize_thread` in `src/runtime/thread.cpp`): runs the
+/// thread's finalizers. The task manager's threads end this way too; the thread's heap is handed
+/// over when the thread exits.
 #[abi]
-pub extern "C-unwind" fn lean_finalize_thread() {}
+pub extern "C-unwind" fn lean_finalize_thread() {
+    run_thread_finalizers();
+}
+
+/// A thread finalizer of Lean's runtime (`lean::thread_finalizer`, `void (*)(void *)`) with its
+/// argument.
+type ThreadFinalizer = (
+    extern "C" fn(*mut core::ffi::c_void),
+    *mut core::ffi::c_void,
+);
+
+thread_local! {
+    /// This thread's finalizers, in registration order (`g_finalizers` in thread.cpp).
+    static THREAD_FINALIZERS: core::cell::RefCell<Vec<ThreadFinalizer>> =
+        const { core::cell::RefCell::new(Vec::new()) };
+}
+
+/// `void lean::register_thread_finalizer(thread_finalizer fn, void * p)`, ported from
+/// `src/runtime/thread.cpp`: `f(p)` runs when this thread ends its Lean code (the end of a task
+/// manager thread, `lean_finalize_thread`). For per-thread state over Lean objects (slean-ir's
+/// cached interpreter), which a thread-exit destructor could free after the runtime finalized.
+pub fn register_thread_finalizer(
+    f: extern "C" fn(*mut core::ffi::c_void),
+    p: *mut core::ffi::c_void,
+) {
+    THREAD_FINALIZERS.with(|v| v.borrow_mut().push((f, p)));
+}
+
+/// `lean::run_thread_finalizers()`: runs this thread's finalizers, the newest first, and forgets
+/// them.
+pub fn run_thread_finalizers() {
+    // One at a time, out of the list: a finalizer may register another.
+    while let Some((f, p)) = THREAD_FINALIZERS.with(|v| v.borrow_mut().pop()) {
+        f(p);
+    }
+}
+
+/// [`register_thread_finalizer`] under the C++ name of Lean's runtime, which code written against
+/// it looks up with `dlsym` (slean-ir).
+#[cfg(feature = "abi")]
+#[unsafe(export_name = "_ZN4lean25register_thread_finalizerEPFvPvES0_")]
+pub extern "C" fn cxx_register_thread_finalizer(
+    f: extern "C" fn(*mut core::ffi::c_void),
+    p: *mut core::ffi::c_void,
+) {
+    register_thread_finalizer(f, p);
+}
+
+/// [`run_thread_finalizers`] under the C++ name of Lean's runtime.
+#[cfg(feature = "abi")]
+#[unsafe(export_name = "_ZN4lean21run_thread_finalizersEv")]
+pub extern "C" fn cxx_run_thread_finalizers() {
+    run_thread_finalizers();
+}
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_setup_args(

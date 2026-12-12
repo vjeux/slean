@@ -228,6 +228,9 @@ impl TaskManager {
                 crate::init::reset_heartbeat();
             }
             self.st().idle_std_workers -= 1;
+            // The thread's end (`thread_main` in thread.cpp); shutdown joins it without the lock.
+            lock.unlock();
+            crate::init::lean_finalize_thread();
         }
     }
 
@@ -242,6 +245,10 @@ impl TaskManager {
                     let _guard = crate::stack_overflow::StackGuard::new();
                     let mut lock = Lock::new(&self.mutex);
                     self.run_task(&mut lock, tp.0);
+                    // The thread's end (`thread_main` in thread.cpp), before shutdown may go on.
+                    lock.unlock();
+                    crate::init::lean_finalize_thread();
+                    lock.lock();
                     self.st().num_dedicated_workers -= 1;
                     self.dedicated_finished_cv.notify_all();
                 })
