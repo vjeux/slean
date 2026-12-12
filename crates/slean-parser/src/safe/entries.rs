@@ -1651,3 +1651,18 @@ pub fn error(x0: LString) -> Parser {
 pub fn error_fn(x0: LString, _x1: &ParserContext, x2: ParserState) -> ParserState {
     b::error_fn(x0, x2)
 }
+
+/// `instBEqCacheableParserContext._lam_0 tokBEq a b` (Parser/Types.lean:191): the instance's
+/// closure, which FR46's generated constant applies to `BEq Token`, comparing as
+/// [`inst_b_eq_cacheable_parser_context_unsafe_2`] does (tokens compared as strings).
+pub fn inst_b_eq_cacheable_parser_context_lam_0(_tok_beq: Obj, a: Obj, b: Obj) -> u8 {
+    inst_b_eq_cacheable_parser_context_unsafe_2(
+        CacheableParserContext::cast_ref(&a),
+        CacheableParserContext::cast_ref(&b),
+    ) as u8
+}
+
+/// `isHexDigit c` (private, Parser/Basic.lean:893): `0`–`9`, `a`–`f` or `A`–`F`.
+pub fn is_hex_digit(c: char) -> bool {
+    c.is_ascii_hexdigit()
+}

@@ -7,8 +7,8 @@
 
 use lean_obj::closure::Closure;
 use lean_obj::{Obj, Value};
-use lean_types::ProdApi as _;
 use lean_types::OptionApi as _;
+use lean_types::ProdApi as _;
 
 /// `getMCtx := return (← get).mctx` at a `StateM` whose state holds the context in field
 /// `idx`: `(s.mctx, s)`, the state given twice (borrowed, then owned) as the compiled code does.
