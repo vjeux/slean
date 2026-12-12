@@ -173,13 +173,23 @@ fn is_ident(stx: &Syntax) -> bool {
 fn is_atom(stx: &Syntax) -> bool {
     matches!(stx.view(), SyntaxView::Atom { .. })
 }
+/// `stx.setArg i v`: `node info k (args.setD i v)`, other syntax unchanged. In place when `stx`
+/// and its arguments are exclusive, as Lean's compiled `setArg` reuses them; cloning the
+/// arguments made every call copy the whole array (quadratic for the syntax traverser on wide
+/// nodes, perf/OPPORTUNITIES.md).
 fn set_arg(stx: Syntax, i: usize, v: Syntax) -> Syntax {
-    match stx.view() {
-        SyntaxView::Node { info, kind, args } if i < args.len() => {
-            Syntax::node(info.clone(), kind.clone(), args.clone().set(i, v))
-        }
-        _ => stx,
+    if !matches!(stx.view(), SyntaxView::Node { args, .. } if i < args.len()) {
+        return stx;
     }
+    // `Syntax.node`'s fields: info, kind, args.
+    const ARGS: usize = 2;
+    let mut o = stx.into_obj();
+    {
+        let mut fields = o.make_mut().expect("a Syntax.node");
+        let args = LArray::<Syntax>::from_obj(fields.take(ARGS));
+        fields.set(ARGS, args.set(i, v).into_obj());
+    }
+    Syntax::from_obj(o)
 }
 fn null_node(args: LArray<Syntax>) -> Syntax {
     Syntax::node(SourceInfo::none(), NULL_KIND.get().clone(), args)
@@ -435,22 +445,20 @@ fn up_u(t: Traverser) -> Traverser {
     if n == 0 {
         return t;
     }
-    let parent = t
-        .parents()
-        .get(n - 1)
-        .cloned()
-        .unwrap_or_else(Syntax::missing);
     let i = last_idx(&t).map_or(usize::MAX, |i| i as usize);
+    let (cur, mut parents, mut idxs) = (t.cur().clone(), t.parents().clone(), t.idxs().clone());
+    drop(t);
+    // `t.parents.back!` moved out of the popped array: when the traverser was exclusive, so are
+    // its arrays and the parent, and `setArg` and both pops update them in place (Lean's compiled
+    // `up` reads `back!` with a new reference, so its `setArg` copies the parent's arguments).
+    let parent = parents.make_mut().pop().unwrap_or_else(Syntax::missing);
+    idxs.make_mut().pop();
     let cur = if i < num_args(&parent) {
-        set_arg(parent, i, t.cur().clone())
+        set_arg(parent, i, cur)
     } else {
         parent
     };
-    let mut parents: Vec<Syntax> = t.parents().iter().cloned().collect();
-    parents.pop();
-    let mut idxs: Vec<Nat> = t.idxs().iter().cloned().collect();
-    idxs.pop();
-    Traverser::mk(cur, LArray::from_vec(parents), LArray::from_vec(idxs))
+    Traverser::mk(cur, parents, idxs)
 }
 /// `Syntax.Traverser.up t`.
 pub fn traverser_up(t: Traverser) -> Traverser {

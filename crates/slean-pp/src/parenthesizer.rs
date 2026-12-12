@@ -67,8 +67,21 @@ fn trav(m: &ParenthesizerM<'_>) -> Traverser {
     m.with_state(|st| st.stx_trav().clone())
 }
 
-fn set_trav(m: &mut ParenthesizerM<'_>, t: Traverser) {
-    m.state().update(|st| st.with_stx_trav(t));
+/// Moves the traverser with `g` (`Traverser.down`/`up`/`left`, pure functions) in place: the
+/// traverser (object field 0 of `Parenthesizer.State`) is taken out of the exclusive state, as
+/// Lean's compiled `modify` does. Reading it with a clone and setting it back made every move
+/// copy the current node's arguments: quadratic on wide syntax (perf/OPPORTUNITIES.md).
+fn move_trav(m: &mut ParenthesizerM<'_>, g: impl FnOnce(Traverser) -> Traverser) {
+    const STX_TRAV: usize = 0;
+    m.state().update(|st| {
+        let mut o = st.into_obj();
+        {
+            let mut fields = o.make_mut().expect("a Parenthesizer.State");
+            let t = Traverser::from_obj(fields.take(STX_TRAV));
+            fields.set(STX_TRAV, g(t).into_obj());
+        }
+        lean_types::lean::pretty_printer::parenthesizer::State::from_obj(o)
+    });
 }
 
 /// `getCur`.
@@ -78,20 +91,17 @@ pub fn get_cur(m: &ParenthesizerM<'_>) -> Syntax {
 
 /// `goDown idx`.
 pub fn go_down(m: &mut ParenthesizerM<'_>, idx: usize) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::down(t, Nat::small(idx)));
+    move_trav(m, |t| lean_calls::lean::syntax::down(t, Nat::small(idx)));
 }
 
 /// `goUp`.
 pub fn go_up(m: &mut ParenthesizerM<'_>) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::up(t));
+    move_trav(m, lean_calls::lean::syntax::up);
 }
 
 /// `goLeft`.
 pub fn go_left(m: &mut ParenthesizerM<'_>) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::left(t));
+    move_trav(m, lean_calls::lean::syntax::left);
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -240,24 +250,28 @@ pub fn token_with_antiquot_parenthesizer(m: &mut ParenthesizerM<'_>, p: Obj) -> 
 
 /// `parserOfStack.parenthesizer offset _prec`.
 pub fn parser_of_stack_parenthesizer(m: &mut ParenthesizerM<'_>, offset: &Nat) -> PResult<Obj> {
-    let t = trav(m);
-    let parent = t
-        .parents()
-        .iter()
-        .last()
-        .cloned()
-        .unwrap_or_else(Syntax::missing);
-    let idx = t
-        .idxs()
-        .iter()
-        .last()
-        .cloned()
-        .unwrap_or_else(|| Nat::small(0));
-    let i = idx
-        .to_small()
-        .unwrap_or(0)
-        .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
-    let stx = lean_calls::init::prelude::get_arg(&parent, &Nat::small(i));
+    // Read in a block: a clone of the traverser alive across the parenthesizer below would make
+    // its moves copy.
+    let stx = {
+        let t = trav(m);
+        let parent = t
+            .parents()
+            .iter()
+            .last()
+            .cloned()
+            .unwrap_or_else(Syntax::missing);
+        let idx = t
+            .idxs()
+            .iter()
+            .last()
+            .cloned()
+            .unwrap_or_else(|| Nat::small(0));
+        let i = idx
+            .to_small()
+            .unwrap_or(0)
+            .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
+        lean_calls::init::prelude::get_arg(&parent, &Nat::small(i))
+    };
     orig::parenthesizer_for_kind_unsafe(m, kind(&stx))
 }
 
@@ -471,14 +485,12 @@ fn get_idx(m: &ParenthesizerM<'_>) -> usize {
 
 /// `goRight`.
 fn go_right(m: &mut ParenthesizerM<'_>) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::right(t));
+    move_trav(m, lean_calls::lean::syntax::right);
 }
 
 /// `setCur stx`.
 fn set_cur(m: &mut ParenthesizerM<'_>, stx: Syntax) {
-    let t = trav(m);
-    set_trav(m, t.with_cur(stx));
+    move_trav(m, |t| t.with_cur(stx));
 }
 
 fn empty_substring() -> SubstringRaw {

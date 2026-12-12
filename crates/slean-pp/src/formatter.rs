@@ -46,8 +46,29 @@ fn trav(m: &FormatterM<'_>) -> Traverser {
     m.with_state(|st| st.stx_trav().clone())
 }
 
-fn set_trav(m: &mut FormatterM<'_>, t: Traverser) {
-    m.state().update(|st| st.with_stx_trav(t));
+/// `Formatter.State`'s object fields, in order (`stxTrav`, `leadWord`, `stack`).
+const STX_TRAV: usize = 0;
+const STACK: usize = 2;
+
+/// `{ st with f := g st.f }` for object field `i` of a `Formatter.State`, with the field taken
+/// out of the (exclusive) state first, so that `g` updates an exclusive field in place, as
+/// Lean's compiled `modify` does. A clone of the field (`st.stack().clone().push(f)`, or the
+/// traverser read and set back around each move) made every push and every move copy the
+/// whole stack or the current node's arguments: quadratic on large syntax
+/// (perf/OPPORTUNITIES.md, `lake translate-config` of a 20,000-option file).
+fn update_field<T: Value>(st: FormatterState, i: usize, g: impl FnOnce(T) -> T) -> FormatterState {
+    let mut o = st.into_obj();
+    {
+        let mut fields = o.make_mut().expect("a Formatter.State");
+        let v = T::from_obj(fields.take(i));
+        fields.set(i, g(v).into_obj());
+    }
+    FormatterState::from_obj(o)
+}
+
+/// Moves the traverser with `g` (`Traverser.down`/`up`/`left`, pure functions) in place.
+fn move_trav(m: &mut FormatterM<'_>, g: impl FnOnce(Traverser) -> Traverser) {
+    m.state().update(|st| update_field(st, STX_TRAV, g));
 }
 
 /// `getCur`.
@@ -57,20 +78,17 @@ pub fn get_cur(m: &FormatterM<'_>) -> Syntax {
 
 /// `goDown idx`.
 pub fn go_down(m: &mut FormatterM<'_>, idx: Nat) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::down(t, idx));
+    move_trav(m, |t| lean_calls::lean::syntax::down(t, idx));
 }
 
 /// `goUp`.
 pub fn go_up(m: &mut FormatterM<'_>) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::up(t));
+    move_trav(m, lean_calls::lean::syntax::up);
 }
 
 /// `goLeft`.
 pub fn go_left(m: &mut FormatterM<'_>) {
-    let t = trav(m);
-    set_trav(m, lean_calls::lean::syntax::left(t));
+    move_trav(m, lean_calls::lean::syntax::left);
 }
 
 pub fn args_len(stx: &Syntax) -> usize {
@@ -126,8 +144,7 @@ pub fn set_stack(m: &mut FormatterM<'_>, stack: LArray<Format>) -> FResult<Obj> 
 /// `push f`.
 pub fn push(m: &mut FormatterM<'_>, f: Format) -> FResult<Obj> {
     m.state().update(|st| {
-        let stack = st.stack().clone().push(f);
-        st.with_stack(stack).with_is_ungrouped(false)
+        update_field(st, STACK, |stack: LArray<Format>| stack.push(f)).with_is_ungrouped(false)
     });
     unit()
 }
@@ -171,9 +188,10 @@ pub fn visit_args_with(
     m: &mut FormatterM<'_>,
     x: impl FnOnce(&mut FormatterM<'_>) -> FResult<Obj>,
 ) -> FResult<Obj> {
-    let stx = get_cur(m);
-    // `stx.getArgs.size - 1` in Nat: 0 when there are no arguments
-    go_down(m, Nat::small(args_len(&stx).saturating_sub(1)));
+    // `stx.getArgs.size - 1` in Nat: 0 when there are no arguments (read borrowed: a clone of
+    // the current node kept across `x` would make the move down copy its arguments)
+    let n = m.with_state(|st| args_len(st.stx_trav().cur()));
+    go_down(m, Nat::small(n.saturating_sub(1)));
     x(m)?;
     go_up(m);
     go_left(m);
@@ -185,7 +203,8 @@ pub fn visit_args(m: &mut FormatterM<'_>, x: Obj) -> FResult<Obj> {
     visit_args_with(m, |m| run(m, &closure(&x)))
 }
 
-/// `fold fn x`: runs `x`, then replaces the formats it pushed with `fn` of them.
+/// `fold fn x`: runs `x`, then replaces the formats it pushed with `fn` of them. The stack is
+/// shrunk and pushed in place (`(stack.shrink sp).push f`): only the formats `x` pushed are read.
 fn fold_with(
     m: &mut FormatterM<'_>,
     f: impl FnOnce(&[Format]) -> Format,
@@ -193,13 +212,24 @@ fn fold_with(
 ) -> FResult<Obj> {
     let sp = m.with_state(|st| st.stack().len());
     x(m)?;
-    let stack = get_stack(m);
-    let all: Vec<Format> = stack.iter().cloned().collect();
-    let sp = sp.min(all.len());
-    let r = f(&all[sp..]);
-    let mut kept = all[..sp].to_vec();
-    kept.push(r);
-    set_stack(m, LArray::from_vec(kept))
+    let mut pushed: Vec<Format> = Vec::new();
+    m.state().update(|st| {
+        update_field(st, STACK, |mut stack: LArray<Format>| {
+            let sp = sp.min(stack.len());
+            {
+                let mut s = stack.make_mut();
+                while s.len() > sp {
+                    pushed.push(s.pop().expect("above sp"));
+                }
+            }
+            stack
+        })
+    });
+    pushed.reverse();
+    let r = f(&pushed);
+    m.state()
+        .update(|st| update_field(st, STACK, |stack: LArray<Format>| stack.push(r)));
+    unit()
 }
 
 /// `concat x`: the formats `x` pushed, concatenated (the stack is reversed: right to left).
@@ -231,13 +261,17 @@ fn is_nil(f: &Format) -> bool {
     matches!(f.view(), FormatView::Nil)
 }
 
-/// Applies `f` to the format on top of the stack (`st.stack.modify (st.stack.size - 1) f`).
+/// Applies `f` to the format on top of the stack (`st.stack.modify (st.stack.size - 1) f`), in
+/// place.
 fn modify_top(st: FormatterState, f: impl FnOnce(Format) -> Format) -> FormatterState {
-    let mut v: Vec<Format> = st.stack().iter().cloned().collect();
-    if let Some(top) = v.pop() {
-        v.push(f(top));
-    }
-    st.with_stack(LArray::from_vec(v))
+    update_field(st, STACK, |mut stack: LArray<Format>| {
+        if let Some(i) = stack.len().checked_sub(1) {
+            let mut s = stack.make_mut();
+            let top = s.take(i);
+            s.set(i, f(top));
+        }
+        stack
+    })
 }
 
 /// `Std.Format.getIndent` of the formatter's options.
@@ -449,24 +483,28 @@ pub fn category_formatter(m: &mut FormatterM<'_>, cat: Name) -> FResult<Obj> {
 
 /// `parserOfStack.formatter offset _prec`.
 pub fn parser_of_stack_formatter(m: &mut FormatterM<'_>, offset: &Nat) -> FResult<Obj> {
-    let t = trav(m);
-    let parent = t
-        .parents()
-        .iter()
-        .last()
-        .cloned()
-        .unwrap_or_else(Syntax::missing);
-    let idx = t
-        .idxs()
-        .iter()
-        .last()
-        .cloned()
-        .unwrap_or_else(|| Nat::small(0));
-    let i = idx
-        .to_small()
-        .unwrap_or(0)
-        .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
-    let stx = lean_calls::init::prelude::get_arg(&parent, &Nat::small(i));
+    // The traverser is read in a block: a clone alive across the formatter below would make
+    // its moves copy.
+    let stx = {
+        let t = trav(m);
+        let parent = t
+            .parents()
+            .iter()
+            .last()
+            .cloned()
+            .unwrap_or_else(Syntax::missing);
+        let idx = t
+            .idxs()
+            .iter()
+            .last()
+            .cloned()
+            .unwrap_or_else(|| Nat::small(0));
+        let i = idx
+            .to_small()
+            .unwrap_or(0)
+            .saturating_sub(offset.to_small().unwrap_or(usize::MAX));
+        lean_calls::init::prelude::get_arg(&parent, &Nat::small(i))
+    };
     orig::formatter_for_kind_unsafe(m, kind(&stx))
 }
 
