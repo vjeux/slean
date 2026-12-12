@@ -9,6 +9,7 @@ pub const TIERS: &[(&str, &str)] = &[
     ("smoke", "corpus/v4.36-tier1.json"),
     ("reservoir", "corpus/v4.36-reservoir.json"),
     ("mega", "corpus/v4.36-mega.json"),
+    ("law", "corpus/v4.36-law.json"),
 ];
 
 /// The toolchain every manifest targets: the reference's (spec 001).
@@ -55,6 +56,9 @@ pub struct Package {
     /// The repository's own `lean-toolchain` (both sides build with v4.36.0 whatever it says).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub pinned_toolchain: Option<String>,
+    /// The Mathlib revision the package's `lake-manifest.json` locks, as recorded (FR13).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mathlib: Option<String>,
     /// Timeout of each build, in seconds.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub timeout_s: Option<u64>,

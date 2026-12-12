@@ -28,6 +28,8 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 - **FR9 — No-op rebuilds.** Each successful build MUST be followed by `lake build` again in the same tree, timed like the build; its exit code and the files it writes (a no-op rebuild writes none) MUST be compared between the sides, and its speedup, from each side's fastest no-op rebuild, reported only for agreeing packages.
 - **FR10 — Benchmarks of one command.** `corpus bench` MUST run one command in one tree with each given toolchain (its `bin/` first on `PATH`, the build environment of FR2), alternating their order every round, fail on a nonzero exit, and report each toolchain's minimum, median and maximum wall time and its peak RSS.
 - **FR11 — A package's own golden tests.** `corpus golden --side TREE=TOOLCHAIN… [--golden-cwd D] [--golden-tests T] -- CMD…` MUST run, in each side's build tree, every `D/T/*.in` that has a `*.expected.out` (in bytewise name order) through `CMD` in `D` (its program from the side's toolchain `bin/` when it names no directory), the input on stdin, stdout and stderr into one file, with the side's toolchain `bin/` first on `PATH`, as a package's own test script runs them (the REPL's `test.sh`); and report each side's output against the expected one and the sides' outputs against each other, byte for byte.
+- **FR12 — Packages on another Mathlib.** A workspace whose `lake-manifest.json` locks a Mathlib revision other than v4.36.0's MUST be moved to Mathlib v4.36.0 before it is prepared, so that both sides use the Mathlib cache that matches the toolchain they build with: Mathlib and every dependency Mathlib v4.36.0's manifest lists take that manifest's revisions, the ones the workspace lacks are added as inherited entries, and the workspace's own sources are untouched. The report MUST say so.
+- **FR13 — Tiers from repository lists.** `corpus import-repos (--from-page URL | FILE) --out MANIFEST` MUST take the GitHub repositories a page or file links (once each), pin each one's default branch head, record the `lean-toolchain` and the Mathlib revision it declares, find its Lake project (the root, else the shallowest lakefile outside `.lake`), write the repositories that have one as a tier, and print how many repositories declare each toolchain and which were left out and why.
 
 ## Verification plan
 
@@ -44,6 +46,8 @@ Lean's tests, lean-bench and Mathlib show slean's compatibility and speed on cod
 | FR9 | `noop_rebuilds_are_timed_for_agreeing_packages`; `xtask corpus` | unit, corpus |
 | FR10 | `bench_summaries_are_min_median_max`; `xtask corpus bench` | unit, corpus |
 | FR11 | `golden_tests_compare_each_side_with_expected_and_each_other`; `xtask corpus golden` | unit, corpus |
+| FR12 | `mathlib_retargeting_takes_the_v436_manifest_revisions`; `xtask corpus` (law tier) | unit, corpus |
+| FR13 | `repository_lists_become_tiers_with_their_declared_versions`; `xtask corpus import-repos` | unit |
 
 ## Decision log
 

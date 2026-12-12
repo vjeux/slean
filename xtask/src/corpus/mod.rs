@@ -13,6 +13,7 @@
 
 pub mod bench;
 pub mod bisect;
+pub mod census;
 pub mod closure;
 pub mod compare;
 pub mod golden;
@@ -71,6 +72,12 @@ struct CorpusArgs {
     /// is usually the faster lead).
     #[arg(long)]
     explain_oleans: bool,
+    /// `import-repos`: take the repositories a web page links.
+    #[arg(long)]
+    from_page: Option<String>,
+    /// `import-repos`: the packages' category.
+    #[arg(long)]
+    category: Option<String>,
     /// `golden`: a side, `TREE=TOOLCHAIN` (a build tree and the toolchain that built it).
     #[arg(long)]
     side: Vec<String>,
@@ -199,7 +206,7 @@ struct CorpusArgs {
     /// `import`: only packages from this source (github, reservoir).
     #[arg(long)]
     source: Option<String>,
-    /// `import`: the manifest's description.
+    /// `import`, `import-repos`: the manifest's description.
     #[arg(long, default_value = "")]
     description: String,
 }
@@ -250,6 +257,46 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         "run" => run_corpus(&a),
         "bisect" => run_bisect(&a),
+        "import-repos" => {
+            // The repositories: a page's GitHub links (--from-page) or a file of URLs.
+            let urls: Vec<String> = if let Some(page) = &a.from_page {
+                let o = std::process::Command::new("curl")
+                    .args(["-sfL", "--max-time", "120", page])
+                    .output()
+                    .map_err(|e| format!("curl: {e}"))?;
+                if !o.status.success() {
+                    return Err(format!("{page}: could not be fetched"));
+                }
+                census::github_repos(&String::from_utf8_lossy(&o.stdout))
+            } else {
+                let f = a
+                    .files
+                    .first()
+                    .ok_or("usage: cargo xtask corpus import-repos (--from-page URL | FILE) --out MANIFEST")?;
+                let text =
+                    std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
+                census::github_repos(&text)
+            };
+            eprintln!("corpus import-repos: {} repositories", urls.len());
+            let infos = crate::util::par_map(&urls, 8, |u| census::inspect(u));
+            for l in census::summary(&infos) {
+                println!("{l}");
+            }
+            let out = a.out.clone().ok_or("corpus import-repos: --out MANIFEST")?;
+            let m = census::manifest_of(
+                &infos,
+                if a.description.is_empty() {
+                    "Repositories a page links"
+                } else {
+                    &a.description
+                },
+                a.category.as_deref().unwrap_or(""),
+            );
+            let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
+            std::fs::write(&out, text + "\n").map_err(|e| format!("{}: {e}", out.display()))?;
+            println!("wrote {} packages to {}", m.packages.len(), out.display());
+            Ok(())
+        }
         "golden" => {
             let sides = a
                 .side
@@ -655,6 +702,13 @@ fn run_package(
             "the workspace pins {} (both sides build with {})",
             prepared.lean_toolchain,
             manifest::TOOLCHAIN
+        ));
+    }
+    if let Some(r) = &prepared.mathlib_retargeted_from {
+        res.notes.push(format!(
+            "the workspace pins Mathlib {}; both sides build with Mathlib v4.36.0 ({}) and its cache",
+            &r[..12.min(r.len())],
+            &prepare::MATHLIB_V436[..12]
         ));
     }
     if a.prepare_only {

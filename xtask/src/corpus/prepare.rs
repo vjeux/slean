@@ -103,6 +103,9 @@ pub struct Prepared {
     /// The workspace's own `lean-toolchain` (both sides build with v4.36.0 whatever it says).
     #[serde(default)]
     pub lean_toolchain: String,
+    /// The Mathlib revision the workspace pinned when it was moved to Mathlib v4.36.0 (FR12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mathlib_retargeted_from: Option<String>,
 }
 
 /// The dependencies a workspace's `lake-manifest.json` lists (`name rev`).
@@ -137,6 +140,56 @@ pub fn needs_mathlib_cache(ws: &Path) -> bool {
         || v["packages"]
             .as_array()
             .is_some_and(|a| a.iter().any(|p| p["name"].as_str() == Some("mathlib")))
+}
+
+/// Mathlib's v4.36.0 tag, the revision whose cache Lean v4.36.0 builds can use.
+pub const MATHLIB_V436: &str = "fc4f59e577feb1a4956671bc04ac18aaaf8cd842";
+
+/// The Mathlib revision a workspace's `lake-manifest.json` pins, if it depends on Mathlib.
+pub fn mathlib_pin(ws: &Path) -> Option<String> {
+    let text = std::fs::read_to_string(ws.join("lake-manifest.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    v["packages"]
+        .as_array()?
+        .iter()
+        .find(|p| p["name"].as_str() == Some("mathlib"))
+        .and_then(|p| p["rev"].as_str())
+        .map(str::to_string)
+}
+
+/// Moves a workspace to Mathlib v4.36.0 (FR12): every entry of its `lake-manifest.json` that
+/// Mathlib v4.36.0's manifest (`reference`) also lists, Mathlib's own included, takes that
+/// manifest's revision, and the dependencies it lists that the workspace's lacks are added as
+/// inherited entries. The workspace's own sources are untouched.
+pub fn retarget_mathlib(ws: &Path, reference: &Path) -> Result<(), String> {
+    let path = ws.join("lake-manifest.json");
+    let read = |p: &Path| -> Result<serde_json::Value, String> {
+        let t = std::fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
+        serde_json::from_str(&t).map_err(|e| format!("{}: {e}", p.display()))
+    };
+    let mut m = read(&path)?;
+    let r = read(reference)?;
+    let theirs: Vec<serde_json::Value> = r["packages"].as_array().cloned().unwrap_or_default();
+    let pkgs = m["packages"]
+        .as_array_mut()
+        .ok_or("lake-manifest.json: no packages")?;
+    for p in pkgs.iter_mut() {
+        let name = p["name"].as_str().unwrap_or("").to_string();
+        if name == "mathlib" {
+            p["rev"] = serde_json::Value::String(MATHLIB_V436.into());
+        } else if let Some(t) = theirs.iter().find(|t| t["name"].as_str() == Some(&name)) {
+            p["rev"] = t["rev"].clone();
+        }
+    }
+    for t in &theirs {
+        if !pkgs.iter().any(|p| p["name"] == t["name"]) {
+            let mut e = t.clone();
+            e["inherited"] = serde_json::Value::Bool(true);
+            pkgs.push(e);
+        }
+    }
+    let text = serde_json::to_string_pretty(&m).map_err(|e| e.to_string())?;
+    std::fs::write(&path, text + "\n").map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Removes Lake's compiled configurations (`.lake/lakefile.olean` and the files beside it) of
@@ -249,6 +302,10 @@ pub fn prepare(
 ) -> Result<Prepared, String> {
     let src = fetch(pkg, cache, logs)?;
     let key = pkg.key();
+    // A workspace on another Mathlib is moved to Mathlib v4.36.0 (FR12): its cache matches the
+    // toolchain both sides build with, where another revision's would rebuild Mathlib.
+    let retarget =
+        mathlib_pin(&src.join(pkg.subdir.as_deref().unwrap_or(""))).filter(|r| r != MATHLIB_V436);
     let base = cache.join("base").join(&key);
     let marker = cache.join("base").join(format!("{key}.prepared.json"));
     let mut k = slean_oracle::hash::KeyBuilder::new("corpus-prepare");
@@ -259,6 +316,9 @@ pub fn prepare(
         .str(pkg.subdir.as_deref().unwrap_or(""))
         .str(&pkg.rebuild.join("\n"))
         .str(&pkg.env.join("\n"));
+    if let Some(r) = &retarget {
+        k.str("retarget-mathlib").str(r).str(MATHLIB_V436);
+    }
     let want = k.finish().hex();
     if base.is_dir()
         && let Ok(text) = std::fs::read_to_string(&marker)
@@ -279,6 +339,16 @@ pub fn prepare(
         ));
     }
     std::fs::create_dir_all(logs).map_err(|e| e.to_string())?;
+    if retarget.is_some() {
+        let mathlib = Package {
+            name: "leanprover-community/mathlib4".into(),
+            url: "https://github.com/leanprover-community/mathlib4".into(),
+            rev: MATHLIB_V436.into(),
+            ..Default::default()
+        };
+        let reference_manifest = fetch(&mathlib, cache, logs)?.join("lake-manifest.json");
+        retarget_mathlib(&ws, &reference_manifest)?;
+    }
     let env = pkg.env_pairs()?;
     let run = |args: &[&str], log: &str, extra: &[(&str, String)], secs: u64| {
         let mut spec = reference
@@ -324,6 +394,7 @@ pub fn prepare(
         lean_toolchain: std::fs::read_to_string(ws.join("lean-toolchain"))
             .map(|s| s.trim().to_string())
             .unwrap_or_default(),
+        mathlib_retargeted_from: retarget,
     };
     std::fs::write(&marker, serde_json::to_string(&(want, &p)).unwrap())
         .map_err(|e| e.to_string())?;
@@ -601,6 +672,63 @@ mod tests {
         assert!(lib.join("BasicX.olean").is_file() && lib.join("Basic").is_dir());
         assert_eq!(remove_compiled_configs(&d).unwrap(), 2);
         assert!(d.join("lakefile.lean").is_file());
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}
+
+#[cfg(test)]
+mod retarget_tests {
+    use super::*;
+
+    /// spec 041 FR12: a workspace on another Mathlib takes Mathlib v4.36.0's revisions for
+    /// Mathlib and every dependency Mathlib's manifest lists, gains the ones it lacks, and keeps
+    /// its other dependencies.
+    #[test]
+    fn mathlib_retargeting_takes_the_v436_manifest_revisions() {
+        let d = std::env::temp_dir().join(format!("slean-retarget-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        std::fs::write(
+            d.join("lake-manifest.json"),
+            r#"{"version":"1.1.0","packages":[
+              {"name":"mathlib","rev":"old","inputRev":"v4.20.0","type":"git"},
+              {"name":"batteries","rev":"oldb","type":"git","inherited":true},
+              {"name":"mine","rev":"m1","type":"git"}],"name":"law"}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            d.join("ref.json"),
+            r#"{"version":"1.1.0","packages":[
+              {"name":"batteries","rev":"newb","type":"git"},
+              {"name":"plausible","rev":"newp","type":"git"}],"name":"mathlib"}"#,
+        )
+        .unwrap();
+        assert_eq!(mathlib_pin(&d).as_deref(), Some("old"));
+        retarget_mathlib(&d, &d.join("ref.json")).unwrap();
+        assert_eq!(mathlib_pin(&d).as_deref(), Some(MATHLIB_V436));
+        let v: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(d.join("lake-manifest.json")).unwrap())
+                .unwrap();
+        let rev = |n: &str| {
+            v["packages"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .find(|p| p["name"] == n)
+                .map(|p| {
+                    (
+                        p["rev"].as_str().unwrap().to_string(),
+                        p["inherited"].clone(),
+                    )
+                })
+        };
+        assert_eq!(rev("batteries").unwrap().0, "newb");
+        assert_eq!(rev("mine").unwrap().0, "m1");
+        assert_eq!(
+            rev("plausible").unwrap(),
+            ("newp".to_string(), serde_json::Value::Bool(true))
+        );
+        assert_eq!(v["packages"][0]["inputRev"], "v4.20.0");
         let _ = std::fs::remove_dir_all(&d);
     }
 }
