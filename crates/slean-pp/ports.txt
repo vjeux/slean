@@ -518,6 +518,8 @@ Lean.PrettyPrinter.Parenthesizer.instCoeForallForallParenthesizerAliasValue._lam
 Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM = delab_consts::inst_monad_reader_of_sub_expr
 Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM = delab_consts::inst_monad_with_reader_of_sub_expr
 Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM = delab_consts::inst_monad_state_of_hole_iterator
+# pending (runtime batch 26): Lean.PrettyPrinter.Delaborator.instInhabitedDelabM = delab_consts::inst_inhabited_delab_m
+# pending (runtime batch 26): Lean.PrettyPrinter.Delaborator.instInhabitedDelabM._redArg._lam_0 = delab_consts::lam_entries::inhabited_throw (via Lean.PrettyPrinter.Delaborator.DelabM)
 Lean.PrettyPrinter.Delaborator.instMonadReaderOfSubExprDelabM._lam_0 = delab_consts::lam_entries::read_sub_expr (via Lean.PrettyPrinter.Delaborator.DelabM)
 Lean.PrettyPrinter.Delaborator.instMonadWithReaderOfSubExprDelabM._lam_0 = delab_consts::lam_entries::with_reader_sub_expr (via Lean.PrettyPrinter.Delaborator.DelabM)
 Lean.PrettyPrinter.Delaborator.instMonadStateOfHoleIteratorDelabM._lam_0 = delab_consts::lam_entries::hole_iter_get (via Lean.PrettyPrinter.Delaborator.DelabM)
