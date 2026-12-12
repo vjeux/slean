@@ -47,6 +47,14 @@ pub fn lean_inst_beq_binder_info()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::expr::BinderInfo>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::expr::BinderInfo>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_binder_info_closure()))
 }
+/// `Lean.instInhabitedBinderInfo.default`: a scalar constant.
+pub fn lean_inst_inhabited_binder_info_default() -> u8 {
+    <lean_types::lean::expr::BinderInfo as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedBinderInfo`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_binder_info() -> u8 {
+    lean_inst_inhabited_binder_info_default()
+}
 /// `Lean.instReprBinderInfo.repr`.
 pub fn lean_inst_repr_binder_info_repr(
     x: lean_types::lean::expr::BinderInfo,
@@ -379,6 +387,14 @@ pub fn lean_inst_beq_definition_safety() -> lean_types::init::prelude::BEq<
         lean_inst_beq_definition_safety_closure(),
     ))
 }
+/// `Lean.instInhabitedDefinitionSafety.default`: a scalar constant.
+pub fn lean_inst_inhabited_definition_safety_default() -> u8 {
+    <lean_types::lean::declaration::DefinitionSafety as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedDefinitionSafety`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_definition_safety() -> u8 {
+    lean_inst_inhabited_definition_safety_default()
+}
 /// `Lean.instReprDefinitionSafety.repr`.
 pub fn lean_inst_repr_definition_safety_repr(
     x: lean_types::lean::declaration::DefinitionSafety,
@@ -446,6 +462,14 @@ lean_obj::import! {
 pub fn lean_diff_inst_hashable_action()
 -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::util::diff::Action>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::util::diff::Action>>>::mk(lean_obj::Value::into_obj(lean_diff_inst_hashable_action_closure()))
+}
+/// `Lean.Diff.instInhabitedAction.default`: a scalar constant.
+pub fn lean_diff_inst_inhabited_action_default() -> u8 {
+    <lean_types::lean::util::diff::Action as Inhabited>::default_value() as u8
+}
+/// `Lean.Diff.instInhabitedAction`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_diff_inst_inhabited_action() -> u8 {
+    lean_diff_inst_inhabited_action_default()
 }
 /// `Lean.Diff.instReprAction.repr`.
 pub fn lean_diff_inst_repr_action_repr(
@@ -1093,6 +1117,14 @@ pub fn lean_firefox_inst_to_json_stack_table()
         lean_firefox_inst_to_json_stack_table_closure(),
     ))
 }
+/// `Lean.FuzzyMatching.instInhabitedCharRole.default`: a scalar constant.
+pub fn lean_fuzzy_matching_inst_inhabited_char_role_default() -> u8 {
+    <lean_types::lean::data::fuzzy_matching::CharRole as Inhabited>::default_value() as u8
+}
+/// `Lean.FuzzyMatching.instInhabitedCharRole`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_fuzzy_matching_inst_inhabited_char_role() -> u8 {
+    lean_fuzzy_matching_inst_inhabited_char_role_default()
+}
 /// `Lean.instBEqHtml.beq`.
 pub fn lean_inst_beq_html_beq(
     a: &lean_types::lean::data::html::basic::Html,
@@ -1427,6 +1459,14 @@ pub fn lean_json_rpc_inst_beq_error_code()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::json_rpc::ErrorCode>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::json_rpc::ErrorCode>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::json_rpc::ErrorCode>>>::mk(lean_obj::Value::into_obj(lean_json_rpc_inst_beq_error_code_closure()))
 }
+/// `Lean.JsonRpc.instInhabitedErrorCode.default`: a scalar constant.
+pub fn lean_json_rpc_inst_inhabited_error_code_default() -> u8 {
+    <lean_types::lean::data::json_rpc::ErrorCode as Inhabited>::default_value() as u8
+}
+/// `Lean.JsonRpc.instInhabitedErrorCode`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_json_rpc_inst_inhabited_error_code() -> u8 {
+    lean_json_rpc_inst_inhabited_error_code_default()
+}
 /// `Lean.JsonRpc.instInhabitedMessage.default`.
 pub fn lean_json_rpc_inst_inhabited_message_default() -> lean_types::lean::data::json_rpc::Message {
     <lean_types::lean::data::json_rpc::Message as Inhabited>::default_value()
@@ -1463,6 +1503,14 @@ pub fn lean_json_rpc_inst_from_json_message_direction()
     >>::mk(lean_obj::Value::into_obj(
         lean_json_rpc_inst_from_json_message_direction_closure(),
     ))
+}
+/// `Lean.JsonRpc.instInhabitedMessageDirection.default`: a scalar constant.
+pub fn lean_json_rpc_inst_inhabited_message_direction_default() -> u8 {
+    <lean_types::lean::data::json_rpc::MessageDirection as Inhabited>::default_value() as u8
+}
+/// `Lean.JsonRpc.instInhabitedMessageDirection`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_json_rpc_inst_inhabited_message_direction() -> u8 {
+    lean_json_rpc_inst_inhabited_message_direction_default()
 }
 /// `Lean.JsonRpc.instToJsonMessageDirection.toJson`.
 pub fn lean_json_rpc_inst_to_json_message_direction_to_json(
@@ -1613,6 +1661,14 @@ lean_obj::import! {
 pub fn lean_inst_beq_lbool()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::data::l_bool::LBool>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_lbool_closure()))
+}
+/// `Lean.instInhabitedLBool.default`: a scalar constant.
+pub fn lean_inst_inhabited_lbool_default() -> u8 {
+    <lean_types::lean::data::l_bool::LBool as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedLBool`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_lbool() -> u8 {
+    lean_inst_inhabited_lbool_default()
 }
 /// `Lean.instInhabitedLeanOption.default`.
 pub fn lean_inst_inhabited_lean_option_default() -> lean_types::lean::util::lean_options::LeanOption
@@ -1820,6 +1876,14 @@ pub fn lean_inst_hashable_local_decl_kind() -> lean_types::init::prelude::Hashab
     >>::mk(lean_obj::Value::into_obj(
         lean_inst_hashable_local_decl_kind_closure(),
     ))
+}
+/// `Lean.instInhabitedLocalDeclKind.default`: a scalar constant.
+pub fn lean_inst_inhabited_local_decl_kind_default() -> u8 {
+    <lean_types::lean::local_context::LocalDeclKind as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedLocalDeclKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_local_decl_kind() -> u8 {
+    lean_inst_inhabited_local_decl_kind_default()
 }
 /// `Lean.instReprLocalDeclKind.repr`.
 pub fn lean_inst_repr_local_decl_kind_repr(
@@ -2924,6 +2988,15 @@ pub fn lean_lsp_inst_hashable_completion_item_kind() -> lean_types::init::prelud
         lean_lsp_inst_hashable_completion_item_kind_closure(),
     ))
 }
+/// `Lean.Lsp.instInhabitedCompletionItemKind.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_completion_item_kind_default() -> u8 {
+    <lean_types::lean::data::lsp::language_features::CompletionItemKind as Inhabited>::default_value(
+    ) as u8
+}
+/// `Lean.Lsp.instInhabitedCompletionItemKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_completion_item_kind() -> u8 {
+    lean_lsp_inst_inhabited_completion_item_kind_default()
+}
 /// `Lean.Lsp.instReprCompletionItemKind.repr`.
 pub fn lean_lsp_inst_repr_completion_item_kind_repr(
     x: lean_types::lean::data::lsp::language_features::CompletionItemKind,
@@ -3493,6 +3566,14 @@ pub fn lean_lsp_inst_from_json_dependency_build_mode()
         lean_lsp_inst_from_json_dependency_build_mode_closure(),
     ))
 }
+/// `Lean.Lsp.instInhabitedDependencyBuildMode.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_dependency_build_mode_default() -> u8 {
+    <lean_types::lean::data::lsp::extra::DependencyBuildMode as Inhabited>::default_value() as u8
+}
+/// `Lean.Lsp.instInhabitedDependencyBuildMode`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_dependency_build_mode() -> u8 {
+    lean_lsp_inst_inhabited_dependency_build_mode_default()
+}
 /// `Lean.Lsp.instToJsonDependencyBuildMode.toJson`.
 pub fn lean_lsp_inst_to_json_dependency_build_mode_to_json(
     x: lean_types::lean::data::lsp::extra::DependencyBuildMode,
@@ -3695,6 +3776,15 @@ pub fn lean_lsp_inst_beq_diagnostic_severity() -> lean_types::init::prelude::BEq
         lean_lsp_inst_beq_diagnostic_severity_closure(),
     ))
 }
+/// `Lean.Lsp.instInhabitedDiagnosticSeverity.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_diagnostic_severity_default() -> u8 {
+    <lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity as Inhabited>::default_value()
+        as u8
+}
+/// `Lean.Lsp.instInhabitedDiagnosticSeverity`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_diagnostic_severity() -> u8 {
+    lean_lsp_inst_inhabited_diagnostic_severity_default()
+}
 /// `Lean.Lsp.instOrdDiagnosticSeverity.ord`.
 pub fn lean_lsp_inst_ord_diagnostic_severity_ord(
     a: lean_types::lean::data::lsp::diagnostics::DiagnosticSeverity,
@@ -3740,6 +3830,14 @@ pub fn lean_lsp_inst_beq_diagnostic_tag() -> lean_types::init::prelude::BEq<
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_beq_diagnostic_tag_closure(),
     ))
+}
+/// `Lean.Lsp.instInhabitedDiagnosticTag.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_diagnostic_tag_default() -> u8 {
+    <lean_types::lean::data::lsp::diagnostics::DiagnosticTag as Inhabited>::default_value() as u8
+}
+/// `Lean.Lsp.instInhabitedDiagnosticTag`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_diagnostic_tag() -> u8 {
+    lean_lsp_inst_inhabited_diagnostic_tag_default()
 }
 /// `Lean.Lsp.instOrdDiagnosticTag.ord`.
 pub fn lean_lsp_inst_ord_diagnostic_tag_ord(
@@ -5058,6 +5156,15 @@ pub fn lean_lsp_inst_beq_lean_diagnostic_tag() -> lean_types::init::prelude::BEq
         lean_lsp_inst_beq_lean_diagnostic_tag_closure(),
     ))
 }
+/// `Lean.Lsp.instInhabitedLeanDiagnosticTag.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_lean_diagnostic_tag_default() -> u8 {
+    <lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag as Inhabited>::default_value()
+        as u8
+}
+/// `Lean.Lsp.instInhabitedLeanDiagnosticTag`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_lean_diagnostic_tag() -> u8 {
+    lean_lsp_inst_inhabited_lean_diagnostic_tag_default()
+}
 /// `Lean.Lsp.instOrdLeanDiagnosticTag.ord`.
 pub fn lean_lsp_inst_ord_lean_diagnostic_tag_ord(
     a: lean_types::lean::data::lsp::diagnostics::LeanDiagnosticTag,
@@ -5156,6 +5263,14 @@ pub fn lean_lsp_inst_beq_lean_file_progress_kind() -> lean_types::init::prelude:
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_beq_lean_file_progress_kind_closure(),
     ))
+}
+/// `Lean.Lsp.instInhabitedLeanFileProgressKind.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_lean_file_progress_kind_default() -> u8 {
+    <lean_types::lean::data::lsp::extra::LeanFileProgressKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Lsp.instInhabitedLeanFileProgressKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_lean_file_progress_kind() -> u8 {
+    lean_lsp_inst_inhabited_lean_file_progress_kind_default()
 }
 /// `Lean.Lsp.instFromJsonLeanFileProgressParams.fromJson`.
 pub fn lean_lsp_inst_from_json_lean_file_progress_params_from_json(
@@ -5490,6 +5605,14 @@ pub fn lean_lsp_inst_from_json_lean_import_meta_kind()
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_from_json_lean_import_meta_kind_closure(),
     ))
+}
+/// `Lean.Lsp.instInhabitedLeanImportMetaKind.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_lean_import_meta_kind_default() -> u8 {
+    <lean_types::lean::data::lsp::extra::LeanImportMetaKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Lsp.instInhabitedLeanImportMetaKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_lean_import_meta_kind() -> u8 {
+    lean_lsp_inst_inhabited_lean_import_meta_kind_default()
 }
 /// `Lean.Lsp.instToJsonLeanImportMetaKind.toJson`.
 pub fn lean_lsp_inst_to_json_lean_import_meta_kind_to_json(
@@ -8678,6 +8801,14 @@ pub fn lean_lsp_inst_hashable_symbol_kind() -> lean_types::init::prelude::Hashab
         lean_lsp_inst_hashable_symbol_kind_closure(),
     ))
 }
+/// `Lean.Lsp.instInhabitedSymbolKind.default`: a scalar constant.
+pub fn lean_lsp_inst_inhabited_symbol_kind_default() -> u8 {
+    <lean_types::lean::data::lsp::language_features::SymbolKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Lsp.instInhabitedSymbolKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_lsp_inst_inhabited_symbol_kind() -> u8 {
+    lean_lsp_inst_inhabited_symbol_kind_default()
+}
 /// `Lean.Lsp.instBEqSymbolTag.beq`.
 pub fn lean_lsp_inst_beq_symbol_tag_beq(
     a: lean_types::lean::data::lsp::language_features::SymbolTag,
@@ -9806,6 +9937,14 @@ pub fn lean_inst_from_json_message_severity()
         lean_inst_from_json_message_severity_closure(),
     ))
 }
+/// `Lean.instInhabitedMessageSeverity.default`: a scalar constant.
+pub fn lean_inst_inhabited_message_severity_default() -> u8 {
+    <lean_types::lean::message::MessageSeverity as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedMessageSeverity`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_message_severity() -> u8 {
+    lean_inst_inhabited_message_severity_default()
+}
 /// `Lean.instToJsonMessageSeverity.toJson`.
 pub fn lean_inst_to_json_message_severity_to_json(
     x: lean_types::lean::message::MessageSeverity,
@@ -9838,6 +9977,14 @@ pub fn lean_inst_inhabited_metavar_decl_default() -> lean_types::lean::metavar_c
 pub fn lean_inst_inhabited_metavar_decl()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::MetavarDecl> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::metavar_context::MetavarDecl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::metavar_context::MetavarDecl>>::mk(<lean_types::lean::metavar_context::MetavarDecl as Inhabited>::default_value())
+}
+/// `Lean.instInhabitedMetavarKind.default`: a scalar constant.
+pub fn lean_inst_inhabited_metavar_kind_default() -> u8 {
+    <lean_types::lean::metavar_context::MetavarKind as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedMetavarKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_metavar_kind() -> u8 {
+    lean_inst_inhabited_metavar_kind_default()
 }
 /// `Lean.instReprMetavarKind.repr`.
 pub fn lean_inst_repr_metavar_kind_repr(
@@ -10041,6 +10188,14 @@ lean_obj::import! {
 pub fn lean_inst_beq_quot_kind()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::QuotKind>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::declaration::QuotKind>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::declaration::QuotKind>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_quot_kind_closure()))
+}
+/// `Lean.instInhabitedQuotKind.default`: a scalar constant.
+pub fn lean_inst_inhabited_quot_kind_default() -> u8 {
+    <lean_types::lean::declaration::QuotKind as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedQuotKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_quot_kind() -> u8 {
+    lean_inst_inhabited_quot_kind_default()
 }
 /// `Lean.instBEqQuotVal.beq`.
 pub fn lean_inst_beq_quot_val_beq(
@@ -10367,6 +10522,14 @@ pub fn lean_inst_beq_trace_result()
 -> lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> {
     <lean_types::init::prelude::BEq<lean_types::Boxed<lean_types::lean::message::TraceResult>> as lean_types::init::prelude::BEqApi<lean_types::Boxed<lean_types::lean::message::TraceResult>>>::mk(lean_obj::Value::into_obj(lean_inst_beq_trace_result_closure()))
 }
+/// `Lean.instInhabitedTraceResult.default`: a scalar constant.
+pub fn lean_inst_inhabited_trace_result_default() -> u8 {
+    <lean_types::lean::message::TraceResult as Inhabited>::default_value() as u8
+}
+/// `Lean.instInhabitedTraceResult`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_inst_inhabited_trace_result() -> u8 {
+    lean_inst_inhabited_trace_result_default()
+}
 /// `Lean.instReprTraceResult.repr`.
 pub fn lean_inst_repr_trace_result_repr(
     x: lean_types::lean::message::TraceResult,
@@ -10391,6 +10554,14 @@ pub fn lean_inst_inhabited_trace_state_default() -> lean_types::lean::util::trac
 pub fn lean_inst_inhabited_trace_state()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::util::trace::TraceState> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::trace::TraceState>>::mk(<lean_types::lean::util::trace::TraceState as Inhabited>::default_value())
+}
+/// `Lean.Util.ParamMinimizer.instInhabitedStatus.default`: a scalar constant.
+pub fn lean_util_param_minimizer_inst_inhabited_status_default() -> u8 {
+    <lean_types::lean::util::param_minimizer::Status as Inhabited>::default_value() as u8
+}
+/// `Lean.Util.ParamMinimizer.instInhabitedStatus`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_util_param_minimizer_inst_inhabited_status() -> u8 {
+    lean_util_param_minimizer_inst_inhabited_status_default()
 }
 /// `Lean.Util.ParamMinimizer.instReprStatus.repr`.
 pub fn lean_util_param_minimizer_inst_repr_status_repr(

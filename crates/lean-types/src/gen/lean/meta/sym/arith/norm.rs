@@ -790,6 +790,13 @@ pub mod kinds {
     pub struct Context;
     pub struct State;
     pub struct CoreResult;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::arith::norm::Node as crate::lean::meta::sym::arith::norm::NodeApi>::mk(<crate::lean::meta::sym::simp::simp_m::Result as crate::derive::Inhabited>::default_value(), <crate::init::grind::ring::comm_solver::Expr as crate::derive::Inhabited>::default_value(), <crate::init::grind::ring::comm_solver::Poly as crate::derive::Inhabited>::default_value(), false))]
+    #[lean(name = "_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.Node", rust = crate::lean::meta::sym::arith::norm::Node, structure)]
+    #[lean(field = "r", get = r, ty = crate::lean::meta::sym::simp::simp_m::Result)]
+    #[lean(field = "re", get = re, ty = crate::init::grind::ring::comm_solver::Expr)]
+    #[lean(field = "p", get = p, ty = crate::init::grind::ring::comm_solver::Poly)]
+    #[lean(field = "kept", get = kept, ty = bool)]
     pub struct Node;
     pub struct Visitor<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

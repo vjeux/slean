@@ -622,5 +622,15 @@ pub mod kinds {
     #[lean(field = "revNames", get = rev_names, ty = crate::List<crate::init::prelude::Name>)]
     pub struct SimpleGroundExtState;
     pub struct DetectState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::arg(<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.SimpleGroundValue", rust = crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue, inductive)]
+    #[lean(ctor = "arg", variant = Arg, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::arg(arg), fields(arg: crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg = "arg"))]
+    #[lean(ctor = "uint8", variant = Uint8, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::uint8(val), fields(val: u8 = "val"))]
+    #[lean(ctor = "uint16", variant = Uint16, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::uint16(val), fields(val: u16 = "val"))]
+    #[lean(ctor = "uint32", variant = Uint32, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::uint32(val), fields(val: u32 = "val"))]
+    #[lean(ctor = "uint64", variant = Uint64, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::uint64(val), fields(val: u64 = "val"))]
+    #[lean(ctor = "usize", variant = Usize, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::usize(val), fields(val: u64 = "val"))]
+    #[lean(ctor = "arrayBuilder", variant = ArrayBuilder, mk = <crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValueApi>::array_builder(elems, remaining_capacity), fields(elems: crate::List<crate::lean::compiler::lcnf::simple_ground_expr::SimpleGroundArg> = "elems", remaining_capacity: lean_obj::Nat = "remainingCapacity"))]
     pub struct SimpleGroundValue;
 }

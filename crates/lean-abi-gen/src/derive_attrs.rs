@@ -33,6 +33,7 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ("lean::expr::FVarId", &["Repr"]),
     ("lean::expr::MVarId", &["Repr"]),
     ("init::prelude::PosRaw", &["BEq", "Repr"]),
+    ("init::system::file_path::FilePath", &["Repr"]),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -324,7 +325,23 @@ impl TypeDb {
         m: &str,
         inst: &str,
     ) -> bool {
-        let f = format!("{inst}.{m}");
+        let mut f = format!("{inst}.{m}");
+        if !decls.contains_key(&f) {
+            // A private type's instance is private, but the `deriving` handler's own
+            // definitions (`.default`) are not: `_private.M.0.N.instInhabitedT` has
+            // `N.instInhabitedT.default` (LCNF.ToLCNF's Element, FuzzyMatching's Score).
+            if let Some(public) = inst
+                .strip_prefix("_private.")
+                .and_then(|r| r.split_once(".0."))
+                .map(|(_, n)| format!("{n}.{m}"))
+            {
+                if decls.contains_key(&public) {
+                    self.derived_decl
+                        .insert((t.to_string(), class), public.clone());
+                    f = public;
+                }
+            }
+        }
         let Some((b, sym)) = decls.get(&f) else {
             return false;
         };

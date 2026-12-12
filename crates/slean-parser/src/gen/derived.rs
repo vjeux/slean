@@ -240,6 +240,14 @@ pub fn lean_parser_inst_beq_leading_ident_behavior() -> lean_types::init::prelud
         lean_parser_inst_beq_leading_ident_behavior_closure(),
     ))
 }
+/// `Lean.Parser.instInhabitedLeadingIdentBehavior.default`: a scalar constant.
+pub fn lean_parser_inst_inhabited_leading_ident_behavior_default() -> u8 {
+    <lean_types::lean::parser::basic::LeadingIdentBehavior as Inhabited>::default_value() as u8
+}
+/// `Lean.Parser.instInhabitedLeadingIdentBehavior`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_parser_inst_inhabited_leading_ident_behavior() -> u8 {
+    lean_parser_inst_inhabited_leading_ident_behavior_default()
+}
 /// `Lean.Parser.instReprLeadingIdentBehavior.repr`.
 pub fn lean_parser_inst_repr_leading_ident_behavior_repr(
     x: lean_types::lean::parser::basic::LeadingIdentBehavior,

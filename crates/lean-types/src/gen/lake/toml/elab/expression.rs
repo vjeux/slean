@@ -200,17 +200,39 @@ impl ElabStateApi for ElabState {
 
 /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy` (an enumeration, passed unboxed as `u8`).
 #[repr(u8)]
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, lean_derive::Inhabited)]
+#[lean(default = crate::lake::toml::elab::expression::KeyTy::Value)]
+#[lean(name = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy", rust = crate::lake::toml::elab::expression::KeyTy, enumeration)]
 pub enum KeyTy {
     /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.value`
+    #[lean(
+        ctor = "value",
+        full = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.value"
+    )]
     Value = 0,
     /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.stdTable`
+    #[lean(
+        ctor = "stdTable",
+        full = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.stdTable"
+    )]
     StdTable = 1,
     /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.array`
+    #[lean(
+        ctor = "array",
+        full = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.array"
+    )]
     Array = 2,
     /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.dottedPrefix`
+    #[lean(
+        ctor = "dottedPrefix",
+        full = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.dottedPrefix"
+    )]
     DottedPrefix = 3,
     /// `_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.headerPrefix`
+    #[lean(
+        ctor = "headerPrefix",
+        full = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.KeyTy.headerPrefix"
+    )]
     HeaderPrefix = 4,
 }
 
@@ -364,6 +386,15 @@ impl KeyvalApi for Keyval {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::toml::elab::expression::ElabState as crate::lake::toml::elab::expression::ElabStateApi>::mk(lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lake::toml::elab::expression::Keyval>>::new()))]
+    #[lean(name = "_private.Lake.Toml.Elab.Expression.0.Lake.Toml.ElabState", rust = crate::lake::toml::elab::expression::ElabState, structure)]
+    #[lean(field = "keyTys", get = key_tys, ty = lean_obj::Obj)]
+    #[lean(field = "arrKeyTys", get = arr_key_tys, ty = lean_obj::Obj)]
+    #[lean(field = "arrParents", get = arr_parents, ty = lean_obj::Obj)]
+    #[lean(field = "currArrKey", get = curr_arr_key, ty = crate::init::prelude::Name)]
+    #[lean(field = "currKey", get = curr_key, ty = crate::init::prelude::Name)]
+    #[lean(field = "items", get = items, ty = lean_obj::LArray<crate::lake::toml::elab::expression::Keyval>)]
     pub struct ElabState;
     pub struct Keyval;
 }

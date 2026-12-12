@@ -75,7 +75,12 @@ impl TypeDb {
             Some((ns, last)) => (format!("{ns}."), last.to_string()),
             None => (String::new(), ind.name.clone()),
         };
-        let decl = format!("{ns}instInhabited{last}.default");
+        // A private type's default keeps the public name (`register_derived`).
+        let decl = self
+            .derived_decl
+            .get(&(ind.name.clone(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}.default"));
         let rec = self.record(&decl).ok_or_else(|| format!("no {decl}"))?;
         let value = ExprId(self.db.consts()[rec as usize].value);
         let want = self.self_ty(ind).ok_or("no view")?;

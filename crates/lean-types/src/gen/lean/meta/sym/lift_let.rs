@@ -565,6 +565,14 @@ impl StateApi for State {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::meta::sym::lift_let::Decl as crate::lean::meta::sym::lift_let::DeclApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), false))]
+    #[lean(name = "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.Decl", rust = crate::lean::meta::sym::lift_let::Decl, structure)]
+    #[lean(field = "fvar", get = fvar, ty = crate::lean::expr::Expr)]
+    #[lean(field = "userName", get = user_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "value", get = value, ty = crate::lean::expr::Expr)]
+    #[lean(field = "nondep", get = nondep, ty = bool)]
     pub struct Decl;
     pub struct EnvPtr;
     pub struct State;

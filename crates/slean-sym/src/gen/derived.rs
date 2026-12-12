@@ -28,6 +28,14 @@ pub fn lean_cadical_internal_inst_hashable_status() -> lean_types::init::prelude
         lean_cadical_internal_inst_hashable_status_closure(),
     ))
 }
+/// `Lean.Cadical.Internal.instInhabitedStatus.default`: a scalar constant.
+pub fn lean_cadical_internal_inst_inhabited_status_default() -> u8 {
+    <lean_types::lean::cadical::internal::Status as Inhabited>::default_value() as u8
+}
+/// `Lean.Cadical.Internal.instInhabitedStatus`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_cadical_internal_inst_inhabited_status() -> u8 {
+    lean_cadical_internal_inst_inhabited_status_default()
+}
 /// `Lean.Cadical.Internal.instReprStatus.repr`.
 pub fn lean_cadical_internal_inst_repr_status_repr(
     x: lean_types::lean::cadical::internal::Status,
@@ -77,6 +85,14 @@ pub fn lean_cadical_inst_hashable_status()
 -> lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>
 {
     <lean_types::init::prelude::Hashable<lean_types::Boxed<lean_types::lean::cadical::basic::Status>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<lean_types::lean::cadical::basic::Status>>>::mk(lean_obj::Value::into_obj(lean_cadical_inst_hashable_status_closure()))
+}
+/// `Lean.Cadical.instInhabitedStatus.default`: a scalar constant.
+pub fn lean_cadical_inst_inhabited_status_default() -> u8 {
+    <lean_types::lean::cadical::basic::Status as Inhabited>::default_value() as u8
+}
+/// `Lean.Cadical.instInhabitedStatus`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_cadical_inst_inhabited_status() -> u8 {
+    lean_cadical_inst_inhabited_status_default()
 }
 /// `Lean.Cadical.instReprStatus.repr`.
 pub fn lean_cadical_inst_repr_status_repr(
@@ -255,6 +271,14 @@ pub fn lean_meta_sym_arith_inst_beq_rel_kind() -> lean_types::init::prelude::BEq
     >>::mk(lean_obj::Value::into_obj(
         lean_meta_sym_arith_inst_beq_rel_kind_closure(),
     ))
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedRelKind.default`: a scalar constant.
+pub fn lean_meta_sym_arith_inst_inhabited_rel_kind_default() -> u8 {
+    <lean_types::lean::meta::sym::arith::norm::RelKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedRelKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_meta_sym_arith_inst_inhabited_rel_kind() -> u8 {
+    lean_meta_sym_arith_inst_inhabited_rel_kind_default()
 }
 /// `Lean.Meta.Sym.Arith.instInhabitedRing.default`.
 pub fn lean_meta_sym_arith_inst_inhabited_ring_default()
@@ -588,4 +612,57 @@ lean_obj::import! {
 pub fn _private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key()
 -> lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> {
     <lean_types::init::prelude::Hashable<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey> as lean_types::init::prelude::HashableApi<lean_types::lean::elab::pre_definition::eqns::EqnTypesKey>>::mk(lean_obj::Value::into_obj(_private_lean_elab_pre_definition_eqns_0_lean_elab_eqns_inst_hashable_eqn_types_key_closure()))
+}
+/// `Lean.Meta.Sym.Arith.instInhabitedNode.default`.
+pub fn lean_meta_sym_arith_inst_inhabited_node_default()
+-> lean_types::lean::meta::sym::arith::norm::Node {
+    <lean_types::lean::meta::sym::arith::norm::Node as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.Sym.Arith.Norm.0.Lean.Meta.Sym.Arith.instInhabitedNode`: its default (a one-field class is its field).
+pub fn _private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_inst_inhabited_node()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::norm::Node> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::arith::norm::Node> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::arith::norm::Node>>::mk(<lean_types::lean::meta::sym::arith::norm::Node as Inhabited>::default_value())
+}
+/// `Lean.Meta.Sym.Canon.instInhabitedShouldCanonResult.default`: a scalar constant.
+pub fn lean_meta_sym_canon_inst_inhabited_should_canon_result_default() -> u8 {
+    <lean_types::lean::meta::sym::canon::ShouldCanonResult as Inhabited>::default_value() as u8
+}
+/// `_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instInhabitedShouldCanonResult`: its default (a one-field class is its field), a scalar constant.
+pub fn _private_lean_meta_sym_canon_0_lean_meta_sym_canon_inst_inhabited_should_canon_result() -> u8
+{
+    lean_meta_sym_canon_inst_inhabited_should_canon_result_default()
+}
+/// `Lean.Meta.Sym.LiftLet.instInhabitedDecl.default`.
+pub fn lean_meta_sym_lift_let_inst_inhabited_decl_default()
+-> lean_types::lean::meta::sym::lift_let::Decl {
+    <lean_types::lean::meta::sym::lift_let::Decl as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instInhabitedDecl`: its default (a one-field class is its field).
+pub fn _private_lean_meta_sym_lift_let_0_lean_meta_sym_lift_let_inst_inhabited_decl()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::lift_let::Decl> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::sym::lift_let::Decl> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::sym::lift_let::Decl>>::mk(<lean_types::lean::meta::sym::lift_let::Decl as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default`.
+pub fn lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model_default()
+-> lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel {
+    <lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel`: its default (a one-field class is its field).
+pub fn _private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel>>::mk(<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::FunModel as Inhabited>::default_value())
+}
+/// `Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default`.
+pub fn lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry_default()
+-> lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry {
+    <lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry as Inhabited>::default_value()
+}
+/// `_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry`: its default (a one-field class is its field).
+pub fn _private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry>>::mk(<lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry as Inhabited>::default_value())
 }

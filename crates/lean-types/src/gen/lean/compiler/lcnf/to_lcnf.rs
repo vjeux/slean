@@ -666,6 +666,14 @@ pub mod kinds {
     #[lean(raw = ignore_noncomputable)]
     pub struct CacheKey;
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::to_lcnf::Element as crate::lean::compiler::lcnf::to_lcnf::ElementApi>::jp(<crate::lean::compiler::lcnf::basic::FunDecl as crate::lean::compiler::lcnf::basic::FunDeclApi>::mk(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Param>>::new(), <crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean::compiler::lcnf::basic::Code as crate::lean::compiler::lcnf::basic::CodeApi>::jmp(<crate::lean::expr::FVarId as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::compiler::lcnf::basic::Arg>>::new()))))]
+    #[lean(name = "_private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.Element", rust = crate::lean::compiler::lcnf::to_lcnf::Element, inductive)]
+    #[lean(ctor = "jp", variant = Jp, mk = <crate::lean::compiler::lcnf::to_lcnf::Element as crate::lean::compiler::lcnf::to_lcnf::ElementApi>::jp(decl), fields(decl: crate::lean::compiler::lcnf::basic::FunDecl = "decl"))]
+    #[lean(ctor = "fun", variant = Fun, mk = <crate::lean::compiler::lcnf::to_lcnf::Element as crate::lean::compiler::lcnf::to_lcnf::ElementApi>::fun(decl), fields(decl: crate::lean::compiler::lcnf::basic::FunDecl = "decl"))]
+    #[lean(ctor = "let", variant = Let, mk = <crate::lean::compiler::lcnf::to_lcnf::Element as crate::lean::compiler::lcnf::to_lcnf::ElementApi>::r#let(decl), fields(decl: crate::lean::compiler::lcnf::basic::LetDecl = "decl"))]
+    #[lean(ctor = "cases", variant = Cases, mk = <crate::lean::compiler::lcnf::to_lcnf::Element as crate::lean::compiler::lcnf::to_lcnf::ElementApi>::cases(p, cases), fields(p: crate::lean::compiler::lcnf::basic::Param = "p", cases: crate::lean::compiler::lcnf::basic::Cases = "cases"))]
+    #[lean(ctor = "unreach", variant = Unreach, mk = <crate::lean::compiler::lcnf::to_lcnf::Element as crate::lean::compiler::lcnf::to_lcnf::ElementApi>::unreach(p), fields(p: crate::lean::compiler::lcnf::basic::Param = "p"))]
     pub struct Element;
     pub struct State;
 }

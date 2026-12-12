@@ -677,8 +677,26 @@ impl VarInfoApi for VarInfo {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct Context;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::explicit_rc::DerivedValInfo as crate::lean::compiler::lcnf::explicit_rc::DerivedValInfoApi>::mk(<lean_obj::LArray<crate::lean::expr::FVarId>>::new(), <crate::List<crate::lean::expr::FVarId> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.DerivedValInfo", rust = crate::lean::compiler::lcnf::explicit_rc::DerivedValInfo, structure)]
+    #[lean(field = "parents", get = parents, ty = lean_obj::LArray<crate::lean::expr::FVarId>)]
+    #[lean(field = "children", get = children, ty = crate::List<crate::lean::expr::FVarId>)]
     pub struct DerivedValInfo;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::explicit_rc::LiveVars as crate::lean::compiler::lcnf::explicit_rc::LiveVarsApi>::mk(<crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as crate::lean_std::data::hash_set::basic::HashSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean::expr::FVarId, lean_obj::Obj>>::nil(); 16]))))), <crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId> as crate::lean_std::data::hash_set::basic::HashSetApi<crate::lean::expr::FVarId>>::mk(<crate::lean_std::data::hash_map::basic::HashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::hash_map::basic::HashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::basic::DHashMap<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::basic::DHashMapApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(<crate::lean_std::data::d_hash_map::raw_def::Raw<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::raw_def::RawApi<crate::lean::expr::FVarId, lean_obj::Obj>>::mk(lean_obj::Nat::from_u64(0), lean_obj::LArray::from_vec(vec![<crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocList<crate::lean::expr::FVarId, lean_obj::Obj> as crate::lean_std::data::d_hash_map::internal::assoc_list::basic::AssocListApi<crate::lean::expr::FVarId, lean_obj::Obj>>::nil(); 16])))))))]
+    #[lean(name = "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.LiveVars", rust = crate::lean::compiler::lcnf::explicit_rc::LiveVars, structure)]
+    #[lean(field = "vars", get = vars, ty = crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>)]
+    #[lean(field = "borrows", get = borrows, ty = crate::lean_std::data::hash_set::basic::HashSet<crate::lean::expr::FVarId>)]
     pub struct LiveVars;
     pub struct State;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::lcnf::explicit_rc::VarInfo as crate::lean::compiler::lcnf::explicit_rc::VarInfoApi>::mk(false, false, false, lean_obj::Nat::from_u64(0), <crate::Option<crate::lean::compiler::lcnf::basic::CtorInfo> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.VarInfo", rust = crate::lean::compiler::lcnf::explicit_rc::VarInfo, structure)]
+    #[lean(field = "isPossibleRef", get = is_possible_ref, ty = bool)]
+    #[lean(field = "isDefiniteRef", get = is_definite_ref, ty = bool)]
+    #[lean(field = "persistent", get = persistent, ty = bool)]
+    #[lean(field = "idx", get = idx, ty = lean_obj::Nat)]
+    #[lean(field = "ctorInfo", get = ctor_info, ty = crate::Option<crate::lean::compiler::lcnf::basic::CtorInfo>)]
     pub struct VarInfo;
 }

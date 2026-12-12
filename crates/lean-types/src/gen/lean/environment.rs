@@ -6388,6 +6388,13 @@ pub mod kinds {
     );
     pub struct PersistentEnvExtensionState<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     pub struct AsyncConst;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::environment::AsyncConsts as crate::lean::environment::AsyncConstsApi>::mk(lean_obj::Nat::from_u64(0), <crate::List<crate::lean::environment::AsyncConst> as crate::ListApi<_>>::nil(), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj> as crate::lean::data::prefix_tree::PrefixTreeNodeApi<lean_obj::Obj, lean_obj::Obj>>::mk(<crate::Option<lean_obj::Obj> as crate::OptionApi<_>>::none(), <crate::lean_std::data::tree_map::raw::basic::Raw<lean_obj::Obj, crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>> as crate::lean_std::data::tree_map::raw::basic::RawApi<lean_obj::Obj, crate::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>>>::mk(<crate::lean_std::data::d_tree_map::raw::basic::Raw<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::raw::basic::RawApi<lean_obj::Obj, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()))))))]
+    #[lean(name = "_private.Lean.Environment.0.Lean.AsyncConsts", rust = crate::lean::environment::AsyncConsts, structure)]
+    #[lean(field = "size", get = size, ty = lean_obj::Nat)]
+    #[lean(field = "revList", get = rev_list, ty = crate::List<crate::lean::environment::AsyncConst>)]
+    #[lean(field = "map", get = map, ty = lean_obj::Obj)]
+    #[lean(field = "normalizedTrie", get = normalized_trie, ty = lean_obj::Obj)]
     pub struct AsyncConsts;
     pub struct AsyncContext;
     pub struct ConstPromiseVal;

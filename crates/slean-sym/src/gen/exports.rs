@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5b15b02895d33f0f
+//! ports.txt fingerprint: 2d52c3cd0ef79387
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -59,7 +59,7 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l_Lean_Cadical_instInhabitedState: u16, l_Lean_Cadical_instInhabitedState_default: u16, l_Lean_Cadical_instInhabitedStatus: u8, l_Lean_Cadical_instInhabitedStatus_default: u8, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
+    scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l_Lean_Cadical_instInhabitedState: u16, l_Lean_Cadical_instInhabitedState_default: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
     port "Lean.Cadical.instHashableState.hash" = crate::derived::lean_cadical_inst_hashable_state_hash {
         fn l_Lean_Cadical_instHashableState_hash(x0: u16) -> u64;
         boxed l_Lean_Cadical_instHashableState_hash___boxed;
@@ -70,6 +70,8 @@ lean_obj::export! {
         boxed l_Lean_Cadical_instHashableStatus_hash___boxed;
     }
     global l_Lean_Cadical_instHashableStatus = crate::derived::lean_cadical_inst_hashable_status;
+    global l_Lean_Cadical_instInhabitedStatus: u8 = crate::derived::lean_cadical_inst_inhabited_status;
+    global l_Lean_Cadical_instInhabitedStatus_default: u8 = crate::derived::lean_cadical_inst_inhabited_status_default;
     port "Lean.Cadical.instReprStatus.repr" = crate::derived::lean_cadical_inst_repr_status_repr {
         fn l_Lean_Cadical_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::basic::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Cadical_instReprStatus_repr___boxed;
@@ -276,12 +278,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l___private_Lean_Cadical_Internal_0__Lean_Cadical_Internal_SolverImpl];
-    scalar_globals [l_Lean_Cadical_Internal_instInhabitedStatus: u8, l_Lean_Cadical_Internal_instInhabitedStatus_default: u8];
+    scalar_globals [];
     port "Lean.Cadical.Internal.instHashableStatus.hash" = crate::derived::lean_cadical_internal_inst_hashable_status_hash {
         fn l_Lean_Cadical_Internal_instHashableStatus_hash(x0: u8 as lean_types::lean::cadical::internal::Status) -> u64;
         boxed l_Lean_Cadical_Internal_instHashableStatus_hash___boxed;
     }
     global l_Lean_Cadical_Internal_instHashableStatus = crate::derived::lean_cadical_internal_inst_hashable_status;
+    global l_Lean_Cadical_Internal_instInhabitedStatus: u8 = crate::derived::lean_cadical_internal_inst_inhabited_status;
+    global l_Lean_Cadical_Internal_instInhabitedStatus_default: u8 = crate::derived::lean_cadical_internal_inst_inhabited_status_default;
     port "Lean.Cadical.Internal.instReprStatus.repr" = crate::derived::lean_cadical_internal_inst_repr_status_repr {
         fn l_Lean_Cadical_Internal_instReprStatus_repr(x0: u8 as lean_types::lean::cadical::internal::Status, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lean_Cadical_Internal_instReprStatus_repr___boxed;
@@ -2263,8 +2267,8 @@ lean_obj::export! {
         l_Lean_Meta_Sym_Arith_normalize_x3f___redArg___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Sym.Arith.normalize?._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_Arith_instInhabitedNode_default, l_Lean_Meta_Sym_Arith_instMonadCommRingNormM, l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM, l_Lean_Meta_Sym_Arith_instMonadGetVarNormM, l_Lean_Meta_Sym_Arith_instMonadRingNormM, l_Lean_Meta_Sym_Arith_instMonadSemiringNormM, l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms, l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode];
-    scalar_globals [l_Lean_Meta_Sym_Arith_instInhabitedRelKind: u8, l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default: u8];
+    globals [l_Lean_Meta_Sym_Arith_instMonadCommRingNormM, l_Lean_Meta_Sym_Arith_instMonadCommSemiringNormM, l_Lean_Meta_Sym_Arith_instMonadGetVarNormM, l_Lean_Meta_Sym_Arith_instMonadRingNormM, l_Lean_Meta_Sym_Arith_instMonadSemiringNormM, l_Lean_Meta_Sym_Arith_sym_arith_maxDegree, l_Lean_Meta_Sym_Arith_sym_arith_maxTerms];
+    scalar_globals [];
     global l_Lean_Meta_Sym_Arith_instInhabitedKind = crate::derived::lean_meta_sym_arith_inst_inhabited_kind;
     global l_Lean_Meta_Sym_Arith_instInhabitedKind_default = crate::derived::lean_meta_sym_arith_inst_inhabited_kind_default;
     port "Lean.Meta.Sym.Arith.instBEqRelKind.beq" = crate::derived::lean_meta_sym_arith_inst_beq_rel_kind_beq {
@@ -2272,6 +2276,10 @@ lean_obj::export! {
         boxed l_Lean_Meta_Sym_Arith_instBEqRelKind_beq___boxed;
     }
     global l_Lean_Meta_Sym_Arith_instBEqRelKind = crate::derived::lean_meta_sym_arith_inst_beq_rel_kind;
+    global l_Lean_Meta_Sym_Arith_instInhabitedRelKind: u8 = crate::derived::lean_meta_sym_arith_inst_inhabited_rel_kind;
+    global l_Lean_Meta_Sym_Arith_instInhabitedRelKind_default: u8 = crate::derived::lean_meta_sym_arith_inst_inhabited_rel_kind_default;
+    global l___private_Lean_Meta_Sym_Arith_Norm_0__Lean_Meta_Sym_Arith_instInhabitedNode = crate::derived::_private_lean_meta_sym_arith_norm_0_lean_meta_sym_arith_inst_inhabited_node;
+    global l_Lean_Meta_Sym_Arith_instInhabitedNode_default = crate::derived::lean_meta_sym_arith_inst_inhabited_node_default;
     port "Lean.Meta.Sym.Arith.Kind.isRing" = crate::arith::norm::entry_kind_is_ring {
         fn l_Lean_Meta_Sym_Arith_Kind_isRing(x0: &lean_types::lean::meta::sym::arith::norm::Kind) -> bool;
         boxed l_Lean_Meta_Sym_Arith_Kind_isRing___boxed;
@@ -2841,7 +2849,10 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult_default: u8, l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult: u8];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_initFn_00___x40_Lean_Meta_Sym_Canon_1925315962____hygCtx___hyg_2_, constant l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult "_private.Lean.Meta.Sym.Canon.0.Lean.Meta.Sym.Canon.instInhabitedShouldCanonResult" u8, constant l_Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult_default "Lean.Meta.Sym.Canon.instInhabitedShouldCanonResult.default" u8] meta [];
+    global l___private_Lean_Meta_Sym_Canon_0__Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult: u8 = crate::derived::_private_lean_meta_sym_canon_0_lean_meta_sym_canon_inst_inhabited_should_canon_result;
+    global l_Lean_Meta_Sym_Canon_instInhabitedShouldCanonResult_default: u8 = crate::derived::lean_meta_sym_canon_inst_inhabited_should_canon_result_default;
     port "Lean.Meta.Sym.canon" = crate::canon::sym_canon value_only {
         fn l_Lean_Meta_Sym_canon(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_canon___boxed;
@@ -3911,8 +3922,11 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Sym_LiftLet_instInhabitedDecl_default, l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instInhabitedDecl];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Sym_LiftLet_instInhabitedDecl_default "Lean.Meta.Sym.LiftLet.instInhabitedDecl.default", constant l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instInhabitedDecl "_private.Lean.Meta.Sym.LiftLet.0.Lean.Meta.Sym.LiftLet.instInhabitedDecl"] meta [];
+    global l___private_Lean_Meta_Sym_LiftLet_0__Lean_Meta_Sym_LiftLet_instInhabitedDecl = crate::derived::_private_lean_meta_sym_lift_let_0_lean_meta_sym_lift_let_inst_inhabited_decl;
+    global l_Lean_Meta_Sym_LiftLet_instInhabitedDecl_default = crate::derived::lean_meta_sym_lift_let_inst_inhabited_decl_default;
     port "Lean.Meta.Sym.liftLets" = crate::lift_let::lift_lets value_only {
         fn l_Lean_Meta_Sym_liftLets(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot restored, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_liftLets___boxed;
@@ -7489,8 +7503,13 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default, l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default, l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry, l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default "Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default", constant l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry", constant l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default "Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default", constant l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel"] meta [];
+    global l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel = crate::derived::_private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model;
+    global l_Lean_Meta_Tactic_BVDecide_Cegar_instInhabitedFunModel_default = crate::derived::lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model_default;
+    global l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry = crate::derived::_private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry;
+    global l_Lean_Meta_Tactic_BVDecide_Cegar_FunModel_instInhabitedEntry_default = crate::derived::lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry_default;
     port "_private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.Entry.new" = crate::bv_decide::prover::cegar::function::entry_entry_new {
         fn l___private_Lean_Meta_Tactic_BVDecide_Prover_Cegar_Function_0__Lean_Meta_Tactic_BVDecide_Cegar_FunModel_Entry_new(x0: lean_obj::LArray<lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec>, x1: lean_types::lean_std::tactic::bv_decide::bitblast::bv_expr::basic::PackedBitVec, x2: lean_types::lean::expr::Expr) -> lean_types::lean::meta::tactic::bv_decide::prover::cegar::function::Entry;
     }

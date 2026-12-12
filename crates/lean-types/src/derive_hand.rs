@@ -453,3 +453,15 @@ impl<T: ToJson + lean_obj::Value> ToJson for TreeMap<LString, T> {
         <Json as JsonApi>::obj_(lean_obj::Value::from_obj(lean_obj::Value::into_obj(tree)))
     }
 }
+
+use crate::init::system::file_path::{FilePath, FilePathApi};
+/// `instance : Repr FilePath where reprPrec p := Repr.addAppParen ("FilePath.mk " ++ repr
+/// p.toString)` (Init/System/FilePath.lean).
+impl Repr for FilePath {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        crate::derive::add_app_paren(
+            app(text("FilePath.mk "), self.to_string().repr_prec::<R>(0)),
+            prec,
+        )
+    }
+}

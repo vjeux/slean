@@ -1647,6 +1647,10 @@ impl crate::BoxedScalar for TaskState {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AccessRight;
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "IO.FS.DirEntry", rust = crate::init::system::io::DirEntry, structure)]
+    #[lean(reprfield = "root", get = root)]
+    #[lean(reprfield = "fileName", get = file_name)]
     pub struct DirEntry;
     #[derive(lean_derive::Repr)]
     #[lean(name = "IO.FS.Metadata", rust = crate::init::system::io::Metadata, structure)]

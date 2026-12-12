@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b9df84df70d806ae
+//! ports.txt fingerprint: aa4e3399bec4e7e7
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -601,7 +601,9 @@ lean_obj::export! {
     ];
     aliases [l_Lean_Elab_Do_instInhabitedDoOps, l_Lean_Elab_Do_instInhabitedDoOps_default];
     globals [l_Lean_Elab_Do_doElemElabAttribute, l_Lean_Elab_Do_experimental_intrinsic, l_Lean_Elab_Do_instInhabitedContInfo, l_Lean_Elab_Do_instInhabitedContInfo_default, l_Lean_Elab_Do_instInhabitedDoElemCont, l_Lean_Elab_Do_instInhabitedDoElemCont_default, l_Lean_Elab_Do_instInhabitedReturnCont, l_Lean_Elab_Do_instInhabitedReturnCont_default, l_Lean_Elab_Do_instToMessageDataMutVar];
-    scalar_globals [l_Lean_Elab_Do_instInhabitedDoElemContKind: u8, l_Lean_Elab_Do_instInhabitedDoElemContKind_default: u8];
+    scalar_globals [];
+    global l_Lean_Elab_Do_instInhabitedDoElemContKind: u8 = crate::derived::lean_elab_do_inst_inhabited_do_elem_cont_kind;
+    global l_Lean_Elab_Do_instInhabitedDoElemContKind_default: u8 = crate::derived::lean_elab_do_inst_inhabited_do_elem_cont_kind_default;
     global l_Lean_Elab_Do_instInhabitedMutVar = crate::derived::lean_elab_do_inst_inhabited_mut_var;
     global l_Lean_Elab_Do_instInhabitedMutVar_default = crate::derived::lean_elab_do_inst_inhabited_mut_var_default;
     port "Lean.Elab.Do.CodeLiveness.lub" = crate::do_::basic::code_liveness_lub {

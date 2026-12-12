@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c7a36814b869011b
+//! ports.txt fingerprint: 8fb56448b0cc6924
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -499,7 +499,9 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_LibrarySuggestions_librarySuggestionsAttr, l_Lean_LibrarySuggestions_librarySuggestionsExt, l_Lean_LibrarySuggestions_moduleDenyListExt, l_Lean_LibrarySuggestions_nameDenyListExt, l_Lean_LibrarySuggestions_typePrefixDenyListExt];
-    scalar_globals [l_Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind_default: u8, l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind: u8];
+    scalar_globals [];
+    global l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind: u8 = crate::derived::_private_lean_library_suggestions_basic_0_lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind;
+    global l_Lean_Expr_FoldRelevantConstantsImpl_instInhabitedArgKind_default: u8 = crate::derived::lean_expr_fold_relevant_constants_impl_inst_inhabited_arg_kind_default;
     port "_private.Lean.LibrarySuggestions.Basic.0.Lean.Expr.FoldRelevantConstantsImpl.argKinds" = crate::library_suggestions::basic::arg_kinds {
         fn l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_argKinds(x0: lean_types::lean::expr::Expr, x1: lean_obj::Nat, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::LArray<lean_types::Boxed<lean_types::lean::library_suggestions::basic::ArgKind>> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_LibrarySuggestions_Basic_0__Lean_Expr_FoldRelevantConstantsImpl_argKinds___boxed;
@@ -1695,7 +1697,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Std_Sync_Channel, runtime_initialize_Lean_Language_Lean, runtime_initialize_Lean_Server_FileWorker_Utils, runtime_initialize_Lean_Server_FileWorker_RequestHandling, runtime_initialize_Lean_Server_FileWorker_WidgetRequests, runtime_initialize_Lean_Server_FileWorker_SetupFile, runtime_initialize_Lean_Server_Completion_ImportCompletion, runtime_initialize_Lean_Server_CodeActions_UnknownIdentifier, runtime_initialize_Init_Data_String_OrderInstances] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default];
+    aliases [];
     globals [l_Lean_Server_FileWorker_server_reportDelayMs, l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_3591085687____hygCtx___hyg_4_ -> l_Lean_Server_FileWorker_server_reportDelayMs, init l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_initFn_00___x40_Lean_Server_FileWorker_1535841126____hygCtx___hyg_2_ -> l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_importsLoadedRef] meta [];
@@ -1703,6 +1705,8 @@ lean_obj::export! {
     global l_Lean_Server_FileWorker_instInhabitedOutputMessage_default = crate::derived::lean_server_file_worker_inst_inhabited_output_message_default;
     global l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo = crate::derived::lean_server_file_worker_inst_inhabited_partial_handler_info;
     global l_Lean_Server_FileWorker_instInhabitedPartialHandlerInfo_default = crate::derived::lean_server_file_worker_inst_inhabited_partial_handler_info_default;
+    global l___private_Lean_Server_FileWorker_0__Lean_Server_FileWorker_instInhabitedReportSnapshotsState = crate::derived::_private_lean_server_file_worker_0_lean_server_file_worker_inst_inhabited_report_snapshots_state;
+    global l_Lean_Server_FileWorker_instInhabitedReportSnapshotsState_default = crate::derived::lean_server_file_worker_inst_inhabited_report_snapshots_state_default;
     port "Lean.Server.FileWorker.OutputMessage.ofLspResponse" = crate::server::file_worker::output_message_of_lsp_response {
         fn l_Lean_Server_FileWorker_OutputMessage_ofLspResponse(x0: lean_types::lean::data::json_rpc::RequestID, x1: lean_types::lean::server::requests::SerializedLspResponse) -> lean_types::lean::server::file_worker::OutputMessage;
     }
@@ -2158,7 +2162,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Server_Requests, runtime_initialize_Lean_DocString_View] meta [];
     forward [
     ];
-    aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default, l_Lean_Server_FileWorker_noHighlightKinds];
+    aliases [l_Lean_Server_FileWorker_docKinds, l_Lean_Server_FileWorker_noHighlightKinds];
     globals [l_Lean_Server_FileWorker_keywordSemanticTokenMap];
     scalar_globals [];
     port "Lean.Server.FileWorker.instBEqAbsoluteLspSemanticToken.beq" = crate::derived::lean_server_file_worker_inst_beq_absolute_lsp_semantic_token_beq {
@@ -2181,6 +2185,8 @@ lean_obj::export! {
     global l_Lean_Server_FileWorker_instToJsonAbsoluteLspSemanticToken = crate::derived::lean_server_file_worker_inst_to_json_absolute_lsp_semantic_token;
     global l_Lean_Server_FileWorker_instInhabitedSemanticTokensState = crate::derived::lean_server_file_worker_inst_inhabited_semantic_tokens_state;
     global l_Lean_Server_FileWorker_instInhabitedSemanticTokensState_default = crate::derived::lean_server_file_worker_inst_inhabited_semantic_tokens_state_default;
+    global l___private_Lean_Server_FileWorker_SemanticHighlighting_0__Lean_Server_FileWorker_instInhabitedHandleOverlapState = crate::derived::_private_lean_server_file_worker_semantic_highlighting_0_lean_server_file_worker_inst_inhabited_handle_overlap_state;
+    global l_Lean_Server_FileWorker_instInhabitedHandleOverlapState_default = crate::derived::lean_server_file_worker_inst_inhabited_handle_overlap_state_default;
     port "Lean.Server.FileWorker.computeAbsoluteLspSemanticTokens" = crate::server::file_worker::semantic_highlighting::compute_absolute_lsp_semantic_tokens {
         fn l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens(x0: lean_types::lean::data::position::FileMap, x1: &lean_types::init::prelude::PosRaw, x2: &lean_types::Option<lean_types::init::prelude::PosRaw>, x3: &lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::LeanSemanticToken>) -> lean_obj::LArray<lean_types::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>;
         boxed l_Lean_Server_FileWorker_computeAbsoluteLspSemanticTokens___boxed;
@@ -5089,10 +5095,13 @@ lean_obj::export! {
         l_Lean_Widget_instToJsonRpcEncodablePacket_toJson_00___x40_Lean_Widget_InteractiveDiagnostic_3833933514____hygCtx___hyg_58____boxed(O) -> O; // Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 (boxed)
     ];
     aliases [];
-    globals [l_Lean_Widget_instInhabitedEmbedFmt_default, l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Widget_instInhabitedMsgEmbed_default "Lean.Widget.instInhabitedMsgEmbed.default", constant l_Lean_Widget_instInhabitedMsgEmbed "Lean.Widget.instInhabitedMsgEmbed", constant l_Lean_Widget_instInhabitedEmbedFmt_default "Lean.Widget.instInhabitedEmbedFmt.default", constant l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt "_private.Lean.Widget.InteractiveDiagnostic.0.Lean.Widget.instInhabitedEmbedFmt"] meta [];
     global l_Lean_Widget_instInhabitedMsgEmbed = crate::derived::lean_widget_inst_inhabited_msg_embed;
     global l_Lean_Widget_instInhabitedMsgEmbed_default = crate::derived::lean_widget_inst_inhabited_msg_embed_default;
+    global l___private_Lean_Widget_InteractiveDiagnostic_0__Lean_Widget_instInhabitedEmbedFmt = crate::derived::_private_lean_widget_interactive_diagnostic_0_lean_widget_inst_inhabited_embed_fmt;
+    global l_Lean_Widget_instInhabitedEmbedFmt_default = crate::derived::lean_widget_inst_inhabited_embed_fmt_default;
     port "Lean.Widget.InteractiveDiagnostic.toDiagnostic" = crate::widget::interactive_diagnostic::interactive_diagnostic_to_diagnostic {
         fn l_Lean_Widget_InteractiveDiagnostic_toDiagnostic(x0: lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_types::lean::widget::tagged_text::TaggedText<lean_types::lean::widget::interactive_diagnostic::MsgEmbed>>) -> lean_types::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>;
     }
@@ -5249,10 +5258,12 @@ lean_obj::export! {
         l_Lean_Widget_instToJsonTaggedText_toJson(O, O, O) -> O; // Lean.Widget.instToJsonTaggedText.toJson def (Erased, Object, Object) : TObject
         l_Lean_Widget_instToJsonTaggedText_toJson___redArg(O, O) -> O; // Lean.Widget.instToJsonTaggedText.toJson._redArg def (Object, Object) : TObject
     ];
-    aliases [l_Lean_Widget_TaggedText_instInhabitedTaggedState_default];
+    aliases [];
     globals [l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" box u32 32] meta [];
+    global l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instInhabitedTaggedState = crate::derived::_private_lean_widget_tagged_text_0_lean_widget_tagged_text_inst_inhabited_tagged_state;
+    global l_Lean_Widget_TaggedText_instInhabitedTaggedState_default = crate::derived::lean_widget_tagged_text_inst_inhabited_tagged_state_default;
     port "Lean.Widget.TaggedText.appendText" = crate::widget::tagged_text::append_text {
         fn l_Lean_Widget_TaggedText_appendText(x0: _ O, x1: lean_obj::LString, x2: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>;
         red_arg l_Lean_Widget_TaggedText_appendText___redArg(x1, x2);

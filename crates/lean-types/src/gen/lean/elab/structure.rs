@@ -1821,5 +1821,13 @@ pub mod kinds {
     #[lean(field = "parents", get = parents, ty = lean_obj::LArray<crate::lean::elab::structure::StructParentView>)]
     #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::elab::structure::StructFieldView>)]
     pub struct StructView;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::structure::State as crate::lean::elab::structure::StateApi>::mk(lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf())))]
+    #[lean(name = "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.State", rust = crate::lean::elab::structure::State, structure)]
+    #[lean(field = "parents", get = parents, ty = lean_obj::LArray<crate::lean::elab::structure::StructParentInfo>)]
+    #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::elab::structure::StructFieldInfo>)]
+    #[lean(field = "fieldIdx", get = field_idx, ty = lean_obj::Obj)]
+    #[lean(field = "ancestorFieldIdx", get = ancestor_field_idx, ty = lean_obj::Obj)]
+    #[lean(field = "fvarIdFieldIdx", get = fvar_id_field_idx, ty = lean_obj::Obj)]
     pub struct State;
 }

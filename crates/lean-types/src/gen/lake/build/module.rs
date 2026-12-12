@@ -534,6 +534,13 @@ impl TransImportEntryApi for TransImportEntry {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::build::module::ModuleDeps as crate::lake::build::module::ModuleDepsApi>::mk(lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "_private.Lake.Build.Module.0.Lake.ModuleDeps", rust = crate::lake::build::module::ModuleDeps, structure)]
+    #[lean(field = "dynlibs", get = dynlibs, ty = lean_obj::LArray<crate::lake::config::dynlib::Dynlib>)]
+    #[lean(field = "plugins", get = plugins, ty = lean_obj::LArray<crate::lake::config::dynlib::Dynlib>)]
+    #[lean(reprfield = "dynlibs", get = dynlibs)]
+    #[lean(reprfield = "plugins", get = plugins)]
     pub struct ModuleDeps;
     pub struct ModuleFetchState;
     pub struct ModuleImportData;

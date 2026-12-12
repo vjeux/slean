@@ -24,6 +24,14 @@ pub fn lean_elab_do_inst_inhabited_control_info() -> lean_types::init::prelude::
         ),
     )
 }
+/// `Lean.Elab.Do.instInhabitedDoElemContKind.default`: a scalar constant.
+pub fn lean_elab_do_inst_inhabited_do_elem_cont_kind_default() -> u8 {
+    <lean_types::lean::elab::r#do::basic::DoElemContKind as Inhabited>::default_value() as u8
+}
+/// `Lean.Elab.Do.instInhabitedDoElemContKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_elab_do_inst_inhabited_do_elem_cont_kind() -> u8 {
+    lean_elab_do_inst_inhabited_do_elem_cont_kind_default()
+}
 /// `Lean.Elab.Do.instInhabitedMutVar.default`.
 pub fn lean_elab_do_inst_inhabited_mut_var_default() -> lean_types::lean::elab::r#do::basic::MutVar
 {

@@ -147,6 +147,14 @@ pub fn lean_elab_tactic_do_inst_beq_uses() -> lean_types::init::prelude::BEq<
         lean_elab_tactic_do_inst_beq_uses_closure(),
     ))
 }
+/// `Lean.Elab.Tactic.Do.instInhabitedUses.default`: a scalar constant.
+pub fn lean_elab_tactic_do_inst_inhabited_uses_default() -> u8 {
+    <lean_types::lean::elab::tactic::r#do::let_elim::Uses as Inhabited>::default_value() as u8
+}
+/// `Lean.Elab.Tactic.Do.instInhabitedUses`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_elab_tactic_do_inst_inhabited_uses() -> u8 {
+    lean_elab_tactic_do_inst_inhabited_uses_default()
+}
 /// `Lean.Elab.Tactic.Do.instOrdUses.ord`.
 pub fn lean_elab_tactic_do_inst_ord_uses_ord(
     a: lean_types::lean::elab::tactic::r#do::let_elim::Uses,

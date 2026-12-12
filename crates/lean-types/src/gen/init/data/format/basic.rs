@@ -998,6 +998,12 @@ pub mod kinds {
     pub struct FlattenAllowability;
     pub struct MonadPrettyFormat<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct ToFormat<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::init::data::format::basic::SpaceResult as crate::init::data::format::basic::SpaceResultApi>::mk(false, false, lean_obj::Nat::from_u64(0)))]
+    #[lean(name = "_private.Init.Data.Format.Basic.0.Std.Format.SpaceResult", rust = crate::init::data::format::basic::SpaceResult, structure)]
+    #[lean(field = "foundLine", get = found_line, ty = bool)]
+    #[lean(field = "foundFlattenedHardLine", get = found_flattened_hard_line, ty = bool)]
+    #[lean(field = "space", get = space, ty = lean_obj::Nat)]
     pub struct SpaceResult;
     pub struct State;
     pub struct WorkGroup;

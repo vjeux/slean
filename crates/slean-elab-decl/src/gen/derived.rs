@@ -149,3 +149,13 @@ pub fn lean_elab_term_collect_pattern_vars_inst_inhabited_state()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pattern_var::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pattern_var::State>>::mk(<lean_types::lean::elab::pattern_var::State as Inhabited>::default_value())
 }
+/// `Lean.Elab.Command.Structure.instInhabitedState.default`.
+pub fn lean_elab_command_structure_inst_inhabited_state_default()
+-> lean_types::lean::elab::structure::State {
+    <lean_types::lean::elab::structure::State as Inhabited>::default_value()
+}
+/// `_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedState`: its default (a one-field class is its field).
+pub fn _private_lean_elab_structure_0_lean_elab_command_structure_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::elab::structure::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::elab::structure::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::structure::State>>::mk(<lean_types::lean::elab::structure::State as Inhabited>::default_value())
+}

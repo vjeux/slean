@@ -28,3 +28,6 @@ instances a `deriving instance` command put in another module than their type's.
 #eval repr (HeadIndex.mvar ⟨`m⟩)
 #eval repr (HeadIndex.fvar ⟨`x.y⟩)
 #eval repr (HeadIndex.proj `Prod 1)
+#eval repr ({ path := "lib/x.so", initFn? := some "init" } : Plugin)
+#eval repr ({ olean? := some "a/B.olean", c? := some "c/B.c" } : ModuleArtifacts)
+#eval repr (ImportArtifacts.ofArrays #[#["a.olean"], #["b.ir"]])

@@ -2197,5 +2197,16 @@ pub mod kinds {
     pub struct PendingField;
     pub struct SavedState;
     pub struct StructInstContext;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::elab::struct_inst::StructInstState as crate::lean::elab::struct_inst::StructInstStateApi>::mk(<crate::lean::expr::Expr as crate::lean::expr::ExprApi>::r#const(<crate::init::prelude::Name as crate::init::prelude::NameApi>::str(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LString::new("_inhabitedExprDummy")), <crate::List<crate::lean::level::Level> as crate::ListApi<_>>::nil()), <crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name> as crate::lean_std::data::tree_set::basic::TreeSetApi<crate::init::prelude::Name>>::mk(<crate::lean_std::data::tree_map::basic::TreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::tree_map::basic::TreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::basic::DTreeMap<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::basic::DTreeMapApi<crate::init::prelude::Name, lean_obj::Obj>>::mk(<crate::lean_std::data::d_tree_map::internal::def::Impl<crate::init::prelude::Name, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<crate::init::prelude::Name, lean_obj::Obj>>::leaf()))), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::Value::into_obj(<crate::lean_std::data::d_tree_map::internal::def::Impl<lean_obj::Obj, lean_obj::Obj> as crate::lean_std::data::d_tree_map::internal::def::ImplApi<lean_obj::Obj, lean_obj::Obj>>::leaf()), lean_obj::LArray::from_vec(vec![])))]
+    #[lean(name = "_private.Lean.Elab.StructInst.0.Lean.Elab.Term.StructInst.StructInstState", rust = crate::lean::elab::struct_inst::StructInstState, structure)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::expr::Expr)]
+    #[lean(field = "structNameSet", get = struct_name_set, ty = crate::lean_std::data::tree_set::basic::TreeSet<crate::init::prelude::Name>)]
+    #[lean(field = "fieldMap", get = field_map, ty = lean_obj::Obj)]
+    #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "instMVars", get = inst_m_vars, ty = lean_obj::LArray<crate::lean::expr::MVarId>)]
+    #[lean(field = "liftedFVars", get = lifted_f_vars, ty = lean_obj::LArray<crate::lean::expr::Expr>)]
+    #[lean(field = "liftedFVarRemap", get = lifted_f_var_remap, ty = lean_obj::Obj)]
+    #[lean(field = "optParamFields", get = opt_param_fields, ty = lean_obj::LArray<crate::Prod<crate::init::prelude::Name, crate::Prod<crate::lean::expr::Expr, crate::Boxed<bool>>>>)]
     pub struct StructInstState;
 }

@@ -82,6 +82,15 @@ pub fn lean_compiler_inst_hashable_inline_attribute_kind() -> lean_types::init::
         lean_compiler_inst_hashable_inline_attribute_kind_closure(),
     ))
 }
+/// `Lean.Compiler.instInhabitedInlineAttributeKind.default`: a scalar constant.
+pub fn lean_compiler_inst_inhabited_inline_attribute_kind_default() -> u8 {
+    <lean_types::lean::compiler::inline_attrs::InlineAttributeKind as Inhabited>::default_value()
+        as u8
+}
+/// `Lean.Compiler.instInhabitedInlineAttributeKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_compiler_inst_inhabited_inline_attribute_kind() -> u8 {
+    lean_compiler_inst_inhabited_inline_attribute_kind_default()
+}
 /// `Lean.Compiler.LCNF.instInhabitedCtorFieldInfo.default`.
 pub fn lean_compiler_lcnf_inst_inhabited_ctor_field_info_default()
 -> lean_types::lean::compiler::lcnf::to_impure_type::CtorFieldInfo {
@@ -133,6 +142,15 @@ pub fn lean_compiler_lcnf_inst_beq_ownedness() -> lean_types::init::prelude::BEq
     >>::mk(lean_obj::Value::into_obj(
         lean_compiler_lcnf_inst_beq_ownedness_closure(),
     ))
+}
+/// `Lean.Compiler.LCNF.instInhabitedOwnedness.default`: a scalar constant.
+pub fn lean_compiler_lcnf_inst_inhabited_ownedness_default() -> u8 {
+    <lean_types::lean::compiler::lcnf::propagate_borrow::Ownedness as Inhabited>::default_value()
+        as u8
+}
+/// `Lean.Compiler.LCNF.instInhabitedOwnedness`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_compiler_lcnf_inst_inhabited_ownedness() -> u8 {
+    lean_compiler_lcnf_inst_inhabited_ownedness_default()
 }
 /// `Lean.Compiler.LCNF.instInhabitedSimpleGroundArg.default`.
 pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_arg_default()
@@ -191,6 +209,15 @@ pub fn lean_compiler_inst_beq_specialize_attribute_kind() -> lean_types::init::p
     >>::mk(lean_obj::Value::into_obj(
         lean_compiler_inst_beq_specialize_attribute_kind_closure(),
     ))
+}
+/// `Lean.Compiler.instInhabitedSpecializeAttributeKind.default`: a scalar constant.
+pub fn lean_compiler_inst_inhabited_specialize_attribute_kind_default() -> u8 {
+    <lean_types::lean::compiler::specialize::SpecializeAttributeKind as Inhabited>::default_value()
+        as u8
+}
+/// `Lean.Compiler.instInhabitedSpecializeAttributeKind`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_compiler_inst_inhabited_specialize_attribute_kind() -> u8 {
+    lean_compiler_inst_inhabited_specialize_attribute_kind_default()
 }
 /// `Lean.instBEqExternAttrData.beq`.
 pub fn lean_inst_beq_extern_attr_data_beq(
@@ -567,6 +594,45 @@ pub fn lean_ir_inst_repr_var_id()
 -> lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> {
     <lean_types::init::data::repr::Repr<lean_types::lean::compiler::ir::basic::VarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::compiler::ir::basic::VarId>>::mk(lean_obj::Value::into_obj(lean_ir_inst_repr_var_id_closure()))
 }
+/// `Lean.Compiler.LCNF.instInhabitedDerivedValInfo.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_derived_val_info_default()
+-> lean_types::lean::compiler::lcnf::explicit_rc::DerivedValInfo {
+    <lean_types::lean::compiler::lcnf::explicit_rc::DerivedValInfo as Inhabited>::default_value()
+}
+/// `_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedDerivedValInfo`: its default (a one-field class is its field).
+pub fn _private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_derived_val_info()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::explicit_rc::DerivedValInfo,
+> {
+    <lean_types::init::prelude::Inhabited<
+        lean_types::lean::compiler::lcnf::explicit_rc::DerivedValInfo,
+    > as lean_types::init::prelude::InhabitedApi<
+        lean_types::lean::compiler::lcnf::explicit_rc::DerivedValInfo,
+    >>::mk(
+        <lean_types::lean::compiler::lcnf::explicit_rc::DerivedValInfo as Inhabited>::default_value(
+        ),
+    )
+}
+/// `Lean.Compiler.LCNF.instInhabitedLiveVars.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_live_vars_default()
+-> lean_types::lean::compiler::lcnf::explicit_rc::LiveVars {
+    <lean_types::lean::compiler::lcnf::explicit_rc::LiveVars as Inhabited>::default_value()
+}
+/// `_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedLiveVars`: its default (a one-field class is its field).
+pub fn _private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_live_vars()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::explicit_rc::LiveVars> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::explicit_rc::LiveVars> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::explicit_rc::LiveVars>>::mk(<lean_types::lean::compiler::lcnf::explicit_rc::LiveVars as Inhabited>::default_value())
+}
+/// `Lean.Compiler.LCNF.instInhabitedVarInfo.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_var_info_default()
+-> lean_types::lean::compiler::lcnf::explicit_rc::VarInfo {
+    <lean_types::lean::compiler::lcnf::explicit_rc::VarInfo as Inhabited>::default_value()
+}
+/// `_private.Lean.Compiler.LCNF.ExplicitRC.0.Lean.Compiler.LCNF.instInhabitedVarInfo`: its default (a one-field class is its field).
+pub fn _private_lean_compiler_lcnf_explicit_rc_0_lean_compiler_lcnf_inst_inhabited_var_info()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::explicit_rc::VarInfo> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::explicit_rc::VarInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::explicit_rc::VarInfo>>::mk(<lean_types::lean::compiler::lcnf::explicit_rc::VarInfo as Inhabited>::default_value())
+}
 /// `_private.Lean.Compiler.LCNF.InferBorrow.0.Lean.Compiler.LCNF.ParamMap.instBEqKey.beq`.
 pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_beq_key_beq(
     a: &lean_types::lean::compiler::lcnf::infer_borrow::Key,
@@ -597,4 +663,26 @@ lean_obj::import! {
 pub fn _private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key()
 -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::infer_borrow::Key> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::lcnf::infer_borrow::Key> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::lcnf::infer_borrow::Key>>::mk(lean_obj::Value::into_obj(_private_lean_compiler_lcnf_infer_borrow_0_lean_compiler_lcnf_param_map_inst_hashable_key_closure()))
+}
+/// `Lean.Compiler.LCNF.instInhabitedState.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_state_default()
+-> lean_types::lean::compiler::lcnf::propagate_borrow::State {
+    <lean_types::lean::compiler::lcnf::propagate_borrow::State as Inhabited>::default_value()
+}
+/// `_private.Lean.Compiler.LCNF.PropagateBorrow.0.Lean.Compiler.LCNF.instInhabitedState`: its default (a one-field class is its field).
+pub fn _private_lean_compiler_lcnf_propagate_borrow_0_lean_compiler_lcnf_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::propagate_borrow::State> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::propagate_borrow::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::propagate_borrow::State>>::mk(<lean_types::lean::compiler::lcnf::propagate_borrow::State as Inhabited>::default_value())
+}
+/// `Lean.Compiler.LCNF.instInhabitedSimpleGroundValue.default`.
+pub fn lean_compiler_lcnf_inst_inhabited_simple_ground_value_default()
+-> lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue {
+    <lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as Inhabited>::default_value()
+}
+/// `_private.Lean.Compiler.LCNF.SimpleGroundExpr.0.Lean.Compiler.LCNF.instInhabitedSimpleGroundValue`: its default (a one-field class is its field).
+pub fn _private_lean_compiler_lcnf_simple_ground_expr_0_lean_compiler_lcnf_inst_inhabited_simple_ground_value()
+-> lean_types::init::prelude::Inhabited<
+    lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue,
+> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue>>::mk(<lean_types::lean::compiler::lcnf::simple_ground_expr::SimpleGroundValue as Inhabited>::default_value())
 }

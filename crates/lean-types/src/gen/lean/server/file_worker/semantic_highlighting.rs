@@ -630,5 +630,11 @@ pub mod kinds {
     #[lean(default = <crate::lean::server::file_worker::semantic_highlighting::SemanticTokensState as crate::lean::server::file_worker::semantic_highlighting::SemanticTokensStateApi>::mk_())]
     #[lean(name = "Lean.Server.FileWorker.SemanticTokensState", rust = crate::lean::server::file_worker::semantic_highlighting::SemanticTokensState, structure)]
     pub struct SemanticTokensState;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::server::file_worker::semantic_highlighting::HandleOverlapState as crate::lean::server::file_worker::semantic_highlighting::HandleOverlapStateApi>::mk(<lean_obj::LArray<crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>>::new(), <crate::Option<crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as crate::OptionApi<_>>::none(), <crate::List<crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken> as crate::ListApi<_>>::nil()))]
+    #[lean(name = "_private.Lean.Server.FileWorker.SemanticHighlighting.0.Lean.Server.FileWorker.HandleOverlapState", rust = crate::lean::server::file_worker::semantic_highlighting::HandleOverlapState, structure)]
+    #[lean(field = "nonOverlapping", get = non_overlapping, ty = lean_obj::LArray<crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>)]
+    #[lean(field = "current?", get = current_q, ty = crate::Option<crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>)]
+    #[lean(field = "surrounding", get = surrounding, ty = crate::List<crate::lean::server::file_worker::semantic_highlighting::AbsoluteLspSemanticToken>)]
     pub struct HandleOverlapState;
 }
