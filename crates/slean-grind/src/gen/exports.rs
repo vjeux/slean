@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e8536b53f1cfa272
+//! ports.txt fingerprint: 04a65e10602679fe
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -7778,6 +7778,25 @@ lean_obj::export! {
     port "Lean.Meta.Grind.Homo.processNewDiseq" = crate::homomorphism::process_new_diseq {
         fn l_Lean_Meta_Grind_Homo_processNewDiseq(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Homo_processNewDiseq___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatDiv" = crate::homomorphism::mk_nat_div {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkNatDiv(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatMod" = crate::homomorphism::mk_nat_mod {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkNatMod(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.mkNatEqRefl" = crate::homomorphism::mk_nat_eq_refl {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_mkNatEqRefl(x0: lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getPreds" = crate::homomorphism::get_preds {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getPreds(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getPreds___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getPreds___redArg(x0 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getPreds___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.getSourceTypes" = crate::homomorphism::get_source_types {
+        fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getSourceTypes(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name> via lean_types::monad::GoalM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getSourceTypes___boxed;
+        red_arg l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getSourceTypes___redArg(x0 borrowed, x8 borrowed, x9 borrowed, void) boxed l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_getSourceTypes___redArg___boxed;
     }
     port "_private.Lean.Meta.Tactic.Grind.Homomorphism.0.Lean.Meta.Grind.Homo.init" = crate::homomorphism::entry_init {
         fn l___private_Lean_Meta_Tactic_Grind_Homomorphism_0__Lean_Meta_Grind_Homo_init(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio () via lean_types::monad::GoalM<'_>;

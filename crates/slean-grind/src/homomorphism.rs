@@ -79,7 +79,7 @@ fn app_n(f: Expr, args: &[Expr]) -> Expr {
 }
 
 /// `mkNatDiv a b` (private).
-fn mk_nat_div(a: Expr, b: Expr) -> Expr {
+pub fn mk_nat_div(a: Expr, b: Expr) -> Expr {
     let inst = lean_calls::lean::expr::NAT_MK_INST_H_DIV.get().clone();
     app_n(
         Expr::r#const(HDIV_HDIV.get().clone(), levels(3)),
@@ -88,7 +88,7 @@ fn mk_nat_div(a: Expr, b: Expr) -> Expr {
 }
 
 /// `mkNatMod a b` (private).
-fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
+pub fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
     let inst = lean_calls::lean::expr::NAT_MK_INST_H_MOD.get().clone();
     app_n(
         Expr::r#const(HMOD_HMOD.get().clone(), levels(3)),
@@ -97,7 +97,7 @@ fn mk_nat_mod(a: Expr, b: Expr) -> Expr {
 }
 
 /// `mkNatEqRefl a` (private).
-fn mk_nat_eq_refl(a: Expr) -> Expr {
+pub fn mk_nat_eq_refl(a: Expr) -> Expr {
     let one = lean_types::lean::level::Level::succ(lean_types::lean::level::Level::zero());
     app_n(
         Expr::r#const(EQ_REFL.get().clone(), List::from_vec(vec![one])),
@@ -360,13 +360,13 @@ fn init(g: &mut GoalM<'_>) -> Res<()> {
 }
 
 /// `getPreds` (private).
-fn get_preds(g: &mut GoalM<'_>) -> Res<Obj> {
+pub fn get_preds(g: &mut GoalM<'_>) -> Res<Obj> {
     init(g)?;
     Ok(get_state(g)?.preds().clone())
 }
 
 /// `getSourceTypes` (private).
-fn get_source_types(g: &mut GoalM<'_>) -> Res<TreeSet<Name>> {
+pub fn get_source_types(g: &mut GoalM<'_>) -> Res<TreeSet<Name>> {
     init(g)?;
     Ok(get_state(g)?.source_types().clone())
 }
