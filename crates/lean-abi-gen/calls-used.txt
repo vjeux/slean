@@ -4702,6 +4702,8 @@ lean::parser::extension::PARSER_ALIASES2INFO_REF
 lean::parser::extension::PARSER_ALIASES_REF
 lean::parser::extension::PARSER_ATTRIBUTE_HOOKS
 lean::parser::extension::PARSER_EXTENSION
+lean::parser::extension::add_builtin_leading_parser
+lean::parser::extension::add_builtin_trailing_parser
 lean::parser::extension::add_parser_tokens
 lean::parser::extension::command_parser
 lean::parser::extension::ensure_binary_parser_alias

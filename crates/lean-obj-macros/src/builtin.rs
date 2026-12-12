@@ -66,6 +66,10 @@ struct Args {
     /// A grind propagator's directions: `up` (↑) and/or `down` (↓) (`builtin_grind_propagator`).
     up: bool,
     down: bool,
+    /// A parser's `trailing` (`addBuiltinTrailingParser`; default leading) and priority
+    /// (`builtin_parser`; default 1000, Lean's `eval_prio default`).
+    trailing: bool,
+    prio: Option<LitStr>,
 }
 
 impl Parse for Args {
@@ -77,7 +81,8 @@ impl Parse for Args {
         };
         let (mut decl, mut lean_src, mut range, mut selection) = (None, None, None, None);
         let (mut doc, mut pre, mut up, mut down) = (false, false, false, false);
-        let (mut keys, mut sets, mut phase) = (None, None, None);
+        let mut trailing = false;
+        let (mut keys, mut sets, mut phase, mut prio) = (None, None, None, None);
         let mut first = key.is_none();
         while !input.is_empty() {
             if !first {
@@ -93,6 +98,7 @@ impl Parse for Args {
                 "pre" => Some(&mut pre),
                 "up" => Some(&mut up),
                 "down" => Some(&mut down),
+                "trailing" => Some(&mut trailing),
                 _ => None,
             };
             if let Some(f) = flag {
@@ -109,6 +115,7 @@ impl Parse for Args {
                 "keys" => keys = Some(v),
                 "sets" => sets = Some(v),
                 "phase" => phase = Some(v),
+                "prio" => prio = Some(v),
                 n => {
                     return Err(syn::Error::new(
                         name.span(),
@@ -136,6 +143,8 @@ impl Parse for Args {
             phase,
             up,
             down,
+            trailing,
+            prio,
         })
     }
 }
@@ -196,9 +205,8 @@ fn check_disambiguation(s: &str) -> bool {
     }
 }
 
-/// `Lean.Name.mangle n "l_"`, then `mkMangledBoxedName`: the C symbol of the declaration's boxed
-/// entry, which the export of its port defines.
-fn boxed_symbol(name: &str) -> String {
+/// `Lean.Name.mangle n "l_"`: the C symbol of the declaration `name`, a constant's global.
+fn symbol(name: &str) -> String {
     let mut out = String::from("l_");
     let mut prev: Option<String> = None;
     for (i, p) in parts(name).into_iter().enumerate() {
@@ -231,6 +239,13 @@ fn boxed_symbol(name: &str) -> String {
             }
         }
     }
+    out
+}
+
+/// [`symbol`], then `mkMangledBoxedName`: the C symbol of the declaration's boxed entry, which the
+/// export of its port defines.
+fn boxed_symbol(name: &str) -> String {
+    let mut out = symbol(name);
     if out.ends_with("__") {
         out.push_str("_00__boxed");
     } else {
@@ -570,6 +585,34 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
         !(args.up || args.down) || attr == "builtin_grind_propagator",
         "up/down",
     )?;
+    only(!args.trailing || attr == "builtin_parser", "trailing")?;
+    only(args.prio.is_none() || attr == "builtin_parser", "prio")?;
+    if attr == "builtin_parser" {
+        let category = args.key.as_ref().ok_or_else(|| {
+            syn::Error::new(
+                proc_macro2::Span::call_site(),
+                "`#[builtin_parser]` needs its category first (a string)",
+            )
+        })?;
+        let prio: u32 = match &args.prio {
+            Some(p) => p
+                .value()
+                .parse()
+                .map_err(|_| syn::Error::new(p.span(), "`prio` is a number"))?,
+            None => 1000,
+        };
+        let leading = !args.trailing;
+        let global = symbol(&decl);
+        out.extend(entry(
+            "DECLARE",
+            quote!(::lean_obj::builtin::BuiltinData::Parser {
+                category: #category,
+                leading: #leading,
+                global: #global,
+                prio: #prio,
+            }),
+        ));
+    }
     match attr {
         "builtin_simproc" => out.extend(simproc_entries(&args, &decl, false, &entry)?),
         "builtin_dsimproc" => out.extend(simproc_entries(&args, &decl, true, &entry)?),
@@ -596,7 +639,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
                 format!("`#[{attr}]` needs its key first (the full name, a string)"),
             ));
         }
-        (None, Some(_)) if attr == "builtin_grind_propagator" => {}
+        (None, Some(_)) if attr == "builtin_grind_propagator" || attr == "builtin_parser" => {}
         (None, Some(key)) => {
             return Err(syn::Error::new(
                 key.span(),
@@ -720,6 +763,17 @@ mod tests {
         for k in ["", "c:Nat", "c::0", "n:x", "p:Prod:0", "x:1", "star"] {
             assert!(!simproc_key_ok(k), "{k}");
         }
+    }
+
+    /// spec 002 FR19: a parser registration reads the declaration's global, `l_` and its mangled
+    /// name (no `_boxed`).
+    #[test]
+    fn parser_globals_mangle_like_lean() {
+        assert_eq!(
+            symbol("Lean.Parser.Command.register_tactic_tag"),
+            "l_Lean_Parser_Command_register__tactic__tag"
+        );
+        assert_eq!(symbol("Lean.Parser.Term.app"), "l_Lean_Parser_Term_app");
     }
 
     /// spec 002 FR19: the boxed entry's symbol is Lean's mangling of the declaration's name.

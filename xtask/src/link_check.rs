@@ -554,9 +554,9 @@ fn discover_tests(
 /// One `lean_obj::export!` block of a crate's generated exports: its module and the original's
 /// symbols its initializer needs at run time (`dlsym`, so no link error names them).
 #[derive(Default, Debug)]
-struct GlueModule {
+pub(crate) struct GlueModule {
     krate: String,
-    module: String,
+    pub(crate) module: String,
     /// Statics the port takes from the original's globals (`__alias_statics`: `original_global`).
     aliases: Vec<String>,
     /// The port's own globals, copied into the original's after the port's initializer ran
@@ -571,7 +571,7 @@ struct GlueModule {
     /// The `builtin <fn> "<decl>" <Kind>` registrations of its init steps: (fn, decl, kind). Each
     /// resolves through `lean_obj::builtin::find(module, decl, kind)` first, by name only when no
     /// registry entry exists.
-    builtins: Vec<(String, String, String)>,
+    pub(crate) builtins: Vec<(String, String, String)>,
 }
 
 /// The `aliases [...]`, `globals [...]` and `scalar_globals [...]` of every generated module block.
@@ -595,7 +595,7 @@ fn glue_modules(root: &Path) -> Vec<GlueModule> {
 }
 
 /// The module blocks of one crate's generated exports (`text`).
-fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
+pub(crate) fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
     let list = |line: &str, key: &str| -> Option<Vec<String>> {
         let rest = line.strip_prefix(key)?.trim_start();
         let rest = rest.strip_prefix('[')?;
@@ -666,7 +666,7 @@ fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
 }
 
 /// The function symbols the generated exports define (`fn l_…(` in their port blocks).
-fn glue_functions(root: &Path) -> BTreeSet<String> {
+pub(crate) fn glue_functions(root: &Path) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
     let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
         return out;
@@ -1231,7 +1231,7 @@ mod compiled_initializer_tests {
 /// `lean_src`'s path; every keyed attribute registers `Declare` (`builtin_doc` does not), the bare
 /// `doc` flag `DocString`, `range` with `selection` `DeclRange`; simproc-style attributes their
 /// own kinds (all of a family counted, so a step is never flagged wrongly).
-fn builtin_registry(root: &Path) -> BTreeSet<(String, String, String)> {
+pub(crate) fn builtin_registry(root: &Path) -> BTreeSet<(String, String, String)> {
     let mut out = BTreeSet::new();
     let mut files = vec![];
     crate::util::walk(&root.join("crates"), &mut files);

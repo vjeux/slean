@@ -130,6 +130,15 @@ pub enum BuiltinData {
         boxed: &'static str,
         arity: u32,
     },
+    /// `addBuiltinLeadingParser category decl p prio` (`addBuiltinTrailingParser` when not
+    /// `leading`), `p` the parser constant: the value of the declaration's global `global` (a C
+    /// symbol, a `lean_object*` variable).
+    Parser {
+        category: &'static str,
+        leading: bool,
+        global: &'static str,
+        prio: u32,
+    },
 }
 
 /// A registration of the declaration `decl` of `module` (both Lean names, printed), run when the
@@ -155,6 +164,7 @@ impl BuiltinEntry {
             BuiltinData::CbvSimprocAttr { .. } => BuiltinKind::CbvSimprocAttr,
             BuiltinData::GrindPropagator { up: true, .. } => BuiltinKind::GrindUpPropagator,
             BuiltinData::GrindPropagator { up: false, .. } => BuiltinKind::GrindDownPropagator,
+            BuiltinData::Parser { .. } => BuiltinKind::Declare,
         }
     }
 }
@@ -236,6 +246,26 @@ pub fn decl_closure(boxed: &str, arity: u32) -> crate::closure::Closure {
             std::process::abort();
         }
         crate::closure::Closure::pap(f.cast_const(), arity, Vec::new())
+    }
+}
+
+/// spec 002 FR19: the value of a constant, its global `global` (the C symbol of a `lean_object*`
+/// variable its module's initializer set), shared: a parser registration's parser. Aborts when
+/// the binary lacks it.
+pub fn decl_global(global: &str) -> Obj {
+    let addr = crate::dynsym::lookup(global.as_bytes()).unwrap_or_else(|| {
+        crate::dynsym::dlsym_addr(&std::ffi::CString::new(global).expect("a C symbol"))
+    });
+    if addr == 0 {
+        eprintln!("slean: {global} is not linked");
+        std::process::abort();
+    }
+    // SAFETY: `addr` is a `lean_object*` variable of the executable, a constant's global, which
+    // its module's initializer set before the module's registrations run (Lean's order); the
+    // slot outlives the borrow, and the clone takes its own reference.
+    unsafe {
+        let slot = &*(addr as *const *mut crate::ffi::lean_object);
+        crate::ffi::borrow::<Obj>(slot).clone()
     }
 }
 
