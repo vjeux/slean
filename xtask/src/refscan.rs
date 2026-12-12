@@ -362,6 +362,20 @@ mod tests {
         assert_eq!(live["l_M_b"], "called by l_M_a");
     }
 
+    /// spec 040 FR33: a builtin registration (`_regBuiltin…`, run at startup by its init entry) keeps
+    /// the elaborator it registers live (positive control: the same elaborator without the
+    /// registration is dead).
+    #[test]
+    fn builtin_registrations_keep_what_they_register_live() {
+        let reg = "LEAN_EXPORT lean_object* l_M_elab(lean_object* x_1) {\nreturn x_1;\n}\nLEAN_EXPORT lean_object* l___private_M_0__M_elab___regBuiltin_M_elab__1(lean_object* w) {\nx_1 = l_M_elab___boxed;\n}\n";
+        let none = std::collections::HashSet::new();
+        let nobody = std::collections::HashMap::new();
+        let live = super::module_live(reg, &nobody, &none);
+        assert!(live.contains_key("l_M_elab"), "{live:?}");
+        let alone = "LEAN_EXPORT lean_object* l_M_elab(lean_object* x_1) {\nreturn x_1;\n}\n";
+        assert!(super::module_live(alone, &nobody, &none).is_empty());
+    }
+
     /// spec 040 FR33: the code of a declaration a `# unreferenced` line marks dead keeps nothing
     /// alive in other modules: its symbol is in the marked set, an active entry's is not
     /// (positive control: an unmarked root has none).
@@ -705,6 +719,15 @@ pub fn module_live_nodes(
                 Some((d.clone(), format!("referenced outside the module by {r}")))
             } else if d.contains("_initFn") {
                 Some((d.clone(), "a startup initializer".to_string()))
+            } else if d.contains("_regBuiltin") {
+                // A builtin registration (`@[builtin_term_elab]`, `@[builtin_tactic]`, an attribute
+                // or handler) runs at startup and keeps what it registers live: its init entry
+                // points at it (the coordinator, Dec 12: tactics' ef92beac3 marked 32 registered
+                // elaborators unreferenced, leaving the all-Rust registrations nothing to point at).
+                Some((
+                    d.clone(),
+                    "a builtin registration run at startup".to_string(),
+                ))
             } else {
                 None
             }
