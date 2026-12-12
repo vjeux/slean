@@ -861,6 +861,13 @@ pub fn let_to_have(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Expr> {
 
 /// The compiled entries.
 pub mod exports {
+    /// `Context.check ctx` (private, LetToHave.lean:111): `!ctx.letFVars.isEmpty`. `Context` is a
+    /// one-field structure, so the context is its list.
+    pub fn context_check(ctx: &lean_types::lean::meta::let_to_have::Context) -> bool {
+        use lean_obj::Value as _;
+        // `[]` is the scalar `List.nil`; a `cons` is a constructor object.
+        ctx.as_obj().ctor().is_some()
+    }
     use super::*;
 
     /// `Lean.Meta.letToHave`.

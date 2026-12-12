@@ -89,8 +89,19 @@ pub fn get_goal_prefix(decl: &MetavarDecl) -> &'static str {
     }
 }
 
-/// `pushPending ids type? fmt`.
+/// `pushPending ids type? fmt` at ppGoal's indentation.
 fn push_pending(m: &mut MetaM<'_>, ids: &[Name], ty: Option<&Expr>, fmt: Format) -> R<Format> {
+    push_pending_with(m, Int::from_i64(INDENT), ids, ty, fmt)
+}
+
+/// `pushPending ids type? fmt` with the type nested by `indent`.
+fn push_pending_with(
+    m: &mut MetaM<'_>,
+    indent: Int,
+    ids: &[Name],
+    ty: Option<&Expr>,
+    fmt: Format,
+) -> R<Format> {
     if ids.is_empty() {
         return Ok(fmt);
     }
@@ -110,7 +121,7 @@ fn push_pending(m: &mut MetaM<'_>, ids: &[Name], ty: Option<&Expr>, fmt: Format)
     let joined = joined.unwrap_or_else(Format::nil);
     let elem = group(app(
         app(joined, text(" :")),
-        nest(app(Format::line(), type_fmt)),
+        Format::nest(indent, app(Format::line(), type_fmt)),
     ));
     Ok(app(fmt, elem))
 }
@@ -225,6 +236,19 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
 
 /// The compiled entries.
 pub mod exports {
+    /// `ppGoal.pushPending indent ids type? fmt` (private `where` helper of PPGoal.lean's ppGoal,
+    /// over ppGoal's `indent`).
+    pub fn push_pending_e(
+        m: &mut MetaM<'_>,
+        indent: lean_obj::Int,
+        ids: lean_types::List<Name>,
+        ty: lean_types::Option<Expr>,
+        fmt: Format,
+    ) -> R<Format> {
+        use lean_types::OptionApi as _;
+        let ids: Vec<Name> = ids.iter().cloned().collect();
+        super::push_pending_with(m, indent, &ids, ty.get(), fmt)
+    }
 
     /// `getGoalPrefix mvarDecl`: `"| "` for a `conv` goal (`isLHSGoal?`), `"⊢ "` otherwise.
     pub fn get_goal_prefix(
