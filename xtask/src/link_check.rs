@@ -211,12 +211,63 @@ fn missing_originals(detail: &str) -> Vec<String> {
                 .chars()
                 .take_while(|c| !c.is_whitespace())
                 .collect()
+        } else if let Some(p) = line.rfind("slean: ") {
+            // `port::resolve`'s form: a symbol the glue resolves by name (an init step).
+            line[p + "slean: ".len()..]
+                .chars()
+                .take_while(|c| !c.is_whitespace())
+                .collect()
         } else {
             continue;
         };
         out.push(sym);
     }
     out
+}
+
+/// What a failing test died of first, in its output's order (spec 040 FR27): the first stub it
+/// hit (`stub <symbol>`), missing original it reached (`original <symbol>`, the forwarders' and
+/// `port::resolve`'s messages), Rust panic (`panic <file:line>: <message>`), C++ exception
+/// (`abort <what()>`) or signal (`crash <line>`); `None` when the output names none (a different
+/// output). Ranking the failing tests by it is what lets owners fix in parallel.
+pub fn first_failure(detail: &str) -> Option<String> {
+    let word = |s: &str| -> String { s.chars().take_while(|c| !c.is_whitespace()).collect() };
+    let mut lines = detail
+        .lines()
+        .map(|l| l.trim_start_matches(['+', '-', ' ']))
+        .peekable();
+    while let Some(l) = lines.next() {
+        if let Some(rest) = l.strip_prefix("slean stub: ") {
+            return Some(format!("stub {}", word(rest)));
+        }
+        if let Some(rest) = l.strip_prefix("slean: the original of ") {
+            return Some(format!("original {}", word(rest)));
+        }
+        if let Some(sym) = l
+            .strip_prefix("slean: ")
+            .and_then(|r| r.strip_suffix(" is not linked"))
+        {
+            return Some(format!(
+                "original {}",
+                sym.strip_prefix("slean_lean_").unwrap_or(sym)
+            ));
+        }
+        if let Some(i) = l.find("panicked at ") {
+            let loc = l[i + "panicked at ".len()..].trim_end_matches(':');
+            let msg = lines.peek().map_or("", |m| m.trim());
+            return Some(format!(
+                "panic {loc}: {}",
+                msg.chars().take(100).collect::<String>()
+            ));
+        }
+        if let Some(i) = l.find("what():") {
+            return Some(format!("abort {}", l[i + "what():".len()..].trim()));
+        }
+        if l.contains("Segmentation fault") || l.contains("dumped core") {
+            return Some(format!("crash {}", l.trim()));
+        }
+    }
+    None
 }
 
 /// Whether a symbol is a module initializer (`initialize_<M>`, `runtime_initialize_<M>`,
@@ -1162,6 +1213,39 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .join(", ")
         );
     }
+    // What each failing test died of first, ranked: the list owners fix in parallel.
+    let mut first: BTreeMap<String, (usize, String)> = BTreeMap::new();
+    let mut unnamed = 0;
+    for r in results.iter().filter(|r| r["status"] != "pass") {
+        match first_failure(r["detail"].as_str().unwrap_or("")) {
+            Some(f) => {
+                let e = first
+                    .entry(f)
+                    .or_insert_with(|| (0, r["id"].as_str().unwrap_or("").to_string()));
+                e.0 += 1;
+            }
+            None => unnamed += 1,
+        }
+    }
+    let mut ranked: Vec<(String, (usize, String))> = first.into_iter().collect();
+    ranked.sort_by_key(|(_, (n, _))| std::cmp::Reverse(*n));
+    println!(
+        "\nfirst failure per failing test ({} named, {unnamed} with a different output only):\n\n| tests | first failure | owner | example test |\n|--:|---|---|---|",
+        ranked.iter().map(|(_, (n, _))| n).sum::<usize>()
+    );
+    for (f, (n, example)) in ranked.iter().take(40) {
+        let owner = match f.split_once(' ') {
+            Some(("stub" | "original", sym)) => {
+                owner_of(sym.strip_prefix("slean_lean_").unwrap_or(sym))
+            }
+            Some((_, loc)) => loc
+                .strip_prefix("crates/")
+                .and_then(|p| p.split('/').next())
+                .map_or_else(String::new, |c| format!("(crate {c})")),
+            None => String::new(),
+        };
+        println!("| {n} | {f} | {owner} | {example} |");
+    }
     Ok(())
 }
 
@@ -1200,6 +1284,41 @@ mod tests {
                 "slean_lean_l_x".to_string()
             ]
         );
+        // `port::resolve`'s form (an init step resolved by name).
+        assert_eq!(
+            missing_originals("+slean: l_Lean_reg__1 is not linked\n"),
+            vec!["l_Lean_reg__1".to_string()]
+        );
+    }
+
+    /// spec 040 FR27: a failing test is ranked by what it died of first, in output order: a stub,
+    /// a missing original (each message form), a Rust panic with its message, a C++ exception;
+    /// output differences alone name nothing.
+    #[test]
+    fn first_failures_are_read_in_output_order() {
+        let d = "+slean: missing compiled original global l_Lean_inst (alias dummy)\n+slean: l_Lean_reg__1 is not linked\n+slean stub: l_Lean_f\n";
+        assert_eq!(first_failure(d).as_deref(), Some("original l_Lean_reg__1"));
+        assert_eq!(
+            first_failure("+slean stub: l_Lean_f\n+slean: the original of l_x (slean_lean_l_x) is not linked\n").as_deref(),
+            Some("stub l_Lean_f")
+        );
+        assert_eq!(
+            first_failure("slean: the original of l_x (slean_lean_l_x) is not linked\n").as_deref(),
+            Some("original l_x")
+        );
+        assert_eq!(
+            first_failure("+slean: slean_lean_l_y is not linked\n").as_deref(),
+            Some("original l_y")
+        );
+        assert_eq!(
+            first_failure("+slean: Rust panic in thread 'main': panicked at crates/slean-a/src/b.rs:3:5:\n+not a LeanEnvironment\n").as_deref(),
+            Some("panic crates/slean-a/src/b.rs:3:5: not a LeanEnvironment")
+        );
+        assert_eq!(
+            first_failure("terminate called after throwing an instance of 'lean::exception'\n  what():  not an IO.Ref\n").as_deref(),
+            Some("abort not an IO.Ref")
+        );
+        assert_eq!(first_failure("-expected\n+actual\n"), None);
     }
 
     /// symbols are read from its errors, and the stubs give each kind of symbol its definition.
