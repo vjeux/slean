@@ -106,18 +106,26 @@ fn hashes(files: &[(String, PathBuf)]) -> BTreeMap<String, String> {
 }
 
 /// The modules whose outputs differ in a package's comparison: from `.lake/build/lib/lean/`
-/// paths of `.olean` parts, `.ilean` and `.c` files, in the order listed.
+/// paths of `.olean` parts and `.ilean` files, and `.lake/build/ir/` paths of `.c` files, in the
+/// order listed.
 pub fn differing_modules(differ: &[String]) -> Vec<(String, String)> {
     let mut out: Vec<(String, String)> = vec![];
     for f in differ {
-        let Some(i) = f.find(".lake/build/lib/lean/") else {
-            continue;
-        };
-        let rel = &f[i + ".lake/build/lib/lean/".len()..];
-        let Some(stem) = [".olean.private", ".olean.server", ".olean", ".ilean"]
-            .iter()
-            .find_map(|s| rel.strip_suffix(s))
-        else {
+        let found = [
+            (
+                ".lake/build/lib/lean/",
+                &[".olean.private", ".olean.server", ".olean", ".ilean"][..],
+            ),
+            (".lake/build/ir/", &[".c"][..]),
+        ]
+        .iter()
+        .find_map(|(dir, exts)| {
+            let i = f.find(dir)?;
+            let rel = &f[i + dir.len()..];
+            let stem = exts.iter().find_map(|s| rel.strip_suffix(s))?;
+            Some((i, stem))
+        });
+        let Some((i, stem)) = found else {
             continue;
         };
         let m = (
@@ -372,6 +380,8 @@ mod tests {
             ".lake/build/lib/lean/A/B.olean.private.hash".into(),
             ".lake/build/lib/lean/A/B.trace".into(),
             ".lake/packages/x/.lake/build/lib/lean/X/Y.olean".into(),
+            ".lake/build/ir/A/C.c".into(),
+            ".lake/build/ir/A/C.c.o.export".into(),
         ]);
         assert_eq!(
             d,
@@ -380,7 +390,8 @@ mod tests {
                 (
                     ".lake/packages/x/.lake/build".to_string(),
                     "X.Y".to_string()
-                )
+                ),
+                (".lake/build".to_string(), "A.C".to_string()),
             ]
         );
     }
