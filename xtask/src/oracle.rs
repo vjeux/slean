@@ -222,24 +222,15 @@ fn check_slean_toolchain(bin: &std::path::Path) -> Result<(), String> {
 }
 
 pub fn build_slean() -> Result<PathBuf, String> {
-    let root = repo_root();
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let status = std::process::Command::new(cargo)
-        .args([
-            "build",
-            "--release",
-            "--package",
-            "slean-cli",
-            "--bin",
-            "slean",
-        ])
-        .current_dir(&root)
-        .status()
-        .map_err(|e| format!("cargo build: {e}"))?;
-    if !status.success() {
-        return Err("building slean failed".into());
+    // spec 040 FR1: a run without --slean tests the toolchain the gate tests (`cargo xtask
+    // slean`). A plain `cargo build -p slean-cli` links no Lean library (its build script needs
+    // SLEAN_LINK_ARGS), so it failed on undefined symbols (perf-snapshot, Dec 12).
+    crate::stdlib::build_slean(std::iter::empty())?;
+    let lean = repo_root().join("target/slean-toolchain/bin/lean");
+    if !lean.exists() {
+        return Err(format!("`cargo xtask slean` built no {}", lean.display()));
     }
-    Ok(root.join("target").join("release").join("slean"))
+    Ok(lean)
 }
 
 /// The niceness in a `/proc/<pid>/stat` line (its 19th field, counted after the command name,
