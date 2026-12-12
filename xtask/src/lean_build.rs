@@ -149,12 +149,24 @@ pub fn deps(args: impl Iterator<Item = String>) -> Result<(), String> {
                 .args(["--install", "build"]),
         )?;
     }
-    // A static-only libuv installs `libuv-static.pc`; Lean's CMake looks up `libuv`.
+    // A static-only libuv installs `libuv-static.pc`; Lean's CMake looks up `libuv`. Its
+    // `-l:libuv.a` is GNU ld's (a library by file name); Apple's ld64 has no such flag, and the
+    // static library is the only one installed, so `-luv` finds it (spec 035 FR7).
     for lib in ["lib", "lib64"] {
         let pc = prefix.join(lib).join("pkgconfig");
-        if pc.join("libuv-static.pc").exists() && !pc.join("libuv.pc").exists() {
-            std::fs::copy(pc.join("libuv-static.pc"), pc.join("libuv.pc"))
-                .map_err(|e| e.to_string())?;
+        let (from, to) = (pc.join("libuv-static.pc"), pc.join("libuv.pc"));
+        if !from.exists() {
+            continue;
+        }
+        if !to.exists() {
+            std::fs::copy(&from, &to).map_err(|e| e.to_string())?;
+        }
+        if cfg!(target_vendor = "apple") {
+            let text = std::fs::read_to_string(&to).map_err(|e| e.to_string())?;
+            if text.contains("-l:libuv.a") {
+                std::fs::write(&to, text.replace("-l:libuv.a", "-luv"))
+                    .map_err(|e| e.to_string())?;
+            }
         }
     }
     eprintln!("lean-deps: GMP and libuv installed in {}", prefix.display());
