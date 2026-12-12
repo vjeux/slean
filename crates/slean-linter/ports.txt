@@ -8,6 +8,15 @@ _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.3810413623._h
 _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.1194077636._hygCtx._hyg.4 = init_startup::init_fn_linter_core_internal
 _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.2175836875._hygCtx._hyg.2 = init_startup::init_fn_builtin_linter_sets_ref
 _private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.677559138._hygCtx._hyg.2 = init_startup::init_fn_env_linter_options_ref
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::init_fn_linter_sets_ext
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_add_entry
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_export_entries_ex
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_stats
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_export_entries
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_4._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_mk_initial
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.Init.426764049._hygCtx._hyg.2 = init_startup::linter_sets_add_imported
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._@.Lean.Linter.Init.4120500210._hygCtx._hyg.2 = init_startup::init_fn_env_linter_snapshot_ext
+_private.Lean.Linter.Init.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.Init.4120500210._hygCtx._hyg.2 = init_startup::env_linter_snapshot_export
 Lean.Linter.isLinterEnabledByOptions = entries::is_linter_enabled_by_options
 # UnusedVariables, MissingDocs, Deprecated and the linters' run bodies (batch switched on after its landing gate):
 Lean.Linter.getLinterUnusedVariables = unused_variables::entries::get_linter_unused_variables
