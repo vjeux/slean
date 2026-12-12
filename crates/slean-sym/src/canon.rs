@@ -193,6 +193,12 @@ fn mk_const0(n: &Name) -> Expr {
     Expr::r#const(n.clone(), lean_types::List::nil())
 }
 
+/// Object-field indices (as the generated `with_*` setters number them): `Sym.State.canon`, and
+/// `Canon.State`'s two caches.
+const SYM_STATE_CANON: usize = 10;
+const CANON_CACHE: usize = 0;
+const CANON_CACHE_IN_TYPE: usize = 1;
+
 /// `withCaching e k`: `k`'s result, cached by `e` (structurally) in the cache of the context.
 fn with_caching(
     s: &mut SymM<'_>,
@@ -213,16 +219,29 @@ fn with_caching(
         return Ok(r);
     }
     let r = k(s)?;
+    // `modify fun s => { s with canon.cache := s.canon.cache.insert e r }`: the canonicalizer's
+    // state and its `Std.HashMap` taken out of the (exclusive) state, so the insert happens in
+    // place instead of copying the whole map.
     s.state().update(|st| {
-        let c: CanonState = st.canon().clone();
-        let c = if inside_type {
-            let m = c.cache_in_type().clone().insert(e.clone(), r.clone());
-            c.with_cache_in_type(m)
-        } else {
-            let m = c.cache().clone().insert(e.clone(), r.clone());
-            c.with_cache(m)
-        };
-        st.with_canon(c)
+        use slean_core::rt::fields::modify_field;
+        modify_field(
+            st,
+            SYM_STATE_CANON,
+            |st| st.canon().as_obj(),
+            |c| {
+                let (i, accessor): (usize, fn(&CanonState) -> &lean_obj::Obj) = if inside_type {
+                    (CANON_CACHE_IN_TYPE, |c| c.cache_in_type().as_obj())
+                } else {
+                    (CANON_CACHE, |c| c.cache().as_obj())
+                };
+                modify_field(CanonState::from_obj(c), i, accessor, |m| {
+                    lean_types::lean_std::data::hash_map::basic::HashMap::<Expr, Expr>::from_obj(m)
+                        .insert(e.clone(), r.clone())
+                        .into_obj()
+                })
+                .into_obj()
+            },
+        )
     });
     Ok(r)
 }
