@@ -328,22 +328,47 @@ entries! {
 // parser's name, not the kind).
 
 /// `ident.formatter := Parser.Term.ident.formatter`.
+#[lean_obj::builtin_formatter(
+    "ident",
+    decl = "Lean.PrettyPrinter.Formatter.ident.formatter",
+    lean_src = "Lean/Parser.lean:111"
+)]
 pub fn ident_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
     lean_calls::lean::parser::term::ident_formatter(m).map(drop)
 }
 /// `numLit.formatter := Parser.Term.num.formatter`.
+#[lean_obj::builtin_formatter(
+    "num",
+    decl = "Lean.PrettyPrinter.Formatter.numLit.formatter",
+    lean_src = "Lean/Parser.lean:112"
+)]
 pub fn num_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
     lean_calls::lean::parser::term::num_formatter(m).map(drop)
 }
 /// `scientificLit.formatter := Parser.Term.scientific.formatter`.
+#[lean_obj::builtin_formatter(
+    "scientific",
+    decl = "Lean.PrettyPrinter.Formatter.scientificLit.formatter",
+    lean_src = "Lean/Parser.lean:113"
+)]
 pub fn scientific_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
     lean_calls::lean::parser::term::scientific_formatter(m).map(drop)
 }
 /// `charLit.formatter := Parser.Term.char.formatter`.
+#[lean_obj::builtin_formatter(
+    "char",
+    decl = "Lean.PrettyPrinter.Formatter.charLit.formatter",
+    lean_src = "Lean/Parser.lean:114"
+)]
 pub fn char_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
     lean_calls::lean::parser::term::char_formatter(m).map(drop)
 }
 /// `strLit.formatter := Parser.Term.str.formatter`.
+#[lean_obj::builtin_formatter(
+    "str",
+    decl = "Lean.PrettyPrinter.Formatter.strLit.formatter",
+    lean_src = "Lean/Parser.lean:115"
+)]
 pub fn str_lit_formatter(m: &mut FormatterM<'_>) -> FResult<()> {
     lean_calls::lean::parser::term::str_formatter(m).map(drop)
 }

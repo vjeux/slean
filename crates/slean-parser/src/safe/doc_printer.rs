@@ -952,6 +952,11 @@ pub mod document_formatter {
     }
 
     /// `document.formatter`.
+    #[lean_obj::builtin_formatter(
+        "Lean.Doc.Parser.document",
+        decl = "Lean.Doc.Parser.document.formatter",
+        lean_src = "Lean/DocString/Formatter.lean:661"
+    )]
     pub fn document_formatter(m: &mut FormatterM<'_>) -> R<Obj> {
         let body = Closure::from_monadic_fn::<FormatterFamily>(0, |m, _| {
             let cur = m.with_state(|st| st.stx_trav().cur().clone());

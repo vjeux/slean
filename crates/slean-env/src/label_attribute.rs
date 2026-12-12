@@ -181,7 +181,7 @@ pub fn register_label_attr(
 }
 
 /// `CoreM`'s `MonadError` (a class abbreviation over three instances), built once.
-static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
+pub(crate) static CORE_MONAD_ERROR: LeanLazy<MonadError<Obj>> = LeanLazy::new(|| {
     use lean_types::lean::exception::MonadErrorApi as _;
     MonadError::mk(
         cm::INST_MONAD_EXCEPT_OF_EXCEPTION_CORE_M.get().clone(),
