@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a7b871ce5482dec8
+//! ports.txt fingerprint: 2b8e9a45c481c771
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -21,6 +21,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_IR_EmitUtil, runtime_initialize_Lean_Compiler_IR_NormIds, runtime_initialize_Lean_Compiler_IR_LLVMBindings, runtime_initialize_Lean_Compiler_LCNF_Types, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Lean_Runtime, runtime_initialize_Lean_Compiler_ClosedTermCache, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
     forward [
+        l_Lean_IR_EmitLLVM_emitLhsSlot__(usize, O, O, O) -> O; // Lean.IR.EmitLLVM.emitLhsSlot_ def (USize, TObject, @& TObject, @& Object, Void) : Object
     ];
     aliases [];
     globals [];
@@ -6257,6 +6258,15 @@ lean_obj::export! {
     }
     global l_Lean_Widget_instRpcEncodableGetWidgetsResponse = crate::gen_constants::c_l_lean_widget_instrpcencodablegetwidgetsresponse;
     global l_Lean_Widget_instRpcEncodablePanelWidgetInstance = crate::gen_constants::c_l_lean_widget_instrpcencodablepanelwidgetinstance;
+}
+
+lean_obj::export! {
+    pending lean_compiler_ir_emitllvm_pending;
+    port "Lean.IR.EmitLLVM.emitLhsSlot_" = crate::compiler::ir::emit_llvm::emit_lhs_slot_export {
+        fn l_Lean_IR_EmitLLVM_emitLhsSlot__(x0: usize, x1: lean_types::lean::compiler::ir::basic::VarId, x2: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::ir::emit_llvm::State>, x3: &lean_types::lean::compiler::ir::emit_llvm::Context, x4: void) -> eio lean_types::init::prelude::Except<lean_obj::LString, lean_types::Prod<lean_types::Boxed<usize>, lean_types::Boxed<usize>>>;
+        boxed l_Lean_IR_EmitLLVM_emitLhsSlot___00__boxed;
+        red_arg l_Lean_IR_EmitLLVM_emitLhsSlot___00__redArg(x1, x2 borrowed, void) boxed l_Lean_IR_EmitLLVM_emitLhsSlot___00__redArg___boxed;
+    }
 }
 
 lean_obj::export! {

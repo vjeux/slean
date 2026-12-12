@@ -3308,3 +3308,43 @@ pub fn emit_llvm(env: LeanEnvironment, mod_name: Name, filepath: LString) -> Res
         Err(err) => Err(IoError::user_error(LString::new(&err))),
     }
 }
+
+/// `emitLhsSlot_ x` (Lean.Compiler.IR.EmitLLVM), exported for compiled callers: the variable's
+/// type and slot from the state's `var2val`, else `throw s!"unable to find variable {x}"`.
+pub fn emit_lhs_slot_export(
+    _llvmctx: usize,
+    x: VarId,
+    st: &lean_types::init::system::st::Ref<Obj, lean_types::lean::compiler::ir::emit_llvm::State>,
+    _ctx: &lean_types::lean::compiler::ir::emit_llvm::Context,
+) -> Result<
+    lean_types::init::prelude::Except<
+        LString,
+        lean_types::Prod<lean_types::Boxed<usize>, lean_types::Boxed<usize>>,
+    >,
+    IoError,
+> {
+    use lean_types::init::prelude::{Except, ExceptApi as _};
+    use lean_types::lean::compiler::ir::basic::VarIdApi as _;
+    use lean_types::lean::compiler::ir::emit_llvm::StateApi as _;
+    type Slot = lean_types::Prod<lean_types::Boxed<usize>, lean_types::Boxed<usize>>;
+    let state = lean_obj::monad::LeanRef::<lean_types::lean::compiler::ir::emit_llvm::State>::new(
+        st.as_obj().clone(),
+    )
+    .expect("emitLhsSlot_: the state is a reference")
+    .get();
+    // `state.var2val[x]?`: keys are unique, and `VarId`'s `BEq` compares indices.
+    let found = lean_containers::hash_map::raw::fold(
+        state.var2val().as_obj(),
+        None,
+        |acc: Option<Slot>, k, v| {
+            acc.or_else(|| (VarId::cast_ref(k).idx() == x.idx()).then(|| Slot::cast_ref(v).clone()))
+        },
+    );
+    Ok(match found {
+        Some(v) => Except::ok(v),
+        None => Except::error(LString::new(&format!(
+            "unable to find variable {}",
+            var_str(&x)
+        ))),
+    })
+}

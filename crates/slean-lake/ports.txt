@@ -6080,18 +6080,15 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlPatternOfIsPattern._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlTarget._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.Glob.ofString?
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.Glob.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlGlob
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlArrayGlob
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanOptionValue.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlLeanOptionValue
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.LeanOption.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlLeanOption
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.BuildType.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlBuildType
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.Backend.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlBackend
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.decodeLeanOptionsAux
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.decodeLeanOptions
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlArrayLeanOption
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.StdVer.decodeToml
@@ -6099,7 +6096,6 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.StrPatDescr.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlStrPatDescr
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlPathPatDescr
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.PartialBuildKey.decodeToml
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.instDecodeTomlPartialBuildKey
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.decodeFacets
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.DependencySrc.decodeToml
