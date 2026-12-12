@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 20e2ce6578b75d3b
+//! ports.txt fingerprint: ee8d876e5d885672
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -436,6 +436,10 @@ lean_obj::export! {
         fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_1975727962____hygCtx___hyg_4____boxed;
     }
+    port "_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2" = crate::deprecated_startup::init_fn_deprecated_attr {
+        fn l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::ParametricAttribute<lean_types::lean::linter::deprecated::DeprecationEntry>;
+        boxed l___private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -482,6 +486,10 @@ lean_obj::export! {
     port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.initFn._@.Lean.Linter.DocsOnAlt.861232146._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_tactic_docs_on_alt {
         fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_initFn_00___x40_Lean_Linter_DocsOnAlt_861232146____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_initFn_00___x40_Lean_Linter_DocsOnAlt_861232146____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Linter.DocsOnAlt.0.Lean.Linter.DocsOnAlt.initFn._@.Lean.Linter.DocsOnAlt.3556210182._hygCtx._hyg.2" = crate::compiler_ir_startup::init_fn_add_docs_on_alt {
+        fn l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_initFn_00___x40_Lean_Linter_DocsOnAlt_3556210182____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_DocsOnAlt_0__Lean_Linter_DocsOnAlt_initFn_00___x40_Lean_Linter_DocsOnAlt_3556210182____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1222,6 +1230,43 @@ lean_obj::export! {
     port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.537855421._hygCtx._hyg.2" = crate::linter_init::init_fn_missing_docs_builtin_handlers_ref {
         fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_537855421____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_537855421____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::init_fn_missing_docs_ext {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::PersistentEnvExtension<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>, lean_types::Prod<lean_types::init::prelude::Name, lean_types::Prod<lean_types::init::prelude::Name, lean_obj::Obj>>, lean_types::Prod<lean_types::List<lean_types::Prod<lean_types::init::prelude::Name, lean_types::init::prelude::Name>>, lean_obj::Obj>>;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_ext_lam_0 {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_1._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_ext_lam_1 {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__1_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_ext_lam_2 {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_3._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_ext_lam_3 {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__3_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_4._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_ext_lam_4 {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__4_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__4_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_5._@.Lean.Linter.MissingDocs.103323494._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_ext_lam_5 {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__5_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__5_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2" = crate::compiler_ir_startup::init_fn_missing_docs_handler_attrs {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_0._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_handler_attr_erase {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._lam_2._@.Lean.Linter.MissingDocs.573930092._hygCtx._hyg.2" = crate::compiler_ir_startup::missing_docs_handler_attr_add {
+        fn l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: u8, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: u8, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed;
     }
 }
 
