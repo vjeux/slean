@@ -282,16 +282,19 @@ fn executables_plan_as_lake_does() {
     let p = plan_with(&[]).unwrap();
     assert_eq!(p.exes[0].file, root.join(".lake/build/bin/my-app"));
     assert!(!p.exes[0].support_interpreter);
-    // An executable that needs other targets, or whose root a library builds, goes to Lake.
+    // An executable that needs other targets goes to Lake.
     write(
         &root.join("lakefile.toml"),
         "name = \"app\"\n\n[[lean_lib]]\nname = \"Foo\"\n\n[[lean_exe]]\nname = \"main\"\nroot = \"Main\"\nsrcDir = \"app\"\nneeds = [\"Foo\"]\n\n[[lean_exe]]\nname = \"foo\"\nroot = \"Foo.B\"\n",
     );
     let err = plan_with(&["main"]).err().expect("planned");
     assert!(err.contains("needs or extraDepTargets"), "{err}");
-    let err = plan_with(&["foo"]).err().expect("planned");
+    // A root that a library also builds plans alone (REPL's `repl` is `REPL.Main`), not with
+    // that library: Lake would build it with whichever library it fetched it through first.
+    assert!(plan_with(&["foo"]).is_ok());
+    let err = plan_with(&["Foo", "foo"]).err().expect("planned");
     assert!(
-        err.contains("a root module that a library also builds"),
+        err.contains("a library's target or an import also builds"),
         "{err}"
     );
     // Without the toolchain's C compiler, executables go to Lake.

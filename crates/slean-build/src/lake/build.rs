@@ -671,9 +671,6 @@ fn add_exe_libs(
         if !p.config.extra_dep_targets.is_empty() {
             return refuse("its package's extraDepTargets");
         }
-        if !ws.find_modules(&e.root).is_empty() {
-            return refuse("a root module that a library also builds");
-        }
         let lib = LeanLibConfig {
             name: e.name.clone(),
             src_dir: e.src_dir.clone(),
@@ -880,14 +877,28 @@ impl Plan {
         let mut plan = Plan::from_roots(ws, toolchain, roots)?;
         plan.lake_targets = lib_jobs.len();
         plan.lake_default_jobs = lib_jobs;
-        plan.add_exes(exe_libs);
+        plan.add_exes(exe_libs)?;
         Ok(plan)
     }
 
     /// The plan's executables (spec 031 FR17) and the object files they link, each built once.
-    fn add_exes(&mut self, exes: Vec<(usize, usize, LeanExeConfig)>) {
+    fn add_exes(&mut self, exes: Vec<(usize, usize, LeanExeConfig)>) -> Result<(), String> {
         for (pkg, lib, e) in exes {
             let root = self.by_name[&e.root];
+            // Lake keys a module's jobs by its name, so a root that the plan also builds as a
+            // library's module (a library target, or an import) is built with whichever library
+            // Lake fetched it through first.
+            if self.modules[root].lib != lib
+                || self
+                    .inputs
+                    .iter()
+                    .any(|inp| inp.imports.iter().any(|(_, r)| *r == Some(root)))
+            {
+                return Err(format!(
+                    "target '{}': a root module that a library's target or an import also builds: not supported by slean build yet",
+                    e.name
+                ));
+            }
             let objs = self.link_order(root);
             let file = self.ws.packages[pkg].bin_dir().join(&e.exe_name);
             self.exes.push(PlanExe {
@@ -908,6 +919,7 @@ impl Plan {
                 }
             }
         }
+        Ok(())
     }
 
     /// `root`, then its transitive imports in Lake's order (`computeTransImportsAux`: each
