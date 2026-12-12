@@ -70,11 +70,7 @@ pub fn saved_state_restore(m: &mut StructInstM<'_>, s: SavedState) -> Result<()>
 /// `initializeState`: the names of the structure and its parents.
 pub fn initialize_state(m: &mut StructInstM<'_>) -> Result<()> {
     let struct_name = m.ctx().struct_name().clone();
-    let order =
-        lean_calls::lean::elab::struct_inst::get_structure_resolution_order_at_initialize_state(
-            m,
-            struct_name,
-        )?;
+    let order = get_structure_resolution_order(m, struct_name)?;
     let set = lean_calls::lean::data::name_map::basic::of_array(&order);
     let s = m.with_state(|s| s.clone()).with_struct_name_set(set);
     m.state().set(s);
@@ -1324,28 +1320,11 @@ pub fn get_field_default_value_q(
     .cloned() else {
         return Ok(LOption::none());
     };
-    let field_map = lean_obj::Shared::new(m.with_state(|s| s.field_map().clone()));
-    // `pure ∘ fieldMap.find?`.
-    let field_val_q = crate::port_util::closure_monadic_fn::<lean_types::monad::StructInstFamily>(
-        1,
-        move |_, args| {
-            let n = Name::cast_ref(&args[0]);
-            Ok(
-                lean_calls::lean::data::name_map::basic::find_q::<Expr>(field_map.get(), n)
-                    .into_obj(),
-            )
-        },
-    );
+    let field_map = m.with_state(|s| s.field_map().clone()).into_obj();
     let levels = m.ctx().levels().clone();
     let params = m.ctx().params().clone();
-    let r = lean_calls::lean::elab::struct_inst::instantiate_struct_default_value_fn_q_at_get_field_default_value_q(
-        m,
-        def_fn,
-        LOption::some(levels),
-        &params,
-        field_val_q.into_obj(),
-    )?;
-    if r.get().is_none() {
+    let r = instantiate_default_value_fn_q(m, def_fn, levels, &params, &field_map)?;
+    let Some((used, val)) = r else {
         let parts = [
             text("default value for field `"),
             lean_calls::lean::message::of_name(field_name),
@@ -1361,8 +1340,8 @@ pub fn get_field_default_value_q(
                 .expect("nonempty"),
         )?;
         return Ok(LOption::none());
-    }
-    Ok(r)
+    };
+    Ok(LOption::some(lean_types::Prod::new(used, val)))
 }
 
 /// `elabStructInstView s structName structType?`: the structure instance elaborated by `main` in
@@ -2385,34 +2364,16 @@ fn process_field_proj(
         let v = s.lifted_f_vars().clone().push(fv);
         s.with_lifted_f_vars(v)
     });
-    let k = {
-        let (l, fname, fty, pname, fid) = (
-            lean_obj::Shared::new(r#loop.clone()),
-            lean_obj::Shared::new(field_name.clone()),
-            lean_obj::Shared::new(field_type.clone()),
-            lean_obj::Shared::new(parent_struct_name.clone()),
-            lean_obj::Shared::new(fvar_id.clone()),
-        );
-        crate::port_util::closure_monadic_fn::<lean_types::monad::StructInstFamily>(
-            0,
-            move |m, _| {
-                process_proj_aux(
-                    m,
-                    l.get(),
-                    fname.get(),
-                    fty.get(),
-                    pname.get(),
-                    fid.get().clone(),
-                )
-                .map_err(|e| e.into_obj())
-            },
+    with_existing_local_decls(m, &[decl], |m| {
+        process_proj_aux(
+            m,
+            &r#loop,
+            &field_name,
+            &field_type,
+            &parent_struct_name,
+            fvar_id.clone(),
         )
-    };
-    lean_calls::lean::elab::struct_inst::struct_inst_with_existing_local_decls_process_field(
-        m,
-        lean_types::List::cons(decl, lean_types::List::nil()),
-        k.into_obj(),
-    )
+    })
 }
 
 static TERM_BY_TACTIC_SI: LeanLazy<Name> =
@@ -2686,11 +2647,7 @@ pub fn add_parent_instance_fields(m: &mut StructInstM<'_>) -> Result<()> {
     if field_names.iter().all(has_view) {
         return Ok(());
     }
-    let order =
-        lean_calls::lean::elab::struct_inst::get_structure_resolution_order_at_initialize_state(
-            m,
-            struct_name.clone(),
-        )?;
+    let order = get_structure_resolution_order(m, struct_name.clone())?;
     // `getAllParentStructures`: the resolution order without the structure itself (its first
     // occurrence, `Array.erase`).
     let mut parents: Vec<Name> = order.iter().cloned().collect();
@@ -4530,4 +4487,113 @@ pub fn elab_modify_op(
                 .map_err(|ex| ex.into_obj())
         });
     crate::log::term_with_macro_expansion(m, stx, stx_new, x.into_obj()).map(Expr::from_obj)
+}
+
+/// `withExistingLocalDecls decls k` (Lean/Meta/Basic.lean) at `StructInstM`: `k` with the
+/// declarations in the local context and the class-typed ones among the local instances.
+fn with_existing_local_decls<T>(
+    m: &mut StructInstM<'_>,
+    decls: &[lean_types::lean::local_context::LocalDecl],
+    k: impl FnOnce(&mut StructInstM<'_>) -> Result<T>,
+) -> Result<T> {
+    use slean_meta::basic::MetaOps as _;
+    let ctx = m
+        .inner_mut()
+        .inner_mut()
+        .with_existing_local_decls(decls, |mm| Ok(mm.ctx().clone()))?;
+    m.with_inner(|term| term.map_inner(|meta| meta.rebind(&ctx)), k)
+}
+
+/// `getStructureResolutionOrder structName` (Lean/Structure.lean) at `CoreM`'s instances: the
+/// structure's relaxed C3 resolution order, read from and cached in the environment only.
+fn get_structure_resolution_order(
+    m: &mut StructInstM<'_>,
+    struct_name: Name,
+) -> Result<lean_obj::LArray<Name>> {
+    let action = slean_env::structure::generic::get_structure_resolution_order(
+        lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
+        lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
+            .get()
+            .clone(),
+        struct_name,
+    );
+    let r = slean_meta::dicts::run_core(m.inner_mut().inner_mut().inner_mut(), action)?;
+    Ok(lean_obj::LArray::from_obj(r))
+}
+
+/// `instantiateStructDefaultValueFn? defaultFn (some levels) params (pure ∘ fieldMap.find?)`
+/// (Lean/Meta/Structure.lean) at `StructInstM`: the default value function at the structure's
+/// levels, applied to its parameters (none at a non-lambda), then `go?`: each field lambda's
+/// argument taken from `fieldMap` (none when absent, or when its type is not defeq to the
+/// binder's), the result stripped of an `id` application; with the fields used.
+fn instantiate_default_value_fn_q(
+    m: &mut StructInstM<'_>,
+    default_fn: Name,
+    levels: lean_types::List<lean_types::lean::level::Level>,
+    params: &lean_obj::LArray<Expr>,
+    field_map: &Obj,
+) -> Result<
+    Option<(
+        lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        Expr,
+    )>,
+> {
+    use lean_containers::TreeSetExt as _;
+    use slean_meta::basic::MetaOps as _;
+    let meta = m.inner_mut().inner_mut();
+    let cinfo = slean_core::rt::monad_env::get_const_info(meta, default_fn)?;
+    let n_params = lean_calls::lean::declaration::level_params(&cinfo)
+        .iter()
+        .count();
+    if levels.iter().count() != n_params {
+        let _: lean_obj::Nat = lean_calls::init::prelude::panic_core(
+            &lean_types::init::prelude::Inhabited::mk(lean_obj::Nat::small(0)),
+            lean_obj::LString::new(
+                "PANIC at Lean.Meta.instantiateStructDefaultValueFn? Lean.Meta.Structure:202:2: assertion violation: us.length == cinfo.levelParams.length\n  ",
+            ),
+        );
+    }
+    let mut val = lean_calls::lean::core_m::instantiate_value_level_params(
+        meta.inner_mut(),
+        &cinfo,
+        levels,
+        false,
+    )?;
+    for param in params.iter() {
+        let ExprView::Lam { body, .. } = val.view() else {
+            return Ok(None);
+        };
+        let b = body.clone();
+        val = lean_calls::lean::expr::instantiate1(&b, param);
+    }
+    // `go? {} val`
+    let mut used = lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::empty();
+    loop {
+        if let ExprView::Lam {
+            binder_name,
+            binder_type,
+            body,
+            ..
+        } = val.view()
+        {
+            let (n, d, b) = (binder_name.clone(), binder_type.clone(), body.clone());
+            let Some(v) = lean_calls::lean::data::name_map::basic::find_q::<Expr>(field_map, &n)
+                .get()
+                .cloned()
+            else {
+                return Ok(None);
+            };
+            let t = meta.infer_type(v.clone())?;
+            if !meta.is_def_eq(t, d)? {
+                return Ok(None);
+            }
+            used = used.insert(lean_containers::name::quick_cmp, n);
+            val = lean_calls::lean::expr::instantiate1(&b, &v);
+            continue;
+        }
+        // `let_expr id _ a := e | return some (usedFields, e)`
+        let a = slean_meta::expr_match::safe::app_args(&val, &name_of(&["id"]), 2)
+            .map(|args| args[1].clone());
+        return Ok(Some((used, a.unwrap_or(val))));
+    }
 }
