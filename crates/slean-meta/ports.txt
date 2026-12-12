@@ -1407,6 +1407,8 @@ Lean.realizeGlobalConstCore = reserved_name_action::realize_global_const_core
 Lean.realizeGlobalConstNoOverloadCore = reserved_name_action::realize_global_const_no_overload_core
 Lean.realizeGlobalConst = reserved_name_action::realize_global_const
 Lean.realizeGlobalConstNoOverload = reserved_name_action::realize_global_const_no_overload
+_private.Lean.ReservedNameAction.0.Lean.initFn._@.Lean.ReservedNameAction.2721971034._hygCtx._hyg.2 = olean_db_startup::init_fn_reserved_name_actions_ref
+_private.Lean.ReservedNameAction.0.Lean.initFn._@.Lean.ReservedNameAction.3863082579._hygCtx._hyg.2 = olean_db_startup::init_fn_trace_reserved_name_action
 
 # Lean.DefEqAttrib (olean/db; the all-Rust link's finish line).
 _private.Lean.DefEqAttrib.0.Lean.isDefEqCareful = def_eq_attrib::is_def_eq_careful
@@ -1414,6 +1416,10 @@ _private.Lean.DefEqAttrib.0.Lean.withEqLhsRhs = def_eq_attrib::with_eq_lhs_rhs
 Lean.validateDefEqAttr = def_eq_attrib::validate_def_eq_attr
 _private.Lean.DefEqAttrib.0.Lean.isRflProofCore = def_eq_attrib::is_rfl_proof_core
 Lean.inferDefEqAttr = def_eq_attrib::infer_def_eq_attr
+_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.4069019935._hygCtx._hyg.4 = olean_db_startup::init_fn_use_backward
+_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.1921203779._hygCtx._hyg.2 = olean_db_startup::init_fn_backward_defeq_attr
+_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2 = olean_db_startup::init_fn_defeq_attr
+_private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2 = olean_db_startup::defeq_validate (via Lean.Core.CoreM)
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Meta.LazyDiscrTree.Key.arrow.elim
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Meta.LazyDiscrTree.Key.arrow.elim._redArg
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Meta.LazyDiscrTree.Key.const.elim

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eb95aaaaa277afa7
+//! ports.txt fingerprint: ce7d4b00a76eaae7
 
 lean_obj::export! {
     module lean_auxrecursor = "Lean.AuxRecursor";
@@ -91,6 +91,22 @@ lean_obj::export! {
     }
     port "Lean.getNoConfusionInfo" = crate::aux_recursor::get_no_confusion_info {
         fn l_Lean_getNoConfusionInfo(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::lean::aux_recursor::NoConfusionInfo;
+    }
+    port "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.4193738739._hygCtx._hyg.2" = crate::startup::init_fn_aux_rec_ext {
+        fn l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_4193738739____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_4193738739____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.163548097._hygCtx._hyg.2" = crate::startup::init_fn_sparse_cases_on_ext {
+        fn l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_163548097____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_163548097____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.3873369295._hygCtx._hyg.2" = crate::startup::init_fn_no_confusion_ext {
+        fn l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::aux_recursor::NoConfusionInfo>;
+        boxed l___private_Lean_AuxRecursor_0__Lean_initFn_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.AuxRecursor.0.Lean.initFn._lam_0._@.Lean.AuxRecursor.3873369295._hygCtx._hyg.2" = crate::startup::no_confusion_ext_export {
+        fn l___private_Lean_AuxRecursor_0__Lean_initFn___lam__0_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_AuxRecursor_0__Lean_initFn___lam__0_00___x40_Lean_AuxRecursor_3873369295____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -187,6 +203,10 @@ lean_obj::export! {
         fn l_Lean_mkPrivateName(x0: &lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::init::prelude::Name;
         boxed l_Lean_mkPrivateName___boxed;
     }
+    port "_private.Lean.Modifiers.0.Lean.initFn._@.Lean.Modifiers.2938752216._hygCtx._hyg.2" = crate::startup::init_fn_protected_ext {
+        fn l___private_Lean_Modifiers_0__Lean_initFn_00___x40_Lean_Modifiers_2938752216____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Modifiers_0__Lean_initFn_00___x40_Lean_Modifiers_2938752216____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -213,6 +233,14 @@ lean_obj::export! {
     port "Lean.wasOriginallyTheorem" = crate::original_const_kind::was_originally_theorem {
         fn l_Lean_wasOriginallyTheorem(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_wasOriginallyTheorem___boxed;
+    }
+    port "_private.Lean.OriginalConstKind.0.Lean.initFn._@.Lean.OriginalConstKind.661381987._hygCtx._hyg.2" = crate::startup::init_fn_private_const_kinds_ext {
+        fn l___private_Lean_OriginalConstKind_0__Lean_initFn_00___x40_Lean_OriginalConstKind_661381987____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::Boxed<lean_types::lean::environment::ConstantKind>>;
+        boxed l___private_Lean_OriginalConstKind_0__Lean_initFn_00___x40_Lean_OriginalConstKind_661381987____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.OriginalConstKind.0.Lean.initFn._lam_0._@.Lean.OriginalConstKind.661381987._hygCtx._hyg.2" = crate::startup::private_const_kinds_ext_export {
+        fn l___private_Lean_OriginalConstKind_0__Lean_initFn___lam__0_00___x40_Lean_OriginalConstKind_661381987____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_OriginalConstKind_0__Lean_initFn___lam__0_00___x40_Lean_OriginalConstKind_661381987____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -273,6 +301,12 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
     forward [
+        l_Lean_getAuxParentProjectionInfo_x3f(O, O, O, O) -> O; // Lean.getAuxParentProjectionInfo? def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getAuxParentProjectionInfo_x3f___redArg(O, O, O) -> O; // Lean.getAuxParentProjectionInfo?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_getProjectionFnInfo_x3f(O, O, O, O) -> O; // Lean.getProjectionFnInfo? def (Erased, Object, Object, TObject) : TObject
+        l_Lean_getProjectionFnInfo_x3f___redArg(O, O, O) -> O; // Lean.getProjectionFnInfo?._redArg def (Object, Object, TObject) : TObject
+        l_Lean_isProjectionFn(O, O, O, O) -> O; // Lean.isProjectionFn def (Erased, Object, Object, TObject) : TObject
+        l_Lean_isProjectionFn___redArg(O, O, O) -> O; // Lean.isProjectionFn._redArg def (Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_auxParentProjInfoExt, l_Lean_projectionFnInfoExt];
@@ -314,6 +348,22 @@ lean_obj::export! {
     }
     port "Lean.Environment.getAuxParentProjectionInfo?" = crate::proj_fns::get_aux_parent_projection_info_q {
         fn l_Lean_Environment_getAuxParentProjectionInfo_x3f(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::proj_fns::AuxParentProjectionInfo>;
+    }
+    port "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2949225815._hygCtx._hyg.2" = crate::startup::init_fn_projection_fn_info_ext {
+        fn l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::proj_fns::ProjectionFunctionInfo>;
+        boxed l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2949225815._hygCtx._hyg.2" = crate::startup::projection_fn_info_ext_export {
+        fn l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2949225815____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ProjFns.0.Lean.initFn._@.Lean.ProjFns.2425873161._hygCtx._hyg.2" = crate::startup::init_fn_aux_parent_proj_info_ext {
+        fn l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::proj_fns::AuxParentProjectionInfo>;
+        boxed l___private_Lean_ProjFns_0__Lean_initFn_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ProjFns.0.Lean.initFn._lam_0._@.Lean.ProjFns.2425873161._hygCtx._hyg.2" = crate::startup::aux_parent_proj_info_ext_export {
+        fn l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_ProjFns_0__Lean_initFn___lam__0_00___x40_Lean_ProjFns_2425873161____hygCtx___hyg_2____boxed;
     }
 }
 

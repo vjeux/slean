@@ -1338,6 +1338,7 @@ name = "slean-lean-core"
 version = "0.0.0"
 dependencies = [
  "lean-calls",
+ "lean-containers",
  "lean-obj",
  "lean-types",
  "slean-data",
@@ -1439,6 +1440,7 @@ dependencies = [
  "lean-types",
  "slean-core",
  "slean-data",
+ "slean-env",
  "slean-leanobj",
  "slean-rt",
 ]

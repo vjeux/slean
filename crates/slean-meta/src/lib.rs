@@ -87,6 +87,7 @@ pub mod method_specs;
 pub mod mk_iff;
 pub mod native;
 pub mod offset;
+pub mod olean_db_startup;
 pub mod order;
 pub mod pp_binder;
 pub mod pp_goal;
