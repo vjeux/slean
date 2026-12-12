@@ -224,6 +224,13 @@ pub trait Env: Send + Sync {
     fn export_name(&self, f: &Name) -> Option<String>;
     /// `[init]` or `[builtin_init]`.
     fn has_init_attr(&self, f: &Name) -> bool;
+    /// Whether the module that declares `f` can have native code in this process: false only
+    /// when it is an imported module whose initializer no loaded code defines (no declaration
+    /// of a module is compiled without its initializer), so that its declarations' symbols are
+    /// looked up for nothing (spec 015 FR16).
+    fn module_has_native_code(&self, _f: &Name) -> bool {
+        true
+    }
     /// `getRegularInitFnNameFor?`.
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name>;
     /// `getSorryDep`.
@@ -879,7 +886,12 @@ impl Interp {
             return n;
         }
         let mut r = None;
-        if self.prefer_native || code.is_extern || self.env.has_init_attr(&code.name) {
+        // An extern's implementation may live anywhere; any other declaration's native code is
+        // its module's, compiled with the module's initializer.
+        if code.is_extern
+            || ((self.prefer_native || self.env.has_init_attr(&code.name))
+                && self.env.module_has_native_code(&code.name))
+        {
             let (mut mangled, boxed) = self.env.native_names(&code.name);
             let p = abi::lookup_symbol(&boxed);
             if !p.is_null() {

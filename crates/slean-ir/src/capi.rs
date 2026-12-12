@@ -392,6 +392,37 @@ impl Env for LeanEnv {
             .is_some()
     }
 
+    fn module_has_native_code(&self, f: &Name) -> bool {
+        use lean_calls::lean::environment as lenv;
+        let env = self.env();
+        let opt_idx = lenv::get_module_idx_for_q(env, &name_obj(intern(f)));
+        let Some(idx) = opt_idx.get() else {
+            // The module being elaborated, or no module at all.
+            return true;
+        };
+        let names = lenv::all_imported_module_names(env);
+        let Some(module) = idx.to_u64().and_then(|i| names.get(i as usize)) else {
+            return true;
+        };
+        // By the module name's object, which the imports keep alive.
+        let key = as_raw(module) as usize;
+        static CACHE: OnceLock<RwLock<FxMap<usize, bool>>> = OnceLock::new();
+        let cache = CACHE.get_or_init(Default::default);
+        if let Some(&b) = cache.read().unwrap().get(&key) {
+            return b;
+        }
+        let pkg = mod_pkg_ext::get_module_package_by_idx_q(env, &idx);
+        let module_name = name_of(name_id(module.as_obj()));
+        let init = crate::name::module_init_fn_name(
+            &module_name,
+            pkg.get().map(|p| p.as_str()),
+            crate::name::IrPhases::All,
+        );
+        let b = !abi::lookup_symbol(&init).is_null();
+        cache.write().unwrap().insert(key, b);
+        b
+    }
+
     fn regular_init_fn_name(&self, f: &Name) -> Option<Name> {
         self.name_query(init_attr::get_regular_init_fn_name_for_q, f)
     }
