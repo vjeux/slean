@@ -568,6 +568,10 @@ struct GlueModule {
     /// Whether the block has `init_steps`: without them the module's initializer runs the
     /// compiled original's (spec 040 FR36; an init-gap keeps one of its constants compiled).
     init_steps: bool,
+    /// The `builtin <fn> "<decl>" <Kind>` registrations of its init steps: (fn, decl, kind). Each
+    /// resolves through `lean_obj::builtin::find(module, decl, kind)` first, by name only when no
+    /// registry entry exists.
+    builtins: Vec<(String, String, String)>,
 }
 
 /// The `aliases [...]`, `globals [...]` and `scalar_globals [...]` of every generated module block.
@@ -625,6 +629,26 @@ fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
                 g.shared += v.len();
             } else if t.starts_with("init_steps ") {
                 g.init_steps = true;
+                // `builtin <fn> "<decl>" <Kind>` registrations resolve through the builtin registry
+                // first and by name only without an entry (elaborator core, Dec 12): kept apart.
+                for part in t.split("builtin ").skip(1) {
+                    let mut w = part.splitn(2, ' ');
+                    let sym = w.next().unwrap_or("").to_string();
+                    let rest = w.next().unwrap_or("");
+                    if let Some((_, r)) = rest.split_once('"')
+                        && let Some((decl, r)) = r.split_once('"')
+                    {
+                        let kind: String = r
+                            .trim_start()
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphanumeric())
+                            .collect();
+                        if !sym.is_empty() && !kind.is_empty() {
+                            g.builtins.push((sym, decl.to_string(), kind));
+                        }
+                    }
+                }
+                // `init <initFn> -> <global>`: resolved by name at run time.
                 for part in t.split("init ").skip(1) {
                     let sym: String = part
                         .chars()
@@ -682,6 +706,7 @@ fn startup_gap_report(
     let mut rows: Vec<(String, String, String, String, String)> = vec![];
     let shared_modules: Vec<&GlueModule> = glue.iter().filter(|g| g.shared > 0).collect();
     let defined = glue_functions(root);
+    let registry = builtin_registry(root);
     for g in &glue {
         for f in &g.init_fns {
             if !defined.contains(f) {
@@ -690,6 +715,21 @@ fn startup_gap_report(
                     owner(&g.module),
                     g.module.clone(),
                     f.clone(),
+                    g.krate.clone(),
+                ));
+            }
+        }
+        // A builtin registration blocks start-up only with neither a registry entry for
+        // (module, decl, kind) nor a port defining its function (elaborator core, Dec 12).
+        for (sym, decl, kind) in &g.builtins {
+            if !defined.contains(sym)
+                && !registry.contains(&(g.module.clone(), decl.clone(), kind.clone()))
+            {
+                rows.push((
+                    "init-step".into(),
+                    owner(&g.module),
+                    g.module.clone(),
+                    format!("{sym} ({decl}: {kind})"),
                     g.krate.clone(),
                 ));
             }
@@ -1131,10 +1171,150 @@ mod compiled_initializer_tests {
     /// compiled initializer), one with them is not (positive control).
     #[test]
     fn modules_without_init_steps_are_found() {
-        let text = "export! {\n    module M = \"Lean.A\";\n    init_steps [init l_Lean_A_initFn -> l_Lean_A_x];\n    module N = \"Lean.B\";\n    aliases [l_Lean_B_y];\n}\n";
+        let text = "export! {\n    module M = \"Lean.A\";\n    init_steps runtime [init l_Lean_A_initFn -> l_Lean_A_x, builtin l_Lean_A_reg_docString__1 \"Lean.A.f\" DocString] meta [];\n    module N = \"Lean.B\";\n    aliases [l_Lean_B_y];\n}\n";
         let g = super::glue_modules_of("slean-x", text);
         let a = g.iter().find(|m| m.module == "Lean.A").unwrap();
         let b = g.iter().find(|m| m.module == "Lean.B").unwrap();
         assert!(a.init_steps && !b.init_steps, "{g:?}");
+        // A builtin registration is kept with its declaration and kind (the registry decides).
+        assert!(a.init_fns.iter().any(|f| f == "l_Lean_A_initFn"), "{g:?}");
+        assert!(
+            a.builtins
+                .iter()
+                .any(|(s, d, k)| s == "l_Lean_A_reg_docString__1"
+                    && d == "Lean.A.f"
+                    && k == "DocString"),
+            "{g:?}"
+        );
+    }
+}
+
+/// The builtin registry the Rust attributes fill (`#[builtin_x(…)]` / `#[lean_obj::builtin_x(…)]`
+/// outside generated code, lean-obj-macros/src/builtin.rs): (module, decl, kind). The module is
+/// `lean_src`'s path; every keyed attribute registers `Declare` (`builtin_doc` does not), the bare
+/// `doc` flag `DocString`, `range` with `selection` `DeclRange`; simproc-style attributes their
+/// own kinds (all of a family counted, so a step is never flagged wrongly).
+fn builtin_registry(root: &Path) -> BTreeSet<(String, String, String)> {
+    let mut out = BTreeSet::new();
+    let mut files = vec![];
+    crate::util::walk(&root.join("crates"), &mut files);
+    for f in files.iter().filter(|f| {
+        f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
+    }) {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        out.extend(registry_entries(&text));
+    }
+    out
+}
+
+fn registry_entries(text: &str) -> Vec<(String, String, String)> {
+    let mut out = vec![];
+    let mut rest = text;
+    while let Some(i) = rest.find("#[") {
+        rest = &rest[i + 2..];
+        let head = rest.trim_start();
+        let head = head.strip_prefix("lean_obj::").unwrap_or(head);
+        let Some(after) = head.strip_prefix("builtin_") else {
+            continue;
+        };
+        let name: String = after
+            .chars()
+            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+            .collect();
+        let Some(open) = after.find('(') else {
+            continue;
+        };
+        // The arguments up to the matching parenthesis.
+        let mut depth = 0usize;
+        let mut end = None;
+        for (j, c) in after[open..].char_indices() {
+            match c {
+                '(' => depth += 1,
+                ')' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        end = Some(open + j);
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        let Some(end) = end else { continue };
+        let args = &after[open + 1..end];
+        let value = |key: &str| -> Option<String> {
+            let k = args.find(&format!("{key} = \""))?;
+            let v = &args[k + key.len() + 4..];
+            v.split_once('"').map(|(s, _)| s.to_string())
+        };
+        let (Some(decl), Some(src)) = (value("decl"), value("lean_src")) else {
+            continue;
+        };
+        let module = src
+            .split(':')
+            .next()
+            .unwrap_or("")
+            .trim_end_matches(".lean")
+            .trim_start_matches("lake/")
+            .replace('/', ".");
+        let words: Vec<&str> = args
+            .split(|c: char| c == ',' || c == '=' || c.is_whitespace())
+            .filter(|w| !w.is_empty())
+            .collect();
+        let mut kinds: Vec<&str> = match name.as_str() {
+            "doc" => vec!["DocString"],
+            "simproc" | "dsimproc" => {
+                vec!["Declare", "SimprocDecl", "SimprocAttr", "SEvalprocAttr"]
+            }
+            "cbv_simproc" => vec!["Declare", "CbvSimprocDecl", "CbvSimprocAttr"],
+            "grind_propagator" => vec!["Declare", "GrindUpPropagator", "GrindDownPropagator"],
+            _ => vec!["Declare"],
+        };
+        if words.contains(&"doc") {
+            kinds.push("DocString");
+        }
+        if words.contains(&"range") && words.contains(&"selection") {
+            kinds.push("DeclRange");
+        }
+        for k in kinds {
+            out.push((module.clone(), decl.clone(), k.to_string()));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod registry_tests {
+    /// spec 040 FR36: a builtin step is satisfied by a registry entry for (module, decl, kind):
+    /// `builtin_doc` with `doc` registers DocString, not Declare; a keyed attribute registers
+    /// Declare and, with `range` and `selection`, DeclRange (positive controls: other kinds and
+    /// declarations are not registered).
+    #[test]
+    fn registry_entries_come_from_the_attributes() {
+        let text = "#[lean_obj::builtin_doc(decl = \"Lean.Parser.withCache\", lean_src = \"Lean/Parser/Types.lean:572\", doc)]\nfn with_cache() {}\n#[builtin_term_elab(\n    decl = \"Lean.Elab.Term.elabX\",\n    lean_src = \"Lean/Elab/X.lean:10\",\n    range = (1, 2),\n    selection = (3, 4),\n)]\nfn elab_x() {}\n";
+        let e = super::registry_entries(text);
+        let has = |m: &str, d: &str, k: &str| e.iter().any(|(a, b, c)| a == m && b == d && c == k);
+        assert!(
+            has("Lean.Parser.Types", "Lean.Parser.withCache", "DocString"),
+            "{e:?}"
+        );
+        assert!(
+            !has("Lean.Parser.Types", "Lean.Parser.withCache", "Declare"),
+            "{e:?}"
+        );
+        assert!(
+            has("Lean.Elab.X", "Lean.Elab.Term.elabX", "Declare"),
+            "{e:?}"
+        );
+        assert!(
+            has("Lean.Elab.X", "Lean.Elab.Term.elabX", "DeclRange"),
+            "{e:?}"
+        );
+        assert!(
+            !has("Lean.Elab.X", "Lean.Elab.Term.elabX", "DocString"),
+            "{e:?}"
+        );
     }
 }
