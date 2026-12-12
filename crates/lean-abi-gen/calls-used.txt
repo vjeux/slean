@@ -274,6 +274,7 @@ init::meta::defs::decode_name_lit
 init::meta::defs::decode_nat_lit_val_q
 init::meta::defs::decode_scientific_lit_val_q
 init::meta::defs::decode_str_lit
+init::meta::defs::erase_suffix_q
 init::meta::defs::eval_prec
 init::meta::defs::eval_prio
 init::meta::defs::expand_macros
