@@ -193,6 +193,36 @@ pub fn has_trivial_structure_q(
     super::irrelevant::has_trivial_structure_q(m, &ext, &decl_name)
 }
 
+/// `setHasTrivialStructure? declName` (lines 21–23): `Irrelevant.setHasTrivialStructure?` over
+/// `trivialStructureInfoExt`, a type being trivial when it is a proposition or a type former
+/// type (the closure of [`set_has_trivial_structure_q_lam_0`], as the compiled code passes it).
+pub fn set_has_trivial_structure_q(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
+    lean_obj::import! {
+        pap fn trivial_type() -> lean_obj::closure::Closure =
+            "l_Lean_Compiler_LCNF_setHasTrivialStructure_x3f___lam__0___boxed" / 6;
+    }
+    let ext = lean_types::lean::env_extension::MapDeclarationExtension::from_obj(
+        TRIVIAL_STRUCTURE_INFO_EXT.get().clone(),
+    );
+    super::irrelevant::set_has_trivial_structure_q(
+        m,
+        &ext,
+        &lean_obj::Value::into_obj(trivial_type()),
+        &decl_name,
+    )
+}
+
+/// `setHasTrivialStructure?._lam_0 type`: `Meta.isProp type <||> Meta.isTypeFormerType type`.
+pub fn set_has_trivial_structure_q_lam_0(
+    m: &mut lean_types::monad::MetaM<'_>,
+    ty: lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    let ty = Expr::from_obj(ty);
+    let trivial = lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())?
+        || lean_calls::lean::meta::infer_type::is_type_former_type(m, ty)?;
+    Ok(lean_obj::Obj::boxed(trivial as usize))
+}
+
 lean_obj::global! {
     /// `monoTypeExt : MapDeclarationExtension Expr`.
     pub static MONO_TYPE_EXT: lean_obj::Obj = "l_Lean_Compiler_LCNF_monoTypeExt";
