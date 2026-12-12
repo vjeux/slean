@@ -22,11 +22,6 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `getDeclsByBody t`.
-    fn get_decls_by_body(t: InfoTree) -> lean_types::List<Name> = "l_Lean_Linter_getDeclsByBody";
-}
-
 lean_obj::global! {
     /// `linter.defProp : Lean.Option Bool`.
     pub static LINTER_DEF_PROP: Obj = "l_Lean_Linter_linter_defProp";
@@ -57,7 +52,7 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
         v
     });
     for t in trees {
-        let decls: Vec<Name> = get_decls_by_body(t).iter().cloned().collect();
+        let decls: Vec<Name> = crate::util::get_decls_by_body(&t);
         for decl_name in decls {
             let found = lean_calls::lean::environment::environment_find_q_(
                 env.clone(),
