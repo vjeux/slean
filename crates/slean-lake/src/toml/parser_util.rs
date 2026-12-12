@@ -785,6 +785,77 @@ pub fn sep_by1_linebreak(p: Parser, allow_trailing_linebreak: bool) -> Parser {
     )
 }
 
+lean_obj::import! {
+    /// `withAntiquotSpliceAndSuffix.formatter kind p suffix` as a `Formatter`.
+    pap fn with_antiquot_splice_and_suffix_formatter_pap(kind: Obj, p: Obj, suffix: Obj) -> Closure = "l_Lean_Parser_withAntiquotSpliceAndSuffix_formatter___boxed" / 8;
+    /// `symbol.formatter sym` as a `Formatter`.
+    pap fn symbol_formatter_pap(sym: Obj) -> Closure = "l_Lean_Parser_symbol_formatter___boxed" / 6;
+    /// `andthen.formatter p1 p2` as a `Formatter`.
+    pap fn andthen_formatter_pap(p1: Obj, p2: Obj) -> Closure = "l_Lean_PrettyPrinter_Formatter_andthen_formatter___boxed" / 7;
+    /// `checkLinebreakBefore.formatter` as a `Formatter`.
+    pap fn check_linebreak_before_formatter_pap() -> Closure = "l_Lean_PrettyPrinter_Formatter_checkLinebreakBefore_formatter___boxed" / 5;
+    /// `pushNone.formatter` (`goLeft`) as a `Formatter`.
+    pap fn push_none_formatter_pap() -> Closure = "l_Lean_PrettyPrinter_Formatter_pushNone_formatter___boxed" / 5;
+    /// `withAntiquotSpliceAndSuffix.parenthesizer kind p suffix` as a `Parenthesizer`.
+    pap fn with_antiquot_splice_and_suffix_parenthesizer_pap(kind: Obj, p: Obj, suffix: Obj) -> Closure = "l_Lean_Parser_withAntiquotSpliceAndSuffix_parenthesizer___boxed" / 8;
+    /// `symbol.parenthesizer sym` as a `Parenthesizer`.
+    pap fn symbol_parenthesizer_pap(sym: Obj) -> Closure = "l_Lean_Parser_symbol_parenthesizer___boxed" / 6;
+    /// `andthen.parenthesizer p1 p2` as a `Parenthesizer`.
+    pap fn andthen_parenthesizer_pap(p1: Obj, p2: Obj) -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_andthen_parenthesizer___boxed" / 7;
+    /// `checkLinebreakBefore.parenthesizer` as a `Parenthesizer`.
+    pap fn check_linebreak_before_parenthesizer_pap() -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_checkLinebreakBefore_parenthesizer___boxed" / 5;
+    /// `pushNone.parenthesizer` (`goLeft`) as a `Parenthesizer`.
+    pap fn push_none_parenthesizer_pap() -> Closure = "l_Lean_PrettyPrinter_Parenthesizer_pushNone_parenthesizer___boxed" / 5;
+}
+
+/// `Lake.Toml.sepByLinebreak.formatter p allowTrailingLinebreak`: `sepByNoAntiquot.formatter`
+/// of the item (`withAntiquotSpliceAndSuffix `sepBy p (symbol "*")`) and the separator
+/// (`checkLinebreakBefore >> pushNone`), as `sepByLinebreak` builds its parser.
+pub fn sep_by_linebreak_formatter(
+    m: &mut FormatterM<'_>,
+    p: Obj,
+    _allow_trailing_linebreak: bool,
+) -> FResult<Obj> {
+    sep_by_linebreak_formatter_red_arg(m, p)
+}
+
+/// `Lake.Toml.sepByLinebreak.formatter._redArg p`.
+pub fn sep_by_linebreak_formatter_red_arg(m: &mut FormatterM<'_>, p: Obj) -> FResult<Obj> {
+    let item = with_antiquot_splice_and_suffix_formatter_pap(
+        b::name(&["sepBy"]).into_obj(),
+        p,
+        symbol_formatter_pap(LString::new("*").into_obj()).into_obj(),
+    );
+    let sep = andthen_formatter_pap(
+        check_linebreak_before_formatter_pap().into_obj(),
+        push_none_formatter_pap().into_obj(),
+    );
+    slean_pp::formatter::sep_by_no_antiquot_formatter(m, item.into_obj(), sep.into_obj())
+}
+
+/// `Lake.Toml.sepByLinebreak.parenthesizer p allowTrailingLinebreak`: as the formatter.
+pub fn sep_by_linebreak_parenthesizer(
+    m: &mut ParenthesizerM<'_>,
+    p: Obj,
+    _allow_trailing_linebreak: bool,
+) -> FResult<Obj> {
+    sep_by_linebreak_parenthesizer_red_arg(m, p)
+}
+
+/// `Lake.Toml.sepByLinebreak.parenthesizer._redArg p`.
+pub fn sep_by_linebreak_parenthesizer_red_arg(m: &mut ParenthesizerM<'_>, p: Obj) -> FResult<Obj> {
+    let item = with_antiquot_splice_and_suffix_parenthesizer_pap(
+        b::name(&["sepBy"]).into_obj(),
+        p,
+        symbol_parenthesizer_pap(LString::new("*").into_obj()).into_obj(),
+    );
+    let sep = andthen_parenthesizer_pap(
+        check_linebreak_before_parenthesizer_pap().into_obj(),
+        push_none_parenthesizer_pap().into_obj(),
+    );
+    slean_pp::parenthesizer::sep_by_no_antiquot_parenthesizer(m, item.into_obj(), sep.into_obj())
+}
+
 /// `Lake.Toml.skipInsideQuotFn p`: `p`, except inside a quotation.
 pub fn skip_inside_quot_fn(p: Obj, c: ParserContext, s: ParserState) -> ParserState {
     if !t::cacheable_of(&c).quot_depth().is_zero() {
