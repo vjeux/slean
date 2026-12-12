@@ -187,10 +187,25 @@ impl LspClient {
         params: Value,
         timeout: Duration,
     ) -> Result<Value, LspError> {
+        let id = self.send_request(method, params)?;
+        self.await_response(id, Instant::now() + timeout)
+    }
+
+    /// Sends a request; its id.
+    pub fn send_request(&mut self, method: &str, params: Value) -> Result<u64, LspError> {
         let id = self.next_id;
         self.next_id += 1;
         self.send(&json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}))?;
-        let deadline = Instant::now() + timeout;
+        Ok(id)
+    }
+
+    /// `$/cancelRequest` for the request `id`.
+    pub fn cancel(&mut self, id: u64) -> Result<(), LspError> {
+        self.notify("$/cancelRequest", json!({"id": id}))
+    }
+
+    /// Waits for the response to the request `id`.
+    pub fn await_response(&mut self, id: u64, deadline: Instant) -> Result<Value, LspError> {
         loop {
             let msg = self.recv(deadline)?;
             let Some(resp) = self.dispatch(msg)? else {

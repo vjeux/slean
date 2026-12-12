@@ -667,6 +667,26 @@ fn run_test(
         closed(&to, "omega"),
         || to.to_string(),
     );
+    // FR10: a cancelled request stops its candidates: Lean's request-cancelled error, or the
+    // candidates' `cancelled` errors, well before the candidate would have finished (2 s).
+    let t0 = Instant::now();
+    let cancelled = s.branch_cancelled_after(
+        &ids[0],
+        std::slice::from_ref(&slow),
+        &BranchArgs::default(),
+        Duration::from_millis(150),
+    );
+    let took = t0.elapsed();
+    c.check(
+        "$/cancelRequest stops a branch request",
+        took < Duration::from_millis(1500)
+            && match &cancelled {
+                Err(LspError::Rpc { code, .. }) => *code == -32800,
+                Ok(v) => result_of(v, &slow)["error"] == "cancelled",
+                Err(_) => false,
+            },
+        || format!("{cancelled:?} in {took:?}"),
+    );
 
     // Malformed requests.
     let bad = s.raw(

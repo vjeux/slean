@@ -156,6 +156,22 @@ impl SnapshotSession {
             .request("$/slean/snapshotBranch", p, REQUEST_TIMEOUT)
     }
 
+    /// A `$/slean/snapshotBranch` request cancelled (`$/cancelRequest`) after `after`.
+    pub fn branch_cancelled_after(
+        &mut self,
+        snapshot_id: &str,
+        candidates: &[String],
+        a: &BranchArgs,
+        after: Duration,
+    ) -> Result<Value, LspError> {
+        let p = self.branch_params(snapshot_id, candidates, a);
+        let id = self.client.send_request("$/slean/snapshotBranch", p)?;
+        std::thread::sleep(after);
+        self.client.cancel(id)?;
+        self.client
+            .await_response(id, Instant::now() + REQUEST_TIMEOUT)
+    }
+
     /// Several `$/slean/snapshotBranch` requests sent at once, answered concurrently by the
     /// server; the results in order.
     pub fn branch_all(
