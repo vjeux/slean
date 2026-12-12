@@ -278,6 +278,8 @@ _private.Lean.Linter.MissingDocs.0.Lean.Linter.MissingDocs.initFn._@.Lean.Linter
 _private.Lean.Linter.Extra.0.Lean.Linter.initFn._@.Lean.Linter.Extra.4111276407._hygCtx._hyg.2 = linter_init::init_fn_linter_extra_set
 # Computed constants (kernel perf, abi-gen --init-gaps): Linter.Sets initializes through init! steps (spec 016 FR37)
 Lean.Linter.registerSet._auto_1 = init_globals::register_set_auto_1
+# pending (runtime batch 33): _private.Lean.Linter.UnusedSimpArgs.0.Lean.Linter.warnUnused = unused_simp_args::warn_unused
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
 # pending (generated constants, off until their landing gate): Lean.Linter.instEmptyCollectionLinterSets = gen_constants::c_l_lean_linter_instemptycollectionlintersets

@@ -22,9 +22,6 @@ fn name(parts: &[&str]) -> Name {
 }
 
 lean_obj::import! {
-    /// `throwErrorAt ref msg` at `CommandElabM`, as compiled `unusedSimpArgs` specializes it.
-    fn throw_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwErrorAt___at___00Lean_Linter_unusedSimpArgs_spec__4___redArg"(r#ref, msg, m..2);
     /// `liftCoreM x` at `CommandElabM`.
     fn lift_core_m(m: &mut CommandM<'_>, x: Obj) -> Result<Obj, Exception> =
         "l_Lean_Elab_Command_liftCoreM___redArg"(x, m..2);
@@ -110,7 +107,7 @@ pub fn run(m: &mut CommandM<'_>, cmd_stx: &Syntax) -> Result<(), Exception> {
                         .into_iter()
                         .reduce(MessageData::compose)
                         .unwrap();
-                        throw_error_at(m, info_stx.clone(), msg)?;
+                        slean_elab::log::throw_error_at::<()>(m, &info_stx, msg)?;
                         return Ok(());
                     }
                     mask.iter()
@@ -152,4 +149,96 @@ pub mod entries {
         run(m, &Syntax::from_obj(cmd_stx))?;
         Ok(Obj::boxed(0))
     }
+}
+
+/// `warnUnused stx i` (private, src/Lean/Linter/UnusedSimpArgs.lean:20): the lint on the `i`th simp
+/// argument of `stx`, with a hint whose suggestion omits it (and, for a `←` argument, a note that
+/// the arrow still removes the other direction).
+pub fn warn_unused(
+    m: &mut lean_types::monad::CoreM<'_>,
+    stx: Syntax,
+    i: Nat,
+) -> Result<(), Exception> {
+    use lean_calls::lean::message::{indent_d, note, of_format, of_syntax};
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::init::prelude::TSyntax;
+    use lean_types::lean::meta::hint::{DiffGranularity, SuggestionApi as _};
+    use lean_types::lean::meta::try_this::{SuggestionText, SuggestionTextApi as _};
+    let tstx = TSyntax::from_obj(stx.clone().into_obj());
+    let simp_args = lean_calls::lean::elab::tactic::simp::get_simp_params(&tstx);
+    let n = simp_args.len();
+    let Some(idx) = i.to_u64().map(|v| v as usize).filter(|&v| v < n) else {
+        let msg = MessageData::compose(
+            MessageData::compose(
+                MessageData::compose(
+                    s("Index "),
+                    of_format(Format::text(LString::new(&i.to_string()))),
+                ),
+                s(" out of bounds for simp arguments of "),
+            ),
+            of_syntax(stx),
+        );
+        return slean_core::rt::monad_env::throw_error(m, msg);
+    };
+    let arg_stx = simp_args
+        .iter()
+        .nth(idx)
+        .cloned()
+        .expect("an index below the size");
+    let msg = MessageData::compose(
+        s("This simp argument is unused:"),
+        indent_d(of_syntax(arg_stx.clone())),
+    );
+    let others: Vec<Syntax> = simp_args
+        .iter()
+        .enumerate()
+        .filter(|(j, _)| *j != idx)
+        .map(|(_, a)| a.clone())
+        .collect();
+    let stx2 =
+        lean_calls::lean::elab::tactic::simp::set_simp_params(tstx, &LArray::from_vec(others));
+    let suggestion = <lean_types::lean::meta::try_this::Suggestion as lean_types::lean::meta::try_this::SuggestionApi>::mk(
+        SuggestionText::tsyntax(name(&["tactic"]), stx2),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+    );
+    let suggestion = lean_types::lean::meta::hint::Suggestion::mk(
+        suggestion,
+        lean_types::Option::some(stx),
+        lean_types::Option::none(),
+        DiffGranularity::None,
+    );
+    let mut hint = lean_calls::lean::meta::hint::hint(
+        m,
+        of_format(Format::text(LString::new(
+            "Omit it from the simp argument list.",
+        ))),
+        &LArray::from_vec(vec![suggestion]),
+        lean_types::Option::none(),
+        lean_types::Option::none(),
+        false,
+    )?;
+    let is_inv = lean_calls::init::prelude::get_kind(arg_stx.clone())
+        == name(&["Lean", "Parser", "Tactic", "simpLemma"])
+        && !lean_calls::init::meta::defs::is_none(&lean_calls::init::prelude::get_arg(
+            &arg_stx,
+            &Nat::small(1),
+        ));
+    if is_inv {
+        hint = MessageData::compose(
+            hint,
+            note(s(
+                "Simp arguments with `←` have the additional effect of removing the other direction from the simp set, even if the simp argument itself is unused. If the hint above does not work, try replacing `←` with `-` to only get that effect and silence this warning.",
+            )),
+        );
+    }
+    slean_core::rt::log::log_lint(
+        m,
+        &name(&["linter", "unusedSimpArgs"]),
+        &arg_stx,
+        MessageData::compose(msg, hint),
+    )
 }

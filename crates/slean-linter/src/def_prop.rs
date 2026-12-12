@@ -10,7 +10,6 @@ use lean_obj::{LString, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::elab::info_tree::types::InfoTree;
 use lean_types::lean::exception::Exception;
-use lean_types::lean::expr::Expr;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::CommandM;
 use lean_types::prelude::*;
@@ -29,9 +28,6 @@ lean_obj::import! {
         "l_Lean_Elab_Command_liftTermElabM___redArg"(x, m..2);
     /// `getDeclsByBody t`.
     fn get_decls_by_body(t: InfoTree) -> lean_types::List<Name> = "l_Lean_Linter_getDeclsByBody";
-    /// `isProp type` lifted to `TermElabM`, as compiled `defPropLinter` builds it.
-    pap fn is_prop_term(ty: Expr) -> lean_obj::closure::Closure =
-        "l_List_forIn_x27_loop___at___00Lean_Linter_DefProp_defPropLinter_spec__3___redArg___lam__0___boxed" / 8;
 }
 
 lean_obj::global! {
@@ -81,7 +77,15 @@ pub fn run(m: &mut CommandM<'_>) -> R<()> {
                 continue;
             }
             let ty = lean_calls::lean::declaration::r_type(&info);
-            let is_prop = lift_term_elab_m(m, is_prop_term(ty).into_obj())?;
+            // `isProp type`, lifted to `TermElabM`.
+            let x = lean_obj::closure::Closure::from_monadic_fn_local::<
+                lean_types::monad::TermFamily,
+            >(0, move |t, _| {
+                slean_meta::infer_type::is_prop(t.inner_mut(), &ty)
+                    .map(|b| Obj::boxed(b as usize))
+                    .map_err(lean_obj::Value::into_obj)
+            });
+            let is_prop = lift_term_elab_m(m, x.into_obj())?;
             if is_prop.unbox().unwrap_or(0) != 0 {
                 let r#ref = m.ctx().r#ref().clone();
                 let msg = [

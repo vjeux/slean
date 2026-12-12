@@ -89,13 +89,6 @@ fn get_const_info(
 lean_obj::import! {
     fn get_other_decl_base_type(m: &mut CoreM<'_>, n: Name, us: lean_types::List<lean_types::lean::level::Level>) -> Result<lean_types::lean::expr::Expr, Exception> =
         "l_Lean_Compiler_LCNF_getOtherDeclBaseType"(n, us, m..2);
-    /// `Meta.forallTelescopeReducing type k cleanupAnnotations whnfType` at `MetaM`, as
-    /// `getRelevantCtorFields?.go`'s compiled code specializes it.
-    fn forall_telescope_reducing(m: &mut lean_types::monad::MetaM<'_>, ty: lean_types::lean::expr::Expr, k: Obj, cleanup: bool, whnf_type: bool) -> Result<Obj, Exception> =
-        "l_Lean_Meta_forallTelescopeReducing___at___00__private_Lean_Compiler_LCNF_Irrelevant_0__Lean_Compiler_LCNF_getRelevantCtorFields_x3f_go_spec__1___redArg"(ty, k, cleanup, whnf_type, m..4);
-    /// `withExporting x isExporting` (CoreM), as `getRelevantCtorFields?` specializes it.
-    fn with_exporting(m: &mut CoreM<'_>, x: Obj, is_exporting: bool) -> Result<Obj, Exception> =
-        "l_Lean_withExporting___at___00__private_Lean_Compiler_LCNF_Irrelevant_0__Lean_Compiler_LCNF_getRelevantCtorFields_x3f_spec__1___redArg"(x, is_exporting, m..2);
     fn map_decl_ext_insert(ext: &MapDeclarationExtension<lean_types::Option<TrivialStructureInfo>>, env: lean_types::lean::environment::LeanEnvironment, n: Name, v: lean_types::Option<TrivialStructureInfo>, allow_overwrite: bool) -> lean_types::lean::environment::LeanEnvironment =
         "l_Lean_MapDeclarationExtension_insert"(_, ext, env, n, v, allow_overwrite);
 }
@@ -130,29 +123,21 @@ fn relevant_ctor_fields_go(
     let ty = info.to_constant_val().r#type().clone();
     let trivial = trivial_type.clone();
     run_meta(m, move |mm| {
-        let k = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::MetaFamily>(
-            2,
-            move |mm, a| {
-                let xs = lean_obj::LArray::<lean_types::lean::expr::Expr>::from_obj(a[0].clone());
-                let r = (|| -> Result<lean_obj::LArray<lean_types::Boxed<bool>>, Exception> {
-                    let mut out = Vec::new();
-                    for x in xs.iter().skip(num_params) {
-                        let t = lean_calls::lean::meta::basic::infer_type(mm, x.clone())?;
-                        let c = lean_obj::closure::Closure::from_obj(trivial.clone());
-                        let b = c
-                            .call(mm, vec![t.into_obj()])
-                            .map_err(Exception::from_obj)?;
-                        let b = lean_types::Boxed::<bool>::from_obj(b).get();
-                        out.push(lean_types::Boxed::new(!b));
-                    }
-                    Ok(lean_obj::LArray::from_vec(out))
-                })();
-                r.map(lean_obj::Value::into_obj)
-                    .map_err(lean_obj::Value::into_obj)
-            },
-        );
-        let r = forall_telescope_reducing(mm, ty, k.into_obj(), false, false)?;
-        Ok(lean_obj::LArray::<lean_types::Boxed<bool>>::from_obj(r))
+        use slean_meta::basic::MetaOps as _;
+        // `forallTelescopeReducing ctorType fun xs _ => …` (cleanupAnnotations and whnfType false)
+        mm.forall_telescope_reducing(ty, false, false, |mm, xs, _| {
+            let mut out = Vec::new();
+            for x in xs.iter().skip(num_params) {
+                let t = lean_calls::lean::meta::basic::infer_type(mm, x.clone())?;
+                let c = lean_obj::closure::Closure::from_obj(trivial.clone());
+                let b = c
+                    .call(mm, vec![t.into_obj()])
+                    .map_err(Exception::from_obj)?;
+                let b = lean_types::Boxed::<bool>::from_obj(b).get();
+                out.push(lean_types::Boxed::new(!b));
+            }
+            Ok(lean_obj::LArray::from_vec(out))
+        })
     })
 }
 
@@ -175,36 +160,31 @@ pub fn get_relevant_ctor_fields_q(
             lean_obj::Nat::small(47),
             &LString::new("unreachable code has been reached"),
         );
-        let r = panic_core_m(m, msg)?;
-        return Ok(r.get().cloned());
+        // `panic msg` at `CoreM`: its `default` action throws `default`.
+        let act = lean_calls::init::prelude::panic_core(
+            &slean_env::globals::core_inst_inhabited_core_m(),
+            msg,
+        );
+        let r = lean_obj::closure::Closure::from_obj(act)
+            .call(m, vec![])
+            .map_err(Exception::from_obj)?;
+        return Ok(
+            lean_types::Option::<lean_obj::LArray<lean_types::Boxed<bool>>>::from_obj(r)
+                .get()
+                .cloned(),
+        );
     };
     let val = val.clone();
     let private = lean_calls::lean::private_name::is_private_name;
     if !private(val.induct()) && private(ctor_name) {
-        let trivial = trivial_type.clone();
-        let v2 = val.clone();
-        let x = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
-            0,
-            move |m, _| {
-                relevant_ctor_fields_go(m, &v2, &trivial)
-                    .map(lean_obj::Value::into_obj)
-                    .map_err(lean_obj::Value::into_obj)
-            },
-        );
-        match with_exporting(m, x.into_obj(), true) {
-            Ok(r) => Ok(Some(lean_obj::LArray::from_obj(r))),
+        match with_exporting_core(m, true, |m| relevant_ctor_fields_go(m, &val, trivial_type)) {
+            Ok(r) => Ok(Some(r)),
             Err(e) if crate::lcnf::types::caught(&e) => Ok(None),
             Err(e) => Err(e),
         }
     } else {
         Ok(Some(relevant_ctor_fields_go(m, &val, trivial_type)?))
     }
-}
-
-lean_obj::import! {
-    /// `panic msg` at `CoreM (Option (Array Bool))`, as `getRelevantCtorFields?` specializes it.
-    fn panic_core_m(m: &mut CoreM<'_>, msg: LString) -> Result<lean_types::Option<lean_obj::LArray<lean_types::Boxed<bool>>>, Exception> =
-        "l_panic___at___00__private_Lean_Compiler_LCNF_Irrelevant_0__Lean_Compiler_LCNF_getRelevantCtorFields_x3f_spec__2"(msg, m..2);
 }
 
 /// `Irrelevant.computeHasTrivialStructure? trivialType declName`.
@@ -337,4 +317,30 @@ pub mod compute_entries {
     ) -> Result<(), Exception> {
         super::set_has_trivial_structure_q(m, &info_ext, &trivial_type, &decl_name)
     }
+}
+
+/// `withExporting (isExporting := e) x` at `CoreM` (src/Lean/Environment.lean): outside a `module`
+/// file, or when the flag already has the value, just `x`; otherwise `x` with the flag set,
+/// restored afterwards, error or not.
+fn with_exporting_core<T>(
+    m: &mut CoreM<'_>,
+    is_exporting: bool,
+    x: impl FnOnce(&mut CoreM<'_>) -> Result<T, Exception>,
+) -> Result<T, Exception> {
+    use lean_types::lean::environment::{EnvironmentHeaderApi as _, LeanEnvironmentApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let (is_module, old) = {
+        let env = m.env();
+        (
+            lean_calls::lean::environment::header(&env).is_module(),
+            env.is_exporting(),
+        )
+    };
+    if !is_module || old == is_exporting {
+        return x(m);
+    }
+    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, is_exporting));
+    let r = x(m);
+    m.modify_env(|env| lean_calls::lean::environment::set_exporting(env, old));
+    r
 }

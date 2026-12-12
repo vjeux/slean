@@ -417,12 +417,6 @@ use lean_types::monad::MetaM;
 
 type R<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `withExporting x` at `MetaM`, as compiled `toLCNFType` specializes it.
-    fn with_exporting(m: &mut MetaM<'_>, x: Obj, is_exporting: u8) -> Result<Expr, Exception> =
-        "l_Lean_withExporting___at___00Lean_Compiler_LCNF_toLCNFType_spec__0___redArg"(x, is_exporting, m..4);
-}
-
 /// `withLocalDecl n bi type k` at `MetaM` (`withLocalDeclImp`, the default kind).
 fn with_local_decl(
     m: &mut MetaM<'_>,
@@ -699,17 +693,8 @@ pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     if !lean_calls::lean::environment::header(&env).is_module() {
         return Ok(res);
     }
-    let x = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
-        vec![ty.clone().into_obj()],
-        0,
-        |m, c, _| {
-            to_lcnf_type_go(m, Expr::from_obj(c[0].clone()))
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        },
-    );
     // `observing`: the error is a value, the state kept.
-    match with_exporting(m, x.into_obj(), 1) {
+    match slean_meta::imports::with_exporting(m, true, |m| to_lcnf_type_go(m, ty.clone())) {
         Ok(res2) if !beq(&res, &res2) => Err(module_mismatch_error(m, &ty, &res, &res2)),
         Err(e) if !caught(&e) => Err(e),
         _ => Ok(res),
@@ -740,19 +725,10 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     );
     let orig_diag = m.get_state().diag().clone();
     // `withOptions (diagnostics.set · true) <| withExporting <| go type`, observed.
-    let x = Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
-        vec![ty.clone().into_obj()],
-        0,
-        |m, c, _| {
-            to_lcnf_type_go(m, Expr::from_obj(c[0].clone()))
-                .map(Value::into_obj)
-                .map_err(Value::into_obj)
-        },
-    );
     let observed = with_options_meta(
         m,
         |o| lean_calls::lean::data::options::set_bool(o, name(&["diagnostics"]), true),
-        |m| with_exporting(m, x.into_obj(), 1),
+        |m| slean_meta::imports::with_exporting(m, true, |m| to_lcnf_type_go(m, ty.clone())),
     );
     if let Err(e) = observed {
         if !caught(&e) {
