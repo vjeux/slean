@@ -16,18 +16,44 @@ pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
       malformed requests, and every candidate spliced back into the file and checked by the
       reference Lean (REF, default elan's v4.36.0) agreeing with the snapshot's verdict. BIN
       defaults to target/slean-toolchain/bin/lean.
-  snapshot bench --file F.lean --candidates C.txt [--slean BIN] [--lean REF] [--lean-path P]
-      [--jobs N] [--json OUT]
+  snapshot bench --file F.lean --candidates C.txt [--slean BIN] [--lean REF] [--mathlib DIR]
+      [--lean-path P] [--jobs N] [--json OUT]
       Every `sorry` of F times every line of C: the cold fallback (each candidate spliced into F
       and the file elaborated by `lean`, sequentially and N at a time) against one server
       (capture each hole once, then `snapshotBranch` all candidates in parallel): wall times,
       peak RSS, RSS per branch, and the agreement of every verdict with the reference Lean's,
-      plus the winners spliced together and checked. P is added to LEAN_PATH (a Mathlib
-      checkout's library directories).
+      plus the winners spliced together and checked. LEAN_PATH is P, or the library
+      directories of DIR, a Mathlib checkout after `lake exe cache get`.
 ";
 
 fn default_slean() -> PathBuf {
     crate::util::repo_root().join("target/slean-toolchain/bin/lean")
+}
+
+/// The LEAN_PATH of a built Lake checkout (a Mathlib clone after `lake exe cache get`): its own
+/// library directory, then each package's.
+fn lake_lean_path(root: &Path) -> Result<String, String> {
+    let mut dirs = vec![root.join(".lake/build/lib/lean")];
+    let pkgs = root.join(".lake/packages");
+    let mut entries: Vec<PathBuf> = std::fs::read_dir(&pkgs)
+        .map_err(|e| format!("{}: {e}", pkgs.display()))?
+        .flatten()
+        .map(|e| e.path().join(".lake/build/lib/lean"))
+        .filter(|p| p.is_dir())
+        .collect();
+    entries.sort();
+    dirs.extend(entries);
+    if !dirs[0].is_dir() {
+        return Err(format!(
+            "{}: not built (run `lake exe cache get`)",
+            dirs[0].display()
+        ));
+    }
+    Ok(dirs
+        .iter()
+        .map(|d| d.display().to_string())
+        .collect::<Vec<_>>()
+        .join(":"))
 }
 
 fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
@@ -47,6 +73,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             "file",
             "candidates",
             "lean-path",
+            "mathlib",
             "jobs",
             "json",
         ],
@@ -58,6 +85,7 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         "file",
         "candidates",
         "lean-path",
+        "mathlib",
         "jobs",
         "json",
     ])?;
@@ -660,7 +688,12 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     let reference = reference_lean(a)?;
     let src = PathBuf::from(a.value("file").ok_or("--file is required")?);
     let cands_file = a.value("candidates").ok_or("--candidates is required")?;
-    let lean_path = a.value("lean-path");
+    let lean_path_owned = match (a.value("lean-path"), a.value("mathlib")) {
+        (Some(p), _) => Some(p.to_string()),
+        (None, Some(m)) => Some(lake_lean_path(Path::new(m))?),
+        (None, None) => None,
+    };
+    let lean_path = lean_path_owned.as_deref();
     let jobs = crate::util::jobs(a);
     let text = std::fs::read_to_string(&src).map_err(|e| format!("{}: {e}", src.display()))?;
     let candidates: Vec<String> = std::fs::read_to_string(cands_file)
