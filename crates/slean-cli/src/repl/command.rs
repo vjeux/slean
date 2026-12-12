@@ -60,7 +60,8 @@ fn process_commands_with_info_trees(
 /// default options and file name `<input>`: a new environment from the input's header when
 /// there is no command state, else the commands on top of it.
 pub fn process_input(input: &str, cmd_state: Option<&CommandState>) -> Result<Processed, IoError> {
-    let sysroot = lean_calls::lean::util::path::find_sysroot(LString::new("lean"))?;
+    let sysroot = super::sysroot()
+        .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)))?;
     lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())?;
     lean_calls::lean::importing_flag::enable_initializers_execution();
     let input_ctx = lean_calls::lean::parser::extension::mk_input_context(
@@ -165,12 +166,6 @@ pub fn run_command(
         }
     };
     let messages: Vec<Json> = processed.messages.iter().map(message_json).collect();
-    if matches!(
-        opts.infotree.as_deref(),
-        Some("full" | "tactics" | "original" | "substantive")
-    ) {
-        return Err(super::not_yet("the infotree option"));
-    }
     let env = processed.initial.env().clone();
     let mut sorries = sorries_json(state, &processed.trees, Some(env.clone()), None)?;
     if opts.root_goals == Some(true) {
@@ -196,6 +191,15 @@ pub fn run_command(
     nonempty(&mut fields, "messages", messages);
     nonempty(&mut fields, "sorries", sorries);
     nonempty(&mut fields, "tactics", tactics);
+    // After the environment is recorded, as in the reference (an export error ends the session).
+    let json_trees = super::infotree_json::selected(&processed.trees, opts.infotree.as_deref());
+    if !json_trees.is_empty() {
+        let mut js = vec![];
+        for t in &json_trees {
+            js.push(super::infotree_json::to_json(t, None)?);
+        }
+        fields.push(("infotree", Json::arr(LArray::from_vec(js))));
+    }
     Ok(mk_obj(fields))
 }
 

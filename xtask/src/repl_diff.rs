@@ -23,7 +23,8 @@ pub const USAGE: &str = "\
       checkout built by `lake build` with TC, default elan's v4.36.0, on PATH) and the
       candidate (default `<repo>/target/slean-toolchain/bin/lean repl`, its toolchain first on
       PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
-      the generated inputs (each in a fresh directory) and recorded sessions (DIR2/*.in, with
+      the generated inputs (each in a fresh directory), pickles written by each side and read by
+      each (FR3), and recorded sessions (DIR2/*.in, with
       --sessions DIR2). Fails on any difference; outputs under OUT (default
       $TMPDIR/slean-repl-diff).
   repl inputs --out DIR
@@ -438,9 +439,9 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
     let suites: Vec<String> = a
         .value("suites")
         .unwrap_or(if a.value("sessions").is_some() {
-            "reference,generated,sessions"
+            "reference,generated,pickles,sessions"
         } else {
-            "reference,generated"
+            "reference,generated,pickles"
         })
         .split(',')
         .map(str::to_string)
@@ -449,6 +450,10 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
     let mut rows = vec![];
     for suite in &suites {
+        if suite == "pickles" {
+            rows.extend(pickle_suite(&sides, out, timeout)?);
+            continue;
+        }
         let inputs: Vec<(String, PathBuf, CwdFor, Option<PathBuf>)> = match suite.as_str() {
             "reference" => {
                 let dir = repl.join("test");
@@ -496,7 +501,7 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             }
             s => {
                 return Err(format!(
-                    "unknown suite {s} (reference, generated, sessions)"
+                    "unknown suite {s} (reference, generated, sessions, pickles)"
                 ));
             }
         };
@@ -582,4 +587,93 @@ mod tests {
         }
         let _ = std::fs::remove_dir_all(&d);
     }
+}
+
+/// The session that writes the pickles of the `pickles` suite (spec 034 FR3).
+const PICKLE_WRITER: &str = "{\"cmd\": \"def x := 41\\ntheorem t (n : Nat) : n + 0 = n := by sorry\"}\n\n\
+{\"pickleTo\": \"env.olean\", \"env\": 0}\n\n{\"pickleTo\": \"ps.olean\", \"proofState\": 0}\n\n";
+
+/// The session that reads them.
+const PICKLE_READER: &str = "{\"unpickleEnvFrom\": \"env.olean\"}\n\n\
+{\"cmd\": \"#check x\\nexample : x = 41 := rfl\", \"env\": 0}\n\n\
+{\"unpickleProofStateFrom\": \"ps.olean\", \"env\": 0}\n\n{\"tactic\": \"simp\", \"proofState\": 0}\n\n\
+{\"unpickleProofStateFrom\": \"ps.olean\"}\n\n{\"tactic\": \"rfl\", \"proofState\": 1}\n\n";
+
+/// spec 034 FR3: pickles interchange. Each side writes an environment and a proof state; each
+/// side reads each side's files. A row per reader and writer: what the reader answers on the
+/// writer's files against what the reference answers on its own. The pickles' bytes are compared
+/// too, and reported (`identical` or not), without failing.
+fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let dir = out.join("pickles");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let writer = dir.join("writer.in");
+    let reader = dir.join("reader.in");
+    std::fs::write(&writer, PICKLE_WRITER).map_err(|e| e.to_string())?;
+    std::fs::write(&reader, PICKLE_READER).map_err(|e| e.to_string())?;
+    let all = [
+        ("reference", &sides.reference),
+        ("candidate", &sides.candidate),
+    ];
+    // Each side writes its pickles in its own directory.
+    let mut written = vec![];
+    for (label, (side, cmd)) in all {
+        let wd = dir.join(format!("by-{label}"));
+        std::fs::create_dir_all(&wd).map_err(|e| e.to_string())?;
+        let exit = run_one(
+            side,
+            &wd,
+            cmd,
+            &writer,
+            &wd.join("writer.out"),
+            timeout_s,
+            RUN_ENV,
+        )?;
+        written.push((label, wd, exit));
+    }
+    // Every reader on every writer's files, each in a copy of the writer's directory.
+    let mut outputs = std::collections::BTreeMap::new();
+    for (wlabel, wd, _) in &written {
+        for (rlabel, (side, cmd)) in all {
+            let rd = dir.join(format!("{rlabel}-reads-{wlabel}"));
+            std::fs::create_dir_all(&rd).map_err(|e| e.to_string())?;
+            for f in ["env.olean", "ps.olean"] {
+                let _ = std::fs::copy(wd.join(f), rd.join(f));
+            }
+            let o = rd.join("reader.out");
+            let exit = run_one(side, &rd, cmd, &reader, &o, timeout_s, RUN_ENV)?;
+            outputs.insert(
+                (rlabel, *wlabel),
+                (std::fs::read(&o).map_err(|e| e.to_string())?, exit),
+            );
+        }
+    }
+    let base = outputs[&("reference", "reference")].clone();
+    let mut rows = vec![];
+    for ((rlabel, wlabel), (o, exit)) in &outputs {
+        if (*rlabel, *wlabel) == ("reference", "reference") {
+            continue;
+        }
+        rows.push(Row {
+            suite: "pickles".into(),
+            test: format!("{rlabel}-reads-{wlabel}"),
+            identical: *o == base.0,
+            reference_as_expected: None,
+            exits: [base.1.clone(), exit.clone()],
+        });
+    }
+    for f in ["env.olean", "ps.olean"] {
+        let a = std::fs::read(written[0].1.join(f)).unwrap_or_default();
+        let b = std::fs::read(written[1].1.join(f)).unwrap_or_default();
+        let diff = a.iter().zip(&b).filter(|(x, y)| x != y).count() + a.len().abs_diff(b.len());
+        println!(
+            "pickles: {f} written by the two sides: {}",
+            if diff == 0 {
+                format!("byte-identical ({} bytes)", a.len())
+            } else {
+                format!("{diff} of {} bytes differ", a.len().max(b.len()))
+            }
+        );
+    }
+    Ok(rows)
 }

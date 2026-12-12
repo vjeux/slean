@@ -11,6 +11,7 @@
 
 mod command;
 mod infotree;
+mod infotree_json;
 mod pickle;
 mod snapshots;
 mod tactic;
@@ -375,13 +376,6 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
     }
 }
 
-/// What `slean repl` cannot run yet ends the session, as an uncaught error naming it.
-pub(crate) fn not_yet(what: &str) -> Uncaught {
-    Uncaught(format!(
-        "slean repl: {what} is not implemented yet (spec 034 FR1)"
-    ))
-}
-
 /// `runCommand` once the environment is known to exist.
 fn run_command(
     state: &mut State,
@@ -429,8 +423,8 @@ pub fn main(_args: &[String]) -> i32 {
 /// uncaught error is an `IO.userError`, which the runtime reports as `uncaught exception: …`
 /// with exit code 1, as for the reference REPL.
 fn repl_main(_args: Obj) -> Result<Obj, Obj> {
-    let sysroot = lean_calls::lean::util::path::find_sysroot(LString::new("lean"))
-        .map_err(|e| e.into_obj())?;
+    let sysroot = sysroot()
+        .map_err(|e| lean_calls::init::system::io_error::user_error(LString::new(&e)).into_obj())?;
     lean_calls::lean::util::path::init_search_path(sysroot, lean_types::List::nil())
         .map_err(|e| e.into_obj())?;
     let stdin = std::io::stdin();
@@ -475,4 +469,22 @@ pub(crate) fn io_uncaught(e: lean_types::init::system::io_error::Error) -> Uncau
             .as_str()
             .to_string(),
     )
+}
+
+/// `Lean.findSysroot` as `slean repl` answers it: `LEAN_SYSROOT` when set, else the prefix
+/// `lean --print-prefix` prints for this binary (the directory above its `bin`), computed here
+/// instead of spawning that process, which the reference REPL does before every command
+/// (spec 034 FR6: 30 chained commands retired 12.6 G instructions with the spawns, 11 G of them
+/// in the spawned processes).
+pub(crate) fn sysroot() -> Result<lean_types::init::system::file_path::FilePath, String> {
+    use lean_types::init::system::file_path::{FilePath, FilePathApi as _};
+    if let Some(root) = std::env::var_os("LEAN_SYSROOT") {
+        return Ok(FilePath::mk(LString::new(&root.to_string_lossy())));
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let prefix = exe
+        .parent()
+        .and_then(|bin| bin.parent())
+        .ok_or_else(|| format!("{}: no prefix above its directory", exe.display()))?;
+    Ok(FilePath::mk(LString::new(&prefix.to_string_lossy())))
 }
