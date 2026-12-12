@@ -285,8 +285,7 @@ fn fold_info<A, E>(
     };
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx =
-                lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(i.clone(), opt(ctx));
+            let ctx = slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), opt(ctx));
             fold_info(t, ctx.get().cloned(), a, f)
         }
         InfoTreeView::Node { i, children } => {
@@ -294,18 +293,12 @@ fn fold_info<A, E>(
                 None => a,
                 Some(c) => f(c, i, a)?,
             };
-            let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(opt(ctx), i)
+            let ctx2 = slean_elab::info_tree::basic::update_context_q(opt(ctx), i)
                 .get()
                 .cloned();
-            let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                v.push(c.clone());
-                v
-            });
-            let mut a = a;
-            for c in &cs {
-                a = fold_info(c, ctx2.clone(), a, f)?;
-            }
-            Ok(a)
+            children.foldl(Ok(a), |acc, c| {
+                acc.and_then(|a| fold_info(c, ctx2.clone(), a, &mut *f))
+            })
         }
         _ => Ok(a),
     }

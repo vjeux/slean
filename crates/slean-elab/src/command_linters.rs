@@ -773,16 +773,14 @@ fn install_tree_messages(m: &mut CommandM<'_>, tree: &SnapshotTree, info_st: Inf
 /// `liftCoreM mkFreshMVarId`.
 fn fresh_mvar_id(m: &mut CommandM<'_>) -> R<lean_types::lean::expr::MVarId> {
     use lean_types::lean::core_m::StateApi as _;
-    let act =
-        Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(vec![], 0, |core, _, _| {
-            // `mkFreshId`: the generator's current name, the generator advanced.
-            let g = core.with_state(|s| s.ngen().clone());
-            let n = lean_calls::init::meta::defs::curr(g.clone());
-            core.state()
-                .update(|s| s.with_ngen(lean_calls::init::meta::defs::next(g)));
-            Ok(lean_types::lean::expr::MVarId::mk(n).into_obj())
-        });
-    crate::command::lift_core_m(m, act.into_obj()).map(Value::from_obj)
+    crate::command::lift_core_m_with(m, |core| {
+        // `mkFreshId`: the generator's current name, the generator advanced.
+        let g = core.with_state(|s| s.ngen().clone());
+        let n = lean_calls::init::meta::defs::curr(g.clone());
+        core.state()
+            .update(|s| s.with_ngen(lean_calls::init::meta::defs::next(g)));
+        Ok(lean_types::lean::expr::MVarId::mk(n))
+    })
 }
 
 /// The linters' info hole: a fresh metavariable pushed as a hole child of the first info tree, to

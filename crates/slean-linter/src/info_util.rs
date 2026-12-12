@@ -28,27 +28,21 @@ pub fn visit_m<E>(
 ) -> Result<(), E> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
-                i.clone(),
-                to_lean_option(ctx),
-            );
+            let ctx =
+                slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), to_lean_option(ctx));
             visit_m(t, ctx.get().cloned(), pre)
         }
         InfoTreeView::Node { i, children } => match ctx {
             Some(ci) => {
                 if pre(&ci, i, children)? {
-                    let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
+                    let ctx2 = slean_elab::info_tree::basic::update_context_q(
                         lean_types::Option::some(ci),
                         i,
                     );
                     let ctx2 = ctx2.get().cloned();
-                    let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                        v.push(c.clone());
-                        v
-                    });
-                    for c in &cs {
-                        visit_m(c, ctx2.clone(), pre)?;
-                    }
+                    children.foldl(Ok(()), |acc, c| {
+                        acc.and_then(|()| visit_m(c, ctx2.clone(), &mut *pre))
+                    })?;
                 }
                 Ok(())
             }
@@ -93,26 +87,20 @@ pub fn visit_m_post<E>(
 ) -> Result<(), E> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
-                i.clone(),
-                to_lean_option(ctx),
-            );
+            let ctx =
+                slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), to_lean_option(ctx));
             visit_m_post(t, ctx.get().cloned(), post)
         }
         InfoTreeView::Node { i, children } => match ctx {
             Some(ci) => {
-                let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
+                let ctx2 = slean_elab::info_tree::basic::update_context_q(
                     lean_types::Option::some(ci.clone()),
                     i,
                 );
                 let ctx2 = ctx2.get().cloned();
-                let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                    v.push(c.clone());
-                    v
-                });
-                for c in &cs {
-                    visit_m_post(c, ctx2.clone(), post)?;
-                }
+                children.foldl(Ok(()), |acc, c| {
+                    acc.and_then(|()| visit_m_post(c, ctx2.clone(), &mut *post))
+                })?;
                 post(&ci, i, children)
             }
             None => visit_m(t, None, &mut |_, _, _| Ok(true)),
@@ -149,29 +137,23 @@ pub fn collect_nodes_bottom_up<T>(
 ) -> Option<Vec<T>> {
     match t.view() {
         InfoTreeView::Context { i, t } => {
-            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
-                i.clone(),
-                to_lean_option(ctx),
-            );
+            let ctx =
+                slean_elab::info_tree::basic::merge_into_outer_q(i.clone(), to_lean_option(ctx));
             collect_nodes_bottom_up(t, ctx.get().cloned(), p)
         }
         InfoTreeView::Node { i, children } => match ctx {
             Some(ci) => {
-                let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
+                let ctx2 = slean_elab::info_tree::basic::update_context_q(
                     lean_types::Option::some(ci.clone()),
                     i,
                 );
                 let ctx2 = ctx2.get().cloned();
-                let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
-                    v.push(c.clone());
-                    v
-                });
-                let mut acc = Vec::new();
-                for c in &cs {
+                let acc = children.foldl(Vec::new(), |mut acc, c| {
                     if let Some(r) = collect_nodes_bottom_up(c, ctx2.clone(), p) {
                         acc.extend(r);
                     }
-                }
+                    acc
+                });
                 Some(p(&ci, i, acc))
             }
             None => {
