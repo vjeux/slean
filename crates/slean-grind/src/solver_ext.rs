@@ -251,16 +251,9 @@ pub fn solver_extension_modify_state(
     ext: &SolverExtension<lean_obj::Obj>,
     f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
 ) {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi, SolverExtensionApi};
+    use lean_types::lean::meta::tactic::grind::types::SolverExtensionApi;
     let i = ext.id().to_small().unwrap_or(usize::MAX);
-    g.state().update(move |goal| {
-        let gs = goal.to_goal_state().clone();
-        let mut v: Vec<lean_obj::Obj> = gs.sstates().iter().cloned().collect();
-        if let Some(x) = v.get_mut(i) {
-            *x = f(x.clone());
-        }
-        goal.with_to_goal_state(gs.with_sstates(lean_obj::LArray::from_vec(v)))
-    });
+    crate::goal_types::modify_solver_state(g, i, f);
 }
 
 /// `SolverExtension.modifyStateImpl`'s C entry signature (`f` a Lean function).

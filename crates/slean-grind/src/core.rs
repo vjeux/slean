@@ -71,33 +71,42 @@ impl KeyOps for CongrOps<'_> {
 
 /// `s.congrTable.erase { e }`.
 fn congr_table_erase(g: &mut GoalM<'_>, e: &Expr) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let enodes = gs.enode_map().clone();
+    use crate::goal_types::{gs_field, modify_goal_state};
+    use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
+    modify_goal_state(g, |gs| {
+        let enodes = gs.get().enode_map().clone();
         let ops = CongrOps { enodes: &enodes };
         let h = congr_hash(&enodes, e);
-        let table =
-            lean_containers::phash_map::raw::erase_aux(&ops, gs.congr_table().clone(), h, e.obj());
-        goal.with_to_goal_state(gs.with_congr_table(table))
+        gs.modify_field(
+            gs_field::CONGR_TABLE,
+            <GoalState as GoalStateApi>::congr_table,
+            |t| lean_containers::phash_map::raw::erase_aux(&ops, t, h, e.obj()),
+        );
     });
 }
 
 /// `s.congrTable.insert { e }` (an equal key's entry replaced by `e`).
 fn congr_table_insert(g: &mut GoalM<'_>, e: &Expr) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let enodes = gs.enode_map().clone();
+    use crate::goal_types::{gs_field, modify_goal_state};
+    use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
+    modify_goal_state(g, |gs| {
+        let enodes = gs.get().enode_map().clone();
         let ops = CongrOps { enodes: &enodes };
         let h = congr_hash(&enodes, e);
-        let table = lean_containers::phash_map::raw::insert_aux(
-            &ops,
-            gs.congr_table().clone(),
-            h,
-            1,
-            e.clone().into_obj(),
-            Obj::boxed(0),
+        gs.modify_field(
+            gs_field::CONGR_TABLE,
+            <GoalState as GoalStateApi>::congr_table,
+            |t| {
+                lean_containers::phash_map::raw::insert_aux(
+                    &ops,
+                    t,
+                    h,
+                    1,
+                    e.clone().into_obj(),
+                    Obj::boxed(0),
+                )
+            },
         );
-        goal.with_to_goal_state(gs.with_congr_table(table))
     });
 }
 
@@ -319,15 +328,24 @@ fn check_delayed_thm_insts(g: &mut GoalM<'_>, to_propagate_down: &[Expr]) -> Res
             continue;
         };
         let key = ExprPtr::mk(e.clone());
-        g.state().update(|goal| {
-            let gs = goal.to_goal_state().clone();
-            let em = gs.ematch().clone();
-            let map = PersistentHashMap::<ExprPtr, List<DelayedTheoremInstance>>::cast_ref(
-                em.delayed_thm_insts(),
+        crate::goal_types::modify_goal_state(g, |gs| {
+            use lean_types::lean::meta::tactic::grind::types::{
+                EMatchState, EMatchStateApi as _, GoalState, GoalStateApi,
+            };
+            gs.modify_field(
+                crate::goal_types::gs_field::EMATCH,
+                |s: &GoalState| s.ematch().as_obj(),
+                |em| {
+                    let em = EMatchState::from_obj(em);
+                    let map = PersistentHashMap::<ExprPtr, List<DelayedTheoremInstance>>::cast_ref(
+                        em.delayed_thm_insts(),
+                    )
+                    .clone();
+                    let em = em.with_delayed_thm_insts(Obj::boxed(0));
+                    em.with_delayed_thm_insts(map.erase(&key).into_obj())
+                        .into_obj()
+                },
             )
-            .clone()
-            .erase(&key);
-            goal.with_to_goal_state(gs.with_ematch(em.with_delayed_thm_insts(map.into_obj())))
         });
         for d in thms.iter() {
             crate::types_ematch::delayed_theorem_instance_check(g, d.clone())?;
@@ -531,11 +549,17 @@ fn reset_to_process(g: &mut GoalM<'_>) {
 fn pop_to_process(g: &mut GoalM<'_>) -> Option<ToProcessElement> {
     let r = g.with_state(|goal| goal.to_goal_state().to_process().iter().last().cloned());
     if r.is_some() {
-        g.state().update(|goal| {
-            let gs = goal.to_goal_state().clone();
-            let mut tp = gs.to_process().clone();
-            tp.make_mut().pop();
-            goal.with_to_goal_state(gs.with_to_process(tp))
+        crate::goal_types::modify_goal_state(g, |gs| {
+            use lean_types::lean::meta::tactic::grind::types::GoalState;
+            gs.modify_field(
+                crate::goal_types::gs_field::TO_PROCESS,
+                |s: &GoalState| s.to_process().as_obj(),
+                |tp| {
+                    let mut tp = LArray::<ToProcessElement>::from_obj(tp);
+                    tp.make_mut().pop();
+                    tp.into_obj()
+                },
+            )
         });
     }
     r
@@ -604,12 +628,13 @@ pub fn add_eq_core(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
 
 /// `storeFact fact` (private).
 fn store_fact(g: &mut GoalM<'_>, fact: Expr) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let facts = PersistentArray::<Expr>::cast_ref(gs.facts())
-            .clone()
-            .push(fact);
-        goal.with_to_goal_state(gs.with_facts(facts.into_obj()))
+    crate::goal_types::modify_goal_state(g, |gs| {
+        use lean_types::lean::meta::tactic::grind::types::{GoalState, GoalStateApi};
+        gs.modify_field(
+            crate::goal_types::gs_field::FACTS,
+            <GoalState as GoalStateApi>::facts,
+            |a| PersistentArray::<Expr>::from_obj(a).push(fact).into_obj(),
+        )
     });
 }
 
