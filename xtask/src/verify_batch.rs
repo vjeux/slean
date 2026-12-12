@@ -387,6 +387,34 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             }),
         format!("{rres:?}"),
     );
+    // FR11: a worker over `--memory-limit-mb` is stopped; the file that took it there fails, the
+    // others run again.
+    let mdir = dir.join("memory");
+    std::fs::create_dir_all(&mdir).map_err(|e| e.to_string())?;
+    let hog = vec![
+        (
+            "hog".to_string(),
+            "#eval (List.replicate 200000000 7).length\n".to_string(),
+        ),
+        (
+            "small".to_string(),
+            "theorem q2 : 3 = 3 := rfl\n".to_string(),
+        ),
+    ];
+    let t1 = Instant::now();
+    let (mres, _, _) = run_batch(&slean, &mdir, &hog, &["--memory-limit-mb", "1500"], None)?;
+    let mtook = t1.elapsed();
+    check(
+        "--memory-limit-mb fails the file that goes over it, not the others".into(),
+        mres.len() == 2
+            && mres[0]["ok"] == false
+            && mres[0]["messages"][0]["text"]
+                .as_str()
+                .is_some_and(|t| t.contains("memory limit"))
+            && mres[1]["ok"] == true
+            && mtook < std::time::Duration::from_secs(60),
+        format!("{mres:?} in {mtook:?}"),
+    );
     // FR7: a wall-clock limit stops a file that runs past it, not the others.
     let tdir = dir.join("timeout");
     std::fs::create_dir_all(&tdir).map_err(|e| e.to_string())?;

@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Instant;
 
 const USAGE: &str = "usage: slean verify-batch [IN.jsonl | -] [--out OUT.jsonl] [--jobs N] [--timeout-ms T]
-                          [--forbid-axioms] [--kernel-replay] [--strict]
+                          [--forbid-axioms] [--kernel-replay] [--strict] [--memory-limit-mb M]
 
 Checks many independent Lean files in one warm process per header: each header (its imports) is
 imported once, and the files' commands are elaborated on it in parallel. Input: one JSON object
@@ -39,6 +39,8 @@ where ok means no error and no declaration using `sorry`. A summary goes to stde
   --kernel-replay check each file's constants again with the kernel, from the imported
                   environment, whatever options or metaprograms added them (as leanchecker)
   --strict        --forbid-axioms and --kernel-replay
+  --memory-limit-mb M  stop a worker whose private memory goes over M MB; the file that took it
+                  there fails, the others run again (as for a crash)
   --out F         write the results to F instead of stdout";
 
 /// One input file.
@@ -61,6 +63,22 @@ static FORBID_AXIOMS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 
 /// `--kernel-replay`: each file's constants are checked again by the kernel (spec 033 FR9).
 static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// `--memory-limit-mb`, in KiB (0: none): a worker whose private memory (`RssAnon`) goes over it is
+/// stopped, and the file that took it there found as a crash's is (spec 033 FR11).
+static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// How often a worker's memory is read against `--memory-limit-mb`.
+const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
+
+/// A process's private resident memory (`RssAnon` in /proc/PID/status), in KiB: imported
+/// modules' mapped files are shared and not counted.
+fn rss_anon_kb(pid: u32) -> Option<u64> {
+    let s = std::fs::read_to_string(format!("/proc/{pid}/status")).ok()?;
+    s.lines()
+        .find_map(|l| l.strip_prefix("RssAnon:"))
+        .and_then(|v| v.trim().trim_end_matches("kB").trim().parse().ok())
+}
 
 lean_obj::import! {
     /// `Lean.Kernel.Environment.replay newConstants env` (`Lean.Replay`, what `leanchecker` runs).
@@ -145,6 +163,13 @@ fn run(args: &[String]) -> Result<i32, String> {
             "--worker" => worker = true,
             "--forbid-axioms" => FORBID_AXIOMS.store(true, Ordering::Relaxed),
             "--kernel-replay" => KERNEL_REPLAY.store(true, Ordering::Relaxed),
+            "--memory-limit-mb" => {
+                let n = it.next().ok_or("--memory-limit-mb needs a number")?;
+                let mb = n
+                    .parse::<u64>()
+                    .map_err(|_| format!("--memory-limit-mb: {n}"))?;
+                MEMORY_LIMIT_KB.store(mb.max(1) * 1024, Ordering::Relaxed);
+            }
             "--strict" => {
                 FORBID_AXIOMS.store(true, Ordering::Relaxed);
                 KERNEL_REPLAY.store(true, Ordering::Relaxed);
@@ -376,12 +401,21 @@ struct WorkerRun {
     timed_out: Vec<usize>,
     /// Whether the worker was stopped (for a timeout) rather than dying on its own.
     killed: bool,
+    /// Whether the worker was stopped for going over `--memory-limit-mb` (a crash, as far as
+    /// finding the file that caused it goes).
+    over_memory: bool,
     status: std::process::ExitStatus,
     stderr: String,
 }
 
 impl WorkerRun {
     fn crash_message(&self) -> String {
+        if self.over_memory {
+            return format!(
+                "the checker went over the memory limit on this file ({} MB of private memory)",
+                MEMORY_LIMIT_KB.load(Ordering::Relaxed) / 1024
+            );
+        }
         let tail: Vec<&str> = self.stderr.lines().rev().take(3).collect();
         let tail: Vec<&str> = tail.into_iter().rev().collect();
         format!(
@@ -448,6 +482,7 @@ fn run_worker_once(
         }
     });
     let (mut done, mut started, mut timed_out, mut killed) = (vec![], vec![], vec![], false);
+    let (mut over_memory, mut last_memory_check) = (false, Instant::now());
     let mut running: Vec<(usize, Instant)> = vec![];
     loop {
         match rx.recv_timeout(std::time::Duration::from_millis(20)) {
@@ -485,6 +520,18 @@ fn run_worker_once(
                 timed_out = late;
             }
         }
+        let limit_kb = MEMORY_LIMIT_KB.load(Ordering::Relaxed);
+        if limit_kb > 0
+            && !killed
+            && !over_memory
+            && last_memory_check.elapsed() >= MEMORY_CHECK_EVERY
+        {
+            last_memory_check = Instant::now();
+            if rss_anon_kb(child.id()).is_some_and(|kb| kb > limit_kb) {
+                let _ = child.kill();
+                over_memory = true;
+            }
+        }
     }
     let status = child.wait().map_err(|e| e.to_string())?;
     let _ = writer.join();
@@ -497,6 +544,7 @@ fn run_worker_once(
         started,
         timed_out,
         killed,
+        over_memory,
         status,
         stderr,
     })
