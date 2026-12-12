@@ -296,27 +296,14 @@ pub fn resolve_namespace(
     run(t, a).map(lean_types::List::from_obj)
 }
 
-/// `OpenDecl.resolveNameUsingNamespacesCore nss idStx` at `TermElabM` (the generic declaration
-/// over these dictionaries).
+/// `OpenDecl.resolveNameUsingNamespacesCore nss idStx` at `TermElabM`: Open's Rust port under
+/// `TermElabM`'s own name resolution state (its `MonadResolveName`).
 pub fn resolve_name_using_namespaces_core(
     t: &mut TermM<'_>,
     nss: lean_types::List<lean_types::init::prelude::Name>,
     id_stx: lean_types::init::prelude::Syntax,
 ) -> R<lean_types::init::prelude::Name> {
-    let a = lean_calls::lean::elab::open::resolve_name_using_namespaces_core::<Obj>(
-        monad(),
-        env(),
-        except_of(),
-        monad_ref(),
-        add_error_message_context(),
-        add_message_context(),
-        log(),
-        options(),
-        resolve_name(),
-        nss,
-        id_stx,
-    );
-    run(t, a).map(lean_types::init::prelude::Name::from_obj)
+    crate::open::resolve_name_using_namespaces(t, &nss, &id_stx)
 }
 
 /// `MonadTrace TermElabM`: `CoreM`'s trace state (in `Core.State`) and its cached inherited trace

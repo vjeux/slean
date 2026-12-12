@@ -2715,7 +2715,6 @@ lean::elab::mutual_inductive::with_ctor_ref
 lean::elab::mutual_inductive::with_inductive_local_decls
 lean::elab::mutual_inductive::with_type_ref
 lean::elab::mutual_inductive::with_view_type_ref
-lean::elab::open::resolve_name_using_namespaces_core
 lean::elab::parallel::tactic_m_par
 lean::elab::parallel::tactic_m_par_first
 lean::elab::parse_imports_fast::inst_to_json_print_imports_result_to_json
