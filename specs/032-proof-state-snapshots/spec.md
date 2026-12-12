@@ -81,3 +81,4 @@ Clients find the methods in the `initialize` result (`capabilities.experimental.
 
 - **OQ2 — Recursive proofs.** Proofs by a recursive call are rejected (FR8) because termination is checked only for the whole declaration. Should a branch run that check for structural recursion?
 - **OQ3 — Snapshots across processes.** Snapshots live and die with their file worker; pickling them would let a search survive a worker restart.
+- **OQ4 — Sandboxing.** A candidate runs code with the server's privileges (`run_tac`, metaprograms), and one that never checks for cancellation keeps a thread until the worker restarts (FR10). Untrusted candidates belong in `slean verify-batch` (spec 033) inside a sandbox; the snapshot server is for trusted search over trusted tactics.

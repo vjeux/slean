@@ -51,3 +51,4 @@ A file's commands run on tasks of one process sharing the imported environment, 
 ## Open questions
 
 - **OQ2 — Message order.** Messages come from the snapshots in the order Lean's language processor collects them, which can differ from `lean`'s printed order (the verdict does not depend on it).
+- **OQ3 — Sandboxing.** A checked file runs code with the caller's privileges (`#eval`, `run_cmd`, metaprograms: files, processes, the network), as with `lean <file>`; the limits here (crash isolation, `--timeout-ms`, `--memory-limit-mb`, the nonce, `--strict`) keep one file from hiding or forging a verdict or taking the batch down, not from acting on the machine. Untrusted batches (an RL policy's proofs) belong in a sandbox: a container, or seccomp and namespaces around the workers. Should verify-batch set one up itself?
