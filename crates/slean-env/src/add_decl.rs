@@ -40,6 +40,44 @@ fn max_rec_depth(opts: &Options) -> usize {
     ))
 }
 
+/// The kernel's hook for the checks `addDecl` runs in tasks (spec 013 FR9: slean-kernel-lean's
+/// speculative checks): called with the declaration, the kernel environment its check task waits
+/// for when already computed, the check's cancellation token and its limits (`maxHeartbeats`
+/// thousands, `maxRecDepth`), once the task exists (its closure made them multi-threaded).
+pub type KernelCheckHook = fn(&Obj, Option<&Obj>, &Obj, usize, usize);
+
+static KERNEL_CHECK_HOOK: std::sync::OnceLock<KernelCheckHook> = std::sync::OnceLock::new();
+
+/// Registers the kernel's [`KernelCheckHook`] (the first registration stays).
+pub fn set_kernel_check_hook(hook: KernelCheckHook) {
+    let _ = KERNEL_CHECK_HOOK.set(hook);
+}
+
+/// Tells the kernel's hook, if any, that a task now checks `decl` against `env.checked`.
+fn kernel_check_started(
+    env: &LeanEnvironment,
+    decl: &Declaration,
+    cancel_tk: &CancelToken,
+    opts: &Options,
+) {
+    use lean_types::lean::environment::LeanEnvironmentApi;
+    let Some(hook) = KERNEL_CHECK_HOOK.get() else {
+        return;
+    };
+    if skip_kernel_tc(opts) {
+        return;
+    }
+    let checked = env.checked();
+    let kenv = lean_calls::init::system::io::has_finished(checked).then(|| checked.get());
+    hook(
+        decl.as_obj(),
+        kenv.map(|k| k.as_obj()),
+        cancel_tk.as_obj(),
+        max_heartbeats(opts),
+        max_rec_depth(opts),
+    );
+}
+
 /// `Kernel.Environment.addDecl env opts decl cancelTk?`: the kernel's check, or no check under
 /// `debug.skipKernelTC`.
 pub fn kernel_environment_add_decl(
@@ -433,6 +471,7 @@ pub fn add_decl_core(
     if crate::core_m_ops::elab_async(&opts) {
         use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi};
         let tk = lean_calls::init::system::cancel_token::new();
+        let hook_decl = KERNEL_CHECK_HOOK.get().map(|_| decl.clone());
         let act = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
             vec![decl.into_obj(), res.clone().into_obj()],
             1,
@@ -457,6 +496,9 @@ pub fn add_decl_core(
             Nat::small(0),
             false,
         );
+        if let Some(d) = hook_decl {
+            kernel_check_started(&env, &d, &tk, &opts);
+        }
         let task = SnapshotTask::mk(
             LOption::none(),
             lean_types::lean::language::basic::ReportingRange::from_obj(Obj::boxed(2)),

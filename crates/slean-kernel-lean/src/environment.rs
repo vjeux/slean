@@ -35,6 +35,10 @@ impl Diagnostics {
             ))
         };
     }
+    /// `Kernel.Diagnostics.isEnabled`.
+    pub fn is_enabled(&self) -> bool {
+        unsafe { lean_kernel_diag_is_enabled(self.0.to_obj_arg()) != 0 }
+    }
 }
 
 /// `scoped_diagnostics`.
@@ -44,7 +48,7 @@ impl ScopedDiagnostics {
     pub fn new(env: &Environment, collect: bool) -> ScopedDiagnostics {
         if collect {
             let d = env.get_diag();
-            if unsafe { lean_kernel_diag_is_enabled(d.0.to_obj_arg()) } != 0 {
+            if d.is_enabled() {
                 return ScopedDiagnostics(Some(Diagnostics(d.0.clone())));
             }
         }
@@ -89,9 +93,18 @@ impl Environment {
         })
     }
 
+    /// Whether kernel diagnostics are on in this environment (the checks then record unfoldings).
+    pub fn diagnostics_enabled(&self) -> bool {
+        self.get_diag().is_enabled()
+    }
+
     /// `is_quot_initialized`.
     pub fn is_quot_initialized(&self) -> bool {
-        unsafe { lean_environment_quot_init(self.0.to_obj_arg()) != 0 }
+        let b = unsafe { lean_environment_quot_init(self.0.to_obj_arg()) != 0 };
+        if crate::spec::recording() {
+            crate::spec::record_quot(b);
+        }
+        b
     }
     fn mark_quot_initialized(&mut self) {
         let old = std::mem::replace(&mut self.0, Obj::nil());
@@ -102,22 +115,32 @@ impl Environment {
     pub fn find(&self, n: &Obj) -> Option<ConstantInfo> {
         let o =
             unsafe { Obj::from_owned(lean_environment_find(self.0.to_obj_arg(), n.to_obj_arg())) };
-        if o.is_scalar() {
+        let r = if o.is_scalar() {
             None
         } else {
             Some(ConstantInfo(o.field(0).clone()))
+        };
+        if crate::spec::recording() {
+            crate::spec::record_find(n, r.as_ref().map(|i| &i.0));
         }
+        r
     }
 
     /// `get`.
     pub fn get(&self, n: &Obj) -> R<ConstantInfo> {
         let o = unsafe { lean_environment_find(self.0.to_obj_arg(), n.to_obj_arg()) };
         if lean_is_scalar(o) {
+            if crate::spec::recording() {
+                crate::spec::record_find(n, None);
+            }
             return Err(KernelError::unknown_constant(self, n));
         }
         let o = unsafe { Obj::from_owned(o) };
         let r = ConstantInfo(o.field(0).clone());
         drop(o);
+        if crate::spec::recording() {
+            crate::spec::record_find(n, Some(&r.0));
+        }
         Ok(r)
     }
 
@@ -182,22 +205,41 @@ impl Environment {
         })
     }
 
+    /// The checks `add_axiom(d, true)` makes before adding `d`.
+    fn check_axiom(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
+        let v = decl_val(d);
+        self.check_constant_val_new(
+            v.to_constant_val(),
+            diag,
+            if !decl_is_unsafe(d) {
+                DefinitionSafety::Safe
+            } else {
+                DefinitionSafety::Unsafe
+            },
+        )
+    }
+
     fn add_axiom(&self, d: &Obj, check: bool) -> R<Environment> {
         let mut diag = ScopedDiagnostics::new(self, check);
-        let v = decl_val(d);
         if check {
-            self.check_constant_val_new(
-                v.to_constant_val(),
-                diag.get(),
-                if !decl_is_unsafe(d) {
-                    DefinitionSafety::Safe
-                } else {
-                    DefinitionSafety::Unsafe
-                },
-            )?;
+            self.check_axiom(d, diag.get())?;
         }
         let info = ConstantInfo::of_declaration(d);
         Ok(diag.update(self.add_info(&info)))
+    }
+
+    /// The checks `add_definition(d, true)` makes before adding `d`, a definition that is not
+    /// unsafe (safe or partial: both are checked before they are added).
+    fn check_definition(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
+        let v = decl_val(d);
+        let mut checker = TypeChecker::new_empty(self, diag, DefinitionSafety::Safe);
+        self.check_constant_val(v.to_constant_val(), &mut checker)?;
+        check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
+        let val_type = checker.check(v.get_value(), v.get_lparams())?;
+        if !checker.is_def_eq(&val_type, v.get_type())? {
+            return Err(KernelError::definition_type_mismatch(self, d, &val_type));
+        }
+        Ok(())
     }
 
     fn add_definition(&self, d: &Obj, check: bool) -> R<Environment> {
@@ -224,63 +266,85 @@ impl Environment {
             Ok(diag.update(new_env))
         } else {
             if check {
-                let mut checker = TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Safe);
-                self.check_constant_val(v.to_constant_val(), &mut checker)?;
-                check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
-                let val_type = checker.check(v.get_value(), v.get_lparams())?;
-                if !checker.is_def_eq(&val_type, v.get_type())? {
-                    return Err(KernelError::definition_type_mismatch(self, d, &val_type));
-                }
+                self.check_definition(d, diag.get())?;
             }
             Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
         }
     }
 
+    /// The checks `add_theorem(d, true)` makes before adding `d`.
+    fn check_theorem(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
+        let v = decl_val(d);
+        let mut checker = TypeChecker::new_empty(self, diag, DefinitionSafety::Safe);
+        let mut share = ShareCommonPersistent::new();
+        let val = share.share(v.get_value());
+        let ty = share.share(v.get_type());
+
+        self.check_constant_val(v.to_constant_val(), &mut checker)?;
+        if !checker.is_prop(&ty)? {
+            return Err(KernelError::theorem_type_is_not_prop(
+                self,
+                v.get_name(),
+                &ty,
+            ));
+        }
+        check_no_metavar_no_fvar(self, v.get_name(), &val)?;
+        let val_type = checker.check(&val, v.get_lparams())?;
+        if !checker.is_def_eq(&val_type, &ty)? {
+            return Err(KernelError::definition_type_mismatch(self, d, &val_type));
+        }
+        // C++ destroys `val_type`, `type`, `val`, `share`, then `checker`.
+        drop(val_type);
+        drop(ty);
+        drop(val);
+        drop(share);
+        drop(checker);
+        Ok(())
+    }
+
     fn add_theorem(&self, d: &Obj, check: bool) -> R<Environment> {
         let mut diag = ScopedDiagnostics::new(self, check);
-        let v = decl_val(d);
         if check {
-            let mut checker = TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Safe);
-            let mut share = ShareCommonPersistent::new();
-            let val = share.share(v.get_value());
-            let ty = share.share(v.get_type());
-
-            self.check_constant_val(v.to_constant_val(), &mut checker)?;
-            if !checker.is_prop(&ty)? {
-                return Err(KernelError::theorem_type_is_not_prop(
-                    self,
-                    v.get_name(),
-                    &ty,
-                ));
-            }
-            check_no_metavar_no_fvar(self, v.get_name(), &val)?;
-            let val_type = checker.check(&val, v.get_lparams())?;
-            if !checker.is_def_eq(&val_type, &ty)? {
-                return Err(KernelError::definition_type_mismatch(self, d, &val_type));
-            }
-            // C++ destroys `val_type`, `type`, `val`, `share`, then `checker`.
-            drop(val_type);
-            drop(ty);
-            drop(val);
-            drop(share);
-            drop(checker);
+            self.check_theorem(d, diag.get())?;
         }
         Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
     }
 
+    /// The checks `add_opaque(d, true)` makes before adding `d`.
+    fn check_opaque(&self, d: &Obj, diag: Option<&mut Diagnostics>) -> R<()> {
+        let v = decl_val(d);
+        let mut checker = TypeChecker::new_empty(self, diag, DefinitionSafety::Safe);
+        self.check_constant_val(v.to_constant_val(), &mut checker)?;
+        check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
+        let val_type = checker.check(v.get_value(), v.get_lparams())?;
+        if !checker.is_def_eq(&val_type, v.get_type())? {
+            return Err(KernelError::definition_type_mismatch(self, d, &val_type));
+        }
+        Ok(())
+    }
+
     fn add_opaque(&self, d: &Obj, check: bool) -> R<Environment> {
         let mut diag = ScopedDiagnostics::new(self, check);
-        let v = decl_val(d);
         if check {
-            let mut checker = TypeChecker::new_empty(self, diag.get(), DefinitionSafety::Safe);
-            self.check_constant_val(v.to_constant_val(), &mut checker)?;
-            check_no_metavar_no_fvar(self, v.get_name(), v.get_value())?;
-            let val_type = checker.check(v.get_value(), v.get_lparams())?;
-            if !checker.is_def_eq(&val_type, v.get_type())? {
-                return Err(KernelError::definition_type_mismatch(self, d, &val_type));
-            }
+            self.check_opaque(d, diag.get())?;
         }
         Ok(diag.update(self.add_info(&ConstantInfo::of_declaration(d))))
+    }
+
+    /// spec 013 FR9: the checks `add(d, true)` makes before it adds `d`, without adding it, for
+    /// the declarations the kernel checks before adding them (axioms, definitions that are not
+    /// unsafe, theorems, opaque constants); `None` for the others. Without diagnostics: the
+    /// speculative checks run only when they are off.
+    pub(crate) fn check_before_add(&self, d: &Obj) -> Option<R<()>> {
+        Some(match decl_kind(d) {
+            DeclKind::Axiom => self.check_axiom(d, None),
+            DeclKind::Definition if decl_val(d).get_safety() != DefinitionSafety::Unsafe => {
+                self.check_definition(d, None)
+            }
+            DeclKind::Theorem => self.check_theorem(d, None),
+            DeclKind::Opaque => self.check_opaque(d, None),
+            _ => return None,
+        })
     }
 
     fn add_mutual(&self, d: &Obj, check: bool) -> R<Environment> {
