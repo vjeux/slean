@@ -51,7 +51,7 @@ pub fn mk_table_key_modify_mctx(f: Obj, s: Obj) -> Obj {
 }
 
 /// `instBEqInstanceEntry._lam_0 e₁ e₂` (Instances.lean:67): `e₁.val == e₂.val` (Expr.eqv).
-pub fn inst_beq_instance_entry(a: &Obj, b: &Obj) -> bool {
+pub fn inst_beq_instance_entry(a: &Obj, b: &Obj) -> u8 {
     use lean_types::lean::meta::instances::{InstanceEntry, InstanceEntryApi as _};
-    InstanceEntry::cast_ref(a).val() == InstanceEntry::cast_ref(b).val()
+    (InstanceEntry::cast_ref(a).val() == InstanceEntry::cast_ref(b).val()) as u8
 }
