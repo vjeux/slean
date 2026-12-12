@@ -346,3 +346,26 @@ pub mod entries {
         with_used(m, pu, |e, cm| e.code(cm, &code))
     }
 }
+
+lean_obj::import! {
+    /// `Decl.elimDeadVars` at a purity: the per-declaration closure the compiled `elimDeadVars`
+    /// builds.
+    pap fn decl_elim_dead_vars_pap(pu: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Decl_elimDeadVars___boxed" / 7;
+}
+
+/// `elimDeadVars (phase : Phase) (occurrence : Nat) : Pass` (ElimDead.lean): `.mkPerDeclaration
+/// `elimDeadVars phase Decl.elimDeadVars occurrence` at `phase.toPurity`. Ported so that the
+/// builtin pass list is built without the compiled module (elaborator core's FL17 boot probe).
+pub fn elim_dead_vars_pass(
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+    occurrence: lean_obj::Nat,
+) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    let pu = crate::lcnf::compiler_m_ports::phase_to_purity(phase);
+    let run = decl_elim_dead_vars_pap(lean_obj::Obj::boxed(pu as usize));
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
+        slean_core::rt::names::name(&["elimDeadVars"]),
+        phase,
+        lean_obj::Value::into_obj(run),
+        occurrence,
+    )
+}

@@ -1033,3 +1033,41 @@ pub mod tdo_entries {
         Nat::from_u64(info.params().len() as u64)
     }
 }
+
+lean_obj::import! {
+    /// `simp._lam_0` over a configuration: the per-declaration closure the compiled `simp` builds.
+    pap fn simp_pass_lam_0_pap(config: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_simp___lam__0___boxed" / 7;
+}
+
+/// `simp._lam_0` (Simp.lean): `(Decl.simp · config)`, the simp pass's step on one declaration.
+pub fn simp_pass_lam_0(
+    m: &mut CompilerM<'_>,
+    config: lean_obj::Obj,
+    decl: lean_obj::Obj,
+) -> Result<lean_obj::Obj, Exception> {
+    decl_simp(
+        m,
+        Decl::from_obj(decl),
+        lean_types::lean::compiler::lcnf::simp::config::Config::from_obj(config),
+    )
+    .map(|d| d.into_obj())
+}
+
+/// `simp (config : Config := {}) (occurrence : Nat := 0) (phase := Phase.base) : Pass`
+/// (Simp.lean): `phase.withPurityCheck .pure fun h => .mkPerDeclaration `simp phase (Decl.simp ·
+/// config) occurrence`, its run the compiled code's closure (`_lam_0` over `config`). Ported so
+/// that the builtin pass list is built without the compiled module (elaborator core's FL17 boot
+/// probe).
+pub fn simp_pass(
+    config: lean_types::lean::compiler::lcnf::simp::config::Config,
+    occurrence: Nat,
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    let run = simp_pass_lam_0_pap(config.into_obj());
+    crate::lcnf::pass_manager::pure_per_declaration_pass(
+        phase,
+        slean_core::rt::names::name(&["simp"]),
+        lean_obj::Value::into_obj(run),
+        occurrence,
+    )
+}

@@ -415,3 +415,26 @@ pub mod entries {
         with_cse(m, should_elim_fun_decls, |cse, m| cse.fun_decl(m, &decl))
     }
 }
+
+lean_obj::import! {
+    /// `Decl.cse shouldElimFunDecls`: the per-declaration closure the compiled `cse` builds.
+    pap fn decl_cse_pap(should_elim_fun_decls: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Compiler_LCNF_Decl_cse___boxed" / 7;
+}
+
+/// `cse (phase : Phase := .base) (shouldElimFunDecls := false) (occurrence := 0) : Pass`
+/// (CSE.lean): `phase.withPurityCheck .pure fun h => .mkPerDeclaration `cse phase (Decl.cse
+/// shouldElimFunDecls) occurrence`. Ported so that the builtin pass list is built without the
+/// compiled module (elaborator core's FL17 boot probe).
+pub fn cse_pass(
+    phase: lean_types::lean::compiler::lcnf::compiler_m::Phase,
+    should_elim_fun_decls: bool,
+    occurrence: lean_obj::Nat,
+) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
+    let run = decl_cse_pap(lean_obj::Obj::boxed(usize::from(should_elim_fun_decls)));
+    crate::lcnf::pass_manager::pure_per_declaration_pass(
+        phase,
+        slean_core::rt::names::name(&["cse"]),
+        lean_obj::Value::into_obj(run),
+        occurrence,
+    )
+}

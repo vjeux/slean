@@ -563,3 +563,34 @@ pub fn mk_per_declaration_lam_0(
     }
     Ok(LArray::from_vec(out).into_obj())
 }
+
+/// `phase.withPurityCheck .pure fun h => .mkPerDeclaration name phase run occurrence`: the pass
+/// constructors of CSE.lean and Simp.lean (`cse`, `simp`), the purity check's panic returning
+/// `instInhabitedPass`'s value for an impure phase.
+pub(crate) fn pure_per_declaration_pass(
+    phase: Phase,
+    name: Name,
+    run: Obj,
+    occurrence: Nat,
+) -> Pass {
+    use lean_types::lean::compiler::lcnf::basic::Purity;
+    let x = Closure::from_fn_with(
+        vec![name.into_obj(), run, occurrence.into_obj()],
+        1,
+        move |caps, _h| {
+            pass_entries::mk_per_declaration(
+                Name::from_obj(caps[0].clone()),
+                phase,
+                caps[1].clone(),
+                Nat::from_obj(caps[2].clone()),
+            )
+            .into_obj()
+        },
+    );
+    Pass::from_obj(pass_entries::with_purity_check(
+        &lean_types::init::prelude::Inhabited::from_obj(instance_entries::inst_inhabited_pass()),
+        phase,
+        Purity::Pure,
+        x.into_obj(),
+    ))
+}
