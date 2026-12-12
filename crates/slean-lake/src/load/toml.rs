@@ -808,8 +808,6 @@ lean_obj::import! {
     fn mk_input_context(input: LString, file_name: LString, normalize: u8, end_pos: Obj, valid: Obj) -> Obj = "l_Lean_Parser_mkInputContext";
     /// `Lake.Toml.loadToml` (`EIO MessageLog Table`, the raw `EStateM.Result`)
     fn load_toml(ictx: Obj) -> Obj = "l_Lake_Toml_loadToml";
-    /// `Lake.decodeTargetDecls pkg prettyName t` (private; DecodeM)
-    fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_decodeTargetDecls";
     /// `Lean.Name.toString n escape`
     fn name_to_string(n: Obj, escape: u8) -> LString = "l_Lean_Name_toString";
     /// `Lean.FileMap.toPosition`
@@ -856,6 +854,129 @@ fn list_items(mut l: Obj) -> Vec<Obj> {
         l = next;
     }
     out
+}
+
+/// The declarative target kinds of a `lakefile.toml`, in `decodeTargetDecls`'s order: each one's
+/// keyword (its table array's key and its configuration kind) and its configuration's generated
+/// decoder (spec 016 FR51).
+const TARGET_KINDS: [(&str, fn(Name, Obj, LArray<Obj>) -> Obj); 4] = [
+    ("lean_lib", crate::gen_decoders::lean_lib_config_decode_toml),
+    ("lean_exe", crate::gen_decoders::lean_exe_config_decode_toml),
+    (
+        "input_file",
+        crate::gen_decoders::input_file_config_decode_toml,
+    ),
+    (
+        "input_dir",
+        crate::gen_decoders::input_dir_config_decode_toml,
+    ),
+];
+
+/// `logDecodeErrorAt ref msg`: the error `{ref, msg}` pushed onto the errors.
+fn log_decode_error_at(es: Obj, r: Obj, msg: &str) -> Obj {
+    LArray::<Obj>::from_obj(es)
+        .push(Obj::new_ctor(0, [r, LString::new(msg).into_obj()], 0).finish())
+        .into_obj()
+}
+
+/// `Lake.decodeTargetDecls pkg prettyName t` (private, `DecodeM`, `Lake/Load/Toml.lean`): the
+/// `lean_lib`, `lean_exe`, `input_file` and `input_dir` table arrays' declarations in order, each
+/// table's `name` made a legal or simple name and its configuration decoded; a value that is not
+/// an array or a table, or a table without a `name`, is skipped with its errors kept. A name
+/// declared twice, or an executable whose root module another one has, is a decode error at the
+/// value (the executable is still declared). The declarations are `ConfigDecl`s (`pkg`, `name`,
+/// `kind`, `config`; `PConfigDecl` and `NConfigDecl` add only proofs), returned with their
+/// `DNameMap`.
+fn decode_target_decls(pkg: Obj, pretty_name: LString, t: Obj, es: Obj) -> Obj {
+    let mut es = es;
+    let mut decls: Vec<Obj> = vec![];
+    let mut map = Obj::boxed(1);
+    // `r.map`'s kinds and `r.exeRoots`, by escaped name: only looked up.
+    let mut kinds: std::collections::HashMap<String, String> = Default::default();
+    let mut exe_roots: std::collections::HashMap<String, String> = Default::default();
+    let show = |n: &Obj| name_to_string(n.clone(), 1).as_str().to_string();
+    for (kw, decode) in TARGET_KINDS {
+        let Some(array) = table_find(&t, &name_lit(kw)) else {
+            continue;
+        };
+        let vals = match bind(decode_value_array(array, es)) {
+            Ok((vs, e)) => {
+                es = e;
+                vs
+            }
+            Err(e) => {
+                es = errors_of(&e);
+                continue;
+            }
+        };
+        for val in LArray::<Obj>::cast_ref(&vals).iter() {
+            let tbl = match bind(decode_table(val.clone(), es)) {
+                Ok((tb, e)) => {
+                    es = e;
+                    tb
+                }
+                Err(e) => {
+                    es = errors_of(&e);
+                    continue;
+                }
+            };
+            let key = name_lit("name");
+            let res = match table_find(&tbl, &key) {
+                None => throw_at(
+                    missing(),
+                    &format!("missing required key: {}", pp_key(key.clone()).as_str()),
+                    es,
+                ),
+                Some(v) => decode_keyval(&key, v, es, &decode_string),
+            };
+            let name = match bind(res) {
+                Ok((s, e)) => {
+                    es = e;
+                    string_to_legal_or_simple_name(LString::from_obj(s))
+                }
+                Err(e) => {
+                    es = errors_of(&e);
+                    continue;
+                }
+            };
+            let name_s = show(&name);
+            if let Some(orig) = kinds.get(&name_s) {
+                let msg = format!(
+                    "{}: target '{name_s}' was already defined as a '{orig}', but then redefined as a '{kw}'",
+                    pretty_name.as_str()
+                );
+                es = log_decode_error_at(es, value_ref(val), &msg);
+                continue;
+            }
+            let (config, e) = decoded(decode(
+                Name::from_obj(name.clone()),
+                tbl,
+                LArray::from_obj(es),
+            ));
+            es = e;
+            if kw == "lean_exe" {
+                let root_s = show(field(&config, 2));
+                if let Some(orig) = exe_roots.get(&root_s) {
+                    let msg = format!(
+                        "{}: executable '{name_s}' has the same root module '{root_s}' as executable '{orig}'",
+                        pretty_name.as_str()
+                    );
+                    es = log_decode_error_at(es, value_ref(val), &msg);
+                } else {
+                    exe_roots.insert(root_s, name_s.clone());
+                }
+            }
+            let decl =
+                Obj::new_ctor(0, [pkg.clone(), name.clone(), name_lit(kw), config], 0).finish();
+            decls.push(decl.clone());
+            map = crate::build::init_facets::dname_map_insert(name, decl, map);
+            kinds.insert(name_s, kw.to_string());
+        }
+    }
+    ok(
+        Obj::new_ctor(0, [LArray::from_vec(decls).into_obj(), map], 0).finish(),
+        es,
+    )
 }
 
 /// `Lake.loadTomlConfig cfg`, a `LogIO` computation: the package's `lakefile.toml` decoded.
