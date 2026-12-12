@@ -4,7 +4,6 @@
 //! Lean's and calls these through their C symbols; `ToLCNF.M`'s context and state are Lean's
 //! objects ([`ToLcnfM`]), so its caches behave as Lean's.
 
-use crate::exports::lean_compiler_lcnf_tolcnf::originals as orig;
 use lean_calls::lean::compiler::lcnf::to_lcnf as lt;
 use lean_obj::closure::Closure;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
@@ -48,10 +47,26 @@ pub fn visit_m_data(
 }
 
 /// `toLCNF.visitProj`: a runtime builtin structure's projection becomes its projection
-/// function's application (`Meta.mkProjection`, the original's).
+/// function's application (`Meta.mkProjection` on the field's name, visited as an application).
 pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
     if crate::lcnf::util::is_runtime_builtin_type(&s) {
-        return orig::visit_proj(m, s, i, e);
+        use lean_types::lean::structure::StructureInfoApi as _;
+        let env = m.inner().inner().env().clone();
+        let info = lean_calls::lean::structure::get_structure_info(env, s);
+        // `structInfo.fieldNames[i]!`
+        let field = i
+            .to_u64()
+            .and_then(|k| info.field_names().get(k as usize).cloned())
+            .unwrap_or_else(|| {
+                lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Name::anonymous()),
+                    LString::new("Error: index out of bounds"),
+                )
+            });
+        let proj = lift_meta(m, move |meta| {
+            slean_meta::app_builder::mk_projection(meta, e, &field)
+        })?;
+        return visit_app(m, proj);
     }
     let r = without_expected_type(m, |m| lt::visit(m, e))?;
     match r.view() {
@@ -660,16 +675,20 @@ pub fn constant_replacer_macro_inline(
     ) {
         return Ok(lean_types::Option::none());
     }
-    let info = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false);
-    let Some(info) = info.get() else {
-        // `getConstInfo`'s unknown-constant error, from the original.
-        return orig::constant_replacer_macro_inline(m, f.clone(), args);
+    let found = lean_calls::lean::environment::environment_find_q_(env, decl_name.clone(), false);
+    let info = match found.get() {
+        Some(info) => info.clone(),
+        // `getConstInfo`'s unknown-constant error, with ToLCNF's (CompilerM's) message context
+        None => slean_core::rt::monad_env::get_const_info(
+            &mut crate::lcnf::compiler_m::CompilerTrace(m.inner_mut()),
+            decl_name.clone(),
+        )?,
     };
     let us = us.clone();
     // `allowOpaque := false`, the default Lean's call takes.
     let val = lean_calls::lean::core_m::instantiate_value_level_params(
         m.inner_mut().inner_mut(),
-        info,
+        &info,
         us,
         false,
     )?;
@@ -776,13 +795,26 @@ pub fn mk_proof_over_app_go(
     }
 }
 
-/// `mkProofOverApp e n`: `e` applied to `n` proofs. A type with fewer head foralls than `n`
-/// needs `forallBoundedTelescope`, which the original runs (its `inferType` then hits Meta's
-/// cache).
+/// `mkProofOverApp e n`: `e` applied to `n` proofs. A type with fewer head foralls than `n` is
+/// first put through `forallBoundedTelescope type n mkForallFVars` (exposing foralls behind
+/// definitions).
 pub fn mk_proof_over_app(m: &mut lean_types::monad::MetaM<'_>, e: Expr, n: Nat) -> Res<Expr> {
-    let ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
-    if get_num_head_foralls(&ty) < n.to_u64().unwrap_or(u64::MAX) {
-        return orig::mk_proof_over_app(m, e, n);
+    use slean_meta::basic::MetaOps as _;
+    let mut ty = lean_calls::lean::meta::basic::infer_type(m, e.clone())?;
+    let k = n.to_u64().unwrap_or(u64::MAX);
+    if get_num_head_foralls(&ty) < k {
+        let max = usize::try_from(k).unwrap_or(usize::MAX);
+        ty = m.forall_telescope_reducing_aux(ty, Some(max), false, false, |m, xs, body| {
+            slean_meta::binding::mk_forall_fvars(
+                m,
+                &LArray::from_vec(xs.to_vec()),
+                body,
+                false,
+                true,
+                true,
+                lean_types::lean::expr::BinderInfo::Implicit,
+            )
+        })?;
     }
     mk_proof_over_app_go(m, e, &ty, n, LArray::new())
 }
@@ -835,14 +867,39 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
     };
     let unsafe_rec = Name::str(r.clone(), LString::new("_unsafe_rec"));
     if noncomputable(r.clone()) || noncomputable(unsafe_rec) {
-        return orig::check_computable(m, r).map(|_| ());
+        use slean_core::rt::message::ToMessageData;
+        let msg = if name_is(&["Erased", "out"]) {
+            "failed to compile definition: it depends on 'Erased.out', which recovers the value of an erased variable. An erased variable's value is available in specifications such as `invariant` clauses and `assert`s, but not in compiled code. Consider marking the definition as 'noncomputable'."
+                .to_message_data()
+        } else {
+            // `m!"… depends on '{.ofConstName ref}', which is 'noncomputable'"`
+            lean_types::lean::message::MessageData::compose(
+                lean_types::lean::message::MessageData::compose(
+                    "failed to compile definition, consider marking it as 'noncomputable' because it depends on '"
+                        .to_message_data(),
+                    lean_calls::lean::message::of_const_name(r.clone(), false),
+                ),
+                "', which is 'noncomputable'".to_message_data(),
+            )
+        };
+        return throw_depends_on_noncomputable(m, msg);
     }
     let kind = lean_calls::lean::original_const_kind::get_original_const_kind_q(env, r.clone());
     if matches!(
         kind.get().map(|k| k.get()),
         Some(ConstantKind::Axiom | ConstantKind::Quot | ConstantKind::Induct | ConstantKind::Thm)
     ) {
-        return orig::check_computable(m, r).map(|_| ());
+        use lean_types::init::data::format::basic::{Format, FormatApi as _};
+        // `f!"`{ref}` not supported by code generator; …"`, as a message
+        let text = |s: &str| Format::text(LString::new(s));
+        let shown = lean_calls::init::data::to_string::name::to_string(r.clone(), true);
+        let f = Format::append(
+            Format::append(text("`"), Format::text(shown)),
+            text(
+                "` not supported by code generator; consider marking definition as `noncomputable`",
+            ),
+        );
+        return throw_depends_on_noncomputable(m, lean_calls::lean::message::of_format(f));
     }
     Ok(())
 }
@@ -2771,4 +2828,17 @@ fn normalize_alt(
             )
         },
     )
+}
+
+/// `throwNamedError lean.dependsOnNoncomputable msg` in ToLCNF's monad: the message tagged with
+/// the error's name, then thrown with CompilerM's message context.
+fn throw_depends_on_noncomputable<T>(
+    m: &mut ToLcnfM<'_>,
+    msg: lean_types::lean::message::MessageData,
+) -> Res<T> {
+    let name = ["lean", "dependsOnNoncomputable"]
+        .iter()
+        .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
+    let msg = slean_data::vocab::message::tag_with_error_name(msg, name);
+    crate::lcnf::compiler_m::throw_error(m.inner_mut(), msg)
 }
