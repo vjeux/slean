@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 932fc1730387ca3c
+//! ports.txt fingerprint: 84ad049e2118d370
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -131,6 +131,10 @@ lean_obj::export! {
         boxed l_Lean_ParserCompiler_registerParserCompiler___boxed;
         red_arg l_Lean_ParserCompiler_registerParserCompiler___redArg(x1, void) boxed l_Lean_ParserCompiler_registerParserCompiler___redArg___boxed;
     }
+    port "Lean.ParserCompiler.registerParserCompiler._redArg._lam_1" = crate::parser_compiler::register_parser_compiler_lam_1 {
+        fn l_Lean_ParserCompiler_registerParserCompiler___redArg___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_ParserCompiler_registerParserCompiler___redArg___lam__1___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -161,6 +165,10 @@ lean_obj::export! {
         fn l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor(x0: _ O, x1: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed;
         red_arg l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed;
+    }
+    port "Lean.ParserCompiler.registerCombinatorAttribute._lam_4" = crate::parser_compiler::register_combinator_attribute_lam_4 {
+        fn l_Lean_ParserCompiler_registerCombinatorAttribute___lam__4(x0: u8, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: u8, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_ParserCompiler_registerCombinatorAttribute___lam__4___boxed;
     }
     port "Lean.ParserCompiler.registerCombinatorAttribute._lam_0" = crate::parser_compiler::combinator_lams::erase_lam_0 {
         fn l_Lean_ParserCompiler_registerCombinatorAttribute___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
