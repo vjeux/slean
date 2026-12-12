@@ -1,0 +1,2251 @@
+//! `cargo xtask release` (spec 035): slean's release archives, the toolchains `elan` installs as
+//! `vjeux/slean:v4.36.0-slean.N`, built, verified and published from our own machines, never by
+//! GitHub Actions.
+//!
+//! `build` stages a self-contained toolchain and writes it as a `.tar.zst` archive with its
+//! `.sha256` file, and never runs `gh` (FR1). `verify` checks an archive against elan 4.5.0's own
+//! rules (`elan-dist/src/component/package.rs`, `manifestation.rs`), unpacks it the way elan does
+//! into a fresh directory, and runs smoke checks there with the build machine's home and build
+//! tree hidden (FR3-FR5). `publish` plans its `gh` calls from the release's state on GitHub and
+//! refuses any that would change a published release or replace an asset (FR2, FR6).
+
+use crate::util::{self, Args};
+use sha2::{Digest, Sha256};
+use std::collections::BTreeSet;
+use std::ffi::OsStr;
+use std::io::{BufReader, BufWriter, Read, Seek, SeekFrom, Write};
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Component, Path, PathBuf};
+use std::process::{Command, Stdio};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str =
+    "  release build --tag v4.36.0-slean.N [--profile pgo|release] [--toolchain DIR] [--stock DIR]
+                [--out DIR] [--jobs N]
+      Packages slean for elan (spec 035): the stock Lean v4.36.0 toolchain (--stock, default
+      elan's) with every file materialized (no hard links, no symlink leaving its directory),
+      slean's lean, lake, leanc, leanchecker, leanexport and leanir in place of Lean's (symbol
+      tables stripped) and slean-release.json, written as
+      OUT/slean-4.36.0-slean.N-<elan target>.tar.zst and its .sha256 (OUT: target/slean-release).
+      The binaries come from --toolchain (a release-profile toolchain), else from a build run here
+      (`xtask slean --pgo`, or `--lto` for --profile release) with the build machine's paths
+      remapped out of them. Never runs gh.
+  release verify ARCHIVE [--keep] [--no-hide]
+      Checks ARCHIVE the way elan 4.5.0 installs it: its .sha256 file, its name against elan's
+      asset matcher, zstd windows within elan's decoder limit, one top-level directory, no hard
+      link, no symlink leaving its directory. Unpacks it into a fresh temporary directory, checks
+      the toolchain (slean's binaries, the helper tools, Init, headers, run paths, no build-machine
+      path), and runs the smoke checks (lean --version, elaborating a file, lake --version, a lake
+      build of a library and an executable, the executable, leanchecker, leanc) with the build
+      machine's home and checkout hidden (a private mount namespace; --no-hide: a clean
+      environment only). Writes ARCHIVE.verified.json, which publish --attach requires.
+  release publish --tag TAG [--repo vjeux/slean] (--draft [--commit REV] | --attach ARCHIVE |
+                  --finalize [--platforms linux,darwin_aarch64]) [--dry-run]
+      Drives TAG's GitHub release through gh, refusing whatever would change a published release
+      or replace an asset: --draft creates the draft at REV (default HEAD, on origin/main);
+      --attach uploads a verified, clean archive of the draft's commit for a platform it lacks and
+      records its SHA-256 in the notes; --finalize uploads SHA256SUMS and publishes the draft as
+      the latest release once every platform is attached. --dry-run prints the writes instead.
+";
+
+pub const LEAN_VERSION: &str = "4.36.0";
+pub const DEFAULT_REPO: &str = "vjeux/slean";
+pub const SLEAN_BINARIES: [&str; 6] = [
+    "lean",
+    "lake",
+    "leanc",
+    "leanchecker",
+    "leanexport",
+    "leanir",
+];
+pub const HELPER_TOOLS: [&str; 5] = ["clang", "ld.lld", "llvm-ar", "leantar", "leanmake"];
+pub const MANIFEST: &str = "slean-release.json";
+pub const SUMS: &str = "SHA256SUMS";
+/// The largest zstd window elan's decoder accepts: the zstd crate's default limit
+/// (`ZSTD_WINDOWLOG_LIMIT_DEFAULT`, 2^27 bytes).
+pub const ELAN_MAX_WINDOW: u64 = 1 << 27;
+const SUMS_BEGIN: &str = "<!-- slean-release-sha256 -->";
+const SUMS_END: &str = "<!-- /slean-release-sha256 -->";
+/// Libraries a toolchain binary may take from the system: glibc's and the C/C++ runtimes.
+const SYSTEM_LIBS: [&str; 11] = [
+    "libc.so.6",
+    "libm.so.6",
+    "libdl.so.2",
+    "libpthread.so.0",
+    "librt.so.1",
+    "libutil.so.1",
+    "libresolv.so.2",
+    "ld-linux-x86-64.so.2",
+    "ld-linux-aarch64.so.1",
+    "libgcc_s.so.1",
+    "libstdc++.so.6",
+];
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Platform {
+    Linux,
+    LinuxAarch64,
+    Darwin,
+    DarwinAarch64,
+    Windows,
+}
+
+impl Platform {
+    pub const ALL: [Platform; 5] = [
+        Platform::Linux,
+        Platform::LinuxAarch64,
+        Platform::Darwin,
+        Platform::DarwinAarch64,
+        Platform::Windows,
+    ];
+    /// elan 4.5.0's informal target (`manifestation.rs`).
+    pub fn informal(self) -> &'static str {
+        match self {
+            Platform::Linux => "linux",
+            Platform::LinuxAarch64 => "linux_aarch64",
+            Platform::Darwin => "darwin",
+            Platform::DarwinAarch64 => "darwin_aarch64",
+            Platform::Windows => "windows",
+        }
+    }
+    /// What elan looks for in an asset name: `<informal target>.`.
+    pub fn needle(self) -> String {
+        format!("{}.", self.informal())
+    }
+    pub fn parse(s: &str) -> Option<Platform> {
+        Platform::ALL.into_iter().find(|p| p.informal() == s)
+    }
+    pub fn host() -> Option<Platform> {
+        match (std::env::consts::OS, std::env::consts::ARCH) {
+            ("linux", "x86_64") => Some(Platform::Linux),
+            ("linux", "aarch64") => Some(Platform::LinuxAarch64),
+            ("macos", "x86_64") => Some(Platform::Darwin),
+            ("macos", "aarch64") => Some(Platform::DarwinAarch64),
+            _ => None,
+        }
+    }
+}
+
+/// A release tag, `v<lean version>-slean.<N>` (spec 035 FR2).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Tag {
+    pub lean: String,
+    pub n: u32,
+}
+
+fn is_number(s: &str) -> bool {
+    !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && (s == "0" || !s.starts_with('0'))
+}
+
+impl Tag {
+    pub fn parse(s: &str) -> Result<Tag, String> {
+        let bad =
+            || format!("{s}: a release tag is v<lean version>-slean.<N>, N from 1 (spec 035 FR2)");
+        let rest = s.strip_prefix('v').ok_or_else(bad)?;
+        let (lean, n) = rest.split_once("-slean.").ok_or_else(bad)?;
+        let parts: Vec<&str> = lean.split('.').collect();
+        if parts.len() != 3 || !parts.iter().all(|p| is_number(p)) || !is_number(n) || n == "0" {
+            return Err(bad());
+        }
+        Ok(Tag {
+            lean: lean.to_string(),
+            n: n.parse().map_err(|_| bad())?,
+        })
+    }
+    pub fn name(&self) -> String {
+        format!("v{}-slean.{}", self.lean, self.n)
+    }
+    pub fn stem(&self, p: Platform) -> String {
+        format!("slean-{}-slean.{}-{}", self.lean, self.n, p.informal())
+    }
+    pub fn archive(&self, p: Platform) -> String {
+        format!("{}.tar.zst", self.stem(p))
+    }
+}
+
+pub fn parse_archive_name(name: &str) -> Option<(Tag, Platform)> {
+    let rest = name.strip_suffix(".tar.zst")?.strip_prefix("slean-")?;
+    let (version, platform) = rest.rsplit_once('-')?;
+    let tag = Tag::parse(&format!("v{version}")).ok()?;
+    let p = Platform::parse(platform)?;
+    (tag.archive(p) == name).then_some((tag, p))
+}
+
+/// elan 4.5.0's `is_plain_name`: one normal component not ending with `.` or ` `.
+pub fn is_plain_name(c: Component<'_>) -> bool {
+    match c {
+        Component::Normal(name) => {
+            let mut parsed = Path::new(name).components();
+            matches!(parsed.next(), Some(Component::Normal(_)))
+                && parsed.next().is_none()
+                && !name.to_string_lossy().ends_with(['.', ' '])
+        }
+        _ => false,
+    }
+}
+
+/// elan 4.5.0's `strip_first_dir`.
+pub fn strip_first_dir(path: &Path) -> Result<PathBuf, String> {
+    let mut components = path.components();
+    components.next();
+    let mut rel = PathBuf::new();
+    for c in components {
+        match c {
+            Component::CurDir => {}
+            c if is_plain_name(c) => rel.push(c),
+            _ => return Err(format!("invalid path in archive: '{}'", path.display())),
+        }
+    }
+    Ok(rel)
+}
+
+/// elan 4.5.0's symlink rule: a target of plain names (and `.`) only, so the link's own
+/// directory or below.
+pub fn symlink_is_contained(target: &Path) -> bool {
+    target
+        .components()
+        .all(|c| c == Component::CurDir || is_plain_name(c))
+}
+
+/// The asset elan on `p` downloads: the first whose name contains `<informal target>.`.
+pub fn elan_pick(assets: &[String], p: Platform) -> Option<&str> {
+    assets
+        .iter()
+        .find(|a| a.contains(&p.needle()))
+        .map(|a| a.as_str())
+}
+
+/// spec 035 FR3: elan cannot pick the wrong asset: per platform, at most one name contains its
+/// needle, and that one is the platform's archive.
+pub fn check_asset_names(tag: &Tag, assets: &[String]) -> Result<(), String> {
+    for p in Platform::ALL {
+        let matching: Vec<&String> = assets.iter().filter(|a| a.contains(&p.needle())).collect();
+        if matching.len() > 1 || matching.first().is_some_and(|a| **a != tag.archive(p)) {
+            return Err(format!(
+                "elan on {} would choose among {matching:?}: only {} may contain {:?} (spec 035 FR3)",
+                p.informal(),
+                tag.archive(p),
+                p.needle()
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The window size of each zstd frame (RFC 8878 3.1.1); skippable frames are skipped.
+pub fn zstd_frames<R: Read + Seek>(r: &mut R) -> Result<Vec<u64>, String> {
+    let e = |e: std::io::Error| format!("zstd frame: {e}");
+    let mut windows = Vec::new();
+    loop {
+        let mut magic = [0u8; 4];
+        match r.read(&mut magic[..1]).map_err(e)? {
+            0 => return Ok(windows),
+            _ => r.read_exact(&mut magic[1..]).map_err(e)?,
+        }
+        let magic = u32::from_le_bytes(magic);
+        if magic & 0xFFFF_FFF0 == 0x184D_2A50 {
+            let mut size = [0u8; 4];
+            r.read_exact(&mut size).map_err(e)?;
+            r.seek(SeekFrom::Current(u32::from_le_bytes(size) as i64))
+                .map_err(e)?;
+            continue;
+        }
+        if magic != 0xFD2F_B528 {
+            return Err(format!("not a zstd frame (magic {magic:#010x})"));
+        }
+        let mut b = [0u8; 1];
+        r.read_exact(&mut b).map_err(e)?;
+        let fhd = b[0];
+        let single = fhd & 0x20 != 0;
+        let mut window = 0u64;
+        if !single {
+            r.read_exact(&mut b).map_err(e)?;
+            let log = 10 + (b[0] >> 3) as u32;
+            let base = 1u64 << log;
+            window = base + (base / 8) * (b[0] & 7) as u64;
+        }
+        let dict = [0i64, 1, 2, 4][(fhd & 3) as usize];
+        r.seek(SeekFrom::Current(dict)).map_err(e)?;
+        let fcs_len = match fhd >> 6 {
+            0 => usize::from(single),
+            1 => 2,
+            2 => 4,
+            _ => 8,
+        };
+        let mut fcs = [0u8; 8];
+        r.read_exact(&mut fcs[..fcs_len]).map_err(e)?;
+        let mut size = u64::from_le_bytes(fcs);
+        if fcs_len == 2 {
+            size += 256;
+        }
+        if single {
+            window = size;
+        }
+        loop {
+            let mut bh = [0u8; 4];
+            r.read_exact(&mut bh[..3]).map_err(e)?;
+            let bh = u32::from_le_bytes(bh);
+            let len = match (bh >> 1) & 3 {
+                1 => 1,
+                3 => return Err("zstd frame: reserved block type".into()),
+                _ => (bh >> 3) as i64,
+            };
+            r.seek(SeekFrom::Current(len)).map_err(e)?;
+            if bh & 1 != 0 {
+                break;
+            }
+        }
+        if fhd & 4 != 0 {
+            r.seek(SeekFrom::Current(4)).map_err(e)?;
+        }
+        windows.push(window);
+    }
+}
+
+pub fn check_zstd_windows(windows: &[u64]) -> Result<(), String> {
+    if windows.is_empty() {
+        return Err("no zstd frame".into());
+    }
+    match windows.iter().find(|w| **w > ELAN_MAX_WINDOW) {
+        Some(w) => Err(format!(
+            "a zstd window of {w} bytes: elan's decoder takes at most {ELAN_MAX_WINDOW} (spec 035 FR3)"
+        )),
+        None => Ok(()),
+    }
+}
+
+fn header(kind: tar::EntryType, mode: u32, size: u64, mtime: u64) -> tar::Header {
+    let mut h = tar::Header::new_gnu();
+    h.set_entry_type(kind);
+    h.set_mode(mode);
+    h.set_size(size);
+    h.set_mtime(mtime);
+    h.set_uid(0);
+    h.set_gid(0);
+    h
+}
+
+fn io(p: &Path) -> impl Fn(std::io::Error) -> String + '_ {
+    move |e| format!("{}: {e}", p.display())
+}
+
+fn sorted_entries(dir: &Path) -> Result<Vec<std::fs::DirEntry>, String> {
+    let mut v = std::fs::read_dir(dir)
+        .and_then(|it| it.collect::<Result<Vec<_>, _>>())
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    v.sort_by_key(|e| e.file_name());
+    Ok(v)
+}
+
+/// Writes `stage` as a tar stream under the one directory `stem`: sorted, owner 0, one mtime,
+/// files as files (never hard links), symlinks only to their own directory or below (FR3).
+pub fn write_tar<W: Write>(w: W, stage: &Path, stem: &str, mtime: u64) -> Result<W, String> {
+    fn add<W: Write>(
+        b: &mut tar::Builder<W>,
+        dir: &Path,
+        name: &Path,
+        mtime: u64,
+    ) -> Result<(), String> {
+        let mode = std::fs::metadata(dir)
+            .map_err(io(dir))?
+            .permissions()
+            .mode()
+            & 0o777;
+        b.append_data(
+            &mut header(tar::EntryType::Directory, mode, 0, mtime),
+            name,
+            std::io::empty(),
+        )
+        .map_err(io(dir))?;
+        for e in sorted_entries(dir)? {
+            let (path, n) = (e.path(), name.join(e.file_name()));
+            let md = std::fs::symlink_metadata(&path).map_err(io(&path))?;
+            if md.file_type().is_symlink() {
+                let target = std::fs::read_link(&path).map_err(io(&path))?;
+                if !symlink_is_contained(&target) {
+                    return Err(format!(
+                        "{}: a symlink to {} leaves its directory (spec 035 FR3)",
+                        path.display(),
+                        target.display()
+                    ));
+                }
+                b.append_link(
+                    &mut header(tar::EntryType::Symlink, 0o777, 0, mtime),
+                    &n,
+                    &target,
+                )
+                .map_err(io(&path))?;
+            } else if md.is_dir() {
+                add(b, &path, &n, mtime)?;
+            } else if md.is_file() {
+                let mut h = header(
+                    tar::EntryType::Regular,
+                    md.permissions().mode() & 0o777,
+                    md.len(),
+                    mtime,
+                );
+                let f = std::fs::File::open(&path).map_err(io(&path))?;
+                b.append_data(&mut h, &n, BufReader::with_capacity(1 << 20, f))
+                    .map_err(io(&path))?;
+            } else {
+                return Err(format!(
+                    "{}: not a file, directory or symlink",
+                    path.display()
+                ));
+            }
+        }
+        Ok(())
+    }
+    let mut b = tar::Builder::new(w);
+    add(&mut b, stage, Path::new(stem), mtime)?;
+    b.into_inner().map_err(|e| format!("tar: {e}"))
+}
+
+#[derive(Debug, Default)]
+pub struct Unpacked {
+    pub files: u64,
+    pub dirs: u64,
+    pub symlinks: u64,
+    pub bytes: u64,
+}
+
+/// Unpacks a tar stream into `dest` the way elan 4.5.0's `unpack_without_first_dir` does, and
+/// checks what elan does not: every entry under the one directory `top`, only files,
+/// directories and symlinks (FR3).
+pub fn unpack_like_elan<R: Read>(r: R, dest: &Path, top: &str) -> Result<Unpacked, String> {
+    let mut archive = tar::Archive::new(r);
+    let mut u = Unpacked::default();
+    let e = |e: std::io::Error| format!("tar: {e}");
+    for entry in archive.entries().map_err(e)? {
+        let mut entry = entry.map_err(e)?;
+        let rel = entry.path().map_err(e)?.into_owned();
+        if rel.components().next() != Some(Component::Normal(OsStr::new(top))) {
+            return Err(format!(
+                "'{}' is outside the archive's top-level directory {top} (spec 035 FR3)",
+                rel.display()
+            ));
+        }
+        let stripped = strip_first_dir(&rel)?;
+        let kind = entry.header().entry_type();
+        if stripped.as_os_str().is_empty() && !kind.is_dir() {
+            return Err(format!("invalid path in archive: '{}'", rel.display()));
+        }
+        if kind.is_hard_link() {
+            return Err(format!(
+                "unsupported hard link in archive: '{}'",
+                rel.display()
+            ));
+        }
+        if kind.is_symlink() {
+            let target = entry.link_name().map_err(e)?;
+            if !target.as_ref().is_some_and(|t| symlink_is_contained(t)) {
+                return Err(format!("invalid symlink in archive: '{}'", rel.display()));
+            }
+            u.symlinks += 1;
+        } else if kind.is_dir() {
+            u.dirs += 1;
+        } else if kind.is_file() {
+            u.files += 1;
+            u.bytes += entry.header().size().map_err(e)?;
+        } else {
+            return Err(format!("'{}': an entry of type {kind:?}", rel.display()));
+        }
+        let full = dest.join(&stripped);
+        if let Some(parent) = full.parent()
+            && !parent.exists()
+        {
+            std::fs::create_dir_all(parent).map_err(e)?;
+        }
+        entry
+            .unpack(&full)
+            .map_err(|err| format!("{}: {err}", rel.display()))?;
+    }
+    Ok(u)
+}
+
+pub fn sha256_file(path: &Path) -> Result<String, String> {
+    let mut f = std::fs::File::open(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = f
+            .read(&mut buf)
+            .map_err(|e| format!("{}: {e}", path.display()))?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Ok(hex(&h.finalize()))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
+}
+
+fn sidecar(archive: &Path, suffix: &str) -> PathBuf {
+    let mut s = archive.as_os_str().to_owned();
+    s.push(suffix);
+    PathBuf::from(s)
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String, String> {
+    let o = Command::new("git")
+        .args(args)
+        .current_dir(root)
+        .output()
+        .map_err(|e| format!("git: {e}"))?;
+    if !o.status.success() {
+        return Err(format!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&o.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).trim().to_string())
+}
+
+fn home() -> Option<PathBuf> {
+    std::env::var_os("HOME")
+        .map(PathBuf::from)
+        .filter(|h| h.parent().is_some())
+}
+
+fn cargo_home() -> Option<PathBuf> {
+    std::env::var_os("CARGO_HOME")
+        .map(PathBuf::from)
+        .or_else(|| home().map(|h| h.join(".cargo")))
+}
+
+/// The build machine's own directories (FR4, FR5): this checkout, `$HOME` (elan's toolchains,
+/// cargo's registry), `$CARGO_HOME`, `$RUSTUP_HOME`, `$ELAN_HOME`; outermost only.
+fn machine_dirs() -> Vec<PathBuf> {
+    let mut dirs: Vec<PathBuf> = vec![util::repo_root()];
+    dirs.extend(home());
+    dirs.extend(cargo_home());
+    for v in ["RUSTUP_HOME", "ELAN_HOME"] {
+        dirs.extend(std::env::var_os(v).map(PathBuf::from));
+    }
+    let dirs: Vec<PathBuf> = dirs
+        .into_iter()
+        .filter_map(|d| std::fs::canonicalize(d).ok())
+        .collect();
+    let mut out: Vec<PathBuf> = Vec::new();
+    for d in &dirs {
+        if !dirs.iter().any(|o| o != d && d.starts_with(o)) && !out.contains(d) {
+            out.push(d.clone());
+        }
+    }
+    out
+}
+
+fn build(args: &Args) -> Result<(), String> {
+    let tag = Tag::parse(
+        args.value("tag")
+            .ok_or("release build: --tag v4.36.0-slean.N is required")?,
+    )?;
+    if tag.lean != LEAN_VERSION {
+        return Err(format!(
+            "{}: slean builds on Lean v{LEAN_VERSION}",
+            tag.name()
+        ));
+    }
+    let platform = Platform::host().ok_or("release build: this machine has no elan target")?;
+    let profile = args.value("profile").unwrap_or("pgo");
+    if profile != "pgo" && profile != "release" {
+        return Err(format!("--profile {profile}: expected pgo or release"));
+    }
+    let root = util::repo_root();
+    let toolchain = match args.value("toolchain") {
+        Some(d) => PathBuf::from(d),
+        None => build_toolchain(&root, profile)?,
+    };
+    let stamp = check_toolchain(&toolchain)?;
+    let stock = match args.value("stock") {
+        Some(d) => PathBuf::from(d),
+        None => {
+            crate::stdlib::official_toolchain().ok_or("no stock Lean v4.36.0: pass --stock DIR")?
+        }
+    };
+    let stock_version = check_stock(&stock)?;
+    let out = args
+        .value("out")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| root.join("target/slean-release"));
+    let stem = tag.stem(platform);
+    let stage = out.join(&stem);
+    if stage.exists() {
+        std::fs::remove_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
+    }
+    std::fs::create_dir_all(&stage).map_err(|e| format!("{}: {e}", stage.display()))?;
+    let t0 = Instant::now();
+    copy_tree(&stock, &stage)?;
+    for b in SLEAN_BINARIES {
+        let dst = stage.join("bin").join(b);
+        let _ = std::fs::remove_file(&dst);
+        strip_binary(&toolchain.join("bin").join(b), &dst)?;
+    }
+    for r in [
+        util::BUILD_STAMP,
+        crate::lean_build::PATCH_RECORD,
+        "slean-profile.txt",
+    ] {
+        if toolchain.join(r).is_file() {
+            std::fs::copy(toolchain.join(r), stage.join(r)).map_err(|e| format!("{r}: {e}"))?;
+        }
+    }
+    let short = stamp["commit"].as_str().unwrap_or_default();
+    let commit = git(
+        &root,
+        &["rev-parse", "--verify", &format!("{short}^{{commit}}")],
+    )?;
+    let source = stamp["source"].as_str().unwrap_or_default();
+    let uncommitted = git(
+        &root,
+        &[
+            "status",
+            "--porcelain",
+            "--",
+            "crates",
+            "Cargo.toml",
+            "Cargo.lock",
+            "lean-patches",
+        ],
+    )?;
+    let clean = util::source_key(&root)? == source && uncommitted.is_empty();
+    let manifest = serde_json::json!({
+        "tag": tag.name(),
+        "lean_version": LEAN_VERSION,
+        "platform": platform.informal(),
+        "os": std::env::consts::OS,
+        "arch": std::env::consts::ARCH,
+        "profile": profile,
+        "commit": commit,
+        "source": source,
+        "clean": clean,
+        "stock": stock_version,
+    });
+    std::fs::write(stage.join(MANIFEST), format!("{manifest:#}\n")).map_err(|e| e.to_string())?;
+    check_tree(&stage)?;
+    let archive = out.join(tag.archive(platform));
+    let mtime = git(&root, &["show", "-s", "--format=%ct", &commit])?
+        .parse()
+        .unwrap_or(0);
+    let jobs = util::jobs(args).min(24);
+    let part = sidecar(&archive, ".part");
+    let mut zstd = Command::new("zstd")
+        .args(["-19", &format!("-T{jobs}"), "-q", "-f", "-o"])
+        .arg(&part)
+        .stdin(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("zstd: {e}"))?;
+    let written = write_tar(
+        BufWriter::with_capacity(1 << 20, zstd.stdin.take().unwrap()),
+        &stage,
+        &stem,
+        mtime,
+    )
+    .and_then(|w| w.into_inner().map(drop).map_err(|e| format!("zstd: {e}")));
+    let st = zstd.wait().map_err(|e| e.to_string())?;
+    written?;
+    if !st.success() {
+        return Err(format!("zstd: {st}"));
+    }
+    std::fs::rename(&part, &archive).map_err(|e| e.to_string())?;
+    let sha = sha256_file(&archive)?;
+    let name = tag.archive(platform);
+    std::fs::write(sidecar(&archive, ".sha256"), format!("{sha}  {name}\n"))
+        .map_err(|e| e.to_string())?;
+    std::fs::remove_dir_all(&stage).map_err(|e| e.to_string())?;
+    let size = std::fs::metadata(&archive).map(|m| m.len()).unwrap_or(0);
+    println!(
+        "{} ({} MB, sha256 {sha}, commit {commit}{}) in {:.0} s",
+        archive.display(),
+        size >> 20,
+        if clean {
+            ""
+        } else {
+            ", NOT CLEAN: built from other sources than this tree's"
+        },
+        t0.elapsed().as_secs_f64()
+    );
+    Ok(())
+}
+
+/// Builds the release binaries here, with the build machine's paths remapped out of them (FR4):
+/// panic locations otherwise name `$CARGO_HOME`'s registry and this checkout's build scripts.
+fn build_toolchain(root: &Path, profile: &str) -> Result<PathBuf, String> {
+    let mut flags = std::env::var("RUSTFLAGS").unwrap_or_default();
+    for (from, to) in cargo_home()
+        .map(|c| (c, "/cargo"))
+        .into_iter()
+        .chain([(root.to_path_buf(), "/slean")])
+    {
+        flags.push_str(&format!(" --remap-path-prefix={}={to}", from.display()));
+    }
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    let st = Command::new(exe)
+        .args(["slean", if profile == "pgo" { "--pgo" } else { "--lto" }])
+        .env("RUSTFLAGS", flags.trim())
+        .current_dir(root)
+        .status()
+        .map_err(|e| e.to_string())?;
+    if !st.success() {
+        return Err(format!("xtask slean ({profile}): {st}"));
+    }
+    Ok(root.join(if profile == "pgo" {
+        "target/slean-pgo-toolchain"
+    } else {
+        "target/slean-toolchain"
+    }))
+}
+
+/// A complete `cargo xtask slean` build (its stamp, spec 040 FR19) of the release profile.
+fn check_toolchain(dir: &Path) -> Result<serde_json::Value, String> {
+    let stamp = std::fs::read_to_string(dir.join(util::BUILD_STAMP)).map_err(|_| {
+        format!(
+            "{}: no build stamp: its build failed or never ran",
+            dir.display()
+        )
+    })?;
+    let profile = std::fs::read_to_string(dir.join("slean-profile.txt")).unwrap_or_default();
+    if profile.trim() != "release" {
+        return Err(format!(
+            "{}: a `{}` build; a release carries release-profile binaries (`xtask slean --pgo`, spec 035 FR4)",
+            dir.display(),
+            profile.trim()
+        ));
+    }
+    for b in SLEAN_BINARIES {
+        if !dir.join("bin").join(b).is_file() {
+            return Err(format!("{}: no bin/{b}", dir.display()));
+        }
+    }
+    serde_json::from_str(&stamp).map_err(|e| e.to_string())
+}
+
+fn check_stock(dir: &Path) -> Result<String, String> {
+    let o = Command::new(dir.join("bin/lean"))
+        .arg("--version")
+        .output()
+        .map_err(|e| format!("{}: {e}", dir.display()))?;
+    let v = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    if !v.contains(&format!("version {LEAN_VERSION},")) {
+        return Err(format!("{}: not Lean v{LEAN_VERSION} ({v})", dir.display()));
+    }
+    Ok(v)
+}
+
+/// Copies `from` into `to`: every file a new file with its permissions (elan's toolchains share
+/// files by hard links), a symlink elan keeps as a symlink, any other materialized (FR4).
+fn copy_tree(from: &Path, to: &Path) -> Result<(), String> {
+    let io = |p: &Path| format!("{}", p.display());
+    for e in sorted_entries(from)? {
+        let (src, dst) = (e.path(), to.join(e.file_name()));
+        let md = std::fs::symlink_metadata(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
+        if md.file_type().is_symlink() {
+            let target = std::fs::read_link(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
+            if symlink_is_contained(&target) {
+                std::os::unix::fs::symlink(&target, &dst)
+                    .map_err(|e| format!("{}: {e}", io(&dst)))?;
+                continue;
+            }
+        }
+        let md = std::fs::metadata(&src).map_err(|e| format!("{}: {e}", io(&src)))?;
+        if md.is_dir() {
+            std::fs::create_dir(&dst).map_err(|e| format!("{}: {e}", io(&dst)))?;
+            copy_tree(&src, &dst)?;
+            std::fs::set_permissions(&dst, md.permissions()).map_err(|e| e.to_string())?;
+        } else {
+            std::fs::copy(&src, &dst).map_err(|e| format!("{} -> {}: {e}", io(&src), io(&dst)))?;
+        }
+    }
+    Ok(())
+}
+
+/// slean's binary without its symbol table and debug information (813 → 562 MB for `lean`,
+/// Dec 12); the dynamic symbol table it resolves Lean's originals through stays.
+fn strip_binary(src: &Path, dst: &Path) -> Result<(), String> {
+    let mut cmd = Command::new("strip");
+    cmd.arg(if cfg!(target_os = "macos") {
+        "-x"
+    } else {
+        "--strip-all"
+    });
+    let o = cmd
+        .arg("-o")
+        .arg(dst)
+        .arg(src)
+        .output()
+        .map_err(|e| format!("strip: {e}"))?;
+    if !o.status.success() {
+        return Err(format!(
+            "strip {}: {}",
+            src.display(),
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    std::fs::set_permissions(dst, std::fs::Permissions::from_mode(0o755)).map_err(|e| e.to_string())
+}
+
+fn walk_all(dir: &Path, rel: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+    for e in sorted_entries(dir)? {
+        let r = rel.join(e.file_name());
+        let ft = e.file_type().map_err(|e| e.to_string())?;
+        out.push(r.clone());
+        if ft.is_dir() {
+            walk_all(&e.path(), &r, out)?;
+        }
+    }
+    Ok(())
+}
+
+/// spec 035 FR3, FR4: a toolchain directory as an archive carries it.
+fn check_tree(dir: &Path) -> Result<(), String> {
+    let mut all = Vec::new();
+    walk_all(dir, Path::new(""), &mut all)?;
+    for rel in &all {
+        if !rel.components().all(is_plain_name) {
+            return Err(format!("{}: a name elan refuses", rel.display()));
+        }
+        let p = dir.join(rel);
+        if let Ok(t) = std::fs::read_link(&p)
+            && !symlink_is_contained(&t)
+        {
+            return Err(format!(
+                "{}: a symlink to {} leaves its directory (spec 035 FR3)",
+                rel.display(),
+                t.display()
+            ));
+        }
+    }
+    for b in SLEAN_BINARIES.iter().chain(HELPER_TOOLS.iter()) {
+        let p = dir.join("bin").join(b);
+        let md = std::fs::symlink_metadata(&p).map_err(|_| format!("no bin/{b} (spec 035 FR4)"))?;
+        if !md.is_file() || md.permissions().mode() & 0o111 == 0 {
+            return Err(format!("bin/{b}: not an executable file (spec 035 FR4)"));
+        }
+    }
+    for f in [
+        "lib/lean/Init.olean",
+        "lib/lean/Std.olean",
+        "include/lean/lean.h",
+        "LICENSE",
+        MANIFEST,
+    ] {
+        if !dir.join(f).is_file() {
+            return Err(format!("no {f} (spec 035 FR4)"));
+        }
+    }
+    Ok(())
+}
+
+/// spec 035 FR4: an ELF file's run paths and needed libraries. Returns notes, or an error for a
+/// run path into this machine's own directories or a library neither the system's nor the
+/// toolchain's.
+fn check_elf(path: &Path, rel: &Path, libs: &BTreeSet<String>) -> Result<Vec<String>, String> {
+    use object::read::elf::{Dyn, FileHeader};
+    let mut magic = [0u8; 4];
+    let is_elf = std::fs::File::open(path)
+        .and_then(|mut f| f.read_exact(&mut magic))
+        .is_ok()
+        && &magic == b"\x7fELF";
+    if !is_elf {
+        return Ok(vec![]);
+    }
+    let data = std::fs::read(path).map_err(|e| e.to_string())?;
+    let err = |e: object::read::Error| format!("{}: {e}", rel.display());
+    let h = object::elf::FileHeader64::<object::Endianness>::parse(&*data).map_err(err)?;
+    let endian = h.endian().map_err(err)?;
+    let sections = h.sections(endian, &*data).map_err(err)?;
+    let Some((dynamic, link)) = sections.dynamic(endian, &*data).map_err(err)? else {
+        return Ok(vec![]);
+    };
+    let strings = sections.strings(endian, &*data, link).map_err(err)?;
+    let mut notes = Vec::new();
+    for d in dynamic {
+        let tag = d.tag32(endian).unwrap_or(0);
+        if ![
+            object::elf::DT_NEEDED,
+            object::elf::DT_RPATH,
+            object::elf::DT_RUNPATH,
+        ]
+        .contains(&tag)
+        {
+            continue;
+        }
+        let s = String::from_utf8_lossy(d.string(endian, strings).map_err(err)?).to_string();
+        if tag == object::elf::DT_NEEDED {
+            if !SYSTEM_LIBS.contains(&s.as_str()) && !libs.contains(&s) {
+                return Err(format!(
+                    "{}: needs {s}, neither the system's nor in the toolchain (spec 035 FR4)",
+                    rel.display()
+                ));
+            }
+            continue;
+        }
+        for entry in s
+            .split(':')
+            .filter(|e| !e.is_empty() && !e.starts_with("$ORIGIN"))
+        {
+            let p = Path::new(entry);
+            if p.exists() || machine_dirs().iter().any(|d| p.starts_with(d)) {
+                return Err(format!(
+                    "{}: run path {entry} names this machine's directory (spec 035 FR4)",
+                    rel.display()
+                ));
+            }
+            notes.push(format!("{}: run path {entry} (absent here)", rel.display()));
+        }
+    }
+    // The Linux floor of slean's own binaries (spec 035 FR4): the newest glibc and libstdc++
+    // symbol versions they need from the system.
+    let is_slean = rel.parent() == Some(Path::new("bin"))
+        && SLEAN_BINARIES
+            .iter()
+            .any(|b| rel.file_name() == Some(OsStr::new(b)));
+    if is_slean
+        && let Some((mut needs, link)) = sections.gnu_verneed(endian, &*data).map_err(err)?
+    {
+        let strings = sections.strings(endian, &*data, link).map_err(err)?;
+        let mut newest: std::collections::BTreeMap<&str, Vec<u32>> = Default::default();
+        while let Some((_, mut aux)) = needs.next().map_err(err)? {
+            while let Some(a) = aux.next().map_err(err)? {
+                let name =
+                    String::from_utf8_lossy(a.name(endian, strings).map_err(err)?).to_string();
+                for prefix in ["GLIBC_", "GLIBCXX_"] {
+                    let version: Option<Vec<u32>> = name
+                        .strip_prefix(prefix)
+                        .and_then(|v| v.split('.').map(|n| n.parse().ok()).collect());
+                    if let Some(v) = version
+                        && newest.get(prefix).is_none_or(|old| *old < v)
+                    {
+                        newest.insert(prefix, v);
+                    }
+                }
+            }
+        }
+        let floor: Vec<String> = newest
+            .iter()
+            .map(|(p, v)| {
+                let v: Vec<String> = v.iter().map(|n| n.to_string()).collect();
+                format!("{p}{}", v.join("."))
+            })
+            .collect();
+        notes.push(format!(
+            "{}: needs {} from the system",
+            rel.display(),
+            floor.join(", ")
+        ));
+    }
+    Ok(notes)
+}
+
+fn check_unpacked(
+    dir: &Path,
+    tag: &Tag,
+    platform: Platform,
+) -> Result<(serde_json::Value, Vec<String>), String> {
+    check_tree(dir)?;
+    let text = std::fs::read_to_string(dir.join(MANIFEST)).map_err(|e| e.to_string())?;
+    let m: serde_json::Value =
+        serde_json::from_str(&text).map_err(|e| format!("{MANIFEST}: {e}"))?;
+    if m["tag"] != tag.name()
+        || m["platform"] != platform.informal()
+        || m["lean_version"] != LEAN_VERSION
+    {
+        return Err(format!(
+            "{MANIFEST} names {} {}, the archive {} {}",
+            m["tag"],
+            m["platform"],
+            tag.name(),
+            platform.informal()
+        ));
+    }
+    let mut libs = BTreeSet::new();
+    for sub in ["lib", "lib/lean"] {
+        for e in sorted_entries(&dir.join(sub)).unwrap_or_default() {
+            libs.insert(e.file_name().to_string_lossy().to_string());
+        }
+    }
+    let mut notes = Vec::new();
+    let mut all = Vec::new();
+    walk_all(dir, Path::new(""), &mut all)?;
+    let needles: Vec<String> = machine_dirs()
+        .iter()
+        .map(|d| format!("{}/", d.display()))
+        .collect();
+    for rel in &all {
+        let p = dir.join(rel);
+        let md = std::fs::symlink_metadata(&p).map_err(|e| e.to_string())?;
+        if !md.is_file() || !(rel.starts_with("bin") || rel.starts_with("lib")) {
+            continue;
+        }
+        if cfg!(target_os = "linux") {
+            notes.extend(check_elf(&p, rel, &libs)?);
+        }
+        if rel.starts_with("bin") {
+            let data = std::fs::read(&p).map_err(|e| e.to_string())?;
+            for n in &needles {
+                if let Some(at) = memchr::memmem::find(&data, n.as_bytes()) {
+                    let end = data[at..]
+                        .iter()
+                        .position(|b| *b == 0 || *b == b'\n')
+                        .map_or(data.len(), |e| at + e.min(160));
+                    return Err(format!(
+                        "{}: names this machine's {n} ({:?}; spec 035 FR4)",
+                        rel.display(),
+                        String::from_utf8_lossy(&data[at..end])
+                    ));
+                }
+            }
+        }
+    }
+    Ok((m, notes))
+}
+
+const SMOKE_LEAN: &str = r##"import Lean
+open Lean Elab Command
+
+elab "#slean_smoke" : command => do
+  logInfo m!"slean smoke: {(← getEnv).contains ``Nat.add_comm}"
+
+#slean_smoke
+
+theorem smoke_omega (a b : Nat) (h : a < b) : a + 1 ≤ b := by omega
+theorem smoke_simp (xs : List Nat) : (xs ++ []).length = xs.length := by simp
+example : (2 : Nat) ^ 10 = 1024 := by decide
+
+#eval IO.println s!"slean smoke {(List.range 10).foldl (· + ·) 0}"
+"##;
+
+const SMOKE_LAKEFILE: &str = r#"name = "smoke"
+defaultTargets = ["smoke"]
+
+[[lean_lib]]
+name = "Smoke"
+
+[[lean_exe]]
+name = "smoke"
+root = "Main"
+"#;
+
+/// A smoke step: its label, program, arguments, directory and expected output.
+type SmokeStep<'a> = (&'a str, PathBuf, Vec<&'a str>, &'a Path, Vec<String>);
+
+/// The smoke checks (FR5), in `work`, with a clean environment: `PATH` the toolchain's `bin`
+/// and the system's, `HOME` and `TMPDIR` in `work`.
+fn smoke(tc: &Path, work: &Path) -> Result<Vec<String>, String> {
+    let (home, tmp, elab, proj) = (
+        work.join("home"),
+        work.join("tmp"),
+        work.join("elab"),
+        work.join("proj"),
+    );
+    for d in [&home, &tmp, &elab, &proj] {
+        std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
+    }
+    let w =
+        |p: PathBuf, s: &str| std::fs::write(&p, s).map_err(|e| format!("{}: {e}", p.display()));
+    w(elab.join("Smoke.lean"), SMOKE_LEAN)?;
+    w(proj.join("lakefile.toml"), SMOKE_LAKEFILE)?;
+    w(proj.join("Smoke.lean"), "def Smoke.answer : Nat := 6 * 7\n")?;
+    w(
+        proj.join("Main.lean"),
+        "import Smoke\n\ndef main : IO Unit :=\n  IO.println s!\"slean smoke exe {Smoke.answer}\"\n",
+    )?;
+    let bin = tc.join("bin");
+    let path = format!("{}:/usr/bin:/bin", bin.display());
+    let exe = proj.join(".lake/build/bin/smoke");
+    let steps: Vec<SmokeStep> = vec![
+        (
+            "lean --version",
+            bin.join("lean"),
+            vec!["--version"],
+            work,
+            vec![format!("version {LEAN_VERSION},")],
+        ),
+        (
+            "lean Smoke.lean",
+            bin.join("lean"),
+            vec!["Smoke.lean"],
+            &elab,
+            vec!["slean smoke: true".into(), "slean smoke 45".into()],
+        ),
+        (
+            "lake --version",
+            bin.join("lake"),
+            vec!["--version"],
+            work,
+            vec![format!("(Lean version {LEAN_VERSION})")],
+        ),
+        ("lake build", bin.join("lake"), vec!["build"], &proj, vec![]),
+        (
+            "smoke executable",
+            exe,
+            vec![],
+            &proj,
+            vec!["slean smoke exe 42".into()],
+        ),
+        (
+            "leanchecker Init.Data.Nat.Basic",
+            bin.join("leanchecker"),
+            vec!["Init.Data.Nat.Basic"],
+            work,
+            vec![],
+        ),
+        (
+            "leanc --version",
+            bin.join("leanc"),
+            vec!["--version"],
+            work,
+            vec!["clang version".into()],
+        ),
+    ];
+    let mut out = Vec::new();
+    for (label, program, args, cwd, expect) in steps {
+        let t0 = Instant::now();
+        let mut child = Command::new(&program)
+            .args(&args)
+            .current_dir(cwd)
+            .env_clear()
+            .env("PATH", &path)
+            .env("HOME", &home)
+            .env("TMPDIR", &tmp)
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .map_err(|e| format!("{label}: {}: {e}", program.display()))?;
+        let (mut so, mut se) = (child.stdout.take().unwrap(), child.stderr.take().unwrap());
+        let reader = std::thread::spawn(move || {
+            let mut s = String::new();
+            let _ = se.read_to_string(&mut s);
+            s
+        });
+        let mut stdout = String::new();
+        let _ = so.read_to_string(&mut stdout);
+        let deadline = t0 + Duration::from_secs(900);
+        let st = loop {
+            if let Some(st) = child.try_wait().map_err(|e| e.to_string())? {
+                break st;
+            }
+            if Instant::now() > deadline {
+                let _ = child.kill();
+                return Err(format!("{label}: timed out"));
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        };
+        let stderr = reader.join().unwrap_or_default();
+        let missing: Vec<&String> = expect
+            .iter()
+            .filter(|e| !stdout.contains(e.as_str()))
+            .collect();
+        if !st.success() || !missing.is_empty() || stdout.contains("error:") {
+            return Err(format!(
+                "smoke `{label}`: {st}, missing {missing:?}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+            ));
+        }
+        out.push(format!("ok: {label} ({:.1} s)", t0.elapsed().as_secs_f64()));
+    }
+    Ok(out)
+}
+
+/// The smoke checks with this machine's directories hidden under empty tmpfs mounts, in a
+/// private user and mount namespace (`release smoke`, run under `unshare`).
+fn smoke_hidden(tc: &Path, work: &Path) -> Result<(Vec<String>, Vec<PathBuf>), String> {
+    let hide = machine_dirs();
+    if let Some(h) = hide
+        .iter()
+        .find(|h| work.starts_with(h) || tc.starts_with(h))
+    {
+        return Err(format!(
+            "{} is under {}, which the smoke checks hide: set TMPDIR elsewhere",
+            work.display(),
+            h.display()
+        ));
+    }
+    if !cfg!(target_os = "linux") {
+        return Err("hiding the build tree is Linux-only so far: pass --no-hide".into());
+    }
+    let mut cmd = Command::new("unshare");
+    cmd.args(["--user", "--map-root-user", "--mount", "--"])
+        .arg(std::env::current_exe().map_err(|e| e.to_string())?)
+        .args(["release", "smoke", "--toolchain"])
+        .arg(tc)
+        .arg("--work")
+        .arg(work);
+    for h in &hide {
+        cmd.arg("--hide").arg(h);
+    }
+    let o = cmd.output().map_err(|e| format!("unshare: {e}"))?;
+    if !o.status.success() {
+        return Err(format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        ));
+    }
+    Ok((
+        String::from_utf8_lossy(&o.stdout)
+            .lines()
+            .map(String::from)
+            .collect(),
+        hide,
+    ))
+}
+
+/// `release smoke` (run by `verify` under `unshare`): hides each `--hide` directory, then runs
+/// the smoke checks.
+fn smoke_inner(args: &Args) -> Result<(), String> {
+    let tc = PathBuf::from(args.value("toolchain").ok_or("--toolchain")?);
+    let work = PathBuf::from(args.value("work").ok_or("--work")?);
+    std::env::set_current_dir(&work).map_err(|e| e.to_string())?;
+    for (_, h) in args.flags.iter().filter(|(k, _)| k == "hide") {
+        let h = h.as_deref().ok_or("--hide DIR")?;
+        let st = Command::new("mount")
+            .args(["-t", "tmpfs", "-o", "size=64k", "tmpfs", h])
+            .status()
+            .map_err(|e| format!("mount: {e}"))?;
+        if !st.success()
+            || std::fs::read_dir(h)
+                .map(|mut d| d.next().is_some())
+                .unwrap_or(true)
+        {
+            return Err(format!("could not hide {h}"));
+        }
+        println!("hidden: {h}");
+    }
+    for line in smoke(&tc, &work)? {
+        println!("{line}");
+    }
+    Ok(())
+}
+
+fn fresh_dir() -> Result<PathBuf, String> {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_nanos())
+        .unwrap_or(0);
+    let d = std::env::temp_dir().join(format!(
+        "slean-release-verify-{}-{nanos}",
+        std::process::id()
+    ));
+    std::fs::create_dir(&d).map_err(|e| format!("{}: {e}", d.display()))?;
+    Ok(d)
+}
+
+fn verify(args: &Args) -> Result<(), String> {
+    let archive = PathBuf::from(
+        args.positional
+            .first()
+            .ok_or("release verify: name the archive")?,
+    );
+    let name = archive
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or_default()
+        .to_string();
+    let (tag, platform) = parse_archive_name(&name).ok_or_else(|| {
+        format!("{name}: not slean-<lean>-slean.<N>-<elan target>.tar.zst (spec 035 FR3)")
+    })?;
+    let t0 = Instant::now();
+    let mut steps = Vec::new();
+    let sums = std::fs::read_to_string(sidecar(&archive, ".sha256"))
+        .map_err(|e| format!("{name}.sha256: {e}"))?;
+    let expected = sums
+        .lines()
+        .find_map(|l| {
+            l.split_once("  ")
+                .filter(|(_, n)| *n == name)
+                .map(|(h, _)| h.to_string())
+        })
+        .ok_or_else(|| format!("{name}.sha256 has no line for {name}"))?;
+    let sha = sha256_file(&archive)?;
+    if sha != expected {
+        return Err(format!(
+            "{name}: sha256 {sha}, its .sha256 file says {expected} (spec 035 FR5)"
+        ));
+    }
+    steps.push(format!("ok: sha256 {sha}"));
+    let listed = [name.clone(), SUMS.to_string()];
+    check_asset_names(&tag, &listed)?;
+    if elan_pick(&listed, platform) != Some(name.as_str()) {
+        return Err(format!(
+            "elan on {} would not pick {name} (spec 035 FR3)",
+            platform.informal()
+        ));
+    }
+    steps.push(format!("ok: elan on {} picks {name}", platform.informal()));
+    let mut f = BufReader::new(std::fs::File::open(&archive).map_err(|e| e.to_string())?);
+    let windows = zstd_frames(&mut f)?;
+    check_zstd_windows(&windows)?;
+    steps.push(format!(
+        "ok: {} zstd frame(s), largest window {} bytes",
+        windows.len(),
+        windows.iter().max().unwrap_or(&0)
+    ));
+    let work = fresh_dir()?;
+    let dest = work.join("toolchain");
+    std::fs::create_dir(&dest).map_err(|e| e.to_string())?;
+    let mut zstd = Command::new("zstd")
+        .args(["-dc", "--no-progress"])
+        .arg(&archive)
+        .stdout(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("zstd: {e}"))?;
+    let unpacked = unpack_like_elan(
+        BufReader::with_capacity(1 << 20, zstd.stdout.take().unwrap()),
+        &dest,
+        &tag.stem(platform),
+    );
+    let st = zstd.wait().map_err(|e| e.to_string())?;
+    let u = unpacked?;
+    if !st.success() {
+        return Err(format!("zstd -d: {st}"));
+    }
+    steps.push(format!(
+        "ok: unpacked like elan: {} files, {} directories, {} symlinks, {} MB",
+        u.files,
+        u.dirs,
+        u.symlinks,
+        u.bytes >> 20
+    ));
+    let (manifest, notes) = check_unpacked(&dest, &tag, platform)?;
+    steps.push("ok: toolchain contents, run paths and libraries, no build-machine path".into());
+    let (smoke_steps, hidden) = if args.has("no-hide") {
+        (smoke(&dest, &work)?, vec![])
+    } else {
+        smoke_hidden(&dest, &work)?
+    };
+    steps.extend(smoke_steps);
+    let record = serde_json::json!({
+        "archive": name,
+        "sha256": sha,
+        "ok": true,
+        "manifest": manifest,
+        "hidden": hidden.iter().map(|h| h.display().to_string()).collect::<Vec<_>>(),
+        "steps": steps,
+        "notes": notes,
+    });
+    std::fs::write(sidecar(&archive, ".verified.json"), format!("{record:#}\n"))
+        .map_err(|e| e.to_string())?;
+    for s in steps.iter().chain(notes.iter()) {
+        println!("{s}");
+    }
+    if args.has("keep") {
+        println!("kept {}", work.display());
+    } else {
+        std::fs::remove_dir_all(&work).map_err(|e| e.to_string())?;
+    }
+    println!(
+        "verified {name} in {:.0} s (clean: {})",
+        t0.elapsed().as_secs_f64(),
+        manifest["clean"]
+    );
+    Ok(())
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Remote {
+    pub releases: Vec<RemoteRelease>,
+    pub tags: Vec<String>,
+}
+
+#[derive(Clone, Debug)]
+pub struct RemoteRelease {
+    pub tag: String,
+    pub draft: bool,
+    pub target: String,
+    pub body: String,
+    pub assets: Vec<RemoteAsset>,
+}
+
+#[derive(Clone, Debug)]
+pub struct RemoteAsset {
+    pub name: String,
+    pub digest: Option<String>,
+}
+
+impl Remote {
+    fn release(&self, tag: &Tag) -> Option<&RemoteRelease> {
+        self.releases.iter().find(|r| r.tag == tag.name())
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum Action {
+    CreateDraft {
+        target: String,
+        title: String,
+        notes: String,
+    },
+    Upload {
+        file: PathBuf,
+    },
+    SetNotes {
+        notes: String,
+    },
+    Publish,
+}
+
+pub struct Attachment {
+    pub path: PathBuf,
+    pub name: String,
+    pub tag: Tag,
+    pub platform: Platform,
+    pub sha256: String,
+    pub commit: String,
+    pub clean: bool,
+    pub verified: bool,
+}
+
+impl Attachment {
+    fn load(path: &Path) -> Result<Attachment, String> {
+        let name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or_default()
+            .to_string();
+        let (tag, platform) =
+            parse_archive_name(&name).ok_or_else(|| format!("{name}: not a release archive"))?;
+        let record: serde_json::Value = std::fs::read_to_string(sidecar(path, ".verified.json"))
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .ok_or_else(|| {
+                format!("{name} is not verified: run `cargo xtask release verify` (spec 035 FR5)")
+            })?;
+        let sha256 = sha256_file(path)?;
+        Ok(Attachment {
+            path: path.to_path_buf(),
+            verified: record["ok"] == true && record["sha256"] == sha256.as_str(),
+            commit: record["manifest"]["commit"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string(),
+            clean: record["manifest"]["clean"] == true,
+            name,
+            tag,
+            platform,
+            sha256,
+        })
+    }
+}
+
+pub fn body_sums(body: &str) -> Vec<(String, String)> {
+    let Some((_, rest)) = body.split_once(SUMS_BEGIN) else {
+        return vec![];
+    };
+    let block = rest.split_once(SUMS_END).map_or(rest, |(b, _)| b);
+    block
+        .lines()
+        .filter_map(|l| l.trim().split_once("  "))
+        .filter(|(h, _)| h.len() == 64 && h.bytes().all(|b| b.is_ascii_hexdigit()))
+        .map(|(h, n)| (h.to_string(), n.to_string()))
+        .collect()
+}
+
+fn with_sums(body: &str, sums: &[(String, String)]) -> String {
+    let before = body
+        .split_once(SUMS_BEGIN)
+        .map_or(body, |(b, _)| b)
+        .trim_end();
+    let lines: String = sums.iter().map(|(h, n)| format!("{h}  {n}\n")).collect();
+    format!("{before}\n\n{SUMS_BEGIN}\n```text\n{lines}```\n{SUMS_END}\n")
+}
+
+pub fn plan_draft(
+    remote: &Remote,
+    tag: &Tag,
+    repo: &str,
+    commit: &str,
+) -> Result<Vec<Action>, String> {
+    if let Some(r) = remote.release(tag) {
+        return Err(if r.draft {
+            format!(
+                "{} already has a draft release: attach archives with --attach",
+                tag.name()
+            )
+        } else {
+            format!(
+                "{} is published and immutable (spec 035 FR2): release the next N",
+                tag.name()
+            )
+        });
+    }
+    if remote.tags.contains(&tag.name()) {
+        return Err(format!(
+            "the tag {} exists on GitHub and is immutable (spec 035 FR2)",
+            tag.name()
+        ));
+    }
+    let notes = with_sums(
+        &format!(
+            "slean {t}: Lean v{l} with slean, at {commit}.\n\nInstall with elan: `elan toolchain install {repo}:{t}` (or `{repo}:stable` for the latest release).",
+            t = tag.name(),
+            l = tag.lean
+        ),
+        &[],
+    );
+    Ok(vec![Action::CreateDraft {
+        target: commit.to_string(),
+        title: format!("slean {}", tag.name()),
+        notes,
+    }])
+}
+
+fn draft<'a>(remote: &'a Remote, tag: &Tag) -> Result<&'a RemoteRelease, String> {
+    let r = remote
+        .release(tag)
+        .ok_or_else(|| format!("{} has no draft release: run --draft first", tag.name()))?;
+    if !r.draft {
+        return Err(format!(
+            "{} is published: its assets are immutable (spec 035 FR2)",
+            tag.name()
+        ));
+    }
+    Ok(r)
+}
+
+pub fn plan_attach(remote: &Remote, tag: &Tag, a: &Attachment) -> Result<Vec<Action>, String> {
+    let r = draft(remote, tag)?;
+    if a.tag != *tag {
+        return Err(format!(
+            "{} is an archive of {}, not {}",
+            a.name,
+            a.tag.name(),
+            tag.name()
+        ));
+    }
+    if !a.verified {
+        return Err(format!(
+            "{} is not verified as it is now: run `cargo xtask release verify` (spec 035 FR5)",
+            a.name
+        ));
+    }
+    if !a.clean {
+        return Err(format!("{} was built from uncommitted sources", a.name));
+    }
+    if a.commit.is_empty() || r.target != a.commit {
+        return Err(format!(
+            "{} was built at {}, the draft is at {}",
+            a.name, a.commit, r.target
+        ));
+    }
+    let sums = body_sums(&r.body);
+    if r.assets
+        .iter()
+        .any(|x| x.name == a.name || x.name.contains(&a.platform.needle()))
+        || sums.iter().any(|(_, n)| *n == a.name)
+    {
+        return Err(format!(
+            "{} already has a {} archive: assets are never replaced (spec 035 FR2)",
+            tag.name(),
+            a.platform.informal()
+        ));
+    }
+    let mut sums = sums;
+    sums.push((a.sha256.clone(), a.name.clone()));
+    sums.sort_by(|x, y| x.1.cmp(&y.1));
+    Ok(vec![
+        Action::Upload {
+            file: a.path.clone(),
+        },
+        Action::SetNotes {
+            notes: with_sums(&r.body, &sums),
+        },
+    ])
+}
+
+/// The finalize step: `SHA256SUMS` (returned, for `sums_file`) from the checksums `--attach`
+/// recorded, each matching GitHub's digest of the uploaded asset, then publication as latest.
+pub fn plan_finalize(
+    remote: &Remote,
+    tag: &Tag,
+    platforms: &[Platform],
+    sums_file: &Path,
+) -> Result<(Vec<Action>, String), String> {
+    let r = draft(remote, tag)?;
+    let names: Vec<String> = r.assets.iter().map(|a| a.name.clone()).collect();
+    check_asset_names(tag, &names)?;
+    let sums = body_sums(&r.body);
+    for a in &r.assets {
+        if a.name != SUMS && !platforms.iter().any(|p| tag.archive(*p) == a.name) {
+            return Err(format!("{} is attached but not in --platforms", a.name));
+        }
+    }
+    let mut lines = Vec::new();
+    for p in platforms {
+        let name = tag.archive(*p);
+        let asset = r
+            .assets
+            .iter()
+            .find(|a| a.name == name)
+            .ok_or_else(|| format!("no {} archive attached yet ({name})", p.informal()))?;
+        let (sha, _) = sums
+            .iter()
+            .find(|(_, n)| *n == name)
+            .ok_or_else(|| format!("the notes record no checksum for {name}"))?;
+        if asset
+            .digest
+            .as_ref()
+            .is_some_and(|d| *d != format!("sha256:{sha}"))
+        {
+            return Err(format!(
+                "{name} on GitHub is not the verified archive ({:?}, verified sha256:{sha})",
+                asset.digest
+            ));
+        }
+        lines.push(format!("{sha}  {name}\n"));
+    }
+    lines.sort();
+    let content: String = lines.concat();
+    let mut actions = Vec::new();
+    match r.assets.iter().find(|a| a.name == SUMS) {
+        None => actions.push(Action::Upload {
+            file: sums_file.to_path_buf(),
+        }),
+        Some(a)
+            if a.digest.as_deref()
+                == Some(&format!(
+                    "sha256:{}",
+                    hex(&Sha256::digest(content.as_bytes()))
+                )) => {}
+        Some(_) => {
+            return Err(format!(
+                "{SUMS} is already attached with other contents (spec 035 FR2)"
+            ));
+        }
+    }
+    actions.push(Action::Publish);
+    Ok((actions, content))
+}
+
+pub fn gh_argv(a: &Action, repo: &str, tag: &Tag) -> Vec<String> {
+    let t = tag.name();
+    let v: Vec<&str> = match a {
+        Action::CreateDraft {
+            target,
+            title,
+            notes,
+        } => {
+            vec![
+                "release", "create", &t, "--repo", repo, "--draft", "--target", target, "--title",
+                title, "--notes", notes,
+            ]
+        }
+        Action::Upload { file } => {
+            return ["release", "upload", &t]
+                .iter()
+                .map(|s| s.to_string())
+                .chain([file.display().to_string(), "--repo".into(), repo.into()])
+                .collect();
+        }
+        Action::SetNotes { notes } => vec!["release", "edit", &t, "--repo", repo, "--notes", notes],
+        Action::Publish => vec![
+            "release",
+            "edit",
+            &t,
+            "--repo",
+            repo,
+            "--draft=false",
+            "--latest",
+        ],
+    };
+    v.into_iter().map(String::from).collect()
+}
+
+fn gh(args: &[&str]) -> Result<String, String> {
+    let o = Command::new("gh")
+        .args(args)
+        .output()
+        .map_err(|e| format!("gh: {e}"))?;
+    if !o.status.success() {
+        return Err(format!(
+            "gh {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&o.stderr).trim()
+        ));
+    }
+    Ok(String::from_utf8_lossy(&o.stdout).to_string())
+}
+
+fn read_remote(repo: &str, tag: &Tag) -> Result<Remote, String> {
+    let mut remote = Remote::default();
+    let jq =
+        ".[] | {tag_name, draft, target_commitish, body, assets: [.assets[] | {name, digest}]}";
+    for line in gh(&[
+        "api",
+        "--paginate",
+        &format!("repos/{repo}/releases?per_page=100"),
+        "--jq",
+        jq,
+    ])?
+    .lines()
+    {
+        let v: serde_json::Value =
+            serde_json::from_str(line).map_err(|e| format!("gh api releases: {e}"))?;
+        remote.releases.push(RemoteRelease {
+            tag: v["tag_name"].as_str().unwrap_or_default().into(),
+            draft: v["draft"] == true,
+            target: v["target_commitish"].as_str().unwrap_or_default().into(),
+            body: v["body"].as_str().unwrap_or_default().into(),
+            assets: v["assets"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .map(|a| RemoteAsset {
+                    name: a["name"].as_str().unwrap_or_default().into(),
+                    digest: a["digest"].as_str().map(String::from),
+                })
+                .collect(),
+        });
+    }
+    let refs = gh(&[
+        "api",
+        &format!("repos/{repo}/git/matching-refs/tags/{}", tag.name()),
+        "--jq",
+        ".[].ref",
+    ])?;
+    remote.tags = refs
+        .lines()
+        .filter_map(|r| r.strip_prefix("refs/tags/"))
+        .map(String::from)
+        .collect();
+    Ok(remote)
+}
+
+fn publish(args: &Args) -> Result<(), String> {
+    let tag = Tag::parse(
+        args.value("tag")
+            .ok_or("release publish: --tag is required")?,
+    )?;
+    let repo = args.value("repo").unwrap_or(DEFAULT_REPO);
+    let modes = [args.has("draft"), args.has("attach"), args.has("finalize")];
+    if modes.iter().filter(|m| **m).count() != 1 {
+        return Err("release publish: one of --draft, --attach ARCHIVE, --finalize".into());
+    }
+    let remote = read_remote(repo, &tag)?;
+    let sums_dir = fresh_dir()?;
+    let actions = if args.has("draft") {
+        let root = util::repo_root();
+        let commit = git(
+            &root,
+            &[
+                "rev-parse",
+                "--verify",
+                &format!("{}^{{commit}}", args.value("commit").unwrap_or("HEAD")),
+            ],
+        )?;
+        git(
+            &root,
+            &["merge-base", "--is-ancestor", &commit, "origin/main"],
+        )
+        .map_err(|_| {
+            format!("{commit} is not on origin/main: a release names a published commit")
+        })?;
+        plan_draft(&remote, &tag, repo, &commit)?
+    } else if args.has("attach") {
+        let a = Attachment::load(Path::new(args.value("attach").ok_or("--attach ARCHIVE")?))?;
+        plan_attach(&remote, &tag, &a)?
+    } else {
+        let platforms = match args.value("platforms") {
+            Some(s) => s
+                .split(',')
+                .map(|p| Platform::parse(p).ok_or(format!("--platforms: {p}?")))
+                .collect::<Result<Vec<_>, _>>()?,
+            None => vec![Platform::Linux, Platform::DarwinAarch64],
+        };
+        let file = sums_dir.join(SUMS);
+        let (actions, content) = plan_finalize(&remote, &tag, &platforms, &file)?;
+        std::fs::write(&file, content).map_err(|e| e.to_string())?;
+        actions
+    };
+    for a in &actions {
+        let argv = gh_argv(a, repo, &tag);
+        if args.has("dry-run") {
+            println!(
+                "would run: gh {}",
+                argv.iter()
+                    .map(|s| format!("{s:?}"))
+                    .collect::<Vec<_>>()
+                    .join(" ")
+            );
+        } else {
+            gh(&argv.iter().map(|s| s.as_str()).collect::<Vec<_>>())?;
+            println!("ran: gh {} {} ...", argv[0], argv[1]);
+        }
+    }
+    let _ = std::fs::remove_dir_all(&sums_dir);
+    Ok(())
+}
+
+pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let raw: Vec<String> = args.collect();
+    let sub = raw.first().cloned().unwrap_or_default();
+    let flags = [
+        "tag",
+        "profile",
+        "toolchain",
+        "stock",
+        "out",
+        "jobs",
+        "repo",
+        "commit",
+        "attach",
+        "platforms",
+        "work",
+        "hide",
+    ];
+    let args = Args::parse(raw.into_iter().skip(1), &flags)?;
+    let known = |extra: &[&str]| args.check(&[&flags[..], extra].concat());
+    match sub.as_str() {
+        "build" => known(&[]).and_then(|_| build(&args)),
+        "verify" => known(&["keep", "no-hide"]).and_then(|_| verify(&args)),
+        "publish" => known(&["draft", "finalize", "dry-run"]).and_then(|_| publish(&args)),
+        "smoke" => known(&[]).and_then(|_| smoke_inner(&args)),
+        _ => Err(format!("usage:\n{USAGE}")),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn tag1() -> Tag {
+        Tag::parse("v4.36.0-slean.1").unwrap()
+    }
+
+    /// spec 035 FR2: tags are `v<lean version>-slean.<N>`, N from 1, no leading zeros.
+    #[test]
+    fn tags_follow_the_release_scheme() {
+        let t = tag1();
+        assert_eq!(
+            (t.lean.as_str(), t.n, t.name()),
+            ("4.36.0", 1, "v4.36.0-slean.1".to_string())
+        );
+        assert_eq!(Tag::parse("v4.36.0-slean.12").unwrap().n, 12);
+        for bad in [
+            "4.36.0-slean.1",
+            "v4.36.0",
+            "v4.36.0-slean.0",
+            "v4.36.0-slean.01",
+            "v4.36-slean.1",
+            "v4.36.0-slean.1a",
+            "v4.36.0-slean.",
+            "v4.36.0-rc1-slean.1",
+            "v04.36.0-slean.1",
+        ] {
+            assert!(Tag::parse(bad).is_err(), "{bad}");
+        }
+    }
+
+    /// spec 035 FR3: archive names carry elan's `<informal target>.`, elan picks each platform's
+    /// archive and nothing else, and a checksum file named after its archive is refused.
+    #[test]
+    fn archive_names_match_elans_asset_matcher() {
+        let t = tag1();
+        assert_eq!(
+            t.archive(Platform::Linux),
+            "slean-4.36.0-slean.1-linux.tar.zst"
+        );
+        assert_eq!(
+            t.archive(Platform::DarwinAarch64),
+            "slean-4.36.0-slean.1-darwin_aarch64.tar.zst"
+        );
+        let assets = vec![
+            SUMS.to_string(),
+            t.archive(Platform::DarwinAarch64),
+            t.archive(Platform::Linux),
+            t.archive(Platform::LinuxAarch64),
+        ];
+        for p in [
+            Platform::Linux,
+            Platform::LinuxAarch64,
+            Platform::DarwinAarch64,
+        ] {
+            assert_eq!(elan_pick(&assets, p), Some(t.archive(p).as_str()));
+        }
+        assert_eq!(elan_pick(&assets, Platform::Darwin), None);
+        check_asset_names(&t, &assets).unwrap();
+        let side = format!("{}.sha256", t.archive(Platform::Linux));
+        let both = vec![side.clone(), t.archive(Platform::Linux)];
+        assert_eq!(elan_pick(&both, Platform::Linux), Some(side.as_str()));
+        assert!(check_asset_names(&t, &both).is_err());
+        for p in Platform::ALL {
+            assert_eq!(parse_archive_name(&t.archive(p)), Some((t.clone(), p)));
+        }
+        assert_eq!(parse_archive_name("lean-4.36.0-linux.tar.zst"), None);
+        assert_eq!(
+            parse_archive_name("slean-4.36.0-slean.1-linux.tar.gz"),
+            None
+        );
+    }
+
+    /// spec 035 FR3: paths and symlinks judged the way elan 4.5.0 judges them.
+    #[test]
+    fn paths_unpack_like_elan() {
+        assert_eq!(
+            strip_first_dir(Path::new("s/bin/lean")).unwrap(),
+            PathBuf::from("bin/lean")
+        );
+        assert_eq!(strip_first_dir(Path::new("s")).unwrap(), PathBuf::new());
+        for bad in ["s/../etc", "s/lib/../../x", "s/bin/lean.", "s/bin/lean "] {
+            assert!(strip_first_dir(Path::new(bad)).is_err(), "{bad}");
+        }
+        for ok in ["libz.so.1.2.11", "sub/lib.so", "./lib.so"] {
+            assert!(symlink_is_contained(Path::new(ok)), "{ok}");
+        }
+        for bad in [
+            "../lib/libz.so",
+            "/home/u/.elan/toolchains/x/lib",
+            "sub/../../x",
+            "..",
+        ] {
+            assert!(!symlink_is_contained(Path::new(bad)), "{bad}");
+        }
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let d =
+            std::env::temp_dir().join(format!("slean-release-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    fn crafted(f: impl FnOnce(&mut tar::Builder<Vec<u8>>)) -> Vec<u8> {
+        let mut b = tar::Builder::new(Vec::new());
+        b.append_data(
+            &mut header(tar::EntryType::Directory, 0o755, 0, 0),
+            "s",
+            std::io::empty(),
+        )
+        .unwrap();
+        f(&mut b);
+        b.into_inner().unwrap()
+    }
+
+    /// spec 035 FR3: an archive `write_tar` writes has one top-level directory, files as files and
+    /// a contained symlink as a symlink, and unpacks like elan; a link out is not written, and
+    /// hard links, a second top-level directory, escaping symlinks and refused names don't unpack.
+    #[test]
+    fn archives_have_one_top_directory_and_no_links_out() {
+        let d = scratch("tar");
+        let stage = d.join("stage");
+        std::fs::create_dir_all(stage.join("bin")).unwrap();
+        std::fs::create_dir_all(stage.join("lib")).unwrap();
+        std::fs::write(stage.join("bin/tool"), "#!tool").unwrap();
+        std::fs::set_permissions(
+            stage.join("bin/tool"),
+            std::fs::Permissions::from_mode(0o755),
+        )
+        .unwrap();
+        std::fs::write(stage.join("lib/libz.so.1.2.11"), "z").unwrap();
+        std::os::unix::fs::symlink("libz.so.1.2.11", stage.join("lib/libz.so")).unwrap();
+        let bytes = write_tar(Vec::new(), &stage, "s", 0).unwrap();
+        let dest = d.join("dest");
+        std::fs::create_dir(&dest).unwrap();
+        let u = unpack_like_elan(&bytes[..], &dest, "s").unwrap();
+        assert_eq!((u.files, u.symlinks, u.dirs), (2, 1, 3));
+        assert_eq!(
+            std::fs::read_to_string(dest.join("bin/tool")).unwrap(),
+            "#!tool"
+        );
+        assert_eq!(
+            std::fs::metadata(dest.join("bin/tool"))
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777,
+            0o755
+        );
+        assert_eq!(
+            std::fs::read_link(dest.join("lib/libz.so")).unwrap(),
+            PathBuf::from("libz.so.1.2.11")
+        );
+        assert!(unpack_like_elan(&bytes[..], &d.join("other"), "t").is_err());
+        std::os::unix::fs::symlink("../../outside", stage.join("lib/out")).unwrap();
+        assert!(write_tar(Vec::new(), &stage, "s", 0).is_err());
+        let file = |b: &mut tar::Builder<Vec<u8>>, p: &str| {
+            b.append_data(
+                &mut header(tar::EntryType::Regular, 0o644, 1, 0),
+                p,
+                &b"x"[..],
+            )
+            .unwrap()
+        };
+        let bad: Vec<(&str, Vec<u8>)> = vec![
+            (
+                "hard link",
+                crafted(|b| {
+                    file(b, "s/a");
+                    b.append_link(&mut header(tar::EntryType::Link, 0o644, 0, 0), "s/b", "s/a")
+                        .unwrap();
+                }),
+            ),
+            ("second top directory", crafted(|b| file(b, "t/a"))),
+            (
+                "escaping symlink",
+                crafted(|b| {
+                    b.append_link(
+                        &mut header(tar::EntryType::Symlink, 0o777, 0, 0),
+                        "s/l",
+                        "../../x",
+                    )
+                    .unwrap()
+                }),
+            ),
+            ("refused name", crafted(|b| file(b, "s/a."))),
+        ];
+        for (what, bytes) in bad {
+            let dest = scratch(&format!("bad-{}", what.replace(' ', "-")));
+            assert!(unpack_like_elan(&bytes[..], &dest, "s").is_err(), "{what}");
+            let _ = std::fs::remove_dir_all(dest);
+        }
+        let _ = std::fs::remove_dir_all(d);
+    }
+
+    /// spec 035 FR3: zstd windows within elan's decoder limit (2^27 bytes) pass, larger fail.
+    #[test]
+    fn zstd_windows_stay_within_elans_limit() {
+        let frame = |wd: u8| {
+            let mut f = vec![0x28, 0xB5, 0x2F, 0xFD, 0x00, wd];
+            f.extend(&(1u32 | (3 << 3)).to_le_bytes()[..3]);
+            f.extend(b"abc");
+            f
+        };
+        assert_eq!(
+            zstd_frames(&mut Cursor::new(frame(13 << 3))).unwrap(),
+            vec![8 << 20]
+        );
+        let at_limit = zstd_frames(&mut Cursor::new(frame(17 << 3))).unwrap();
+        assert_eq!(at_limit, vec![ELAN_MAX_WINDOW]);
+        check_zstd_windows(&at_limit).unwrap();
+        let above = zstd_frames(&mut Cursor::new(frame((17 << 3) | 1))).unwrap();
+        assert!(check_zstd_windows(&above).is_err());
+        let mut two = frame(13 << 3);
+        two.extend([0x50, 0x2A, 0x4D, 0x18, 2, 0, 0, 0, 9, 9]);
+        two.extend(frame(14 << 3));
+        assert_eq!(
+            zstd_frames(&mut Cursor::new(two)).unwrap(),
+            vec![8 << 20, 16 << 20]
+        );
+        let mut single = vec![0x28, 0xB5, 0x2F, 0xFD, 0x20, 3];
+        single.extend(&(1u32 | (3 << 3)).to_le_bytes()[..3]);
+        single.extend(b"abc");
+        assert_eq!(zstd_frames(&mut Cursor::new(single)).unwrap(), vec![3]);
+        assert!(zstd_frames(&mut Cursor::new(b"not zstd".to_vec())).is_err());
+        assert!(check_zstd_windows(&[]).is_err());
+    }
+
+    fn attachment(p: Platform, commit: &str) -> Attachment {
+        let t = tag1();
+        Attachment {
+            path: PathBuf::from(format!("/out/{}", t.archive(p))),
+            name: t.archive(p),
+            tag: t,
+            platform: p,
+            sha256: format!("{:064x}", p as u8 + 1),
+            commit: commit.into(),
+            clean: true,
+            verified: true,
+        }
+    }
+
+    /// Applies planned actions to a simulated GitHub (uploads get GitHub's digest of `sha`).
+    fn apply(remote: &mut Remote, tag: &Tag, actions: &[Action], sha: &str) {
+        for a in actions {
+            match a {
+                Action::CreateDraft { target, notes, .. } => remote.releases.push(RemoteRelease {
+                    tag: tag.name(),
+                    draft: true,
+                    target: target.clone(),
+                    body: notes.clone(),
+                    assets: vec![],
+                }),
+                Action::Upload { file } => {
+                    let r = remote
+                        .releases
+                        .iter_mut()
+                        .find(|r| r.tag == tag.name())
+                        .unwrap();
+                    r.assets.push(RemoteAsset {
+                        name: file.file_name().unwrap().to_string_lossy().into(),
+                        digest: Some(format!("sha256:{sha}")),
+                    });
+                }
+                Action::SetNotes { notes } => {
+                    remote
+                        .releases
+                        .iter_mut()
+                        .find(|r| r.tag == tag.name())
+                        .unwrap()
+                        .body = notes.clone()
+                }
+                Action::Publish => {
+                    remote
+                        .releases
+                        .iter_mut()
+                        .find(|r| r.tag == tag.name())
+                        .unwrap()
+                        .draft = false;
+                    remote.tags.push(tag.name());
+                }
+            }
+        }
+    }
+
+    /// spec 035 FR6: a draft from Linux, the Linux archive, the darwin_aarch64 archive from the
+    /// MacBook, then SHA256SUMS and publication as latest.
+    #[test]
+    fn a_release_assembles_from_two_machines() {
+        let (t, c) = (tag1(), "a".repeat(40));
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        assert!(
+            matches!(&acts[..], [Action::CreateDraft { notes, .. }] if notes.contains("vjeux/slean:v4.36.0-slean.1"))
+        );
+        apply(&mut remote, &t, &acts, "");
+        let sums_file = PathBuf::from("/tmp/x/SHA256SUMS");
+        assert!(
+            plan_finalize(
+                &remote,
+                &t,
+                &[Platform::Linux, Platform::DarwinAarch64],
+                &sums_file
+            )
+            .is_err()
+        );
+        for p in [Platform::Linux, Platform::DarwinAarch64] {
+            let a = attachment(p, &c);
+            let acts = plan_attach(&remote, &t, &a).unwrap();
+            assert_eq!(
+                acts[0],
+                Action::Upload {
+                    file: a.path.clone()
+                }
+            );
+            apply(&mut remote, &t, &acts, &a.sha256);
+        }
+        assert_eq!(body_sums(&remote.releases[0].body).len(), 2);
+        let (acts, content) = plan_finalize(
+            &remote,
+            &t,
+            &[Platform::Linux, Platform::DarwinAarch64],
+            &sums_file,
+        )
+        .unwrap();
+        assert_eq!(
+            acts,
+            vec![
+                Action::Upload {
+                    file: sums_file.clone()
+                },
+                Action::Publish
+            ]
+        );
+        let l = attachment(Platform::Linux, &c);
+        let m = attachment(Platform::DarwinAarch64, &c);
+        assert_eq!(
+            content,
+            format!("{}  {}\n{}  {}\n", l.sha256, l.name, m.sha256, m.name)
+                .lines()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .map(|s| format!("{s}\n"))
+                .collect::<String>()
+        );
+        apply(&mut remote, &t, &acts, "");
+        assert!(!remote.releases[0].draft);
+    }
+
+    /// spec 035 FR2: nothing replaces a published release, a tag or an asset.
+    #[test]
+    fn published_releases_are_never_overwritten() {
+        let (t, c) = (tag1(), "b".repeat(40));
+        let mut remote = Remote::default();
+        let acts = plan_draft(&remote, &t, DEFAULT_REPO, &c).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        assert!(
+            plan_draft(&remote, &t, DEFAULT_REPO, &c).is_err(),
+            "a second draft"
+        );
+        let a = attachment(Platform::Linux, &c);
+        let acts = plan_attach(&remote, &t, &a).unwrap();
+        apply(&mut remote, &t, &acts, &a.sha256);
+        assert!(
+            plan_attach(&remote, &t, &a).is_err(),
+            "the same platform again"
+        );
+        let mut bad = attachment(Platform::DarwinAarch64, &c);
+        bad.verified = false;
+        assert!(plan_attach(&remote, &t, &bad).is_err(), "unverified");
+        bad.verified = true;
+        bad.clean = false;
+        assert!(plan_attach(&remote, &t, &bad).is_err(), "unclean");
+        let other = attachment(Platform::DarwinAarch64, &"c".repeat(40));
+        assert!(plan_attach(&remote, &t, &other).is_err(), "another commit");
+        let mut tampered = remote.clone();
+        tampered.releases[0].assets[0].digest = Some(format!("sha256:{}", "0".repeat(64)));
+        assert!(
+            plan_finalize(
+                &tampered,
+                &t,
+                &[Platform::Linux],
+                Path::new("/x/SHA256SUMS")
+            )
+            .is_err(),
+            "digest"
+        );
+        let (acts, _) =
+            plan_finalize(&remote, &t, &[Platform::Linux], Path::new("/x/SHA256SUMS")).unwrap();
+        apply(&mut remote, &t, &acts, "");
+        assert!(
+            plan_attach(&remote, &t, &attachment(Platform::DarwinAarch64, &c)).is_err(),
+            "published"
+        );
+        assert!(
+            plan_finalize(&remote, &t, &[Platform::Linux], Path::new("/x/SHA256SUMS")).is_err()
+        );
+        assert!(plan_draft(&remote, &t, DEFAULT_REPO, &c).is_err());
+        let only_tag = Remote {
+            releases: vec![],
+            tags: vec![t.name()],
+        };
+        assert!(
+            plan_draft(&only_tag, &t, DEFAULT_REPO, &c).is_err(),
+            "a bare tag"
+        );
+    }
+
+    /// spec 035 FR1: publish's GitHub writes are exactly the planned `gh release` calls, none
+    /// replacing (`--clobber`) or deleting.
+    #[test]
+    fn publish_plans_its_github_calls() {
+        let t = tag1();
+        let all = [
+            Action::CreateDraft {
+                target: "c".into(),
+                title: "t".into(),
+                notes: "n".into(),
+            },
+            Action::Upload {
+                file: PathBuf::from("/o/a.tar.zst"),
+            },
+            Action::SetNotes { notes: "n".into() },
+            Action::Publish,
+        ];
+        for a in &all {
+            let argv = gh_argv(a, "vjeux/slean", &t);
+            assert_eq!(&argv[..3], ["release", argv[1].as_str(), "v4.36.0-slean.1"]);
+            assert!(["create", "upload", "edit"].contains(&argv[1].as_str()));
+            assert!(argv.iter().any(|s| s == "vjeux/slean"));
+            assert!(
+                !argv.iter().any(|s| s.contains("clobber") || s == "delete"),
+                "{argv:?}"
+            );
+        }
+        assert!(gh_argv(&all[3], "vjeux/slean", &t).contains(&"--latest".to_string()));
+    }
+}

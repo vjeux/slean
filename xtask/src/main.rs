@@ -54,6 +54,7 @@ mod push_stats;
 mod ra;
 mod record_added;
 mod refscan;
+mod release;
 mod remaining;
 mod repl_diff;
 mod rt;
@@ -99,6 +100,7 @@ fn usage() -> String {
         push::USAGE,
         merge_queue::USAGE,
         port_context::USAGE,
+        release::USAGE,
         remaining::USAGE,
         builtin_attrs::USAGE,
         stall::USAGE,
@@ -238,6 +240,7 @@ fn main() {
         Some("rt-bench") => rt::bench(args),
         Some("gen-apply") => rt::gen_apply(args),
         Some("regions-archive") => rt::regions_archive(args),
+        Some("release") => release::run(args),
         Some(task) => Err(format!("unknown task: {task}\n\n{}", usage())),
     };
     if let Err(e) = result {
