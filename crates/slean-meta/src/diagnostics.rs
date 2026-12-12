@@ -347,11 +347,11 @@ pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
                 false,
             )
         };
-        {
-            use slean_core::rt::core_m::CoreOps as _;
-            m.core_mut()
-                .modify_env(|env| lc::environment::kernel_set_diagnostics(env, kempty));
-        }
+        // `modifyEnv` at `MetaM` (Meta/Diagnostics.lean:118): `CoreM`'s, then the Meta caches
+        // reset, as Lean's `MonadEnv MetaM` does (spec 021 FR19).
+        crate::imports::meta_modify_env(m, |env| {
+            lc::environment::kernel_set_diagnostics(env, kempty)
+        });
         Ok(())
     })
 }
