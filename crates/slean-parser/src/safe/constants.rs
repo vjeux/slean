@@ -147,10 +147,12 @@ pub fn eoi() -> Parser {
 }
 
 /// `fieldIdx`: `withAntiquot (mkAntiquot "fieldIdx" `fieldIdx) { fn := fieldIdxFn, info :=
-/// mkAtomicInfo "fieldIdx" }`.
+/// mkAtomicInfo "fieldIdx" }` (Parser/Basic.lean:2037). `mkAntiquot`'s defaults: `anonymous :=
+/// true`, so `$(e)` is a `fieldIdx` antiquotation too and `Term.proj`'s `fieldIdx <|> rawIdent`
+/// merges both into a `choice` node.
 pub fn field_idx() -> Parser {
     let kind = Name::str(Name::anonymous(), LString::new("fieldIdx"));
-    let antiquot = mk_antiquot(&LString::new("fieldIdx"), &kind, false, false);
+    let antiquot = mk_antiquot(&LString::new("fieldIdx"), &kind, true, false);
     with_antiquot(
         &antiquot,
         &mk_parser(mk_atomic_info("fieldIdx"), field_idx_fn_pap()),
