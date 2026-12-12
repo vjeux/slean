@@ -1176,6 +1176,23 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     let syms = &syms;
                     let mut provided: BTreeSet<String> = skip.clone();
                     provided.extend(parts.extern_boxed.iter().map(|e| e.0.clone()));
+                    // A declaration this crate's ports.txt holds (a commented entry: `# compiled (hot
+                    // …)`, `# pending (…)`, `# draft …`) stays off on purpose (e.g. Parser.Basic's
+                    // start-up lambdas, whose compiled originals are cheaper than the export wrapper):
+                    // it is never translated over the hold, and a translated function imports it.
+                    let held: BTreeSet<String> = text
+                        .lines()
+                        .filter_map(crate::perf_ports::classify)
+                        .filter_map(|(_, e)| e.split_once(" = ").map(|(n, _)| n.trim().to_string()))
+                        .collect();
+                    {
+                        use lean_abi_gen::calls::constants::Callees as _;
+                        for d in &ir.decls {
+                            if held.contains(&d.name().to_string()) {
+                                provided.insert(env.symbol(d.name()));
+                            }
+                        }
+                    }
                     provided.extend(generated.port_symbols.iter().cloned());
                     provided.extend(parts.aliases.iter().cloned());
                     provided.extend(parts.globals.iter().cloned());
