@@ -33,6 +33,7 @@ lean_obj::import! {
     pap fn p_l_lean_unhygienic_instmonadquotation_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__1___boxed" / 5;
     pap fn p_l_lean_unhygienic_instmonadquotation_lam_2_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__2___boxed" / 3;
     pap fn p_l_lean_unhygienic_instmonadquotation_lam_3_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Unhygienic_instMonadQuotation___lam__3___boxed" / 4;
+    pap fn p_l_nat_deceq_boxed_0() -> lean_obj::closure::Closure = "l_Nat_decEq___boxed" / 2;
     pap fn p_l_nat_reprfast_0() -> lean_obj::closure::Closure = "l_Nat_reprFast" / 1;
     pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
     pap fn p_l_readert_pure_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
@@ -44,6 +45,7 @@ lean_obj::import! {
     pap fn p_l_statet_instmonad_redarg_lam_9_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_instMonad___redArg___lam__9" / 6;
     pap fn p_l_statet_map_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_map" / 8;
     pap fn p_l_statet_pure_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateT_pure" / 6;
+    pap fn p_l_uint64_ofnat_boxed_0() -> lean_obj::closure::Closure = "l_UInt64_ofNat___boxed" / 1;
 }
 
 /// `Lean.errorDescriptionWidget`
@@ -81,6 +83,20 @@ pub fn c_l_lean_getmaxheight_boxed_const_1() -> lean_obj::Obj {
         let x_1 = 0u32;
         lean_obj::Obj::boxed(x_1 as usize)
     });
+    V.get().clone()
+}
+
+/// `Lean.instBEqModuleIdx`
+pub fn c_l_lean_instbeqmoduleidx() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_instbeqmoduleidx_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.instBEqModuleIdx._closed_0`
+pub fn c_l_lean_instbeqmoduleidx_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_nat_deceq_boxed_0()));
     V.get().clone()
 }
 
@@ -131,6 +147,20 @@ pub fn c_l_lean_instfromjsonimportartifacts_closed_2() -> lean_obj::Obj {
         let x_1 = c_l_lean_instfromjsonimportartifacts_closed_1();
         lean_obj::Value::into_obj(p_l_lean_instfromjsonimportartifacts_lam_0_1(x_1.clone()))
     });
+    V.get().clone()
+}
+
+/// `Lean.instHashableModuleIdx`
+pub fn c_l_lean_insthashablemoduleidx() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_insthashablemoduleidx_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.instHashableModuleIdx._closed_0`
+pub fn c_l_lean_insthashablemoduleidx_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_uint64_ofnat_boxed_0()));
     V.get().clone()
 }
 

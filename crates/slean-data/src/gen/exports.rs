@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 493b3146acfd4938
+//! ports.txt fingerprint: 4046db55e52c5cd6
 
 lean_obj::export! {
     module lean = "Lean";
@@ -5894,7 +5894,7 @@ lean_obj::export! {
         l_Lean_Lsp_MessageType_warning_elim___redArg(O) -> O; // Lean.Lsp.MessageType.warning.elim._redArg def (@& TObject) : TObject
         l_Lean_Lsp_MessageType_warning_elim___redArg___boxed(O) -> O; // Lean.Lsp.MessageType.warning.elim._redArg (boxed)
     ];
-    aliases [l_Lean_Lsp_instFromJsonShowMessageResponse, l_Lean_Lsp_instToJsonShowMessageResponse];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -5933,6 +5933,8 @@ lean_obj::export! {
     }
     global l_Lean_Lsp_instFromJsonMessageType = crate::data::lsp::inst_from_json_message_type;
     global l_Lean_Lsp_instToJsonMessageType = crate::data::lsp::inst_to_json_message_type;
+    global l_Lean_Lsp_instFromJsonShowMessageResponse = crate::gen_constants::c_l_lean_lsp_instfromjsonshowmessageresponse;
+    global l_Lean_Lsp_instToJsonShowMessageResponse = crate::gen_constants::c_l_lean_lsp_insttojsonshowmessageresponse;
 }
 
 lean_obj::export! {
@@ -9809,8 +9811,9 @@ lean_obj::export! {
         l_Lean_Level_mkData___boxed = lean_level_mk_data(u64, O, u8, u8) -> u64; // Lean.Level.mkData (boxed, over its extern symbol)
     ];
     aliases [l_Lean_instBEqLevelMVarId, l_Lean_instHashableLevelMVarId];
-    globals [l_Lean_Level_one, l_Lean_instEmptyCollectionLMVarIdSet, l_Lean_instInhabitedLMVarIdSet, l_Lean_levelOne, l_Lean_levelZero, l_Lean_Level_zero___override, l_Lean_instEmptyCollectionLMVarIdSet___aux__1, l_Lean_instInhabitedLMVarIdSet___aux__1];
-    scalar_globals [l_Lean_instInhabitedData: u64, l_Lean_instInhabitedData___aux__1: u64];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_instInhabitedData___aux__1 "Lean.instInhabitedData._aux_1" u64, constant l_Lean_instInhabitedData "Lean.instInhabitedData" u64, constant l_Lean_instInhabitedLevelMVarId_default "Lean.instInhabitedLevelMVarId.default", constant l_Lean_instInhabitedLevelMVarId "Lean.instInhabitedLevelMVarId", constant l_Lean_instInhabitedLMVarIdSet___aux__1 "Lean.instInhabitedLMVarIdSet._aux_1", constant l_Lean_instInhabitedLMVarIdSet "Lean.instInhabitedLMVarIdSet", constant l_Lean_instEmptyCollectionLMVarIdSet___aux__1 "Lean.instEmptyCollectionLMVarIdSet._aux_1", constant l_Lean_instEmptyCollectionLMVarIdSet "Lean.instEmptyCollectionLMVarIdSet", constant l_Lean_Level_zero___override "Lean.Level.zero._override", constant l_Lean_instInhabitedLevel_default "Lean.instInhabitedLevel.default", constant l_Lean_instInhabitedLevel "Lean.instInhabitedLevel", constant l_Lean_levelZero "Lean.levelZero", constant l_Lean_Level_one "Lean.Level.one", constant l_Lean_levelOne "Lean.levelOne"] meta [];
     global l_Lean_instInhabitedLevel = crate::derived::lean_inst_inhabited_level;
     global l_Lean_instInhabitedLevel_default = crate::derived::lean_inst_inhabited_level_default;
     port "Lean.instReprLevel.repr" = crate::derived::lean_inst_repr_level_repr {
@@ -10021,6 +10024,16 @@ lean_obj::export! {
     global l_Lean_instBEqData = crate::gen_constants::c_l_lean_instbeqdata;
     global l_Lean_instReprData = crate::gen_constants::c_l_lean_instreprdata;
     global l_Lean_instReprLMVarId = crate::gen_constants::c_l_lean_instreprlmvarid;
+    global l_Lean_Level_one = crate::gen_constants::c_l_lean_level_one;
+    global l_Lean_instEmptyCollectionLMVarIdSet = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset;
+    global l_Lean_instInhabitedLMVarIdSet = crate::gen_constants::c_l_lean_instinhabitedlmvaridset;
+    global l_Lean_levelOne = crate::gen_constants::c_l_lean_levelone;
+    global l_Lean_levelZero = crate::gen_constants::c_l_lean_levelzero;
+    global l_Lean_Level_zero___override = crate::gen_constants::c_l_lean_level_zero_override;
+    global l_Lean_instEmptyCollectionLMVarIdSet___aux__1 = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset_aux_1;
+    global l_Lean_instInhabitedLMVarIdSet___aux__1 = crate::gen_constants::c_l_lean_instinhabitedlmvaridset_aux_1;
+    global l_Lean_instInhabitedData: u64 = crate::gen_constants::c_l_lean_instinhabiteddata;
+    global l_Lean_instInhabitedData___aux__1: u64 = crate::gen_constants::c_l_lean_instinhabiteddata_aux_1;
 }
 
 lean_obj::export! {
@@ -14779,14 +14792,6 @@ lean_obj::export! {
     port "Lean.Level.mvar._override" = crate::vocab::level::mvar_override {
         fn l_Lean_Level_mvar___override(x0: lean_types::lean::level::LevelMVarId) -> lean_types::lean::level::Level;
     }
-    global l_Lean_Level_one = crate::gen_constants::c_l_lean_level_one;
-    global l_Lean_instEmptyCollectionLMVarIdSet = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset;
-    global l_Lean_levelOne = crate::gen_constants::c_l_lean_levelone;
-    global l_Lean_levelZero = crate::gen_constants::c_l_lean_levelzero;
-    global l_Lean_Level_zero___override = crate::gen_constants::c_l_lean_level_zero_override;
-    global l_Lean_instEmptyCollectionLMVarIdSet___aux__1 = crate::gen_constants::c_l_lean_instemptycollectionlmvaridset_aux_1;
-    global l_Lean_instInhabitedData: u64 = crate::gen_constants::c_l_lean_instinhabiteddata;
-    global l_Lean_instInhabitedData___aux__1: u64 = crate::gen_constants::c_l_lean_instinhabiteddata_aux_1;
 }
 
 lean_obj::export! {

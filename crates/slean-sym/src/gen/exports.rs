@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 113a04498966de19
+//! ports.txt fingerprint: 2a6ac23314094bc7
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -5717,8 +5717,9 @@ lean_obj::export! {
         l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.elabBVDecideConfig._redArg (boxed)
     ];
     aliases [];
-    globals [l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig, l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode, l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode];
+    globals [l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_921759773____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_3575118154____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1024257597____hygCtx___hyg_2_, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1794396972____hygCtx___hyg_4_ -> l_Lean_Meta_Tactic_BVDecide_sat_solver, constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprBVDecideConfig", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalExprSolverMode", constant l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode "_private.Lean.Meta.Tactic.BVDecide.Attr.0.Lean.Meta.Tactic.BVDecide.instEvalTermSolverMode", init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_1523930783____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_980589113____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_2280756816____hygCtx___hyg_2_ -> l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, init l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType" = crate::bv_decide::attr::entry_is_potential_type_analysis_type {
         fn l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType(x0: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType___boxed;
@@ -5769,6 +5770,9 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_initFn_00___x40_Lean_Meta_Tactic_BVDecide_Attr_846454893____hygCtx___hyg_2____boxed;
     }
+    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig;
+    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode;
+    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode;
 }
 
 lean_obj::export! {
@@ -7956,13 +7960,6 @@ lean_obj::export! {
 lean_obj::export! {
     pending lean_meta_sym_arith_norm_pending;
     global l_Lean_Meta_Sym_Arith_instMonadGetVarNormM = crate::gen_constants::c_l_lean_meta_sym_arith_instmonadgetvarnormm;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_bvdecide_attr_pending;
-    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprBVDecideConfig = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprbvdecideconfig;
-    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalExprSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevalexprsolvermode;
-    global l___private_Lean_Meta_Tactic_BVDecide_Attr_0__Lean_Meta_Tactic_BVDecide_instEvalTermSolverMode = crate::gen_constants::c_l_private_lean_meta_tactic_bvdecide_attr_0_lean_meta_tactic_bvdecide_instevaltermsolvermode;
 }
 
 lean_obj::export! {
