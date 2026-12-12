@@ -34,6 +34,4 @@ lean_obj::global! {
     pub static DEFAULT_INSTANCE_EXTENSION: lean_obj::Obj = "l_Lean_Meta_defaultInstanceExtension";
     /// `Lean.Meta.synthInstance.checkSynthOrder`
     pub static CHECK_SYNTH_ORDER: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Meta_synthInstance_checkSynthOrder";
-    /// `Lean.Meta.instBEqInstanceEntry`
-    pub static INST_B_EQ_INSTANCE_ENTRY: lean_types::init::prelude::BEq<lean_types::lean::meta::instances::InstanceEntry> = "l_Lean_Meta_instBEqInstanceEntry";
 }
