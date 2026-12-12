@@ -226,6 +226,11 @@ pub mod exports {
         super::mk_impossible_neg_type(m, &main_goal, goal_type, levels)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.impossible",
+        decl = "Lean.Elab.Tactic.evalImpossible",
+        lean_src = "Lean/Elab/Tactic/Impossible.lean:58"
+    )]
     pub fn eval_impossible(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: &lean_types::init::prelude::Syntax,

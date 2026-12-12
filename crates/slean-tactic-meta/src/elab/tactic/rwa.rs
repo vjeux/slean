@@ -358,10 +358,20 @@ pub mod exports {
 
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rwa",
+        decl = "Lean.Elab.Tactic.evalRwa",
+        lean_src = "Lean/Elab/Tactic/Rwa.lean:71"
+    )]
     pub fn eval_rwa(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_rwa(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rwaAt",
+        decl = "Lean.Elab.Tactic.evalRwaAt",
+        lean_src = "Lean/Elab/Tactic/Rwa.lean:81"
+    )]
     pub fn eval_rwa_at(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_rwa_at(t, &stx)
     }

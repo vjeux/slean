@@ -886,11 +886,23 @@ pub mod exports {
         super::eval_simpa_core(t, use_reducible, &stx).map(|()| Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpa",
+        decl = "Lean.Elab.Tactic.Simpa.evalSimpa",
+        lean_src = "Lean/Elab/Tactic/Simpa.lean:31",
+        range = "31:43-90:33",
+        selection = "31:47-31:56"
+    )]
     pub fn eval_simpa(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
         crate::init_ports();
         super::eval_simpa(t, &stx).map(|()| Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpaUsingBang",
+        decl = "Lean.Elab.Tactic.Simpa.evalSimpaUsingBang",
+        lean_src = "Lean/Elab/Tactic/Simpa.lean:168"
+    )]
     pub fn eval_simpa_using_bang(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<Obj> {
         crate::init_ports();
         super::eval_simpa_using_bang(t, &stx).map(|()| Obj::boxed(0))
