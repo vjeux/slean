@@ -20,6 +20,7 @@ pub mod constants;
 pub mod constructor_as_variable;
 pub mod def_prop;
 pub mod deprecated;
+pub mod deprecated_startup;
 pub mod docs_on_alt;
 pub mod dup_namespace;
 pub mod entries;
