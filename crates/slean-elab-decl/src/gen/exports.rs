@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d8e9fec7bb0402c9
+//! ports.txt fingerprint: 7d38654e1b3158b3
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -815,7 +815,7 @@ lean_obj::export! {
         l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr(O, O) -> O; // Lean.Elab.Command.Structure.instReprStructFieldDefault.repr def (Object, @& TObject) : TObject
         l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr___boxed(O, O) -> O; // Lean.Elab.Command.Structure.instReprStructFieldDefault.repr (boxed)
     ];
-    aliases [l_Lean_Elab_Command_Structure_instInhabitedState_default, l_Lean_Elab_Command_Structure_instReprStructFieldDefault];
+    aliases [l_Lean_Elab_Command_Structure_instReprStructFieldDefault];
     globals [l_Lean_Elab_Command_structureDiamondWarning, l_Lean_Elab_Command_structure_strictResolutionOrder];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_771155504____hygCtx___hyg_2_, init l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4_ -> l_Lean_Elab_Command_structureDiamondWarning, init l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_4158476____hygCtx___hyg_4_ -> l_Lean_Elab_Command_structure_strictResolutionOrder, constant l_Lean_Elab_Command_Structure_instInhabitedStructView_default "Lean.Elab.Command.Structure.instInhabitedStructView.default", constant l_Lean_Elab_Command_Structure_instInhabitedStructView "Lean.Elab.Command.Structure.instInhabitedStructView", constant l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default "Lean.Elab.Command.Structure.instInhabitedStructParentInfo.default", constant l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo "Lean.Elab.Command.Structure.instInhabitedStructParentInfo", constant l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind_default "Lean.Elab.Command.Structure.instInhabitedStructFieldKind.default", constant l_Lean_Elab_Command_Structure_instInhabitedStructFieldKind "Lean.Elab.Command.Structure.instInhabitedStructFieldKind", constant l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo_default "Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default", constant l_Lean_Elab_Command_Structure_instInhabitedStructFieldInfo "Lean.Elab.Command.Structure.instInhabitedStructFieldInfo", builtin l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_elabStructureCommand___regBuiltin_Lean_Elab_Command_Structure_elabStructureCommand__1 "Lean.Elab.Command.Structure.elabStructureCommand" Declare] meta [];
@@ -836,6 +836,8 @@ lean_obj::export! {
     global l_Lean_Elab_Command_Structure_instInhabitedStructParentInfo_default = crate::derived::lean_elab_command_structure_inst_inhabited_struct_parent_info_default;
     global l_Lean_Elab_Command_Structure_instInhabitedStructView = crate::derived::lean_elab_command_structure_inst_inhabited_struct_view;
     global l_Lean_Elab_Command_Structure_instInhabitedStructView_default = crate::derived::lean_elab_command_structure_inst_inhabited_struct_view_default;
+    global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedState = crate::derived::_private_lean_elab_structure_0_lean_elab_command_structure_inst_inhabited_state;
+    global l_Lean_Elab_Command_Structure_instInhabitedState_default = crate::derived::lean_elab_command_structure_inst_inhabited_state_default;
     global l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_defaultCtorName = crate::structure::default_ctor_name;
     port "_private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedStructElabM" = crate::structure::inst_inhabited_struct_elab_m {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_instInhabitedStructElabM(x0: _ O) -> lean_types::init::prelude::Inhabited<lean_obj::Obj>;
