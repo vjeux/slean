@@ -2,19 +2,12 @@
 //! Ullrich, Apache 2.0): the pattern variables of syntax patterns.
 
 use crate::quot::{arg, is_of_kind, matches_null, name};
-use lean_obj::{LArray, LString, LeanLazy, Obj};
+use lean_obj::{LArray, LString, LeanLazy};
 use lean_types::init::prelude::{Name, Syntax, SyntaxApi, SyntaxView, TSyntax};
 use lean_types::lean::exception::Exception;
 use lean_types::lean::message::{MessageData, MessageDataApi};
 use lean_types::monad::TermM;
 use lean_types::{Option as LOption, OptionApi};
-
-lean_obj::import! {
-    /// `throwErrorAt ref msg` at `TermElabM`, as compiled `getAntiquotationIds` specializes it.
-    fn throw_error_at(m: &mut TermM<'_>, r#ref: &Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwErrorAt___at___00Lean_Elab_Term_Quotation_getAntiquotationIds_spec__0___redArg"(r#ref, msg, m..6);
-}
-
 static HOLE: LeanLazy<Name> = LeanLazy::new(|| name(&["Lean", "Parser", "Term", "hole"]));
 static IDENT: LeanLazy<Name> = LeanLazy::new(|| name(&["ident"]));
 static NAMED_PATTERN: LeanLazy<Name> =
@@ -26,8 +19,7 @@ fn text(s: &str) -> MessageData {
 }
 
 fn fail<T>(m: &mut TermM<'_>, r: &Syntax, msg: MessageData) -> Result<T, Exception> {
-    throw_error_at(m, r, msg)?;
-    unreachable!("throwErrorAt returns no value")
+    crate::log::term_throw_error_at(m, r, msg)
 }
 
 /// `for stx in stx.topDown (firstChoiceOnly := true)`: the nodes in pre-order, a choice node's
