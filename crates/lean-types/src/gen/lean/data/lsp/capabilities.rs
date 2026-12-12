@@ -1896,6 +1896,39 @@ impl WorkspaceEditClientCapabilitiesApi for WorkspaceEditClientCapabilities {
     }
 }
 
+/// `Lean.Lsp.ShowDocumentClientCapabilities`'s derived JSON, the object with its one field. `Lean.Lsp.ShowDocumentClientCapabilities` is its `bool` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct ShowDocumentClientCapabilitiesJson(pub bool);
+impl From<bool> for ShowDocumentClientCapabilitiesJson {
+    fn from(v: bool) -> Self {
+        Self(v)
+    }
+}
+impl From<ShowDocumentClientCapabilitiesJson> for bool {
+    fn from(w: ShowDocumentClientCapabilitiesJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for ShowDocumentClientCapabilitiesJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("support"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for ShowDocumentClientCapabilitiesJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, bool>(j, "support"),
+            "Lean.Lsp.ShowDocumentClientCapabilities",
+            "support",
+        )
+        .map(Self)
+    }
+}
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
@@ -1903,6 +1936,13 @@ pub mod kinds {
     #[lean(field = "groupsOnLabel?", get = groups_on_label_q, ty = crate::Option<crate::Boxed<bool>>)]
     #[lean(mk = <crate::lean::data::lsp::capabilities::ChangeAnnotationSupport as crate::lean::data::lsp::capabilities::ChangeAnnotationSupportApi>::mk(groups_on_label_q))]
     pub struct ChangeAnnotationSupport;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ClientCapabilities", rust = crate::lean::data::lsp::capabilities::ClientCapabilities, structure)]
+    #[lean(field = "textDocument?", get = text_document_q, ty = crate::Option<crate::lean::data::lsp::capabilities::TextDocumentClientCapabilities>)]
+    #[lean(field = "window?", get = window_q, ty = crate::Option<crate::lean::data::lsp::capabilities::WindowClientCapabilities>)]
+    #[lean(field = "workspace?", get = workspace_q, ty = crate::Option<crate::lean::data::lsp::capabilities::WorkspaceClientCapabilities>)]
+    #[lean(field = "lean?", get = lean_q, ty = crate::Option<crate::lean::data::lsp::capabilities::LeanClientCapabilities>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::ClientCapabilities as crate::lean::data::lsp::capabilities::ClientCapabilitiesApi>::mk(text_document_q, window_q, workspace_q, lean_q))]
     pub struct ClientCapabilities;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.CompletionClientCapabilities", rust = crate::lean::data::lsp::capabilities::CompletionClientCapabilities, structure)]
@@ -1927,6 +1967,28 @@ pub mod kinds {
     #[lean(field = "rpcProvider?", get = rpc_provider_q, ty = crate::Option<crate::lean::data::lsp::extra::RpcOptions>)]
     #[lean(mk = <crate::lean::data::lsp::capabilities::LeanServerCapabilities as crate::lean::data::lsp::capabilities::LeanServerCapabilitiesApi>::mk(module_hierarchy_provider_q, rpc_provider_q))]
     pub struct LeanServerCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ServerCapabilities", rust = crate::lean::data::lsp::capabilities::ServerCapabilities, structure)]
+    #[lean(field = "textDocumentSync?", get = text_document_sync_q, ty = crate::Option<crate::lean::data::lsp::text_sync::TextDocumentSyncOptions>)]
+    #[lean(field = "completionProvider?", get = completion_provider_q, ty = crate::Option<crate::lean::data::lsp::language_features::CompletionOptions>)]
+    #[lean(field = "hoverProvider", get = hover_provider, ty = bool)]
+    #[lean(field = "documentHighlightProvider", get = document_highlight_provider, ty = bool)]
+    #[lean(field = "documentSymbolProvider", get = document_symbol_provider, ty = bool)]
+    #[lean(field = "definitionProvider", get = definition_provider, ty = bool)]
+    #[lean(field = "declarationProvider", get = declaration_provider, ty = bool)]
+    #[lean(field = "typeDefinitionProvider", get = type_definition_provider, ty = bool)]
+    #[lean(field = "referencesProvider", get = references_provider, ty = bool)]
+    #[lean(field = "callHierarchyProvider", get = call_hierarchy_provider, ty = bool)]
+    #[lean(field = "renameProvider?", get = rename_provider_q, ty = crate::Option<crate::Boxed<bool>>, via_opt = crate::lean::data::lsp::language_features::RenameOptionsJson)]
+    #[lean(field = "workspaceSymbolProvider", get = workspace_symbol_provider, ty = bool)]
+    #[lean(field = "foldingRangeProvider", get = folding_range_provider, ty = bool)]
+    #[lean(field = "semanticTokensProvider?", get = semantic_tokens_provider_q, ty = crate::Option<crate::lean::data::lsp::language_features::SemanticTokensOptions>)]
+    #[lean(field = "codeActionProvider?", get = code_action_provider_q, ty = crate::Option<crate::lean::data::lsp::code_actions::CodeActionOptions>)]
+    #[lean(field = "inlayHintProvider?", get = inlay_hint_provider_q, ty = crate::Option<crate::lean::data::lsp::language_features::InlayHintOptions>)]
+    #[lean(field = "signatureHelpProvider?", get = signature_help_provider_q, ty = crate::Option<crate::lean::data::lsp::language_features::SignatureHelpOptions>)]
+    #[lean(field = "colorProvider?", get = color_provider_q, ty = crate::Option<crate::Boxed<bool>>, via_opt = crate::lean::data::lsp::language_features::DocumentColorOptionsJson)]
+    #[lean(field = "experimental?", get = experimental_q, ty = crate::Option<crate::lean::data::lsp::capabilities::LeanServerCapabilities>)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::ServerCapabilities as crate::lean::data::lsp::capabilities::ServerCapabilitiesApi>::mk(text_document_sync_q, completion_provider_q, hover_provider, document_highlight_provider, document_symbol_provider, definition_provider, declaration_provider, type_definition_provider, references_provider, call_hierarchy_provider, rename_provider_q, workspace_symbol_provider, folding_range_provider, semantic_tokens_provider_q, code_action_provider_q, inlay_hint_provider_q, signature_help_provider_q, color_provider_q, experimental_q))]
     pub struct ServerCapabilities;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.TextDocumentClientCapabilities", rust = crate::lean::data::lsp::capabilities::TextDocumentClientCapabilities, structure)]
@@ -1935,6 +1997,10 @@ pub mod kinds {
     #[lean(field = "inlayHint?", get = inlay_hint_q, ty = crate::Option<crate::lean::data::lsp::language_features::InlayHintClientCapabilities>)]
     #[lean(mk = <crate::lean::data::lsp::capabilities::TextDocumentClientCapabilities as crate::lean::data::lsp::capabilities::TextDocumentClientCapabilitiesApi>::mk(completion_q, code_action_q, inlay_hint_q))]
     pub struct TextDocumentClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.WindowClientCapabilities", rust = crate::lean::data::lsp::capabilities::WindowClientCapabilities, structure)]
+    #[lean(field = "showDocument?", get = show_document_q, ty = crate::Option<crate::Boxed<bool>>, via_opt = crate::lean::data::lsp::capabilities::ShowDocumentClientCapabilitiesJson)]
+    #[lean(mk = <crate::lean::data::lsp::capabilities::WindowClientCapabilities as crate::lean::data::lsp::capabilities::WindowClientCapabilitiesApi>::mk(show_document_q))]
     pub struct WindowClientCapabilities;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.WorkspaceClientCapabilities", rust = crate::lean::data::lsp::capabilities::WorkspaceClientCapabilities, structure)]

@@ -728,6 +728,39 @@ impl TextDocumentSyncOptionsApi for TextDocumentSyncOptions {
     }
 }
 
+/// `Lean.Lsp.SaveOptions`'s derived JSON, the object with its one field. `Lean.Lsp.SaveOptions` is its `bool` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct SaveOptionsJson(pub bool);
+impl From<bool> for SaveOptionsJson {
+    fn from(v: bool) -> Self {
+        Self(v)
+    }
+}
+impl From<SaveOptionsJson> for bool {
+    fn from(w: SaveOptionsJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for SaveOptionsJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("includeText"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for SaveOptionsJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, bool>(j, "includeText"),
+            "Lean.Lsp.SaveOptions",
+            "includeText",
+        )
+        .map(Self)
+    }
+}
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct DidChangeTextDocumentParams;
@@ -754,5 +787,13 @@ pub mod kinds {
     #[lean(mk = <crate::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions as crate::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptionsApi>::mk(document_selector_q, sync_kind))]
     pub struct TextDocumentChangeRegistrationOptions;
     pub struct TextDocumentContentChangeEvent;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.TextDocumentSyncOptions", rust = crate::lean::data::lsp::text_sync::TextDocumentSyncOptions, structure)]
+    #[lean(field = "openClose", get = open_close, ty = bool)]
+    #[lean(field = "change", get = change, ty = crate::lean::data::lsp::text_sync::TextDocumentSyncKind)]
+    #[lean(field = "willSave", get = will_save, ty = bool)]
+    #[lean(field = "willSaveWaitUntil", get = will_save_wait_until, ty = bool)]
+    #[lean(field = "save?", get = save_q, ty = crate::Option<crate::Boxed<bool>>, via_opt = crate::lean::data::lsp::text_sync::SaveOptionsJson)]
+    #[lean(mk = <crate::lean::data::lsp::text_sync::TextDocumentSyncOptions as crate::lean::data::lsp::text_sync::TextDocumentSyncOptionsApi>::mk(open_close, change, will_save, will_save_wait_until, save_q))]
     pub struct TextDocumentSyncOptions;
 }

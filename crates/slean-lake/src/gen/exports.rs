@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4435981806fcb12a
+//! ports.txt fingerprint: 8da0c4e5aabe70e4
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4679,8 +4679,11 @@ lean_obj::export! {
         l_Lake_instReprArtifact_repr___redArg(O) -> O; // Lake.instReprArtifact.repr._redArg def (Object) : TObject
     ];
     aliases [l_Lake_instReprArtifact, l_Lake_instReprArtifactDescr];
-    globals [l_Lake_instInhabitedArtifact, l_Lake_instInhabitedArtifact_default];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_instInhabitedArtifactDescr_default "Lake.instInhabitedArtifactDescr.default", constant l_Lake_instInhabitedArtifactDescr "Lake.instInhabitedArtifactDescr", constant l_Lake_instInhabitedArtifact_default "Lake.instInhabitedArtifact.default", constant l_Lake_instInhabitedArtifact "Lake.instInhabitedArtifact"] meta [];
+    global l_Lake_instInhabitedArtifact = crate::derived::lake_inst_inhabited_artifact;
+    global l_Lake_instInhabitedArtifact_default = crate::derived::lake_inst_inhabited_artifact_default;
     global l_Lake_instInhabitedArtifactDescr = crate::derived::lake_inst_inhabited_artifact_descr;
     global l_Lake_instInhabitedArtifactDescr_default = crate::derived::lake_inst_inhabited_artifact_descr_default;
     port "Lake.artifactPath" = crate::config::artifact::artifact_path {
@@ -5751,8 +5754,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_instInhabitedElanInstall, l_Lake_instInhabitedElanInstall_default, l_Lake_instInhabitedLakeInstall, l_Lake_instInhabitedLakeInstall_default, l_Lake_instInhabitedLeanInstall, l_Lake_instInhabitedLeanInstall_default];
+    globals [l_Lake_instInhabitedLakeInstall, l_Lake_instInhabitedLakeInstall_default, l_Lake_instInhabitedLeanInstall, l_Lake_instInhabitedLeanInstall_default];
     scalar_globals [];
+    global l_Lake_instInhabitedElanInstall = crate::derived::lake_inst_inhabited_elan_install;
+    global l_Lake_instInhabitedElanInstall_default = crate::derived::lake_inst_inhabited_elan_install_default;
     port "Lake.instReprElanInstall.repr" = crate::derived::lake_inst_repr_elan_install_repr {
         fn l_Lake_instReprElanInstall_repr(x0: lean_obj::Obj, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
         boxed l_Lake_instReprElanInstall_repr___boxed;

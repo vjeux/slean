@@ -7333,6 +7333,105 @@ impl WorkspaceSymbolParamsApi for WorkspaceSymbolParams {
     }
 }
 
+/// `Lean.Lsp.DocumentColorOptions`'s derived JSON, the object with its one field. `Lean.Lsp.DocumentColorOptions` is its `bool` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct DocumentColorOptionsJson(pub bool);
+impl From<bool> for DocumentColorOptionsJson {
+    fn from(v: bool) -> Self {
+        Self(v)
+    }
+}
+impl From<DocumentColorOptionsJson> for bool {
+    fn from(w: DocumentColorOptionsJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for DocumentColorOptionsJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("workDoneProgress"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for DocumentColorOptionsJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, bool>(j, "workDoneProgress"),
+            "Lean.Lsp.DocumentColorOptions",
+            "workDoneProgress",
+        )
+        .map(Self)
+    }
+}
+/// `Lean.Lsp.ReferenceContext`'s derived JSON, the object with its one field. `Lean.Lsp.ReferenceContext` is its `bool` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct ReferenceContextJson(pub bool);
+impl From<bool> for ReferenceContextJson {
+    fn from(v: bool) -> Self {
+        Self(v)
+    }
+}
+impl From<ReferenceContextJson> for bool {
+    fn from(w: ReferenceContextJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for ReferenceContextJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("includeDeclaration"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for ReferenceContextJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, bool>(j, "includeDeclaration"),
+            "Lean.Lsp.ReferenceContext",
+            "includeDeclaration",
+        )
+        .map(Self)
+    }
+}
+/// `Lean.Lsp.RenameOptions`'s derived JSON, the object with its one field. `Lean.Lsp.RenameOptions` is its `bool` in Rust,
+/// so other types' fields reach it through this wrapper (lean-derive's `via`, spec 002 FR17).
+pub struct RenameOptionsJson(pub bool);
+impl From<bool> for RenameOptionsJson {
+    fn from(v: bool) -> Self {
+        Self(v)
+    }
+}
+impl From<RenameOptionsJson> for bool {
+    fn from(w: RenameOptionsJson) -> Self {
+        w.0
+    }
+}
+impl crate::derive::ToJson for RenameOptionsJson {
+    fn to_json<R: crate::derive::JsonRt>(&self) -> crate::lean::data::json::basic::Json {
+        R::mk_obj(vec![(
+            lean_obj::LString::new("prepareProvider"),
+            crate::derive::ToJson::to_json::<R>(&self.0),
+        )])
+    }
+}
+impl crate::derive::FromJson for RenameOptionsJson {
+    fn from_json<R: crate::derive::JsonRt>(
+        j: &crate::lean::data::json::basic::Json,
+    ) -> Result<Self, lean_obj::LString> {
+        crate::derive::field_error(
+            crate::derive::get_obj_val_as::<R, bool>(j, "prepareProvider"),
+            "Lean.Lsp.RenameOptions",
+            "prepareProvider",
+        )
+        .map(Self)
+    }
+}
 /// `Hash`/`Eq` of [`CallHierarchyItem`] from Lean's instances (spec 026 FR8).
 impl lean_obj::HashEq for kinds::CallHierarchyItem {
     fn lean_hash(o: &lean_obj::Obj) -> u64 {
@@ -7616,6 +7715,12 @@ pub mod kinds {
     #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
     #[lean(mk = <crate::lean::data::lsp::language_features::PrepareRenameParams as crate::lean::data::lsp::language_features::PrepareRenameParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position)))]
     pub struct PrepareRenameParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.ReferenceParams", rust = crate::lean::data::lsp::language_features::ReferenceParams, structure)]
+    #[lean(field = "textDocument", get = to_text_document_position_params.text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "position", get = to_text_document_position_params.position, ty = crate::lean::data::lsp::basic_aux::Position)]
+    #[lean(field = "context", get = context, ty = bool, via = crate::lean::data::lsp::language_features::ReferenceContextJson)]
+    #[lean(mk = <crate::lean::data::lsp::language_features::ReferenceParams as crate::lean::data::lsp::language_features::ReferenceParamsApi>::mk(<crate::lean::data::lsp::basic::TextDocumentPositionParams as crate::lean::data::lsp::basic::TextDocumentPositionParamsApi>::mk(text_document, position), context))]
     pub struct ReferenceParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.RenameParams", rust = crate::lean::data::lsp::language_features::RenameParams, structure)]

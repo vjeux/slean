@@ -25,6 +25,15 @@ pub fn lake_inst_repr_ansi_mode()
 -> lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> {
     <lean_types::init::data::repr::Repr<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>> as lean_types::init::data::repr::ReprApi<lean_types::Boxed<lean_types::lake::util::log::AnsiMode>>>::mk(lean_obj::Value::into_obj(lake_inst_repr_ansi_mode_closure()))
 }
+/// `Lake.instInhabitedArtifact.default`.
+pub fn lake_inst_inhabited_artifact_default() -> lean_types::lake::config::artifact::Artifact {
+    <lean_types::lake::config::artifact::Artifact as Inhabited>::default_value()
+}
+/// `Lake.instInhabitedArtifact`: its default (a one-field class is its field).
+pub fn lake_inst_inhabited_artifact()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::config::artifact::Artifact> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::config::artifact::Artifact> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::artifact::Artifact>>::mk(<lean_types::lake::config::artifact::Artifact as Inhabited>::default_value())
+}
 /// `Lake.instInhabitedArtifactDescr.default`.
 pub fn lake_inst_inhabited_artifact_descr_default()
 -> lean_types::lake::config::artifact::ArtifactDescr {
@@ -457,6 +466,16 @@ lean_obj::import! {
 pub fn lake_inst_repr_dynlib()
 -> lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> {
     <lean_types::init::data::repr::Repr<lean_types::lake::config::dynlib::Dynlib> as lean_types::init::data::repr::ReprApi<lean_types::lake::config::dynlib::Dynlib>>::mk(lean_obj::Value::into_obj(lake_inst_repr_dynlib_closure()))
+}
+/// `Lake.instInhabitedElanInstall.default`.
+pub fn lake_inst_inhabited_elan_install_default()
+-> lean_types::lake::config::install_path::ElanInstall {
+    <lean_types::lake::config::install_path::ElanInstall as Inhabited>::default_value()
+}
+/// `Lake.instInhabitedElanInstall`: its default (a one-field class is its field).
+pub fn lake_inst_inhabited_elan_install()
+-> lean_types::init::prelude::Inhabited<lean_types::lake::config::install_path::ElanInstall> {
+    <lean_types::init::prelude::Inhabited<lean_types::lake::config::install_path::ElanInstall> as lean_types::init::prelude::InhabitedApi<lean_types::lake::config::install_path::ElanInstall>>::mk(<lean_types::lake::config::install_path::ElanInstall as Inhabited>::default_value())
 }
 /// `Lake.instReprElanInstall.repr`.
 pub fn lake_inst_repr_elan_install_repr(

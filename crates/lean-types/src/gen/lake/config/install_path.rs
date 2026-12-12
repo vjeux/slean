@@ -1037,8 +1037,13 @@ impl LeanInstallApi for LeanInstall {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
-    #[derive(lean_derive::Repr)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lake::config::install_path::ElanInstall as crate::lake::config::install_path::ElanInstallApi>::mk(<crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), <crate::init::system::file_path::FilePath as crate::derive::Inhabited>::default_value(), <crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new("/bin")), <crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new("/toolchains"))))]
     #[lean(name = "Lake.ElanInstall", rust = crate::lake::config::install_path::ElanInstall, structure)]
+    #[lean(field = "home", get = home, ty = crate::init::system::file_path::FilePath)]
+    #[lean(field = "elan", get = elan, ty = crate::init::system::file_path::FilePath)]
+    #[lean(field = "binDir", get = bin_dir, ty = crate::init::system::file_path::FilePath)]
+    #[lean(field = "toolchainsDir", get = toolchains_dir, ty = crate::init::system::file_path::FilePath)]
     #[lean(reprfield = "home", get = home)]
     #[lean(reprfield = "elan", get = elan)]
     #[lean(reprfield = "binDir", get = bin_dir)]

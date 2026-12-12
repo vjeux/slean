@@ -59,6 +59,14 @@ pub fn lean_cadical_internal_inst_repr_status() -> lean_types::init::data::repr:
         lean_cadical_internal_inst_repr_status_closure(),
     ))
 }
+/// `Lean.Cadical.instInhabitedState.default`: a scalar constant.
+pub fn lean_cadical_inst_inhabited_state_default() -> u16 {
+    0u16
+}
+/// `Lean.Cadical.instInhabitedState`: its default (a one-field class is its field), a scalar constant.
+pub fn lean_cadical_inst_inhabited_state() -> u16 {
+    lean_cadical_inst_inhabited_state_default()
+}
 /// `Lean.Cadical.instHashableState.hash`: its one field's hash mixed into 0.
 pub fn lean_cadical_inst_hashable_state_hash(x: u16) -> u64 {
     lean_types::derive::mix_hash(0, Hashable::hash(&x))

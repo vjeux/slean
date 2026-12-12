@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 10b95bff4448162f
+//! ports.txt fingerprint: 048ac922f624395a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -628,11 +628,14 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Core_debug_moduleNameAtTimeout, l_Lean_Core_stderrAsMessages, l_Lean_Elab_async, l_Lean_Elab_inServer, l_Lean_compileDeclsRef, l_Lean_diagnostics, l_Lean_diagnostics_threshold, l_Lean_internal_cmdlineSnapshots, l_Lean_maxHeartbeats];
-    scalar_globals [l_Lean_instInhabitedOptionFlags: u16, l_Lean_instInhabitedOptionFlags_default: u16];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_3719377344____hygCtx___hyg_4_ -> l_Lean_diagnostics, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1205073392____hygCtx___hyg_2_, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1504562188____hygCtx___hyg_4_ -> l_Lean_diagnostics_threshold, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1276945831____hygCtx___hyg_4_ -> l_Lean_maxHeartbeats, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_2159144449____hygCtx___hyg_4_ -> l_Lean_Elab_async, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_4053927728____hygCtx___hyg_4_ -> l_Lean_Elab_inServer, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_652821380____hygCtx___hyg_4_ -> l_Lean_internal_cmdlineSnapshots, constant l_Lean_useDiagnosticMsg "Lean.useDiagnosticMsg", constant l_Lean_instInhabitedOptionFlags_default "Lean.instInhabitedOptionFlags.default" u16, constant l_Lean_instInhabitedOptionFlags "Lean.instInhabitedOptionFlags" u16, constant l_Lean_instInhabitedRecordedDeps_default "Lean.instInhabitedRecordedDeps.default", constant l_Lean_instInhabitedRecordedDeps "Lean.instInhabitedRecordedDeps", init l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_3777671385____hygCtx___hyg_2_, constant l_Lean_Core_instInhabitedCache_default "Lean.Core.instInhabitedCache.default", constant l_Lean_Core_instInhabitedCache "Lean.Core.instInhabitedCache", constant l_Lean_Core_instMonadCoreM "Lean.Core.instMonadCoreM", constant l_Lean_Core_instAddMessageContextCoreM "Lean.Core.instAddMessageContextCoreM", init l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_2405441116____hygCtx___hyg_4_ -> l_Lean_Core_debug_moduleNameAtTimeout, init l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_768847207____hygCtx___hyg_4_ -> l_Lean_Core_stderrAsMessages, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2_ -> l_Lean_compileDeclsRef, init l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_660971656____hygCtx___hyg_2_] meta [constant l_Lean_Core_Context_optionFlags__eq___autoParam "Lean.Core.Context.optionFlags_eq._autoParam", constant l_Lean_Core_mkSnapshot_x3f___auto__1 "Lean.Core.mkSnapshot?._auto_1", constant l_Lean_Core_wrapAsyncAsSnapshot___auto__1 "Lean.Core.wrapAsyncAsSnapshot._auto_1"];
     global l_Lean_Core_instInhabitedCache = crate::derived::lean_core_inst_inhabited_cache;
     global l_Lean_Core_instInhabitedCache_default = crate::derived::lean_core_inst_inhabited_cache_default;
     global l_Lean_instInhabitedDeclNameGenerator = crate::derived::lean_inst_inhabited_decl_name_generator;
     global l_Lean_instInhabitedDeclNameGenerator_default = crate::derived::lean_inst_inhabited_decl_name_generator_default;
+    global l_Lean_instInhabitedOptionFlags: u16 = crate::derived::lean_inst_inhabited_option_flags;
+    global l_Lean_instInhabitedOptionFlags_default: u16 = crate::derived::lean_inst_inhabited_option_flags_default;
     port "Lean.instBEqOptionFlags.beq" = crate::derived::lean_inst_beq_option_flags_beq {
         fn l_Lean_instBEqOptionFlags_beq(x0: u16, x1: u16) -> bool;
         boxed l_Lean_instBEqOptionFlags_beq___boxed;

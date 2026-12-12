@@ -2656,6 +2656,36 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(x: {param}) -> u64 {{\n    Hashable::hash({arg})\n}}\n"
             ));
+        } else if let Some((srust, sval)) = path
+            .strip_prefix(lean_abi_gen::derive_attrs::SCALAR_DEFAULT_PATH)
+            .and_then(|r| r.split_once('|'))
+        {
+            // A one-field structure over a scalar's default, and its instance (a one-field class is
+            // its field): scalar constants, `global sym: u16 = path` (spec 016 FR36); a `Bool` is a
+            // `u8` there.
+            let (srust, sval) = if srust == "bool" {
+                ("u8", format!("{sval} as u8"))
+            } else {
+                (srust, sval.to_string())
+            };
+            s.push_str(&format!(
+                "/// `{decl}`: a scalar constant.\npub fn {f}() -> {srust} {{\n    {sval}\n}}\n"
+            ));
+            globals.insert(format!("{decl} = derived::{f}"));
+            let inst = row_inst.clone();
+            if hand_ported.contains(&inst) {
+                skipped.push(format!("{inst} (hand-ported)"));
+            } else if tdb.derived_fns.get(&decl).is_some_and(|d| d.inst_const) {
+                let fi = snake_decl(&inst);
+                s.push_str(&format!(
+                    "/// `{inst}`: its default (a one-field class is its field), a scalar constant.\npub fn {fi}() -> {srust} {{\n    {f}()\n}}\n"
+                ));
+                entries
+                    .get_mut(c)
+                    .expect("a derived crate")
+                    .push(format!("{inst} = derived::{fi}"));
+                globals.insert(format!("{inst} = derived::{fi}"));
+            }
         } else if *class == "Inhabited" && enumeration {
             // An enumeration's default, and its instance (a one-field class is its field), are
             // scalar constants: `global sym: u8 = path` (spec 016 FR36).

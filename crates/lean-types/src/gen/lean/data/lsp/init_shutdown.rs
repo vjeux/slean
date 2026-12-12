@@ -933,6 +933,11 @@ pub mod kinds {
     pub struct ClientInfo;
     pub struct InitializationOptions;
     pub struct InitializeParams;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.InitializeResult", rust = crate::lean::data::lsp::init_shutdown::InitializeResult, structure)]
+    #[lean(field = "capabilities", get = capabilities, ty = crate::lean::data::lsp::capabilities::ServerCapabilities)]
+    #[lean(field = "serverInfo?", get = server_info_q, ty = crate::Option<crate::lean::data::lsp::init_shutdown::ServerInfo>)]
+    #[lean(mk = <crate::lean::data::lsp::init_shutdown::InitializeResult as crate::lean::data::lsp::init_shutdown::InitializeResultApi>::mk(capabilities, server_info_q))]
     pub struct InitializeResult;
     pub struct InitializedParams;
     pub struct LogConfig;

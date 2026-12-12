@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4529c5f9857eee2c
+//! ports.txt fingerprint: f5a90e122aec22d1
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -59,7 +59,9 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l_Lean_Cadical_instInhabitedState: u16, l_Lean_Cadical_instInhabitedState_default: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
+    scalar_globals [l_Lean_Cadical_State_adding: u16, l_Lean_Cadical_State_configuring: u16, l_Lean_Cadical_State_deleting: u16, l_Lean_Cadical_State_inconclusive: u16, l_Lean_Cadical_State_initializing: u16, l_Lean_Cadical_State_satisfied: u16, l_Lean_Cadical_State_solving: u16, l_Lean_Cadical_State_steady: u16, l_Lean_Cadical_State_unsatisfied: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_invalid: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_ready: u16, l___private_Lean_Cadical_Basic_0__Lean_Cadical_State_valid: u16];
+    global l_Lean_Cadical_instInhabitedState: u16 = crate::derived::lean_cadical_inst_inhabited_state;
+    global l_Lean_Cadical_instInhabitedState_default: u16 = crate::derived::lean_cadical_inst_inhabited_state_default;
     port "Lean.Cadical.instHashableState.hash" = crate::derived::lean_cadical_inst_hashable_state_hash {
         fn l_Lean_Cadical_instHashableState_hash(x0: u16) -> u64;
         boxed l_Lean_Cadical_instHashableState_hash___boxed;

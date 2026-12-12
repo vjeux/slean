@@ -30,3 +30,12 @@ def d : Lsp.Diagnostic := { range := ⟨⟨1, 2⟩, ⟨3, 4⟩⟩, message := "m
 def sm : SerialMessage := { fileName := "f.lean", pos := ⟨1, 0⟩, endPos := some ⟨1, 5⟩, keepFullRange := true, severity := .error, caption := "", data := "unexpected", kind := .anonymous }
 #eval toJson sm
 #eval (fromJson? (toJson { sm with kind := `foo.bar, severity := .information, endPos := none }) : Except String SerialMessage).map toJson
+-- One-field structures over a scalar as fields (their JSON through generated wrappers), options of them included.
+#eval toJson ({ textDocument := ⟨"file:///a.lean"⟩, position := ⟨1, 2⟩, context := ⟨true⟩ } : Lsp.ReferenceParams)
+#eval (fromJson? (Json.mkObj [("textDocument", Json.mkObj [("uri", "u")]), ("position", Json.mkObj [("line", 0), ("character", 1)]), ("context", Json.mkObj [("includeDeclaration", false)])]) : Except String Lsp.ReferenceParams).map toJson
+#eval (fromJson? (Json.mkObj [("textDocument", Json.mkObj [("uri", "u")]), ("position", Json.mkObj [("line", 0), ("character", 1)]), ("context", Json.mkObj [("includeDeclaration", 1)])]) : Except String Lsp.ReferenceParams).map toJson
+#eval toJson ({ showDocument? := some ⟨true⟩ } : Lsp.WindowClientCapabilities)
+#eval (fromJson? (Json.mkObj [("showDocument", Json.mkObj [("support", false)])]) : Except String Lsp.WindowClientCapabilities).map toJson
+#eval (fromJson? (Json.mkObj []) : Except String Lsp.WindowClientCapabilities).map toJson
+#eval toJson ({ openClose := true, change := .incremental, willSave := false, willSaveWaitUntil := false, save? := some ⟨false⟩ } : Lsp.TextDocumentSyncOptions)
+#eval toJson ({ colorProvider? := some {} } : Lsp.ServerCapabilities)

@@ -87,6 +87,55 @@ impl TypeDb {
         self.dv(value, &Env::default(), &want, false, cx, 0)
     }
 
+    /// A one-field structure over a scalar's derived default (`OptionFlags`, `Lsp.RpcRef`): its
+    /// field's value, of Rust type `want` (the structure is that scalar), or why it can't be
+    /// written.
+    pub(crate) fn trivial_scalar_default(
+        &self,
+        name: &str,
+        want: &RustTy,
+    ) -> Result<String, String> {
+        let ind = self.inductive(name).ok_or("not an inductive type")?;
+        let t = self.trivial.get(name).ok_or("not a one-field structure")?;
+        let (ns, last) = match name.rsplit_once('.') {
+            Some((ns, last)) => (format!("{ns}."), last.to_string()),
+            None => (String::new(), name.to_string()),
+        };
+        let decl = self
+            .derived_decl
+            .get(&(name.to_string(), "Inhabited"))
+            .cloned()
+            .unwrap_or_else(|| format!("{ns}instInhabited{last}.default"));
+        let rec = self.record(&decl).ok_or_else(|| format!("no {decl}"))?;
+        let (mut v, mut env) = self.resolve(
+            ExprId(self.db.consts()[rec as usize].value),
+            &Env::default(),
+        );
+        for _ in 0..MAX_DEPTH {
+            let (h, xs) = self.head_args(v);
+            let h = h.ok_or("an application of a non-constant")?;
+            if h == t.ctor {
+                let f = *xs
+                    .get(ind.num_params as usize + t.field_idx as usize)
+                    .ok_or("a constructor without its field")?;
+                let insts = FxHashMap::default();
+                let ok = FxHashSet::default();
+                let mut cx = DefaultCx {
+                    insts: &insts,
+                    ok: &ok,
+                    deps: Vec::new(),
+                };
+                return self.dv(f, &env, want, false, &mut cx, 0);
+            }
+            let (body, benv, rest) = self.definition_body(&h, &xs, &env)?;
+            if !rest.is_empty() {
+                return Err(format!("{h}: applied past its lambdas"));
+            }
+            (v, env) = self.resolve(body, &benv);
+        }
+        Err("nested too deep".into())
+    }
+
     /// `e` without its metadata, and with a bound variable replaced by its value.
     fn resolve(&self, mut e: ExprId, env: &Env) -> (ExprId, Env) {
         let t = self.db.terms();
@@ -149,26 +198,8 @@ impl TypeDb {
                 return self.dv(body, &env.push(val, &env), want, boxed, cx, depth + 1);
             }
             ExprView::Proj(_, idx, s) => {
-                // A projection of a constructor application (after unfolding definitions): that
-                // field.
-                let (mut s, mut senv) = self.resolve(s, &env);
-                for _ in 0..MAX_DEPTH {
-                    let (h, xs) = self.head_args(s);
-                    let h = h.ok_or("a projection of a non-constant")?;
-                    if let Some(ind) = self.ctor_type(&h) {
-                        let np = self.inductive(&ind).map_or(0, |i| i.num_params as usize);
-                        let f = *xs
-                            .get(np + idx as usize)
-                            .ok_or("a projection out of range")?;
-                        return self.dv(f, &senv, want, boxed, cx, depth + 1);
-                    }
-                    let (body, benv, rest) = self.definition_body(&h, &xs, &senv)?;
-                    if !rest.is_empty() {
-                        return Err(format!("{h}: applied past its lambdas"));
-                    }
-                    (s, senv) = self.resolve(body, &benv);
-                }
-                return Err("nested too deep".into());
+                let (f, fenv) = self.proj_field(s, &env, idx, depth + 1)?;
+                return self.dv(f, &fenv, want, boxed, cx, depth + 1);
             }
             ExprView::Sort(_) | ExprView::Pi(..) => {
                 return Err("a type in a relevant position".into());
@@ -306,6 +337,26 @@ impl TypeDb {
                 return Ok(format!(
                     "lean_obj::LArray::from_vec(vec![{}])",
                     elems.join(", ")
+                ));
+            }
+            // A path joined from literals (Lake's defaults: `home / ".lake" / "build"`).
+            (h, RustTy::View { path, .. })
+                if path == "init::system::file_path::FilePath"
+                    && matches!(h, "HDiv.hDiv" | "System.FilePath.join")
+                    && args.len() >= 2 =>
+            {
+                let (p, q) = (args[args.len() - 2], args[args.len() - 1]);
+                let (p, q) = (
+                    self.eval_path(p, env, d).ok_or("a path of a non-literal")?,
+                    self.eval_path(q, env, d).ok_or("a path of a non-literal")?,
+                );
+                let s = if q.starts_with('/') {
+                    q
+                } else {
+                    format!("{p}/{q}")
+                };
+                return Ok(format!(
+                    "<crate::init::system::file_path::FilePath as crate::init::system::file_path::FilePathApi>::mk(lean_obj::LString::new({s:?}))"
                 ));
             }
             ("Char.ofNat", RustTy::Char) if args.len() == 1 => {
@@ -552,6 +603,91 @@ impl TypeDb {
     }
 
     /// The natural number `e` (in `env`) computes, when it is literals and a little arithmetic.
+    /// Field `idx` of `s` once `s` reduces to a constructor application: definitions unfolded,
+    /// nested projections reduced (`(default : ConstantVal).name` is a projection of
+    /// `Inhabited.default`'s projection).
+    fn proj_field(
+        &self,
+        s: ExprId,
+        env: &Env,
+        idx: u32,
+        depth: u32,
+    ) -> Result<(ExprId, Env), String> {
+        if depth > MAX_DEPTH {
+            return Err("nested too deep".into());
+        }
+        let (mut s, mut senv) = self.resolve(s, env);
+        for _ in 0..MAX_DEPTH {
+            if let ExprView::Proj(_, i, inner) = self.db.terms().expr_view(s) {
+                let (f, fenv) = self.proj_field(inner, &senv, i, depth + 1)?;
+                (s, senv) = self.resolve(f, &fenv);
+                continue;
+            }
+            let (h, xs) = self.head_args(s);
+            let h = h.ok_or("a projection of a non-constant")?;
+            if let Some(ind) = self.ctor_type(&h) {
+                let np = self.inductive(&ind).map_or(0, |i| i.num_params as usize);
+                let f = *xs
+                    .get(np + idx as usize)
+                    .ok_or("a projection out of range")?;
+                return Ok((f, senv));
+            }
+            let (body, benv, rest) = self.definition_body(&h, &xs, &senv)?;
+            if !rest.is_empty() {
+                return Err(format!("{h}: applied past its lambdas"));
+            }
+            (s, senv) = self.resolve(body, &benv);
+        }
+        Err("nested too deep".into())
+    }
+
+    /// A `System.FilePath` or `String` value computed from literals: `FilePath.mk`, and `p / q`
+    /// (`FilePath.join`, Init/System/FilePath.lean: `sub` when it is absolute, else
+    /// `p ++ "/" ++ sub` on Linux).
+    fn eval_path(&self, e: ExprId, env: &Env, depth: u32) -> Option<String> {
+        if depth > MAX_DEPTH {
+            return None;
+        }
+        let (e, env) = self.resolve(e, env);
+        let t = self.db.terms();
+        if let ExprView::Str(s) = t.expr_view(e) {
+            return Some(t.str(s).to_string());
+        }
+        if let ExprView::Proj(_, i, s) = t.expr_view(e) {
+            let (f, fenv) = self.proj_field(s, &env, i, depth + 1).ok()?;
+            return self.eval_path(f, &fenv, depth + 1);
+        }
+        let (head, args) = self.head_args(e);
+        let head = head?;
+        match (head.as_str(), args.len()) {
+            ("HAppend.hAppend", 6) | ("String.append", 2) => Some(format!(
+                "{}{}",
+                self.eval_path(args[args.len() - 2], &env, depth + 1)?,
+                self.eval_path(args[args.len() - 1], &env, depth + 1)?
+            )),
+            ("System.FilePath.mk", 1) => self.eval_path(args[0], &env, depth + 1),
+            ("HDiv.hDiv", 6) | ("System.FilePath.join", 2) => {
+                let (p, q) = (args[args.len() - 2], args[args.len() - 1]);
+                let (p, q) = (
+                    self.eval_path(p, &env, depth + 1)?,
+                    self.eval_path(q, &env, depth + 1)?,
+                );
+                Some(if q.starts_with('/') {
+                    q
+                } else {
+                    format!("{p}/{q}")
+                })
+            }
+            _ => {
+                let (body, benv, rest) = self.definition_body(&head, &args, &env).ok()?;
+                if !rest.is_empty() {
+                    return None;
+                }
+                self.eval_path(body, &benv, depth + 1)
+            }
+        }
+    }
+
     fn eval_nat(&self, e: ExprId, env: &Env, depth: u32) -> Option<u64> {
         if depth > MAX_DEPTH {
             return None;

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0a9e6bd9a2ef1140
+//! ports.txt fingerprint: fbf4553393aab17b
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -768,7 +768,7 @@ lean_obj::export! {
     ];
     aliases [l_Lean_Meta_instBEqSynthInstanceCacheKey, l_Lean_Meta_instHashableSynthInstanceCacheKey, l_Lean_Meta_instReprCanUnfoldPredicateConfig, l_Lean_Meta_instReprConfig__2];
     globals [l_Lean_Meta_instInhabitedConfigWithKey, l_Lean_Meta_instInhabitedContext, l_Lean_Meta_instInhabitedContext_default, l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth, l_Lean_Meta_instInhabitedConfigWithKey___private__1];
-    scalar_globals [l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8, l_Lean_Meta_CanUnfoldPredicateConfig_default: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig: u8, l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default: u8];
+    scalar_globals [l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8, l_Lean_Meta_CanUnfoldPredicateConfig_default: u8];
     port "Lean.Meta.instBEqAbstractMVarsResult.beq" = crate::derived::lean_meta_inst_beq_abstract_mvars_result_beq {
         fn l_Lean_Meta_instBEqAbstractMVarsResult_beq(x0: &lean_types::lean::meta::basic::AbstractMVarsResult, x1: &lean_types::lean::meta::basic::AbstractMVarsResult) -> bool;
         boxed l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed;
@@ -778,6 +778,8 @@ lean_obj::export! {
     global l_Lean_Meta_instInhabitedAbstractMVarsResult_default = crate::derived::lean_meta_inst_inhabited_abstract_mvars_result_default;
     global l_Lean_Meta_instInhabitedCache = crate::derived::lean_meta_inst_inhabited_cache;
     global l_Lean_Meta_instInhabitedCache_default = crate::derived::lean_meta_inst_inhabited_cache_default;
+    global l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig: u8 = crate::derived::lean_meta_inst_inhabited_can_unfold_predicate_config;
+    global l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default: u8 = crate::derived::lean_meta_inst_inhabited_can_unfold_predicate_config_default;
     global l_Lean_Meta_instInhabitedConfig = crate::derived::lean_meta_inst_inhabited_config;
     global l_Lean_Meta_instInhabitedConfig_default = crate::derived::lean_meta_inst_inhabited_config_default;
     port "Lean.Meta.instBEqDefEqCacheKey.beq" = crate::derived::lean_meta_inst_beq_def_eq_cache_key_beq {

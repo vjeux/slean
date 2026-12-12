@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2c4ffb4b7765024a
+//! ports.txt fingerprint: d6d6b81e033f26b9
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3459,7 +3459,9 @@ lean_obj::export! {
     ];
     aliases [];
     globals [l_Lean_Server_freshWithRpcRefId];
-    scalar_globals [l_Lean_Lsp_instInhabitedRpcRef: usize, l_Lean_Lsp_instInhabitedRpcRef_default: usize];
+    scalar_globals [];
+    global l_Lean_Lsp_instInhabitedRpcRef: usize = crate::derived::lean_lsp_inst_inhabited_rpc_ref;
+    global l_Lean_Lsp_instInhabitedRpcRef_default: usize = crate::derived::lean_lsp_inst_inhabited_rpc_ref_default;
     port "Lean.Lsp.instBEqRpcRef.beq" = crate::derived::lean_lsp_inst_beq_rpc_ref_beq {
         fn l_Lean_Lsp_instBEqRpcRef_beq(x0: usize, x1: usize) -> bool;
         boxed l_Lean_Lsp_instBEqRpcRef_beq___boxed;

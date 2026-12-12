@@ -119,6 +119,9 @@ pub const HAND_DERIVED: &[(&str, &str, &str)] = &[(
     "Repr",
     "level_mvar_id_derived_repr",
 )];
+/// A `derive_emitted` path prefix, `scalar-default:<rust>|<value>`: a one-field structure over a
+/// scalar's derived default, a scalar constant (spec 016 FR36).
+pub const SCALAR_DEFAULT_PATH: &str = "scalar-default:";
 /// A `derive_emitted` path prefix: the row's export calls its HAND_DERIVED function.
 pub const HAND_DERIVED_PATH: &str = "hand-derived:";
 
@@ -826,10 +829,6 @@ impl TypeDb {
         (head, args)
     }
 
-    /// Whether lean-derive can derive the class for values of `ty` (Lean type `e`): lean-types'
-    /// base instances, or a type in `ok`. A single-field structure over a scalar has the scalar's
-    /// Rust type but instances of its own, so a scalar type must come from the scalar itself.
-    /// A direct field: through its `VIA` wrapper (a `Lean.Lsp.RpcRef`), else [`Self::derive_ty_ok`].
     fn field_ok(
         &self,
         class: &str,
@@ -837,10 +836,83 @@ impl TypeDb {
         e: Option<ExprId>,
         ok: &FxHashSet<String>,
     ) -> bool {
-        let head = e.and_then(|e| self.head_args(e).0);
-        head.is_some_and(|h| via(class, &h).is_some()) || self.derive_ty_ok(class, ty, e, ok)
+        self.field_via(class, ty, e).is_some() || self.derive_ty_ok(class, ty, e, ok)
     }
 
+    /// A direct field's `VIA` wrapper (`via = W`), or an option's of one (`via_opt = W`):
+    /// the wrapper and whether it is the option's.
+    pub(crate) fn field_via(
+        &self,
+        class: &str,
+        ty: &RustTy,
+        e: Option<ExprId>,
+    ) -> Option<(String, bool)> {
+        let (head, args) = e.map_or((None, Vec::new()), |e| self.head_args(e));
+        if let Some(w) = head.as_deref().and_then(|h| self.via_of(class, h)) {
+            return Some((w, false));
+        }
+        if let (RustTy::Option(inner), Some(&a)) = (ty, args.first()) {
+            if matches!(**inner, RustTy::Bool | RustTy::Scalar(_)) {
+                let h = self.head_args(a).0?;
+                return self.via_of(class, &h).map(|w| (w, true));
+            }
+        }
+        None
+    }
+
+    /// The wrapper a field of Lean type `head` reaches `class` through: `VIA`'s, or a one-field
+    /// structure over a scalar with that derived JSON (`<Type>Json`, emitted by safe_views).
+    pub(crate) fn via_of(&self, class: &str, head: &str) -> Option<String> {
+        if let Some(w) = via(class, head) {
+            return Some(w.to_string());
+        }
+        if !matches!(class, "ToJson" | "FromJson") {
+            return None;
+        }
+        let (path, _, _) = self.trivial_json(head)?;
+        self.derived
+            .get(head)
+            .is_some_and(|cs| cs.iter().any(|(c, _)| *c == class))
+            .then(|| format!("crate::{path}Json"))
+    }
+
+    /// A one-field structure over a `Bool`, `UInt64` or `USize` with derived JSON: its path, its
+    /// field's Rust type and its field's name (its JSON wrapper's).
+    pub(crate) fn trivial_json(&self, name: &str) -> Option<(String, &'static str, String)> {
+        if !self
+            .derived
+            .get(name)
+            .is_some_and(|cs| cs.iter().any(|(c, _)| matches!(*c, "ToJson" | "FromJson")))
+        {
+            return None;
+        }
+        let ind = self.inductive(name)?;
+        let t = self.trivial.get(name)?;
+        let (rust, field) = match self.trivial_field_rust(name) {
+            Some(rust) => (
+                rust,
+                self.ctor_fields(&ind, &t.ctor)
+                    .get(t.field_idx as usize)
+                    .map(|(n, _)| n.clone())?,
+            ),
+            // A structure extending one such structure with no field of its own
+            // (`DocumentColorOptions extends WorkDoneProgressOptions`): the JSON flattens the
+            // parent's field.
+            None => {
+                let p = self.parent_of(&ind, &t.ctor, t.field_idx as usize)?;
+                let (_, rust, field) = self.trivial_json(&p.name)?;
+                (rust, field)
+            }
+        };
+        if !matches!(rust, "bool" | "u64" | "usize") {
+            return None;
+        }
+        Some((self.view_path(name)?, rust, field))
+    }
+
+    /// Whether lean-derive can derive the class for values of `ty` (Lean type `e`): lean-types'
+    /// base instances, or a type in `ok`. A single-field structure over a scalar has the scalar's
+    /// Rust type but instances of its own, so a scalar type must come from the scalar itself.
     fn derive_ty_ok(
         &self,
         class: &str,
@@ -1159,14 +1231,11 @@ impl TypeDb {
                 if classes.iter().any(|c| !raw_class(c)) {
                     for f in self.flattened(ind, &cv, &[], 0)? {
                         // A field reaching its JSON through a wrapper (`VIA`).
-                        let w = f
-                            .expr
-                            .and_then(|e| self.head_args(e).0)
-                            .and_then(|h| {
-                                classes
-                                    .iter()
-                                    .find_map(|c| via(c, &h))
-                                    .map(|w| format!(", via = {w}"))
+                        let w = classes
+                            .iter()
+                            .find_map(|c| self.field_via(c, &f.ty, f.expr))
+                            .map(|(w, opt)| {
+                                format!(", {} = {w}", if opt { "via_opt" } else { "via" })
                             })
                             .unwrap_or_default();
                         s.push_str(&format!(
