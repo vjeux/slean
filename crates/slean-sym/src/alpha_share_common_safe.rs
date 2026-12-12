@@ -609,3 +609,23 @@ pub fn dummy() -> Expr {
         lean_types::List::nil(),
     )
 }
+
+/// `instHashableAlphaKey`'s private method body, `alphaHash k.expr` (`AlphaKey` unboxed).
+pub fn inst_hashable_alpha_key_private_1(
+    k: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
+) -> u64 {
+    let e = Expr::cast_ref(lean_obj::Value::as_obj(k));
+    alpha_hash(e)
+}
+
+/// `instBEqAlphaKey`'s private method body, `alphaEq k₁.expr k₂.expr` (`AlphaKey` unboxed).
+pub fn inst_beq_alpha_key_private_1(
+    k1: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
+    k2: &lean_types::lean::meta::sym::alpha_share_common::AlphaKey,
+) -> bool {
+    let (e1, e2) = (
+        Expr::cast_ref(lean_obj::Value::as_obj(k1)),
+        Expr::cast_ref(lean_obj::Value::as_obj(k2)),
+    );
+    alpha_eq(e1, e2)
+}
