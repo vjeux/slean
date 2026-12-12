@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 91ff574f3836b074
+//! ports.txt fingerprint: f0862b11eafb83ec
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -9972,20 +9972,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lake_Config_Package, runtime_initialize_Lake_Config_LakefileConfig, runtime_initialize_Lake_Load_Config, runtime_initialize_Lake_Toml_Decode, runtime_initialize_Lake_Toml_Load, runtime_initialize_Lean_Parser_Extension, runtime_initialize_Lake_Build_Infos, runtime_initialize_Init_Omega] meta [runtime_initialize_Lake_Config_LakeConfig, runtime_initialize_Lake_Config_InputFileConfig, runtime_initialize_Lake_Config_LeanExeConfig, runtime_initialize_Lake_Config_LeanLibConfig, runtime_initialize_Lake_Config_PackageConfig];
     forward [
-        l_Lake_CacheConfig_decodeToml(O, O) -> O; // Lake.CacheConfig.decodeToml def (Object, Object) : Object
-        l_Lake_CacheServiceConfig_decodeToml(O, O) -> O; // Lake.CacheServiceConfig.decodeToml def (Object, Object) : Object
-        l_Lake_InputDirConfig_decodeToml(O, O, O) -> O; // Lake.InputDirConfig.decodeToml def (TObject, Object, Object) : Object
         l_Lake_InputDirConfig_instDecodeToml(O) -> O; // Lake.InputDirConfig.instDecodeToml def (TObject) : Object
-        l_Lake_InputFileConfig_decodeToml(O, O, O) -> O; // Lake.InputFileConfig.decodeToml def (TObject, Object, Object) : Object
         l_Lake_InputFileConfig_instDecodeToml(O) -> O; // Lake.InputFileConfig.instDecodeToml def (TObject) : Object
-        l_Lake_LakeConfig_decodeToml(O, O) -> O; // Lake.LakeConfig.decodeToml def (Object, Object) : Object
-        l_Lake_LeanConfig_decodeToml(O, O) -> O; // Lake.LeanConfig.decodeToml def (Object, Object) : Object
-        l_Lake_LeanExeConfig_decodeToml(O, O, O) -> O; // Lake.LeanExeConfig.decodeToml def (TObject, Object, Object) : Object
         l_Lake_LeanExeConfig_instDecodeToml(O) -> O; // Lake.LeanExeConfig.instDecodeToml def (TObject) : Object
-        l_Lake_LeanLibConfig_decodeToml(O, O, O) -> O; // Lake.LeanLibConfig.decodeToml def (TObject, Object, Object) : Object
         l_Lake_LeanLibConfig_instDecodeToml(O) -> O; // Lake.LeanLibConfig.instDecodeToml def (TObject) : Object
-        l_Lake_PackageConfig_decodeToml(O, O, O, O) -> O; // Lake.PackageConfig.decodeToml def (@& TObject, @& TObject, Object, Object) : Object
-        l_Lake_PackageConfig_decodeToml___boxed(O, O, O, O) -> O; // Lake.PackageConfig.decodeToml (boxed)
         l_Lake_PackageConfig_instDecodeToml(O, O) -> O; // Lake.PackageConfig.instDecodeToml def (TObject, TObject) : Object
         l_Lake_PathPatDescr_decodeToml(O, O) -> O; // Lake.PathPatDescr.decodeToml def (Object, Object) : Object
         l_Lake_PatternDescr_decodeToml(O, O, O, O, O, O) -> O; // Lake.PatternDescr.decodeToml def (Erased, Erased, Object, Object, Object, Object) : Object
@@ -9994,7 +9984,6 @@ lean_obj::export! {
         l_Lake_Pattern_decodeToml___boxed(O, O, O, O, O, O, O) -> O; // Lake.Pattern.decodeToml (boxed)
         l_Lake_Pattern_decodeToml___redArg(O, O, O, O, O) -> O; // Lake.Pattern.decodeToml._redArg def (Object, Object, Object, @& TObject, Object) : Object
         l_Lake_Pattern_decodeToml___redArg___boxed(O, O, O, O, O) -> O; // Lake.Pattern.decodeToml._redArg (boxed)
-        l_Lake_WorkspaceConfig_decodeToml(O, O) -> O; // Lake.WorkspaceConfig.decodeToml def (Object, Object) : Object
         l_Lake_decodeFieldCore(O, O, O, O, O, O, O, O, O) -> O; // Lake.decodeFieldCore def (Erased, Erased, @& TObject, Object, Object, @& Object, Object, TObject, Object) : Object
         l_Lake_decodeFieldCore___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lake.decodeFieldCore (boxed)
         l_Lake_decodeFieldCore___redArg(O, O, O, O, O) -> O; // Lake.decodeFieldCore._redArg def (Object, Object, Object, TObject, Object) : Object
@@ -10102,6 +10091,37 @@ lean_obj::export! {
     global l_Lake_LakeConfig_instDecodeToml = crate::gen_constants::c_l_lake_lakeconfig_instdecodetoml;
     global l_Lake_LeanConfig_instDecodeToml = crate::gen_constants::c_l_lake_leanconfig_instdecodetoml;
     global l_Lake_WorkspaceConfig_instDecodeToml = crate::gen_constants::c_l_lake_workspaceconfig_instdecodetoml;
+    port "Lake.CacheServiceConfig.decodeToml" = crate::gen_decoders::cache_service_config_decode_toml {
+        fn l_Lake_CacheServiceConfig_decodeToml(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.CacheConfig.decodeToml" = crate::gen_decoders::cache_config_decode_toml {
+        fn l_Lake_CacheConfig_decodeToml(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.LakeConfig.decodeToml" = crate::gen_decoders::lake_config_decode_toml {
+        fn l_Lake_LakeConfig_decodeToml(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.LeanConfig.decodeToml" = crate::gen_decoders::lean_config_decode_toml {
+        fn l_Lake_LeanConfig_decodeToml(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.LeanLibConfig.decodeToml" = crate::gen_decoders::lean_lib_config_decode_toml {
+        fn l_Lake_LeanLibConfig_decodeToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.LeanExeConfig.decodeToml" = crate::gen_decoders::lean_exe_config_decode_toml {
+        fn l_Lake_LeanExeConfig_decodeToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.InputFileConfig.decodeToml" = crate::gen_decoders::input_file_config_decode_toml {
+        fn l_Lake_InputFileConfig_decodeToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.InputDirConfig.decodeToml" = crate::gen_decoders::input_dir_config_decode_toml {
+        fn l_Lake_InputDirConfig_decodeToml(x0: lean_types::init::prelude::Name, x1: lean_obj::Obj, x2: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.WorkspaceConfig.decodeToml" = crate::gen_decoders::workspace_config_decode_toml {
+        fn l_Lake_WorkspaceConfig_decodeToml(x0: lean_obj::Obj, x1: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+    }
+    port "Lake.PackageConfig.decodeToml" = crate::gen_decoders::package_config_decode_toml {
+        fn l_Lake_PackageConfig_decodeToml(x0: &lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Name, x2: lean_obj::Obj, x3: lean_obj::LArray<lean_obj::Obj>) -> lean_types::init::prelude::Result<lean_obj::Obj, lean_obj::LArray<lean_obj::Obj>, lean_obj::Obj>;
+        boxed l_Lake_PackageConfig_decodeToml___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -15516,6 +15536,7 @@ lean_obj::export! {
     aliases [];
     globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_version_major "Lake.version.major", constant l_Lake_version_minor "Lake.version.minor", constant l_Lake_version_patch "Lake.version.patch", constant l_Lake_version_isRelease "Lake.version.isRelease" u8, constant l_Lake_version_specialDesc "Lake.version.specialDesc", constant l_Lake_versionString "Lake.versionString", constant l_Lake_uiVersionString "Lake.uiVersionString"] meta [];
     global l_Lake_version_major = crate::version::major;
     global l_Lake_version_minor = crate::version::minor;
     global l_Lake_version_patch = crate::version::patch;
