@@ -862,6 +862,19 @@ fn startup_gap_report(
 
 pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
     let args: Vec<String> = args.collect();
+    let value = |flag: &str| {
+        args.iter()
+            .position(|a| a == flag)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
+    if let Some(dir) = value("--downstream") {
+        let root = crate::util::repo_root();
+        let lean_c = value("--lean-c")
+            .map(PathBuf::from)
+            .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
+        return downstream_report(&root, Path::new(&dir), &lean_c);
+    }
     let run_tests = args.iter().any(|a| a == "--run-tests");
     let discover = args.iter().any(|a| a == "--discover");
     let startup_gap = args.iter().any(|a| a == "--startup-gap");
@@ -1316,5 +1329,231 @@ mod registry_tests {
             !has("Lean.Elab.X", "Lean.Elab.Term.elabX", "DocString"),
             "{e:?}"
         );
+    }
+}
+
+/// `--downstream <dir>` (spec 040 FR27): the Lean-core symbols that downstream compiled objects
+/// (Mathlib and its packages' `.c`, under `dir`, symlinks followed) call, against what the all-Rust
+/// binary provides: a port's function, a glue global, or a swapped module's initializer. Init and
+/// Std stay compiled in every binary; any other module's symbol without a Rust provider is missing
+/// (the coordinator, Dec 12: downstream code calls `Lean.*` by symbol and nothing checked it).
+fn downstream_report(root: &Path, dir: &Path, lean_c: &Path) -> Result<(), String> {
+    let mut core: BTreeMap<String, String> = BTreeMap::new();
+    for f in walk_following(lean_c) {
+        if f.extension().is_none_or(|e| e != "c") {
+            continue;
+        }
+        let Ok(rel) = f.strip_prefix(lean_c) else {
+            continue;
+        };
+        let module = rel.with_extension("").to_string_lossy().replace('/', ".");
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
+        for s in core_definitions(&text) {
+            core.insert(s, module.clone());
+        }
+    }
+    if core.is_empty() {
+        return Err(format!("no Lean C under {} (--lean-c)", lean_c.display()));
+    }
+    let provided = rust_provided(root);
+    let mut needed: BTreeSet<String> = BTreeSet::new();
+    let mut files = 0usize;
+    for f in walk_following(dir) {
+        if f.extension().is_none_or(|e| e != "c") {
+            continue;
+        }
+        let Ok(text) = std::fs::read_to_string(&f) else {
+            continue;
+        };
+        files += 1;
+        needed.extend(references(&text).into_iter().filter(|s| {
+            core.get(s)
+                .is_some_and(|m| !m.starts_with("Init.") && !m.starts_with("Std.") && m != "Init")
+        }));
+    }
+    let missing = missing_downstream(&needed, &provided);
+    let head = git_head(root);
+    let mut tsv = String::new();
+    let mut by_owner: BTreeMap<String, [usize; 3]> = BTreeMap::new();
+    for s in &missing {
+        let m = &core[s];
+        let owner = crate::porting::owner(m).to_string();
+        let kind = symbol_kind(s);
+        let e = by_owner.entry(owner.clone()).or_default();
+        e[match kind {
+            "declaration" => 0,
+            "aux" => 1,
+            _ => 2,
+        }] += 1;
+        tsv.push_str(&format!("{owner}\t{m}\t{s}\t{kind}\n"));
+    }
+    let out = root.join("target/downstream.tsv");
+    std::fs::write(&out, tsv).map_err(|e| format!("{}: {e}", out.display()))?;
+    println!(
+        "downstream at {head}: {} compiled files call {} Lean-core symbols; {} have no Rust provider (all-Rust, they fail to load)",
+        files,
+        needed.len(),
+        missing.len()
+    );
+    println!(
+        "| owner | missing | declarations | aux (boxed, redArg, lam, closed) | specializations |"
+    );
+    println!("|---|--:|--:|--:|--:|");
+    let mut rows: Vec<_> = by_owner.into_iter().collect();
+    rows.sort_by_key(|(_, c)| std::cmp::Reverse(c.iter().sum::<usize>()));
+    for (o, c) in rows {
+        println!(
+            "| {o} | {} | {} | {} | {} |",
+            c.iter().sum::<usize>(),
+            c[0],
+            c[1],
+            c[2]
+        );
+    }
+    println!(
+        "all missing symbols (owner, module, symbol, kind): {}",
+        out.display()
+    );
+    Ok(())
+}
+
+fn git_head(root: &Path) -> String {
+    Command::new("git")
+        .args(["rev-parse", "--short=8", "HEAD"])
+        .current_dir(root)
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// Files under `dir`, following symlinked directories (a Mathlib scan dir links its packages).
+fn walk_following(dir: &Path) -> Vec<PathBuf> {
+    let mut out = vec![];
+    let mut stack = vec![(dir.to_path_buf(), 0usize)];
+    while let Some((d, depth)) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&d) else {
+            continue;
+        };
+        for e in entries.flatten() {
+            let p = e.path();
+            match std::fs::metadata(&p) {
+                Ok(m) if m.is_dir() && depth < 24 => stack.push((p, depth + 1)),
+                Ok(m) if m.is_file() => out.push(p),
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
+/// The `LEAN_EXPORT` functions and variables a Lean C file defines (`l_…`, `initialize_…`).
+fn core_definitions(text: &str) -> Vec<String> {
+    text.lines()
+        .filter_map(|l| l.strip_prefix("LEAN_EXPORT "))
+        .filter_map(|r| {
+            let head = r.split(['(', '=', ';']).next()?;
+            let name = head.trim().rsplit([' ', '*']).next()?;
+            (name.starts_with("l_") || name.starts_with("initialize_")).then(|| name.to_string())
+        })
+        .collect()
+}
+
+/// The `l_…` / `initialize_…` identifiers a C file mentions.
+fn references(text: &str) -> BTreeSet<String> {
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+        .filter(|t| t.starts_with("l_") || t.starts_with("initialize_"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// What the all-Rust binary defines for Lean's symbols: port functions, glue globals and the
+/// swapped modules' initializers.
+fn rust_provided(root: &Path) -> BTreeSet<String> {
+    let mut out = glue_functions(root);
+    let Ok(dirs) = std::fs::read_dir(root.join("crates")) else {
+        return out;
+    };
+    for dir in dirs.flatten() {
+        let Ok(text) = std::fs::read_to_string(dir.path().join("src/gen/exports.rs")) else {
+            continue;
+        };
+        for line in text.lines() {
+            let t = line.trim();
+            if t.starts_with("globals [")
+                || t.starts_with("scalar_globals [")
+                || t.starts_with("global ")
+            {
+                out.extend(references(t).into_iter().filter(|s| s.starts_with("l_")));
+            }
+            if let Some(rest) = t.strip_prefix("module ")
+                && let Some((_, r)) = rest.split_once('"')
+                && let Some((m, _)) = r.split_once('"')
+            {
+                out.insert(format!("initialize_{}", m.replace('.', "_")));
+            }
+        }
+    }
+    out
+}
+
+fn missing_downstream(needed: &BTreeSet<String>, provided: &BTreeSet<String>) -> Vec<String> {
+    needed.difference(provided).cloned().collect()
+}
+
+/// A missing symbol's kind: a compiler specialization (`…___at___…`, `_spec_N`), an aux symbol
+/// of a declaration (`___boxed`, `___redArg`, `_lam_N`, `_closed_N`), or the declaration itself.
+fn symbol_kind(s: &str) -> &'static str {
+    if s.contains("___at___") || s.contains("_spec__") {
+        "specialization"
+    } else if s.ends_with("___boxed")
+        || s.contains("___redArg")
+        || s.contains("___lam__")
+        || s.contains("___closed__")
+    {
+        "aux"
+    } else {
+        "declaration"
+    }
+}
+
+#[cfg(test)]
+mod downstream_tests {
+    use std::collections::BTreeSet;
+
+    /// spec 040 FR27: a Lean-core symbol a downstream object calls is missing in the all-Rust
+    /// binary unless a port function, a glue global or a swapped module's initializer provides it
+    /// (positive control: the provided ones are not reported).
+    #[test]
+    fn downstream_symbols_without_a_rust_provider_are_found() {
+        let c = "LEAN_EXPORT lean_object* l_Lean_f(lean_object* x_1) {\nLEAN_EXPORT lean_object* l_Lean_f___boxed(lean_object* x_1) {\nLEAN_EXPORT lean_object* l_Lean_g;\nLEAN_EXPORT lean_object* initialize_Lean_A(uint8_t builtin) {\nstatic lean_object* l_Lean_private(lean_object* x) {\n";
+        let defs = super::core_definitions(c);
+        assert_eq!(
+            defs,
+            [
+                "l_Lean_f",
+                "l_Lean_f___boxed",
+                "l_Lean_g",
+                "initialize_Lean_A"
+            ]
+        );
+        let downstream = "x = l_Lean_f(y); z = l_Lean_f___boxed(w); v = l_Lean_g; initialize_Lean_A(1); l_Mathlib_h(q);";
+        let refs = super::references(downstream);
+        let needed: BTreeSet<String> = refs.into_iter().filter(|s| defs.contains(s)).collect();
+        let provided: BTreeSet<String> = ["l_Lean_f", "initialize_Lean_A"]
+            .iter()
+            .map(|s| s.to_string())
+            .collect();
+        assert_eq!(
+            super::missing_downstream(&needed, &provided),
+            ["l_Lean_f___boxed", "l_Lean_g"]
+        );
+        assert_eq!(super::symbol_kind("l_Lean_f___boxed"), "aux");
+        assert_eq!(
+            super::symbol_kind("l_Lean_f___at___00Lean_g_spec__1"),
+            "specialization"
+        );
+        assert_eq!(super::symbol_kind("l_Lean_g"), "declaration");
     }
 }
