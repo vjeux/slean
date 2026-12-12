@@ -579,7 +579,7 @@ fn run<T>(m: &mut CompilerM<'_>, x: impl FnOnce(&mut PP<'_, '_>) -> Res<T>) -> R
     let sanitize = name(&["pp", "sanitizeNames"]);
     crate::lcnf::types::with_options_compiler(
         m,
-        |opts| lean_calls::lean::data::options::set_bool(opts, sanitize.clone(), false),
+        |opts| slean_data::data::options::set_bool(opts, sanitize.clone(), false),
         |m| {
             let pu = crate::lcnf::compiler_m::get_purity(m);
             let lctx = {
@@ -868,7 +868,7 @@ pub mod pp_generic_entries {
         let sanitize = name(&["pp", "sanitizeNames"]);
         crate::lcnf::types::with_options_compiler(
             m,
-            |opts| lean_calls::lean::data::options::set_bool(opts, sanitize.clone(), false),
+            |opts| slean_data::data::options::set_bool(opts, sanitize.clone(), false),
             |m| {
                 let pu = crate::lcnf::compiler_m::get_purity(m);
                 let lctx = {

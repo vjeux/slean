@@ -472,7 +472,7 @@ fn mk_unknown_identifier_message_core(
             }
         }
     };
-    MessageData::compose(msg, lean_calls::lean::message::note(note))
+    MessageData::compose(msg, slean_data::vocab::message::message_note(note))
 }
 
 /// `throwUnknownConstant c`: `throwUnknownConstantAt (← getRef) c`, an unknown-identifier error
@@ -480,7 +480,7 @@ fn mk_unknown_identifier_message_core(
 fn throw_unknown_constant<T>(m: &mut CoreM<'_>, c: &Name) -> Result<T, Exception> {
     let msg = slean_core::m!(
         "Unknown constant `",
-        lean_calls::lean::message::of_const_name(c.clone(), false),
+        slean_data::vocab::message_format::of_const_name_port(c.clone(), false),
         "`"
     );
     let msg = mk_unknown_identifier_message_core(m, msg, c);

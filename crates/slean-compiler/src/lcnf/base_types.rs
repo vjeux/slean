@@ -78,9 +78,9 @@ pub fn get_other_decl_type(
             crate::lcnf::mono_types::get_other_decl_mono_type(m.inner_mut(), decl_name.clone())
         }
         _ => {
-            let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
-                "getOtherDeclType unsupported for impure",
-            ));
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                lean_obj::LString::new("getOtherDeclType unsupported for impure"),
+            );
             crate::lcnf::compiler_m::throw_error(m, msg)
         }
     }

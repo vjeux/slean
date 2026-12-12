@@ -44,10 +44,10 @@ pub fn should_generate_code(m: &mut CoreM<'_>, decl_name: &Name) -> Res<bool> {
     let irrelevant = run_meta(m, |mm| {
         let info = crate::lcnf::types::get_const_info(mm, decl_name.clone())?;
         let ty = lean_calls::lean::declaration::r_type(&info);
-        if lean_calls::lean::meta::infer_type::is_prop(mm, ty.clone())? {
+        if slean_meta::infer_type::exports::is_prop(mm, ty.clone())? {
             return Ok(true);
         }
-        lean_calls::lean::meta::infer_type::is_type_former_type(mm, ty)
+        slean_meta::infer_type::exports::is_type_former_type(mm, ty)
     })?;
     if irrelevant {
         return Ok(false);
@@ -226,7 +226,7 @@ pub fn checkpoint(
         let motives = name(&["pp", "motives", "pi"]);
         crate::lcnf::types::with_options_compiler(
             m,
-            |opts| lean_calls::lean::data::options::set_bool(opts, motives.clone(), false),
+            |opts| slean_data::data::options::set_bool(opts, motives.clone(), false),
             go,
         )
     } else {
@@ -313,7 +313,7 @@ pub fn resume_compilation(
         let mode = to_env_ext.ctor().expect("EnvExtension").field(2).clone();
         lean_types::lean::environment::AsyncMode::from_obj(mode)
     };
-    let st: Obj = lean_calls::lean::env_extension::get_state(
+    let st: Obj = slean_env::env_extension::simple_get_state(
         lean_types::init::prelude::Inhabited::from_obj(Obj::boxed(1)),
         ext,
         m.env(),
@@ -327,20 +327,17 @@ pub fn resume_compilation(
     let decl_names = decls.decl_names().clone();
     // `baseOpts.mergeBy (fun _ base _ => base) decls.options`
     let keep_base = lean_obj::closure::Closure::from_fn_with(vec![], 3, |_, a| a[1].clone());
-    let opts = lean_calls::lean::data::options::merge_by(
+    let opts = slean_data::data::options::merge_by(
         keep_base.into_obj(),
         base_opts.clone(),
         decls.options().clone(),
     );
-    let opts = lean_calls::lean::data::options::set_bool(
-        opts,
-        name(&["compiler", "postponeCompile"]),
-        false,
-    );
+    let opts =
+        slean_data::data::options::set_bool(opts, name(&["compiler", "postponeCompile"]), false);
     let erase = resume_erase_closure(decl_names.clone());
     let ext2 = ext.clone();
     m.modify_env(move |env| {
-        lean_calls::lean::env_extension::modify_state(ext2, env, erase.into_obj())
+        slean_env::env_extension::simple_modify_state(ext2, env, erase.into_obj())
     });
     // `withOptions (fun _ => opts) <| Core.prependError m!"Failed to compile `{declName}`" do
     // (← compileDeclsRef.get) decls.declNames baseOpts`
@@ -535,8 +532,8 @@ fn profileit_compiler<T: lean_obj::Value>(
     use lean_obj::Value as _;
     use lean_obj::closure::Closure;
     use lean_types::monad::CompilerFamily;
-    let opts = lean_calls::lean::core_m::checked_options(m.inner().ctx());
-    if !lean_calls::lean::util::profile::get_profiler(opts.clone()) {
+    let opts = slean_env::core_m_ops::checked_options(m.inner().ctx());
+    if !slean_data::util::profile::get_profiler(opts.clone()) {
         return x(m);
     }
     let depth = PROFILE_ACTIONS_COMPILER.with(|s| {
@@ -734,7 +731,7 @@ fn run_body(
     };
     // `if (← declNames.anyM isInductive) then compileInductives declNames; return`
     for n in decl_names.iter() {
-        if lean_calls::lean::monad_env::is_inductive_core(m.inner().env(), n.clone()) {
+        if slean_env::monad_env::is_inductive_core(m.inner().env(), n.clone()) {
             lean_calls::lean::compiler::lcnf::to_impure_type::compile_inductives(
                 m.inner_mut(),
                 decl_names,
@@ -857,7 +854,7 @@ fn run_body(
             );
             let ext = pe().into_obj();
             m.inner_mut().modify_env(move |env| {
-                lean_calls::lean::env_extension::modify_state(ext, env, f.into_obj())
+                slean_env::env_extension::simple_modify_state(ext, env, f.into_obj())
             });
         } else {
             let cls = name(&["Compiler"]);

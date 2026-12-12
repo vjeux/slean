@@ -81,7 +81,7 @@ pub(crate) fn norm_expr_go(s: &FVarSubst, e: &Expr, translator: bool) -> Expr {
         ExprView::App { r#fn, arg } => {
             let f = norm_expr_go_app(s, r#fn, translator);
             let a = norm_expr_go(s, arg, translator);
-            lean_calls::lean::expr::head_beta(e.update_app(f, a))
+            slean_data::vocab::expr2::head_beta(e.update_app(f, a))
         }
         ExprView::Mdata { expr, .. } => e.update_mdata(norm_expr_go(s, expr, translator)),
         ExprView::Proj { r#struct, .. } => e.update_proj(norm_expr_go(s, r#struct, translator)),

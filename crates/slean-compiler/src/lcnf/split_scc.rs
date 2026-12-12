@@ -155,16 +155,18 @@ pub fn split_scc(m: &mut CompilerM<'_>, scc_decls: &[Decl]) -> Result<Vec<Vec<De
         let lists: Vec<lean_types::lean::message::MessageData> = new_sccs
             .iter()
             .map(|scc| {
-                lean_calls::lean::message::of_list(lean_types::List::from_vec(
+                slean_data::vocab::message::message_of_list(lean_types::List::from_vec(
                     scc.iter()
-                        .map(|n| lean_calls::lean::message::of_name(n.clone()))
+                        .map(|n| slean_data::vocab::message::message_of_name(n.clone()))
                         .collect(),
                 ))
             })
             .collect();
         lean_types::lean::message::MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(LString::new("Split SCC into ")),
-            lean_calls::lean::message::of_list(lean_types::List::from_vec(lists)),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "Split SCC into ",
+            )),
+            slean_data::vocab::message::message_of_list(lean_types::List::from_vec(lists)),
         )
     })?;
     // `declMap.get!`.

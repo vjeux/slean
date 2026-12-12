@@ -64,7 +64,7 @@ fn impure_unimplemented(decl: &str, line: u64) -> Expr {
 }
 
 fn head_beta(e: Expr) -> Expr {
-    lean_calls::lean::expr::head_beta(e)
+    slean_data::vocab::expr2::head_beta(e)
 }
 
 fn fvar_id_of(e: &Expr) -> FVarId {
@@ -294,7 +294,7 @@ pub fn infer_app_type_core(
 pub fn infer_app_type(m: &mut CompilerM<'_>, lctx: &LocalContext, e: &Expr) -> Res<Expr> {
     let mut j = 0usize;
     let mut f_type = infer_type_in(m, lctx, &lean_calls::lean::expr::get_app_fn(e))?;
-    let args = lean_calls::lean::expr::get_app_args(e.clone());
+    let args = slean_data::vocab::expr::get_app_args(e.clone());
     let n = args.len();
     let range = |t: &Expr, b: usize, en: usize| {
         lean_calls::lean::expr::instantiate_rev_range(
@@ -345,8 +345,10 @@ pub fn infer_proj_type(
     let failed = |m: &mut CompilerM<'_>| -> Exception {
         let p = Expr::proj(struct_name.clone(), idx.clone(), Expr::fvar(s.clone()));
         let msg = lean_types::lean::message::MessageData::compose(
-            lean_calls::lean::message::string_to_message_data(LString::new("invalid projection")),
-            lean_calls::lean::message::indent_expr(p),
+            slean_data::vocab::message_format::string_to_message_data_port(LString::new(
+                "invalid projection",
+            )),
+            slean_data::vocab::message_format::indent_expr_port(p),
         );
         match crate::lcnf::compiler_m::throw_error::<()>(m, msg) {
             Err(e) => e,
@@ -381,7 +383,7 @@ pub fn infer_proj_type(
     else {
         return Err(failed(m));
     };
-    let struct_type_args: Vec<Expr> = lean_calls::lean::expr::get_app_args(struct_type.clone())
+    let struct_type_args: Vec<Expr> = slean_data::vocab::expr::get_app_args(struct_type.clone())
         .iter()
         .cloned()
         .collect();
@@ -480,9 +482,9 @@ fn infer_forall_go(
         let Some(v) = get_level_q(m, lctx, &x_type)? else {
             return Ok(erased_expr());
         };
-        u = lean_calls::lean::level::mk_level_i_max_prime(v, u);
+        u = slean_data::vocab::level::mk_level_imax_prime(v, u);
     }
-    Ok(Expr::sort(lean_calls::lean::level::normalize(&u)))
+    Ok(Expr::sort(slean_data::vocab::level::normalize(&u)))
 }
 
 /// `inferLambdaType e`.
@@ -654,7 +656,7 @@ pub fn mk_aux_fun_decl_aux(
 /// `mkCasesResultType alts`.
 pub fn mk_cases_result_type(m: &mut CompilerM<'_>, alts: &LArray<Alt>) -> Res<Expr> {
     let Some(first) = alts.iter().next() else {
-        let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
             "`Code.bind` failed, empty `cases` found",
         ));
         return crate::lcnf::compiler_m::throw_error(m, msg);
@@ -761,7 +763,7 @@ pub fn eqv_types(a: &Expr, b: &Expr) -> bool {
                 ..
             },
         ) => eqv_types(d1, d2) && eqv_types(b1, b2),
-        (V::Sort { u }, V::Sort { u: v }) => lean_calls::lean::level::is_equiv(u, v),
+        (V::Sort { u }, V::Sort { u: v }) => slean_data::vocab::level::is_equiv(u, v),
         (
             V::Const { decl_name: n, us },
             V::Const {
@@ -776,7 +778,7 @@ pub fn eqv_types(a: &Expr, b: &Expr) -> bool {
                     && us
                         .iter()
                         .zip(vs.iter())
-                        .all(|(u, v)| lean_calls::lean::level::is_equiv(u, v))
+                        .all(|(u, v)| slean_data::vocab::level::is_equiv(u, v))
             }
         }
         _ => false,
@@ -926,7 +928,7 @@ pub mod entries {
     /// `mkCasesResultType`.
     pub fn mk_cases_result_type(m: &mut CompilerM<'_>, pu: Purity, alts: LArray<Alt>) -> Res<Expr> {
         if alts.is_empty() {
-            let msg = lean_calls::lean::message::string_to_message_data(LString::new(
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(LString::new(
                 "`Code.bind` failed, empty `cases` found",
             ));
             return crate::lcnf::compiler_m::throw_error(m, msg);

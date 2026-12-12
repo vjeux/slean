@@ -146,7 +146,7 @@ pub fn mark_decl_public_rec(m: &mut CompilerM<'_>, pu: Purity, phase: u8, decl: 
 }
 
 fn of_const_name(n: &Name) -> lean_types::lean::message::MessageData {
-    lean_calls::lean::message::of_const_name(n.clone(), false)
+    slean_data::vocab::message_format::of_const_name_port(n.clone(), false)
 }
 
 /// `env.header.modules[modIdx]?.any (!·.isExported)`.

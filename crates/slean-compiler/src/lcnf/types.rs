@@ -60,7 +60,7 @@ fn beq(a: &Expr, b: &Expr) -> bool {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    lean_calls::lean::expr::head_beta(e.clone())
+    slean_data::vocab::expr2::head_beta(e.clone())
 }
 
 /// `joinTypes a b`: `joinTypes? a b`, else `lcAny`.
@@ -154,9 +154,9 @@ pub fn instantiate_forall(m: &mut CoreM<'_>, ty: &Expr, ps: &[Expr]) -> Result<E
         match t.view() {
             ExprView::ForallE { body, .. } => ty = lean_calls::lean::expr::instantiate1(body, p),
             _ => {
-                let msg = lean_calls::lean::message::string_to_message_data(LString::new(
-                    "invalid instantiateForall, too many parameters",
-                ));
+                let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                    LString::new("invalid instantiateForall, too many parameters"),
+                );
                 return Err(throw_core_error(m, msg));
             }
         }
@@ -204,7 +204,7 @@ pub fn is_class_q(m: &mut CoreM<'_>, ty: &Expr) -> Option<Name> {
     let ExprView::Const { decl_name, .. } = f.view() else {
         return None;
     };
-    lean_calls::lean::class::is_class(m.env(), decl_name).then(|| decl_name.clone())
+    slean_env::class::is_class(m.env(), decl_name).then(|| decl_name.clone())
 }
 
 /// `isArrowClass? type`: the class the type (under foralls) is an instance of.
@@ -449,7 +449,7 @@ fn whnf_all(m: &mut MetaM<'_>, e: Expr) -> R<Expr> {
 }
 
 fn is_prop(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
-    lean_calls::lean::meta::infer_type::is_prop(m, e.clone())
+    slean_meta::infer_type::exports::is_prop(m, e.clone())
 }
 
 /// `isPropFormerType type`: `Prop`, or `As → Prop` up to `whnfD`.
@@ -486,7 +486,7 @@ fn is_prop_former_type_go(m: &mut MetaM<'_>, ty: Expr, xs: Vec<Expr>) -> R<bool>
         return Ok(r.as_obj().unbox() == Some(1));
     }
     let ty = lean_calls::lean::expr::instantiate_rev(&ty, &LArray::from_vec(xs));
-    let ty = lean_calls::lean::meta::basic::whnf_d(m, ty)?;
+    let ty = slean_meta::meta_basic::exports::whnf_d(m, ty)?;
     if is_sort_zero(&ty) {
         return Ok(true);
     }
@@ -507,7 +507,7 @@ fn whnf_eta(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
     let mut ty = ty;
     loop {
         let t = whnf_all(m, ty)?;
-        let t2 = lean_calls::lean::expr::eta(t.clone());
+        let t2 = slean_data::vocab::expr3::eta(t.clone());
         if !beq(&t2, &t) {
             ty = t2;
         } else {
@@ -552,7 +552,7 @@ fn to_lcnf_type_go(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
         ExprView::ForallE { .. } => visit_forall(m, ty.clone(), Vec::new()),
         ExprView::App { .. } => {
             let f = lean_calls::lean::expr::get_app_fn(&ty);
-            let args: Vec<Expr> = lean_calls::lean::expr::get_app_args(ty.clone())
+            let args: Vec<Expr> = slean_data::vocab::expr::get_app_args(ty.clone())
                 .iter()
                 .cloned()
                 .collect();
@@ -628,9 +628,9 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
         ExprView::Const { decl_name, us } => {
             let env = m.inner().env();
             if env.is_exporting() && lean_calls::lean::private_name::is_private_name(decl_name) {
-                let msg = lean_calls::lean::message::string_to_message_data(LString::new(
-                    "internal compiler error: private in public",
-                ));
+                let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                    LString::new("internal compiler error: private in public"),
+                );
                 return Err(throw_meta_error(m, msg));
             }
             let info = get_const_info(m, decl_name.clone())?;
@@ -649,7 +649,7 @@ fn visit_app(m: &mut MetaM<'_>, f: Expr, args: Vec<Expr>) -> R<Expr> {
     for arg in args {
         if is_prop(m, &arg)? || is_prop_former(m, &arg)? {
             result = Expr::app(result, erased_expr());
-        } else if lean_calls::lean::meta::infer_type::is_type_former(m, arg.clone())? {
+        } else if slean_meta::infer_type::exports::is_type_former(m, arg.clone())? {
             let a = to_lcnf_type_go(m, arg)?;
             result = Expr::app(result, a);
         } else {
@@ -704,9 +704,12 @@ pub fn to_lcnf_type(m: &mut MetaM<'_>, ty: Expr) -> R<Expr> {
 fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) -> Exception {
     use lean_types::lean::meta::basic::{DiagnosticsApi as _, StateApi as _};
     use slean_core::rt::core_m::CoreOps;
-    let s = |t: &str| lean_calls::lean::message::string_to_message_data(LString::new(t));
+    let s =
+        |t: &str| slean_data::vocab::message_format::string_to_message_data_port(LString::new(t));
     let indent = |e: &Expr| {
-        lean_calls::lean::message::indent_d(lean_calls::lean::message::of_expr(e.clone()))
+        slean_data::vocab::message::indent_d(slean_data::vocab::message_format::of_expr_port(
+            e.clone(),
+        ))
     };
     let compose = lean_types::lean::message::MessageData::compose;
     let mut reason = compose(
@@ -725,7 +728,7 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
     // `withOptions (diagnostics.set · true) <| withExporting <| go type`, observed.
     let observed = with_options_meta(
         m,
-        |o| lean_calls::lean::data::options::set_bool(o, name(&["diagnostics"]), true),
+        |o| slean_data::data::options::set_bool(o, name(&["diagnostics"]), true),
         |m| slean_meta::imports::with_exporting(m, true, |m| to_lcnf_type_go(m, ty.clone())),
     );
     if let Err(e) = observed {
@@ -766,26 +769,30 @@ fn module_mismatch_error(m: &mut MetaM<'_>, ty: &Expr, res: &Expr, res2: &Expr) 
         if count > Nat::small(0) && is_defn {
             let nat_msg = |k: Nat| {
                 use lean_types::init::data::format::basic::{Format, FormatApi};
-                lean_calls::lean::message::of_format(Format::text(
+                slean_data::vocab::message::message_of_format(Format::text(
                     lean_calls::init::data::repr::repr_fast(k),
                 ))
             };
             blocked.push(compose(
-                compose(lean_calls::lean::message::of_const_name(n, false), s(" ↦ ")),
+                compose(
+                    slean_data::vocab::message_format::of_const_name_port(n, false),
+                    s(" ↦ "),
+                ),
                 nat_msg(count),
             ));
         }
     }
     if !blocked.is_empty() {
         use lean_types::init::data::format::basic::{Format, FormatApi};
-        let sep = lean_calls::lean::message::of_format(Format::line());
-        let joined = lean_calls::lean::message::join_sep(lean_types::List::from_vec(blocked), sep);
+        let sep = slean_data::vocab::message::message_of_format(Format::line());
+        let joined =
+            slean_data::vocab::message::message_join_sep(lean_types::List::from_vec(blocked), sep);
         reason = compose(
             compose(
                 s(
                     "locally inferred compilation type differs from type that would be inferred in other modules. Some of the following definitions may need to be `@[expose]`d to fix this mismatch: ",
                 ),
-                lean_calls::lean::message::indent_d(joined),
+                slean_data::vocab::message::indent_d(joined),
             ),
             s("\n"),
         );

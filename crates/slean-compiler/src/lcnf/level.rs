@@ -161,7 +161,7 @@ fn run_norm<T: lean_obj::Value>(
 // `CollectLevelParams` visitors over LCNF code, threading Lean's `CollectLevelParams.State`.
 
 fn visit_type(ty: &Expr, s: CState) -> CState {
-    lean_calls::lean::util::collect_level_params::visit_expr(ty.clone(), s)
+    slean_data::util::collect_level_params::visit_expr(ty.clone(), s)
 }
 
 fn visit_arg(a: &Arg, s: CState) -> CState {
@@ -180,7 +180,7 @@ fn visit_let_value(e: &LetValue, s: CState) -> CState {
         // `visitLevels us ∘ visitArgs args`.
         LetValueView::Const { us, args, .. } => {
             let s = visit_args(args, s);
-            lean_calls::lean::util::collect_level_params::visit_levels(us.clone(), s)
+            slean_data::util::collect_level_params::visit_levels(us.clone(), s)
         }
         LetValueView::Fvar { args, .. } => visit_args(args, s),
         _ => s,

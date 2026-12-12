@@ -151,7 +151,7 @@ fn mk_new_params_go(
             continue;
         }
         let t = lean_calls::lean::expr::instantiate_rev(&ty, &LArray::from_vec(xs.clone()));
-        let t2 = lean_calls::lean::expr::head_beta(t.clone());
+        let t2 = slean_data::vocab::expr2::head_beta(t.clone());
         if !lean_containers::key::Key::key_eq(&t2, &t) {
             ty = t2;
             xs.clear();

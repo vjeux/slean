@@ -18,7 +18,7 @@ fn beq(a: &Expr, b: &Expr) -> bool {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    lean_calls::lean::expr::head_beta(e.clone())
+    slean_data::vocab::expr2::head_beta(e.clone())
 }
 
 fn levels_eqv(us: &lean_types::List<Level>, vs: &lean_types::List<Level>) -> bool {
@@ -28,7 +28,7 @@ fn levels_eqv(us: &lean_types::List<Level>, vs: &lean_types::List<Level>) -> boo
         && us
             .iter()
             .zip(vs.iter())
-            .all(|(u, v)| lean_calls::lean::level::is_equiv(u, v))
+            .all(|(u, v)| slean_data::vocab::level::is_equiv(u, v))
 }
 
 /// `compatibleTypesQuick a b`: `true` only when the types are compatible (incomplete: no eta).
@@ -72,7 +72,7 @@ pub fn compatible_types_quick(a: &Expr, b: &Expr) -> bool {
                 ..
             },
         ) => compatible_types_quick(d1, d2) && compatible_types_quick(b1, b2),
-        (ExprView::Sort { u }, ExprView::Sort { u: v }) => lean_calls::lean::level::is_equiv(u, v),
+        (ExprView::Sort { u }, ExprView::Sort { u: v }) => slean_data::vocab::level::is_equiv(u, v),
         (
             ExprView::Const { decl_name: n, us },
             ExprView::Const {
@@ -165,7 +165,7 @@ pub fn compatible_types_full(
             })
         }
         (ExprView::Sort { u }, ExprView::Sort { u: v }) => {
-            Ok(lean_calls::lean::level::is_equiv(u, v))
+            Ok(slean_data::vocab::level::is_equiv(u, v))
         }
         (
             ExprView::Const { decl_name: n, us },

@@ -111,7 +111,7 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                 if compiler_m::in_base_phase(compiler(s))? {
                     // Instances' `[inline]` attributes are for their methods, lambda lifted in the
                     // base phase.
-                    if lean_calls::lean::meta::instances::is_instance(
+                    if slean_meta::instances::exports::is_instance(
                         compiler(s).inner_mut(),
                         decl.to_signature().name(),
                     )? {

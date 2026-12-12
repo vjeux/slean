@@ -674,12 +674,12 @@ pub fn get_impure_decl_indices(
 
 /// `declLt a b`: `Name.quickLt a.name b.name`.
 pub fn decl_lt(_pu: Purity, a: &Decl, b: &Decl) -> bool {
-    lean_calls::lean::data::name::quick_lt(decl_name(a), decl_name(b))
+    slean_data::data::name::quick_lt(decl_name(a), decl_name(b))
 }
 
 /// `sigLt a b`: `Name.quickLt a.name b.name`.
 pub fn sig_lt(_pu: Purity, a: &Signature, b: &Signature) -> bool {
-    lean_calls::lean::data::name::quick_lt(a.name(), b.name())
+    slean_data::data::name::quick_lt(a.name(), b.name())
 }
 
 /// `as.binSearch k lt` (Init/Data/Array/BinSearch.lean, `binSearchAux` with its `lo`/`hi` steps and

@@ -42,7 +42,7 @@ fn get_param_types(mut ty: &Expr) -> Vec<Expr> {
 }
 
 fn head_beta(e: &Expr) -> Expr {
-    lean_calls::lean::expr::head_beta(e.clone())
+    slean_data::vocab::expr2::head_beta(e.clone())
 }
 
 fn instantiate1(e: &Expr, v: &Expr) -> Expr {
@@ -217,8 +217,8 @@ pub fn set_has_trivial_structure_q_lam_0(
     ty: lean_obj::Obj,
 ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
     let ty = Expr::from_obj(ty);
-    let trivial = lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())?
-        || lean_calls::lean::meta::infer_type::is_type_former_type(m, ty)?;
+    let trivial = slean_meta::infer_type::exports::is_prop(m, ty.clone())?
+        || slean_meta::infer_type::exports::is_type_former_type(m, ty)?;
     Ok(lean_obj::Obj::boxed(trivial as usize))
 }
 

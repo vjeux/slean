@@ -1008,7 +1008,7 @@ pub fn decl_elim_dead_branches(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Re
         &cls(),
         slean_core::rt::trace::default_trace_result,
         |_, _| {
-            let list = lean_calls::lean::message::of_list(List::from_vec(names));
+            let list = slean_data::vocab::message::message_of_list(List::from_vec(names));
             Ok(slean_core::m!("Analyzing block: ", list))
         },
         |t| interp.infer_main(t.0),

@@ -135,7 +135,7 @@ pub fn with_inlining_check(s: &mut LcnfSimpM<'_>, recursive: bool, decl_name: &N
     use lean_types::lean::compiler::lcnf::basic::DeclApi;
     let trace_cls = crate::lcnf::simp::trace_class(&["Compiler", "simp", "inline"]);
     if crate::lcnf::simp::tracing(compiler(s), &trace_cls) {
-        let msg = lean_calls::lean::message::of_const_name(decl_name.clone(), false);
+        let msg = slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false);
         crate::lcnf::simp::add_trace(compiler(s), &trace_cls, msg)?;
     }
     let num_occs = occs(s.ctx())
@@ -162,7 +162,7 @@ pub fn with_inlining_check(s: &mut LcnfSimpM<'_>, recursive: bool, decl_name: &N
     if recursive && inline_if_reduce && num_occs > max {
         let msg = slean_core::m!(
             "function `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` has been recursively inlined more than #",
             max.to_u64().unwrap_or(u64::MAX) as usize,
             ", consider removing the attribute `[inline_if_reduce]` from this declaration or increasing the limit using `set_option compiler.maxRecInlineIfReduce <num>`"
@@ -202,7 +202,8 @@ pub fn throw_max_rec_depth<T>(s: &mut LcnfSimpM<'_>) -> Res<T> {
             .clone();
         return throw_error(compiler(s), msg.as_str());
     };
-    let of_const = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+    let of_const =
+        |n: &Name| slean_data::vocab::message_format::of_const_name_port(n.clone(), false);
     let mut fmt = slean_core::m!(of_const(decl_name), "\n");
     let mut prev = decl_name.clone();
     let mut ellipsis = false;
@@ -347,10 +348,10 @@ pub fn add_fvar_subst(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId, fvar_id2: &FVarId
     });
     let binder_name =
         crate::lcnf::compiler_m_ports::entries::get_binder_name(compiler(s), fvar_id.clone())?;
-    if !lean_calls::lean::data::name::is_internal(&binder_name) {
+    if !slean_data::data::name::is_internal(&binder_name) {
         let binder_name2 =
             crate::lcnf::compiler_m_ports::entries::get_binder_name(compiler(s), fvar_id2.clone())?;
-        if lean_calls::lean::data::name::is_internal(&binder_name2) {
+        if slean_data::data::name::is_internal(&binder_name2) {
             let f2 = fvar_id2.clone();
             modify(s, |st| {
                 let r = TreeMap::<FVarId, Name>::from_obj(st.binder_renaming().clone()).insert(

@@ -74,7 +74,7 @@ pub fn init_fn_pass_manager_ext() -> Result<Obj, IoError> {
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_fn().into_obj());
     // `Inhabited σ`, unused by the registration (the compiled `_redArg` drops it).
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(initial.into_obj());
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &inhabited,
         Shared::new(descr).into_inner(),
     )
@@ -159,7 +159,7 @@ pub fn init_fn_cpass_attr() -> Result<Obj, IoError> {
         cpass_add(name.clone().into_obj()).into_obj(),
         cpass_erase(name.into_obj()).into_obj(),
     );
-    lean_calls::lean::attributes::register_builtin_attribute(Shared::new(attr).into_inner())
+    slean_env::attributes::register_builtin_attribute(Shared::new(attr).into_inner())
         .map(|_| Obj::boxed(0))
 }
 
@@ -197,11 +197,13 @@ pub fn init_fn_cpass_lam_1(
     _decl: &Obj,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
     use lean_types::lean::message::{MessageData, MessageDataApi as _};
-    let s = |x: &str| lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(x));
+    let s = |x: &str| {
+        slean_data::vocab::message_format::string_to_message_data_port(lean_obj::LString::new(x))
+    };
     let msg = MessageData::compose(
         MessageData::compose(
             s("Attribute `["),
-            lean_calls::lean::message::of_name(Name::from_obj(attr)),
+            slean_data::vocab::message::message_of_name(Name::from_obj(attr)),
         ),
         s("]` cannot be erased"),
     );

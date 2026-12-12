@@ -34,19 +34,19 @@ use slean_core::rt::monad_env::get_const_info;
 const PU: u8 = Purity::Pure as u8;
 
 fn s(t: &str) -> MessageData {
-    lean_calls::lean::message::string_to_message_data(LString::new(t))
+    slean_data::vocab::message_format::string_to_message_data_port(LString::new(t))
 }
 
 fn indent_expr(e: Expr) -> MessageData {
-    lean_calls::lean::message::indent_expr(e)
+    slean_data::vocab::message_format::indent_expr_port(e)
 }
 
 fn of_expr(e: Expr) -> MessageData {
-    lean_calls::lean::message::of_expr(e)
+    slean_data::vocab::message_format::of_expr_port(e)
 }
 
 fn of_name(n: &Name) -> MessageData {
-    lean_calls::lean::message::of_name(n.clone())
+    slean_data::vocab::message::message_of_name(n.clone())
 }
 
 fn of_nat(n: &Nat) -> MessageData {
@@ -106,13 +106,13 @@ impl Check {
             if crate::lcnf::types::is_erased(&f_type) {
                 return Ok(());
             }
-            f_type = lean_calls::lean::expr::head_beta(f_type);
+            f_type = slean_data::vocab::expr2::head_beta(f_type);
             let (d, b) = match f_type.view() {
                 ExprView::ForallE {
                     binder_type, body, ..
                 } => (binder_type.clone(), body.clone()),
                 _ => {
-                    f_type = lean_calls::lean::expr::head_beta(
+                    f_type = slean_data::vocab::expr2::head_beta(
                         crate::lcnf::basic::instantiate_rev_range_args(
                             Purity::Pure,
                             &f_type,
@@ -355,7 +355,10 @@ impl Check {
                 )? {
                     let msg = cat([
                         s("type mismatch at `"),
-                        lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                        slean_data::vocab::message_format::of_const_name_port(
+                            decl_name.clone(),
+                            false,
+                        ),
                         s("`, value has type"),
                         indent_expr(value_type),
                         s("\nbut is expected to have type"),

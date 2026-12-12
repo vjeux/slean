@@ -397,7 +397,7 @@ pub fn eager_lambda_lifting_lam_0(
         let keep = crate::lcnf::basic_ports::entries::decl_inlineable(
             lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             d,
-        ) || lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
+        ) || slean_env::reducibility_attrs::is_instance_reducible_core(
             env,
             d.to_signature().name().clone(),
         );

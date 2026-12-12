@@ -355,7 +355,7 @@ impl Spec {
                 .map(|d| i.internalize_code_decl(d))
                 .collect::<Res<_>>()?;
             let inst_param = |p: &Param| {
-                let ty = lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache(
+                let ty = slean_meta::level_params::exports::instantiate_level_params_no_cache(
                     p.r#type().clone(),
                     sig.level_params().clone(),
                     us.clone(),
@@ -420,7 +420,7 @@ impl Spec {
         if args.is_empty() {
             return Ok(None);
         }
-        if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
+        if slean_env::reducibility_attrs::is_instance_reducible_core(
             m.inner().env(),
             decl_name.clone(),
         ) {
@@ -451,7 +451,7 @@ impl Spec {
             let inst =
                 lean_calls::lean::compiler::lcnf::spec_info::INST_TO_MESSAGE_DATA_SPEC_ENTRY.get();
             let msg = slean_core::m!(
-                lean_calls::lean::message::of_expr(ex),
+                slean_data::vocab::message_format::of_expr_port(ex),
                 ", ",
                 inst_msg(inst, &entry)
             );
@@ -463,7 +463,10 @@ impl Spec {
         let key_body = LetValue::r#const(decl_name.clone(), us.clone(), key_args);
         let (key, level_params_new) = mk_key(m, &params, &decls, &key_body)?;
         if tracing(m, &c_cand) {
-            let msg = slean_core::m!("key: ", lean_calls::lean::message::of_expr(key.clone()));
+            let msg = slean_core::m!(
+                "key: ",
+                slean_data::vocab::message_format::of_expr_port(key.clone())
+            );
             add_trace(m, &c_cand, msg)?;
         }
         let us_new: Vec<Level> = level_params_new
@@ -726,12 +729,12 @@ impl Spec {
                     });
             let list = pairs.into_iter().rev().fold(List::nil(), |t, (n, infos)| {
                 let pair = slean_core::m!(
-                    lean_calls::lean::message::of_name(n),
+                    slean_data::vocab::message::message_of_name(n),
                     ",",
                     slean_core::rt::message::of_format(<lean_types::init::data::format::basic::Format as lean_types::init::data::format::basic::FormatApi>::line()),
                     params_info_msg(&infos)
                 );
-                List::cons(lean_calls::lean::message::paren(pair), t)
+                List::cons(slean_data::vocab::message::message_paren(pair), t)
             });
             let msg = slean_core::m!(
                 "Info for next round: ",
@@ -998,7 +1001,7 @@ pub fn cache_spec(
     let mode = ext.to_env_extension().async_mode().clone();
     let entry = CacheEntry::mk(key, decl_name).into_obj();
     c.modify_env(|env| {
-        lean_calls::lean::environment::add_entry(
+        slean_env::environment::add_entry(
             ext,
             env,
             entry,
@@ -1103,8 +1106,8 @@ fn mk_key(
     let key = run_meta(m.inner_mut(), |mm| {
         // `if e.isHeadBetaTarget then return .visit e.headBeta else return .continue`
         let mut pre = |_: &mut lean_types::monad::MetaM<'_>, e: &lean_types::lean::expr::Expr| {
-            Ok(if lean_calls::lean::expr::is_head_beta_target(e, false) {
-                Step::Visit(lean_calls::lean::expr::head_beta(e.clone()))
+            Ok(if slean_data::vocab::expr2::is_head_beta_target(e, false) {
+                Step::Visit(slean_data::vocab::expr2::head_beta(e.clone()))
             } else {
                 Step::Continue(None)
             })
@@ -1134,7 +1137,7 @@ pub mod startup {
             (&["Compiler", "specialize", "candidate"][..], false),
             (&["Compiler", "specialize", "step"][..], false),
         ] {
-            lean_calls::lean::util::trace::register_trace_class(
+            slean_data::util::trace::register_trace_class(
                 lean_obj::Shared::new(slean_core::rt::names::name(c)).into_inner(),
                 inherited,
                 r(),

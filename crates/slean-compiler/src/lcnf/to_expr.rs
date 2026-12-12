@@ -357,7 +357,7 @@ impl ToExprM {
 
 /// `toExpr n` for a `Nat`: `mkNatLit`.
 fn nat_lit(n: &Nat) -> Expr {
-    lean_calls::lean::expr::mk_nat_lit(n.clone())
+    slean_data::vocab::expr::mk_nat_lit(n.clone())
 }
 
 /// `toExpr b` for a `Bool`.

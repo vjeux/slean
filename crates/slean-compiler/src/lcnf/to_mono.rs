@@ -585,7 +585,7 @@ impl ToMono {
         let param_type = punit_type();
         let aux_param = compiler_m::mk_aux_param(m, PURE, param_type.clone(), false)?;
         let arrow =
-            lean_calls::lean::core_m::mk_arrow(m.inner_mut(), param_type, ANY_EXPR.get().clone())?;
+            slean_env::core_m_ops::mk_arrow(m.inner_mut(), param_type, ANY_EXPR.get().clone())?;
         let ret = Code::r#return(let_decl.fvar_id().clone());
         let decl = FunDecl::mk(
             p.fvar_id().clone(),

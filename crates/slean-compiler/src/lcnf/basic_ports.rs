@@ -1372,7 +1372,7 @@ pub mod entries {
         us: lean_types::List<Level>,
     ) -> Expr {
         let s = d.to_signature();
-        lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache(
+        slean_meta::level_params::exports::instantiate_level_params_no_cache(
             s.r#type().clone(),
             s.level_params().clone(),
             us,
@@ -1443,7 +1443,7 @@ pub mod entries {
 
     impl InstLevels {
         fn level(&self, u: &Level) -> Level {
-            lean_calls::lean::level::instantiate_params(
+            slean_data::vocab::level::instantiate_params(
                 u.clone(),
                 self.params.clone(),
                 self.us.clone(),
@@ -1451,7 +1451,7 @@ pub mod entries {
         }
 
         fn expr(&self, e: &Expr) -> Expr {
-            lean_calls::lean::util::instantiate_level_params::instantiate_level_params_no_cache(
+            slean_meta::level_params::exports::instantiate_level_params_no_cache(
                 e.clone(),
                 self.params.clone(),
                 self.us.clone(),
@@ -2138,8 +2138,9 @@ pub mod entries {
         match problem {
             None => Ok(()),
             Some(s) => {
-                let msg =
-                    lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(&s));
+                let msg = slean_data::vocab::message_format::string_to_message_data_port(
+                    lean_obj::LString::new(&s),
+                );
                 Err(crate::lcnf::types::throw_core_error(m, msg))
             }
         }

@@ -311,7 +311,7 @@ pub fn decl_reduce_arity(m: &mut CompilerM<'_>, decl: Decl) -> Res<LArray<Decl>>
                 acc.push(Expr::fvar(k.clone()).to_message_data());
                 acc
             });
-            let list = lean_calls::lean::message::of_list(List::from_vec(fvars));
+            let list = slean_data::vocab::message::message_of_list(List::from_vec(fvars));
             slean_core::m!(sig.name().clone(), ", used params: ", list)
         },
     )?;

@@ -104,13 +104,10 @@ pub fn sorted_by_size(
         .collect();
     v.sort_by(|(s1, d1), (s2, d2)| {
         if s1 == s2 {
-            if lean_calls::lean::data::name::lt(d1.to_signature().name(), d2.to_signature().name())
-            {
+            if slean_data::data::name::lt(d1.to_signature().name(), d2.to_signature().name()) {
                 std::cmp::Ordering::Less
-            } else if lean_calls::lean::data::name::lt(
-                d2.to_signature().name(),
-                d1.to_signature().name(),
-            ) {
+            } else if slean_data::data::name::lt(d2.to_signature().name(), d1.to_signature().name())
+            {
                 std::cmp::Ordering::Greater
             } else {
                 std::cmp::Ordering::Equal

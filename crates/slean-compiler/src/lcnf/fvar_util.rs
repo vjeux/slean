@@ -376,7 +376,7 @@ fn expr_map_fvar_m(g: &Gen, e: Expr) -> Obj {
         ExprView::Fvar { fvar_id } => {
             let (g2, e2) = (g.clone(), e.clone());
             g.bind(g.apply_f(fvar_id), move |id| {
-                let r = lean_calls::lean::expr::update_f_var_bang(&e2, FVarId::from_obj(id));
+                let r = slean_data::vocab::expr3::update_fvar_bang(&e2, FVarId::from_obj(id));
                 g2.pure(r.into_obj())
             })
         }

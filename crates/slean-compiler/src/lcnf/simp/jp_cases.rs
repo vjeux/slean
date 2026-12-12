@@ -535,9 +535,9 @@ pub(crate) fn simp_jp_cases(m: &mut CompilerM<'_>, code: &Code) -> Res<Option<Co
     let c_jp = super::cls(&["Compiler", "simp", "jpCases"]);
     if super::tracing(m, &c_jp) {
         let order = |a: &Name, b: &Name| {
-            if lean_calls::lean::data::name::quick_lt(a, b) {
+            if slean_data::data::name::quick_lt(a, b) {
                 std::cmp::Ordering::Less
-            } else if lean_calls::lean::data::name::quick_lt(b, a) {
+            } else if slean_data::data::name::quick_lt(b, a) {
                 std::cmp::Ordering::Greater
             } else {
                 std::cmp::Ordering::Equal
@@ -553,10 +553,15 @@ pub(crate) fn simp_jp_cases(m: &mut CompilerM<'_>, code: &Code) -> Res<Option<Co
                 .into_iter()
                 .rev()
                 .fold(lean_types::List::nil(), |t, n| {
-                    lean_types::List::cons(lean_calls::lean::message::of_name(n.clone()), t)
+                    lean_types::List::cons(
+                        slean_data::vocab::message::message_of_name(n.clone()),
+                        t,
+                    )
                 });
             let item = slean_core::m!(
-                lean_calls::lean::message::of_expr(lean_types::lean::expr::Expr::fvar(k.0.clone())),
+                slean_data::vocab::message_format::of_expr_port(
+                    lean_types::lean::expr::Expr::fvar(k.0.clone())
+                ),
                 " ↦ ",
                 slean_core::rt::message::of_list(list)
             );

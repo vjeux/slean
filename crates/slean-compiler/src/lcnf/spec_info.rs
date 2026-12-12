@@ -63,7 +63,7 @@ fn head_const_satisfies(mut ty: &Expr, p: impl Fn(&Name) -> bool) -> bool {
 /// `Expr.containsFVar` (Lean's own: it traverses every subterm, including the unfolded type
 /// definitions LCNF types keep, which `Expr.forFVarM` does not).
 fn contains_fvar(e: &Expr, f: &lean_types::lean::expr::FVarId) -> bool {
-    lean_calls::lean::expr::contains_f_var(e, f)
+    slean_data::vocab::expr2::contains_fvar(e, f)
 }
 
 /// `hasFwdDeps`.

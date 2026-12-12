@@ -571,9 +571,9 @@ impl Simp {
     fn add_fvar_subst(&mut self, m: &mut CompilerM<'_>, f: &FVarId, f2: &FVarId) -> Res<()> {
         self.add_subst(f, Arg::fvar(f2.clone()));
         let binder_name = compiler_m::get_binder_name(m, f.clone())?;
-        if !lean_calls::lean::data::name::is_internal(&binder_name) {
+        if !slean_data::data::name::is_internal(&binder_name) {
             let binder_name2 = compiler_m::get_binder_name(m, f2.clone())?;
-            if lean_calls::lean::data::name::is_internal(&binder_name2) {
+            if slean_data::data::name::is_internal(&binder_name2) {
                 let r = std::mem::replace(&mut self.binder_renaming, TreeMapExt::empty());
                 self.binder_renaming = r.insert(
                     |a: &FVarId, b: &FVarId| lean_containers::name::quick_cmp(a.name(), b.name()),
@@ -599,7 +599,8 @@ impl Simp {
         // `check`.
         let c = cls(&["Compiler", "simp", "inline"]);
         if tracing(m, &c) {
-            let msg = lean_calls::lean::message::of_const_name(decl_name.clone(), false);
+            let msg =
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false);
             add_trace(m, &c, slean_core::m!(msg))?;
         }
         let key = NameKey(decl_name.clone());
@@ -616,7 +617,7 @@ impl Simp {
         if recursive && inline_if_reduce && num_occs > max {
             let msg = slean_core::m!(
                 "function `",
-                lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
                 "` has been recursively inlined more than #",
                 max,
                 ", consider removing the attribute `[inline_if_reduce]` from this declaration or increasing the limit using `set_option compiler.maxRecInlineIfReduce <num>`"
@@ -643,7 +644,8 @@ impl Simp {
                 .clone();
             return throw_error(m, msg.as_str());
         };
-        let of_const = |n: &Name| lean_calls::lean::message::of_const_name(n.clone(), false);
+        let of_const =
+            |n: &Name| slean_data::vocab::message_format::of_const_name_port(n.clone(), false);
         let mut fmt = slean_core::m!(of_const(decl_name), "\n");
         let mut prev = decl_name.clone();
         let mut ellipsis = false;
@@ -863,7 +865,7 @@ impl Discr {
         let Some(ctor_val) = find_ctor_val(m, ctor_name) else {
             let msg = slean_core::m!(
                 "`",
-                lean_calls::lean::message::of_const_name(ctor_name.clone(), false),
+                slean_data::vocab::message_format::of_const_name_port(ctor_name.clone(), false),
                 "` is not a constructor"
             );
             return throw_error(m, msg);
@@ -956,7 +958,7 @@ pub(crate) fn get_ind_info(
     ty: &Expr,
     ind: &Name,
 ) -> Res<Option<(List<lean_types::lean::level::Level>, Vec<Arg>)>> {
-    let ty = lean_calls::lean::expr::head_beta(ty.clone());
+    let ty = slean_data::vocab::expr2::head_beta(ty.clone());
     let f = lean_calls::lean::expr::get_app_fn(&ty);
     let ExprView::Const { decl_name, us } = f.view() else {
         return Ok(None);
@@ -969,7 +971,7 @@ pub(crate) fn get_ind_info(
         return Ok(None);
     };
     let num_params = nat(val.num_params());
-    let args = lean_calls::lean::expr::get_app_args(ty.clone());
+    let args = slean_data::vocab::expr::get_app_args(ty.clone());
     if args.len() < num_params {
         return Ok(None);
     }

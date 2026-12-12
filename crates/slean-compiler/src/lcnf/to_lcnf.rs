@@ -52,7 +52,7 @@ pub fn visit_proj(m: &mut ToLcnfM<'_>, s: Name, i: Nat, e: Expr) -> Res<Arg> {
     if crate::lcnf::util::is_runtime_builtin_type(&s) {
         use lean_types::lean::structure::StructureInfoApi as _;
         let env = m.inner().inner().env().clone();
-        let info = lean_calls::lean::structure::get_structure_info(env, s);
+        let info = slean_env::structure::get_structure_info(env, s);
         // `structInfo.fieldNames[i]!`
         let field = i
             .to_u64()
@@ -324,7 +324,7 @@ fn infer_type(m: &mut ToLcnfM<'_>, e: &Expr) -> Res<Expr> {
 fn is_prop(m: &mut ToLcnfM<'_>, ty: &Expr) -> Res<bool> {
     let ty = ty.clone();
     let b: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
-        lean_calls::lean::meta::infer_type::is_prop(meta, ty.clone()).map(lean_types::Boxed::new)
+        slean_meta::infer_type::exports::is_prop(meta, ty.clone()).map(lean_types::Boxed::new)
     })?;
     Ok(b.get())
 }
@@ -345,7 +345,7 @@ pub fn is_type_former_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<bool> {
     }
     let t = ty.clone();
     let b: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
-        lean_calls::lean::meta::infer_type::is_type_former_type(meta, t.clone())
+        slean_meta::infer_type::exports::is_type_former_type(meta, t.clone())
             .map(lean_types::Boxed::new)
     })?;
     let cached = b.clone();
@@ -597,9 +597,8 @@ pub fn count_proof_over_app(
                         .to_u64()
                         .map_or(vars.len(), |m| vars.len().min(m as usize));
                     for (i, x) in vars.iter().take(n).enumerate() {
-                        let is_proof =
-                            lean_calls::lean::meta::infer_type::is_proof(meta, x.clone())
-                                .map_err(Value::into_obj)?;
+                        let is_proof = slean_meta::infer_type::exports::is_proof(meta, x.clone())
+                            .map_err(Value::into_obj)?;
                         if !is_proof {
                             return Ok(Nat::from_u64(i as u64).into_obj());
                         }
@@ -652,7 +651,7 @@ pub fn constant_replacer_replace_unsafe_rec_name(
     let Some(safe) = safe.get() else {
         return Ok(lean_types::Option::none());
     };
-    Ok(lean_types::Option::some(lean_calls::lean::expr::mk_app_n(
+    Ok(lean_types::Option::some(slean_data::vocab::expr::mk_app_n(
         Expr::r#const(safe.clone(), us.clone()),
         args,
     )))
@@ -692,7 +691,7 @@ pub fn constant_replacer_macro_inline(
         us,
         false,
     )?;
-    Ok(lean_types::Option::some(lean_calls::lean::expr::beta(
+    Ok(lean_types::Option::some(slean_data::vocab::expr2::beta(
         val, args,
     )))
 }
@@ -710,7 +709,7 @@ pub fn constant_replacer_csimp(
         f,
     )?;
     Ok(match r.get() {
-        Some(f2) => lean_types::Option::some(lean_calls::lean::expr::mk_app_n(f2.clone(), args)),
+        Some(f2) => lean_types::Option::some(slean_data::vocab::expr::mk_app_n(f2.clone(), args)),
         None => lean_types::Option::none(),
     })
 }
@@ -769,7 +768,7 @@ pub fn mk_proof_over_app_go(
     let mut vars: Vec<Expr> = vars.iter().cloned().collect();
     loop {
         if n == 0 {
-            return Ok(lean_calls::lean::expr::beta(e, LArray::from_vec(vars)));
+            return Ok(slean_data::vocab::expr2::beta(e, LArray::from_vec(vars)));
         }
         let next = match ty.view() {
             ExprView::ForallE {
@@ -787,7 +786,7 @@ pub fn mk_proof_over_app_go(
             _ => {
                 return lean_calls::lean::meta::infer_type::throw_function_expected(
                     m,
-                    lean_calls::lean::expr::beta(e, LArray::from_vec(vars)),
+                    slean_data::vocab::expr2::beta(e, LArray::from_vec(vars)),
                 );
             }
         };
@@ -877,7 +876,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
                 lean_types::lean::message::MessageData::compose(
                     "failed to compile definition, consider marking it as 'noncomputable' because it depends on '"
                         .to_message_data(),
-                    lean_calls::lean::message::of_const_name(r.clone(), false),
+                    slean_data::vocab::message_format::of_const_name_port(r.clone(), false),
                 ),
                 "', which is 'noncomputable'".to_message_data(),
             )
@@ -899,7 +898,7 @@ pub fn check_computable(m: &mut ToLcnfM<'_>, r: Name) -> Res<()> {
                 "` not supported by code generator; consider marking definition as `noncomputable`",
             ),
         );
-        return throw_depends_on_noncomputable(m, lean_calls::lean::message::of_format(f));
+        return throw_depends_on_noncomputable(m, slean_data::vocab::message::message_of_format(f));
     }
     Ok(())
 }
@@ -1055,7 +1054,7 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         )) {
             return lt::visit_with_ptr_eq(m, e);
         }
-        let ci = lean_calls::lean::meta::cases_info::get_cases_info_q(
+        let ci = slean_meta::cases_info::exports::get_cases_info_q(
             m.inner_mut().inner_mut(),
             decl_name.clone(),
         )?;
@@ -1172,7 +1171,7 @@ pub fn visit_cases(
     })?;
     let arity = arity0.add(&nproofs);
     let prefix = LArray::from_vec(args.iter().take(idx(&arity)).cloned().collect());
-    let app = lean_calls::lean::expr::mk_app_n(e.get_app_fn().clone(), &prefix);
+    let app = slean_data::vocab::expr::mk_app_n(e.get_app_fn().clone(), &prefix);
     let ty = infer_type(m, &app)?;
     let mut result_type = to_lcnf_type(m, ty)?;
     let type_name = cases_info.ind_name().clone();
@@ -1191,7 +1190,7 @@ pub fn visit_cases(
     }
     let iv = ind_val.clone();
     let is_pred: lean_types::Boxed<bool> = lift_meta(m, move |meta| {
-        lean_calls::lean::meta::basic::is_inductive_predicate_val(meta, iv.clone())
+        slean_meta::basic_misc::exports::is_inductive_predicate_val(meta, iv.clone())
             .map(lean_types::Boxed::new)
     })?;
     if is_pred.get() {
@@ -1222,7 +1221,7 @@ pub fn visit_cases(
                     let outer = <LArray<Expr> as Value>::cast_ref(&caps[0]);
                     let params = LArray::<Expr>::from_obj(a[0].clone());
                     let ind_app = Expr::from_obj(a[1].clone());
-                    let fa = lean_calls::lean::expr::get_app_fn_args(ind_app);
+                    let fa = slean_data::vocab::expr::get_app_fn_args(ind_app);
                     let index_args: Vec<Expr> = fa.snd().iter().skip(num_params).cloned().collect();
                     let mut field_args = Vec::with_capacity(num_ctor_fields);
                     for i in 0..num_ctor_fields {
@@ -1238,8 +1237,10 @@ pub fn visit_cases(
                                         "visitCases: a telescope parameter is a free variable"
                                     );
                                 };
-                                let ty =
-                                    lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                                let ty = slean_meta::meta_basic::exports::fvar_id_get_type(
+                                    meta,
+                                    fvar_id.clone(),
+                                )?;
                                 mk_lc_proof(ty)
                             }
                         };
@@ -1261,7 +1262,7 @@ pub fn visit_cases(
             )
         })?;
         let f = at(&args, idx(cases_info.alts_range().lower()));
-        let app = lean_calls::lean::expr::mk_app_n(f, &field_args);
+        let app = slean_data::vocab::expr::mk_app_n(f, &field_args);
         if Nat::small(args.len()) == arity0 {
             return lt::visit(m, app);
         }
@@ -1400,9 +1401,9 @@ pub fn visit_and_iff_rec_core(m: &mut ToLcnfM<'_>, e: Expr, minor_pos: &Nat) -> 
                 .get(idx(minor_pos))
                 .cloned()
                 .expect("visitAndIffRecCore: the minor premise in bounds");
-            let minor = lean_calls::lean::expr::beta(minor, LArray::from_vec(vec![ha, hb]));
+            let minor = slean_data::vocab::expr2::beta(minor, LArray::from_vec(vec![ha, hb]));
             let rest = LArray::from_vec(args.iter().skip(5).cloned().collect());
-            lt::visit(m, lean_calls::lean::expr::mk_app_n(minor, &rest))
+            lt::visit(m, slean_data::vocab::expr::mk_app_n(minor, &rest))
         })
     })
 }
@@ -1483,7 +1484,7 @@ pub fn visit_proj_fn(
     )?;
     lt::visit(
         m,
-        lean_calls::lean::expr::beta(f, LArray::from_vec(e.get_app_args())),
+        slean_data::vocab::expr2::beta(f, LArray::from_vec(e.get_app_args())),
     )
 }
 
@@ -2329,7 +2330,7 @@ pub fn seq_to_code_go(
                         c
                     }
                 } else if matches!(
-                    lean_calls::lean::expr::head_beta(p.r#type().clone()).view(),
+                    slean_data::vocab::expr2::head_beta(p.r#type().clone()).view(),
                     ExprView::ForallE { .. }
                 ) {
                     // `cases` produces a function: a local function holds the result instead of a
@@ -2475,7 +2476,7 @@ pub fn visit_with_ptr_eq(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
             lean_calls::lean::compiler::lcnf::with_ptr_eq::check_with_ptr_eq_type(meta, ty.clone())
         })?;
         let f = Expr::r#const(with_ptr_eq_unsafe(), us);
-        lt::visit_core(m, lean_calls::lean::expr::mk_app_n(f, &args))
+        lt::visit_core(m, slean_data::vocab::expr::mk_app_n(f, &args))
     })
 }
 
@@ -2527,7 +2528,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                     let major = at(&args, arity);
                     let major = lt::expand_no_confusion_major(m, major, num_non_prop_fields)?;
                     let rest: Vec<Expr> = args.iter().skip(arity + 1).cloned().collect();
-                    let major = lean_calls::lean::expr::mk_app_n(major, &LArray::from_vec(rest));
+                    let major = slean_data::vocab::expr::mk_app_n(major, &LArray::from_vec(rest));
                     lt::visit(m, major)
                 })
             };
@@ -2541,22 +2542,16 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                         lean_calls::lean::meta::basic::whnf(meta, rhs.clone())
                     })?;
                     let lhs = lift_meta(m, move |meta| {
-                        lean_calls::lean::meta::whnf::to_ctor_if_lit(meta, lhs.clone())
+                        slean_meta::whnf::exports::to_ctor_if_lit(meta, lhs.clone())
                     })?;
                     let rhs = lift_meta(m, move |meta| {
-                        lean_calls::lean::meta::whnf::to_ctor_if_lit(meta, rhs.clone())
+                        slean_meta::whnf::exports::to_ctor_if_lit(meta, rhs.clone())
                     })?;
                     let lc = lift_meta(m, move |meta| {
-                        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
-                            meta,
-                            lhs.clone(),
-                        )
+                        slean_meta::dec_level::exports::is_constructor_app_q(meta, lhs.clone())
                     })?;
                     let rc = lift_meta(m, move |meta| {
-                        lean_calls::lean::meta::ctor_recognizer::is_constructor_app_q(
-                            meta,
-                            rhs.clone(),
-                        )
+                        slean_meta::dec_level::exports::is_constructor_app_q(meta, rhs.clone())
                     })?;
                     match (lc.get(), rc.get()) {
                         (Some(lv), Some(rv)) => {
@@ -2576,7 +2571,7 @@ pub fn visit_no_confusion(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                                     slean_core::rt::message::ToMessageData::to_message_data(
                                         "code generator failed, unsupported occurrence of `",
                                     ),
-                                    lean_calls::lean::message::of_const_name(
+                                    slean_data::vocab::message_format::of_const_name_port(
                                         decl_name.clone(),
                                         false,
                                     ),
@@ -2614,8 +2609,9 @@ fn num_non_prop_fields(
                     let ExprView::Fvar { fvar_id } = p.view() else {
                         unreachable!("forallTelescope: a parameter is a free variable");
                     };
-                    let ty = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
-                    if !lean_calls::lean::meta::infer_type::is_prop(meta, ty)? {
+                    let ty =
+                        slean_meta::meta_basic::exports::fvar_id_get_type(meta, fvar_id.clone())?;
+                    if !slean_meta::infer_type::exports::is_prop(meta, ty)? {
                         n = n.add(&Nat::small(1));
                     }
                 }
@@ -2699,7 +2695,7 @@ pub fn constant_replacer_inline_matcher(
             us.clone(),
             false,
         )?;
-        return Ok(lean_types::Option::some(lean_calls::lean::expr::beta(
+        return Ok(lean_types::Option::some(slean_data::vocab::expr2::beta(
             value,
             args.clone(),
         )));
@@ -2730,7 +2726,7 @@ fn inline_matcher_aux(
     if i < app.alt_num_params.len() {
         let alt_idx = i + app.first_alt;
         let alt = normalize_alt(m, args[alt_idx].clone(), app.alt_num_params[i])?;
-        let n = lean_calls::lean::core_m::mk_fresh_user_name(m.core_mut(), ALT_NAME.get().clone())?;
+        let n = slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), ALT_NAME.get().clone())?;
         let ty = slean_meta::imports::infer_type(m, alt.clone())?;
         m.with_let_decl(n, ty, alt, false, 0, |m, x| {
             args[alt_idx] = x.clone();
@@ -2745,7 +2741,7 @@ fn inline_matcher_aux(
             app.us.clone(),
             false,
         )?;
-        let value = lean_calls::lean::expr::beta(value, LArray::from_vec(args));
+        let value = slean_data::vocab::expr2::beta(value, LArray::from_vec(args));
         slean_meta::binding::exports::mk_let_fvars(
             m,
             &LArray::from_vec(let_fvars),
@@ -2800,10 +2796,8 @@ fn normalize_alt(
             }
             if xs.len() > num_params {
                 let body = lambda_fvars(m, xs[num_params..].to_vec(), body)?;
-                let n = lean_calls::lean::core_m::mk_fresh_user_name(
-                    m.core_mut(),
-                    K_NAME.get().clone(),
-                )?;
+                let n =
+                    slean_env::core_m_ops::mk_fresh_user_name(m.core_mut(), K_NAME.get().clone())?;
                 let ty = slean_meta::imports::infer_type(m, body.clone())?;
                 let body = m.with_let_decl(n, ty, body, false, 0, |m, x| {
                     slean_meta::binding::exports::mk_let_fvars(

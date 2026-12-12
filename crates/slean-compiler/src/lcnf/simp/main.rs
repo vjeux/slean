@@ -90,7 +90,7 @@ impl Simp {
                     if compiler_m::in_base_phase(m)? {
                         // Instances' `[inline]` attributes are for their methods, lambda lifted in
                         // the base phase.
-                        if lean_calls::lean::meta::instances::is_instance(
+                        if slean_meta::instances::exports::is_instance(
                             m.inner_mut(),
                             decl.to_signature().name(),
                         )? {
@@ -819,8 +819,7 @@ impl Simp {
         if !crate::lcnf::basic_ports::entries::has_local_inst(m.inner_mut(), info_type)? {
             return Ok(None);
         }
-        if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone())
-        {
+        if slean_env::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone()) {
             return Ok(None);
         }
         let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?

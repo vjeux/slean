@@ -77,7 +77,7 @@ pub fn init_fn_postponed_compile_decls_ext() -> Result<Obj, IoError> {
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
         Shared::new(lean_containers::tree_map::raw::empty()).into_inner(),
     );
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         Shared::new(descr).into_inner(),
     )

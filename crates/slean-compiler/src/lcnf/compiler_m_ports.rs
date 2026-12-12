@@ -1121,9 +1121,8 @@ pub mod m_entries {
             lean_types::lean::compiler::lcnf::l_ctx::LCtx::cast_ref(&field(&st, 0)),
             pu,
         );
-        let opts = lean_calls::lean::core_m::checked_options(
-            lean_types::lean::core_m::Context::cast_ref(cc),
-        );
+        let opts =
+            slean_env::core_m_ops::checked_options(lean_types::lean::core_m::Context::cast_ref(cc));
         // `{}` : `MetavarContext`.
         let mctx = lean_calls::lean::metavar_context::INST_INHABITED_METAVAR_CONTEXT
             .get()
@@ -1389,7 +1388,7 @@ pub mod m_entries {
         let (new_list, new_map) = (field(&new_state, 0), field(&new_state, 1));
         let old_list = field(old_state, 0);
         let step = cache_replay_step_pap(beq, hash, new_map, inh).into_obj();
-        let entries = lean_calls::lean::environment::take_new_entries(
+        let entries = slean_env::environment::take_new_entries(
             lean_types::List::<Obj>::from_obj(new_list),
             lean_types::List::<Obj>::cast_ref(&old_list),
         );
@@ -1454,11 +1453,11 @@ pub mod m_entries {
         let f = cache_insert_lam_0_pap(a, beq.into_obj(), hash.into_obj(), b).into_obj();
         m.modify_env(|env| {
             let env = if ext.log_writes() {
-                lean_calls::lean::environment::panic_unlogged_write(ext.clone(), &env)
+                slean_env::environment::panic_unlogged_write(ext.clone(), &env)
             } else {
                 env
             };
-            lean_calls::lean::environment::modify_state_core(
+            slean_env::environment::modify_state_core(
                 ext.clone(),
                 env,
                 f,
@@ -1495,7 +1494,7 @@ pub mod m_entries {
         use lean_types::lean::environment::{EnvExtension, EnvExtensionApi as _};
         use lean_types::prelude::*;
         let ext = EnvExtension::<Obj>::cast_ref(ext.as_obj());
-        let s = lean_calls::lean::environment::get_state_unsafe(
+        let s = slean_env::environment::get_state_unsafe(
             &Inhabited::mk(cache_empty()),
             ext,
             m.env(),

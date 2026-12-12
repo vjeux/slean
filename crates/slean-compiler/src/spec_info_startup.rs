@@ -63,7 +63,7 @@ pub fn init_fn_spec_extension() -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty_spec_state());
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         Shared::new(descr).into_inner(),
     )

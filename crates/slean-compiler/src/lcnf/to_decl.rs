@@ -151,7 +151,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     let Some(info) = get_decl_info_q(m.inner(), &decl_name) else {
         let msg = slean_core::m!(
             "declaration `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` not found"
         );
         return throw(m, msg);
@@ -205,7 +205,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
     else {
         let msg = slean_core::m!(
             "declaration `",
-            lean_calls::lean::message::of_const_name(decl_name.clone(), false),
+            slean_data::vocab::message_format::of_const_name_port(decl_name.clone(), false),
             "` does not have a value"
         );
         return throw(m, msg);
@@ -223,7 +223,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
             None,
             false,
             |mm, xs, body| {
-                let body = lean_calls::lean::meta::basic::eta_expand(mm, body)?;
+                let body = slean_meta::basic_misc::exports::eta_expand(mm, body)?;
                 let xs = LArray::from_vec(xs.to_vec());
                 lean_calls::lean::meta::basic::mk_lambda_f_vars(
                     mm, &xs, body, false, true, false, true, 1,

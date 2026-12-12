@@ -70,7 +70,7 @@ pub fn init_fn_function_summaries_ext() -> Result<Obj, IoError> {
         false,
     );
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(empty_summaries());
-    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+    slean_env::env_extension::register_simple_persistent_env_extension(
         &inhabited,
         Shared::new(descr).into_inner(),
     )

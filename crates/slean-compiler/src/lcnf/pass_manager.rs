@@ -524,7 +524,7 @@ pub mod instance_entries {
         let type_name = ["Lean", "Compiler", "LCNF", "PassInstaller"]
             .iter()
             .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)));
-        let r = Except::<LString, Obj>::from_obj(lean_calls::lean::environment::eval_const_check(
+        let r = Except::<LString, Obj>::from_obj(slean_env::environment::eval_const_check(
             env, &opts, type_name, decl_name,
         ));
         let err = match r.view() {
@@ -532,7 +532,7 @@ pub mod instance_entries {
             ExceptView::Error { a0 } => a0.clone(),
             _ => unreachable!("an Except"),
         };
-        let msg = lean_calls::lean::message::string_to_message_data(err);
+        let msg = slean_data::vocab::message_format::string_to_message_data_port(err);
         let msg = m.add_message_context(msg)?;
         Err(Exception::error(m.ref_(), msg))
     }

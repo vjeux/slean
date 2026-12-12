@@ -86,7 +86,7 @@ pub fn init_fn_folder_ext() -> Result<Obj, IoError> {
         PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, export_entries_fn().into_obj());
     // `Inhabited σ`, unused by the registration (the compiled `_redArg` drops it).
     let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(initial.into_obj());
-    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+    slean_env::environment::register_persistent_env_extension_unsafe(
         &inhabited,
         Shared::new(descr).into_inner(),
     )

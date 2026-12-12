@@ -2916,7 +2916,7 @@ pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),
         ExceptView::Error { a0 } => {
-            let msg = lean_calls::lean::message::string_to_message_data(a0.clone());
+            let msg = slean_data::vocab::message_format::string_to_message_data_port(a0.clone());
             Err(crate::lcnf::types::throw_core_error(m, msg))
         }
     }
@@ -2960,7 +2960,7 @@ pub fn get_folder_core_unsafe_entry(
     opts: &lean_types::lean::data::options::Options,
     decl_name: Name,
 ) -> Obj {
-    lean_calls::lean::environment::eval_const_check(
+    slean_env::environment::eval_const_check(
         env,
         opts,
         name(&["Lean", "Compiler", "LCNF", "Simp", "ConstantFold", "Folder"]),
