@@ -153,14 +153,15 @@ pub fn reprove_decl(
     let value = Expr::from_obj(slean_elab::command::lift_term_elab_m(m, x.into_obj())?);
     let decl = Declaration::defn_decl(DefinitionVal::mk(
         ConstantVal::mk(
-            unique_name,
+            unique_name.clone(),
             slean_data::vocab::declaration::level_params(&info),
             ty,
         ),
         value,
         ReducibilityHints::opaque(),
         DefinitionSafety::Safe,
-        lean_types::List::nil(),
+        // `all`'s default `[name]` (DefinitionVal, Lean/Declaration.lean:119)
+        lean_types::List::cons(unique_name, lean_types::List::nil()),
     ));
     let add =
         Closure::from_monadic_fn_with::<CoreFamily>(vec![decl.into_obj()], 0, |core, caps, _| {
