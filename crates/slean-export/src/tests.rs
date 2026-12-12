@@ -173,6 +173,98 @@ fn names_and_levels_across_chunks_do_not_matter() {
     }
 }
 
+/// spec 014 FR5: the names the parsers intern themselves (while the thread interning records
+/// in file order is behind) are the names that thread would intern: the same expressions and
+/// declaration names at any thread count and either split of the work; and a name defined
+/// twice still sends the read to the general parser, which reports it.
+#[test]
+fn names_interned_by_parsers_do_not_matter() {
+    // Names whose prefixes are anonymous, just before, a few lines back or hundreds of names
+    // back (often in an earlier chunk), with numeric components.
+    let mut text = String::new();
+    text.push_str("{\"ie\":0,\"sort\":0}\n");
+    let (mut name, mut ie) = (0u64, 1u64);
+    for i in 0..60_000u64 {
+        name += 1;
+        let pre = match i % 4 {
+            0 => 0,
+            1 => name - 1,
+            2 => name.saturating_sub(500),
+            _ => name.saturating_sub(2),
+        };
+        text.push_str(&format!(
+            "{{\"in\":{name},\"str\":{{\"pre\":{pre},\"str\":\"n{}\"}}}}\n",
+            i % 97
+        ));
+        if i % 3 == 0 {
+            name += 1;
+            text.push_str(&format!(
+                "{{\"in\":{name},\"num\":{{\"i\":{i},\"pre\":{}}}}}\n",
+                name - 1
+            ));
+        }
+        text.push_str(&format!(
+            "{{\"const\":{{\"name\":{name},\"us\":[]}},\"ie\":{ie}}}\n"
+        ));
+        ie += 1;
+        text.push_str(&format!(
+            "{{\"forallE\":{{\"binderInfo\":\"default\",\"body\":{},\"name\":{name},\"type\":0}},\"ie\":{ie}}}\n",
+            ie - 1
+        ));
+        ie += 1;
+        if i % 1000 == 999 {
+            text.push_str(&format!(
+                "{{\"axiom\":{{\"isUnsafe\":false,\"levelParams\":[],\"name\":{name},\"type\":{}}}}}\n",
+                ie - 1
+            ));
+        }
+    }
+    let src = SliceSource(text.as_bytes());
+    let len = text.len() as u64;
+    assert!(chunking(len, 3).1 > 8, "several chunks per parser");
+    let shape = |s: &slean_term::Frozen, id: u32| {
+        let n = s.expr(ExprId(id));
+        let kids = match n.view() {
+            ExprView::App(f, a) => [f.0, a.0, u32::MAX],
+            ExprView::Lam(_, t, b, _) | ExprView::Pi(_, t, b, _) => [t.0, b.0, u32::MAX],
+            _ => [u32::MAX; 3],
+        };
+        (n.kind(), n.hash(), n.loose_bvar_range(), n.flags(), kids)
+    };
+    let names = |e: &Export| -> Vec<String> {
+        e.decls
+            .iter()
+            .map(|d| match d {
+                ExportDecl::Constant(c) => e.store.name_to_string(c.name()),
+                _ => panic!("only axioms"),
+            })
+            .collect()
+    };
+    // The records thread interns every name.
+    let base = read_fast_with(&src, len, 1, usize::MAX).expect("the fast path");
+    assert_eq!(base.decls.len(), 60);
+    for (threads, help_lag) in [(1, 0), (3, 0), (8, 0), (3, 1), (8, usize::MAX)] {
+        let e = read_fast_with(&src, len, threads, help_lag).expect("the fast path");
+        for id in 0..ie as u32 {
+            assert_eq!(
+                shape(&base.store, id),
+                shape(&e.store, id),
+                "expression {id}, {threads} threads, help after {help_lag} chunks"
+            );
+        }
+        assert_eq!(names(&base), names(&e), "{threads} threads, {help_lag}");
+    }
+    let twice = "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"a\"}}\n\
+                 {\"in\":1,\"str\":{\"pre\":0,\"str\":\"b\"}}\n\
+                 {\"ie\":0,\"sort\":0}\n";
+    let src = SliceSource(twice.as_bytes());
+    assert!(read_fast_with(&src, twice.len() as u64, 1, 0).is_none());
+    match read_bytes(twice.as_bytes(), 1) {
+        Err(err) => assert!(err.to_string().contains("defined twice"), "{err}"),
+        Ok(_) => panic!("a name defined twice must be rejected"),
+    }
+}
+
 /// The fast path gives the general parser's record for every line it accepts, and accepts
 /// the common layouts.
 #[test]

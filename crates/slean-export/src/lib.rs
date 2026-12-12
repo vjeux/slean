@@ -156,6 +156,13 @@ struct Chunk {
 #[derive(Clone, Copy)]
 struct Placer<'s> {
     store: &'s Store,
+    /// The id maps, for the names a parser interns itself.
+    maps: &'s Maps,
+    /// The chunks the thread interning records in file order has consumed: a parser
+    /// interns its names itself only while that thread is behind.
+    records_at: &'s AtomicUsize,
+    /// How far behind (in chunks) that thread must be for a parser to intern names.
+    help_lag: usize,
     /// This chunk's index (literal and level-list references are chunk-relative
     /// until the fix-up pass).
     chunk: u32,
@@ -269,6 +276,15 @@ fn parse_chunk(
         fallback: false,
     };
     let read_start = start.saturating_sub(1);
+    // The fast path interns names as it parses them (see below), while the thread interning
+    // records in file order is behind.
+    let mut names = placer.map(|p| (p.store.builder(), p));
+    let help = placer.is_some_and(|p| {
+        p.chunk as usize
+            >= p.records_at
+                .load(Ordering::Relaxed)
+                .saturating_add(p.help_lag)
+    });
     let mut buf = Vec::new();
     let want = (end - read_start) as usize + (1 << 16);
     if let Err(e) = read_range(src, &mut buf, read_start, want) {
@@ -294,6 +310,30 @@ fn parse_chunk(
             match r {
                 Rec::Expr { id, e } if placer.is_some() => {
                     place(placer.expect("checked"), id, e, &mut chunk);
+                }
+                // The fast path interns the string of a name here, in parallel. While the
+                // thread interning records in file order is behind (`help`), it interns the
+                // name too when its prefix is already interned (by any thread), and leaves
+                // the rest to that thread.
+                Rec::Name { id, pre, comp } if let Some((b, p)) = names.as_mut() => {
+                    let comp = match comp {
+                        Comp::Str(s) => Comp::Sid(b.intern_str(chunk.ar.str(s))),
+                        c => c,
+                    };
+                    match p.maps.names.get(pre).filter(|_| help) {
+                        Some(prefix) => {
+                            let n = match comp {
+                                Comp::Sid(s) => b.intern_name(NameView::Str(NameId(prefix), s)),
+                                Comp::Num(v) => b.intern_name(NameView::Num(NameId(prefix), v)),
+                                Comp::Str(_) => unreachable!("interned above"),
+                            };
+                            if !p.maps.names.insert(id, n.0) {
+                                // Defined twice: the slow path reads the file and reports it.
+                                chunk.fallback = true;
+                            }
+                        }
+                        None => chunk.recs.push(Rec::Name { id, pre, comp }),
+                    }
                 }
                 r => chunk.recs.push(r),
             }
@@ -364,6 +404,13 @@ fn chunking(size: u64, threads: usize) -> (u64, usize) {
 /// builds its index in bulk. Returns `None` when the file is anything else (or
 /// malformed), for the slow path to read or report it.
 fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
+    // The parsers help with names once the records are two rounds of chunks behind.
+    read_fast_with(src, size, threads, 2 * threads.max(1))
+}
+
+/// [`read_fast`], with parsers interning names while the thread interning records in file
+/// order is at least `help_lag` chunks behind theirs (0: always; `usize::MAX`: never).
+fn read_fast_with(src: &dyn Source, size: u64, threads: usize, help_lag: usize) -> Option<Export> {
     let times = std::env::var_os("SLEAN_READ_TIMES").is_some();
     let t0 = std::time::Instant::now();
     let threads = threads.max(1);
@@ -374,6 +421,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     store.reserve_exprs((size / 18).min(u64::from(LOCAL_BIT) - 1) as u32 + 1);
     let id_bound = (size / 4).min(u64::from(LOCAL_BIT) - 1) + 1;
     let next = AtomicUsize::new(0);
+    let records_at = AtomicUsize::new(0);
     let bail = AtomicBool::new(false);
     // Names, levels and declarations are interned in file order on this thread while
     // the workers parse later chunks. The expression count is only known once every
@@ -386,12 +434,14 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     let mut n: u64 = 0;
     let mut t_parsed = t0;
     let mut t_built = t0;
+    // The time the thread interning records in file order spends interning them.
+    let mut records_busy = std::time::Duration::ZERO;
     let (tx, rx) = mpsc::channel::<(usize, Chunk)>();
     let (btx, brx) = mpsc::channel::<(u32, u32, u32, Chunk)>();
     let brx = std::sync::Mutex::new(brx);
     std::thread::scope(|s| {
         for _ in 0..threads {
-            let (next, bail, store) = (&next, &bail, &store);
+            let (next, bail, store, maps, records_at) = (&next, &bail, &store, &maps, &records_at);
             let tx = tx.clone();
             s.spawn(move || {
                 loop {
@@ -403,6 +453,9 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
                     let end = (start + chunk_size).min(size);
                     let placer = Placer {
                         store,
+                        maps,
+                        records_at,
+                        help_lag,
                         chunk: k as u32,
                         id_bound,
                     };
@@ -472,6 +525,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
                     bail.store(true, Ordering::Relaxed);
                     break 'chunks;
                 }
+                let busy = std::time::Instant::now();
                 let recs = std::mem::take(&mut c.recs);
                 for r in recs {
                     if load.record(r, &c.ar).is_err() {
@@ -479,6 +533,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
                         break 'chunks;
                     }
                 }
+                records_busy += busy.elapsed();
                 load.line += c.lines;
                 // Dense numbering: this chunk's expressions are the next ids.
                 let (lo, hi) = (n, n + c.n_exprs);
@@ -497,6 +552,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
                     break 'chunks;
                 }
                 consumed += 1;
+                records_at.store(consumed, Ordering::Relaxed);
             }
         }
         t_parsed = std::time::Instant::now();
@@ -519,7 +575,7 @@ fn read_fast(src: &dyn Source, size: u64, threads: usize) -> Option<Export> {
     }
     if times {
         eprintln!(
-            "read phases: parse and records {:.2?}, builder done {:.2?} later, index {:.2?}",
+            "read phases: parse and records {:.2?} (records interned in {records_busy:.2?}), builder done {:.2?} later, index {:.2?}",
             t_parsed - t0,
             t_built.saturating_duration_since(t_parsed),
             t3.elapsed()
@@ -690,7 +746,7 @@ impl IdMap {
     fn get(&self, id: u64) -> Option<u32> {
         if id < DENSE_LIMIT {
             let c = self.dense[(id >> ID_CHUNK_BITS) as usize].get()?;
-            let v = c[(id & ((1 << ID_CHUNK_BITS) - 1)) as usize].load(Ordering::Relaxed);
+            let v = c[(id & ((1 << ID_CHUNK_BITS) - 1)) as usize].load(Ordering::Acquire);
             (v != NO_ID).then_some(v)
         } else {
             let m = self.sparse.lock().unwrap_or_else(|p| p.into_inner());
@@ -698,7 +754,10 @@ impl IdMap {
         }
     }
 
-    /// Inserts; false if the id was already defined. Only one thread inserts.
+    /// Inserts; false if the id was already defined. The parsers insert the names they intern
+    /// (each its own chunk's) while the thread that interns records in file order inserts the
+    /// rest: an id is claimed once, and its value is published (Release) to the threads that
+    /// read it (Acquire) along with the store's node it names.
     #[inline(always)]
     fn insert(&self, id: u64, v: u32) -> bool {
         if id < DENSE_LIMIT {
@@ -708,11 +767,8 @@ impl IdMap {
                     .collect()
             });
             let slot = &c[(id & ((1 << ID_CHUNK_BITS) - 1)) as usize];
-            if slot.load(Ordering::Relaxed) != NO_ID {
-                return false;
-            }
-            slot.store(v, Ordering::Relaxed);
-            true
+            slot.compare_exchange(NO_ID, v, Ordering::Release, Ordering::Relaxed)
+                .is_ok()
         } else {
             let mut m = self.sparse.lock().unwrap_or_else(|p| p.into_inner());
             m.insert(id, v).is_none()
@@ -853,6 +909,7 @@ impl<'s, 'm> Load<'s, 'm> {
                 let pre = self.name(pre)?;
                 let n = match comp {
                     Comp::Str(s) => self.b.mk_name_str(pre, ar.str(s)),
+                    Comp::Sid(s) => self.b.intern_name(NameView::Str(pre, s)),
                     Comp::Num(v) => self.b.mk_name_num(pre, v),
                 };
                 if !self.maps.names.insert(id, n.0) {

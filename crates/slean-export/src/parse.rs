@@ -1,8 +1,8 @@
 //! Parsing one NDJSON line into a record that still refers to export ids.
 
 use crate::json::{JResult, P};
-use slean_term::BinderInfo;
 use slean_term::decl::{DefinitionSafety, QuotKind, ReducibilityHints};
+use slean_term::{BinderInfo, StrId};
 
 /// A range of bytes in a chunk's text arena.
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +21,8 @@ pub(crate) struct NumSpan {
 #[derive(Clone, Copy, Debug)]
 pub(crate) enum Comp {
     Str(Span),
+    /// A string component the parser already interned (the fast path).
+    Sid(StrId),
     Num(u64),
 }
 
