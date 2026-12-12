@@ -841,12 +841,14 @@ lean_obj::import! {
 
 /// `builtin_initialize registerTraceClass `Compiler.simpleGround (inherited := true)`: its `initFn`.
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::register_trace_class_init(
-        &["Lean", "Compiler", "LCNF", "SimpleGroundExpr"],
-        &["Lean", "Compiler", "LCNF"],
-        1728217338,
-        &["Compiler", "simpleGround"],
-        true,
+    slean_core::rt::trace::register_trace_classes(
+        &[("Compiler.simpleGround", true)],
+        crate::hygienic_private_name(
+            &["Lean", "Compiler", "LCNF", "SimpleGroundExpr"],
+            &["Lean", "Compiler", "LCNF", "initFn"],
+            1728217338,
+            2,
+        ),
     )
 }
 

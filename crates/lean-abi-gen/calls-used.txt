@@ -1240,6 +1240,7 @@ lean::compiler::lcnf::infer_type::mk_cases_result_type
 lean::compiler::lcnf::internalize::code_internalize
 lean::compiler::lcnf::internalize::decl_internalize
 lean::compiler::lcnf::internalize::normalize_f_var_ids
+lean::compiler::lcnf::irrelevant::has_trivial_structure_q
 lean::compiler::lcnf::l_ctx::DEFAULT
 lean::compiler::lcnf::l_ctx::add_fun_decl
 lean::compiler::lcnf::l_ctx::add_let_decl
@@ -1312,7 +1313,6 @@ lean::compiler::lcnf::to_impure::TAGGED_RETURN_ATTR
 lean::compiler::lcnf::to_impure_type::CTOR_LAYOUT_EXT
 lean::compiler::lcnf::to_impure_type::IMPURE_TYPE_EXT
 lean::compiler::lcnf::to_impure_type::compile_inductives
-lean::compiler::lcnf::to_impure_type::has_trivial_impure_structure_q
 lean::compiler::lcnf::to_lcnf::apply_to_any
 lean::compiler::lcnf::to_lcnf::aux
 lean::compiler::lcnf::to_lcnf::beq

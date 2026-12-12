@@ -177,6 +177,22 @@ pub fn get_const_info<'a, H: TraceM<'a>>(h: &mut H, n: Name) -> CoreResult<Const
     get_const_info_with(h, n, &mut default_add)
 }
 
+/// `getConstVal constName` (src/Lean/MonadEnv.lean): the constant's `ConstantVal` from
+/// `Environment.findConstVal?` (no wait on an asynchronous constant's value), else the
+/// unknown-constant error.
+pub fn get_const_val<'a, H: TraceM<'a>>(
+    h: &mut H,
+    n: Name,
+) -> CoreResult<lean_types::lean::declaration::ConstantVal> {
+    match lean_calls::lean::environment::find_const_val_q(env_of(h), n.clone(), false)
+        .get()
+        .cloned()
+    {
+        Some(c) => Ok(c),
+        None => throw_unknown_constant_with(h, n, &mut default_add),
+    }
+}
+
 /// `getAsyncConstInfo constName skipRealize`, `AddErrorMessageContext.add` given.
 pub fn get_async_const_info_with<'a, H: TraceM<'a>>(
     h: &mut H,
