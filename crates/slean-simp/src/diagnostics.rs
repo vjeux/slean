@@ -170,7 +170,7 @@ pub fn mk_diag_messages(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<Vec<MessageD
 
 /// `reportDiag diag`.
 pub fn report_diag(m: &mut MetaM<'_>, diag: &Diagnostics) -> R<()> {
-    if !lc::core_m::is_diagnostics_enabled(m.core_mut())? {
+    if !slean_env::core_m_ops::is_diagnostics_enabled(m.core_mut())? {
         return Ok(());
     }
     slean_meta::abstract_nested_proofs::without_exporting(m, |m| {

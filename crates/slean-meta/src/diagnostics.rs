@@ -230,7 +230,7 @@ pub fn append_section(
 
 /// `reportDiag`.
 pub fn report_diag(m: &mut MetaM<'_>) -> R<()> {
-    if !lc::core_m::is_diagnostics_enabled(m.core_mut())? {
+    if !slean_env::core_m_ops::is_diagnostics_enabled(m.core_mut())? {
         return Ok(());
     }
     crate::abstract_nested_proofs::without_exporting(m, |m| {

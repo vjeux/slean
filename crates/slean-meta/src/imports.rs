@@ -704,7 +704,7 @@ pub fn fvar_id_throw_unknown<T: Value>(m: &mut MetaM<'_>, id: FVarId) -> MetaRes
 
 /// `Core.checkInterrupted`.
 pub fn core_check_interrupted(c: &mut CoreM<'_>) -> MetaResult<()> {
-    lc::core_m::check_interrupted(c).map(drop)
+    slean_core::rt::imports::core_check_interrupted(c)
 }
 
 /// `ProjReductionKind.yesWithDelta`.

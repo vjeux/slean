@@ -29,20 +29,41 @@ pub fn core_check_system(m: &mut CoreM<'_>, module: &str) -> CoreResult<()> {
     lc::core_m::check_system(m, s).map(drop)
 }
 
-/// `Lean.Core.checkInterrupted`.
+/// `Lean.Core.checkInterrupted` (src/Lean/CoreM.lean): the interrupt exception once the
+/// context's cancellation token is set.
 pub fn core_check_interrupted(m: &mut CoreM<'_>) -> CoreResult<()> {
-    lc::core_m::check_interrupted(m).map(drop)
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    use lean_types::lean::exception::ExceptionApi as _;
+    if let Some(tk) = m.ctx().to_cold().cancel_tk_q().get() {
+        if lean_calls::init::system::cancel_token::is_set(tk) {
+            use lean_types::lean::data::kv_map::{KVMap, KVMapApi as _};
+            let id = lc::exception::INTERRUPT_EXCEPTION_ID.get().clone();
+            return Err(Exception::internal(id, KVMap::mk(lean_types::List::nil())));
+        }
+    }
+    Ok(())
 }
 
-/// `Lean.Core.checkMaxHeartbeatsCore moduleName optionName max`.
+/// `Lean.Core.checkMaxHeartbeatsCore moduleName optionName max` (src/Lean/CoreM.lean): unless
+/// `max` is `0`, the heartbeat error once more than `max` heartbeats ran since the context's
+/// initial count.
 pub fn core_check_max_heartbeats_core(
     m: &mut CoreM<'_>,
     module: &str,
     option_name: &Name,
     max: &Nat,
 ) -> CoreResult<()> {
-    lc::core_m::check_max_heartbeats_core(m, LString::new(module), option_name.clone(), max)
-        .map(drop)
+    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
+    if max.is_zero() {
+        return Ok(());
+    }
+    let num = lean_calls::init::system::io::get_num_heartbeats();
+    let init = m.ctx().to_cold().init_heartbeats().clone();
+    if Nat::sub(&num, &init) > *max {
+        let mn = Name::str(Name::anonymous(), LString::new(module));
+        return lc::core_m::throw_max_heartbeat(m, mn, option_name.clone(), max).map(drop);
+    }
+    Ok(())
 }
 
 /// `Lean.replaceRef ref oldRef`: `ref` when it has a position, else `oldRef`.
