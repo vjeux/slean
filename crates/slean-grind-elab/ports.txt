@@ -320,6 +320,7 @@ Lean.Elab.Tactic.Grind.instHashableSimpCacheKey = derived::lean_elab_tactic_grin
 Lean.Elab.Tactic.Grind = module
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM = gen_constants::c_l_lean_elab_tactic_grind_instalternativegrindtacticm
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfig
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprConfigInteractive = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprconfiginteractive
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprCutsatConfig = gen_constants::c_l_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_instevalexprcutsatconfig

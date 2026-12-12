@@ -3,6 +3,7 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
@@ -12,8 +13,21 @@ lean_obj::import! {
     fn f_l_lean_parser_termparser(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_termParser";
     fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
     fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+    pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
+    pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
+    pap fn p_l_lean_meta_instmonadmetam_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__0___boxed" / 7;
+    pap fn p_l_lean_meta_instmonadmetam_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Meta_instMonadMetaM___lam__1___boxed" / 9;
+    pap fn p_l_lean_prettyprinter_delaborator_failure_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_failure___boxed" / 8;
+    pap fn p_l_lean_prettyprinter_delaborator_orelse_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_orElse___boxed" / 10;
     pap fn p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadreaderofsubexpranalyzem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadReaderOfSubExprAnalyzeM___lam__0___boxed" / 7;
     pap fn p_l_lean_prettyprinter_delaborator_topdownanalyze_instmonadwithreaderofsubexpranalyzem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_PrettyPrinter_Delaborator_TopDownAnalyze_instMonadWithReaderOfSubExprAnalyzeM___lam__0___boxed" / 10;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_3_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__3" / 6;
+    pap fn p_l_readert_instapplicativeofmonad_redarg_lam_4_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instApplicativeOfMonad___redArg___lam__4" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_0_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__0" / 6;
+    pap fn p_l_readert_instfunctorofmonad_redarg_lam_1_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instFunctorOfMonad___redArg___lam__1" / 6;
+    pap fn p_l_readert_pure_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
 }
 
 lean_obj::global! {
@@ -534,6 +548,193 @@ pub fn c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_4() -> 
         let x_3 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_1();
         let x_4 = c_l_lean_prettyprinter_delaborator_declsigwithid_formatter_closed_0();
         f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_1();
+        let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
+        let x_4 = x_2.ctor().expect("a constructor object").field(2).clone();
+        let x_5 = x_2.ctor().expect("a constructor object").field(3).clone();
+        let x_6 = x_2.ctor().expect("a constructor object").field(4).clone();
+        let x_7 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_2();
+        let x_8 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_3();
+        let x_9 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_3.clone()));
+        let x_10 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_3.clone()));
+        let x_11 = lean_obj::Obj::new_ctor(0, [x_9.clone(), x_10.clone()], 0).finish();
+        let x_12 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_6.clone(),
+        ));
+        let x_13 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_5.clone(),
+        ));
+        let x_14 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_4.clone(),
+        ));
+        let x_15 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_11.clone(),
+                x_7.clone(),
+                x_14.clone(),
+                x_13.clone(),
+                x_12.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_16 = lean_obj::Obj::new_ctor(0, [x_15.clone(), x_8.clone()], 0).finish();
+        let x_17 = f_l_statereft_x27_instmonad_redarg(x_16.clone());
+        let x_18 = x_17.ctor().expect("a constructor object").field(0).clone();
+        let _x_19 = lean_obj::Obj::boxed(0);
+        let x_21 = x_18.ctor().expect("a constructor object").field(0).clone();
+        let x_22 = x_18.ctor().expect("a constructor object").field(2).clone();
+        let x_23 = x_18.ctor().expect("a constructor object").field(3).clone();
+        let x_24 = x_18.ctor().expect("a constructor object").field(4).clone();
+        let _x_25 = lean_obj::Obj::boxed(0);
+        let x_27 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_4();
+        let x_28 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_5();
+        let x_29 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_21.clone()));
+        let x_30 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_21.clone()));
+        let x_31 = lean_obj::Obj::new_ctor(0, [x_29.clone(), x_30.clone()], 0).finish();
+        let x_32 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_24.clone(),
+        ));
+        let x_33 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_23.clone(),
+        ));
+        let x_34 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_22.clone(),
+        ));
+        let x_60 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_31.clone(),
+                x_27.clone(),
+                x_34.clone(),
+                x_33.clone(),
+                x_32.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_35 = x_60.clone();
+        let x_59 = lean_obj::Obj::new_ctor(0, [x_35.clone(), x_28.clone()], 0).finish();
+        let x_36 = x_59.clone();
+        let x_37 = f_l_statereft_x27_instmonad_redarg(x_36.clone());
+        let x_38 = x_37.ctor().expect("a constructor object").field(0).clone();
+        let x_39 = x_38.ctor().expect("a constructor object").field(0).clone();
+        let x_40 = x_38.ctor().expect("a constructor object").field(2).clone();
+        let x_41 = x_38.ctor().expect("a constructor object").field(3).clone();
+        let x_42 = x_38.ctor().expect("a constructor object").field(4).clone();
+        let _x_43 = lean_obj::Obj::boxed(0);
+        let x_45 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_1_1(
+            x_42.clone(),
+        ));
+        let x_46 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_3_1(
+            x_41.clone(),
+        ));
+        let x_47 = lean_obj::Value::into_obj(p_l_readert_instapplicativeofmonad_redarg_lam_4_1(
+            x_40.clone(),
+        ));
+        let x_48 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_0_1(x_39.clone()));
+        let x_49 =
+            lean_obj::Value::into_obj(p_l_readert_instfunctorofmonad_redarg_lam_1_1(x_39.clone()));
+        let x_50 = lean_obj::Obj::new_ctor(0, [x_48.clone(), x_49.clone()], 0).finish();
+        let x_51 = lean_obj::Value::into_obj(p_l_readert_pure_boxed_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_37.clone(),
+        ));
+        let x_56 = lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_50.clone(),
+                x_51.clone(),
+                x_47.clone(),
+                x_46.clone(),
+                x_45.clone(),
+            ],
+            0,
+        )
+        .finish();
+        let x_52 = x_56.clone();
+        let x_53 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_6();
+        let x_54 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_7();
+        lean_obj::Obj::new_ctor(0, [x_52.clone(), x_53.clone(), x_54.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_0`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_1`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_0();
+        f_l_statereft_x27_instmonad_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_2`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_3`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_core_instmonadcorem_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_4`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_5`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_meta_instmonadmetam_lam_1_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_6`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_prettyprinter_delaborator_failure_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_7`
+pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_prettyprinter_delaborator_orelse_boxed_0())
     });
     V.get().clone()
 }

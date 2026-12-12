@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ef2d5b5c8cb73ba1
+//! ports.txt fingerprint: 7b1320484a7a1309
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -504,8 +504,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_instMonadGetStructM];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_instMonadGetStructM "_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.instMonadGetStructM"] meta [];
     port "Lean.Meta.Grind.AC.pp?" = crate::ac::pp::entry_pp_q {
         fn l_Lean_Meta_Grind_AC_pp_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_AC_pp_x3f___boxed;
@@ -513,6 +514,7 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.AC.PP.0.Lean.Meta.Grind.AC.push" = crate::ac::pp::push {
         fn l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_push(x0: lean_obj::LArray<lean_types::lean::message::MessageData>, x1: lean_types::Option<lean_types::lean::message::MessageData>) -> lean_obj::LArray<lean_types::lean::message::MessageData>;
     }
+    global l___private_Lean_Meta_Tactic_Grind_AC_PP_0__Lean_Meta_Grind_AC_instMonadGetStructM = crate::gen_constants::c_l_private_lean_meta_tactic_grind_ac_pp_0_lean_meta_grind_ac_instmonadgetstructm;
 }
 
 lean_obj::export! {
@@ -1645,8 +1647,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM, l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateM, l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingM", constant l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateM "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCommRingStateM", constant l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadGetVarM"] meta [];
     port "Lean.Meta.Grind.Arith.CommRing.pp?" = crate::arith::comm_ring::pp::pp_q {
         fn l_Lean_Meta_Grind_Arith_CommRing_pp_x3f(x0: &lean_types::lean::meta::tactic::grind::types::Goal, x1: &lean_obj::LArray<lean_types::lean::meta::sym::arith::types::CommRing>, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::Option<lean_types::lean::message::MessageData> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Grind_Arith_CommRing_pp_x3f___boxed;
@@ -1658,6 +1661,9 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.push" = crate::arith::comm_ring::pp::entry_push {
         fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_push(x0: lean_obj::LArray<lean_types::lean::message::MessageData>, x1: lean_types::Option<lean_types::lean::message::MessageData>) -> lean_obj::LArray<lean_types::lean::message::MessageData>;
     }
+    global l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingM = crate::gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringm;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadCommRingStateM = crate::gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadcommringstatem;
+    global l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM = crate::gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm;
 }
 
 lean_obj::export! {
@@ -4009,8 +4015,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Meta_Grind_Arith_Linear_instMonadRingLinearM "Lean.Meta.Grind.Arith.Linear.instMonadRingLinearM", constant l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM "Lean.Meta.Grind.Arith.Linear.instMonadRingStateLinearM", constant l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM "Lean.Meta.Grind.Arith.Linear.instMonadGetVarLinearM"] meta [];
     port "Lean.Meta.Grind.Arith.Linear.get'" = crate::arith::linear::linear_m::get_prime {
         fn l_Lean_Meta_Grind_Arith_Linear_get_x27(x0: slot restored, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_types::lean::meta::tactic::grind::arith::linear::types::State via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_Arith_Linear_get_x27___boxed;
@@ -4087,6 +4094,7 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM___lam__1___boxed;
     }
     global l_Lean_Meta_Grind_Arith_Linear_instMonadGetVarLinearM = crate::arith::comm_ring::instances::inst_monad_get_var_linear_m;
+    global l_Lean_Meta_Grind_Arith_Linear_instMonadRingStateLinearM = crate::gen_constants::c_l_lean_meta_grind_arith_linear_instmonadringstatelinearm;
 }
 
 lean_obj::export! {
@@ -11240,11 +11248,6 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_instAndThenVarCollector = crate::gen_constants::c_l_lean_meta_grind_instandthenvarcollector;
     global l_Lean_Meta_Grind_instCoeFunVarRenameForallVar = crate::gen_constants::c_l_lean_meta_grind_instcoefunvarrenameforallvar;
-}
-
-lean_obj::export! {
-    pending lean_meta_tactic_grind_arith_commring_pp_pending;
-    global l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_PP_0__Lean_Meta_Grind_Arith_CommRing_instMonadGetVarM = crate::gen_constants::c_l_private_lean_meta_tactic_grind_arith_commring_pp_0_lean_meta_grind_arith_commring_instmonadgetvarm;
 }
 
 lean_obj::export! {
