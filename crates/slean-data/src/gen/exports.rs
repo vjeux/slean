@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 385b2e09b9051617
+//! ports.txt fingerprint: 63e884b5ad806cf3
 
 lean_obj::export! {
     module lean = "Lean";
@@ -9603,6 +9603,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Expr, runtime_initialize_Init_Data_Ord_UInt, runtime_initialize_Init_Data_ToString_Macro] meta [];
     forward [
+        l_Lean_AxiomVal_isUnsafeEx___boxed(O) -> O; // Lean.AxiomVal.isUnsafeEx (boxed)
         l_Lean_ConstantInfo_hasValue(O, u8) -> u8; // Lean.ConstantInfo.hasValue def (@& Object, UInt8) : UInt8
         l_Lean_ConstantInfo_hasValue___boxed(O, O) -> O; // Lean.ConstantInfo.hasValue (boxed)
         l_Lean_ConstantInfo_hints(O) -> O; // Lean.ConstantInfo.hints def (@& Object) : TObject
@@ -9634,12 +9635,26 @@ lean_obj::export! {
         l_Lean_ConstantInfo_value_x21___boxed(O, O) -> O; // Lean.ConstantInfo.value! (boxed)
         l_Lean_ConstantInfo_value_x3f(O, u8) -> O; // Lean.ConstantInfo.value? def (Object, UInt8) : TObject
         l_Lean_ConstantInfo_value_x3f___boxed(O, O) -> O; // Lean.ConstantInfo.value? (boxed)
+        l_Lean_ConstructorVal_isUnsafeEx___boxed(O) -> O; // Lean.ConstructorVal.isUnsafeEx (boxed)
+        l_Lean_DefinitionVal_getSafetyEx___boxed(O) -> O; // Lean.DefinitionVal.getSafetyEx (boxed)
+        l_Lean_InductiveVal_isRecEx___boxed(O) -> O; // Lean.InductiveVal.isRecEx (boxed)
+        l_Lean_InductiveVal_isReflexiveEx___boxed(O) -> O; // Lean.InductiveVal.isReflexiveEx (boxed)
+        l_Lean_InductiveVal_isUnsafeEx___boxed(O) -> O; // Lean.InductiveVal.isUnsafeEx (boxed)
+        l_Lean_OpaqueVal_isUnsafeEx___boxed(O) -> O; // Lean.OpaqueVal.isUnsafeEx (boxed)
+        l_Lean_RecursorVal_isUnsafeEx___boxed(O) -> O; // Lean.RecursorVal.isUnsafeEx (boxed)
+        l_Lean_RecursorVal_kEx___boxed(O) -> O; // Lean.RecursorVal.kEx (boxed)
         l_Lean_ReducibilityHints_compare(O, O) -> u8; // Lean.ReducibilityHints.compare def (@& TObject, @& TObject) : UInt8
         l_Lean_ReducibilityHints_compare___boxed(O, O) -> O; // Lean.ReducibilityHints.compare (boxed)
+        l_Lean_ReducibilityHints_getHeightEx___boxed(O) -> O; // Lean.ReducibilityHints.getHeightEx (boxed)
         l_Lean_ReducibilityHints_isAbbrev(O) -> u8; // Lean.ReducibilityHints.isAbbrev def (@& TObject) : UInt8
         l_Lean_ReducibilityHints_isAbbrev___boxed(O) -> O; // Lean.ReducibilityHints.isAbbrev (boxed)
         l_Lean_ReducibilityHints_lt(O, O) -> u8; // Lean.ReducibilityHints.lt def (@& TObject, @& TObject) : UInt8
         l_Lean_ReducibilityHints_lt___boxed(O, O) -> O; // Lean.ReducibilityHints.lt (boxed)
+        l_Lean_mkConstructorValEx___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.mkConstructorValEx (boxed)
+        l_Lean_mkDefinitionValEx___boxed(O, O, O, O, O, O, O) -> O; // Lean.mkDefinitionValEx (boxed)
+        l_Lean_mkInductiveValEx___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.mkInductiveValEx (boxed)
+        l_Lean_mkQuotValEx___boxed(O, O, O, O) -> O; // Lean.mkQuotValEx (boxed)
+        l_Lean_mkRecursorValEx___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.mkRecursorValEx (boxed)
         lean_axiom_val_is_unsafe(O) -> u8; // Lean.AxiomVal.isUnsafeEx def (Object) : UInt8
         lean_constructor_val_is_unsafe(O) -> u8; // Lean.ConstructorVal.isUnsafeEx def (Object) : UInt8
         lean_definition_val_get_safety(O) -> u8; // Lean.DefinitionVal.getSafetyEx def (Object) : UInt8
@@ -11761,11 +11776,15 @@ lean_obj::export! {
         l_Lean_Level_Data_hasParam___boxed(O) -> O; // Lean.Level.Data.hasParam (boxed)
         l_Lean_Level_Data_hash(u64) -> u64; // Lean.Level.Data.hash def (UInt64) : UInt64
         l_Lean_Level_Data_hash___boxed(O) -> O; // Lean.Level.Data.hash (boxed)
+        l_Lean_Level_depthEx___boxed(O) -> O; // Lean.Level.depthEx (boxed)
         l_Lean_Level_hasMVar(O) -> u8; // Lean.Level.hasMVar def (@& TObject) : UInt8
+        l_Lean_Level_hasMVarEx___boxed(O) -> O; // Lean.Level.hasMVarEx (boxed)
         l_Lean_Level_hasMVar___boxed(O) -> O; // Lean.Level.hasMVar (boxed)
         l_Lean_Level_hasParam(O) -> u8; // Lean.Level.hasParam def (@& TObject) : UInt8
+        l_Lean_Level_hasParamEx___boxed(O) -> O; // Lean.Level.hasParamEx (boxed)
         l_Lean_Level_hasParam___boxed(O) -> O; // Lean.Level.hasParam (boxed)
         l_Lean_Level_hash(O) -> u64; // Lean.Level.hash def (@& TObject) : UInt64
+        l_Lean_Level_hashEx___boxed(O) -> O; // Lean.Level.hashEx (boxed)
         l_Lean_Level_hash___boxed(O) -> O; // Lean.Level.hash (boxed)
         l_Lean_Level_imax___override(O, O) -> O; // Lean.Level.imax._override def (TObject, TObject) : TObject
         l_Lean_Level_isMVar(O) -> u8; // Lean.Level.isMVar def (@& TObject) : UInt8
@@ -11790,6 +11809,8 @@ lean_obj::export! {
         l_Lean_mkLevelMax(O, O) -> O; // Lean.mkLevelMax def (TObject, TObject) : TObject
         l_Lean_mkLevelParam(O) -> O; // Lean.mkLevelParam def (TObject) : TObject
         l_Lean_mkLevelSucc(O) -> O; // Lean.mkLevelSucc def (TObject) : TObject
+        l_Lean_mkLevelZeroEx___redArg() -> O; // Lean.mkLevelZeroEx._redArg def (Void) : TObject
+        l_Lean_mkLevelZeroEx___redArg___boxed(O) -> O; // Lean.mkLevelZeroEx._redArg (boxed)
         lean_level_depth(O) -> u32; // Lean.Level.depthEx def (TObject) : UInt32
         lean_level_has_mvar(O) -> u8; // Lean.Level.hasMVarEx def (TObject) : UInt8
         lean_level_has_param(O) -> u8; // Lean.Level.hasParamEx def (TObject) : UInt8

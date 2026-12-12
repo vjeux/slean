@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5ee98f967fab378c
+//! ports.txt fingerprint: 47f558a773f725c0
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -112,6 +112,11 @@ lean_obj::export! {
     port "Lean.IR.EmitLLVM.instToStringRefcountKind._lam_0" = crate::options_startup::inst_to_string_refcount_kind_lam_0 {
         fn l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0(x0: u8) -> lean_obj::Obj;
         boxed l_Lean_IR_EmitLLVM_instToStringRefcountKind___lam__0___boxed;
+    }
+    port "Lean.IR.EmitLLVM.emitLhsSlot_" = crate::compiler::ir::emit_llvm::emit_lhs_slot_export {
+        fn l_Lean_IR_EmitLLVM_emitLhsSlot__(x0: usize, x1: lean_types::lean::compiler::ir::basic::VarId, x2: cell &lean_types::init::system::st::Ref<lean_obj::Obj, lean_types::lean::compiler::ir::emit_llvm::State>, x3: &lean_types::lean::compiler::ir::emit_llvm::Context, x4: void) -> eio lean_types::init::prelude::Except<lean_obj::LString, lean_types::Prod<lean_types::Boxed<usize>, lean_types::Boxed<usize>>>;
+        boxed l_Lean_IR_EmitLLVM_emitLhsSlot___00__boxed;
+        red_arg l_Lean_IR_EmitLLVM_emitLhsSlot___00__redArg(x1, x2 borrowed, void) boxed l_Lean_IR_EmitLLVM_emitLhsSlot___00__redArg___boxed;
     }
     global l_Lean_IR_EmitLLVM_instToStringRefcountKind = crate::gen_constants::c_l_lean_ir_emitllvm_insttostringrefcountkind;
 }
