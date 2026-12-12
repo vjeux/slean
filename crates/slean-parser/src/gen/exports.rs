@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6bb6ce1464ddafa
+//! ports.txt fingerprint: 33d5220a779b937e
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -210,6 +210,60 @@ lean_obj::export! {
     port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.797151674._hygCtx._hyg.2" = crate::options_startup::init_fn_builtin_verso_doc_strings {
         fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_797151674____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_797151674____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.101684723._hygCtx._hyg.2" = crate::doc_ext_startup::init_fn_doc_string_ext {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_obj::LString>;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.101684723._hygCtx._hyg.2" = crate::doc_ext_startup::doc_string_ext_lam_0 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_101684723____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2763720193._hygCtx._hyg.2" = crate::doc_ext_startup::init_fn_inherit_doc_string_ext {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.2763720193._hygCtx._hyg.2" = crate::doc_ext_startup::inherit_doc_string_ext_lam_0 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_2763720193____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2538023809._hygCtx._hyg.2" = crate::doc_ext_startup::init_fn_verso_doc_string_ext {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2538023809____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::doc_string::extension::VersoDocString>;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_2538023809____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.2538023809._hygCtx._hyg.2" = crate::doc_ext_startup::verso_doc_string_ext_lam_0 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_2538023809____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_2538023809____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2" = crate::doc_ext_startup::init_fn_module_doc_ext {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2" = crate::doc_ext_startup::module_doc_ext_lam_0 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_1._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2" = crate::doc_ext_startup::module_doc_ext_lam_1 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__1_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__1_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_2._@.Lean.DocString.Extension.1709132598._hygCtx._hyg.2" = crate::doc_ext_startup::module_doc_ext_lam_2 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__2_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__2_00___x40_Lean_DocString_Extension_1709132598____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2" = crate::doc_ext_startup::init_fn_verso_module_doc_ext {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_0._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2" = crate::doc_ext_startup::verso_module_doc_ext_lam_0 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__0_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_1._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2" = crate::doc_ext_startup::verso_module_doc_ext_lam_1 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__1_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__1_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DocString.Extension.0.Lean.initFn._lam_2._@.Lean.DocString.Extension.1795461544._hygCtx._hyg.2" = crate::doc_ext_startup::verso_module_doc_ext_lam_2 {
+        fn l___private_Lean_DocString_Extension_0__Lean_initFn___lam__2_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DocString_Extension_0__Lean_initFn___lam__2_00___x40_Lean_DocString_Extension_1795461544____hygCtx___hyg_2____boxed;
     }
 }
 
