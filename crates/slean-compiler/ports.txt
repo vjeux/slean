@@ -861,6 +861,7 @@ Lean.Compiler.LCNF.Simp.incInlineLocal = lcnf::simp::simp_m::entries::inc_inline
 Lean.Compiler.LCNF.Simp.addMustInline = lcnf::simp::simp_m::entries::add_must_inline
 Lean.Compiler.LCNF.Simp.addFunOcc = lcnf::simp::simp_m::entries::add_fun_occ
 Lean.Compiler.LCNF.Simp.addFunHoOcc = lcnf::simp::simp_m::entries::add_fun_ho_occ
+Lean.Compiler.LCNF = module
 Lean.Compiler.LCNF.Simp.Config = module
 Lean.Compiler.LCNF.Simp.updateFunDeclInfo = lcnf::simp::simp_m::entries::update_fun_decl_info
 Lean.Compiler.LCNF.Simp.FunDeclInfoMap.add = lcnf::simp::fun_decl_info::entries::add
