@@ -255,9 +255,8 @@ fn without_modifying_state<R>(
     x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
 ) -> Res<R> {
     let saved = get_goal(g);
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        goal.with_to_goal_state(gs.with_to_process(LArray::from_vec(Vec::new())))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
     });
     let r = x(g);
     g.state().update(move |_| saved);

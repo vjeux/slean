@@ -172,12 +172,14 @@ pub fn get_ext_theorems(g: &mut GoalM<'_>, ty: Expr) -> Res<LArray<ExtTheorem>> 
         LArray::from_vec(v)
     };
     let (k, t) = (key, thms.clone());
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let map = PersistentHashMap::<ExprPtr, LArray<ExtTheorem>>::cast_ref(gs.ext_thms()).clone();
-        let gs = gs.with_ext_thms(lean_obj::Obj::boxed(0));
-        let map = map.insert(k, t);
-        goal.with_to_goal_state(gs.with_ext_thms(map.into_obj()))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let map =
+                PersistentHashMap::<ExprPtr, LArray<ExtTheorem>>::cast_ref(gs.ext_thms()).clone();
+            let gs = gs.with_ext_thms(lean_obj::Obj::boxed(0));
+            let map = map.insert(k, t);
+            gs.with_ext_thms(map.into_obj())
+        })
     });
     Ok(thms)
 }
@@ -396,11 +398,10 @@ pub fn without_modifying_state<R>(
     g: &mut GoalM<'_>,
     x: impl FnOnce(&mut GoalM<'_>) -> Res<R>,
 ) -> Res<R> {
-    use lean_types::lean::meta::tactic::grind::types::{GoalApi, GoalStateApi};
+    use lean_types::lean::meta::tactic::grind::types::GoalStateApi;
     let saved = get_goal(g);
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        goal.with_to_goal_state(gs.with_to_process(LArray::from_vec(Vec::new())))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| gs.with_to_process(LArray::from_vec(Vec::new())))
     });
     let r = x(g);
     g.state().update(move |_| saved);

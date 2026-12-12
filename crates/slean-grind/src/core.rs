@@ -539,9 +539,11 @@ pub fn add_eq_step(g: &mut GoalM<'_>, lhs: Expr, rhs: Expr, proof: Expr, is_heq:
 
 /// `resetToProcess` (private).
 fn reset_to_process(g: &mut GoalM<'_>) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone().with_to_process(LArray::new());
-        goal.with_to_goal_state(gs)
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let gs = gs.with_to_process(LArray::new());
+            gs
+        })
     });
 }
 

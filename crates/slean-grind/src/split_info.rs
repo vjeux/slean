@@ -126,10 +126,11 @@ fn split_state(g: &mut GoalM<'_>) -> SplitState {
 }
 
 fn modify_split(g: &mut GoalM<'_>, f: impl FnOnce(SplitState) -> SplitState) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let s = gs.split().clone();
-        goal.with_to_goal_state(gs.with_split(f(s)))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let s = gs.split().clone();
+            gs.with_split(f(s))
+        })
     });
 }
 

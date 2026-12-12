@@ -25,10 +25,11 @@ name! {
 }
 
 fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let tp = gs.to_process().clone().push(el);
-        goal.with_to_goal_state(gs.with_to_process(tp))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let tp = gs.to_process().clone().push(el);
+            gs.with_to_process(tp)
+        })
     });
 }
 
