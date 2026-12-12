@@ -872,9 +872,37 @@ fn fr19_attribute(
     Ok(s)
 }
 
+/// The module a `pub use` in `code` re-exports `f` from (`pub use a::b::f;`,
+/// `pub use a::b::{f, g};`), as a crate-relative path.
+fn reexport_path(code: &str, f: &str) -> Option<String> {
+    let word = |s: &str| {
+        s.split(|c: char| !(c.is_alphanumeric() || c == '_'))
+            .any(|w| w == f)
+    };
+    let mut rest = code;
+    while let Some(i) = rest.find("pub use ") {
+        rest = &rest[i + "pub use ".len()..];
+        let stmt = rest.split(';').next().unwrap_or("");
+        if !word(stmt) {
+            continue;
+        }
+        let stmt: String = stmt.chars().filter(|c| !c.is_whitespace()).collect();
+        let module = match stmt.split_once("::{") {
+            Some((m, _)) => m.to_string(),
+            None => stmt.strip_suffix(&format!("::{f}"))?.to_string(),
+        };
+        let module = module
+            .strip_prefix("crate::")
+            .or_else(|| module.strip_prefix("self::"))
+            .unwrap_or(&module);
+        return Some(module.to_string());
+    }
+    None
+}
+
 /// The line of `fn f` among `lines` for the Rust path `path` (the one inside the path's inline
 /// module when there are several; a `macro_rules!` invocation's `f = …`/`f(…)` when there is no
-/// `fn`).
+/// `fn` and the file's macros pass attributes on, `$(#[$a:meta])*`).
 fn fn_line(lines: &[String], f: &str, path: &str) -> Result<usize, usize> {
     let defs: Vec<usize> = lines
         .iter()
@@ -893,12 +921,40 @@ fn fn_line(lines: &[String], f: &str, path: &str) -> Result<usize, usize> {
         let open = lines.iter().position(|l| {
             let t = l.trim_start();
             let t = t.strip_prefix("pub ").unwrap_or(t);
+            let t = t.strip_prefix("pub(crate) ").unwrap_or(t);
             t.starts_with(&format!("mod {inline} {{"))
         });
         match open {
-            Some(o) => defs.into_iter().filter(|d| *d > o).collect(),
+            Some(o) => {
+                // The inline module's extent: up to its closing brace.
+                let mut depth = 0i64;
+                let mut close = lines.len();
+                for (i, l) in lines.iter().enumerate().skip(o) {
+                    depth += l.matches('{').count() as i64 - l.matches('}').count() as i64;
+                    if depth <= 0 && i > o {
+                        close = i;
+                        break;
+                    }
+                }
+                defs.into_iter().filter(|d| *d > o && *d < close).collect()
+            }
             None => defs,
         }
+    } else {
+        defs
+    };
+    let defs = if defs.is_empty() && lines.iter().any(|l| l.contains("$(#[$")) {
+        lines
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| {
+                let t = l.trim_start();
+                t.strip_prefix(f).is_some_and(|r| {
+                    r.starts_with(" =") || r.starts_with('(') || r.starts_with(',')
+                })
+            })
+            .map(|(i, _)| i)
+            .collect()
     } else {
         defs
     };
@@ -1032,10 +1088,67 @@ fn run_fr19(root: &Path, krate: &str, only: &[String], write: bool) -> Result<()
                 problems.push(format!("{decl}: {}", d.other.join("; ")));
                 continue;
             }
-            let Some((file, f)) = rust_file(root, krate, path) else {
+            let Some((mut file, f)) = rust_file(root, krate, path) else {
                 problems.push(format!("{decl}: no file for {path}"));
                 continue;
             };
+            // A function re-exported (`pub use`) from another file: the crate's one definition.
+            let has_def = |p: &Path| {
+                std::fs::read_to_string(p).is_ok_and(|c| {
+                    let ls: Vec<String> = c.lines().map(str::to_string).collect();
+                    fn_line(&ls, &f, path).is_ok()
+                })
+            };
+            if !has_def(&file)
+                && let Some(target) = std::fs::read_to_string(&file)
+                    .ok()
+                    .and_then(|c| reexport_path(&c, &f))
+                && let Some((p, _)) = rust_file(root, krate, &format!("{target}::{f}"))
+                && has_def(&p)
+            {
+                file = p;
+            }
+            // Else the crate's one definition that is not a wrapper calling the original
+            // (`…::originals::f`), e.g. a module declared with `#[path]` or a raw identifier.
+            if !has_def(&file) {
+                let mut all = Vec::new();
+                crate::util::walk(&root.join("crates").join(krate).join("src"), &mut all);
+                let found: Vec<PathBuf> = all
+                    .into_iter()
+                    .filter(|p| {
+                        p.extension().is_some_and(|e| e == "rs")
+                            && !p
+                                .components()
+                                .any(|c| c.as_os_str().to_string_lossy().starts_with("gen"))
+                            && std::fs::read_to_string(p).is_ok_and(|c| {
+                                let ls: Vec<String> = c.lines().map(str::to_string).collect();
+                                fn_line(&ls, &f, path).is_ok_and(|at| {
+                                    !ls.get(at + 1).is_some_and(|n| n.contains("::originals::"))
+                                })
+                            })
+                    })
+                    .collect();
+                if let [one] = found.as_slice() {
+                    file = one.clone();
+                }
+            }
+            if !has_def(&file) {
+                let mut all = Vec::new();
+                crate::util::walk(&root.join("crates").join(krate).join("src"), &mut all);
+                let found: Vec<PathBuf> = all
+                    .into_iter()
+                    .filter(|p| {
+                        p.extension().is_some_and(|e| e == "rs")
+                            && !p
+                                .components()
+                                .any(|c| c.as_os_str().to_string_lossy().starts_with("gen"))
+                            && has_def(p)
+                    })
+                    .collect();
+                if let [one] = found.as_slice() {
+                    file = one.clone();
+                }
+            }
             let code = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
             if code.lines().take(12).any(|l| l.contains("do not edit"))
                 || file

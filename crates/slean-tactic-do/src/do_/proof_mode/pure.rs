@@ -265,6 +265,11 @@ pub mod exports {
         Ok(LOption::from_option(super::m_goal_pure_trivial(m, &goal)?))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mpure",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMPure",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Pure.lean:43"
+    )]
     pub fn elab_m_pure(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_pure(t, &stx)
