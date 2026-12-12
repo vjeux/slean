@@ -344,11 +344,7 @@ fn go_core(
         return Ok(Some(inst.clone()));
     }
     if let ExprView::Const { decl_name, .. } = inst.get_app_fn().view() {
-        lc::meta::wrap_instance::record_extra_mod_use_from_decl_at_wrap_instance(
-            m,
-            decl_name.clone(),
-            flags.is_meta,
-        )?;
+        slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, decl_name, flags.is_meta)?;
     }
     let w = m.whnf(inst.clone())?;
     let f = w.get_app_fn().clone();

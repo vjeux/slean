@@ -89,9 +89,7 @@ pub fn expand_coe_ported(m: &mut MetaM<'_>, e: Expr) -> R<(Expr, List<Name>)> {
                 let decl_name = decl_name.clone();
                 if is_coe_decl(m.env(), decl_name.clone()) {
                     let target = rec_proj_target(m, e, decl_name.clone())?;
-                    lc::meta::wrap_instance::record_extra_mod_use_from_decl_at_wrap_instance(
-                        m, target, false,
-                    )?;
+                    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &target, false)?;
                     if let Some(e2) = crate::whnf::unfold_definition_q(m, e, false)? {
                         if decl_name == *N_COE_COE.get() {
                             if let Some(inst) = e.get_app_args().get(2) {
