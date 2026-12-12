@@ -834,6 +834,12 @@ pub(crate) fn consume(
     if !slot.decl.0.ptr_eq(d) {
         return None;
     }
+    let start = logging().then(std::time::Instant::now);
+    let ran_ahead = logging()
+        && matches!(
+            *slot.state.lock().expect("speculation slot"),
+            State::Done(_)
+        );
     let spec = match take_spec(&slot) {
         Ok(s) => s,
         Err(why) => {
@@ -843,6 +849,9 @@ pub(crate) fn consume(
             return None;
         }
     };
+    // For the log: whether the speculation had finished when the real check came, or how long
+    // the real check waited for it.
+    let waited = start.map(|s| s.elapsed().as_micros()).unwrap_or(0);
     let same_tk = match &slot.cancel_tk {
         Some(t) => t.0.raw() == cancel_tk,
         None => cancel_tk.is_null(),
@@ -868,7 +877,16 @@ pub(crate) fn consume(
     let env = kenv.add(d, false).ok()?;
     add_heartbeats(spec.allocs);
     crate::interrupt::set_ticks(spec.ticks);
-    log(d, "hit");
+    if logging() {
+        log(
+            d,
+            &if ran_ahead {
+                "hit".to_string()
+            } else {
+                format!("hit after waiting {waited} us")
+            },
+        );
+    }
     Some(env)
 }
 
@@ -878,7 +896,12 @@ fn log(d: &Obj, what: &str) {
     if let Some(f) = log_file() {
         use std::io::Write;
         let name = crate::name::name_to_string(decl_val(d).to_constant_val().get_name());
-        let _ = writeln!(f.lock().expect("speculation log"), "{what}\t{name}");
+        // One write per line: processes share a log.
+        let line = format!("{what}\t{name}\n");
+        let _ = f
+            .lock()
+            .expect("speculation log")
+            .write_all(line.as_bytes());
     }
 }
 
