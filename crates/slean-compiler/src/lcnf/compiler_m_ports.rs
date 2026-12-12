@@ -1117,9 +1117,9 @@ pub mod m_entries {
         > as Value>::cast_ref(s));
         let phase = Context::cast_ref(c).phase();
         let pu = phase_to_purity(phase);
-        let lctx = lean_calls::lean::compiler::lcnf::l_ctx::to_local_context(
+        let lctx = crate::lcnf::l_ctx::entries::to_local_context(
             lean_types::lean::compiler::lcnf::l_ctx::LCtx::cast_ref(&field(&st, 0)),
-            pu as u8,
+            pu,
         );
         let opts = lean_calls::lean::core_m::checked_options(
             lean_types::lean::core_m::Context::cast_ref(cc),

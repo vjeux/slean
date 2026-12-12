@@ -110,8 +110,8 @@ fn bind_go(
         | CodeView::Del { k, .. }
         | CodeView::SetTag { k, .. } => {
             let k = bind_go(m, pu, k, f, jps)?;
-            Ok(lean_calls::lean::compiler::lcnf::basic::update_cont_imp(
-                pu as u8,
+            Ok(crate::lcnf::basic_ports::entries::update_cont_imp(
+                pu,
                 c.clone(),
                 k,
             ))

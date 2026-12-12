@@ -159,8 +159,8 @@ pub fn infer_const_type(
         let pu = sigma.fst().get();
         let decl = lean_types::lean::compiler::lcnf::basic::Decl::from_obj(sigma.snd().clone());
         return Ok(
-            lean_calls::lean::compiler::lcnf::basic::instantiate_type_level_params(
-                pu as u8,
+            crate::lcnf::basic_ports::entries::decl_instantiate_type_level_params(
+                pu,
                 decl,
                 us.clone(),
             ),

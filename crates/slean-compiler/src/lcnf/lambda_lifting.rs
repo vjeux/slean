@@ -394,11 +394,13 @@ pub fn eager_lambda_lifting_lam_0(
     lift_each(m, capacity, LArray::<Decl>::cast_ref(decls), |m, d| {
         // `isInstanceReducible` in CompilerM: `isInstanceReducibleCore (← getEnv) decl.name`.
         let env = slean_core::rt::core_m::CoreOps::env(m.inner());
-        let keep = lean_calls::lean::compiler::lcnf::basic::inlineable(0, d)
-            || lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
-                env,
-                d.to_signature().name().clone(),
-            );
+        let keep = crate::lcnf::basic_ports::entries::decl_inlineable(
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            d,
+        ) || lean_calls::lean::reducibility_attrs::is_instance_reducible_core(
+            env,
+            d.to_signature().name().clone(),
+        );
         if keep {
             Ok(LArray::from_vec(vec![d.clone()]))
         } else {

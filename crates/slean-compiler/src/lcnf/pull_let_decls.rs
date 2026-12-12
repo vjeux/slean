@@ -167,9 +167,9 @@ impl Pull<'_> {
 
 /// `FunDecl.updateValue decl value` (pure).
 fn fun_decl_update_value(m: &mut CompilerM<'_>, decl: &FunDecl, value: Code) -> Res<FunDecl> {
-    lean_calls::lean::compiler::lcnf::compiler_m::fun_decl_update_value(
+    crate::lcnf::compiler_m_ports::entries::fun_decl_update_value(
         m,
-        Purity::Pure as u8,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         decl.clone(),
         value,
     )
@@ -238,9 +238,9 @@ pub fn pull_instances() -> lean_types::lean::compiler::lcnf::pass_manager::Pass 
     }
     crate::closed!(
         lean_types::lean::compiler::lcnf::pass_manager::Pass,
-        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
             lean_calls::init::prelude::mk_str1(LString::new("pullInstances")),
-            0,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
             lean_obj::Value::into_obj(paps::decl_pull_instances()),
             lean_obj::Nat::from_u64(0),
         )

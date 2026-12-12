@@ -74,11 +74,7 @@ fn decl_code(decl: &Decl) -> Option<Code> {
 
 /// `shouldExportBody decl`.
 fn should_export_body(m: &mut CompilerM<'_>, pu: Purity, decl: &Decl) -> Res<bool> {
-    if lean_calls::lean::compiler::lcnf::basic::is_template_like(
-        m.inner_mut(),
-        pu as u8,
-        decl.clone(),
-    )? {
+    if crate::lcnf::basic_ports::entries::decl_is_template_like(m.inner_mut(), pu, decl.clone())? {
         return Ok(true);
     }
     let Some(code) = decl_code(decl) else {
@@ -101,7 +97,11 @@ pub fn mark_decl_public_rec(m: &mut CompilerM<'_>, pu: Purity, phase: u8, decl: 
         .modify_env(|env| set_decl_public(env, dn.clone()));
     if should_export_body(m, pu, decl)? {
         let env = m.inner().env().clone();
-        if !lean_calls::lean::compiler::lcnf::phase_ext::is_decl_transparent(env, phase, &dn) {
+        if !crate::lcnf::phase_ext::is_decl_transparent(
+            env,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
+            &dn,
+        ) {
             let cls = name(&["Compiler", "inferVisibility"]);
             slean_core::rt::trace::trace(&mut CompilerTrace(m), &cls, || {
                 slean_core::m!(
@@ -111,17 +111,20 @@ pub fn mark_decl_public_rec(m: &mut CompilerM<'_>, pu: Purity, phase: u8, decl: 
                 )
             })?;
             m.inner_mut().modify_env(|env| {
-                lean_calls::lean::compiler::lcnf::phase_ext::set_decl_transparent(
+                crate::lcnf::phase_ext::set_decl_transparent(
                     env,
-                    phase,
+                    lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
                     dn.clone(),
                 )
             });
         }
         if let Some(code) = decl_code(decl) {
             for r in collect_used_decls(&code) {
-                let found =
-                    lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_at_q(m, &r, phase)?;
+                let found = crate::lcnf::phase_ext::get_local_decl_at(
+                    m,
+                    &r,
+                    lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
+                )?;
                 if let Some(ref_decl) = found.get().cloned() {
                     if !is_decl_public(&m.inner().env().clone(), &r) {
                         let cls = name(&["Compiler", "inferVisibility"]);
@@ -317,7 +320,7 @@ fn check_meta_go(
             return throw(m, msg);
         }
         if ir_phases == 2 || (is_public && lean_calls::lean::private_name::is_private_name(&r)) {
-            let found = lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_q(m, &r)?;
+            let found = crate::lcnf::phase_ext::get_local_decl_q(m, &r)?;
             if let Some(sigma) = found.get().cloned() {
                 // `refDecl.castPurity! pu`.
                 let ref_decl = cast_purity(&sigma, pu);
@@ -441,9 +444,9 @@ pub fn check_template_visibility_run(
         for decl in decls.iter() {
             let dn = decl.to_signature().name().clone();
             if !lean_calls::lean::private_name::is_private_name(&dn)
-                && lean_calls::lean::compiler::lcnf::basic::is_template_like(
+                && crate::lcnf::basic_ports::entries::decl_is_template_like(
                     m.inner_mut(),
-                    Purity::Pure as u8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                     decl.clone(),
                 )?
             {
@@ -474,12 +477,16 @@ fn check_template_visibility_go(
             continue;
         }
         visited.push(r.clone());
-        let local = lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_at_q(m, &r, 0)?;
+        let local = crate::lcnf::phase_ext::get_local_decl_at(
+            m,
+            &r,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
+        )?;
         if let Some(local_decl) = local.get().cloned() {
             if lean_calls::lean::private_name::is_private_name(local_decl.to_signature().name())
-                && lean_calls::lean::compiler::lcnf::basic::is_template_like(
+                && crate::lcnf::basic_ports::entries::decl_is_template_like(
                     m.inner_mut(),
-                    Purity::Pure as u8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                     local_decl.clone(),
                 )?
             {

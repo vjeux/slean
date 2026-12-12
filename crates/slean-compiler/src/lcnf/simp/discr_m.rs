@@ -20,8 +20,6 @@ use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
 
-const PURE: u8 = lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8;
-
 type DiscrCtorMap = TreeMap<FVarId, CtorInfo>;
 type CtorDiscrMap = lean_types::lean::data::persistent_hash_map::PersistentHashMap<Expr, FVarId>;
 
@@ -48,8 +46,11 @@ pub fn find_ctor_q(d: &mut LcnfDiscrM<'_>, fvar_id: &FVarId) -> Res<Option<CtorI
     if let Some(info) = map.get(fvar_cmp, fvar_id) {
         return Ok(Some(info.clone()));
     }
-    let decl =
-        lean_calls::lean::compiler::lcnf::compiler_m::find_let_decl_q(compiler(d), PURE, fvar_id)?;
+    let decl = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
+        compiler(d),
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        fvar_id,
+    )?;
     let Some(decl) = decl.get() else {
         return Ok(None);
     };
@@ -112,7 +113,10 @@ pub fn with_discr_ctor_imp_update_ctx(
             let ctor = LetValue::r#const(ctor_val.to_constant_val().name().clone(), us, ctor_args);
             let map = map.insert(fvar_cmp, discr.clone(), info);
             let cmap = CtorDiscrMap::from_obj(ctx.ctor_discr_map().clone()).insert(
-                lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(PURE, ctor),
+                crate::lcnf::basic_ports::entries::let_value_to_expr(
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                    ctor,
+                ),
                 discr.clone(),
             );
             Ok(ctx
@@ -158,7 +162,7 @@ pub fn simp_ctor_discr_core_q(d: &mut LcnfDiscrM<'_>, e: &Expr) -> Res<Option<FV
     };
     let t1 = crate::lcnf::compiler_m_ports::entries::get_type(compiler(d), discr.clone())?;
     let t2 = crate::lcnf::infer_type::infer_type(compiler(d), e)?;
-    if !lean_calls::lean::compiler::lcnf::infer_type::eqv_types(t1, t2) {
+    if !crate::lcnf::infer_type::entries::eqv_types(t1, t2) {
         return Ok(None);
     }
     Ok(Some(discr))

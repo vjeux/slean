@@ -61,12 +61,9 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                         "' is invalid"
                     );
                     return throw_error(compiler(s), msg);
-                } else if lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_q(
-                    compiler(s),
-                    decl_name,
-                )?
-                .get()
-                .is_none()
+                } else if crate::lcnf::phase_ext::get_local_decl_q(compiler(s), decl_name)?
+                    .get()
+                    .is_none()
                 {
                     let msg = slean_core::m!(
                         "`inline` applied to non-local declaration '",
@@ -89,12 +86,10 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
             if !s.ctx().config().inline_defs() {
                 return Ok(None);
             }
-            let Some(sig) = lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(
-                compiler(s),
-                decl_name.clone(),
-            )?
-            .get()
-            .cloned() else {
+            let Some(sig) = crate::lcnf::phase_ext::get_decl_q(compiler(s), decl_name.clone())?
+                .get()
+                .cloned()
+            else {
                 return Ok(None);
             };
             if sig.fst().get() as u8 != PURE {
@@ -148,11 +143,12 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                 return Ok(None);
             }
             if inline_if_reduce {
-                let Some(param_idx) =
-                    lean_calls::lean::compiler::lcnf::basic::is_cases_on_param_q(PURE, &decl)
-                        .get()
-                        .cloned()
-                else {
+                let Some(param_idx) = crate::lcnf::basic_ports::entries::decl_is_cases_on_param_q(
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                    &decl,
+                )
+                .get()
+                .cloned() else {
                     return Ok(None);
                 };
                 let param_idx = nat(&param_idx);
@@ -164,18 +160,18 @@ pub fn inline_candidate_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<Inl
                     return Ok(None);
                 }
             }
-            let params = lean_calls::lean::compiler::lcnf::basic::instantiate_params_level_params(
-                PURE,
+            let params = crate::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 decl.clone(),
                 us.clone(),
             );
-            let value = lean_calls::lean::compiler::lcnf::basic::instantiate_value_level_params(
+            let value = crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
                 code,
                 decl.to_signature().level_params().clone(),
                 us.clone(),
             );
-            let f_type = lean_calls::lean::compiler::lcnf::basic::instantiate_type_level_params(
-                PURE,
+            let f_type = crate::lcnf::basic_ports::entries::decl_instantiate_type_level_params(
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 decl.clone(),
                 us.clone(),
             );

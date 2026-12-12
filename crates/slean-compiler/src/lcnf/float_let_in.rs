@@ -474,9 +474,9 @@ pub mod entries {
             Name,
             Name::str(Name::anonymous(), lean_obj::LString::new("floatLetIn"))
         );
-        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
             name,
-            phase,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
             decl_fn,
             Nat::from_obj(occurrence),
         )
@@ -510,7 +510,7 @@ pub mod monad_entries {
     }
 
     fn beq(a: &LeanDecision, b: &LeanDecision) -> bool {
-        lean_calls::lean::compiler::lcnf::float_let_in::beq(a, b)
+        crate::derived::lean_compiler_lcnf_float_let_in_inst_beq_decision_beq(a, b)
     }
 
     fn arms_get(arms: &ArmsMap, d: &LeanDecision) -> List<CodeDecl> {

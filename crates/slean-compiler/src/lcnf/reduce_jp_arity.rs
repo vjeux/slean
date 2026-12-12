@@ -164,9 +164,9 @@ pub mod entries {
                 lean_obj::LString::new("reduceJpArity")
             )
         );
-        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
             name,
-            phase,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
             crate::closed!(lean_obj::Obj, paps::decl_reduce_jp_arity().into_obj()),
             lean_obj::Nat::small(0),
         )

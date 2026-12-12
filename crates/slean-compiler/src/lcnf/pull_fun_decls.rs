@@ -227,9 +227,11 @@ lean_obj::import! {
 /// `pullFunDecls : Pass := .mkPerDeclaration `pullFunDecls .base Decl.pullFunDecls`.
 pub fn pull_fun_decls() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         Name::str(Name::anonymous(), lean_obj::LString::new("pullFunDecls")),
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+        ),
         lean_obj::Value::into_obj(decl_pull_fun_decls_closure()),
         lean_obj::Nat::small(0),
     )

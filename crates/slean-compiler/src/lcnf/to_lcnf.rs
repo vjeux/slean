@@ -913,7 +913,7 @@ pub fn to_lcnf_type(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Expr> {
     }
     let t0 = ty.clone();
     let t = lift_meta(m, move |meta| {
-        lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, t0.clone())
+        crate::lcnf::types::meta_entries::to_lcnf_type(meta, t0.clone())
     })?;
     let t = apply_to_any(m, t);
     let cached = t.clone();
@@ -936,7 +936,7 @@ pub fn visit_app_arg(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
     }
     if is_type_former_type(m, ty.clone())? {
         let ty_lcnf = to_lcnf_type(m, ty)?;
-        if lean_calls::lean::compiler::lcnf::types::is_predicate_type(ty_lcnf) {
+        if crate::lcnf::types::entries::is_predicate_type(ty_lcnf) {
             return Ok(Arg::erased());
         }
         return Ok(Arg::r#type(to_lcnf_type(m, e)?));
@@ -1062,7 +1062,7 @@ pub fn visit_app_core(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
         if let Some(ci) = ci.get() {
             return lt::visit_cases(m, ci.clone(), e);
         }
-        let arity = lean_calls::lean::compiler::lcnf::util::get_ctor_arity_q(
+        let arity = crate::lcnf::util::entries::get_ctor_arity_q(
             m.inner_mut().inner_mut(),
             decl_name.clone(),
         )?;
@@ -1118,7 +1118,7 @@ pub fn visit_lambda(m: &mut ToLcnfM<'_>, e: Expr) -> Res<Arg> {
                 let (body, e_type) = (r.snd().fst().clone(), r.snd().snd().clone());
                 let arg = with_expected_type(m, e_type, |m| lt::visit(m, body))?;
                 let c = lt::to_code(m, arg)?;
-                let decl = lean_calls::lean::compiler::lcnf::infer_type::mk_aux_fun_decl(
+                let decl = crate::lcnf::infer_type::entries::mk_aux_fun_decl(
                     m.inner_mut(),
                     ps,
                     c,
@@ -1285,8 +1285,7 @@ pub fn visit_cases(
     let mut alts = Vec::new();
     for (i, alt_info) in (lo..hi).zip(cases_info.alt_num_params().iter()) {
         let r = lt::visit_alt(m, alt_info.clone(), at(&args, i), nproofs.clone())?;
-        result_type =
-            lean_calls::lean::compiler::lcnf::types::join_types(r.fst().clone(), result_type);
+        result_type = crate::lcnf::types::entries::join_types(r.fst().clone(), result_type);
         alts.push(r.snd().clone());
     }
     let cases = lean_types::lean::compiler::lcnf::basic::Cases::mk(
@@ -1295,9 +1294,9 @@ pub fn visit_cases(
         discr_fvar,
         LArray::from_vec(alts),
     );
-    let aux = lean_calls::lean::compiler::lcnf::compiler_m::mk_aux_param(
+    let aux = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
         m.inner_mut(),
-        0,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         result_type,
         false,
     )?;
@@ -1674,9 +1673,9 @@ pub fn mk_param(m: &mut ToLcnfM<'_>, binder_name: Name, ty: Expr, borrow: bool) 
     use lean_types::lean::compiler::lcnf::to_lcnf::StateApi;
     let binder_name = cleanup_binder_name(m.inner_mut(), binder_name)?;
     let ty_lcnf = to_lcnf_type(m, ty.clone())?;
-    let p = lean_calls::lean::compiler::lcnf::compiler_m::mk_param(
+    let p = crate::lcnf::compiler_m_ports::entries::mk_param(
         m.inner_mut(),
-        0,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         binder_name.clone(),
         ty_lcnf,
         borrow,
@@ -1714,9 +1713,9 @@ pub fn mk_let_decl(
         ArgView::Fvar { fvar_id } => LetValue::fvar(fvar_id.clone(), LArray::from_vec(Vec::new())),
         _ => LetValue::erased(),
     };
-    let decl = lean_calls::lean::compiler::lcnf::compiler_m::mk_let_decl(
+    let decl = crate::lcnf::compiler_m_ports::entries::mk_let_decl(
         m.inner_mut(),
-        0,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         binder_name.clone(),
         ty_lcnf,
         value_lcnf,
@@ -2351,7 +2350,7 @@ pub fn seq_to_code_go(
                             added,
                         )
                     });
-                    let aux = lean_calls::lean::compiler::lcnf::bind::fun_decl_eta_expand(m, aux)?;
+                    let aux = crate::lcnf::bind::entries::fun_decl_eta_expand(m, aux)?;
                     Code::r#fun(aux, c)
                 } else {
                     let jp = it::mk_aux_jp_decl_prime(m, 0, p, c, jp_name())?;
@@ -2382,8 +2381,12 @@ pub fn push_element(
 
 /// `ToLCNF.mkUnreachable`: an auxiliary parameter of type `type` marking unreachable code.
 pub fn mk_unreachable(m: &mut ToLcnfM<'_>, ty: Expr) -> Res<Arg> {
-    let p =
-        lean_calls::lean::compiler::lcnf::compiler_m::mk_aux_param(m.inner_mut(), 0, ty, false)?;
+    let p = crate::lcnf::compiler_m_ports::entries::mk_aux_param(
+        m.inner_mut(),
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        ty,
+        false,
+    )?;
     let fvar_id = p.fvar_id().clone();
     push_element(
         m,

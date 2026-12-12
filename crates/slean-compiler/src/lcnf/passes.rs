@@ -175,17 +175,12 @@ fn save_all(
 ) -> Res<LArray<Decl>> {
     let mut out = Vec::with_capacity(decls.len());
     for d in decls.iter() {
-        let n = lean_calls::lean::compiler::lcnf::internalize::normalize_f_var_ids(
-            m.inner_mut(),
-            pu as u8,
-            d.clone(),
-        )?;
+        let n = crate::lcnf::internalize::normalize_fvar_ids(m.inner_mut(), pu, d.clone())?;
         save(m.inner_mut(), n.clone())?;
         if impure {
             let name = n.to_signature().name().clone();
-            m.inner_mut().modify_env(|env| {
-                lean_calls::lean::compiler::lcnf::phase_ext::record_final_impure_decl(env, name)
-            });
+            m.inner_mut()
+                .modify_env(|env| crate::lcnf::phase_ext::record_final_impure_decl(env, name));
             out.push(n);
         } else {
             out.push(d.clone());

@@ -315,9 +315,11 @@ lean_obj::import! {
 /// · |>.run)`.
 pub fn struct_proj_cases() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         Name::str(Name::anonymous(), lean_obj::LString::new("structProjCases")),
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono as u8,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono as u8,
+        ),
         lean_obj::Value::into_obj(struct_proj_cases_run_closure()),
         lean_obj::Nat::small(0),
     )
@@ -460,7 +462,7 @@ pub mod entries {
         let core = m.inner_mut();
         let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
             let mut m3 = m2.reborrow();
-            lean_calls::lean::compiler::lcnf::types::to_lcnf_type(&mut m3, ctor_type.clone())
+            crate::lcnf::types::meta_entries::to_lcnf_type(&mut m3, ctor_type.clone())
         });
         let mut ty = crate::lcnf::mono_types::to_mono_type_entry(m.inner_mut(), r?)?;
         let count = |n: &Nat| n.to_u64().map_or(usize::MAX, |n| n as usize);

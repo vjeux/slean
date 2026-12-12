@@ -6,8 +6,8 @@
 use lean_obj::LArray;
 use lean_types::init::prelude::Name;
 use lean_types::lean::compiler::lcnf::basic::{
-    CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Purity,
-    Signature, SignatureApi as _,
+    CodeView, Decl, DeclApi as _, DeclValue, FunDeclApi as _, Param, ParamApi as _, Signature,
+    SignatureApi as _,
 };
 use lean_types::lean::declaration::{ConstantInfo, ConstantInfoView};
 use lean_types::lean::environment::LeanEnvironment;
@@ -103,9 +103,9 @@ fn params_from_type_binders(m: &mut CompilerM<'_>, expr: &Expr) -> Res<LArray<Pa
                     && lean_calls::lean::compiler::borrowed_annotation::is_marked_borrowed(
                         binder_type,
                     );
-                params.push(lean_calls::lean::compiler::lcnf::compiler_m::mk_param(
+                params.push(crate::lcnf::compiler_m_ports::entries::mk_param(
                     m,
-                    Purity::Pure as u8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                     binder_name.clone(),
                     binder_type.clone(),
                     borrow,
@@ -232,13 +232,13 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         )?;
         Ok((ty, value))
     })?;
-    let code = lean_calls::lean::compiler::lcnf::to_lcnf::to_lcnf(m, value, ty.clone())?;
+    let code = crate::lcnf::to_lcnf::to_lcnf(m, value, ty.clone())?;
     let mut decl = match code.view() {
         CodeView::Fun { decl: fd, k, .. } if matches!(k.view(), CodeView::Return { .. }) => {
             let fd = fd.clone();
-            lean_calls::lean::compiler::lcnf::compiler_m::erase_fun_decl(
+            crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
                 m,
-                Purity::Pure as u8,
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 &fd,
                 false,
             )?;
@@ -263,7 +263,7 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         ),
     };
     // `toLCNF` may eta-reduce simple declarations.
-    decl = lean_calls::lean::compiler::lcnf::bind::decl_eta_expand(m, decl)?;
+    decl = crate::lcnf::bind::entries::decl_eta_expand(m, decl)?;
     let opts = m.inner().options().clone();
     if slean_core::rt::options::get_bool(
         &opts,
@@ -273,9 +273,9 @@ pub fn to_decl(m: &mut CompilerM<'_>, decl_name: Name) -> Res<Decl> {
         let mut ps = Vec::new();
         for p in decl.to_signature().params().iter() {
             ps.push(
-                lean_calls::lean::compiler::lcnf::compiler_m::update_param_borrow_imp(
+                crate::lcnf::compiler_m_ports::entries::update_param_borrow_imp(
                     m,
-                    Purity::Pure as u8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                     p.clone(),
                     false,
                 )?,

@@ -167,8 +167,8 @@ impl Cse {
                     if has_never_extract(m, decl.value()) {
                         pending.push(Pending::Let(c.clone(), decl));
                     } else {
-                        let key = lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(
-                            PURE,
+                        let key = crate::lcnf::basic_ports::entries::let_value_to_expr(
+                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                             decl.value().clone(),
                         );
                         match self.map.get(&key) {
@@ -188,8 +188,8 @@ impl Cse {
                 CodeView::Fun { decl, k } => {
                     let decl = self.fun_decl(m, decl)?;
                     if self.should_elim_fun_decls {
-                        let value = lean_calls::lean::compiler::lcnf::to_expr::fun_decl_to_expr(
-                            PURE,
+                        let value = crate::lcnf::to_expr::entries::fun_decl_to_expr(
+                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                             decl.clone(),
                             &lean_obj::LArray::new(),
                         );

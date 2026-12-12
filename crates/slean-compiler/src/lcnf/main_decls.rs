@@ -428,8 +428,12 @@ pub fn main(
                 lean_types::lean::compiler::lcnf::compiler_m::Phase::Base,
                 |cm| {
                     // the exported `PassManager.run` (this crate's port once switched on)
-                    lean_calls::lean::compiler::lcnf::main::run(cm, &decl_names, base_opts)
-                        .map(drop)
+                    crate::lcnf::main_decls::driver_entries::pass_manager_run(
+                        cm,
+                        &decl_names,
+                        base_opts,
+                    )
+                    .map(drop)
                 },
             )
         },
@@ -752,10 +756,7 @@ fn run_body(
             continue;
         }
         resume_compilation(m.inner_mut(), fn_name.clone(), base_opts.clone())?;
-        if lean_calls::lean::compiler::lcnf::public_decls_ext::is_decl_public(
-            m.inner().env(),
-            &fn_name,
-        ) {
+        if crate::lcnf::public_decls_ext::entries::is_decl_public(m.inner().env(), &fn_name) {
             continue;
         }
         let at = |m: &mut CompilerM<'_>, phase: Phase| {
@@ -953,9 +954,11 @@ fn run_body(
             let result = name(&["Compiler", "result"]);
             if is_tracing_enabled_for(m.inner(), &result) {
                 for decl in decls.iter() {
-                    let decl = lean_calls::lean::compiler::lcnf::internalize::normalize_f_var_ids(
+                    let decl = crate::lcnf::internalize::normalize_fvar_ids(
                         m.inner_mut(),
-                        Purity::Impure as u8,
+                        lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                            Purity::Impure as u8,
+                        ),
                         decl.clone(),
                     )?;
                     let phase = crate::lcnf::compiler_m_ports::get_phase(m);

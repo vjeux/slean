@@ -64,9 +64,11 @@ impl Live {
                 if self.visited_jps.contains(&FKey(fvar_id.clone())) {
                     return Ok(false);
                 }
-                let found = lean_calls::lean::compiler::lcnf::compiler_m::find_fun_decl_q(
+                let found = crate::lcnf::compiler_m_ports::entries::find_fun_decl_q(
                     m,
-                    Purity::Impure as u8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                        Purity::Impure as u8,
+                    ),
                     fvar_id,
                 )?;
                 // `let some decl ← findFunDecl? fvarId | unreachable!`: the panic message, then `false`.

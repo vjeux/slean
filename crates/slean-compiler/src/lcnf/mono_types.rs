@@ -99,12 +99,11 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
     if name_is1(decl_name, "lcAny") {
         return Ok(ANY_EXPR.get().clone());
     }
-    if let Some(info) =
-        lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(m, decl_name.clone())?
-            .get()
-            .cloned()
+    if let Some(info) = crate::lcnf::mono_types::has_trivial_structure_q(m, decl_name.clone())?
+        .get()
+        .cloned()
     {
-        let ctor_type = lean_calls::lean::compiler::lcnf::base_types::get_other_decl_base_type(
+        let ctor_type = crate::lcnf::base_types::entries::get_other_decl_base_type(
             m,
             info.ctor_name().clone(),
             List::nil(),
@@ -114,7 +113,7 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
             .to_u64()
             .map_or(usize::MAX, |n| n as usize);
         let ps: LArray<Expr> = args.iter().take(num_params).cloned().collect();
-        let inst = lean_calls::lean::compiler::lcnf::types::instantiate_forall(m, ctor_type, &ps)?;
+        let inst = crate::lcnf::types::entries::instantiate_forall(m, ctor_type, &ps)?;
         let field_idx = info.field_idx().to_u64().map_or(usize::MAX, |n| n as usize);
         let field_ty = get_param_types(&inst)
             .into_iter()
@@ -123,7 +122,7 @@ fn visit_app(m: &mut CoreM<'_>, f: &Expr, args: &[Expr]) -> Res<Expr> {
         return to_mono_type(m, &field_ty);
     }
     let mut result = Expr::r#const(decl_name.clone(), List::nil());
-    let mut ty = lean_calls::lean::compiler::lcnf::base_types::get_other_decl_base_type(
+    let mut ty = crate::lcnf::base_types::entries::get_other_decl_base_type(
         m,
         decl_name.clone(),
         us.clone(),

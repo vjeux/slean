@@ -1010,12 +1010,14 @@ lean_obj::import! {
 /// Decl.commonJoinPointArgs`.
 pub fn common_join_point_args() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
     use lean_types::init::prelude::Name;
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         Name::str(
             Name::anonymous(),
             lean_obj::LString::new("commonJoinPointArgs"),
         ),
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono as u8,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono as u8,
+        ),
         lean_obj::Value::into_obj(decl_common_join_point_args_closure()),
         lean_obj::Nat::small(0),
     )
@@ -1077,9 +1079,11 @@ pub mod entries {
 
     /// `findJoinPoints occurrence`: `.mkPerDeclaration `findJoinPoints .base Decl.findJoinPoints`.
     pub fn find_join_points(occurrence: Nat) -> Pass {
-        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
             crate::closed!(Name, name1("findJoinPoints")),
-            lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(
+                lean_types::lean::compiler::lcnf::compiler_m::Phase::Base as u8,
+            ),
             crate::closed!(lean_obj::Obj, paps::decl_find_join_points().into_obj()),
             occurrence,
         )
@@ -1113,9 +1117,9 @@ pub mod entries {
         decl_fn: lean_obj::Obj,
         occurrence: lean_obj::Obj,
     ) -> lean_obj::Obj {
-        lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+        crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
             crate::closed!(Name, name1("extendJoinPointContext")),
-            phase,
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
             decl_fn,
             Nat::from_obj(occurrence),
         )

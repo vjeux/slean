@@ -59,9 +59,9 @@ pub fn cse_pass(phase: Phase, should_elim_fun_decls: bool, occurrence: Nat) -> P
 /// `.mkPerDeclaration `cse phase (Decl.cse shouldElimFunDecls) occurrence`.
 pub fn cse_lam_0(should_elim_fun_decls: u8, phase: u8, occurrence: Obj) -> Obj {
     let name = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("cse")));
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         name,
-        phase,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
         paps::decl_cse(Obj::boxed(should_elim_fun_decls as usize)).into_obj(),
         Nat::from_obj(occurrence),
     )
@@ -86,9 +86,9 @@ pub fn simp_pass(
 /// `simp._lam_1 phase run occurrence _`: `.mkPerDeclaration `simp phase run occurrence`.
 pub fn simp_lam_1(phase: u8, run: Obj, occurrence: Obj) -> Obj {
     let name = crate::closed!(Name, Name::str(Name::anonymous(), LString::new("simp")));
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         name,
-        phase,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(phase),
         run,
         Nat::from_obj(occurrence),
     )
@@ -114,9 +114,9 @@ pub fn elim_dead_vars_pass(phase: Phase, occurrence: Nat) -> Pass {
         Name,
         Name::str(Name::anonymous(), LString::new("elimDeadVars"))
     );
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         name,
-        phase as u8,
+        phase,
         paps::decl_elim_dead_vars(Obj::boxed(pu as usize)).into_obj(),
         occurrence,
     )

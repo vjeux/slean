@@ -447,15 +447,12 @@ pub mod state_entries {
                     "index out of bounds",
                 )
             });
-            if !lean_calls::lean::compiler::lcnf::basic::inst_b_eq_arg_beq(
+            if !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(
                 0,
                 &arg,
                 &Arg::fvar(param.fvar_id().clone()),
-            ) && !lean_calls::lean::compiler::lcnf::basic::inst_b_eq_arg_beq(
-                0,
-                &arg,
-                &Arg::erased(),
-            ) {
+            ) && !crate::derived::lean_compiler_lcnf_inst_beq_arg_beq(0, &arg, &Arg::erased())
+            {
                 return None;
             }
         }

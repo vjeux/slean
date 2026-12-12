@@ -15,8 +15,6 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-const PURE: u8 = lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8;
-
 fn fvar_cmp(a: &FVarId, b: &FVarId) -> std::cmp::Ordering {
     lean_containers::name::quick_cmp(a.name(), b.name())
 }
@@ -128,7 +126,10 @@ pub fn attach_code_decls_go(
             i -= 1;
             continue;
         };
-        let fvar_id = lean_calls::lean::compiler::lcnf::basic::code_decl_fvar_id(PURE, &decl);
+        let fvar_id = crate::lcnf::basic_ports::entries::code_decl_fvar_id(
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            &decl,
+        );
         if is_used(s, &fvar_id) {
             code = match decl.view() {
                 CodeDeclView::Let { decl } => {
@@ -146,9 +147,9 @@ pub fn attach_code_decls_go(
                 _ => unreachable!("attachCodeDecls: an impure declaration"),
             };
         } else {
-            lean_calls::lean::compiler::lcnf::compiler_m::erase_code_decl(
+            crate::lcnf::compiler_m_ports::entries::erase_code_decl(
                 s.inner_mut().inner_mut(),
-                PURE,
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 &decl,
             )?;
         }

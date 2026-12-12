@@ -147,7 +147,7 @@ struct ToMono {
 impl ToMono {
     /// `Param.toMono`.
     fn param(&mut self, m: &mut CompilerM<'_>, p: &Param) -> Res<Param> {
-        if lean_calls::lean::compiler::lcnf::types::is_type_former_type(p.r#type().clone()) {
+        if crate::lcnf::types::entries::is_type_former_type(p.r#type().clone()) {
             self.type_params.insert(FKey(p.fvar_id().clone()));
         }
         let ty = to_mono_type(m.inner_mut(), p.r#type())?;
@@ -261,13 +261,12 @@ impl ToMono {
                 );
                 if let Some(ConstantInfoView::CtorInfo { val }) = info.get().map(|i| i.view()) {
                     let val = val.clone();
-                    if let Some(tinfo) =
-                        lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(
-                            m.inner_mut(),
-                            val.induct().clone(),
-                        )?
-                        .get()
-                        .cloned()
+                    if let Some(tinfo) = crate::lcnf::mono_types::has_trivial_structure_q(
+                        m.inner_mut(),
+                        val.induct().clone(),
+                    )?
+                    .get()
+                    .cloned()
                     {
                         let idx = nat_usize(val.num_params()) + nat_usize(tinfo.field_idx());
                         let v = arg_to_let_value(&arg_at(idx));
@@ -298,13 +297,12 @@ impl ToMono {
                 if self.type_params.contains(&FKey(r#struct.clone())) {
                     return Ok(LetValue::erased());
                 }
-                if let Some(tinfo) =
-                    lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(
-                        m.inner_mut(),
-                        type_name.clone(),
-                    )?
-                    .get()
-                    .cloned()
+                if let Some(tinfo) = crate::lcnf::mono_types::has_trivial_structure_q(
+                    m.inner_mut(),
+                    type_name.clone(),
+                )?
+                .get()
+                .cloned()
                 {
                     return Ok(if tinfo.field_idx() == idx {
                         LetValue::fvar(r#struct.clone(), no_args())
@@ -660,12 +658,10 @@ impl ToMono {
         if name_is1(t, "Task") {
             return self.cases_builtin(m, c, task_get_name(), true);
         }
-        if let Some(info) = lean_calls::lean::compiler::lcnf::mono_types::has_trivial_structure_q(
-            m.inner_mut(),
-            t.clone(),
-        )?
-        .get()
-        .cloned()
+        if let Some(info) =
+            crate::lcnf::mono_types::has_trivial_structure_q(m.inner_mut(), t.clone())?
+                .get()
+                .cloned()
         {
             return self.trivial_struct(m, nat_usize(info.field_idx()), c);
         }
@@ -836,7 +832,10 @@ impl ToMono {
 
 /// `Arg.toLetValue` (Lean's own: ToMono.c calls it, so its `#[]` is Basic's).
 fn arg_to_let_value(a: &Arg) -> LetValue {
-    lean_calls::lean::compiler::lcnf::basic::to_let_value(PURE, a)
+    crate::lcnf::basic_ports::entries::arg_to_let_value(
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        a,
+    )
 }
 
 /// `Lean.Compiler.LCNF.Decl.toMono`.

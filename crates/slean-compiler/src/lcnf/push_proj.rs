@@ -269,7 +269,7 @@ lean_obj::import! {
 pub fn push_proj(
     occurrence: lean_obj::Nat,
 ) -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
-    lean_calls::lean::compiler::lcnf::pass_manager::mk_per_declaration(
+    crate::lcnf::pass_manager::pass_entries::mk_per_declaration(
         crate::closed!(
             lean_types::init::prelude::Name,
             lean_types::init::prelude::Name::str(
@@ -277,7 +277,9 @@ pub fn push_proj(
                 lean_obj::LString::new("pushProj")
             )
         ),
-        lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::from_repr(
+            lean_types::lean::compiler::lcnf::compiler_m::Phase::Impure as u8,
+        ),
         lean_obj::Value::into_obj(decl_push_proj_closure()),
         occurrence,
     )

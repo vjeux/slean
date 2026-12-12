@@ -213,12 +213,9 @@ impl Spec {
         if let Some(infos) = self.local_spec_param_info.get(name) {
             return Some(SpecEntry::mk(name.clone(), infos.clone(), true));
         }
-        lean_calls::lean::compiler::lcnf::spec_info::get_spec_entry_core_q(
-            m.inner().env(),
-            name.clone(),
-        )
-        .get()
-        .cloned()
+        crate::lcnf::spec_info::entries::get_spec_entry_core_q(m.inner().env(), name.clone())
+            .get()
+            .cloned()
     }
 
     /// `shouldSpecialize`.
@@ -382,7 +379,7 @@ impl Spec {
                 let p = inst_param(param);
                 ps.push(i.internalize_param(&p));
             }
-            let code = lean_calls::lean::compiler::lcnf::basic::instantiate_value_level_params(
+            let code = crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
                 code.clone(),
                 sig.level_params().clone(),
                 us.clone(),
@@ -407,7 +404,7 @@ impl Spec {
             decl.recursive(),
             lean_types::Option::none(),
         );
-        Ok(lean_calls::lean::compiler::lcnf::level::set_level_params(d))
+        Ok(crate::lcnf::level::entries::decl_set_level_params(d))
     }
 
     /// `specializeApp?`.
@@ -447,7 +444,10 @@ impl Spec {
         }
         let c_cand = cls(&["Compiler", "specialize", "candidate"]);
         if tracing(m, &c_cand) {
-            let ex = lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(PURE, e.clone());
+            let ex = crate::lcnf::basic_ports::entries::let_value_to_expr(
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                e.clone(),
+            );
             let inst =
                 lean_calls::lean::compiler::lcnf::spec_info::INST_TO_MESSAGE_DATA_SPEC_ENTRY.get();
             let msg = slean_core::m!(
@@ -513,16 +513,16 @@ impl Spec {
         }
         cache_spec(m.inner_mut(), key, spec_decl.to_signature().name().clone());
         phase_ext::save_base(m.inner_mut(), spec_decl.clone())?;
-        let spec_decl = lean_calls::lean::compiler::lcnf::bind::decl_eta_expand(m, spec_decl)?;
+        let spec_decl = crate::lcnf::bind::entries::decl_eta_expand(m, spec_decl)?;
         phase_ext::save_base(m.inner_mut(), spec_decl.clone())?;
         let spec_decl =
             crate::lcnf::simp::decl_simp(m, spec_decl, Config::mk(false, false, false, true))?;
         let spec_decl =
             crate::lcnf::simp::decl_simp(m, spec_decl, Config::mk(true, true, true, true))?;
         if tracing(m, &c_step) {
-            let pp = lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl(
+            let pp = crate::lcnf::pretty_printer::entries::pp_decl(
                 m,
-                PURE,
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 spec_decl.clone(),
             )?;
             let msg = slean_core::m!(
@@ -628,9 +628,9 @@ impl Spec {
             let msg = slean_core::m!("Working ", decl.to_signature().name().clone());
             add_trace(m, &c_step, msg)?;
         }
-        if lean_calls::lean::compiler::lcnf::basic::is_template_like(
+        if crate::lcnf::basic_ports::entries::decl_is_template_like(
             m.inner_mut(),
-            PURE,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             decl.clone(),
         )? {
             return Ok((decl.clone(), false));
@@ -649,9 +649,9 @@ impl Spec {
                 crate::lcnf::simp::decl_simp(m, updated, Config::mk(false, false, false, true))?;
         }
         if tracing(m, &c_step) {
-            let pp = lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl(
+            let pp = crate::lcnf::pretty_printer::entries::pp_decl(
                 m,
-                PURE,
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 updated.clone(),
             )?;
             let msg = slean_core::m!(
@@ -846,7 +846,7 @@ impl Spec {
 
 /// `Lean.Compiler.LCNF.Specialize.main`.
 pub fn specialize_main(m: &mut CompilerM<'_>, decls: LArray<Decl>) -> Res<LArray<Decl>> {
-    lean_calls::lean::compiler::lcnf::spec_info::save_spec_entries(m, decls.clone())?;
+    crate::lcnf::spec_info::entries::save_spec_entries(m, decls.clone())?;
     let mut s = Spec {
         scope: FxHashSet::default(),
         ground: FxHashSet::default(),

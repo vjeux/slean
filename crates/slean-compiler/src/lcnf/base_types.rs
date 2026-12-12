@@ -70,9 +70,13 @@ pub fn get_other_decl_type(
     decl_name: &Name,
     us: lean_types::List<Level>,
 ) -> Result<Expr, Exception> {
-    match lean_calls::lean::compiler::lcnf::compiler_m::get_phase(m)? {
-        0 => get_other_decl_base_type(m.inner_mut(), decl_name, us),
-        1 => crate::lcnf::mono_types::get_other_decl_mono_type(m.inner_mut(), decl_name.clone()),
+    match crate::lcnf::compiler_m_ports::entries::get_phase(m)? {
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Base => {
+            get_other_decl_base_type(m.inner_mut(), decl_name, us)
+        }
+        lean_types::lean::compiler::lcnf::compiler_m::Phase::Mono => {
+            crate::lcnf::mono_types::get_other_decl_mono_type(m.inner_mut(), decl_name.clone())
+        }
         _ => {
             let msg = lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
                 "getOtherDeclType unsupported for impure",

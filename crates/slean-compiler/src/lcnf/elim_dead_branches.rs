@@ -641,9 +641,7 @@ impl Interp<'_> {
                 for a in args.iter() {
                     self.handle_fun_arg(m, a)?;
                 }
-                match lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
-                    .get()
-                {
+                match crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?.get() {
                     Some(sig) => {
                         // `⟨_, decl⟩`: the pair's second component is a `Decl` of its purity.
                         let decl = <Decl as lean_obj::Value>::cast_ref(sig.snd());

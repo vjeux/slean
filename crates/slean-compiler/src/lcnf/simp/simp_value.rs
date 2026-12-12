@@ -15,8 +15,6 @@ use slean_core::rt::core_m::CoreOps;
 
 type Res<T> = Result<T, Exception>;
 
-const PURE: u8 = lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8;
-
 /// `arg.toLetValue`.
 fn arg_to_let_value(a: &Arg) -> LetValue {
     match a.view() {
@@ -55,9 +53,9 @@ pub fn simp_app_app_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<LetValu
     let LetValueView::Fvar { fvar_id: g, args } = e.view() else {
         return Ok(None);
     };
-    let decl = lean_calls::lean::compiler::lcnf::compiler_m::find_let_decl_q(
+    let decl = crate::lcnf::compiler_m_ports::entries::find_let_decl_q(
         s.inner_mut().inner_mut(),
-        PURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         g,
     )?;
     let Some(decl) = decl.get() else {
@@ -113,7 +111,10 @@ pub fn simp_ctor_discr_q(s: &mut LcnfSimpM<'_>, e: &LetValue) -> Res<Option<LetV
     if !is_ctor {
         return Ok(None);
     }
-    let ex = lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(PURE, e.clone());
+    let ex = crate::lcnf::basic_ports::entries::let_value_to_expr(
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        e.clone(),
+    );
     Ok(simp_ctor_discr_core_q(s.inner_mut(), &ex)?.map(|f| LetValue::fvar(f, LArray::new())))
 }
 

@@ -29,8 +29,6 @@ use lean_types::{Boxed, List};
 
 type Res<T> = Result<T, Exception>;
 
-const PURE: u8 = lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8;
-
 /// The simplifier's `CompilerM`.
 fn compiler<'a, 'b>(s: &'a mut LcnfSimpM<'b>) -> &'a mut CompilerM<'b> {
     s.inner_mut().inner_mut()
@@ -115,7 +113,7 @@ pub fn update_fun_decl_info(s: &mut LcnfSimpM<'_>, code: &Code, must_inline: boo
     modify(s, |st| {
         st.with_fun_decl_info_map(FunDeclInfoMap::mk(HashMap::empty()))
     });
-    let map = lean_calls::lean::compiler::lcnf::simp::fun_decl_info::update(
+    let map = crate::lcnf::simp::fun_decl_info::entries::update(
         compiler(s),
         map,
         code.clone(),
@@ -145,11 +143,8 @@ pub fn with_inlining_check(s: &mut LcnfSimpM<'_>, recursive: bool, decl_name: &N
         .cloned()
         .unwrap_or_else(|| Nat::small(0));
     let num_occs = nat_succ(&num_occs);
-    let inline_if_reduce = match lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(
-        compiler(s),
-        decl_name.clone(),
-    )?
-    .get()
+    let inline_if_reduce = match crate::lcnf::phase_ext::get_decl_q(compiler(s), decl_name.clone())?
+        .get()
     {
         Some(sigma) => {
             let decl = lean_types::lean::compiler::lcnf::basic::Decl::from_obj(sigma.snd().clone());
@@ -262,7 +257,7 @@ pub fn with_add_must_inline(s: &mut LcnfSimpM<'_>, fvar_id: &FVarId, x: &Obj) ->
     let r = run(s, x);
     let f = fvar_id.clone();
     modify_fun_decl_info_map(s, |m| {
-        lean_calls::lean::compiler::lcnf::simp::fun_decl_info::restore(m, f, saved)
+        crate::lcnf::simp::fun_decl_info::entries::restore(m, f, saved)
     });
     r
 }
@@ -280,8 +275,10 @@ pub fn is_small(s: &mut LcnfSimpM<'_>, code: &Code) -> Res<bool> {
     let n = crate::lcnf::compiler_m_ports::entries::get_config(compiler(s))?
         .small_threshold()
         .clone();
-    Ok(lean_calls::lean::compiler::lcnf::basic::size_le(
-        PURE, code, &n,
+    Ok(crate::lcnf::basic::size_le(
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        code,
+        &n,
     ))
 }
 
@@ -306,9 +303,9 @@ pub fn beta_reduce(
     for (p, a) in params.iter().zip(args.iter()) {
         subst = subst.insert(p.fvar_id().clone(), a.clone());
     }
-    let code = lean_calls::lean::compiler::lcnf::internalize::code_internalize(
+    let code = crate::lcnf::internalize::code_internalize(
         compiler(s),
-        PURE,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         code.clone(),
         subst.into_obj(),
         false,
@@ -319,14 +316,23 @@ pub fn beta_reduce(
 
 /// `eraseLetDecl decl`.
 pub fn erase_let_decl(s: &mut LcnfSimpM<'_>, decl: &LetDecl) -> Res<()> {
-    lean_calls::lean::compiler::lcnf::compiler_m::erase_let_decl(compiler(s), PURE, decl)?;
+    crate::lcnf::compiler_m_ports::entries::erase_let_decl(
+        compiler(s),
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        decl,
+    )?;
     mark_simplified(s);
     Ok(())
 }
 
 /// `eraseFunDecl decl`.
 pub fn erase_fun_decl(s: &mut LcnfSimpM<'_>, decl: &FunDecl) -> Res<()> {
-    lean_calls::lean::compiler::lcnf::compiler_m::erase_fun_decl(compiler(s), PURE, decl, true)?;
+    crate::lcnf::compiler_m_ports::entries::erase_fun_decl(
+        compiler(s),
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        decl,
+        true,
+    )?;
     mark_simplified(s);
     Ok(())
 }

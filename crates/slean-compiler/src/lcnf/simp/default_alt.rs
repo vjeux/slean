@@ -13,8 +13,6 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-const PURE: u8 = lean_types::lean::compiler::lcnf::basic::Purity::Pure as u8;
-
 /// `alt.getParams`.
 fn alt_params(alt: &Alt) -> LArray<Param> {
     match alt.view() {
@@ -66,8 +64,8 @@ pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<A
     let mut eqv: Vec<Alt> = Vec::new();
     for alt in others {
         if has_no_used_params(s, &alt)
-            && lean_calls::lean::compiler::lcnf::alpha_eqv::alpha_eqv(
-                PURE,
+            && crate::lcnf::alpha_eqv::code_alpha_eqv_entry(
+                lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                 alt_code(&alt).clone(),
                 alt_code(&root).clone(),
             )
@@ -82,10 +80,22 @@ pub fn add_default_alt(s: &mut LcnfSimpM<'_>, alts: LArray<Alt>) -> Res<LArray<A
     }
     mark_simplified(s);
     let m = s.inner_mut().inner_mut();
-    lean_calls::lean::compiler::lcnf::compiler_m::erase_params(m, PURE, &alt_params(&root))?;
+    crate::lcnf::compiler_m_ports::entries::erase_params(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        &alt_params(&root),
+    )?;
     for alt in &eqv {
-        lean_calls::lean::compiler::lcnf::compiler_m::erase_params(m, PURE, &alt_params(alt))?;
-        lean_calls::lean::compiler::lcnf::compiler_m::erase_code(m, PURE, alt_code(alt))?;
+        crate::lcnf::compiler_m_ports::entries::erase_params(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            &alt_params(alt),
+        )?;
+        crate::lcnf::compiler_m_ports::entries::erase_code(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            alt_code(alt),
+        )?;
     }
     different.push(Alt::default(alt_code(&root).clone()));
     Ok(LArray::from_vec(different))

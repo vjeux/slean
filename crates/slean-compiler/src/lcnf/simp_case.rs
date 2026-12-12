@@ -62,9 +62,11 @@ pub fn add_default_alt(m: &mut CompilerM<'_>, alts: Vec<Alt>) -> Res<Vec<Alt>> {
                 unreachable!("addDefaultAlt: not a `ctorAlt`")
             };
             if !first {
-                lean_calls::lean::compiler::lcnf::compiler_m::erase_code(
+                crate::lcnf::compiler_m_ports::entries::erase_code(
                     m,
-                    Purity::Impure as u8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(
+                        Purity::Impure as u8,
+                    ),
                     k,
                 )?;
             }
@@ -108,9 +110,9 @@ pub fn code_simp_case(m: &mut CompilerM<'_>, code: &Code) -> Res<Code> {
         }
         CodeView::Jp { decl, k } => {
             let v = code_simp_case(m, decl.value())?;
-            let decl = lean_calls::lean::compiler::lcnf::compiler_m::fun_decl_update_value(
+            let decl = crate::lcnf::compiler_m_ports::entries::fun_decl_update_value(
                 m,
-                Purity::Impure as u8,
+                lean_types::lean::compiler::lcnf::basic::Purity::Impure,
                 decl.clone(),
                 v,
             )?;

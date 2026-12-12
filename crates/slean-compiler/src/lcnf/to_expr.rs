@@ -179,11 +179,10 @@ impl ToExprM {
         match code.view() {
             CodeView::Let { decl, k } => {
                 let ty = self.abstract_m(decl.r#type());
-                let value =
-                    self.abstract_m(&lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(
-                        0,
-                        decl.value().clone(),
-                    ));
+                let value = self.abstract_m(&crate::lcnf::basic_ports::entries::let_value_to_expr(
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+                    decl.value().clone(),
+                ));
                 let k = k.clone();
                 let body = self.with_fvar(decl.fvar_id(), |s| s.code_to_expr_m(&k));
                 Expr::let_e(decl.binder_name().clone(), ty, value, body, true)
@@ -532,7 +531,7 @@ fn mk_lambda_go(
         let param = match idx.to_u64().and_then(|k| params.get(k as usize)) {
             Some(p) => p.clone(),
             None => {
-                let d = lean_calls::lean::compiler::lcnf::basic::inst_inhabited_param_default(pu);
+                let d = crate::derived::lean_compiler_lcnf_inst_inhabited_param_default(pu);
                 let none = lean_types::init::prelude::Inhabited::mk(d);
                 lean_calls::init::prelude::panic::<Param>(
                     &none,

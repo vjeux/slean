@@ -1319,15 +1319,22 @@ fn decl_simp_step(m: &mut CompilerM<'_>, decl: &Decl, config: Config) -> Res<Opt
     }
     let c_step = cls(&["Compiler", "simp", "step"]);
     if tracing(m, &c_step) {
-        let fmt = lean_calls::lean::compiler::lcnf::pretty_printer::pp_decl(m, PURE, decl.clone())?;
+        let fmt = crate::lcnf::pretty_printer::entries::pp_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            decl.clone(),
+        )?;
         add_trace(m, &c_step, slean_core::rt::message::of_format(fmt))?;
     }
     let code = s.simp(m, code)?;
     let code = crate::lcnf::renaming::code_apply(m, Purity::Pure, &code, &s.binder_renaming)?;
     let c_new = cls(&["Compiler", "simp", "step", "new"]);
     if tracing(m, &c_new) {
-        let fmt =
-            lean_calls::lean::compiler::lcnf::pretty_printer::lcnf_pp_code(m, PURE, code.clone())?;
+        let fmt = crate::lcnf::pretty_printer::entries::pp_code(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            code.clone(),
+        )?;
         let msg = slean_core::m!(
             name.clone(),
             " :=\n",

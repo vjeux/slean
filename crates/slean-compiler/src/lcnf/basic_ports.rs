@@ -1069,8 +1069,7 @@ pub mod entries {
             else {
                 return Ok(false);
             };
-            let arrow =
-                lean_calls::lean::compiler::lcnf::types::is_arrow_class_q(m, binder_type.clone())?;
+            let arrow = crate::lcnf::types::entries::is_arrow_class_q(m, binder_type.clone())?;
             if binder_info == BinderInfo::InstImplicit
                 || (binder_info == BinderInfo::Implicit && arrow.get().is_some())
             {

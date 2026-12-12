@@ -179,20 +179,19 @@ struct FolderM<'m, 'a> {
 }
 
 fn find_let_value(m: &mut CompilerM<'_>, fvar_id: &FVarId) -> Res<Option<LetValue>> {
-    Ok(
-        lean_calls::lean::compiler::lcnf::compiler_m::find_let_value_q(
-            m,
-            Purity::Pure as u8,
-            fvar_id,
-        )?
-        .get()
-        .cloned(),
-    )
+    Ok(crate::lcnf::compiler_m_ports::entries::find_let_value_q(
+        m,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        fvar_id,
+    )?
+    .get()
+    .cloned())
 }
 
 fn phase_lt_mono(m: &mut CompilerM<'_>) -> Res<bool> {
     // `Phase`: base < mono < impure.
-    Ok(lean_calls::lean::compiler::lcnf::compiler_m::get_phase(m)? < 1)
+    Ok(crate::lcnf::compiler_m_ports::entries::get_phase(m)?
+        == lean_types::lean::compiler::lcnf::compiler_m::Phase::Base)
 }
 
 fn get_nat_lit(m: &mut CompilerM<'_>, f: &FVarId) -> Res<Option<Nat>> {
@@ -1688,9 +1687,9 @@ pub fn apply_folders(
         let Some(res) = res else {
             return Ok(None);
         };
-        let decl = lean_calls::lean::compiler::lcnf::compiler_m::let_decl_update_value(
+        let decl = crate::lcnf::compiler_m_ports::entries::let_decl_update_value(
             m,
-            Purity::Pure as u8,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             decl.clone(),
             res,
         )?;
@@ -1703,9 +1702,9 @@ pub fn apply_folders(
         return Ok(None);
     };
     let FolderM { m, mut aux } = fm;
-    let decl = lean_calls::lean::compiler::lcnf::compiler_m::let_decl_update_value(
+    let decl = crate::lcnf::compiler_m_ports::entries::let_decl_update_value(
         m,
-        Purity::Pure as u8,
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
         decl,
         res,
     )?;
@@ -2912,9 +2911,7 @@ pub fn get_folder_entry(m: &mut lean_types::monad::CoreM<'_>, decl_name: Name) -
     let env = m.env().clone();
     let opts = m.options().clone();
     let r = Except::<LString, Obj>::from_obj(
-        lean_calls::lean::compiler::lcnf::simp::constant_fold::get_folder_core_unsafe(
-            env, &opts, decl_name,
-        ),
+        crate::lcnf::constant_fold::get_folder_core_unsafe_entry(env, &opts, decl_name),
     );
     match r.view() {
         ExceptView::Ok { a0 } => Ok(a0.clone()),

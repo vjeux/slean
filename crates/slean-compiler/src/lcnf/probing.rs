@@ -97,7 +97,7 @@ pub fn sorted_by_size(
         .iter()
         .map(|d| {
             (
-                lean_calls::lean::compiler::lcnf::basic::decl_size(_pu as u8, d),
+                crate::lcnf::basic_ports::entries::decl_size(_pu, d),
                 d.clone(),
             )
         })

@@ -200,7 +200,7 @@ pub(crate) fn norm_param_at(
     translator: bool,
 ) -> Result<Param, Exception> {
     let ty = norm_expr_imp(s, p.r#type(), translator);
-    lean_calls::lean::compiler::lcnf::compiler_m::update_param_imp(m, pu as u8, p.clone(), ty)
+    crate::lcnf::compiler_m_ports::entries::update_param_imp(m, pu, p.clone(), ty)
 }
 
 /// `normParams`: `ps.mapMonoM normParam`, at purity `pu`.
@@ -235,13 +235,7 @@ pub(crate) fn norm_let_decl_at(
 ) -> Result<LetDecl, Exception> {
     let ty = norm_expr_imp(s, decl.r#type(), translator);
     let value = norm_let_value_imp(s, decl.value(), translator);
-    lean_calls::lean::compiler::lcnf::compiler_m::update_let_decl_imp(
-        m,
-        pu as u8,
-        decl.clone(),
-        ty,
-        value,
-    )
+    crate::lcnf::compiler_m_ports::entries::update_let_decl_imp(m, pu, decl.clone(), ty, value)
 }
 
 /// [`norm_let_decl_at`] on pure code.
@@ -265,9 +259,9 @@ pub(crate) fn norm_fun_decl_at(
     let ty = norm_expr_imp(s, decl.r#type(), translator);
     let params = norm_params_at(m, pu, s, decl.params(), translator)?;
     let value = norm_code_at(m, pu, s, decl.value(), translator)?;
-    lean_calls::lean::compiler::lcnf::compiler_m::update_fun_decl_imp(
+    crate::lcnf::compiler_m_ports::entries::update_fun_decl_imp(
         m,
-        pu as u8,
+        pu,
         decl.clone(),
         ty,
         params,
@@ -638,7 +632,7 @@ pub(crate) fn lctx_add_fun_decl(lctx: LCtx, pu: Purity, d: FunDecl) -> LCtx {
 
 /// `mkReturnErased`: `let _x := ◾; return _x`.
 pub(crate) fn mk_return_erased(m: &mut CompilerM<'_>, pu: Purity) -> Result<Code, Exception> {
-    lean_calls::lean::compiler::lcnf::compiler_m::mk_return_erased(m, pu as u8)
+    crate::lcnf::compiler_m_ports::entries::mk_return_erased(m, pu)
 }
 
 /// `getPurity`: the purity of the current phase.
@@ -664,9 +658,9 @@ impl<'a> TraceM<'a> for CompilerTrace<'_, 'a> {
     fn add_message_context(&mut self, msg: MessageData) -> Result<MessageData, Exception> {
         let env = self.0.inner().with_state(|s| s.env().clone());
         let pu = get_purity(self.0);
-        let lctx = self.0.with_state(|s| {
-            lean_calls::lean::compiler::lcnf::l_ctx::to_local_context(s.lctx(), pu as u8)
-        });
+        let lctx = self
+            .0
+            .with_state(|s| crate::lcnf::l_ctx::entries::to_local_context(s.lctx(), pu));
         let opts = self.0.inner().ctx().to_cold().options().clone();
         Ok(slean_core::rt::trace::with_context(
             env,

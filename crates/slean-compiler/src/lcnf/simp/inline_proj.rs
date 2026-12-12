@@ -113,12 +113,11 @@ fn visit(
                     }
                     fvar_id = f;
                 } else {
-                    let Some(sig) = lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(
-                        compiler(s),
-                        decl_name.clone(),
-                    )?
-                    .get()
-                    .cloned() else {
+                    let Some(sig) =
+                        crate::lcnf::phase_ext::get_decl_q(compiler(s), decl_name.clone())?
+                            .get()
+                            .cloned()
+                    else {
                         return Ok(None);
                     };
                     if sig.fst().get() as u8 != PURE {
@@ -132,13 +131,13 @@ fn visit(
                         return Ok(None);
                     }
                     let params =
-                        lean_calls::lean::compiler::lcnf::basic::instantiate_params_level_params(
-                            PURE,
+                        crate::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
+                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                             decl.clone(),
                             us.clone(),
                         );
                     let code =
-                        lean_calls::lean::compiler::lcnf::basic::instantiate_value_level_params(
+                        crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
                             code.clone(),
                             decl.to_signature().level_params().clone(),
                             us.clone(),
@@ -248,9 +247,9 @@ pub mod visit_entries {
                     }
                     CodeView::Return { fvar_id } => return visit(s, fvar_id.clone(), p, decls),
                     _ => {
-                        lean_calls::lean::compiler::lcnf::compiler_m::erase_code(
+                        crate::lcnf::compiler_m_ports::entries::erase_code(
                             compiler(s),
-                            PURE,
+                            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                             &c,
                         )?;
                         return Ok(None);

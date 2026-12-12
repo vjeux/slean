@@ -717,9 +717,9 @@ fn pp_prime(
                 h.into_obj()
             };
             let r = if is_decl {
-                let d = lean_calls::lean::compiler::lcnf::internalize::decl_internalize(
+                let d = crate::lcnf::internalize::decl_internalize(
                     m,
-                    pu8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu8),
                     Decl::cast_ref(&caps[1]).clone(),
                     empty,
                     false,
@@ -727,9 +727,9 @@ fn pp_prime(
                 .and_then(|d| pp_decl(m, pu, &d));
                 d
             } else {
-                lean_calls::lean::compiler::lcnf::internalize::code_internalize(
+                crate::lcnf::internalize::code_internalize(
                     m,
-                    pu8,
+                    lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu8),
                     Code::cast_ref(&caps[1]).clone(),
                     empty,
                     false,

@@ -842,8 +842,8 @@ fn alt_map_code(g: &Gen, pu: u8, alt: Alt) -> Obj {
     g.bind(
         code_map_fvar_m(g, pu, crate::lcnf::basic::alt_code(&alt).clone()),
         move |k| {
-            let r = lean_calls::lean::compiler::lcnf::basic::update_alt_code_imp(
-                pu,
+            let r = crate::lcnf::basic_ports::entries::update_alt_code_imp(
+                lean_types::lean::compiler::lcnf::basic::Purity::from_repr(pu),
                 a2.clone(),
                 Code::from_obj(k),
             );

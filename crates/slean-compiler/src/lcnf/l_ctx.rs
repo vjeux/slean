@@ -114,8 +114,7 @@ pub fn to_local_context(lctx: &LCtx, pu: Purity) -> LocalContext {
         lc::add_decl(r, d)
     });
     result = lets.fold(result, |r, _, d| {
-        let v =
-            lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(pu as u8, d.value().clone());
+        let v = crate::lcnf::basic_ports::entries::let_value_to_expr(pu, d.value().clone());
         let ld = LocalDecl::ldecl(
             Nat::small(0),
             d.fvar_id().clone(),

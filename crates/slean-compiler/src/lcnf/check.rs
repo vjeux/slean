@@ -67,7 +67,10 @@ fn throw<T>(m: &mut CompilerM<'_>, msg: MessageData) -> Res<T> {
 }
 
 fn arg_to_expr(a: &Arg) -> Expr {
-    lean_calls::lean::compiler::lcnf::basic::arg_to_expr(PU, a.clone())
+    crate::lcnf::basic::arg_to_expr(
+        lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+        a.clone(),
+    )
 }
 
 /// `CheckM`'s context and state.
@@ -196,8 +199,11 @@ impl Check {
 
     /// `checkParam param`.
     fn param(&mut self, m: &mut CompilerM<'_>, p: &Param) -> Res<()> {
-        let lp =
-            lean_calls::lean::compiler::lcnf::compiler_m::get_param(m, PU, p.fvar_id().clone())?;
+        let lp = crate::lcnf::compiler_m_ports::entries::get_param(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            p.fvar_id().clone(),
+        )?;
         if !param_beq(PU, p, &lp) {
             return throw(
                 m,
@@ -240,8 +246,11 @@ impl Check {
                 return throw(m, msg);
             }
         }
-        let ld =
-            lean_calls::lean::compiler::lcnf::compiler_m::get_let_decl(m, PU, d.fvar_id().clone())?;
+        let ld = crate::lcnf::compiler_m_ports::entries::get_let_decl(
+            m,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
+            d.fvar_id().clone(),
+        )?;
         if !let_decl_beq(PU, d, &ld) {
             return throw(
                 m,
@@ -362,9 +371,9 @@ impl Check {
     /// `checkFunDecl funDecl`.
     fn fun_decl(&mut self, m: &mut CompilerM<'_>, fd: &FunDecl) -> Res<()> {
         self.fun_decl_core(m, fd.binder_name(), fd.params(), fd.r#type(), fd.value())?;
-        let decl = lean_calls::lean::compiler::lcnf::compiler_m::get_fun_decl(
+        let decl = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
             m,
-            PU,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             fd.fvar_id().clone(),
         )?;
         if decl.binder_name() != fd.binder_name() {
@@ -388,9 +397,9 @@ impl Check {
             ]);
             return throw(m, msg);
         }
-        let decl2 = lean_calls::lean::compiler::lcnf::compiler_m::get_fun_decl(
+        let decl2 = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
             m,
-            PU,
+            lean_types::lean::compiler::lcnf::basic::Purity::Pure,
             fd.fvar_id().clone(),
         )?;
         if !fun_decl_beq(PU, &decl2, fd) {
@@ -492,9 +501,9 @@ impl Check {
             CodeView::Cases { cases } => self.cases(m, cases),
             CodeView::Jmp { fvar_id, args } => {
                 self.jp_in_scope(m, fvar_id)?;
-                let decl = lean_calls::lean::compiler::lcnf::compiler_m::get_fun_decl(
+                let decl = crate::lcnf::compiler_m_ports::entries::get_fun_decl(
                     m,
-                    PU,
+                    lean_types::lean::compiler::lcnf::basic::Purity::Pure,
                     fvar_id.clone(),
                 )?;
                 let arity = fun_decl_get_arity(PU, &decl);

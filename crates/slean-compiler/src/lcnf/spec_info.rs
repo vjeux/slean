@@ -158,8 +158,7 @@ pub(crate) fn compute_spec_entries_with(
         .iter()
         .any(|ps| ps.iter().any(|x| x.causes_specialization()))
     {
-        let fixed_obj =
-            lean_calls::lean::compiler::lcnf::fixed_params::mk_fixed_params_map(decls.clone());
+        let fixed_obj = crate::lcnf::fixed_params::entries::mk_fixed_params_map(decls.clone());
         // `NameMap (Array Bool)`: a `Std.TreeMap` ordered by `Name.quickCmp`.
         let fixed = <lean_types::lean_std::data::tree_map::basic::TreeMap<
             Name,
