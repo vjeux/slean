@@ -950,6 +950,8 @@ dependencies = [
 name = "slean-build"
 version = "0.0.0"
 dependencies = [
+ "blake3",
+ "nix",
  "rayon",
  "serde_json",
  "slean-ir",
@@ -963,15 +965,21 @@ dependencies = [
 name = "slean-cli"
 version = "0.0.0"
 dependencies = [
+ "lean-calls",
+ "lean-containers",
+ "lean-obj",
+ "lean-types",
  "serde_json",
  "slean-build",
  "slean-coverage",
+ "slean-elab",
  "slean-export",
  "slean-frontend",
  "slean-grind",
  "slean-ir",
  "slean-kernel",
  "slean-leanobj",
+ "slean-meta-match",
  "slean-olean",
  "slean-olean-abi",
  "slean-panic",

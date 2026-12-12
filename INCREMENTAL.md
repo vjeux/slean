@@ -287,6 +287,15 @@ Two ways reach that API, one per stage:
 
 **First step (done):** Lean's server builds the imports of an opened file by running `$LAKE setup-file <file> -` with the file's header on stdin (`src/Lean/Server/FileWorker/SetupFile.lean`). `slean setup-file` implements that protocol with slean's builder, and `slean serve` starts the reference `lean --server` like `lake serve` does, with `LAKE` pointing at slean. So an editor pointed at `slean serve` already gets slean's import builds and its sub-second up-to-date checks. Tests: the setup JSON equals `lake setup-file`'s on module-system, non-module, `meta`/`import all`, stdin-header and lakefile cases, and an LSP session through `slean serve` builds an unbuilt import and elaborates the file without errors. The rest of B4 replaces the reference server's file workers with slean's engine. Prior art on the client side: lean-beam, bundled with the Lean v4.36.0 toolchain, which keeps Lean's language server running for scripted clients and agents (`run-at`, `goals`, `hover`, `sync`).
 
+**Second step (done): the resident daemon for the command line** (spec 030 FR11-FR17, `crates/slean-build/src/daemon/`, Lean side in `crates/slean-cli/src/daemon.rs`). With `SLEAN_DAEMON=1` (or `slean --daemon File.lean`), `slean File.lean` sends its command line to `slean daemon` over a Unix socket, starting the daemon on first use; the daemon runs `runFrontend`'s steps with the file's previous snapshot as `old?`, as the language server's file worker does on an edit, so Lean's language processor reuses the imported environment and every command before the first change, and a new file with the same imports starts from another file's snapshot cut to its header. Its output is relayed to the client, which exits with the daemon's code; command lines the daemon does not serve (writing files, `--run`, `--stdin`, process limits, profiling) run cold, as does everything when no daemon can be reached. One daemon serves one slean binary and Lean-relevant environment; a changed module file among those any check read restarts it, since a process runs a module's initializers once. Measured Dec 11 2026 on a 30-core machine, Mathlib v4.36.0 with its cache and slean's import images warm, outputs byte-identical to cold runs at every step:
+
+| file | cold `slean` | cold `lean` v4.36.0 | served, unchanged | served, one-line edit |
+|---|---|---|---|---|
+| `import Mathlib` and three theorems, editing the second's proof | 1.64–1.75 s | 4.48 s | 15 ms | 88–119 ms |
+| `Mathlib/Order/Basic.lean` (275 commands), editing `Ne.lt_of_le`'s proof (command 62) | 3.51–3.61 s | 2.94–3.76 s | 26 ms | 2.16–2.23 s |
+
+The second row is where declaration-level reuse comes in: Lean's own reuse stops at the edited command and re-elaborates the 213 after it, which section 3's recording shows would all be reusable.
+
 ## 13. Decisions
 
 Decided on Dec 7 2026:

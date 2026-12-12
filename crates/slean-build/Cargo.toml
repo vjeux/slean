@@ -14,3 +14,7 @@ slean-ir = { path = "../slean-ir" }
 slean-olean = { path = "../slean-olean" }
 serde_json = { version = "1", features = ["preserve_order"] }
 rayon = "1.10"
+blake3 = { version = "1", features = ["pure"] }
+# The daemon (src/daemon): stdout/stderr redirection, sessions, the user's id (the oracle uses
+# the same version, so no new crate).
+nix = { version = "0.32", default-features = false, features = ["fs", "process", "user"] }
