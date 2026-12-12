@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 36378fac8c021b26
+//! ports.txt fingerprint: 0b6c6c62e9f7e2bb
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -994,6 +994,18 @@ lean_obj::export! {
     port "Lean.findDeclarationRanges?" = crate::declaration_range::find_declaration_ranges_q {
         fn l_Lean_findDeclarationRanges_x3f(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x3: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_findDeclarationRanges_x3f___redArg(x1, x2, x3, x4);
+    }
+    port "_private.Lean.DeclarationRange.0.Lean.initFn._@.Lean.DeclarationRange.3757377111._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_builtin_decl_ranges {
+        fn l___private_Lean_DeclarationRange_0__Lean_initFn_00___x40_Lean_DeclarationRange_3757377111____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_DeclarationRange_0__Lean_initFn_00___x40_Lean_DeclarationRange_3757377111____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DeclarationRange.0.Lean.initFn._@.Lean.DeclarationRange.1764327334._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_decl_range_ext {
+        fn l___private_Lean_DeclarationRange_0__Lean_initFn_00___x40_Lean_DeclarationRange_1764327334____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::env_extension::MapDeclarationExtension<lean_types::lean::data::declaration_range::DeclarationRanges>;
+        boxed l___private_Lean_DeclarationRange_0__Lean_initFn_00___x40_Lean_DeclarationRange_1764327334____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DeclarationRange.0.Lean.initFn._lam_0._@.Lean.DeclarationRange.1764327334._hygCtx._hyg.2" = crate::olean_db_startup::decl_range_ext_export {
+        fn l___private_Lean_DeclarationRange_0__Lean_initFn___lam__0_00___x40_Lean_DeclarationRange_1764327334____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_DeclarationRange_0__Lean_initFn___lam__0_00___x40_Lean_DeclarationRange_1764327334____hygCtx___hyg_2____boxed;
     }
 }
 

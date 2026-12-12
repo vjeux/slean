@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f561ab915a82a753
+//! ports.txt fingerprint: 36f9d9a5d4a81c59
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -41,6 +41,22 @@ lean_obj::export! {
     port "Lean.inferDefEqAttr" = crate::def_eq_attrib::infer_def_eq_attr {
         fn l_Lean_inferDefEqAttr(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_inferDefEqAttr___boxed;
+    }
+    port "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.4069019935._hygCtx._hyg.4" = crate::olean_db_startup::init_fn_use_backward {
+        fn l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_4069019935____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_4069019935____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.1921203779._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_backward_defeq_attr {
+        fn l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_1921203779____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_1921203779____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DefEqAttrib.0.Lean.initFn._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_defeq_attr {
+        fn l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_585514292____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
+        boxed l___private_Lean_DefEqAttrib_0__Lean_initFn_00___x40_Lean_DefEqAttrib_585514292____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.DefEqAttrib.0.Lean.initFn._lam_0._@.Lean.DefEqAttrib.585514292._hygCtx._hyg.2" = crate::olean_db_startup::defeq_validate {
+        fn l___private_Lean_DefEqAttrib_0__Lean_initFn___lam__0_00___x40_Lean_DefEqAttrib_585514292____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_DefEqAttrib_0__Lean_initFn___lam__0_00___x40_Lean_DefEqAttrib_585514292____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -7075,6 +7091,14 @@ lean_obj::export! {
     port "Lean.realizeGlobalConstNoOverload" = crate::reserved_name_action::realize_global_const_no_overload {
         fn l_Lean_realizeGlobalConstNoOverload(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio lean_types::init::prelude::Name via lean_types::monad::CoreM<'_>;
         boxed l_Lean_realizeGlobalConstNoOverload___boxed;
+    }
+    port "_private.Lean.ReservedNameAction.0.Lean.initFn._@.Lean.ReservedNameAction.2721971034._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_reserved_name_actions_ref {
+        fn l___private_Lean_ReservedNameAction_0__Lean_initFn_00___x40_Lean_ReservedNameAction_2721971034____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_ReservedNameAction_0__Lean_initFn_00___x40_Lean_ReservedNameAction_2721971034____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.ReservedNameAction.0.Lean.initFn._@.Lean.ReservedNameAction.3863082579._hygCtx._hyg.2" = crate::olean_db_startup::init_fn_trace_reserved_name_action {
+        fn l___private_Lean_ReservedNameAction_0__Lean_initFn_00___x40_Lean_ReservedNameAction_3863082579____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_ReservedNameAction_0__Lean_initFn_00___x40_Lean_ReservedNameAction_3863082579____hygCtx___hyg_2____boxed;
     }
 }
 

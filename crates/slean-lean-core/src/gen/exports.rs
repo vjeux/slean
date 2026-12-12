@@ -301,12 +301,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_EnvExtension] meta [];
     forward [
-        l_Lean_getAuxParentProjectionInfo_x3f(O, O, O, O) -> O; // Lean.getAuxParentProjectionInfo? def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getAuxParentProjectionInfo_x3f___redArg(O, O, O) -> O; // Lean.getAuxParentProjectionInfo?._redArg def (Object, Object, TObject) : TObject
-        l_Lean_getProjectionFnInfo_x3f(O, O, O, O) -> O; // Lean.getProjectionFnInfo? def (Erased, Object, Object, TObject) : TObject
-        l_Lean_getProjectionFnInfo_x3f___redArg(O, O, O) -> O; // Lean.getProjectionFnInfo?._redArg def (Object, Object, TObject) : TObject
-        l_Lean_isProjectionFn(O, O, O, O) -> O; // Lean.isProjectionFn def (Erased, Object, Object, TObject) : TObject
-        l_Lean_isProjectionFn___redArg(O, O, O) -> O; // Lean.isProjectionFn._redArg def (Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_auxParentProjInfoExt, l_Lean_projectionFnInfoExt];
