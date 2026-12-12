@@ -1029,8 +1029,11 @@ fn mt_wait(slot: &AtomicPtr<lean_object>) {
     }
 }
 
-/// Pauses before a thread waiting for a reference's value yields its core.
-const MT_SPINS: u32 = 128;
+/// Pauses before a thread waiting for a reference's value yields its core. 1024 (~34 us of
+/// PAUSEs here): on `import Mathlib` + `exact?` at -j40 (kernel perf, Dec 12, LTO builds, 2 runs
+/// each) 128 gave 9.16/9.00 s wall, 18.1/15.1 s sys and 966k/185k context switches; 1024 gave
+/// 8.89/8.80 s, 13.8/11.3 s and 59k/26k; 8192 added nothing over 1024.
+const MT_SPINS: u32 = 1024;
 
 #[abi]
 pub unsafe extern "C-unwind" fn lean_st_ref_get(r: b_lean_obj_arg) -> lean_obj_res {
