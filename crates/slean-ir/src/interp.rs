@@ -1232,9 +1232,11 @@ impl Interp {
     }
 
     /// Counts a run of `code`, a call or a loop iteration, and compiles it with the interpreted
-    /// code it calls once it ran [`jit_threshold`] times (`SLEAN_JIT=1`, spec 015 FR12).
+    /// code it calls once it ran [`jit_threshold`] times (`SLEAN_JIT=1`, spec 015 FR12). A
+    /// constant (no parameters) runs once per interpreter and is never compiled.
     fn note_run(&self, code: &Code) {
-        if code.jit.get().is_none()
+        if !code.params.is_empty()
+            && code.jit.get().is_none()
             && code
                 .calls
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
