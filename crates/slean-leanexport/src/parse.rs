@@ -225,6 +225,30 @@ fn add_const_go(name: Name, d: ConstantInfo, s: State) -> P<Obj> {
     unit(modify(s, CONST_ORDER, |o: LArray<Name>| o.push(name)))
 }
 
+/// `Std.DHashMap.Internal.Raw₀.insert` at `Std.HashMap Name ConstantInfo` (the compiled
+/// specialization in `parseAxiomInfo`, `_redArg`): the constant map with `name ↦ d`, where Lean
+/// places it (lean-containers' insert is Lean's).
+pub fn const_map_insert_red_arg(m: Obj, name: Obj, d: Obj) -> Obj {
+    lean_types::lean_std::data::hash_map::basic::HashMap::<Name, Obj>::from_obj(m)
+        .insert(Name::from_obj(name), d)
+        .into_obj()
+}
+
+/// `List.toString` at `List String` (the compiled specialization in `parseItem`): `[]`, or the
+/// strings between brackets, separated by `, `.
+pub fn list_string_to_string(xs: &Obj) -> Obj {
+    let xs = lean_types::List::<LString>::cast_ref(xs);
+    let mut out = String::from("[");
+    for (i, s) in xs.iter().enumerate() {
+        if i > 0 {
+            out.push_str(", ");
+        }
+        out.push_str(s.as_str());
+    }
+    out.push(']');
+    LString::new(&out).into_obj()
+}
+
 /// `parseJsonObj line`.
 fn parse_json_obj_go(line: LString, s: State) -> P<JsonObj> {
     use lean_types::init::prelude::ExceptView;
