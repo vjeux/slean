@@ -479,6 +479,11 @@ pub fn control_info_idbg(
 }
 
 /// `elabIdbgTerm` (`@[builtin_term_elab Lean.Parser.Term.idbg]`): `idbg e; body`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.idbg",
+    decl = "_private.Lean.Elab.Idbg.0.Lean.Elab.Do.elabIdbgTerm",
+    lean_src = "Lean/Elab/Idbg.lean:361"
+)]
 pub fn elab_idbg_term(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     if !is_of_kind(&stx, PARSER_TERM_IDBG.get()) {
         return throw_unsupported_syntax();
