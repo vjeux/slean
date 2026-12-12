@@ -273,10 +273,25 @@ pub fn hand_written(
             .collect::<Vec<_>>()
             .join("\n");
         // A delta-derived instance (`def SuggestionStyle := Json deriving Inhabited, ToJson`):
-        // its clause sits on a `def`/`abbrev` command, which lean-derive's handlers do not cover.
+        // its clause sits on a `def`/`abbrev` command, which lean-derive's handlers do not cover,
+        // on the command's line or on a line of its own under it (`def LMVarIdSet := …` then
+        // `  deriving Inhabited, EmptyCollection`): the command an indented `deriving` line
+        // continues is the nearest line above that starts at column 0. A `deriving instance … for
+        // T` command starts at column 0 itself and stays lean-derive's.
         let line_text = lines.get(line.saturating_sub(1)).copied().unwrap_or("");
+        let owner = if line_text.starts_with(char::is_whitespace)
+            && command_keyword(line_text) == Some("deriving")
+        {
+            lines[..line.saturating_sub(1)]
+                .iter()
+                .rev()
+                .find(|l| !l.is_empty() && !l.starts_with(char::is_whitespace))
+                .and_then(|l| command_keyword(l))
+        } else {
+            command_keyword(line_text)
+        };
         if command_keyword(&rest).is_some_and(|k| matches!(k, "instance" | "def" | "abbrev"))
-            || command_keyword(line_text).is_some_and(|k| matches!(k, "def" | "abbrev"))
+            || owner.is_some_and(|k| matches!(k, "def" | "abbrev"))
         {
             out.insert(n.clone());
         }
