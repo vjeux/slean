@@ -619,6 +619,66 @@ fn run_test(
             && nb["results"][1]["axioms"] == json!([]),
         || nb.to_string(),
     );
+    // FR10: candidates that never stop (pure code that never checks its cancel token) are
+    // abandoned after their timeout; past the cap of stuck candidates (2 here) the worker is
+    // degraded: every response says so and branch requests are refused.
+    let mut ss = SnapshotSession::open(
+        &slean,
+        &rfile,
+        &[("SLEAN_SNAPSHOT_MAX_STUCK".to_string(), "2".to_string())],
+        None,
+    )?;
+    let scap = ss
+        .capture(rholes[1].line, rholes[1].character, Some(600_000))
+        .map_err(|e| format!("capture (spin): {e}"))?;
+    let sid = scap["snapshotId"].as_str().unwrap_or_default().to_string();
+    let spin = "run_tac do repeat (pure () : Lean.Elab.Tactic.TacticM Unit)".to_string();
+    let t0 = Instant::now();
+    let sb = ss.branch(
+        &sid,
+        &[
+            spin.clone(),
+            spin.clone(),
+            spin.clone(),
+            "decide".to_string(),
+        ],
+        &BranchArgs {
+            max_parallel: Some(3),
+            timeout_ms: Some(500),
+            ..Default::default()
+        },
+    );
+    let spin_took = t0.elapsed();
+    let refused = ss.branch(&sid, &["decide".to_string()], &BranchArgs::default());
+    let sping = ss.ping();
+    ss.close();
+    c.check(
+        "candidates that never stop are abandoned on time; past the cap the worker is degraded",
+        sb.as_ref().is_ok_and(|b| {
+            (0..3).all(|k| {
+                b["results"][k]["error"]
+                    .as_str()
+                    .is_some_and(|t| t.starts_with("timeout: the candidate did not stop"))
+            }) && (closed(b, "decide")
+                || b["results"][3]["error"]
+                    .as_str()
+                    .is_some_and(|t| t.starts_with("not run")))
+                && b["stuckCandidates"] == 3
+                && b["degraded"] == true
+        }) && spin_took < Duration::from_secs(20),
+        || format!("{sb:?} in {spin_took:?}"),
+    );
+    c.check(
+        "a degraded worker refuses branch requests, and its ping says so",
+        refused
+            .as_ref()
+            .err()
+            .is_some_and(|e| e.to_string().contains("degraded"))
+            && sping
+                .as_ref()
+                .is_ok_and(|p| p["degraded"] == true && p["stuckCandidates"] == 3),
+        || format!("{refused:?} / {sping:?}"),
+    );
 
     // FR3: branches, parallel and sequential, identical verdicts.
     let mut verdicts: Vec<Vec<bool>> = vec![];

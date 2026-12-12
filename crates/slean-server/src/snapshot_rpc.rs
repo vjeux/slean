@@ -135,6 +135,7 @@ fn ping_json(table: Option<&SnapshotStore<Arc<ProofState>>>) -> JsonValue {
         "methods": protocol::METHODS,
         "workerThreads": available_threads(),
     });
+    health(&mut v);
     if let Some(t) = table {
         v["snapshots"] = json!(t.len());
         v["capacity"] = json!(t.capacity());
@@ -260,7 +261,7 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
     let (goals, version, guarded) = (state.goals_pp.clone(), state.version, state.guard.is_some());
     let hole_kind = state.hole_kind;
     let id = store().insert(Arc::new(state));
-    Ok(json!({
+    let mut v = json!({
         "snapshotId": id,
         "goals": goals,
         "holeKind": hole_kind,
@@ -269,7 +270,9 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
         "character": p.character,
         "envBeforeDeclaration": !guarded,
         "elapsedMs": ms(started.elapsed()),
-    }))
+    });
+    health(&mut v);
+    Ok(v)
 }
 
 /// `Task.Priority.max`, the highest priority of Lean's thread pool: candidates run on the pool's
@@ -277,6 +280,49 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
 /// dedicated, so its watching never holds a pool thread; a candidate blocked on a task makes
 /// the pool start another thread, as `Task.get` does).
 const PRIO_MAX: usize = 8;
+
+/// `Task.Priority.dedicated`: a thread of its own, for the task that takes over the queue of a
+/// worker whose candidate never stopped.
+const PRIO_DEDICATED: usize = 9;
+
+/// How long a candidate whose cancel token is set may take to stop before the request stops
+/// waiting for it.
+const STOP_GRACE: Duration = Duration::from_millis(1000);
+
+/// Abandoned candidates whose tasks still run (each holds a thread and a core until it ends,
+/// which pure code that never checks for cancellation never does).
+static STUCK: AtomicUsize = AtomicUsize::new(0);
+
+/// How many stuck candidates the worker tolerates before it is degraded and refuses branch
+/// requests: half the machine's threads (`SLEAN_SNAPSHOT_MAX_STUCK` overrides it).
+fn max_stuck() -> usize {
+    std::env::var("SLEAN_SNAPSHOT_MAX_STUCK")
+        .ok()
+        .and_then(|v| v.parse::<usize>().ok())
+        .unwrap_or_else(|| available_threads() / 2)
+        .max(1)
+}
+
+fn degraded() -> bool {
+    STUCK.load(Ordering::SeqCst) >= max_stuck()
+}
+
+/// The worker's health, in every snapshot response (spec 032 FR10).
+fn health(v: &mut JsonValue) {
+    v["stuckCandidates"] = json!(STUCK.load(Ordering::SeqCst));
+    v["degraded"] = json!(degraded());
+}
+
+fn degraded_error() -> RequestError {
+    internal_error(format!(
+        "the snapshot server is degraded: {} candidates never stopped after their cancel token \
+         (pure code that never checks for cancellation) and keep {} threads busy; restart the \
+         file worker (close and reopen the document). Untrusted candidates belong in \
+         `slean verify-batch`, whose worker processes it kills",
+        STUCK.load(Ordering::SeqCst),
+        STUCK.load(Ordering::SeqCst)
+    ))
+}
 
 /// One branch request's shared work: candidates handed out in order to the worker tasks.
 struct Work {
@@ -287,6 +333,9 @@ struct Work {
     tokens: Vec<Option<Shared<CancelToken>>>,
     started: Mutex<Vec<Option<Instant>>>,
     results: Mutex<Vec<Option<BranchOutcome>>>,
+    /// Candidates the request stopped waiting for (written under `results`' lock, as results
+    /// are, so that `STUCK` counts exactly the abandoned candidates still running).
+    abandoned: Vec<std::sync::atomic::AtomicBool>,
 }
 
 impl Work {
@@ -317,7 +366,11 @@ impl Work {
                     child: None,
                 }
             });
-            self.results.lock().unwrap_or_else(|e| e.into_inner())[i] = Some(r);
+            let mut results = self.results.lock().unwrap_or_else(|e| e.into_inner());
+            results[i] = Some(r);
+            if self.abandoned[i].load(Ordering::SeqCst) {
+                STUCK.fetch_sub(1, Ordering::SeqCst);
+            }
         }
     }
 }
@@ -325,6 +378,9 @@ impl Work {
 /// `snapshotBranch` (spec 032 FR3): the candidates evaluated on worker tasks sharing the parent
 /// state, child snapshots stored in candidate order.
 fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestError> {
+    if degraded() {
+        return Err(degraded_error());
+    }
     let started = Instant::now();
     let parent = store().get(&p.snapshot_id).ok_or_else(|| {
         invalid_params(format!(
@@ -362,28 +418,43 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
         tokens,
         started: Mutex::new(vec![None; n]),
         results: Mutex::new((0..n).map(|_| None).collect()),
+        abandoned: (0..n)
+            .map(|_| std::sync::atomic::AtomicBool::new(false))
+            .collect(),
     });
-    let tasks: Vec<lean_types::Task<Obj>> = (0..threads)
-        .map(|_| {
-            let w = work.clone();
-            let act = crate::support::closure_fn(1, move |_world| {
-                w.drain();
-                lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
-            });
-            let t = lean_calls::init::system::io::io_as_task::<Obj>(
-                act.into_obj(),
-                Nat::small(PRIO_MAX),
-            );
-            lean_types::Task::from_obj(t.into_obj())
-        })
-        .collect();
-    let all_done = || tasks.iter().all(lean_calls::init::system::io::has_finished);
+    let spawn_drain = |prio: usize| -> lean_types::Task<Obj> {
+        let w = work.clone();
+        let act = crate::support::closure_fn(1, move |_world| {
+            w.drain();
+            lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+        });
+        let t = lean_calls::init::system::io::io_as_task::<Obj>(act.into_obj(), Nat::small(prio));
+        lean_types::Task::from_obj(t.into_obj())
+    };
+    // The worker tasks' handles (dropping one would not stop it).
+    let mut tasks: Vec<lean_types::Task<Obj>> =
+        (0..threads).map(|_| spawn_drain(PRIO_MAX)).collect();
     // The request's thread watches the candidates' clocks (`timeoutMs`) and the request's
     // cancellation (`$/cancelRequest`, a document edit), and stops candidates through their
-    // cancel tokens (spec 032 FR10).
+    // cancel tokens (spec 032 FR10). A candidate that does not stop within `STOP_GRACE` of its
+    // token (pure code that never checks it, such as a `run_tac` loop) is abandoned: the
+    // response reports it, and a dedicated task takes over the queue its worker held.
     let limit = p.timeout_ms.map(Duration::from_millis);
     let mut fired: Vec<Option<&'static str>> = vec![None; n];
-    while !all_done() {
+    let mut fired_at: Vec<Option<Instant>> = vec![None; n];
+    let mut abandoned = vec![false; n];
+    let mut skipped = vec![false; n];
+    loop {
+        let finished: Vec<bool> = work
+            .results
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+            .map(Option::is_some)
+            .collect();
+        if (0..n).all(|i| finished[i] || abandoned[i] || skipped[i]) {
+            break;
+        }
         let stop_all = cancelled(rc);
         let starts = work
             .started
@@ -391,7 +462,30 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             .unwrap_or_else(|e| e.into_inner())
             .clone();
         for i in 0..n {
-            if fired[i].is_some() {
+            if finished[i] || abandoned[i] || skipped[i] {
+                continue;
+            }
+            if let Some(at) = fired_at[i] {
+                if at.elapsed() >= STOP_GRACE && starts[i].is_some() {
+                    abandoned[i] = true;
+                    {
+                        let results = work.results.lock().unwrap_or_else(|e| e.into_inner());
+                        if results[i].is_none() {
+                            work.abandoned[i].store(true, Ordering::SeqCst);
+                            STUCK.fetch_add(1, Ordering::SeqCst);
+                        }
+                    }
+                    if degraded() {
+                        // No more threads for this worker: the candidates not started yet are
+                        // not run.
+                        let first = work.next.swap(n, Ordering::SeqCst).min(n);
+                        for k in first..n {
+                            skipped[k] = true;
+                        }
+                    } else if work.next.load(Ordering::SeqCst) < n {
+                        tasks.push(spawn_drain(PRIO_DEDICATED));
+                    }
+                }
                 continue;
             }
             let late = limit.is_some_and(|l| starts[i].is_some_and(|s| s.elapsed() >= l));
@@ -400,25 +494,43 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
                     lean_calls::init::system::cancel_token::set(tk.get());
                 }
                 fired[i] = Some(if late { "timeout" } else { "cancelled" });
+                fired_at[i] = Some(Instant::now());
             }
         }
         std::thread::sleep(Duration::from_millis(1));
     }
-    let outcomes: Vec<BranchOutcome> =
-        std::mem::take(&mut *work.results.lock().unwrap_or_else(|e| e.into_inner()))
-            .into_iter()
-            .zip(&p.candidates)
-            .map(|(r, cand)| {
-                r.unwrap_or_else(|| BranchOutcome {
+    drop(tasks);
+    // Each settled candidate's outcome; an abandoned one's stays with its task.
+    let starts = work
+        .started
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let outcomes: Vec<BranchOutcome> = {
+        let mut r = work.results.lock().unwrap_or_else(|e| e.into_inner());
+        (0..n)
+            .map(|i| {
+                r[i].take().unwrap_or_else(|| BranchOutcome {
                     out: protocol::CandidateOut {
-                        candidate: cand.clone(),
-                        error: Some("internal error: the candidate did not run".into()),
+                        candidate: p.candidates[i].clone(),
+                        elapsed_ms: starts[i].map_or(0.0, |s| ms(s.elapsed())),
+                        error: Some(match fired[i] {
+                            _ if skipped[i] => "not run: the snapshot server is degraded (too \
+                                                many candidates never stopped)"
+                                .into(),
+                            Some(why) => format!(
+                                "{why}: the candidate did not stop (it runs pure code that \
+                                 never checks for cancellation; its task keeps running)"
+                            ),
+                            None => "internal error: the candidate did not run".into(),
+                        }),
                         ..Default::default()
                     },
                     child: None,
                 })
             })
-            .collect();
+            .collect()
+    };
     let mut results = Vec::with_capacity(n);
     {
         let mut t = store();
@@ -435,12 +547,14 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             results.push(out.to_json());
         }
     }
-    Ok(json!({
+    let mut v = json!({
         "snapshotId": p.snapshot_id,
         "depth": parent.depth,
         "parallel": threads > 1,
         "threads": threads,
         "elapsedMs": ms(started.elapsed()),
         "results": results,
-    }))
+    });
+    health(&mut v);
+    Ok(v)
 }
