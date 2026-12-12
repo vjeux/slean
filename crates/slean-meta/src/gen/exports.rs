@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3f595d7b2a92f8d4
+//! ports.txt fingerprint: 01d764badf682bae
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -4075,7 +4075,7 @@ lean_obj::export! {
         l_Lean_Meta_Hint_DiffGranularity_word_elim___redArg___boxed(O) -> O; // Lean.Meta.Hint.DiffGranularity.word.elim._redArg (boxed)
     ];
     aliases [];
-    globals [l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1, l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1, l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1];
+    globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_1._closed_0._boxed_const_1" box u32 821, constant l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1 "_private.Init.Data.List.Impl.0.List.flatMapTR.go._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.mkDiffString.spec_0._closed_0._boxed_const_1" box u32 818, constant l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1 "_private.Init.While.0.repeatM.erased._at_.Lean.Diff.diff._at_._private.Lean.Meta.Hint.0.Lean.Meta.Hint.readableDiff.mkWhitespaceDiff.spec_1.spec_2._redArg._boxed_const_1" box u32 65] meta [];
     port "Lean.Meta.Hint.readableDiff" = crate::hint::exports::readable_diff {
@@ -4139,6 +4139,9 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Hint_textInsertionWidget = crate::gen_constants::c_l_lean_meta_hint_textinsertionwidget;
     global l_Lean_Meta_Hint_tryThisDiffWidget = crate::gen_constants::c_l_lean_meta_hint_trythisdiffwidget;
+    global l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__0___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_0_closed_0_boxed_const_1;
+    global l___private_Init_Data_List_Impl_0__List_flatMapTR_go___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_mkDiffString_spec__1___closed__0___boxed__const__1 = crate::gen_constants::c_l_private_init_data_list_impl_0_list_flatmaptr_go_at_00_private_lean_meta_hint_0_lean_meta_hint_mkdiffstring_spec_1_closed_0_boxed_const_1;
+    global l___private_Init_While_0__repeatM_erased___at___00Lean_Diff_diff___at___00__private_Lean_Meta_Hint_0__Lean_Meta_Hint_readableDiff_mkWhitespaceDiff_spec__1_spec__2___redArg___boxed__const__1 = crate::gen_constants::c_l_private_init_while_0_repeatm_erased_at_00lean_diff_diff_at_00_private_lean_meta_hint_0_lean_meta_hint_readablediff_mkwhitespacediff_spec_1_spec_2_redarg_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -5768,12 +5771,15 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Lean_Meta_NatTable_0__Lean_mkNatLookupTable___auto__1, l___private_Lean_Meta_NatTable_0__Lean_mkNatLookupTable___auto__3];
+    globals [];
     scalar_globals [];
+    init_steps runtime [] meta [constant l___private_Lean_Meta_NatTable_0__Lean_mkNatLookupTable___auto__1 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_1", constant l___private_Lean_Meta_NatTable_0__Lean_mkNatLookupTable___auto__3 "_private.Lean.Meta.NatTable.0.Lean.mkNatLookupTable._auto_3"];
     port "Lean.mkNatLookupTable" = crate::small_utils::exports::mk_nat_lookup_table {
         fn l_Lean_mkNatLookupTable(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_mkNatLookupTable___boxed;
     }
+    global l___private_Lean_Meta_NatTable_0__Lean_mkNatLookupTable___auto__1 = crate::gen_constants::c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_1;
+    global l___private_Lean_Meta_NatTable_0__Lean_mkNatLookupTable___auto__3 = crate::gen_constants::c_l_private_lean_meta_nattable_0_lean_mknatlookuptable_auto_3;
 }
 
 lean_obj::export! {
@@ -6412,13 +6418,14 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Lean_Meta_mkStringLitNeProof_spec__1___redArg___boxed__const__1];
+    globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Lean_Meta_mkStringLitNeProof_spec__1___redArg___boxed__const__1 "_private.Init.Data.Range.Basic.0.Std.Legacy.Range.forIn'.loop._at_.Lean.Meta.mkStringLitNeProof.spec_1._redArg._boxed_const_1" box u32 65] meta [];
     port "Lean.Meta.mkStringLitNeProof" = crate::string_lit_proof::exports::mk_string_lit_ne_proof {
         fn l_Lean_Meta_mkStringLitNeProof(x0: lean_obj::LString, x1: lean_obj::LString, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_mkStringLitNeProof___boxed;
     }
+    global l___private_Init_Data_Range_Basic_0__Std_Legacy_Range_forIn_x27_loop___at___00Lean_Meta_mkStringLitNeProof_spec__1___redArg___boxed__const__1 = crate::gen_constants::c_l_private_init_data_range_basic_0_std_legacy_range_forin_x27_loop_at_00lean_meta_mkstringlitneproof_spec_1_redarg_boxed_const_1;
 }
 
 lean_obj::export! {
@@ -7247,6 +7254,10 @@ lean_obj::export! {
         fn l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
         boxed l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4____boxed;
     }
+    global l_Lean_Meta_instInhabitedConfigWithKey = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey;
+    global l_Lean_Meta_instInhabitedConfigWithKey___private__1 = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1;
+    global l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_atmatcher;
+    global l_Lean_Meta_CanUnfoldPredicateConfig_default: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_default;
 }
 
 lean_obj::export! {
@@ -7419,6 +7430,8 @@ lean_obj::export! {
         fn l___private_Lean_Meta_TryThis_0__Lean_Meta_Tactic_TryThis_initFn_00___x40_Lean_Meta_TryThis_1556063926____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
         boxed l___private_Lean_Meta_TryThis_0__Lean_Meta_Tactic_TryThis_initFn_00___x40_Lean_Meta_TryThis_1556063926____hygCtx___hyg_4____boxed;
     }
+    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle;
+    global l_Lean_Meta_Tactic_TryThis_instInhabitedSuggestionStyle___aux__1 = crate::gen_constants::c_l_lean_meta_tactic_trythis_instinhabitedsuggestionstyle_aux_1;
 }
 
 lean_obj::export! {

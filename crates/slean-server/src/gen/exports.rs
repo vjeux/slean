@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6c79fbe279484dd9
+//! ports.txt fingerprint: fb7e34e246d32dcc
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -5279,7 +5279,7 @@ lean_obj::export! {
         l_Lean_Widget_instToJsonTaggedText_toJson___redArg(O, O) -> O; // Lean.Widget.instToJsonTaggedText.toJson._redArg def (Object, Object) : TObject
     ];
     aliases [];
-    globals [l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1];
+    globals [];
     scalar_globals [];
     init_steps runtime [constant l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1 "_private.Lean.Widget.TaggedText.0.Lean.Widget.TaggedText.instMonadPrettyFormatStateMTaggedState._lam_2._closed_1._boxed_const_1" box u32 32] meta [];
     global l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instInhabitedTaggedState = crate::derived::_private_lean_widget_tagged_text_0_lean_widget_tagged_text_inst_inhabited_tagged_state;
@@ -5329,6 +5329,7 @@ lean_obj::export! {
         fn l_Lean_Widget_TaggedText_rewriteM(x0: _ O, x1: _ O, x2: _ O, x3: lean_types::init::prelude::Monad<lean_obj::Obj>, x4: lean_obj::Obj, x5: lean_types::lean::widget::tagged_text::TaggedText<lean_obj::Obj>) -> lean_obj::Obj;
         red_arg l_Lean_Widget_TaggedText_rewriteM___redArg(x3, x4, x5);
     }
+    global l___private_Lean_Widget_TaggedText_0__Lean_Widget_TaggedText_instMonadPrettyFormatStateMTaggedState___lam__2___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_lean_widget_taggedtext_0_lean_widget_taggedtext_instmonadprettyformatstatemtaggedstate_lam_2_closed_1_boxed_const_1;
 }
 
 lean_obj::export! {
