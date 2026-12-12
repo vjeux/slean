@@ -363,7 +363,7 @@ impl Vk<'_> {
                 }
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
-                let x = if bn.loose_bvar_range() > 0 {
+                let x = if self.reads_binder(body, bn) {
                     self.eval_node(a, an, env, sub)?
                 } else {
                     self.w.dummy
@@ -465,10 +465,15 @@ impl Vk<'_> {
                 let x = self.open_local(d, V::NONE);
                 opened.push(x);
                 env = self.push(env, x);
-                wenv = self.push(wenv, x);
-                e = b;
                 let wbody = self.ex(wt).binder_body();
                 let wbn = self.ex(wbody);
+                let wx = if self.reads_binder(wbody, wbn) {
+                    x
+                } else {
+                    self.w.dummy
+                };
+                wenv = self.push(wenv, wx);
+                e = b;
                 if wbn.kind() == ExprKind::Pi && self.ex(e).kind() == ExprKind::Lam {
                     wt = wbody;
                     wd = self.eval(wbn.binder_type(), wenv, ws)?;
@@ -606,7 +611,7 @@ impl Vk<'_> {
             loop {
                 let body = self.ex(t).binder_body();
                 let bn = self.ex(body);
-                let x = if bn.loose_bvar_range() > 0 {
+                let x = if self.reads_binder(body, bn) {
                     xs[i]
                 } else {
                     self.w.dummy

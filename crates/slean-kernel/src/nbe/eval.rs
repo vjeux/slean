@@ -262,10 +262,21 @@ impl Vk<'_> {
     }
 
     /// Whether the body of a closure reads its bound variable.
-    pub(super) fn uses_arg(&self, clo: V) -> bool {
+    pub(super) fn uses_arg(&mut self, clo: V) -> bool {
         let n = self.node(clo);
         let body = self.ex(ExprId(n.a)).binder_body();
-        self.ex(body).loose_bvar_range() > 0
+        let bn = self.ex(body);
+        self.reads_binder(body, bn)
+    }
+
+    /// Whether `body` (node `bn`), the body of a binder, reads that binder's variable.
+    #[inline]
+    pub(super) fn reads_binder(&mut self, body: ExprId, bn: &ExprNode) -> bool {
+        match bn.loose_bvar_range() {
+            0 => false,
+            1 => true,
+            _ => self.support(body) & 1 != 0,
+        }
     }
 
     /// The projection `s.i` of `x`: the field when `x` is a constructor application
