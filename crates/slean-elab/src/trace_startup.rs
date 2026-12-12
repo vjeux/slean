@@ -795,10 +795,20 @@ lean_obj::import! {
     pap fn assert_exists_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__0_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2_" / 1;
 }
 
-/// `src/Lean/Elab/Quotation/Precheck.lean`'s `unsafe builtin_initialize precheckAttribute :
-/// KeyedDeclsAttribute Precheck ← KeyedDeclsAttribute.init { builtinName := `builtin_quot_precheck,
-/// name := `quot_precheck, descr := "…", valueTypeName := ``Precheck }`: its `initFn`, `evalKey`
-/// and `onAdded` the `Def` defaults (the exported `_lam_0`/`_lam_1`), every value multi-threaded.
+/// Registers a double backtick syntax quotation pre-check.
+///
+/// `@[quot_precheck k]` registers a declaration of type `Lean.Elab.Term.Quotation.Precheck` for the
+/// syntax node kind `k`. It should implement eager name analysis on the passed syntax by throwing an
+/// exception on unbound identifiers, and calling `precheck` recursively on nested terms, potentially
+/// with an extended local context (`withNewLocal`). Macros without registered precheck hook are
+/// unfolded, and identifier-less syntax is ultimately assumed to be well-formed.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Term.Quotation.precheckAttribute",
+    lean_src = "Lean/Elab/Quotation/Precheck.lean:41",
+    doc,
+    range = "41:0-57:3",
+    selection = "51:26-51:43"
+)]
 pub fn init_fn_precheck_attribute() -> Result<Obj, IoError> {
     use lean_types::lean::keyed_decls_attribute::{Def, DefApi as _};
     let s = |p: &[&str]| lean_obj::Shared::new(slean_core::rt::names::name(p)).into_inner();
