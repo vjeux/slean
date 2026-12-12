@@ -236,6 +236,9 @@ _private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.3
 # registerTraceClass initFns (compiler-ir, the coordinator's startup assignment of Dec 11)
 _private.Lean.Elab.Coinductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.Coinductive.793488904._hygCtx._hyg.2 = trace_startup::init_fn_trace_coinductive_793488904
 _private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3220189436._hygCtx._hyg.2 = trace_startup::init_fn_trace_mutual_inductive_3220189436
+_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2 = attr_startup::init_fn_inductive_elab_attr
+_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._lam_0._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2 = attr_startup::inductive_elab_attr_eval_key (via Lean.Core.CoreM)
+_private.Lean.Elab.MutualInductive.0.Lean.Elab.Command.initFn._lam_1._@.Lean.Elab.MutualInductive.3413988523._hygCtx._hyg.2 = attr_startup::inductive_elab_attr_on_added (via Lean.Core.CoreM)
 _private.Lean.Elab.Structure.0.Lean.Elab.Command.initFn._@.Lean.Elab.Structure.771155504._hygCtx._hyg.2 = trace_startup::init_fn_trace_structure_771155504
 Lean.elabTestExtern = util_commands::elab_test_extern
 Lean.Elab.Command.reproveDecl = util_commands::reprove_decl

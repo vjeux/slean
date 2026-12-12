@@ -27,6 +27,7 @@ pub(crate) mod term;
 pub(crate) mod util;
 pub mod util_commands;
 
+pub mod attr_startup;
 #[path = "gen/exports.rs"]
 pub mod exports;
 pub mod options_startup;
