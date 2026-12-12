@@ -30,6 +30,9 @@ pub fn quick_cmp_aux(a: &Name, b: &Name) -> Ordering {
             },
             (2, _) => return Ordering::Less,
             (_, 2) => return Ordering::Greater,
+            // the same string object (both names built from one literal), as compiled code's
+            // `lean_string_eq` tests first
+            _ if x.ptr_eq(y) => Ordering::Equal,
             _ => LString::cast_ref(x)
                 .as_bytes()
                 .cmp(LString::cast_ref(y).as_bytes()),
