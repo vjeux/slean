@@ -156,6 +156,17 @@ pub fn lean_exe_config(exe: &Obj) -> Obj {
     field(exe, 2).clone()
 }
 
+/// `Lake.LeanExeConfig.name` (`src/lake/Lake/Config/LeanExeConfig.lean`): the executable's name,
+/// the configuration's index.
+pub fn lean_exe_config_name(n: &Name, _cfg: &Obj) -> Name {
+    n.clone()
+}
+
+/// `Lake.LeanExeConfig.name._redArg`: the name alone.
+pub fn lean_exe_config_name_red_arg(n: &Obj) -> Obj {
+    n.clone()
+}
+
 /// `Lake.LeanExeConfig.toLeanLibConfig`: a library of no roots named after the executable.
 pub fn to_lean_lib_config(_n: &Name, cfg: &Obj) -> Obj {
     let leanarts = Name::str(lean_lib_kind(), LString::new("leanArts"));
