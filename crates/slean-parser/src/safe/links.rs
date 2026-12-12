@@ -255,3 +255,38 @@ pub fn init_fn_manual_root() -> Result<LString, lean_types::init::system::io_err
     };
     Ok(LString::new(&if r.ends_with('/') { r } else { r + "/" }))
 }
+
+mod domain_map_imports {
+    lean_obj::import! {
+        /// `Std.DHashMap.Internal.Raw₀.insert m k v` (its instances passed).
+        pub fn raw0_insert(beq: lean_obj::Obj, hashable: lean_obj::Obj, m: lean_obj::Obj, k: lean_obj::Obj, v: lean_obj::Obj) -> lean_obj::Obj =
+            "l_Std_DHashMap_Internal_Raw_u2080_insert___redArg";
+        /// `String.decEq`, `BEq String`'s function as `instBEqOfDecidableEq` gives it.
+        pub pap fn string_dec_eq() -> lean_obj::closure::Closure = "l_String_decEq___boxed" / 2;
+    }
+}
+
+/// `List.forIn'.loop` at `domainMap`'s `Std.HashMap.ofList` (`Raw₀.Const.insertMany`
+/// specialized, Lean/DocString/Links.lean): each `(key, value)` of the list inserted in order,
+/// keys compared by `String.decEq` and hashed by `String.hash`.
+pub fn domain_map_insert_many_loop(pairs: &lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    use lean_types::ListApi as _;
+    let beq = domain_map_imports::string_dec_eq().into_obj();
+    let hashable = lean_calls::init::prelude::INST_HASHABLE_STRING
+        .get()
+        .clone()
+        .into_obj();
+    let mut m = m;
+    for pair in lean_types::List::<lean_obj::Obj>::cast_ref(pairs).iter() {
+        let p = pair.ctor().expect("a Prod");
+        m = domain_map_imports::raw0_insert(
+            beq.clone(),
+            hashable.clone(),
+            m,
+            p.field(0).clone(),
+            p.field(1).clone(),
+        );
+    }
+    m
+}
