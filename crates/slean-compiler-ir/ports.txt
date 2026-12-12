@@ -55,6 +55,7 @@ Lean.isIOUnitBuiltinInitFn = compiler::init_attr::is_io_unit_builtin_init_fn
 Lean.isIOUnitInitFn = compiler::init_attr::is_io_unit_init_fn
 Lean.hasInitAttr = compiler::init_attr::has_init_attr
 Lean.setBuiltinInitAttr = compiler::init_attr::set_builtin_init_attr
+Lean.declareBuiltin = compiler::init_attr::declare_builtin
 Lean.getRegularInitAttrModIdxs = compiler::init_attr::get_regular_init_attr_mod_idxs
 Lean.registerInitAttrUnsafe = compiler::init_attr::register_init_attr_unsafe
 Lean.registerInitAttrUnsafe._lam_0 = compiler::init_attr::register_init_attr_unsafe_lam_0 (via Lean.Core.CoreM)

@@ -395,3 +395,64 @@ lean_obj::import! {
     pap fn register_init_attr_after_set() -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__2___boxed" / 5;
     pap fn register_init_attr_filter_export(run_after_import: u8, t: u8) -> lean_obj::closure::Closure = "l_Lean_registerInitAttrUnsafe___lam__3___boxed" / 5;
 }
+
+/// `declareBuiltin forDecl value` (private under `withoutExporting`): the auxiliary definition
+/// `mkAuxDeclName (kind := `_regBuiltin ++ forDecl)` of type `IO Unit` and body `value`, added and
+/// compiled, then marked `@[builtin_init]` (`IO.ofExcept`'s error as CoreM's message at the
+/// current reference).
+pub fn declare_builtin(
+    m: &mut lean_types::monad::CoreM<'_>,
+    for_decl: Name,
+    value: Expr,
+) -> Result<(), lean_types::lean::exception::Exception> {
+    use lean_types::lean::core_m::StateApi as _;
+    use lean_types::lean::declaration::{
+        ConstantVal, ConstantValApi as _, Declaration, DeclarationApi as _, DefinitionSafety,
+        DefinitionVal, DefinitionValApi as _, ReducibilityHints, ReducibilityHintsApi as _,
+    };
+    use lean_types::lean::exception::{Exception, ExceptionApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    crate::compiler::implemented_by_attr::without_exporting(m, |m| {
+        // `mkAuxDeclName (kind := `_regBuiltin ++ forDecl)` at `CoreM`: the auxiliary-declaration
+        // name generator's unique name, the generator advanced.
+        let kind = lean_calls::init::prelude::name_append(
+            slean_core::rt::names::name(&["_regBuiltin"]),
+            for_decl,
+        );
+        let ngen = m.with_state(|s| s.aux_decl_n_gen().clone());
+        let p = slean_env::core_m_ops::mk_unique_name(m.env(), ngen, kind);
+        let (name, ngen) = (p.fst().clone(), p.snd().clone());
+        m.state().update(|s| s.with_aux_decl_n_gen(ngen));
+        let ty = Expr::app(
+            Expr::r#const(
+                slean_core::rt::names::name(&["IO"]),
+                lean_types::List::nil(),
+            ),
+            Expr::r#const(
+                slean_core::rt::names::name(&["Unit"]),
+                lean_types::List::nil(),
+            ),
+        );
+        let val = DefinitionVal::mk(
+            ConstantVal::mk(name.clone(), lean_types::List::nil(), ty),
+            value,
+            ReducibilityHints::opaque(),
+            DefinitionSafety::Safe,
+            lean_types::List::cons(name.clone(), lean_types::List::nil()),
+        );
+        slean_env::add_decl::add_and_compile(m, Declaration::defn_decl(val), true, false)?;
+        use lean_types::init::data::format::basic::{Format, FormatApi as _};
+        use lean_types::init::prelude::ExceptView;
+        match set_builtin_init_attr(m.env(), name, Name::anonymous()).view() {
+            ExceptView::Ok { a0: env } => {
+                let env = env.clone();
+                m.modify_env(|_| env);
+                Ok(())
+            }
+            ExceptView::Error { a0: msg } => {
+                let msg = lean_calls::lean::message::of_format(Format::text(msg.clone()));
+                Err(Exception::error(m.ref_(), msg))
+            }
+        }
+    })
+}

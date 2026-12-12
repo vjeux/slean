@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 71a4a2dd57a6993d
+//! ports.txt fingerprint: 27a9a328dd3c41c6
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -1675,8 +1675,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Init_Data_Range_Polymorphic_Stream, runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_ModPkgExt] meta [];
     forward [
-        l_Lean_declareBuiltin(O, O, O, O) -> O; // Lean.declareBuiltin def (TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_declareBuiltin___boxed(O, O, O, O, O) -> O; // Lean.declareBuiltin (boxed)
         l_Lean_registerInitAttr(O, u8, O) -> O; // Lean.registerInitAttr def (TObject, UInt8, TObject, Void) : Object
         l_Lean_registerInitAttr___boxed(O, O, O, O) -> O; // Lean.registerInitAttr (boxed)
         l_Lean_runInitAttrsForModules(O, O, O) -> O; // Lean.runInitAttrsForModules def (Object, @& Object, @& Object, Void) : Object
@@ -1741,6 +1739,10 @@ lean_obj::export! {
     }
     port "Lean.setBuiltinInitAttr" = crate::compiler::init_attr::set_builtin_init_attr {
         fn l_Lean_setBuiltinInitAttr(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name, x2: lean_types::init::prelude::Name) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::environment::LeanEnvironment>;
+    }
+    port "Lean.declareBuiltin" = crate::compiler::init_attr::declare_builtin {
+        fn l_Lean_declareBuiltin(x0: lean_types::init::prelude::Name, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_declareBuiltin___boxed;
     }
     port "Lean.getRegularInitAttrModIdxs" = crate::compiler::init_attr::get_regular_init_attr_mod_idxs {
         fn l_Lean_getRegularInitAttrModIdxs(x0: &lean_types::lean::environment::LeanEnvironment) -> lean_obj::LArray<lean_obj::Nat>;
