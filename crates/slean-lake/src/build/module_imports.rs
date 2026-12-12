@@ -397,7 +397,10 @@ fn lib_name(m: &Obj) -> Name {
 
 /// `Module.fetchImportLibs self imps precompileModules precompileImports`: for each other
 /// library imported, once, its shared library when it (or every import) precompiles; for
-/// modules of the module's own library, their dynlibs when its modules precompile.
+/// modules of the module's own library, their dynlibs when its modules precompile. A library of
+/// a package whose build directory came from a downloaded archive contributes none (spec 031
+/// FR18: its IR runs in the interpreter and JIT; the archive's generated C is never compiled
+/// into a library slean loads).
 #[allow(clippy::too_many_arguments)]
 pub fn module_fetch_import_libs(
     this: &Obj,
@@ -418,6 +421,10 @@ pub fn module_fetch_import_libs(
     for imp in imps.iter() {
         let n = lib_name(imp);
         if libs.contains(&ModKey(n.clone())) {
+            continue;
+        }
+        if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
+            libs.insert(ModKey(n));
             continue;
         }
         if lean_calls::init::prelude::name_beq(&own, &n) {
@@ -461,7 +468,8 @@ pub fn module_fetch_import_libs(
 }
 
 /// `fetchImportLibs mods`: the shared libraries of the precompiled libraries among the modules'
-/// libraries, once each, collected as "import dynlibs".
+/// libraries, once each, collected as "import dynlibs"; none of a package whose build directory
+/// came from a downloaded archive (spec 031 FR18).
 #[allow(clippy::too_many_arguments)]
 pub fn fetch_import_libs(
     mods: &LArray<Obj>,
@@ -478,6 +486,10 @@ pub fn fetch_import_libs(
     for imp in mods.iter() {
         let n = lib_name(imp);
         if libs.contains(&ModKey(n.clone())) {
+            continue;
+        }
+        if crate::build::package::from_archive(&crate::config::module::module_pkg(imp)) {
+            libs.insert(ModKey(n));
             continue;
         }
         if crate::config::lean_lib::should_precompile(lib_of(imp)) {

@@ -1,6 +1,7 @@
 //! `Lake.Build.*`.
 
 pub mod actions;
+pub mod archive;
 pub mod common;
 pub mod consts;
 pub mod context;

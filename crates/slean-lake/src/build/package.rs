@@ -593,7 +593,8 @@ pub fn package_get_release_url(
 
 /// `Package.fetchBuildArchive self url archiveFile headers` within a job: the archive downloaded
 /// unless its trace (the URL's hash) is up to date, then unpacked into the build directory
-/// unless it was up to date and that directory exists.
+/// unless it was up to date and that directory exists. Unpacking strips the archive's native
+/// binaries and marks the build directory (spec 031 FR18, spec 003 FR14: [`strip_native`]).
 fn fetch_build_archive_in(
     jm: &mut crate::build::job_m::JobM<'_>,
     p: &Obj,
@@ -650,10 +651,31 @@ fn fetch_build_archive_in(
     let build_dir = crate::config::package::build_dir(p.clone());
     if !(up_to_date && lean_calls::init::system::io::path_exists(&build_dir)) {
         jm.update_action(3);
-        let r = crate::build::actions::untar(archive.clone(), build_dir, true, jm.log.take());
+        let r =
+            crate::build::actions::untar(archive.clone(), build_dir.clone(), true, jm.log.take());
         crate::build::common::adopt_log(jm, r)?;
+        let dir = std::path::PathBuf::from(build_dir.to_string().as_str());
+        if let Err(e) = mark_archive(&dir, url.as_str()) {
+            return Err(jm.log.error(&format!(
+                "{}: removing the build archive's native binaries: {e}",
+                dir.display()
+            )));
+        }
     }
     Ok(())
+}
+
+pub use crate::build::archive::{ARCHIVE_MARKER, is_native_binary, mark_archive, strip_native};
+
+/// spec 031 FR18: whether the package's build directory holds a downloaded build archive's
+/// artifacts ([`ARCHIVE_MARKER`]): its Lean libraries' native code (precompiled modules, shared
+/// libraries) is never built or loaded; the interpreter and JIT run their IR.
+pub fn from_archive(pkg: &Obj) -> bool {
+    use lean_types::init::system::file_path::FilePathApi;
+    let dir = crate::config::package::build_dir(pkg.clone());
+    std::path::Path::new(dir.to_string().as_str())
+        .join(ARCHIVE_MARKER)
+        .exists()
 }
 
 /// `Package.fetchBuildArchive self url archiveFile headers`.
