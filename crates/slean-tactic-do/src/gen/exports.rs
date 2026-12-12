@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 68baf411b4ce94ac
+//! ports.txt fingerprint: c077d00be0e5d8f3
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -2013,6 +2013,45 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.VCGen.addFrameProcAttr" = crate::vc_gen::frame_proc_attr::exports::add_frame_proc_attr {
         fn l_Lean_Elab_Tactic_VCGen_addFrameProcAttr(x0: lean_types::init::prelude::Name, x1: u8 as lean_types::lean::attributes::AttributeKind, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Elab_Tactic_VCGen_addFrameProcAttr___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::init_fn_frame_proc_ext {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::scoped_env_extension::ScopedEnvExtension<lean_types::init::prelude::Name, lean_types::Prod<lean_types::init::prelude::Name, lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProc>, lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs>;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_0._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::frame_proc_ext_lam_0 {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::frame_proc_ext_lam_1 {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_2._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::frame_proc_ext_lam_2 {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__2_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_3._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::frame_proc_ext_lam_3 {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__3_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__3_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_4._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::frame_proc_ext_lam_4 {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__4_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__4_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_5._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1134118175._hygCtx._hyg.2" = crate::trace_startup::frame_proc_ext_lam_5 {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__5_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__5_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2" = crate::trace_startup::init_fn_frameproc_attr {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_0._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2" = crate::trace_startup::frameproc_attr_add {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.VCGen.FrameProcAttr.0.Lean.Elab.Tactic.VCGen.initFn._lam_1._@.Lean.Elab.Tactic.VCGen.FrameProcAttr.1192303900._hygCtx._hyg.2" = crate::trace_startup::frameproc_attr_erase {
+        fn l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed;
     }
 }
 
