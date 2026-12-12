@@ -185,6 +185,11 @@ pub mod exports {
         super::check_cbv_simproc_type(c, &decl_name)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.cbvSimprocPattern",
+        decl = "Lean.Elab.Command.elabCbvSimprocPattern",
+        lean_src = "Lean/Elab/Tactic/CbvSimproc.lean:20"
+    )]
     pub fn command_elab_cbv_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_cbv_simproc_pattern(m, &stx)
     }

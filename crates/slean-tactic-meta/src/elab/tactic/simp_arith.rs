@@ -163,18 +163,38 @@ pub fn eval_simp_all_arith_bang(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpArith",
+        decl = "Lean.Elab.Tactic.evalSimpArith",
+        lean_src = "Lean/Elab/Tactic/SimpArith.lean:40"
+    )]
     pub fn eval_simp_arith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_arith(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpArithBang",
+        decl = "Lean.Elab.Tactic.evalSimpArithBang",
+        lean_src = "Lean/Elab/Tactic/SimpArith.lean:44"
+    )]
     pub fn eval_simp_arith_bang(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_arith_bang(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpAllArith",
+        decl = "Lean.Elab.Tactic.evalSimpAllArith",
+        lean_src = "Lean/Elab/Tactic/SimpArith.lean:48"
+    )]
     pub fn eval_simp_all_arith(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_all_arith(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpAllArithBang",
+        decl = "Lean.Elab.Tactic.evalSimpAllArithBang",
+        lean_src = "Lean/Elab/Tactic/SimpArith.lean:52"
+    )]
     pub fn eval_simp_all_arith_bang(t: &mut TacticM<'_>, stx: Syntax) -> Res<()> {
         super::eval_simp_all_arith_bang(t, &stx)
     }

@@ -236,6 +236,13 @@ pub mod exports {
         super::check_simproc_type(c, &decl_name)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.simprocPattern",
+        decl = "Lean.Elab.Command.elabSimprocPattern",
+        lean_src = "Lean/Elab/Tactic/Simproc.lean:39",
+        range = "39:51-45:33",
+        selection = "39:55-39:73"
+    )]
     pub fn command_elab_simproc_pattern(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern(m, &stx)
     }
@@ -244,6 +251,13 @@ pub mod exports {
         super::elab_simproc_pattern(m, &stx)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.simprocPatternBuiltin",
+        decl = "Lean.Elab.Command.elabSimprocPatternBuiltin",
+        lean_src = "Lean/Elab/Tactic/Simproc.lean:47",
+        range = "47:58-56:35",
+        selection = "47:62-47:87"
+    )]
     pub fn command_elab_simproc_pattern_builtin(m: &mut CommandM<'_>, stx: Syntax) -> Res<()> {
         super::command_elab_simproc_pattern_builtin(m, &stx)
     }

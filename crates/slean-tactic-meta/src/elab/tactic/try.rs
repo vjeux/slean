@@ -3035,6 +3035,11 @@ pub mod exports {
     use super::*;
 
     /// `evalTryTrace` (the `try?` tactic).
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.tryTrace",
+        decl = "Lean.Elab.Tactic.Try.evalTryTrace",
+        lean_src = "Lean/Elab/Tactic/Try.lean:1132"
+    )]
     pub fn eval_try_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_try_trace(t, &stx)
@@ -3052,6 +3057,11 @@ pub mod exports {
     }
 
     /// `evalTryTraceWith` (the `try? => tacs` tactic).
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.tryTraceWith",
+        decl = "Lean.Elab.Tactic.Try.evalTryTraceWith",
+        lean_src = "Lean/Elab/Tactic/Try.lean:1138"
+    )]
     pub fn eval_try_trace_with(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_try_trace_with(t, &stx)

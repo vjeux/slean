@@ -311,6 +311,13 @@ fn at_target(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rewrites?",
+        decl = "Lean.Elab.Rewrites.evalExact",
+        lean_src = "Lean/Elab/Tactic/Rewrites.lean:29",
+        range = "29:0-67:70",
+        selection = "29:4-29:13"
+    )]
     pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::eval_exact(t, &stx)
     }
