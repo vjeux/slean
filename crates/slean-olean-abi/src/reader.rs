@@ -96,6 +96,12 @@ pub unsafe fn release(buffer: *mut u8, size: usize, is_mmap: bool) {
 /// # Safety
 /// `deps` must describe regions that stay loaded as long as the result is used.
 pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, String> {
+    // A region a `SLEAN_DB` database vouches for (spec 018 FR9): no `stat`, no byte read.
+    if let Some(rec) = slean_olean::recorded::get(path)
+        && let Some(l) = read_recorded(path, &rec, &deps)
+    {
+        return Ok(l);
+    }
     // An archived region maps from the directory's archive, without opening its file.
     if let Some((archive, e)) = crate::archive::lookup(path)
         && let Some(buffer) = archive.map(&e)
@@ -174,6 +180,34 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
     }
     // SAFETY: the buffer holds the file's `size` bytes.
     unsafe { finish(path, buffer, size, is_mmap, version, base_addr, deps) }
+}
+
+/// A region file as a `SLEAN_DB` database recorded it (spec 018 FR9), mapped from its directory's
+/// archive when the archive holds the recorded version of the file (the identities match, with
+/// no `stat`): a version-2 region at its base address, its dependency regions at theirs, takes
+/// the recorded root, so that no byte of it is read. `None` (the usual reading) otherwise.
+fn read_recorded(
+    path: &str,
+    rec: &slean_olean::recorded::Recorded,
+    deps: &[RegionView],
+) -> Option<Loaded> {
+    if rec.version != 2 || !deps.iter().all(|d| d.begin == d.base_addr) {
+        return None;
+    }
+    let (archive, e) = crate::archive::lookup_recorded(path, rec.id)?;
+    if e.size as usize != rec.size || e.base_addr as usize != rec.base_addr {
+        return None;
+    }
+    let buffer = archive.map(&e)?;
+    crate::archive::note_hit();
+    identities().lock().unwrap().insert(path.to_owned(), rec.id);
+    Some(Loaded {
+        root: rec.root as *mut lean_object,
+        buffer,
+        size: rec.size,
+        base_addr: rec.base_addr,
+        is_mmap: true,
+    })
 }
 
 /// The identities of the region files read so far (from the `fstat` of the open file, or the

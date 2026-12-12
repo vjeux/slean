@@ -118,6 +118,20 @@ unsafe fn components(mut n: *mut lean_object) -> Vec<String> {
     v
 }
 
+/// spec 018 FR9: with nothing a database recorded (no `SLEAN_DB`), a module is read from its
+/// file and the constant maps read its names' own hashes.
+#[test]
+fn without_a_database_nothing_is_recorded() {
+    init();
+    let core = lib_lean().join("Init/Core.olean");
+    assert!(slean_olean::recorded::get(core.to_str().unwrap()).is_none());
+    // SAFETY: reads Lean objects through the externs.
+    unsafe {
+        let md = read_module(&parts(&core));
+        assert!(slean_olean::recorded::root_hashes(md as usize).is_none());
+    }
+}
+
 /// spec 017 FR2: the constant maps of an import have Lean's layout.
 #[test]
 fn constant_maps_have_leans_layout() {

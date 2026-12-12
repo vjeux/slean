@@ -62,6 +62,14 @@ The database stores the fingerprint of every name, level and expression of its t
 
 slean-db also provides the storage of the build track's store (INCREMENTAL.md §8): a mapped append-only blob file and an action-cache file (an open-addressing index on 128-bit keys whose values are short entry lists), one writer and many readers under a file lock, crash-safe appends. The build track owns their schema.
 
+## Importing from the database (O3 v2, spec 018 FR9)
+
+With `SLEAN_DB=<database>`, `importModules` reads the modules the database holds through its import tables (`PARTS`, `PART_PATHS`, `PART_HASHES`: per part file its path, its identity when the database was built, size, base address and root object, and the hashes of its constants' names). A module is served when the `.olean` Lean resolves for it (`findOLean`, unchanged) is still the file the database was built from (one `stat`); its parts are then mapped at their base addresses with the recorded roots, from their region archives (`.slean-regions`) when those hold the same versions, else from the files, and the import reads none of their bytes to do it; `finalizeImport`'s constant maps take the names' hashes from the database instead of the names. A module the database lacks or whose file changed is read from its files, so a database only ever changes how the same objects are found. `SLEAN_DB_STATS=<file>` appends `served <n> declined <n>` (the module reads so far) at the end of each import.
+
+Build it from the directories the importing processes search, in their order (Lake's `LEAN_PATH`, then the toolchain's `lib/lean`): `slean-db build --out=mathlib.sleandb --roots=Mathlib <dirs>...`.
+
+`import Mathlib`, archives present, import images off, same machine (Dec 11 2026, warm, three runs each): `importModulesCore` 0.45–0.53 s → 0.33–0.37 s (78,026 → 11,279 `stat`s; region pages resident after it 2.30 → 1.46 GB); the whole import 2.97–3.11 s → 2.84–3.11 s, peak RSS 4.67 → 4.84 GB (the tables' pages).
+
 ## Proof tier layouts (spec 018 FR8, DEC-3)
 
 Downstream elaboration never reads a theorem's proof, so the proof tier can live apart from the interface: in the database file (`inline`), in a companion file next to it (`<db>.proofs`, attached with `Db::attach_proofs`), or nowhere (`omit`: an interface-only database, whose proof requests fail with `Error::NoProofs`). Either way the blobs can be compressed in zstd blocks of about 256 KiB (pure Rust, `ruzstd`'s fastest level), decompressed on demand into a cache bounded by `SLEAN_DB_PROOF_CACHE_MB` (256 MB by default). A companion file records the interface it belongs to (`ProofMetaRec::interface_id`, BLAKE3 of the module and constant tables) and the fingerprint of its own sections, and attaches only to that database. `slean-db relayout` converts a database between layouts without rebuilding, copying every other section byte for byte.

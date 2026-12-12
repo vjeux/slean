@@ -45,6 +45,21 @@ pub fn hits() -> u64 {
 /// The archived region of the file `path`, if an archive in one of its directories holds it and
 /// the file still has the identity the archive recorded. Returns the archive and the entry.
 pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
+    let (a, e) = archived(path)?;
+    let id = FileId::of_path(path.as_bytes())?;
+    (id == e.source).then_some((a, e))
+}
+
+/// The archived region of the file `path` if an archive in one of its directories holds it with
+/// the identity `id` (recorded by whoever vouches for the file, such as a `SLEAN_DB` database):
+/// [`lookup`] without its `stat`.
+pub fn lookup_recorded(path: &str, id: FileId) -> Option<(Arc<Archive>, Entry)> {
+    let (a, e) = archived(path)?;
+    (id == e.source).then_some((a, e))
+}
+
+/// The entry an archive in one of `path`'s directories holds for it, whatever its identity.
+fn archived(path: &str) -> Option<(Arc<Archive>, Entry)> {
     if !enabled() || !path.starts_with('/') {
         return None;
     }
@@ -62,8 +77,7 @@ pub fn lookup(path: &str) -> Option<(Arc<Archive>, Entry)> {
     drop(st);
     let (a, slash) = serving?;
     let e = a.find(&bytes[slash + 1..])?;
-    let id = FileId::of_path(bytes)?;
-    (id == e.source).then_some((a, e))
+    Some((a, e))
 }
 
 /// The archive serving the file `bytes` (its last `/` at `first`): that of the innermost of the

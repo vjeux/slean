@@ -20,3 +20,7 @@ slean-record = { path = "../slean-record", features = ["keyed"] }
 slean-leanobj = { path = "../slean-leanobj" }
 # API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
 slean-rt = { path = "../slean-rt" }
+# `SLEAN_DB` imports (spec 018 FR9): the database's import tables, and the reader's registry of
+# what it recorded about region files.
+slean-db = { path = "../slean-db" }
+slean-olean = { path = "../slean-olean" }
