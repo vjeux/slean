@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a07f3c9988cf8a07
+//! ports.txt fingerprint: b87ce6b9637109b4
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -1308,6 +1308,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._lam_0._@.Lean.Elab.Tactic.Basic.661363189._hygCtx._hyg.2" = crate::trace_startup::init_fn_no_fallback_attr_lam_0 {
         fn l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn___lam__0_00___x40_Lean_Elab_Tactic_Basic_661363189____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Basic.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Basic.1336121563._hygCtx._hyg.2" = crate::trace_startup::init_fn_tactic_elab_attribute {
+        fn l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_1336121563____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Tactic_Basic_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Basic_1336121563____hygCtx___hyg_2____boxed;
     }
 }
 
