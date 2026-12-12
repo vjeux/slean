@@ -400,7 +400,7 @@ fn stub_object(tmp: &Path, syms: &[(String, char)], log: bool) -> Result<PathBuf
 /// a forwarder can only reach a missing original). They still resolve the static link's
 /// references, but a run-time lookup (`dlsym`: slean-ir's interpreter and JIT) misses them, as it
 /// misses a native the final all-Rust binary does not provide, and runs the declaration's IR
-/// instead, logging the miss to the probe log (spec 015 FR17). The originals' stubs
+/// instead (logging the miss to the probe log where slean-ir does). The originals' stubs
 /// (`slean_lean_*`, log mode), which only the port machinery's `dlsym` reaches, stay visible.
 fn all_rust_hidden(root: &Path, syms: &[(String, char)]) -> BTreeSet<String> {
     let mut hidden: BTreeSet<String> = syms
@@ -630,7 +630,7 @@ fn discover_tests(
                         .arg(f)
                         .current_dir(tests.join("elab"))
                         .env(log_var, logs.join(format!("{f}.log")))
-                        // spec 015 FR17: the natives slean-ir's lookups miss (the hidden stubs,
+                        // The natives slean-ir's lookups miss (the hidden stubs,
                         // spec 040 FR43), in the same log.
                         .env("SLEAN_PROBE_LOG", logs.join(format!("{f}.log")))
                         .stdout(std::process::Stdio::null())
