@@ -455,7 +455,7 @@ struct PolyOps;
 
 impl lean_containers::key::KeyOps for PolyOps {
     fn hash(&self, k: &lean_obj::Obj) -> u64 {
-        lean_calls::lean::meta::tactic::grind::arith::linear::types::inst_hashable_poly_lean_hash(
+        crate::derived::lean_meta_grind_arith_linear_inst_hashable_poly_lean_hash(
             lean_types::init::grind::ordered::linarith::Poly::cast_ref(k),
         )
     }

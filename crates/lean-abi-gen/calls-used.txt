@@ -5140,8 +5140,6 @@ lean::meta::tactic::fun_ind_info::set_fun_ind_info
 lean::meta::tactic::grind::ac::eq::check_prime
 lean::meta::tactic::grind::ac::pp::pp_q
 lean::meta::tactic::grind::ac::types::AC_EXT
-lean::meta::tactic::grind::ac::types::inst_hashable_expr_lean_hash
-lean::meta::tactic::grind::ac::types::inst_hashable_seq_lean_hash
 lean::meta::tactic::grind::action::and_then
 lean::meta::tactic::grind::action::check_seq_at
 lean::meta::tactic::grind::action::check_tactic
@@ -5212,8 +5210,6 @@ lean::meta::tactic::grind::arith::linear::search::check
 lean::meta::tactic::grind::arith::linear::struct_id::get_nat_struct_id_q
 lean::meta::tactic::grind::arith::linear::struct_id::get_struct_id_q
 lean::meta::tactic::grind::arith::linear::types::LINEAR_EXT
-lean::meta::tactic::grind::arith::linear::types::inst_hashable_expr_lean_hash
-lean::meta::tactic::grind::arith::linear::types::inst_hashable_poly_lean_hash
 lean::meta::tactic::grind::arith::simproc::mk_semiring_thm
 lean::meta::tactic::grind::arith::util::gcd_ext
 lean::meta::tactic::grind::arith::util::is_arith_term

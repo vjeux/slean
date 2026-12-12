@@ -14,9 +14,6 @@
 //! export!.
 
 use crate::handles::Res;
-use lean_calls::lean::meta::tactic::grind::ac::types::{
-    inst_hashable_expr_lean_hash, inst_hashable_seq_lean_hash,
-};
 use lean_containers::hash_map::HashMapExt;
 use lean_containers::key::KeyOps;
 use lean_obj::{Nat, Obj, Value};
@@ -105,7 +102,7 @@ fn rfl_true() -> Expr {
 struct SeqOps;
 impl KeyOps for SeqOps {
     fn hash(&self, k: &Obj) -> u64 {
-        inst_hashable_seq_lean_hash(Seq::cast_ref(k))
+        crate::derived::lean_meta_grind_ac_inst_hashable_seq_lean_hash(Seq::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
         lean_calls::init::grind::ac::inst_b_eq_seq_beq(Seq::cast_ref(a), Seq::cast_ref(b))
@@ -116,7 +113,7 @@ impl KeyOps for SeqOps {
 struct ExprOps;
 impl KeyOps for ExprOps {
     fn hash(&self, k: &Obj) -> u64 {
-        inst_hashable_expr_lean_hash(AcExpr::cast_ref(k))
+        crate::derived::lean_meta_grind_ac_inst_hashable_expr_lean_hash(AcExpr::cast_ref(k))
     }
     fn eq(&self, a: &Obj, b: &Obj) -> bool {
         lean_calls::init::grind::ac::inst_b_eq_expr_beq(AcExpr::cast_ref(a), AcExpr::cast_ref(b))
