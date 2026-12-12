@@ -1474,3 +1474,10 @@ fn ord(info: &Info) -> Tokens {
 pub fn derive_ord(input: TokenStream) -> TokenStream {
     run(input, ord)
 }
+
+mod rpc_encodable;
+/// `deriving RpcEncodable` (Lean/Server/Rpc/Deriving.lean).
+#[proc_macro_derive(RpcEncodable, attributes(lean))]
+pub fn derive_rpc_encodable(input: TokenStream) -> TokenStream {
+    run(input, rpc_encodable::rpc_encodable)
+}

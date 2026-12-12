@@ -18,6 +18,7 @@ pub mod snapshot_rpc;
 pub mod support;
 pub mod widget;
 
+pub mod derive_rpc_rt;
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
 /// `lean_obj::export!` invocations only (spec 016 FR12).
 #[path = "gen/exports.rs"]

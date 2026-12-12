@@ -234,14 +234,14 @@ pub(crate) enum Shape {
 }
 
 /// A flattened structure field: Lean name, getter path, type.
-struct Flat {
-    name: String,
-    get: Vec<String>,
-    ty: RustTy,
+pub(crate) struct Flat {
+    pub(crate) name: String,
+    pub(crate) get: Vec<String>,
+    pub(crate) ty: RustTy,
     /// The field's Lean type.
-    expr: Option<ExprId>,
+    pub(crate) expr: Option<ExprId>,
     /// The structure that declares the field (its projection is `<owner>.<name>`).
-    owner: String,
+    pub(crate) owner: String,
 }
 
 fn hygienic(n: &str) -> bool {
@@ -315,6 +315,8 @@ impl TypeDb {
                     Some((ns, last)) => (format!("{ns}."), last.to_string()),
                     None => (String::new(), t.clone()),
                 };
+                // `deriving RpcEncodable`'s `enc`/`dec` (crate::derive_rpc).
+                self.register_rpc_derived(&decls, &t);
                 for &(c, m) in CLASSES {
                     let inst = format!("{ns}inst{c}{last}");
                     if self.register_derived(&decls, &t, c, m, &inst) {
@@ -773,7 +775,7 @@ impl TypeDb {
 
     /// The structure's fields with its parents' flattened in (`getStructureFieldsFlattened`
     /// without subobject fields); `None` when a parent's shape is not handled.
-    fn flattened(
+    pub(crate) fn flattened(
         &self,
         ind: &Inductive,
         cv: &CtorView,
@@ -1450,6 +1452,11 @@ impl TypeDb {
                             })
                             .or_else(|| {
                                 self.cast_ty(classes, &f.ty, f.expr)
+                                    .or_else(|| {
+                                        rpc_only(classes)
+                                            .then(|| self.rpc_cast(&f.ty, f.expr))
+                                            .flatten()
+                                    })
                                     .map(|c| format!(", cast = {c}"))
                             })
                             .unwrap_or_default();
@@ -1513,7 +1520,7 @@ impl TypeDb {
                         }
                     }
                 }
-                if classes.contains(&"FromJson") {
+                if classes.contains(&"FromJson") || classes.contains(&"RpcEncodable") {
                     // An empty structure with no runtime data is an enumeration in Rust: its one
                     // variant.
                     let mk = if self
@@ -1557,8 +1564,12 @@ impl TypeDb {
                             } else {
                                 format!("\"{}\"", f.lean_name)
                             };
+                            let e = exprs.get(i).map(|(_, e)| *e);
                             let cast = self
-                                .cast_ty(classes, &f.ty, exprs.get(i).map(|(_, e)| *e))
+                                .cast_ty(classes, &f.ty, e)
+                                .or_else(|| {
+                                    rpc_only(classes).then(|| self.rpc_cast(&f.ty, e)).flatten()
+                                })
                                 .map(|c| format!(" as {c}"))
                                 .unwrap_or_default();
                             format!("{}: {}{cast} = {user}", f.ident, fty(&f.ty, &[]))
@@ -2043,4 +2054,13 @@ fn ir_decls(search: &[PathBuf], module: &str) -> Option<FxHashMap<String, (Vec<b
             })
             .collect(),
     )
+}
+
+/// Whether `RpcEncodable` is the one class of `classes` that reads the fields (its `cast`s, for
+/// `SubExpr.Pos` and a widget's `props`, are not the other classes').
+fn rpc_only(classes: &[&str]) -> bool {
+    classes.contains(&"RpcEncodable")
+        && classes
+            .iter()
+            .all(|c| matches!(*c, "RpcEncodable" | "Inhabited"))
 }

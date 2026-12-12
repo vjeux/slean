@@ -786,3 +786,9 @@ pub fn without_verso_syntax(p: Parser) -> Parser {
 pub fn is_growable_verso_delimiter(ch: char) -> bool {
     d::is_growable_verso_delimiter(ch as u32)
 }
+
+/// `strFn._lam_1` (src/Lean/DocString/Parser.lean:594), the second function `strFn` passes to
+/// `asTokenFn` (its closed pap): `fun _ s => s`.
+pub fn str_fn_lam_1(_c: &lean_obj::Obj, s: &lean_obj::Obj) -> lean_obj::Obj {
+    s.clone()
+}

@@ -336,5 +336,11 @@ impl WidgetInstanceApi for WidgetInstance {
 pub mod kinds {
     pub struct Module;
     pub struct _1;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.WidgetInstance", rust = crate::lean::widget::types::WidgetInstance, structure)]
+    #[lean(field = "id", get = id, ty = crate::init::prelude::Name)]
+    #[lean(field = "javascriptHash", get = javascript_hash, ty = u64)]
+    #[lean(field = "props", get = props, ty = lean_obj::Obj, cast = crate::derive_rpc::StateMJson)]
+    #[lean(mk = <crate::lean::widget::types::WidgetInstance as crate::lean::widget::types::WidgetInstanceApi>::mk(id, javascript_hash, props))]
     pub struct WidgetInstance;
 }

@@ -1850,6 +1850,11 @@ impl TaggedTextHighlightStateApi for TaggedTextHighlightState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.GetGoToLocationParams", rust = crate::lean::server::file_worker::widget_requests::GetGoToLocationParams, structure)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::server::go_to::GoToKind)]
+    #[lean(field = "info", get = info, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::elab::info_tree::util::InfoWithCtx>)]
+    #[lean(mk = <crate::lean::server::file_worker::widget_requests::GetGoToLocationParams as crate::lean::server::file_worker::widget_requests::GetGoToLocationParamsApi>::mk(kind, info))]
     pub struct GetGoToLocationParams;
     #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParamsApi>::mk(<crate::Option<crate::lean::data::lsp::extra::LineRange> as crate::OptionApi<_>>::none()))]
@@ -1857,8 +1862,13 @@ pub mod kinds {
     #[lean(field = "lineRange?", get = line_range_q, ty = crate::Option<crate::lean::data::lsp::extra::LineRange>)]
     #[lean(mk = <crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParams as crate::lean::server::file_worker::widget_requests::GetInteractiveDiagnosticsParamsApi>::mk(line_range_q))]
     pub struct GetInteractiveDiagnosticsParams;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.HighlightMatchesParams", rust = crate::lean::server::file_worker::widget_requests::HighlightMatchesParams, structure)]
+    #[lean(field = "query", get = query, ty = lean_obj::LString)]
+    #[lean(field = "msg", get = msg, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_diagnostic::MsgEmbed>)]
+    #[lean(mk = <crate::lean::server::file_worker::widget_requests::HighlightMatchesParams as crate::lean::server::file_worker::widget_requests::HighlightMatchesParamsApi>::mk(query, msg))]
     pub struct HighlightMatchesParams;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::RpcEncodable)]
     #[lean(default = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::expr(<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedSubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::server::file_worker::widget_requests::HighlightedSubexprInfo>>::text(lean_obj::LString::new(""))))]
     #[lean(name = "Lean.Widget.HighlightedMsgEmbed", rust = crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed, inductive)]
     #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::expr(a0), fields(a0: crate::lean::widget::tagged_text::TaggedText<crate::lean::server::file_worker::widget_requests::HighlightedSubexprInfo> = _))]
@@ -1868,18 +1878,20 @@ pub mod kinds {
     #[lean(ctor = "highlighted", variant = Highlighted, mk = <crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbed as crate::lean::server::file_worker::widget_requests::HighlightedMsgEmbedApi>::highlighted(), fields())]
     pub struct HighlightedMsgEmbed;
     pub struct HighlightedSubexprInfo;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::RpcEncodable)]
     #[lean(default = <crate::lean::server::file_worker::widget_requests::InfoPopup as crate::lean::server::file_worker::widget_requests::InfoPopupApi>::mk(<crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>> as crate::OptionApi<_>>::none(), <crate::Option<lean_obj::LString> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.Widget.InfoPopup", rust = crate::lean::server::file_worker::widget_requests::InfoPopup, structure)]
     #[lean(field = "type", get = r#type, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>>)]
     #[lean(field = "exprExplicit", get = expr_explicit, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo>>)]
     #[lean(field = "doc", get = doc, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::server::file_worker::widget_requests::InfoPopup as crate::lean::server::file_worker::widget_requests::InfoPopupApi>::mk(r#type, expr_explicit, doc))]
     pub struct InfoPopup;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::RpcEncodable)]
     #[lean(default = <crate::lean::server::file_worker::widget_requests::MsgToInteractive as crate::lean::server::file_worker::widget_requests::MsgToInteractiveApi>::mk(<crate::lean::server::rpc::basic::WithRpcRef<crate::lean::message::MessageData> as crate::lean::server::rpc::basic::WithRpcRefApi<crate::lean::message::MessageData>>::mk(<crate::lean::message::MessageData as crate::derive::Inhabited>::default_value(), 0usize), lean_obj::Nat::from_u64(0)))]
     #[lean(name = "Lean.Widget.MsgToInteractive", rust = crate::lean::server::file_worker::widget_requests::MsgToInteractive, structure)]
     #[lean(field = "msg", get = msg, ty = crate::lean::server::rpc::basic::WithRpcRef<crate::lean::message::MessageData>)]
     #[lean(field = "indent", get = indent, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::server::file_worker::widget_requests::MsgToInteractive as crate::lean::server::file_worker::widget_requests::MsgToInteractiveApi>::mk(msg, indent))]
     pub struct MsgToInteractive;
     pub struct _1564534894_hygCtx_hyg1;
     pub struct _1923616455_hygCtx_hyg1;

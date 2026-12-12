@@ -1249,7 +1249,7 @@ impl EmbedFmtApi for EmbedFmt {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct LazyTraceChildren;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Inhabited, lean_derive::RpcEncodable)]
     #[lean(default = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::expr(<crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> as crate::lean::widget::tagged_text::TaggedTextApi<crate::lean::widget::interactive_code::SubexprInfo>>::text(lean_obj::LString::new(""))))]
     #[lean(name = "Lean.Widget.MsgEmbed", rust = crate::lean::widget::interactive_diagnostic::MsgEmbed, inductive)]
     #[lean(ctor = "expr", variant = Expr, mk = <crate::lean::widget::interactive_diagnostic::MsgEmbed as crate::lean::widget::interactive_diagnostic::MsgEmbedApi>::expr(a0), fields(a0: crate::lean::widget::tagged_text::TaggedText<crate::lean::widget::interactive_code::SubexprInfo> = _))]
@@ -1260,6 +1260,10 @@ pub mod kinds {
     pub struct _1765450820_hygCtx_hyg1;
     pub struct _2157017296_hygCtx_hyg1;
     pub struct _2;
+    #[derive(lean_derive::RpcEncodable)]
+    #[lean(name = "Lean.Widget.StrictOrLazy", rust = crate::lean::widget::interactive_diagnostic::StrictOrLazy<T0, T1>, inductive)]
+    #[lean(ctor = "strict", variant = Strict, mk = <crate::lean::widget::interactive_diagnostic::StrictOrLazy<T0, T1> as crate::lean::widget::interactive_diagnostic::StrictOrLazyApi<T0, T1>>::strict(a0), fields(a0: T0 = _))]
+    #[lean(ctor = "lazy", variant = Lazy, mk = <crate::lean::widget::interactive_diagnostic::StrictOrLazy<T0, T1> as crate::lean::widget::interactive_diagnostic::StrictOrLazyApi<T0, T1>>::lazy(a0), fields(a0: T1 = _))]
     pub struct StrictOrLazy<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::widget::interactive_diagnostic::EmbedFmt as crate::lean::widget::interactive_diagnostic::EmbedFmtApi>::trace(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::data::format::basic::Format as crate::derive::Inhabited>::default_value(), false, <crate::lean::widget::interactive_diagnostic::StrictOrLazy<lean_obj::LArray<crate::init::data::format::basic::Format>, lean_obj::LArray<crate::lean::message::MessageData>> as crate::lean::widget::interactive_diagnostic::StrictOrLazyApi<lean_obj::LArray<crate::init::data::format::basic::Format>, lean_obj::LArray<crate::lean::message::MessageData>>>::strict(<lean_obj::LArray<crate::init::data::format::basic::Format>>::new())))]
