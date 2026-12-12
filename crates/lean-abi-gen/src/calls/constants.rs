@@ -456,8 +456,90 @@ impl Tr<'_> {
                         let _ = writeln!(out, "        let {xn} = {g}.get().clone();");
                         continue;
                     }
-                    if matches!(d, Decl::Extern { .. }) {
-                        return Err(format!("{f}: an extern callee"));
+                    if let Decl::Extern { ext, .. } = &d {
+                        // lean.h's inline externs (no symbol to import), written out; a runtime
+                        // query (`lean_internal_*`, exported by the runtime) imported by its
+                        // C symbol.
+                        let a = |i: usize, borrow: bool| arg(&args[i], &types, borrow);
+                        let nat = |i: usize| {
+                            format!(
+                                "<lean_obj::Nat as lean_obj::Value>::cast_ref({}).to_u64().expect(\"a literal below 2^64\")",
+                                a(i, true)
+                            )
+                        };
+                        let fname = f.to_string();
+                        let v = match (fname.as_str(), args.len()) {
+                            ("USize.ofNatLT", 2) => Some(format!("{} as usize", nat(0))),
+                            ("Int8.ofNat", 1) => Some(format!("{} as u8", nat(0))),
+                            ("Int16.ofNat", 1) => Some(format!("{} as u16", nat(0))),
+                            ("Int32.ofNat", 1) => Some(format!("{} as u32", nat(0))),
+                            ("Int64.ofNat" | "ISize.ofNat", 1) => {
+                                Some(format!("{} as {}", nat(0), scalar(ty).unwrap_or("u64")))
+                            }
+                            (
+                                "UInt8.toFloat" | "UInt16.toFloat" | "UInt32.toFloat"
+                                | "UInt64.toFloat" | "USize.toFloat",
+                                1,
+                            ) => Some(format!("{} as f64", a(0, false))),
+                            ("String.decEq", 2) => Some(format!(
+                                "(<lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str() == <lean_obj::LString as lean_obj::Value>::cast_ref({}).as_str()) as u8",
+                                a(0, true),
+                                a(1, true)
+                            )),
+                            ("Array.usize", 2) => Some(format!(
+                                "<lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref({}).len()",
+                                a(1, true)
+                            )),
+                            (
+                                "UInt8.add" | "UInt16.add" | "UInt32.add" | "UInt64.add"
+                                | "USize.add",
+                                2,
+                            ) => Some(format!("{}.wrapping_add({})", a(0, false), a(1, false))),
+                            (
+                                "UInt8.sub" | "UInt16.sub" | "UInt32.sub" | "UInt64.sub"
+                                | "USize.sub",
+                                2,
+                            ) => Some(format!("{}.wrapping_sub({})", a(0, false), a(1, false))),
+                            (
+                                "UInt8.mul" | "UInt16.mul" | "UInt32.mul" | "UInt64.mul"
+                                | "USize.mul",
+                                2,
+                            ) => Some(format!("{}.wrapping_mul({})", a(0, false), a(1, false))),
+                            _ => None,
+                        };
+                        if let Some(v) = v {
+                            let _ = writeln!(out, "        let {xn} = {v};");
+                            continue;
+                        }
+                        let Some(slean_ir::types::ExternEntry::Standard(_, csym)) =
+                            slean_ir::jit::c_extern_entry(ext)
+                        else {
+                            return Err(format!("{f}: an extern callee"));
+                        };
+                        if !csym.starts_with("lean_internal_") {
+                            return Err(format!("{f}: an extern callee"));
+                        }
+                        let (params, result) = signature(&d)?;
+                        if params.len() != args.len() {
+                            return Err(format!("{f}: an over- or under-application"));
+                        }
+                        let bname = ident(self.names, self.taken, "f", csym);
+                        let ps: Vec<String> = params
+                            .iter()
+                            .enumerate()
+                            .map(|(j, t)| format!("a{j}: {t}"))
+                            .collect();
+                        self.imports.insert(
+                            bname.clone(),
+                            format!("fn {bname}({}) -> {result} = \"{csym}\";", ps.join(", ")),
+                        );
+                        let call: Vec<String> = args
+                            .iter()
+                            .zip(&params)
+                            .map(|(a, t)| arg(a, &types, t.starts_with('&')))
+                            .collect();
+                        let _ = writeln!(out, "        let {xn} = {bname}({});", call.join(", "));
+                        continue;
                     }
                     let (params, result) = signature(&d)?;
                     if params.len() != args.len() {
@@ -512,6 +594,14 @@ impl Tr<'_> {
                         let _ = writeln!(
                             out,
                             "        let {xn} = lean_obj::Obj::boxed(x_{y} as usize);"
+                        );
+                    }
+                    // lean.h's `lean_box_uint64`, `lean_box_usize`, `lean_box_float`,
+                    // `lean_box_float32`: a scalar constructor.
+                    IrType::UInt64 | IrType::USize | IrType::Float | IrType::Float32 => {
+                        let _ = writeln!(
+                            out,
+                            "        let {xn} = lean_obj::ffi::IntoBoxed::into_boxed(x_{y});"
                         );
                     }
                     _ => return Err(format!("a boxed {t:?}")),
@@ -825,6 +915,117 @@ mod tests {
         let s = &out.fns["c_l_m_s"];
         assert!(s.starts_with("/// `M.s`\npub fn c_l_m_s() -> u64 {"), "{s}");
         assert!(s.contains("7u64"), "{s}");
+    }
+
+    /// spec 016 FR46: lean.h's inline externs are written out (`UInt32.add` wraps), a runtime
+    /// query (`lean_internal_*`) is imported by its C symbol, and any other extern is left out.
+    #[test]
+    fn externs_inline_or_runtime_queries() {
+        use slean_ir::types::ExternEntry;
+        let ext = |name: &str, params: Vec<IrType>, ty: IrType, sym: &str| Decl::Extern {
+            name: n(name),
+            params: params
+                .into_iter()
+                .enumerate()
+                .map(|(i, ty)| Param {
+                    x: i as u32 + 1,
+                    borrow: false,
+                    ty,
+                })
+                .collect(),
+            ty,
+            ext: vec![ExternEntry::Standard(n("all"), sym.into())],
+        };
+        let lit = |x: u32, v: u64| {
+            Instr::Vdecl(
+                x,
+                IrType::UInt32,
+                Expr::Lit(LitVal::Num(Nat::Small(v)), LitObj(0)),
+            )
+        };
+        let scalar_const = |name: &str, instrs: Vec<Instr>, x: u32, ty: IrType| Decl::Fdecl {
+            name: n(name),
+            params: vec![],
+            ty,
+            body: FnBody {
+                instrs,
+                term: ret(x),
+            },
+            info: Default::default(),
+        };
+        let add = scalar_const(
+            "M.add",
+            vec![
+                lit(1, 2),
+                lit(2, 3),
+                Instr::Vdecl(
+                    3,
+                    IrType::UInt32,
+                    Expr::Fap(n("UInt32.add"), vec![Arg::Var(1), Arg::Var(2)]),
+                ),
+            ],
+            3,
+            IrType::UInt32,
+        );
+        let query = scalar_const(
+            "M.mt",
+            vec![Instr::Vdecl(
+                1,
+                IrType::UInt8,
+                Expr::Fap(n("Lean.Internal.isMultiThread"), vec![Arg::Erased]),
+            )],
+            1,
+            IrType::UInt8,
+        );
+        let other = scalar_const(
+            "M.other",
+            vec![Instr::Vdecl(
+                1,
+                IrType::UInt8,
+                Expr::Fap(n("M.someExtern"), vec![Arg::Erased]),
+            )],
+            1,
+            IrType::UInt8,
+        );
+        let others = vec![
+            ext(
+                "UInt32.add",
+                vec![IrType::UInt32, IrType::UInt32],
+                IrType::UInt32,
+                "lean_uint32_add",
+            ),
+            ext(
+                "Lean.Internal.isMultiThread",
+                vec![IrType::Object],
+                IrType::UInt8,
+                "lean_internal_is_multi_thread",
+            ),
+            ext(
+                "M.someExtern",
+                vec![IrType::Object],
+                IrType::UInt8,
+                "lean_some_extern",
+            ),
+        ];
+        let out = run(&[add, query, other], others, &["M.add", "M.mt", "M.other"]);
+        assert!(
+            out.fns["c_l_m_add"].contains("x_1.wrapping_add(x_2)"),
+            "{:?}",
+            out.fns
+        );
+        assert!(
+            out.imports
+                .values()
+                .any(|i| i.contains("\"lean_internal_is_multi_thread\"")),
+            "{:?}",
+            out.imports
+        );
+        assert_eq!(out.skipped.len(), 1, "{:?}", out.skipped);
+        assert!(
+            out.skipped[0].1.contains("an extern callee"),
+            "{:?}",
+            out.skipped
+        );
     }
 
     /// spec 016 FR46: a reset/reuse body (`isShared`, join points, a `case` on the result) is
