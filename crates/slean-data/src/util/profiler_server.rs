@@ -53,6 +53,8 @@ pub fn open_in_browser(url: LString) -> Result<(), IoError> {
 lean_obj::global! {
     /// `Std.Http.Response.ok`.
     pub static RESPONSE_OK: lean_obj::Obj = "l_Std_Http_Response_ok";
+    /// `instance : Handler StatelessHandler` (the type of `Handler.ofFn f`).
+    pub static INST_HANDLER_STATELESS_HANDLER: lean_obj::Obj = "l_Std_Http_Server_instHandlerStatelessHandler";
 }
 
 lean_obj::import! {
@@ -63,8 +65,10 @@ lean_obj::import! {
     fn handler_of_fn(f: Obj) -> Obj = "l_Std_Http_Server_Handler_ofFn";
     fn response_builder_header_bang(b: Obj, k: LString, v: LString) -> Obj = "l_Std_Http_Response_Builder_header_x21";
     fn response_builder_json(b: Obj, s: Obj) -> Obj = "l_Std_Http_Response_Builder_json";
-    fn serve_spec(addr: Obj, handler: Obj, config: Obj, backlog: u32) -> Obj =
-        "l_Std_Http_Server_serve___at___00Lean_Firefox_Profile_serve_spec__6";
+    /// `Std.Http.Server.serve addr handler config backlog` (generic: its erased handler type and
+    /// `Handler` instance first).
+    fn server_serve(sigma: Obj, inst: Obj, addr: Obj, handler: Obj, config: Obj, backlog: u32) -> Obj =
+        "l_Std_Http_Server_serve";
     fn socket_address_port(a: &Obj) -> u16 = "l_Std_Net_SocketAddress_port";
     fn ipv4_of_parts(a: u8, b: u8, c: u8, d: u8) -> Obj = "l_Std_Net_IPv4Addr_ofParts";
     fn async_sleep(ms: &Obj) -> Obj = "l_Std_Async_sleep";
@@ -397,7 +401,14 @@ fn serve_lam_15(prio: Obj, profile: Obj, f: Obj) -> Obj {
         let k14 = serve_lam_14(prio.clone(), f.clone(), promise);
         bind(
             prio,
-            serve_spec(local_address(), handler, http_config(), 1024),
+            server_serve(
+                Obj::boxed(0),
+                INST_HANDLER_STATELESS_HANDLER.get().clone(),
+                local_address(),
+                handler,
+                http_config(),
+                1024,
+            ),
             k14,
         )
     })

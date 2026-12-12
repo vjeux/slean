@@ -164,11 +164,10 @@ pub mod entries {
 // Generalized field notation (FieldNotation.lean: isAppOfBaseName, typeMatchesBaseName,
 // generalizedFieldInfo, fieldNotationCandidate?)
 
-lean_obj::import! {
-    /// `isInaccessiblePrivateName n` at `MetaM`, the specialization compiled code calls (it logs
-    /// through `checkPrivateInPublic`).
-    fn is_inaccessible_private_name(m: &mut MetaM<'_>, n: Name) -> Result<bool, Exception> =
-        "l_Lean_isInaccessiblePrivateName___at___00__private_Lean_PrettyPrinter_Delaborator_FieldNotation_0__Lean_PrettyPrinter_Delaborator_isAppOfBaseName_spec__0"(n, m..4);
+/// `isInaccessiblePrivateName n` at `MetaM` (src/Lean/ResolveName.lean; it logs through
+/// `checkPrivateInPublic`).
+fn is_inaccessible_private_name(m: &mut MetaM<'_>, n: Name) -> Result<bool, Exception> {
+    slean_core::rt::monad_env::is_inaccessible_private_name(m, &n)
 }
 
 /// `getConstInfo c` at `MetaM`: slean_core's.

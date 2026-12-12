@@ -17,6 +17,7 @@ slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
 # TraceM (`trace[cls] msg`) over the CoreM under the formatter and the parenthesizer.
 slean-core = { path = "../slean-core" }
+slean-env = { path = "../slean-env" }
 # MetaOps (forallTelescopeReducing, withTransparency, whnf) for the delaborator's parameter kinds.
 slean-meta = { path = "../slean-meta" }
 # The typed register_builtin_option helper (the startup code of the options it registers).
