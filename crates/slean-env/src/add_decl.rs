@@ -187,17 +187,18 @@ static N_WARN_SORRY: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
     )
 });
 
-/// `warnIfUsesSorry decl` (Lean/AddDecl.lean): nothing to warn about with `warn.sorry` off, with
-/// errors already logged, or without a `sorry` in the declaration; the warning itself (which finds
-/// the `sorry` to report in `MetaM`) is logged by the original.
+/// `warnIfUsesSorry decl` (Lean/AddDecl.lean): with `warn.sorry` on, no error logged yet and a
+/// `sorry` in the declaration, a warning naming the `sorry` found (a synthetic one first, else
+/// the first), each found in `MetaM` (`{}` context and state) by `Declaration.forEachSorryM`,
+/// which enters binders with fresh free variables as the original does.
 pub fn warn_if_uses_sorry(
     m: &mut lean_types::monad::CoreM<'_>,
     decl: Declaration,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
-    use lean_types::lean::core_m::{ColdApi, ContextApi, StateApi};
+    use lean_types::lean::core_m::StateApi;
     let on = {
-        let opts = m.ctx().to_cold().options();
-        slean_data::data::options::get_bool(opts, N_WARN_SORRY.get(), true)
+        let opts = crate::core_m_ops::checked_options(m.ctx());
+        slean_data::data::options::get_bool(&opts, N_WARN_SORRY.get(), true)
     };
     if !on {
         return Ok(Obj::boxed(0));
@@ -206,7 +207,115 @@ pub fn warn_if_uses_sorry(
     if has_errors || !lean_calls::lean::util::sorry::declaration_has_sorry(&decl) {
         return Ok(Obj::boxed(0));
     }
-    crate::exports::lean_adddecl::originals::warn_if_uses_sorry(m, decl)
+    let sorries = find_sorries(m, decl)?;
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    let pick = sorries
+        .iter()
+        .find(|(synthetic, _)| *synthetic)
+        .or_else(|| sorries.first());
+    let msg = match pick {
+        Some((_, s)) => MessageData::compose(
+            MessageData::compose(
+                lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+                    "declaration uses `",
+                )),
+                s.clone(),
+            ),
+            lean_calls::lean::message::string_to_message_data(lean_obj::LString::new("`")),
+        ),
+        None => lean_calls::lean::message::string_to_message_data(lean_obj::LString::new(
+            "declaration uses `sorry`",
+        )),
+    };
+    let tag = Name::str(Name::anonymous(), lean_obj::LString::new("hasSorry"));
+    slean_core::rt::log::log_warning(m, MessageData::tagged(tag, msg))?;
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    /// `Declaration.forEachSorryM decl fn` (Lean/Meta/Sorry.lean; slean-meta's port of the
+    /// generic declaration): `m`, then its `Monad`, `MonadLiftT MetaM m` and `MonadControlT MetaM m`.
+    fn ad_declaration_for_each_sorry_m(m: Obj, monad: Obj, lift: Obj, ctl: Obj, decl: Obj, f: Obj) -> Obj =
+        "l_Lean_Declaration_forEachSorryM";
+    /// `instMonadLiftT m : MonadLiftT m m`.
+    fn ad_inst_monad_lift_t_refl(m: Obj) -> Obj = "l_instMonadLiftT";
+    /// `instMonadControlTOfPure : MonadControlT m m` from `Pure m`.
+    fn ad_inst_monad_control_t_of_pure(pure: Obj) -> Obj = "l_instMonadControlTOfPure___redArg";
+}
+
+/// `warnIfUsesSorry`'s `findSorry |>.run #[] |>.run'`: each `sorry` of the declaration in
+/// `forExprM` order, whether it is synthetic and the `sorry` with its message context
+/// (`addMessageContext`, at `MetaM`, where binders entered have fresh free variables). The
+/// original's `StateRefT` array is a reference the visitor pushes to.
+fn find_sorries(
+    core: &mut lean_types::monad::CoreM<'_>,
+    decl: Declaration,
+) -> Result<
+    Vec<(bool, lean_types::lean::message::MessageData)>,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::lean::message::MessageData;
+    use slean_core::rt::trace::TraceM as _;
+    let acc = lean_calls::init::system::st::prim_mk_ref::<Obj, Obj>(
+        lean_obj::LArray::<Obj>::new().into_obj(),
+    );
+    let visit = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![acc.clone().into_obj()],
+        1,
+        |m, caps, args| {
+            let s =
+                lean_types::lean::expr::Expr::from_obj(args.into_iter().next().expect("the sorry"));
+            let synthetic = lean_calls::lean::util::sorry::is_synthetic_sorry(&s);
+            let md = m
+                .add_message_context(lean_calls::lean::message::of_expr(s))
+                .map_err(|e| e.into_obj())?;
+            let r = lean_types::init::system::st::Ref::<Obj, Obj>::cast_ref(&caps[0]);
+            let arr =
+                lean_obj::LArray::<Obj>::from_obj(lean_calls::init::system::st::r_ref_take(r));
+            let pair = lean_types::Prod::new(Obj::boxed(synthetic as usize), md.into_obj());
+            lean_calls::init::system::st::r_ref_put_(r, arr.push(pair.into_obj()).into_obj());
+            Ok(Obj::boxed(0))
+        },
+    );
+    // `m := MetaM`: `findSorry` keeps its array in a reference, not a `StateRefT` layer
+    let monad = lean_calls::lean::meta::basic::INST_MONAD_META_M
+        .get()
+        .clone();
+    let pure = monad
+        .as_obj()
+        .ctor()
+        .and_then(|c| c.field(0).ctor().map(|a| a.field(1).clone()))
+        .expect("Monad MetaM's Pure");
+    let act = ad_declaration_for_each_sorry_m(
+        Obj::boxed(0),
+        monad.into_obj(),
+        ad_inst_monad_lift_t_refl(Obj::boxed(0)),
+        ad_inst_monad_control_t_of_pure(pure),
+        decl.into_obj(),
+        visit.into_obj(),
+    );
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        lean_obj::closure::Closure::cast_ref(&act)
+            .call(&mut m3, Vec::new())
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    });
+    r?;
+    let arr = lean_obj::LArray::<Obj>::from_obj(lean_calls::init::system::st::r_ref_get_(&acc));
+    Ok(arr
+        .iter()
+        .map(|p| {
+            let p = lean_types::Prod::<Obj, MessageData>::cast_ref(p);
+            (p.fst().unbox() == Some(1), p.snd().clone())
+        })
+        .collect())
 }
 
 // ----- `addDecl` and its `addDeclCore` (Lean source: src/Lean/AddDecl.lean) -----
