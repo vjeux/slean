@@ -1145,8 +1145,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.smartUnfolding
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.throwOnStuckAfterApp
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.diag
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.ofOptions
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.getMaxHeartbeats
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.Context.setOptions
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadCoreM
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instInhabitedCoreM
@@ -1179,9 +1177,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.CoreM.toIO'
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkInterrupted
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.throwMaxHeartbeat
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkMaxHeartbeatsCore
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkMaxHeartbeats
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkSystem
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.getAndEmptySnapshotTasks
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadLogCoreM
@@ -1201,7 +1196,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.recordOptionAccess
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.recordExtGenAccess
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.getDiag
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.isDiagnosticsEnabled
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.ImportM.runCoreM
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Exception.isRuntime
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.tryCatch

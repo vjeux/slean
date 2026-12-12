@@ -2338,8 +2338,8 @@ _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_1._
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.withoutTacticReuse._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.withoutModifyingStateWithInfoAndMessages
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.withoutModifyingStateWithInfoAndMessages._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Parser.Term.elabToSyntax.formatter
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Parser.Term.elabToSyntax.parenthesizer
+Lean.Parser.Term.elabToSyntax.formatter = term::gen_pp::term_elab_to_syntax_formatter
+Lean.Parser.Term.elabToSyntax.parenthesizer = term::gen_pp::term_elab_to_syntax_parenthesizer
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.const.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.const.elim._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.ctorElim
