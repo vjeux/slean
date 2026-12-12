@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4f427948a4f73e7a
+//! ports.txt fingerprint: d4ee529c6a0937e8
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -1065,15 +1065,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Parser_Command] meta [];
     forward [
-        l_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.formatter (boxed)
-        l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer(O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer (boxed)
     ];
     aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [builtin l___private_Lean_PrettyPrinter_Delaborator_DeclWithSig_0__Lean_PrettyPrinter_Delaborator_declSigWithId___regBuiltin_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter__3 "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter" Declare, builtin l___private_Lean_PrettyPrinter_Delaborator_DeclWithSig_0__Lean_PrettyPrinter_Delaborator_declSigWithId___regBuiltin_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer__7 "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer" Declare, constant l_Lean_PrettyPrinter_Delaborator_declSigWithId "Lean.PrettyPrinter.Delaborator.declSigWithId"] meta [];
+    port "Lean.PrettyPrinter.Delaborator.declSigWithId.formatter" = crate::decl_with_sig_pp::lean_pretty_printer_delaborator_decl_sig_with_id_formatter {
+        fn l_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_declSigWithId_formatter___boxed;
+    }
+    port "Lean.PrettyPrinter.Delaborator.declSigWithId.parenthesizer" = crate::decl_with_sig_pp::lean_pretty_printer_delaborator_decl_sig_with_id_parenthesizer {
+        fn l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_PrettyPrinter_Delaborator_declSigWithId_parenthesizer___boxed;
+    }
     global l_Lean_PrettyPrinter_Delaborator_declSigWithId = crate::gen_constants::c_l_lean_prettyprinter_delaborator_declsigwithid;
 }
 

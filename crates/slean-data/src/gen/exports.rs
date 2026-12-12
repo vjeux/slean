@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3fca2c3533f51958
+//! ports.txt fingerprint: dfcacf0833602c29
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7918,8 +7918,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_TreeMap_Raw_Basic] meta [];
     forward [
-        l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_findLongestPrefix_x3f_loop(O, O, O, O, O, O) -> O; // _private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.findLongestPrefix?.loop def (Erased, Erased, Object, TObject, Object, TObject) : TObject
-        l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_foldMatchingM_find(O, O, O, O, O, O, O, O, O, O, O) -> O; // _private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find def (Erased, Erased, Erased, Erased, Object, Object, TObject, TObject, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -7978,6 +7976,14 @@ lean_obj::export! {
     port "Lean.PrefixTree.forM" = crate::data::prefix_tree::for_m {
         fn l_Lean_PrefixTree_forM(x0: _ O, x1: _ O, x2: _ O, x3: lean_obj::Obj, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_PrefixTree_forM___redArg(x3, x4, x5, x6);
+    }
+    port "_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.findLongestPrefix?.loop" = crate::data::prefix_tree::node_find_longest_prefix_loop {
+        fn l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_findLongestPrefix_x3f_loop(x0: _ O, x1: _ O, x2: lean_obj::Obj, x3: lean_types::Option<lean_obj::Obj>, x4: lean_types::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>, x5: lean_types::List<lean_obj::Obj>) -> lean_types::Option<lean_obj::Obj>;
+        red_arg l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_findLongestPrefix_x3f_loop___redArg(x2, x3, x4, x5);
+    }
+    port "_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find" = crate::data::prefix_tree::node_fold_matching_find {
+        fn l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_foldMatchingM_find(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: lean_obj::Obj, x8: lean_types::List<lean_obj::Obj>, x9: lean_types::lean::data::prefix_tree::PrefixTreeNode<lean_obj::Obj, lean_obj::Obj>, x10: lean_obj::Obj) -> lean_obj::Obj;
+        red_arg l___private_Lean_Data_PrefixTree_0__Lean_PrefixTreeNode_foldMatchingM_find___redArg(x4, x5, x6, x7, x8, x9, x10);
     }
 }
 
@@ -10708,6 +10714,10 @@ lean_obj::export! {
         fn l_Lean_Expr_getArg_x21_x27(x0: &lean_types::lean::expr::Expr, x1: &lean_obj::Nat, x2: &lean_obj::Nat) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_getArg_x21_x27___boxed;
     }
+    port "_private.Lean.Expr.0.Lean.Expr.hasAnyFVar.visit" = crate::vocab::expr2::has_any_fvar_visit {
+        fn l___private_Lean_Expr_0__Lean_Expr_hasAnyFVar_visit(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
+        boxed l___private_Lean_Expr_0__Lean_Expr_hasAnyFVar_visit___boxed;
+    }
     global l_Lean_Expr_instHashable = crate::gen_constants::c_l_lean_expr_insthashable;
     global l_Lean_instCoeExprExprStructEq = crate::gen_constants::c_l_lean_instcoeexprexprstructeq;
     global l_Lean_instHashableBinderInfo = crate::gen_constants::c_l_lean_insthashablebinderinfo;
@@ -11180,8 +11190,6 @@ lean_obj::export! {
         l_Lean_LocalDecl_value_x3f(O, u8) -> O; // Lean.LocalDecl.value? def (@& Object, UInt8) : TObject
         l_Lean_LocalDecl_value_x3f___boxed(O, O) -> O; // Lean.LocalDecl.value? (boxed)
         l_Lean_mkLocalDeclEx___boxed(O, O, O, O, O) -> O; // Lean.mkLocalDeclEx (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg def (Object, @& TObject) : Object
-        l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed(O, O) -> O; // Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg (boxed)
         lean_local_ctx_find(O, O) -> O; // Lean.LocalContext.find? def (Object, TObject) : TObject
         lean_local_ctx_num_indices(O) -> O; // Lean.LocalContext.numIndices def (Object) : TObject
         lean_local_decl_binder_info(O) -> u8; // Lean.LocalDecl.binderInfoEx def (Object) : UInt8
@@ -11378,6 +11386,10 @@ lean_obj::export! {
     }
     port "Lean.LocalContext.replaceFVarId" = crate::vocab::local_context::lctx_replace_fvar_id {
         fn l_Lean_LocalContext_replaceFVarId(x0: lean_types::lean::expr::FVarId, x1: lean_types::lean::expr::Expr, x2: lean_types::lean::local_context::LocalContext) -> lean_types::lean::local_context::LocalContext;
+    }
+    port "Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg" = crate::vocab::local_context::user_names_erase {
+        fn l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_Raw_u2080_erase___at___00Lean_LocalContext_findFromUserNames_spec__1___redArg___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aa2a86455cc1fa7f
+//! ports.txt fingerprint: 98c707f3aecdff24
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -7345,6 +7345,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.checkTemplateVisibility._lam_0" = crate::lcnf::visibility::check_template_visibility_lam_entry {
         fn l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.collectUsedDecls" = crate::lcnf::visibility::collect_used_decls_export {
+        fn l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_collectUsedDecls(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
+        boxed l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_collectUsedDecls___boxed;
     }
     global l_Lean_Compiler_LCNF_checkTemplateVisibility = crate::gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility;
 }

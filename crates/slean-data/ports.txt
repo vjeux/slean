@@ -3852,12 +3852,12 @@ Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1 = data::fuzzy_match
 Lean.Option.fromJson?._at_.Lean.Lsp.instFromJsonShowMessageResponse.spec_0 = inst_lambdas::show_message_response_from_json
 Lean.Option.toJson._at_.Lean.Lsp.instToJsonShowMessageResponse.spec_0 = inst_lambdas::show_message_response_to_json
 
-# pending (runtime batch 41): _private.Lean.Expr.0.Lean.Expr.hasAnyFVar.visit = vocab::expr2::has_any_fvar_visit
+_private.Lean.Expr.0.Lean.Expr.hasAnyFVar.visit = vocab::expr2::has_any_fvar_visit
 
-# pending (runtime batch 41): _private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.findLongestPrefix?.loop = data::prefix_tree::node_find_longest_prefix_loop
-# pending (runtime batch 41): _private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find = data::prefix_tree::node_fold_matching_find
+_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.findLongestPrefix?.loop = data::prefix_tree::node_find_longest_prefix_loop
+_private.Lean.Data.PrefixTree.0.Lean.PrefixTreeNode.foldMatchingM.find = data::prefix_tree::node_fold_matching_find
 
-# pending (runtime batch 41): Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg = vocab::local_context::user_names_erase
+Std.DHashMap.Internal.Raw₀.erase._at_.Lean.LocalContext.findFromUserNames.spec_1._redArg = vocab::local_context::user_names_erase
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.instToExprDeclarationRange = gen_constants::c_l_lean_insttoexprdeclarationrange

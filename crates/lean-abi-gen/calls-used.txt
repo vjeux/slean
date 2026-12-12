@@ -860,7 +860,6 @@ lean::compiler::lcnf::basic::code_decl_fvar_id
 lean::compiler::lcnf::basic::ctor_info_r_type
 lean::compiler::lcnf::basic::decl_size
 lean::compiler::lcnf::basic::find_ext_entry_q
-lean::compiler::lcnf::basic::has_local_inst
 lean::compiler::lcnf::basic::impure_type_scalar_num_lit
 lean::compiler::lcnf::basic::inlineable
 lean::compiler::lcnf::basic::inst_b_eq_arg_beq
@@ -972,7 +971,6 @@ lean::compiler::lcnf::infer_borrow::INST_HASHABLE_KEY
 lean::compiler::lcnf::infer_type::code_infer_type
 lean::compiler::lcnf::infer_type::eqv_types
 lean::compiler::lcnf::infer_type::infer_param_type
-lean::compiler::lcnf::infer_type::lcnf_infer_app_type
 lean::compiler::lcnf::infer_type::lcnf_infer_type
 lean::compiler::lcnf::infer_type::let_value_infer_type
 lean::compiler::lcnf::infer_type::mk_aux_fun_decl
@@ -1024,10 +1022,8 @@ lean::compiler::lcnf::pretty_printer::lcnf_pp_code
 lean::compiler::lcnf::pretty_printer::pp_decl
 lean::compiler::lcnf::pretty_printer::pp_decl_prime
 lean::compiler::lcnf::public_decls_ext::is_decl_public
-lean::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext
 lean::compiler::lcnf::public_decls_ext::set_decl_public
 lean::compiler::lcnf::simp::constant_fold::FOLDER_EXT
-lean::compiler::lcnf::simp::constant_fold::fold_constants
 lean::compiler::lcnf::simp::constant_fold::get_folder_core_unsafe
 lean::compiler::lcnf::simp::fun_decl_info::add
 lean::compiler::lcnf::simp::fun_decl_info::add_ho
@@ -4694,6 +4690,8 @@ lean::parser::command::THEOREM
 lean::parser::command::THROWS_CLAUSE
 lean::parser::command::VISIBILITY
 lean::parser::command::WHERE_STRUCT_INST
+lean::parser::command::decl_sig_formatter
+lean::parser::command::decl_sig_parenthesizer
 lean::parser::command::end_local_scope_syntax
 lean::parser::command::opt_named_prio_formatter
 lean::parser::command::opt_named_prio_parenthesizer
