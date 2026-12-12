@@ -526,14 +526,24 @@ fn find_info(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<Cons
     find_found(env, n, skip_realize).map(|f| f.constant_info())
 }
 
-/// `Environment.findAsync? env n skipRealize`: a read of a local constant's kind.
+/// `Environment.findAsync? env n skipRealize`: a read of a local constant. Its signature and its
+/// whole `ConstantInfo` are one `Task.get` away (`toConstantVal`, `toConstantInfo`: whnf's
+/// `getUnfoldableConst?` unfolds a definition that way), so it records what callers can read
+/// without another recorded call (spec 030 FR2): a theorem's interface (its proof is read through
+/// `find?`, which records it), any other constant's body, an absent constant's absence.
 pub fn find_async_q(
     env: LeanEnvironment,
     n: Name,
     skip_realize: bool,
 ) -> LOption<AsyncConstantInfo> {
-    record_local(&env, &n, ConstPart::Kind);
-    LOption::from_option(find_async(&env, &n, skip_realize))
+    let found = find_async(&env, &n, skip_realize);
+    let part = match found.as_ref().map(|c| c.kind()) {
+        None => ConstPart::Kind,
+        Some(ConstantKind::Thm) => ConstPart::Interface,
+        Some(_) => ConstPart::Body,
+    };
+    record_local(&env, &n, part);
+    LOption::from_option(found)
 }
 fn find_async(env: &LeanEnvironment, n: &Name, skip_realize: bool) -> Option<AsyncConstantInfo> {
     if let Some(c) = base_get(env).constants().map1().get(n) {
@@ -1026,7 +1036,8 @@ fn defn_height(c: &ConstantInfo) -> Option<u32> {
 /// `env.findAsync? n` read for its kind and, for a definition, its height (recorded as
 /// `findAsync?` records).
 fn async_defn_height(env: &LeanEnvironment, n: &Name) -> Option<u32> {
-    record_local(env, n, ConstPart::Kind);
+    // The height comes from the definition's value (spec 030 FR2).
+    record_local(env, n, ConstPart::Body);
     if let Some(c) = base_get(env).constants().map1().get(n) {
         return defn_height(c);
     }

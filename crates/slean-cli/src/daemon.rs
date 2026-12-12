@@ -788,6 +788,10 @@ impl Engine for LeanEngine {
 
     fn after_reply(&mut self) {
         self.to_free.clear();
+        // A daemon about to leave still checks its last fast answer (spec 030 FR18).
+        if self.should_exit().is_some() {
+            self.finish_pending();
+        }
         if let Some(key) = self.collect_after_reply.take() {
             let recs = settled_recordings(Duration::from_secs(2));
             if let Some(f) = self.cache.get_mut(&key) {
