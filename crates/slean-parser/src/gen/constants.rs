@@ -7,7 +7,6 @@ lean_obj::import! {
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
-    fn f_l_lean_parser_syntaxnodekindset_insert(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_SyntaxNodeKindSet_insert";
     fn f_l_list_forin_x27_loop_at_00std_dhashmap_internal_raw_u2080_const_insertmany_at_00_private_lean_docstring_links_0_lean_domainmap_spec_0_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_forIn_x27_loop___at___00Std_DHashMap_Internal_Raw_u2080_Const_insertMany___at___00__private_Lean_DocString_Links_0__Lean_domainMap_spec__0_spec__1___redArg";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
     pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
@@ -2094,78 +2093,4 @@ pub fn c_l_private_lean_parser_basic_0_lean_parser_erroratsavedpos_regbuiltin_le
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
     V.get().clone()
-}
-
-/// `Lean.Parser.andthenInfo._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_parser_andtheninfo_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_3.clone()]);
-    let x_5 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2).apply(vec![x_4.clone()]);
-    return x_5;
-}
-
-/// `Lean.Parser.andthenInfo._lam_1` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_parser_andtheninfo_lam_1(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_3.clone()]);
-    let x_5 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2).apply(vec![x_4.clone()]);
-    return x_5;
-}
-
-/// `Lean.Parser.nodeInfo._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_parser_nodeinfo_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let x_4 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_3.clone()]);
-    let x_5 = f_l_lean_parser_syntaxnodekindset_insert(x_4.clone(), x_2.clone());
-    return x_5;
-}
-
-/// `Lean.Parser.symbolInfo._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_parser_symbolinfo_lam_0(p_1: lean_obj::Obj, p_2: lean_obj::Obj) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = lean_obj::Obj::new_ctor(1, [x_1.clone(), x_2.clone()], 0).finish();
-    return x_3;
-}
-
-/// `Lean.Parser.unicodeSymbolInfo._lam_0` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_parser_unicodesymbolinfo_lam_0(
-    p_1: lean_obj::Obj,
-    p_2: lean_obj::Obj,
-    p_3: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let mut x_2 = p_2;
-    let mut x_3 = p_3;
-    let mut x_4 = lean_obj::Obj::new_ctor(1, [x_1.clone(), x_3.clone()], 0).finish();
-    let mut x_5 = lean_obj::Obj::new_ctor(1, [x_2.clone(), x_4.clone()], 0).finish();
-    return x_5;
 }
