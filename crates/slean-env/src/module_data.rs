@@ -930,9 +930,10 @@ pub(crate) fn mk_ref(v: Obj) -> Obj {
 
 /// `finalizeImport s imports opts trustLevel leakEnv loadExts level isModule loadIRSig`: the
 /// imported environment: its constant maps (slean's native `importConstMaps`; a constant two
-/// modules define differently fails the import with `throwAlreadyImported`'s error; under
-/// `SLEAN_IMPORT_CHECK=1` the original builds and checks them), the imported extension entries,
-/// then the extensions' finalization, the realization context last.
+/// modules define differently fails the import with `throwAlreadyImported`'s error), the imported
+/// extension entries, then the extensions' finalization, the realization context last. Nothing
+/// here calls the compiled original (lean-patches' `SLEAN_IMPORT_CHECK=1` check of the native maps
+/// against Lean's runs in Lean's own `finalizeImport`, with this port switched off).
 #[allow(clippy::too_many_arguments)]
 pub fn finalize_import(
     s: &ImportState,
@@ -1005,27 +1006,6 @@ pub fn finalize_import(
     );
     type Maps =
         Prod<HashMap<Name, Nat>, Prod<HashMap<Name, ConstantInfo>, HashMap<Name, ConstantInfo>>>;
-    let check =
-        lean_calls::init::system::io::get_env(&lean_obj::LString::new("SLEAN_IMPORT_CHECK"))
-            .get()
-            .is_some_and(|v| v.as_str() == "1");
-    if check {
-        // `SLEAN_IMPORT_CHECK=1` (lean-patches/README.md, a debugging mode): the original itself
-        // builds and checks the maps (`lean_calls` would call this port back).
-        return crate::exports::lean_environment::originals::finalize_import(
-            s,
-            imports,
-            opts,
-            trust_level,
-            leak_env,
-            load_exts,
-            level as u8,
-            is_module,
-            load_ir_sig,
-        )
-        .map(|e| LeanEnvironment::from_obj(e.into_obj()))
-        .map_err(|e| IoError::from_obj(e.into_obj()));
-    }
     // The maps, or the constant two modules define differently with the index of the module
     // importing it second (olean/db's checked `importConstMaps`).
     let built = lean_types::init::prelude::Except::<Prod<Nat, Name>, Maps>::from_obj(
