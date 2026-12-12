@@ -529,3 +529,116 @@ pub fn eq_unfold_reserved_name_action(
 lean_obj::import! {
     pap fn eq_unfold_reserved_name_action_pap() -> lean_obj::closure::Closure = "l___private_Lean_Elab_PreDefinition_EqUnfold_0__Lean_Meta_initFn___lam__0_00___x40_Lean_Elab_PreDefinition_EqUnfold_1356299382____hygCtx___hyg_2____boxed" / 4;
 }
+
+// `src/Lean/Elab/MutualDef.lean`'s `@[builtin_doc] builtin_initialize registerBuiltinAttribute {
+// name := `expose, descr := "…", add := fun _ _ _ => throwError "…" }`: its `initFn`, `add` the
+// pap of the exported `_lam_0`, `erase` the default (`_lam_1` over the attribute's name), `ref` the
+// initFn's own name; the `///` lines below are the original's doc string (spec 002 FR19).
+/// Makes the bodies of definitions available to importing modules.
+///
+/// This only has an effect if both the module the definition is defined in and the importing module
+/// have the module system enabled.
+#[lean_obj::builtin_doc(
+    decl = "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2",
+    lean_src = "Lean/Elab/MutualDef.lean:21",
+    doc
+)]
+pub fn init_fn_expose_attr() -> Result<Obj, IoError> {
+    mutual_def_attr(
+        2791506682,
+        "expose",
+        "(module system) Make bodies of definitions available to importing modules.",
+        expose_add(),
+    )
+}
+
+// `MutualDef.lean`'s `no_expose` attribute: as `expose`.
+/// Negates a previous `@[expose]` attribute. This is useful for declaring definitions that shouldn't.
+/// be exposed in a section tagged `@[expose]`
+///
+/// This only has an effect if both the module the definition is defined in and the importing module
+/// have the module system enabled.
+#[lean_obj::builtin_doc(
+    decl = "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2",
+    lean_src = "Lean/Elab/MutualDef.lean:37",
+    doc
+)]
+pub fn init_fn_no_expose_attr() -> Result<Obj, IoError> {
+    mutual_def_attr(
+        4023349454,
+        "no_expose",
+        "(module system) Negate previous `[expose]` attribute.",
+        no_expose_add(),
+    )
+}
+
+/// `registerBuiltinAttribute` for `MutualDef`'s two attributes, `ref` its initFn's name.
+fn mutual_def_attr(
+    ctx: u64,
+    name: &str,
+    descr: &str,
+    add: lean_obj::closure::Closure,
+) -> Result<Obj, IoError> {
+    let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
+    let r = hygienic_private_name(
+        &["Lean", "Elab", "MutualDef"],
+        &["Lean", "Elab", "initFn"],
+        ctx,
+        2,
+    );
+    let attr = s(slean_core::rt::names::name(&[name]));
+    slean_meta::startup::register_builtin_attribute(
+        s(r),
+        attr.clone(),
+        descr,
+        lean_types::lean::attributes::AttributeApplicationTime::AfterTypeChecking,
+        add,
+        cannot_be_erased(lean_obj::Value::into_obj(attr)),
+    )
+}
+
+/// `expose`'s `add` (`initFn._lam_0`): the attribute is only added when declaring a `def`.
+pub fn expose_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    _decl: &Obj,
+    _stx: &Obj,
+    _kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_core::rt::monad_env::throw_error(
+        m,
+        slean_core::rt::message::of_str(
+            "Cannot add attribute `[expose]`: This attribute can only be added when declaring a `def`",
+        ),
+    )
+}
+
+/// `no_expose`'s `add` (`initFn._lam_0`): as `expose`'s.
+pub fn no_expose_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    _decl: &Obj,
+    _stx: &Obj,
+    _kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_core::rt::monad_env::throw_error(
+        m,
+        slean_core::rt::message::of_str(
+            "Cannot add attribute `[no_expose]`: This attribute can only be added when declaring a `def`",
+        ),
+    )
+}
+
+/// The default `erase` (`expose`'s `initFn._lam_1`, `no_expose`'s too): the attribute cannot be
+/// erased.
+pub fn mutual_def_attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+lean_obj::import! {
+    pap fn expose_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed" / 6;
+    pap fn no_expose_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed" / 6;
+    pap fn cannot_be_erased(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed" / 5;
+}
