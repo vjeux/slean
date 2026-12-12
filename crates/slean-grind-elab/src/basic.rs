@@ -1480,3 +1480,9 @@ pub fn mk_initial_tactic_info(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<Obj>
     )
     .into_obj())
 }
+
+/// `instAlternativeGrindTacticM`'s `failure` (`_lam_0`; the captured `Monad` and `MonadError`
+/// dictionaries unused): `throwError "Failed"`.
+pub fn alternative_failure(t: &mut GrindTacticM<'_>, _monad: Obj, _error: Obj) -> Res<Obj> {
+    throw_error(t, slean_core::m!("Failed"))
+}

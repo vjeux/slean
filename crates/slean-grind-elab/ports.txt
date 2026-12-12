@@ -292,7 +292,6 @@ _private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Le
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM
 
 # Only #grind_lint commands (olean entries) and imports: no compiled definitions (spec 016 FR31, all-Rust finish line)
 Lean.Elab.Tactic.Grind.LintExceptions = module
@@ -331,6 +330,8 @@ _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprNoopConfig
 _private.Lean.Elab.Tactic.Grind.Config.0.Lean.Elab.Tactic.instEvalExprOrderConfig.evalExpr = derived::_private_lean_elab_tactic_grind_config_0_lean_elab_tactic_inst_eval_expr_order_config_eval_expr
 # ---- end of derived instances ----
 
+# instance lambdas the generated constants reference
+Lean.Elab.Tactic.Grind.instAlternativeGrindTacticM._lam_0 = basic::alternative_failure (via Lean.Elab.Tactic.Grind.GrindTacticM)
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
 Lean.Elab.Tactic.Grind = module
 

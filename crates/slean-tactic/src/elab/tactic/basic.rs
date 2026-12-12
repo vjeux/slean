@@ -2494,3 +2494,13 @@ pub mod monad_lambdas {
         }
     }
 }
+
+/// `instAlternativeTacticM`'s `failure` (`_lam_0`; the captured `Monad` and `MonadError`
+/// dictionaries unused): `throwError "Failed"`.
+pub fn alternative_failure(
+    t: &mut TacticM<'_>,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+) -> TacticResult<lean_obj::Obj> {
+    crate::meta::tactic::util::throw_error(t.inner_mut().inner_mut(), slean_core::m!("Failed"))
+}
