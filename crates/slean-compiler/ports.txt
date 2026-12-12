@@ -469,6 +469,7 @@ Lean.Compiler.LCNF.InferType.Pure.inferConstType = lcnf::infer_type::entries::in
 Lean.Compiler.LCNF.InferType.Pure.inferLitValueType = lcnf::infer_type::entries::infer_lit_value_type
 Lean.Compiler.LCNF.compatibleTypesQuick = lcnf::compatible_types::entries::compatible_types_quick
 Lean.Compiler.LCNF.toposortDecls = lcnf::toposort::entries::toposort_decls
+Lean.Compiler.LCNF.toposortPass._lam_0 = lcnf::toposort::entries::toposort_pass_lam_0 (via Lean.Compiler.LCNF.CompilerM)
 Lean.Compiler.LCNF.splitScc = lcnf::split_scc::entries::split_scc
 Lean.Compiler.LCNF.Code.isFVarLiveIn = lcnf::live_vars::entries::code_is_fvar_live_in
 Lean.Compiler.LCNF.Simp.ConstantFold.foldConstants = lcnf::constant_fold::entries::fold_constants
