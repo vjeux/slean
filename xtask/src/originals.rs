@@ -48,8 +48,31 @@ pub fn count_exports(
     let mut init_steps = false;
     // The open list section (`forward`, or a list of globals) and its text so far.
     let mut section: Option<(&str, String)> = None;
+    // The functions the file's port entries define, and per module the `globals` names and
+    // the globals an init step writes with a defined (ported) initFn: those are Rust storage
+    // filled by Rust, not copied from an original (spec 040 FR28; IR, Dec 11: ~58 of kernel
+    // perf's counted as (d) in modules fully on init steps).
+    let defined: std::collections::HashSet<&str> = text
+        .lines()
+        .filter_map(|l| l.trim_start().strip_prefix("fn "))
+        .filter_map(|r| r.split_once('(').map(|(n, _)| n.trim()))
+        .collect();
+    let mut module_globals: Vec<String> = vec![];
+    let mut init_written: std::collections::HashSet<String> = Default::default();
     for line in text.lines() {
         let t = line.trim();
+        for part in t.split("init ").skip(1) {
+            if let Some((f, rest)) = part.split_once("->") {
+                let g: String = rest
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect();
+                if defined.contains(f.trim()) && !g.is_empty() {
+                    init_written.insert(g);
+                }
+            }
+        }
         if let Some((kind, buf)) = &mut section {
             buf.push_str(t);
             buf.push('\n');
@@ -63,6 +86,8 @@ pub fn count_exports(
                             c.forwards += 1;
                         }
                     }
+                } else if *kind == "globals" {
+                    module_globals.extend(list_names(buf));
                 } else {
                     c.globals += list_len(buf);
                 }
@@ -92,6 +117,8 @@ pub fn count_exports(
                     let c = out.entry(module.clone().unwrap_or_default()).or_default();
                     if kind == "forward" {
                         c.forwards += usize::from(rest.contains('(') && rest.contains("->"));
+                    } else if kind == "globals" {
+                        module_globals.extend(list_names(&buf));
                     } else {
                         c.globals += list_len(&buf);
                     }
@@ -102,6 +129,15 @@ pub fn count_exports(
         }
         // The block's end: a module without `init_steps` runs its original's initializer.
         if line == "}" {
+            if let Some(m) = module.as_ref() {
+                let copied = module_globals
+                    .iter()
+                    .filter(|g| !init_written.contains(*g))
+                    .count();
+                out.entry(m.clone()).or_default().globals += copied;
+            }
+            module_globals.clear();
+            init_written.clear();
             if let Some(m) = module.take()
                 && !init_steps
             {
@@ -157,6 +193,15 @@ pub(crate) fn base_decl(name: &str) -> &str {
 }
 
 /// The entries of a `[a, b, c];` list's text (the part after `[`).
+fn list_names(buf: &str) -> Vec<String> {
+    let inner = buf.split("];").next().unwrap_or("");
+    inner
+        .split(',')
+        .map(|e| e.trim().to_string())
+        .filter(|e| !e.is_empty())
+        .collect()
+}
+
 fn list_len(buf: &str) -> usize {
     let inner = buf.split("];").next().unwrap_or("");
     inner.split(',').filter(|e| !e.trim().is_empty()).count()
@@ -726,5 +771,20 @@ mod marked_tests {
         let ported: std::collections::BTreeSet<String> = ["Lean.M.f".to_string()].into();
         let c = &super::count_exports(text, &ported)["Lean.M"];
         assert_eq!((c.forwards, c.aux_forwards), (1, 1), "{c:?}");
+    }
+}
+
+#[cfg(test)]
+mod init_written_tests {
+    /// spec 040 FR28: a global an init step writes with a ported initFn is Rust storage filled by
+    /// Rust, not copied from an original (positive control: the same step with an unported
+    /// initFn leaves it counted).
+    #[test]
+    fn globals_written_by_ported_init_steps_are_not_copied() {
+        let ported_fn = "export! {\n    module m = \"Lean.M\";\n    port \"Lean.M.initFn\" = crate::m::init_fn {\n        fn l_Lean_M_initFn(w: u8) -> u8;\n    }\n    globals [l_Lean_M_a, l_Lean_M_b];\n    init_steps runtime [init l_Lean_M_initFn -> l_Lean_M_a] meta [];\n}\n";
+        let none = std::collections::BTreeSet::new();
+        assert_eq!(super::count_exports(ported_fn, &none)["Lean.M"].globals, 1);
+        let unported = ported_fn.replace("fn l_Lean_M_initFn(w: u8) -> u8;", "");
+        assert_eq!(super::count_exports(&unported, &none)["Lean.M"].globals, 2);
     }
 }
