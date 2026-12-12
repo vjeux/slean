@@ -1010,37 +1010,43 @@ pub fn choose_nice_trail_stop(trailing: &SubstringRaw) -> PosRaw {
     };
     pos(pos_u(trailing.start_pos()) + rel)
 }
-/// `Syntax.updateLeading` (its private `updateLeadingAux`, `chooseNiceTrailStop`, `updateInfo`):
-/// each token's leading text starts where the previous token's (re-split) trailing text stops.
-fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
-    let fix = |info: &SourceInfo, prev: &mut PosRaw| -> Option<SourceInfo> {
-        let SourceInfoView::Original {
+/// `updateInfo info leadStart trailStop` (private): an original source info's leading text
+/// starting at `leadStart` and its trailing text stopping at `trailStop`; any other info unchanged.
+pub fn update_info(info: SourceInfo, lead_start: PosRaw, trail_stop: PosRaw) -> SourceInfo {
+    match info.view() {
+        SourceInfoView::Original {
             leading,
             pos: p,
             trailing,
             end_pos,
-        } = info.view()
-        else {
+        } => SourceInfo::original(
+            SubstringRaw::mk(
+                leading.str().clone(),
+                lead_start,
+                leading.stop_pos().clone(),
+            ),
+            p.clone(),
+            SubstringRaw::mk(
+                trailing.str().clone(),
+                trailing.start_pos().clone(),
+                trail_stop,
+            ),
+            end_pos.clone(),
+        ),
+        _ => info,
+    }
+}
+/// `Syntax.updateLeading` (its private `updateLeadingAux`, `chooseNiceTrailStop`, `updateInfo`):
+/// each token's leading text starts where the previous token's (re-split) trailing text stops.
+fn update_leading_go(stx: &Syntax, prev: &mut PosRaw) -> Syntax {
+    let fix = |info: &SourceInfo, prev: &mut PosRaw| -> Option<SourceInfo> {
+        let SourceInfoView::Original { trailing, .. } = info.view() else {
             return None;
         };
         let stop = choose_nice_trail_stop(trailing);
-        let lead = SubstringRaw::mk(
-            leading.str().clone(),
-            prev.clone(),
-            leading.stop_pos().clone(),
-        );
-        let trail = SubstringRaw::mk(
-            trailing.str().clone(),
-            trailing.start_pos().clone(),
-            stop.clone(),
-        );
+        let info = update_info(info.clone(), prev.clone(), stop.clone());
         *prev = stop;
-        Some(SourceInfo::original(
-            lead,
-            p.clone(),
-            trail,
-            end_pos.clone(),
-        ))
+        Some(info)
     };
     match stx.view() {
         SyntaxView::Atom { info, val } => match fix(info, prev) {
