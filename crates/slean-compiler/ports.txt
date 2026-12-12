@@ -1771,7 +1771,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normExprImp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.normFVarImp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normArgImp
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normArgsImp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.CompilerM.0.Lean.Compiler.LCNF.normLetValueImp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.instMonadFVarSubstOfMonadLift
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.instMonadFVarSubstStateOfMonadLift
@@ -1823,7 +1822,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CSE.replaceFun
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.CSE.hasNeverExtract
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Code.cse
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Decl.cse
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.instHashableCode
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.instHashableDecl
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.instHashableDeclValue
@@ -1855,7 +1853,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.LetValue.safeToElim
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.visitFunDecl
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ElimDead.0.Lean.Compiler.LCNF.Code.elimDead
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Decl.elimDeadVars
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.bot.elim
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.bot.elim._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.choice.elim
@@ -1867,11 +1864,9 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.top.elim
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.top.elim._redArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.maxValueDepth
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.beq
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.instBEq
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.toFormat
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.instRepr
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.inductValOfCtor
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.addChoice
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.merge
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.UnreachableBranches.Value.truncate
@@ -2175,7 +2170,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PP.ppArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PP.ppArgs
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PP.ppLitValue
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.PrettyPrinter.0.Lean.Compiler.LCNF.PP.formatCtorInfo
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PP.instToFormatCtorInfo
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PP.ppLetValue
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.PP.ppParam
@@ -2266,7 +2260,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.ScopeM.isInScope
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.ScopeM.addToScope
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Decl.simp?
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Decl.simp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.findFunDecl'?
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.getMaxOccs
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.addDefaultAlt
@@ -2275,10 +2268,8 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Code.simpCase
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.SimpCase.0.Lean.Compiler.LCNF.Decl.simpCase
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.ensureHasDefault
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLetDecl
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.mkAuxLit
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.getNatLit
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.mkNatLit
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.instLiteralNat
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.getStringLit
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Simp.ConstantFold.mkStringLit
@@ -2513,13 +2504,11 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.pushElement
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkUnreachable
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkAuxLetDecl
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.letValueToArg
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toCode
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.run
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.withExpectedType
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.withoutExpectedType
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.isTypeFormerType
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.withNewScope
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.applyToAny
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.toLCNFType
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.cleanupBinderName
@@ -2533,7 +2522,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.initFn._@
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.countProofOverApp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.mkProofOverApp
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.etaReduceImplicit
-# unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.litToValue
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): _private.Lean.Compiler.LCNF.ToLCNF.0.Lean.Compiler.LCNF.ToLCNF.constantReplacer
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.ToLCNF.toLCNF
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lean.Compiler.LCNF.Decl.toMono
