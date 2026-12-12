@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d348a380c7422d03
+//! ports.txt fingerprint: 5fa05567bd71258f
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -2515,52 +2515,6 @@ lean_obj::export! {
     port "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.elabWithWeakNamespace" = crate::command::with_weak_namespace::elab_with_weak_namespace {
         fn l___private_Lean_Elab_Command_WithWeakNamespace_0__Lean_Elab_Command_elabWithWeakNamespace(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CommandM<'_>;
         boxed l___private_Lean_Elab_Command_WithWeakNamespace_0__Lean_Elab_Command_elabWithWeakNamespace___boxed;
-    }
-}
-
-lean_obj::export! {
-    module lean_elab_computedfields = "Lean.Elab.ComputedFields";
-    initializers runtime_initialize_Lean_Elab_ComputedFields, meta_initialize_Lean_Elab_ComputedFields, initialize_Lean_Elab_ComputedFields;
-    imports [
-        Lean_Meta_Constructions_CasesOn: runtime_initialize_Lean_Meta_Constructions_CasesOn, initialize_Lean_Meta_Constructions_CasesOn;
-        Lean_Compiler_ImplementedByAttr: runtime_initialize_Lean_Compiler_ImplementedByAttr, initialize_Lean_Compiler_ImplementedByAttr;
-        Lean_Elab_PreDefinition_WF_Eqns: runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns, initialize_Lean_Elab_PreDefinition_WF_Eqns;
-        Lean_Compiler_ExternAttr: runtime_initialize_Lean_Compiler_ExternAttr, initialize_Lean_Compiler_ExternAttr;
-    ];
-    phases runtime [runtime_initialize_Lean_Meta_Constructions_CasesOn, runtime_initialize_Lean_Compiler_ImplementedByAttr, runtime_initialize_Lean_Elab_PreDefinition_WF_Eqns, runtime_initialize_Lean_Compiler_ExternAttr] meta [];
-    forward [
-        l_Lean_Elab_ComputedFields_getComputedFieldValue(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.getComputedFieldValue def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_getComputedFieldValue___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.getComputedFieldValue (boxed)
-        l_Lean_Elab_ComputedFields_isScalarField(O, O, O) -> O; // Lean.Elab.ComputedFields.isScalarField def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_isScalarField___boxed(O, O, O, O) -> O; // Lean.Elab.ComputedFields.isScalarField (boxed)
-        l_Lean_Elab_ComputedFields_mkComputedFieldOverrides(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.mkComputedFieldOverrides def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_mkComputedFieldOverrides___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.mkComputedFieldOverrides (boxed)
-        l_Lean_Elab_ComputedFields_mkImplType(O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.mkImplType def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_mkImplType___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.mkImplType (boxed)
-        l_Lean_Elab_ComputedFields_mkUnsafeCastTo(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.mkUnsafeCastTo def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_mkUnsafeCastTo___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.mkUnsafeCastTo (boxed)
-        l_Lean_Elab_ComputedFields_overrideCasesOn(O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.overrideCasesOn def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_overrideCasesOn___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.overrideCasesOn (boxed)
-        l_Lean_Elab_ComputedFields_overrideComputedFields(O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.overrideComputedFields def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_overrideComputedFields___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.overrideComputedFields (boxed)
-        l_Lean_Elab_ComputedFields_overrideConstructors(O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.overrideConstructors def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_overrideConstructors___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.overrideConstructors (boxed)
-        l_Lean_Elab_ComputedFields_setComputedFields(O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.setComputedFields def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_setComputedFields___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.setComputedFields (boxed)
-        l_Lean_Elab_ComputedFields_validateComputedFields(O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.validateComputedFields def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_ComputedFields_validateComputedFields___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.ComputedFields.validateComputedFields (boxed)
-    ];
-    aliases [];
-    globals [l_Lean_Elab_ComputedFields_computedFieldAttr];
-    scalar_globals [];
-    init_steps runtime [init l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2_ -> l_Lean_Elab_ComputedFields_computedFieldAttr, builtin l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_docString__1 "Lean.Elab.ComputedFields.computedFieldAttr" DocString, builtin l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_computedFieldAttr___regBuiltin_Lean_Elab_ComputedFields_computedFieldAttr_declRange__3 "Lean.Elab.ComputedFields.computedFieldAttr" DeclRange] meta [];
-    port "_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2" = crate::trace_startup::init_fn_computed_field_attr {
-        fn l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::attributes::TagAttribute;
-        boxed l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._lam_0._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2" = crate::trace_startup::init_fn_computed_field_attr_lam_0 {
-        fn l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn___lam__0_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
-        boxed l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn___lam__0_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -10658,5 +10612,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_elab, lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_attributes, lean_elab_autobound, lean_elab_auxdef, lean_elab_binderpredicates, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_computedfields, lean_elab_config, lean_elab_configeval, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_commands, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_deprecatedarg, lean_elab_deprecatedsyntax, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_eval, lean_elab_exception, lean_elab_extra, lean_elab_frontend, lean_elab_geninjective, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_open, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_partialfixpoint, lean_elab_predefinition_structural, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_print, lean_elab_quotation, lean_elab_quotation_precheck, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_recall, lean_elab_recommendedspelling, lean_elab_setoption, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_task, lean_elab_term, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic, lean_language_lean, lean_language_lean_types, lean_language_lean_util, lean_language_util];
+    entry_points [lean_elab, lean_elab_app, lean_elab_arg, lean_elab_assertexists, lean_elab_attributes, lean_elab_autobound, lean_elab_auxdef, lean_elab_binderpredicates, lean_elab_binders, lean_elab_bindersutil, lean_elab_builtincommand, lean_elab_builtinevalcommand, lean_elab_builtinnotation, lean_elab_builtinterm, lean_elab_calc, lean_elab_checktactic, lean_elab_command, lean_elab_command_withweaknamespace, lean_elab_config, lean_elab_configeval, lean_elab_configeval_basic, lean_elab_configeval_builtins, lean_elab_configeval_commands, lean_elab_configeval_deriveevalconfigitem, lean_elab_configeval_deriveevalexpr, lean_elab_configeval_deriveevalterm, lean_elab_configeval_extra, lean_elab_configeval_instances, lean_elab_configeval_types, lean_elab_configeval_util, lean_elab_declmodifiers, lean_elab_declnamegen, lean_elab_declutil, lean_elab_declaration, lean_elab_declarationrange, lean_elab_defview, lean_elab_deprecatedarg, lean_elab_deprecatedsyntax, lean_elab_elabrules, lean_elab_errorexplanation, lean_elab_errorutils, lean_elab_eval, lean_elab_exception, lean_elab_extra, lean_elab_frontend, lean_elab_geninjective, lean_elab_guardmsgs, lean_elab_import, lean_elab_infotree, lean_elab_infotree_basic, lean_elab_infotree_inlayhints, lean_elab_infotree_main, lean_elab_infotree_util, lean_elab_infotrees, lean_elab_letrec, lean_elab_level, lean_elab_macro, lean_elab_macroargutil, lean_elab_macrorules, lean_elab_match, lean_elab_matchexpr, lean_elab_mixfix, lean_elab_mutualdef, lean_elab_notation, lean_elab_open, lean_elab_parallel, lean_elab_parseimportsfast, lean_elab_predefinition_basic, lean_elab_predefinition_equnfold, lean_elab_predefinition_eqnsutils, lean_elab_predefinition_fixedparams, lean_elab_predefinition_main, lean_elab_predefinition_mutual, lean_elab_predefinition_partialfixpoint, lean_elab_predefinition_structural, lean_elab_predefinition_structural_basic, lean_elab_predefinition_structural_findrecarg, lean_elab_predefinition_structural_indgroupinfo, lean_elab_predefinition_structural_indpred, lean_elab_predefinition_structural_preprocess, lean_elab_predefinition_terminationhint, lean_elab_predefinition_wf_floatrecapp, lean_elab_predefinition_wf_main, lean_elab_print, lean_elab_quotation, lean_elab_quotation_precheck, lean_elab_quotation_util, lean_elab_recappsyntax, lean_elab_recall, lean_elab_recommendedspelling, lean_elab_setoption, lean_elab_structinst, lean_elab_structinsthint, lean_elab_syntax, lean_elab_syntheticmvars, lean_elab_task, lean_elab_term, lean_elab_term_termelabm, lean_elab_time, lean_elab_util, lean_elab_wherefinally, lean_language_basic, lean_language_lean, lean_language_lean_types, lean_language_lean_util, lean_language_util];
 }

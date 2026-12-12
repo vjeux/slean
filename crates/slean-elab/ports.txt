@@ -2167,8 +2167,6 @@ _private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.2
 _private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.DeprecatedArg.2070725456._hygCtx._hyg.2 = trace_startup::deprecated_arg_to_array
 _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.4065920628._hygCtx._hyg.2 = trace_startup::init_fn_term_elab_attribute
 _private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1238572749._hygCtx._hyg.2 = trace_startup::init_fn_macro_attribute
-_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2 = trace_startup::init_fn_computed_field_attr
-_private.Lean.Elab.ComputedFields.0.Lean.Elab.ComputedFields.initFn._lam_0._@.Lean.Elab.ComputedFields.4242877025._hygCtx._hyg.2 = trace_startup::init_fn_computed_field_attr_lam_0 (via Lean.Core.CoreM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.instToFormatAttribute = gen_constants::c_l_lean_elab_insttoformatattribute
 Lean.Elab.mkAttrKindGlobal = gen_constants::c_l_lean_elab_mkattrkindglobal
