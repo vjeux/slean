@@ -218,20 +218,24 @@ fn mk_app_rev_range_u(f: Expr, begin: usize, end: usize, rev_args: &LArray<Expr>
     }
     Some(b)
 }
-/// `Expr.mkAppRevRange f beginIdx endIdx revArgs`: an index out of range panics through the
-/// original.
+/// `Expr.mkAppRevRange f beginIdx endIdx revArgs` (`mkAppRevRangeAux`): `revArgs[endIdx-1]` down
+/// to `revArgs[beginIdx]` applied in turn; each index past the end panics as `revArgs[i]!` does
+/// and applies the default expression.
 pub fn mk_app_rev_range(f: Expr, begin: &Nat, end: Nat, rev_args: &LArray<Expr>) -> Expr {
-    let (b, e) = (
+    let (begin, mut i) = (
         begin.to_u64().unwrap_or(u64::MAX),
         end.to_u64().unwrap_or(u64::MAX),
     );
-    match (e <= rev_args.len() as u64 || e <= b)
-        .then(|| mk_app_rev_range_u(f.clone(), b as usize, e as usize, rev_args))
-        .flatten()
-    {
-        Some(r) => r,
-        None => crate::exports::lean_expr::originals::mk_app_rev_range(f, begin, end, rev_args),
+    let mut b = f;
+    while i > begin {
+        i -= 1;
+        let a = match usize::try_from(i).ok().and_then(|i| rev_args.get(i)) {
+            Some(a) => a.clone(),
+            None => super::expr::expr_out_of_bounds(),
+        };
+        b = Expr::app(b, a);
     }
+    b
 }
 fn beta_rev_u(f: &Expr, rev_args: &LArray<Expr>, use_zeta: bool, preserve_mdata: bool) -> Expr {
     let sz = rev_args.len();

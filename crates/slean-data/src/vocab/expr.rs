@@ -1,6 +1,6 @@
 //! Lean/Expr.lean, part 1: binder infos, the cached data, the constructors (their computed
 //! `data` through the compiled constructors), the predicates, the panicking and optional
-//! accessors (a mismatch panics through the original), and the application spine helpers.
+//! accessors (a mismatch panics as the original does), and the application spine helpers.
 
 use super::closed;
 use lean_obj::{LArray, LString, Nat, Value};
@@ -25,10 +25,32 @@ fn none<T: Value>() -> LOption<T> {
 fn some<T: Value>(x: T) -> LOption<T> {
     LOption::from_option(Some(x))
 }
-macro_rules! orig {
-    ($f:ident($($a:expr),*)) => {
-        crate::exports::lean_expr::originals::$f($($a),*)
-    };
+/// The `Inhabited Expr` instance (a one-field class is its field: ``Expr.const `_inhabitedExprDummy
+/// []``), the value a panicking `Expr` function returns.
+fn inhabited_expr() -> lean_types::init::prelude::Inhabited<Expr> {
+    lean_types::init::prelude::Inhabited::from_obj(
+        super::expr_consts::inst_inhabited_expr().into_obj(),
+    )
+}
+/// Lean's `panic! msg` in the `Lean.Expr` declaration `decl` at `line:col`: the message, then the
+/// default expression.
+pub(crate) fn expr_panic(decl: &str, line: usize, col: usize, msg: &str) -> Expr {
+    let m = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.Expr"),
+        &LString::new(decl),
+        Nat::small(line),
+        Nat::small(col),
+        &LString::new(msg),
+    );
+    lean_calls::init::prelude::panic_core(&inhabited_expr(), m)
+}
+/// `args[i]!` past the end of an array of expressions (`lean_array_get_panic`): the runtime's
+/// message, then the default expression.
+pub(crate) fn expr_out_of_bounds() -> Expr {
+    lean_calls::init::prelude::panic_core(
+        &inhabited_expr(),
+        LString::new("Error: index out of bounds"),
+    )
 }
 
 // ----- BinderInfo -----
@@ -416,18 +438,19 @@ pub fn mk_proj_ex(s: Name, i: Nat, e: Expr) -> Expr {
 pub fn mk_app_n(f: Expr, args: &LArray<Expr>) -> Expr {
     args.iter().cloned().fold(f, Expr::app)
 }
-/// `mkAppRange f i j args`: `f args[i] .. args[j-1]`; an index out of range panics through the
-/// original.
+/// `mkAppRange f i j args`: `f args[i] .. args[j-1]` (`mkAppRangeAux`); each index past the end
+/// panics as `args[i]!` does and applies the default expression.
 pub fn mk_app_range(f: Expr, i: Nat, j: &Nat, args: &LArray<Expr>) -> Expr {
     let (lo, hi) = (
         i.to_u64().unwrap_or(u64::MAX),
         j.to_u64().unwrap_or(u64::MAX),
     );
-    if lo < hi && hi > args.len() as u64 {
-        return orig!(mk_app_range(f, i, j, args));
-    }
     (lo..hi.max(lo)).fold(f, |e, k| {
-        Expr::app(e, args.get(k as usize).unwrap().clone())
+        let a = match usize::try_from(k).ok().and_then(|k| args.get(k)) {
+            Some(a) => a.clone(),
+            None => expr_out_of_bounds(),
+        };
+        Expr::app(e, a)
     })
 }
 /// `mkAppRev fn revArgs`.
@@ -965,7 +988,8 @@ pub fn get_rev_arg_bang(e: &Expr, i: Nat) -> Expr {
                 k -= 1;
                 c = r#fn;
             }
-            _ => return orig!(get_rev_arg_bang(e, i)),
+            // `| _, _ => panic! "invalid index"` (Expr.lean 1287:20)
+            _ => return expr_panic("Lean.Expr.getRevArg!", 1287, 20, "invalid index"),
         }
     }
 }
@@ -983,7 +1007,8 @@ pub fn get_rev_arg_bang_prime(e: &Expr, i: Nat) -> Expr {
                 k -= 1;
                 c = r#fn;
             }
-            _ => return orig!(get_rev_arg_bang_prime(e, i)),
+            // `| _, _ => panic! "invalid index"` (Expr.lean 1294:20)
+            _ => return expr_panic("Lean.Expr.getRevArg!'", 1294, 20, "invalid index"),
         }
     }
 }
