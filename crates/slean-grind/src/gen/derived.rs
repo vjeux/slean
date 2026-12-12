@@ -297,6 +297,17 @@ pub fn lean_meta_grind_arith_linear_inst_inhabited_struct() -> lean_types::init:
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::linear::types::Struct> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::linear::types::Struct>>::mk(<lean_types::lean::meta::tactic::grind::arith::linear::types::Struct as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.Arith.instInhabitedState.default`.
+pub fn lean_meta_grind_arith_inst_inhabited_state_default()
+-> lean_types::lean::meta::tactic::grind::arith::types::State {
+    <lean_types::lean::meta::tactic::grind::arith::types::State as Inhabited>::default_value()
+}
+/// `Lean.Meta.Grind.Arith.instInhabitedState`: its default (a one-field class is its field).
+pub fn lean_meta_grind_arith_inst_inhabited_state()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::types::State>
+{
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::arith::types::State> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::arith::types::State>>::mk(<lean_types::lean::meta::tactic::grind::arith::types::State as Inhabited>::default_value())
+}
 /// `Lean.Meta.Grind.instInhabitedBuiltinPropagators.default`.
 pub fn lean_meta_grind_inst_inhabited_builtin_propagators_default()
 -> lean_types::lean::meta::tactic::grind::propagator_attr::BuiltinPropagators {
