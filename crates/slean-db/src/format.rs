@@ -13,7 +13,7 @@
 use crate::error::{Error, Result};
 
 pub const MAGIC: &[u8; 8] = b"SLEANDB1";
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 pub const HEADER_SIZE: usize = 4096;
 pub const ALIGN: usize = 4096;
 pub const NONE: u32 = u32::MAX;
@@ -90,6 +90,14 @@ pub mod sec {
     pub const EXT_ARRAYS: u32 = 47;
     /// Fingerprint of every entry (`u128`), array by array.
     pub const EXT_FPS: u32 = 48;
+    /// The import tables ([`crate::imports`]): [`crate::imports::PartRec`] per module part, in
+    /// module order (`ModuleRec::parts_off`), their paths, and the `Name.hash` of each data part's
+    /// `constNames` (`u64`).
+    pub const PARTS: u32 = 60;
+    pub const PART_PATHS: u32 = 61;
+    pub const PART_HASHES: u32 = 62;
+    /// The modules' names, one per line (components joined with `.`), in module order.
+    pub const MODULE_NAMES: u32 = 63;
 }
 
 /// The name of section `id` (as in [`sec`]), for statistics.
@@ -134,6 +142,10 @@ pub fn section_name(id: u32) -> &'static str {
         sec::EXT_MODS => "EXT_MODS",
         sec::EXT_ARRAYS => "EXT_ARRAYS",
         sec::EXT_FPS => "EXT_FPS",
+        sec::PARTS => "PARTS",
+        sec::PART_PATHS => "PART_PATHS",
+        sec::PART_HASHES => "PART_HASHES",
+        sec::MODULE_NAMES => "MODULE_NAMES",
         _ => "?",
     }
 }
@@ -149,7 +161,9 @@ pub struct ModuleRec {
     pub consts_len: u32,
     /// Bit 0: `ModuleData.isModule`.
     pub flags: u32,
-    pub _pad: [u32; 2],
+    /// The module's part files in `PARTS`: first, count.
+    pub parts_off: u32,
+    pub parts_len: u32,
 }
 
 /// Constant kinds (`ConstantInfo` constructor order).

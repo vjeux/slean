@@ -7,6 +7,7 @@ pub mod dtree;
 pub mod error;
 pub mod format;
 pub mod fp;
+pub mod imports;
 pub mod proof;
 pub mod proofs;
 
@@ -1088,6 +1089,43 @@ impl Db {
     pub fn const_fps(&self, c: u32) -> (fp::Fp, fp::Fp) {
         let v: &[u128] = format::records(self.sec(&self.fp[3])).unwrap_or(&[]);
         (v[2 * c as usize], v[2 * c as usize + 1])
+    }
+}
+
+impl Db {
+    /// The part files of module `m` (import tables, [`imports`]).
+    pub fn parts(&self, m: u32) -> &[imports::PartRec] {
+        let all: &[imports::PartRec] = self
+            .section_bytes(sec::PARTS)
+            .and_then(|b| format::records(b).ok())
+            .unwrap_or(&[]);
+        let r = &self.modules()[m as usize];
+        all.get(r.parts_off as usize..(r.parts_off + r.parts_len) as usize)
+            .unwrap_or(&[])
+    }
+
+    /// The path a part file had when the database was built.
+    pub fn part_path(&self, p: &imports::PartRec) -> &[u8] {
+        self.section_bytes(sec::PART_PATHS)
+            .and_then(|b| b.get(p.path_off as usize..(p.path_off + p.path_len) as usize))
+            .unwrap_or(&[])
+    }
+
+    /// The `Name.hash` of each entry of a data part's `constNames`.
+    pub fn part_hashes(&self, p: &imports::PartRec) -> &[u64] {
+        self.section_bytes(sec::PART_HASHES)
+            .and_then(|b| format::records::<u64>(b).ok())
+            .and_then(|h| h.get(p.hashes_off as usize..(p.hashes_off + p.hashes_len) as usize))
+            .unwrap_or(&[])
+    }
+
+    /// The modules' names (components joined with `.`) in module order, from the import tables
+    /// (read without the term store).
+    pub fn import_module_names(&self) -> Option<Vec<&str>> {
+        let b = self.section_bytes(sec::MODULE_NAMES)?;
+        let s = std::str::from_utf8(b).ok()?;
+        let names: Vec<&str> = s.split_terminator('\n').collect();
+        (names.len() == self.modules().len()).then_some(names)
     }
 }
 

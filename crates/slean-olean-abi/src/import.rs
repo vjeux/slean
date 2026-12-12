@@ -247,11 +247,17 @@ impl Map {
         unsafe { self.find(k, name_hash(k)).map(|i| self.vals[i]) }
     }
 
-    /// `insertIfNew`; returns the value already present, if any. `counted`: whether `k` and `v`
-    /// are counted objects (see [`Map::counted`]).
-    unsafe fn insert_if_new(&mut self, k: Obj, v: Obj, counted: bool) -> Option<Obj> {
+    /// `insertIfNew` of a key whose `Name.hash` is `h` (taken from the name, or from a database
+    /// without reading it); returns the value already present, if any. `counted`: whether `k`
+    /// and `v` are counted objects (see [`Map::counted`]).
+    unsafe fn insert_if_new_hashed(
+        &mut self,
+        k: Obj,
+        h: u64,
+        v: Obj,
+        counted: bool,
+    ) -> Option<Obj> {
         unsafe {
-            let h = name_hash(k);
             if let Some(i) = self.find(k, h) {
                 return Some(self.vals[i]);
             }
@@ -266,12 +272,10 @@ impl Map {
         }
     }
 
-    /// `insert` of a key already present: key and value replaced in place.
-    unsafe fn replace(&mut self, k: Obj, v: Obj, counted: bool) {
+    /// `insert` of a key already present (hash `h`): key and value replaced in place.
+    unsafe fn replace(&mut self, k: Obj, h: u64, v: Obj, counted: bool) {
         unsafe {
-            let i = self
-                .find(k, name_hash(k))
-                .expect("replace of a present key");
+            let i = self.find(k, h).expect("replace of a present key");
             self.keys[i] = k;
             self.vals[i] = v;
             self.counted[i] = counted;
@@ -513,11 +517,19 @@ pub unsafe fn build_maps(
             // module's own header, already read by the import, is the only check.
             let counted = !lean_is_persistent(d);
             let n = lean_array_size(cs).min(lean_array_size(ns));
+            // The names' hashes from a `SLEAN_DB` database that served this module (spec 018
+            // FR9), so that the names are not read either.
+            let db_hashes = slean_olean::recorded::root_hashes(d as usize)
+                .filter(|h| h.len() == lean_array_size(ns));
             for i in 0..n {
                 let (cname, cinfo) = (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
-                if let Some(prev) = private.insert_if_new(cname, cinfo, counted) {
+                let h = match db_hashes {
+                    Some(hs) => hs[i],
+                    None => name_hash(cname),
+                };
+                if let Some(prev) = private.insert_if_new_hashed(cname, h, cinfo, counted) {
                     if subsumes(&private, &mut eqv, cinfo, prev) {
-                        private.replace(cname, cinfo, counted);
+                        private.replace(cname, h, cinfo, counted);
                     } else if !subsumes(&private, &mut eqv, prev, cinfo) {
                         return Err(AlreadyImported {
                             module_index: mi,
@@ -525,14 +537,15 @@ pub unsafe fn build_maps(
                         });
                     }
                 }
-                const2mod.insert_if_new(cname, lean_box(mi), counted);
+                const2mod.insert_if_new_hashed(cname, h, lean_box(mi), counted);
             }
             if let Some(&extra) = extra_const_names.get(mi)
                 && !extra.is_null()
             {
                 let counted = !lean_is_persistent(extra);
                 for i in 0..lean_array_size(extra) {
-                    const2mod.insert_if_new(lean_array_get_core(extra, i), lean_box(mi), counted);
+                    let k = lean_array_get_core(extra, i);
+                    const2mod.insert_if_new_hashed(k, name_hash(k), lean_box(mi), counted);
                 }
             }
         }
@@ -540,12 +553,18 @@ pub unsafe fn build_maps(
             for &d in ps.iter().filter(|p| !p.is_null()) {
                 let (ns, cs) = (names(d), consts(d));
                 let counted = !lean_is_persistent(d);
+                let db_hashes = slean_olean::recorded::root_hashes(d as usize)
+                    .filter(|h| h.len() == lean_array_size(ns));
                 for i in 0..lean_array_size(cs).min(lean_array_size(ns)) {
                     let (cname, cinfo) = (lean_array_get_core(ns, i), lean_array_get_core(cs, i));
-                    if let Some(prev) = public.insert_if_new(cname, cinfo, counted)
+                    let h = match db_hashes {
+                        Some(hs) => hs[i],
+                        None => name_hash(cname),
+                    };
+                    if let Some(prev) = public.insert_if_new_hashed(cname, h, cinfo, counted)
                         && subsumes(&public, &mut eqv, cinfo, prev)
                     {
-                        public.replace(cname, cinfo, counted);
+                        public.replace(cname, h, cinfo, counted);
                     }
                 }
             }

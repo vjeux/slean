@@ -25,6 +25,7 @@ slean-db replaces Lean's per-process import (mapping every `.olean` part and reb
 - **FR6 — Store independence.** A name, level or expression MUST get the same fingerprint whatever term store and ids hold it.
 - **FR7 — One serialization.** The fingerprint tables a database stores MUST equal what the fingerprinter computes for the same terms.
 - **FR8 — Interface and proof tiers.** A database MAY hold its theorem proofs in its own file, in a companion proofs file, or nowhere (interface only), plain or in compressed blocks (DEC-3). Opened without its proofs, it MUST resolve every module, constant, extension entry and index exactly as the database with them does, and a request for a proof MUST return the typed error `Error::NoProofs`, never panic. With its companion file attached it MUST give every proof exactly as the database with inline proofs does, and a companion file of another database, or of another build of the same closure, MUST be refused (`Error::ProofsMismatch`). Reading compressed proofs MUST keep the cache of decompressed blocks within its budget (`SLEAN_DB_PROOF_CACHE_MB`, 256 MB by default), one block aside.
+- **FR9 — Importing from the database.** With `SLEAN_DB` naming a database, a module whose `.olean` (the file `findOLean` resolves) is the file the database was built from (the same device, inode, size and times) MUST be imported through the database's import tables: each part mapped at its base address with the recorded root, from its region archive when the archive holds that version of the file, so that the import reads none of its bytes; the objects are those of the files; and the constant maps take each name's hash from the database. A module the database lacks, or whose file changed, MUST be imported from its files as without `SLEAN_DB`, and without `SLEAN_DB` no module is read through a database.
 
 ## Verification plan
 
@@ -38,6 +39,7 @@ slean-db replaces Lean's per-process import (mapping every `.olean` part and reb
 | FR6 | `fingerprints_are_store_independent` | integration |
 | FR7 | `table_builder_matches_fingerprinter` | integration |
 | FR8 | `interface_and_proof_tiers_resolve_like_one_database`; `compressed_proofs_stay_within_the_cache_budget` | integration |
+| FR9 | `database_records_read_like_files`; `without_a_database_nothing_is_recorded` | integration |
 
 The tests read the toolchain's `.olean` files (`LEAN_SYSROOT`, or `lean --print-prefix`).
 

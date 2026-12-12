@@ -1156,7 +1156,9 @@ dependencies = [
  "lean-types",
  "slean-core",
  "slean-data",
+ "slean-db",
  "slean-leanobj",
+ "slean-olean",
  "slean-record",
  "slean-rt",
 ]
@@ -1502,6 +1504,7 @@ dependencies = [
  "rustc-hash",
  "slean-core",
  "slean-data",
+ "slean-db",
  "slean-env",
  "slean-leanobj",
  "slean-olean",

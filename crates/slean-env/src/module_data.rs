@@ -262,7 +262,7 @@ pub fn read_module_data(fname: &FilePath) -> Result<Prod<ModuleData, CompactedRe
     region::read(fname, &LArray::new())
 }
 
-mod region {
+pub(crate) mod region {
     lean_obj::import! {
         /// `CompactedRegion.read (α := ModuleData) fname depRegions` (Lean source:
         /// src/Lean/CompactedRegion.lean; an extern of the runtime).
@@ -392,6 +392,10 @@ pub fn read_module_data_parts_of_mod(
     m: Name,
 ) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
     let m_file = lean_calls::lean::util::path::find_o_lean(m.clone())?;
+    // spec 018 FR9: a `SLEAN_DB` database serving this `.olean` maps its parts.
+    if let Some(parts) = crate::db_import::read_parts(&m, &m_file, false) {
+        return parts;
+    }
     if !lean_calls::init::system::io::path_exists(&m_file) {
         return Err(user_error(&format!(
             "object file '{}' of module {} does not exist",
@@ -414,7 +418,10 @@ pub fn read_module_data_parts_of_mod(
 }
 /// `readIRPartsOfMod mod`: the `.ir.sig` and `.ir` when the signature file exists.
 pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, CompactedRegion>>, IoError> {
-    let m_file = lean_calls::lean::util::path::find_o_lean(m)?;
+    let m_file = lean_calls::lean::util::path::find_o_lean(m.clone())?;
+    if let Some(parts) = crate::db_import::read_parts(&m, &m_file, true) {
+        return parts;
+    }
     let ir_sig_file = slean_data::util::path::file_path_with_extension(&m_file, "ir.sig");
     if !lean_calls::init::system::io::path_exists(&ir_sig_file) {
         return Ok(LArray::new());
@@ -427,6 +434,7 @@ pub fn read_ir_parts_of_mod(m: Name) -> Result<LArray<Prod<ModuleData, Compacted
 fn user_error(msg: &str) -> IoError {
     IoError::user_error(lean_obj::LString::new(msg))
 }
+
 fn name_string(n: &Name) -> String {
     lean_calls::init::data::to_string::name::to_string(n.clone(), true)
         .as_str()
@@ -748,6 +756,8 @@ pub fn import_modules_core(
     load_ir_sig: bool,
     st: &Ref<Obj, ImportState>,
 ) -> Result<Obj, IoError> {
+    // spec 018 FR9: a new import checks every module's `.olean` against a `SLEAN_DB` database again.
+    crate::db_import::import_start();
     let core = Core {
         global_level,
         arts: &arts,
@@ -903,6 +913,8 @@ pub fn finalize_import(
     is_module: bool,
     load_ir_sig: bool,
 ) -> Result<LeanEnvironment, IoError> {
+    // spec 018 FR9: the module reads of the import (`SLEAN_DB_STATS`).
+    crate::db_import::import_done();
     use lean_containers::PersistentHashMapExt;
     use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
     use lean_types::lean::data::s_map::{SMap, SMapApi};
