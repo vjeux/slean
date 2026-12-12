@@ -39,14 +39,25 @@ pub(crate) fn is_namespace_ref(env: &LeanEnvironment, n: &Name) -> bool {
     with_state(env, |s| s.contains(n))
 }
 
-/// `Environment.registerNamespace env n`: unchanged when `n` is already a public namespace.
+/// `Environment.registerNamespace env n`: unchanged when `n` is already a public namespace, else
+/// `namespacesExt.addEntry env n` (the extension's mode, the unlogged-write check, no declaration).
 pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     let public = with_state(&env, |s| {
         s.find(&n).is_some_and(|v| v.get() == Visibility::Public)
     });
     if public {
-        env
-    } else {
-        crate::exports::lean_namespace::originals::register_namespace(env, n)
+        return env;
     }
+    let ext: &PersistentEnvExtension<Name, Name, State> =
+        lean_calls::lean::namespace::NAMESPACES_EXT.get();
+    let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()).clone();
+    let mode = ext.to_env_extension().async_mode().clone();
+    crate::environment::add_entry(
+        ext,
+        env,
+        n.into_obj(),
+        &mode,
+        Name::anonymous(),
+        <lean_types::lean::environment::WriteLog as lean_types::lean::environment::WriteLogApi>::missing(),
+    )
 }
