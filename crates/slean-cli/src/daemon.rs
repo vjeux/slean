@@ -333,10 +333,22 @@ impl LeanEngine {
                 "a fast answer for {} differed from its full run",
                 p.file_key.file.display()
             );
-            eprintln!(
+            // To the daemon's log: this check's client reads the daemon's standard error.
+            let note = format!(
                 "slean daemon: {why}; fast path off\n--- fast answer (exit {})\n{}--- full run (exit {code})\n{}",
                 p.code, p.answer, report.out
             );
+            if let Some(cfg) = CONFIG.get() {
+                use std::io::Write;
+                let log = server::log_path(&cfg.socket);
+                if let Ok(mut f) = std::fs::OpenOptions::new()
+                    .append(true)
+                    .create(true)
+                    .open(log)
+                {
+                    let _ = f.write_all(note.as_bytes());
+                }
+            }
             self.fast_off = Some(why);
         } else {
             self.fast_stats.verified += 1;

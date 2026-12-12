@@ -287,6 +287,10 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             scratch.join("sockets").display().to_string(),
         ),
         ("SLEAN_DAEMON_IDLE".into(), "3600".into()),
+        (
+            "SLEAN_DAEMON_LOG".into(),
+            scratch.join("checks.jsonl").display().to_string(),
+        ),
     ];
     if let Some(lp) = args.value("lean-path") {
         env.push(("LEAN_PATH".into(), lp.to_string()));
@@ -378,6 +382,39 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
     for m in &mismatches {
         println!("MISMATCH: {m}");
     }
+    // spec 030 FR18: fast answers (SLEAN_DAEMON_FAST=1), and those their full runs contradicted
+    // (the daemons log them).
+    let fast = std::fs::read_to_string(scratch.join("checks.jsonl"))
+        .map(|s| {
+            s.lines()
+                .filter(|l| l.contains("\"start\":\"fast\""))
+                .count()
+        })
+        .unwrap_or(0);
+    let mut contradicted = Vec::new();
+    for entry in std::fs::read_dir(scratch.join("sockets"))
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        if entry.path().extension().is_some_and(|e| e == "log") {
+            let log = std::fs::read_to_string(entry.path()).unwrap_or_default();
+            contradicted.extend(
+                log.lines()
+                    .filter(|l| l.contains("differed from its full run"))
+                    .map(str::to_string),
+            );
+        }
+    }
+    for c in &contradicted {
+        println!("FAST ANSWER CONTRADICTED: {c}");
+    }
+    if fast > 0 || !contradicted.is_empty() {
+        println!(
+            "daemon-check: {fast} fast answers, {} contradicted by their full runs",
+            contradicted.len()
+        );
+    }
     println!(
         "daemon-check: {} files, {versions} versions checked cold and served, {} mismatches, {} \
          files skipped; cold {:.1} s, served {:.1} s in total",
@@ -387,9 +424,14 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
         cold.as_secs_f64(),
         served.as_secs_f64()
     );
-    if mismatches.is_empty() {
+    if mismatches.is_empty() && contradicted.is_empty() {
         let _ = std::fs::remove_dir_all(scratch.join("tree"));
         Ok(())
+    } else if mismatches.is_empty() {
+        Err(format!(
+            "{} fast answers contradicted by their full runs",
+            contradicted.len()
+        ))
     } else {
         Err(format!(
             "{} served checks differ from cold runs",
