@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 3860b91318e412e1
+//! ports.txt fingerprint: 09994be2e88a80b4
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -5565,6 +5565,57 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    module lean_compiler_lcnf_simp_fundeclinfo = "Lean.Compiler.LCNF.Simp.FunDeclInfo";
+    initializers runtime_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, meta_initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo, initialize_Lean_Compiler_LCNF_Simp_FunDeclInfo;
+    imports [
+        Lean_Compiler_LCNF_Simp_Basic: runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, initialize_Lean_Compiler_LCNF_Simp_Basic;
+        Init_Data_Format_Macro: runtime_initialize_Init_Data_Format_Macro, initialize_Init_Data_Format_Macro;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Init_Data_Format_Macro] meta [];
+    forward [
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim._redArg (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_many_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.many.elim._redArg (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_mustInline_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.mustInline.elim._redArg (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim(O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim def (Erased, UInt8, Erased, @& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim (boxed)
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim._redArg def (@& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_FunDeclInfo_once_elim___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.once.elim._redArg (boxed)
+        l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr(u8, O) -> O; // Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr def (UInt8, @& TObject) : TObject
+        l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo_repr___boxed(O, O) -> O; // Lean.Compiler.LCNF.Simp.instReprFunDeclInfo.repr (boxed)
+    ];
+    aliases [l_Lean_Compiler_LCNF_Simp_instReprFunDeclInfo];
+    globals [l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap, l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfoMap_default];
+    scalar_globals [l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfo: u8, l_Lean_Compiler_LCNF_Simp_instInhabitedFunDeclInfo_default: u8];
+    port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.add" = crate::lcnf::simp::fun_decl_info::entries::add {
+        fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_add(x0: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap;
+    }
+    port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addHo" = crate::lcnf::simp::fun_decl_info::entries::add_ho {
+        fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_addHo(x0: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap;
+    }
+    port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addMustInline" = crate::lcnf::simp::fun_decl_info::entries::add_must_inline {
+        fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_addMustInline(x0: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: lean_types::lean::expr::FVarId) -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap;
+    }
+    port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.restore" = crate::lcnf::simp::fun_decl_info::entries::restore {
+        fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_restore(x0: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: lean_types::lean::expr::FVarId, x2: lean_types::Option<lean_types::Boxed<lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfo>>) -> lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap;
+    }
+    port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.update" = crate::lcnf::simp::fun_decl_info::entries::update {
+        fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_update(x0: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_update___boxed;
+    }
+}
+
+lean_obj::export! {
     module lean_compiler_lcnf_simp_inlinecandidate = "Lean.Compiler.LCNF.Simp.InlineCandidate";
     initializers runtime_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, meta_initialize_Lean_Compiler_LCNF_Simp_InlineCandidate, initialize_Lean_Compiler_LCNF_Simp_InlineCandidate;
     imports [
@@ -7097,5 +7148,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monadscope, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_scopem, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
+    entry_points [lean_compiler_lcnf_alphaeqv, lean_compiler_lcnf_auxdeclcache, lean_compiler_lcnf_basetypes, lean_compiler_lcnf_basic, lean_compiler_lcnf_bind, lean_compiler_lcnf_cse, lean_compiler_lcnf_check, lean_compiler_lcnf_closure, lean_compiler_lcnf_compatibletypes, lean_compiler_lcnf_compilerm, lean_compiler_lcnf_configoptions, lean_compiler_lcnf_declhash, lean_compiler_lcnf_dependson, lean_compiler_lcnf_elimdead, lean_compiler_lcnf_elimdeadbranches, lean_compiler_lcnf_extractclosed, lean_compiler_lcnf_fvarutil, lean_compiler_lcnf_fixedparams, lean_compiler_lcnf_floatletin, lean_compiler_lcnf_infertype, lean_compiler_lcnf_internalize, lean_compiler_lcnf_irrelevant, lean_compiler_lcnf_joinpoints, lean_compiler_lcnf_lctx, lean_compiler_lcnf_lambdalifting, lean_compiler_lcnf_level, lean_compiler_lcnf_livevars, lean_compiler_lcnf_main, lean_compiler_lcnf_monadscope, lean_compiler_lcnf_monotypes, lean_compiler_lcnf_otherdecl, lean_compiler_lcnf_passmanager, lean_compiler_lcnf_passes, lean_compiler_lcnf_phaseext, lean_compiler_lcnf_prettyprinter, lean_compiler_lcnf_probing, lean_compiler_lcnf_publicdeclsext, lean_compiler_lcnf_pullfundecls, lean_compiler_lcnf_pullletdecls, lean_compiler_lcnf_pushproj, lean_compiler_lcnf_reducearity, lean_compiler_lcnf_reducejparity, lean_compiler_lcnf_renaming, lean_compiler_lcnf_scopem, lean_compiler_lcnf_simp, lean_compiler_lcnf_simp_basic, lean_compiler_lcnf_simp_constantfold, lean_compiler_lcnf_simp_defaultalt, lean_compiler_lcnf_simp_discrm, lean_compiler_lcnf_simp_fundeclinfo, lean_compiler_lcnf_simp_inlinecandidate, lean_compiler_lcnf_simp_inlineproj, lean_compiler_lcnf_simp_jpcases, lean_compiler_lcnf_simp_main, lean_compiler_lcnf_simp_simpm, lean_compiler_lcnf_simp_simpvalue, lean_compiler_lcnf_simp_used, lean_compiler_lcnf_simpcase, lean_compiler_lcnf_specinfo, lean_compiler_lcnf_specialize, lean_compiler_lcnf_splitscc, lean_compiler_lcnf_structprojcases, lean_compiler_lcnf_todecl, lean_compiler_lcnf_toexpr, lean_compiler_lcnf_tolcnf, lean_compiler_lcnf_tomono, lean_compiler_lcnf_toposort, lean_compiler_lcnf_types, lean_compiler_lcnf_util, lean_compiler_lcnf_visibility];
 }
