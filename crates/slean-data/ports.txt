@@ -3001,6 +3001,7 @@ _private.Lean.ToExpr.0.Lean.Name.toExprAux.go = vocab::to_expr::aux_entries::go_
 _private.Lean.ToExpr.0.Lean.Name.toExprAux.mkStr = vocab::to_expr::aux_entries::mk_str_e
 Lean.Elab.setInfoState = vocab::info_tree::set_info_state
 Lean.SearchPath.findAllWithExt = util::path::find_all_with_ext
+# pending (runtime batch 26): Lean.findSysroot = util::path::find_sysroot
 Lean.Syntax.replaceM = vocab::syntax::rewrite_m_entries::replace_m
 Lean.Syntax.rewriteBottomUpM = vocab::syntax::rewrite_m_entries::rewrite_bottom_up_m
 

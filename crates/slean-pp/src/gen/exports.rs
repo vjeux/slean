@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 08e5bf1bbeef68f9
+//! ports.txt fingerprint: 13d95dba60c5b956
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2533,6 +2533,15 @@ lean_obj::export! {
     port "Lean.PrettyPrinter.Parenthesizer.instMonadQuotationParenthesizerM._lam_0" = crate::parenthesizer::entries_quotation::with_fresh_macro_scope {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0___boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parsercompiler_attribute_pending;
+    port "Lean.ParserCompiler.CombinatorAttribute.runDeclFor" = crate::parser_compiler::run_decl_for {
+        fn l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor(x0: _ O, x1: lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x2: lean_types::init::prelude::Name, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___boxed;
+        red_arg l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg(x1, x2, x3 borrowed, x4 borrowed, void) boxed l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor___redArg___boxed;
     }
 }
 

@@ -3,7 +3,7 @@
 //! `findLean`), the search paths read from the environment, and `getBuildDir`. The path
 //! operations are `System.FilePath`'s on Unix (one separator, `/`). `findOLean` and
 //! `initSearchPath` (the search path and cache references),
-//! `forEachModuleInDir`, `getLibDir` and `findSysroot` stay Lean's.
+//! `forEachModuleInDir` and `getLibDir` stay Lean's.
 
 use lean_calls::init::data::to_string::name::to_string as name_to_string;
 use lean_calls::init::system::io::{app_dir, current_dir, get_env, is_dir, path_exists, real_path};
@@ -406,4 +406,28 @@ pub fn find_all_with_ext(
         }
     }
     Ok(lean_obj::LArray::from_vec(paths))
+}
+
+/// `findSysroot lean`: `LEAN_SYSROOT` when set, else the output of `lean --print-prefix` (stdio
+/// inherited, the environment inherited) with its ASCII whitespace trimmed (`trimAscii`).
+pub fn find_sysroot(lean: LString) -> Result<FilePath, IoError> {
+    use lean_types::init::system::io::{
+        SpawnArgs, SpawnArgsApi as _, Stdio, StdioConfig, StdioConfigApi as _,
+    };
+    if let Some(root) = get_env(&LString::new("LEAN_SYSROOT")).get() {
+        return Ok(FilePath::mk(root.clone()));
+    }
+    let args = SpawnArgs::mk(
+        StdioConfig::mk(Stdio::Inherit, Stdio::Inherit, Stdio::Inherit),
+        lean,
+        lean_obj::LArray::from_vec(vec![LString::new("--print-prefix")]),
+        LOption::none(),
+        lean_obj::LArray::new(),
+        true,
+        false,
+    );
+    let out = lean_calls::init::system::io::run(args, &LOption::none())?;
+    Ok(fp(out
+        .as_str()
+        .trim_matches(|c| matches!(c, ' ' | '\t' | '\r' | '\n'))))
 }
