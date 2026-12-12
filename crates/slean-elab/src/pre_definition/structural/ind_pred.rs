@@ -463,7 +463,7 @@ fn ind_pred_loop(
         }
         ExprView::App { .. } => {
             let Some(matcher_app) =
-                lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+                slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
                     m,
                     e.clone(),
                     false,

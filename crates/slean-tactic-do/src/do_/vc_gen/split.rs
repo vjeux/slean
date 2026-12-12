@@ -132,7 +132,7 @@ pub fn get_split_info_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<SplitI
         return Ok(Some(SplitInfo::cond(e.clone())));
     }
     let r =
-        lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(m, e.clone(), true)?;
+        slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(m, e.clone(), true)?;
     Ok(r.get()
         .map(|app: &MatcherApp| SplitInfo::matcher(app.clone())))
 }

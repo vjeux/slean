@@ -349,7 +349,7 @@ pub mod simprocs {
     pub fn param_matcher(m: &mut MetaSimpM<'_>, e: Expr) -> Res<TransformStep> {
         let mm = meta(m);
         let Some(ma) =
-            lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(mm, e, true)?
+            slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(mm, e, true)?
                 .get()
                 .cloned()
         else {

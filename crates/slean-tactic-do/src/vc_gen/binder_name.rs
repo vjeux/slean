@@ -36,7 +36,7 @@ fn state_matcher_alt_names_q(v: &mut VCGenM<'_>, f: &Expr) -> MetaResult<Vec<Nam
     let ExprView::Lam { body, .. } = f.view() else {
         return Ok(Vec::new());
     };
-    let app = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+    let app = slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
         meta_v(v),
         body.clone(),
         false,

@@ -22,6 +22,20 @@ fn slice(args: &[Expr], a: usize, b: usize) -> LArray<Expr> {
     larray(&args[a..b])
 }
 
+/// `matchMatcherApp? e alsoCasesOn` at `MetaM`, its result a Lean `Option` (the shape of the
+/// compiled `MetaM` specializations that Rust callers used before).
+pub fn match_matcher_app_q_opt(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    also_cases_on: bool,
+) -> R<lean_types::Option<MatcherApp>> {
+    Ok(lean_types::Option::from_option(match_matcher_app_q(
+        m,
+        &e,
+        also_cases_on,
+    )?))
+}
+
 /// `matchMatcherApp? e alsoCasesOn` at `MetaM`.
 pub fn match_matcher_app_q(
     m: &mut MetaM<'_>,

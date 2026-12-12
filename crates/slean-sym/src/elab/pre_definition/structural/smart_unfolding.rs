@@ -117,7 +117,7 @@ fn visit(m: &mut MetaM<'_>, decl_name: &Name, rec_arg_pos: &Nat, e: &Expr) -> Re
                 }
                 Ok(mk_app_n(f2, &out))
             };
-            let Some(ma) = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+            let Some(ma) = slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
                 m,
                 e.clone(),
                 false,

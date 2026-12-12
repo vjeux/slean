@@ -339,13 +339,15 @@ impl Rec<'_> {
             }
             ExprView::App { .. } => {
                 let e = e.clone();
-                let Some(ma) = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
-                    m,
-                    e.clone(),
-                    true,
-                )?
-                .get()
-                .cloned() else {
+                let Some(ma) =
+                    slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
+                        m,
+                        e.clone(),
+                        true,
+                    )?
+                    .get()
+                    .cloned()
+                else {
                     return self.process_app(m, f, &e);
                 };
                 let Some(ma) = lean_calls::lean::meta::r#match::matcher_app::transform::add_arg_q(

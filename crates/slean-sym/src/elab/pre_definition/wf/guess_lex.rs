@@ -1656,11 +1656,12 @@ impl<T> RecApps<'_, T> {
                 }
             }
             ExprView::App { .. } => {
-                let matcher = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
-                    m,
-                    e.clone(),
-                    true,
-                )?;
+                let matcher =
+                    slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
+                        m,
+                        e.clone(),
+                        true,
+                    )?;
                 let Some(matcher_app) = matcher.get().cloned() else {
                     return self.process_app(m, param, e);
                 };

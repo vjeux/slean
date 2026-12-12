@@ -624,7 +624,7 @@ fn replace_loop(
         }
         ExprView::App { .. } => {
             let e = e.clone();
-            match lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+            match slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
                 m,
                 e.clone(),
                 true,

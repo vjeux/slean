@@ -23,6 +23,8 @@ slean-rt-std = { path = "../slean-rt-std" }
 slean-meta = { path = "../slean-meta" }
 # recordExtraModUseFromDecl at TermElabM/MetaM through the monad's modifyEnv (spec 021 FR19).
 slean-env = { path = "../slean-env" }
+# matchMatcherApp? (slean-meta-match's port, instead of a compiled call-site specialization).
+slean-meta-match = { path = "../slean-meta-match" }
 
 [dev-dependencies]
 slean-rt = { path = "../slean-rt", features = ["abi"] }

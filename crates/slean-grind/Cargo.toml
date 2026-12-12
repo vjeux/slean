@@ -16,6 +16,8 @@ slean-core = { path = "../slean-core" }
 slean-env = { path = "../slean-env" }
 slean-sym = { path = "../slean-sym" }
 slean-meta = { path = "../slean-meta" }
+# matchMatcherApp? (slean-meta-match's port, instead of a compiled call-site specialization).
+slean-meta-match = { path = "../slean-meta-match" }
 slean-data = { path = "../slean-data" }
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }

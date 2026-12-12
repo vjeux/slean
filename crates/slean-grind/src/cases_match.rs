@@ -251,7 +251,7 @@ pub fn cases_match(m: &mut MetaM<'_>, mvar_id: MVarId, e: Expr) -> Res<Vec<MVarI
     use slean_meta::basic::MetaOps;
     let id = mvar_id.clone();
     m.with_mvar_context(&id, move |m| {
-        let Some(app) = lean_calls::lean::meta::tactic::split::match_matcher_app_q_at_split(
+        let Some(app) = slean_meta_match::match_::matcher_app::basic::match_matcher_app_q_opt(
             m,
             e.clone(),
             false,
