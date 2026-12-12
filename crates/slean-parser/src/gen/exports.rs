@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 452004a0c25632da
+//! ports.txt fingerprint: 086aa7afeb158f92
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -477,6 +477,42 @@ lean_obj::export! {
         fn l_Lean_Doc_mkBlockMdRenderer(x0: _ O, x1: &lean_types::init::dynamic::TypeName<lean_obj::Obj>, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: lean_obj::LArray<lean_types::lean::doc_string::types::Block<lean_types::lean::doc_string::extension::ElabInline, lean_types::lean::doc_string::extension::ElabBlock>>, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::LArray<lean_obj::LString> via lean_types::monad::MarkdownM<'_>;
         boxed l_Lean_Doc_mkBlockMdRenderer___boxed;
         red_arg l_Lean_Doc_mkBlockMdRenderer___redArg(x1 borrowed, x2, x3, x4, x5 borrowed, x6, x7 borrowed, x8 borrowed, x9 borrowed, void) boxed l_Lean_Doc_mkBlockMdRenderer___redArg___boxed;
+    }
+    port "Lean.Doc.instMarkdownInlineEmpty._lam_0" = crate::safe::markdown::instance_entries::inst_markdown_inline_empty_lam_0 {
+        fn l_Lean_Doc_instMarkdownInlineEmpty___lam__0(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Doc_instMarkdownInlineEmpty___lam__0___boxed;
+    }
+    port "Lean.Doc.instMarkdownInlineElabInline._lam_0" = crate::safe::markdown::instance_entries::inst_markdown_inline_elab_inline_lam_0 {
+        fn l_Lean_Doc_instMarkdownInlineElabInline___lam__0(x0: &lean_obj::Obj, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instMarkdownInlineElabInline___lam__0___boxed;
+    }
+    port "Lean.Doc.instMarkdownInlineElabInline._lam_1" = crate::safe::markdown::instance_entries::inst_markdown_inline_elab_inline_lam_1 {
+        fn l_Lean_Doc_instMarkdownInlineElabInline___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instMarkdownInlineElabInline___lam__1___boxed;
+    }
+    port "Lean.Doc.instMarkdownBlockElabInlineElabBlock._lam_0" = crate::safe::markdown::instance_entries::inst_markdown_block_elab_inline_elab_block_lam_0 {
+        fn l_Lean_Doc_instMarkdownBlockElabInlineElabBlock___lam__0(x0: &lean_obj::Obj, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instMarkdownBlockElabInlineElabBlock___lam__0___boxed;
+    }
+    port "Lean.Doc.instMarkdownBlockElabInlineElabBlock._lam_1" = crate::safe::markdown::instance_entries::inst_markdown_block_elab_inline_elab_block_lam_1 {
+        fn l_Lean_Doc_instMarkdownBlockElabInlineElabBlock___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instMarkdownBlockElabInlineElabBlock___lam__1___boxed;
+    }
+    port "Lean.Doc.instToMarkdownVersoDocString._lam_0" = crate::safe::markdown::instance_entries::inst_to_markdown_verso_doc_string_lam_0 {
+        fn l_Lean_Doc_instToMarkdownVersoDocString___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instToMarkdownVersoDocString___lam__0___boxed;
+    }
+    port "Lean.Doc.instToMarkdownVersoDocString._lam_1" = crate::safe::markdown::instance_entries::inst_to_markdown_verso_doc_string_lam_1 {
+        fn l_Lean_Doc_instToMarkdownVersoDocString___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instToMarkdownVersoDocString___lam__1___boxed;
+    }
+    port "Lean.Doc.instToMarkdownSnippet._lam_0" = crate::safe::markdown::instance_entries::inst_to_markdown_snippet_lam_0 {
+        fn l_Lean_Doc_instToMarkdownSnippet___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instToMarkdownSnippet___lam__0___boxed;
+    }
+    port "Lean.Doc.instToMarkdownSnippet._lam_1" = crate::safe::markdown::instance_entries::inst_to_markdown_snippet_lam_1 {
+        fn l_Lean_Doc_instToMarkdownSnippet___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_obj::Obj via lean_types::monad::MarkdownM<'_>;
+        boxed l_Lean_Doc_instToMarkdownSnippet___lam__1___boxed;
     }
     port "_private.Lean.DocString.Markdown.0.Lean.Doc.trimEndSpaces" = crate::safe::markdown::entries::trim_end_spaces {
         fn l___private_Lean_DocString_Markdown_0__Lean_Doc_trimEndSpaces(x0: lean_obj::LString) -> lean_obj::LString;

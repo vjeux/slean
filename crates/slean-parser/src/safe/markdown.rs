@@ -1228,3 +1228,273 @@ pub mod renderer_entries {
         Ok(super::entries::join_blocks(&LArray::from_vec(parts)))
     }
 }
+
+/// The lambdas of Lean/DocString/Markdown.lean's instances (`MarkdownInline Empty`, `MarkdownInline
+/// ElabInline`, `MarkdownBlock ElabInline ElabBlock`, `ToMarkdown VersoDocString`, `ToMarkdown
+/// VersoModuleDocs.Snippet`), which their generated instance constants close over. The monad
+/// dictionaries the compiled lambdas capture are `MarkdownM`'s own and go unused here.
+pub mod instance_entries {
+    use super::render::{
+        MarkdownFamily, block_markdown, block_renderer_for_unsafe, inline_renderer_for_unsafe,
+        part_markdown, with_renderer_fallback,
+    };
+    use lean_obj::closure::Closure;
+    use lean_obj::{LArray, LString, Nat, Obj, Value};
+    use lean_types::OptionApi as _;
+    use lean_types::lean::doc_string::markdown::{MarkdownBlock, MarkdownInline};
+    use lean_types::lean::doc_string::types::{Block, Part};
+    use lean_types::lean::exception::Exception;
+    use lean_types::monad::MarkdownM;
+
+    type Res<T> = Result<T, Exception>;
+    type Lines = LArray<LString>;
+
+    mod imports {
+        lean_obj::import! {
+            /// `Dynamic.typeName` (private implementation).
+            pub fn dynamic_type_name(val: &lean_obj::Obj) -> lean_types::init::prelude::Name =
+                "l___private_Init_Dynamic_0__Dynamic_typeNameImpl";
+            /// lean.h's `lean_internal_panic_unreachable` (it does not return).
+            pub fn internal_panic_unreachable() -> lean_obj::Obj = "lean_internal_panic_unreachable";
+        }
+    }
+
+    fn call(m: &mut MarkdownM<'_>, f: &Obj, args: Vec<Obj>) -> Res<Lines> {
+        Closure::cast_ref(f)
+            .call(m, args)
+            .map(Lines::from_obj)
+            .map_err(Exception::from_obj)
+    }
+
+    /// `content.mapM go`.
+    fn map_go(m: &mut MarkdownM<'_>, go: &Obj, content: &LArray<Obj>) -> Res<LArray<Lines>> {
+        let mut parts = Vec::with_capacity(content.len());
+        for c in content.iter() {
+            parts.push(call(m, go, vec![c.clone()])?);
+        }
+        Ok(LArray::from_vec(parts))
+    }
+
+    /// `instance : MarkdownInline Empty`'s `toMarkdown := nofun` (`_lam_0`): unreachable.
+    pub fn inst_markdown_inline_empty_lam_0(
+        _go: &Obj,
+        _e: u8,
+        _content: &Obj,
+        _sref: &Obj,
+        _cctx: &Obj,
+        _csref: &Obj,
+    ) -> Obj {
+        imports::internal_panic_unreachable()
+    }
+
+    /// `MarkdownInline ElabInline`'s `fallback`'s tail (`_lam_0`): `return joinInlines lines`.
+    pub fn inst_markdown_inline_elab_inline_lam_0(_m: &mut MarkdownM<'_>, lines: &Obj) -> Res<Obj> {
+        Ok(super::entries::join_inlines(LArray::<Lines>::cast_ref(lines)).into_obj())
+    }
+
+    /// `MarkdownBlock ElabInline ElabBlock`'s `fallback`'s tail (`_lam_0`): `return joinBlocks
+    /// lines`.
+    pub fn inst_markdown_block_elab_inline_elab_block_lam_0(
+        _m: &mut MarkdownM<'_>,
+        lines: &Obj,
+    ) -> Res<Obj> {
+        Ok(super::entries::join_blocks(LArray::<Lines>::cast_ref(lines)).into_obj())
+    }
+
+    /// `instance : MarkdownInline ElabInline`'s `toMarkdown go container content` (`_lam_1`): a
+    /// custom element rendered by the renderer registered for its type (under
+    /// `withRendererFallback`), else, and for a deferred element, `joinInlines (← content.mapM go)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_markdown_inline_elab_inline_lam_1(
+        m: &mut MarkdownM<'_>,
+        _monad: Obj,
+        _bind: Obj,
+        _f: Obj,
+        go: Obj,
+        container: Obj,
+        content: Obj,
+    ) -> Res<Obj> {
+        let content = LArray::<Obj>::from_obj(content);
+        if container.tag() == Some(0) {
+            // `.custom val`
+            let val = container
+                .ctor()
+                .expect("ElabInline.custom")
+                .field(0)
+                .clone();
+            let ty = imports::dynamic_type_name(&val);
+            if let Some(r) = inline_renderer_for_unsafe(m.inner_mut(), &ty)?
+                .get()
+                .cloned()
+            {
+                let (go2, content2) = (go.clone(), content.clone());
+                let fallback = Closure::from_monadic_fn_local::<MarkdownFamily>(0, move |m, _| {
+                    map_go(m, &go2, &content2)
+                        .map(|ls| super::entries::join_inlines(&ls).into_obj())
+                        .map_err(Exception::into_obj)
+                });
+                let act = Closure::cast_ref(&r).apply3(go, val, content.into_obj());
+                return with_renderer_fallback(m, fallback.into_obj(), act).map(Value::into_obj);
+            }
+        }
+        let lines = map_go(m, &go, &content)?;
+        Ok(super::entries::join_inlines(&lines).into_obj())
+    }
+
+    /// `instance : MarkdownBlock ElabInline ElabBlock`'s `toMarkdown goI goB container content`
+    /// (`_lam_1`): a custom block rendered by the renderer registered for its type (under
+    /// `withRendererFallback`), else, and for a deferred block, `joinBlocks (← content.mapM goB)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_markdown_block_elab_inline_elab_block_lam_1(
+        m: &mut MarkdownM<'_>,
+        _monad: Obj,
+        _bind: Obj,
+        _f: Obj,
+        go_i: Obj,
+        go_b: Obj,
+        container: Obj,
+        content: Obj,
+    ) -> Res<Obj> {
+        let content = LArray::<Obj>::from_obj(content);
+        if container.tag() == Some(0) {
+            // `.custom val`
+            let val = container.ctor().expect("ElabBlock.custom").field(0).clone();
+            let ty = imports::dynamic_type_name(&val);
+            if let Some(r) = block_renderer_for_unsafe(m.inner_mut(), &ty)?
+                .get()
+                .cloned()
+            {
+                let (go2, content2) = (go_b.clone(), content.clone());
+                let fallback = Closure::from_monadic_fn_local::<MarkdownFamily>(0, move |m, _| {
+                    map_go(m, &go2, &content2)
+                        .map(|ls| super::entries::join_blocks(&ls).into_obj())
+                        .map_err(Exception::into_obj)
+                });
+                let act = Closure::cast_ref(&r).apply4(go_i, go_b, val, content.into_obj());
+                return with_renderer_fallback(m, fallback.into_obj(), act).map(Value::into_obj);
+            }
+        }
+        let lines = map_go(m, &go_b, &content)?;
+        Ok(super::entries::join_blocks(&lines).into_obj())
+    }
+
+    /// `joinBlocks (← blocks.mapM toMarkdown ++ ← parts)`, the blocks by `blockMarkdown`.
+    fn blocks_then(
+        m: &mut MarkdownM<'_>,
+        inst_i: &MarkdownInline<Obj>,
+        inst_b: &MarkdownBlock<Obj, Obj>,
+        blocks: &LArray<Obj>,
+        parts: impl FnOnce(&mut MarkdownM<'_>) -> Res<Vec<Lines>>,
+    ) -> Res<Lines> {
+        let mut all: Vec<Lines> = Vec::with_capacity(blocks.len());
+        for b in blocks.iter() {
+            all.push(block_markdown(
+                m,
+                inst_i,
+                inst_b,
+                Block::<Obj, Obj>::cast_ref(b),
+            )?);
+        }
+        all.extend(parts(m)?);
+        Ok(super::entries::join_blocks(&LArray::from_vec(all)))
+    }
+
+    /// `instance : ToMarkdown VersoDocString`'s part renderer (`_lam_0`): `partMarkdown 0 part`.
+    pub fn inst_to_markdown_verso_doc_string_lam_0(
+        m: &mut MarkdownM<'_>,
+        inst_i: Obj,
+        inst_b: Obj,
+        part: Obj,
+    ) -> Res<Obj> {
+        part_markdown(
+            m,
+            MarkdownInline::<Obj>::cast_ref(&inst_i),
+            MarkdownBlock::<Obj, Obj>::cast_ref(&inst_b),
+            &Nat::small(0),
+            Part::<Obj, Obj, Obj>::cast_ref(&part),
+        )
+        .map(Value::into_obj)
+    }
+
+    /// `instance : ToMarkdown VersoDocString`'s `toMarkdown { text, subsections }` (`_lam_1`):
+    /// `joinBlocks (← text.mapM toMarkdown ++ ← subsections.mapM toMarkdown)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_to_markdown_verso_doc_string_lam_1(
+        m: &mut MarkdownM<'_>,
+        inst_i: Obj,
+        inst_b: Obj,
+        _monad: Obj,
+        f: Obj,
+        x: Obj,
+    ) -> Res<Obj> {
+        let fields = x.ctor().expect("a VersoDocString");
+        let text = LArray::<Obj>::from_obj(fields.field(0).clone());
+        let subsections = LArray::<Obj>::from_obj(fields.field(1).clone());
+        blocks_then(
+            m,
+            MarkdownInline::<Obj>::cast_ref(&inst_i),
+            MarkdownBlock::<Obj, Obj>::cast_ref(&inst_b),
+            &text,
+            |m| {
+                let mut parts = Vec::with_capacity(subsections.len());
+                for p in subsections.iter() {
+                    parts.push(call(m, &f, vec![p.clone()])?);
+                }
+                Ok(parts)
+            },
+        )
+        .map(Value::into_obj)
+    }
+
+    /// `instance : ToMarkdown VersoModuleDocs.Snippet`'s section renderer (`_lam_0`):
+    /// `fun (level, _, part) => partMarkdown level part`.
+    pub fn inst_to_markdown_snippet_lam_0(
+        m: &mut MarkdownM<'_>,
+        inst_i: Obj,
+        inst_b: Obj,
+        x: Obj,
+    ) -> Res<Obj> {
+        let p = x.ctor().expect("a Prod");
+        let level = Nat::from_obj(p.field(0).clone());
+        let rest = p.field(1).ctor().expect("a Prod");
+        part_markdown(
+            m,
+            MarkdownInline::<Obj>::cast_ref(&inst_i),
+            MarkdownBlock::<Obj, Obj>::cast_ref(&inst_b),
+            &level,
+            Part::<Obj, Obj, Obj>::cast_ref(rest.field(1)),
+        )
+        .map(Value::into_obj)
+    }
+
+    /// `instance : ToMarkdown VersoModuleDocs.Snippet`'s `toMarkdown { text, sections, .. }`
+    /// (`_lam_1`): `joinBlocks (← text.mapM toMarkdown ++ ← sections.mapM fun (level, _, part) =>
+    /// partMarkdown level part)`.
+    #[allow(clippy::too_many_arguments)]
+    pub fn inst_to_markdown_snippet_lam_1(
+        m: &mut MarkdownM<'_>,
+        inst_i: Obj,
+        inst_b: Obj,
+        _monad: Obj,
+        f: Obj,
+        x: Obj,
+    ) -> Res<Obj> {
+        let fields = x.ctor().expect("a Snippet");
+        let text = LArray::<Obj>::from_obj(fields.field(0).clone());
+        let sections = LArray::<Obj>::from_obj(fields.field(1).clone());
+        blocks_then(
+            m,
+            MarkdownInline::<Obj>::cast_ref(&inst_i),
+            MarkdownBlock::<Obj, Obj>::cast_ref(&inst_b),
+            &text,
+            |m| {
+                let mut parts = Vec::with_capacity(sections.len());
+                for s in sections.iter() {
+                    parts.push(call(m, &f, vec![s.clone()])?);
+                }
+                Ok(parts)
+            },
+        )
+        .map(Value::into_obj)
+    }
+}
