@@ -1545,6 +1545,7 @@ lean::data::json::from_to_json::basic::inst_from_json_array
 lean::data::json::from_to_json::basic::inst_from_json_option
 lean::data::json::from_to_json::basic::inst_to_json_array
 lean::data::json::from_to_json::basic::inst_to_json_option
+lean::data::json::from_to_json::basic::opt
 lean::data::json::from_to_json::basic::option_from_json_q
 lean::data::json::from_to_json::basic::option_to_json
 lean::data::json::from_to_json::basic::prod_from_json_q

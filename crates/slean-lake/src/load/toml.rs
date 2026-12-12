@@ -584,6 +584,180 @@ fn decode_facets_o(kind: Obj, val: Obj, es: Obj) -> Obj {
     }
 }
 
+// ----- Path patterns (`PathPatDescr.decodeToml`) and the string patterns they hold:
+// `Pattern.decodeToml` and `PatternDescr.decodeToml` at `StrPat`, without presets, as the compiled
+// `PathPatDescr.decodeToml` specializes them. A `Pattern` is `{filter, name, descr?}`; a
+// `PatternDescr` is 0 `not`, 1 `all`, 2 `any` or 3 `coe`; a `PathPatDescr` 0 `path`, 1
+// `extension` or 2 `fileName`.
+
+/// `PatternDescr.matches s descr` at `StrPat`: a sub-pattern through its `filter`.
+fn str_pattern_descr_matches(descr: &Obj, s: &Obj) -> bool {
+    let sat = |p: &Obj| {
+        lean_obj::closure::Closure::cast_ref(field(p, 0))
+            .apply1(s.clone())
+            .unbox()
+            == Some(1)
+    };
+    let c = descr.ctor().expect("a PatternDescr");
+    match c.tag() {
+        0 => !sat(c.field(0)),
+        1 => LArray::<Obj>::cast_ref(c.field(0)).iter().all(sat),
+        2 => LArray::<Obj>::cast_ref(c.field(0)).iter().any(sat),
+        _ => crate::config::pattern::str_pat_descr_matches(LString::cast_ref(s), c.field(0)),
+    }
+}
+
+/// `Pattern.ofDescr descr` at `StrPat`: `{filter := (descr =~ ·), descr? := descr}`.
+fn str_pattern_of_descr(descr: Obj) -> Obj {
+    let filter = lean_obj::closure::Closure::from_fn_with(vec![descr.clone()], 1, |caps, args| {
+        Obj::boxed(str_pattern_descr_matches(&caps[0], &args[0]) as usize)
+    });
+    let fields = [
+        filter.into_obj(),
+        Obj::boxed(0),
+        LOption::some(descr).into_obj(),
+    ];
+    Obj::new_ctor(0, fields, 0).finish()
+}
+
+/// `Pattern.star` at `StrPat`: `{filter := fun _ => true, descr? := some .star, name := `star}`
+/// (`PatternDescr.star` is `.all #[]`), a closed term.
+static STR_PATTERN_STAR: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    let filter = lean_obj::closure::Closure::from_fn_with(vec![], 1, |_, _| Obj::boxed(1));
+    let star = Obj::new_ctor(1, [LArray::<Obj>::new().into_obj()], 0).finish();
+    let fields = [
+        filter.into_obj(),
+        name_lit("star"),
+        LOption::some(star).into_obj(),
+    ];
+    Obj::new_ctor(0, fields, 0).finish()
+});
+
+/// `.ofDescr <$> x` on an `EDecodeM` result.
+fn of_descr(r: Obj) -> Obj {
+    match bind(r) {
+        Ok((d, es)) => ok(str_pattern_of_descr(d), es),
+        Err(e) => e,
+    }
+}
+
+/// `Pattern.decodeToml v` at `StrPat` with no presets: `"*"` is `.star`, a table's `preset` is
+/// unknown, anything else a description (`PatternDescr.decodeToml`).
+fn str_pattern_decode(v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML Value");
+    match c.tag() {
+        V_STRING if LString::cast_ref(c.field(1)).as_str() == "*" => {
+            ok(STR_PATTERN_STAR.get().clone(), es)
+        }
+        V_TABLE => {
+            let r = c.field(0).clone();
+            match bind(table_decode_opt(
+                c.field(1),
+                &name_lit("preset"),
+                es,
+                &decode_name,
+            )) {
+                Err(e) => e,
+                Ok((o, es)) => match option(o) {
+                    Some(name) => {
+                        let msg = format!("unknown preset '{}'", name_to_string(name, 1).as_str());
+                        throw_at(r, &msg, es)
+                    }
+                    None => of_descr(str_pattern_descr_decode(v, es)),
+                },
+            }
+        }
+        _ => of_descr(str_pattern_descr_decode(v, es)),
+    }
+}
+
+/// `PatternDescr.decodeToml v` at `StrPat`: a table's `not`, `any` or `all`, else a string pattern
+/// description (`StrPatDescr.decodeToml`).
+fn str_pattern_descr_decode(v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML Value");
+    if c.tag() == V_TABLE {
+        let t = c.field(1);
+        match bind(table_decode_opt(
+            t,
+            &name_lit("not"),
+            es.clone(),
+            &str_pattern_decode,
+        )) {
+            Err(e) => return e,
+            Ok((o, e)) => {
+                if let Some(p) = option(o) {
+                    return ok(Obj::new_ctor(0, [p], 0).finish(), e);
+                }
+            }
+        }
+        // `DecodeToml (Array α)` is `Value.decodeArray`.
+        let patterns = |v: Obj, es: Obj| match bind(decode_value_array(v, es)) {
+            Err(e) => e,
+            Ok((vs, es)) => decode_array(&vs, es, &str_pattern_decode),
+        };
+        for (key, tag) in [("any", 2u8), ("all", 1u8)] {
+            match bind(table_decode_opt(t, &name_lit(key), es.clone(), &patterns)) {
+                Err(e) => return e,
+                Ok((o, e)) => {
+                    if let Some(ps) = option(o) {
+                        return ok(Obj::new_ctor(tag, [ps], 0).finish(), e);
+                    }
+                }
+            }
+        }
+    }
+    match bind(str_pat_descr_decode_toml_o(v, es)) {
+        Ok((d, es)) => ok(Obj::new_ctor(3, [d], 0).finish(), es),
+        Err(e) => e,
+    }
+}
+
+/// `Lake.PathPatDescr.decodeToml v`: a table's `path`, `extension` or `fileName` string pattern.
+fn path_pat_descr_decode_toml_o(v: Obj, es: Obj) -> Obj {
+    let c = v.ctor().expect("a TOML Value");
+    if c.tag() != V_TABLE {
+        return throw_at(value_ref(&v), "expected file path pattern", es);
+    }
+    let (r, t) = (c.field(0), c.field(1));
+    for (key, tag) in [("path", 0u8), ("extension", 1u8), ("fileName", 2u8)] {
+        match bind(table_decode_opt(
+            t,
+            &name_lit(key),
+            es.clone(),
+            &str_pattern_decode,
+        )) {
+            Err(e) => return e,
+            Ok((o, e)) => {
+                if let Some(p) = option(o) {
+                    return ok(Obj::new_ctor(tag, [p], 0).finish(), e);
+                }
+            }
+        }
+    }
+    throw_at(r.clone(), "expected file path pattern", es)
+}
+
+/// `Lake.decodeRoots t v cfg` (`DecodeM`): the `roots` field decoded into the library's
+/// configuration (`decodeFieldCore`: a failure keeps `cfg`, its errors kept); without a `globs` key
+/// in `t`, `globs` set to its default for the new roots (`roots.map Glob.one`).
+fn decode_roots_o(t: &Obj, v: Obj, cfg: Obj, es: Obj) -> Obj {
+    use lean_types::lake::config::glob::{Glob, GlobApi};
+    use lean_types::lake::config::lean_lib_config::{LeanLibConfig, LeanLibConfigApi};
+    let cfg = LeanLibConfig::from_obj(cfg);
+    let (cfg, es) = match bind(decode_value_array(v, es)) {
+        Err(e) => (cfg, errors_of(&e)),
+        Ok((vs, es)) => match bind(decode_array(&vs, es, &decode_name)) {
+            Err(e) => (cfg, errors_of(&e)),
+            Ok((roots, es)) => (cfg.with_roots(LArray::from_obj(roots)), es),
+        },
+    };
+    if table_find(t, &name_lit("globs")).is_some() {
+        return ok(cfg.into_obj(), es);
+    }
+    let globs: Vec<Glob> = cfg.roots().iter().map(|r| Glob::one(r.clone())).collect();
+    ok(cfg.with_globs(LArray::from_vec(globs)).into_obj(), es)
+}
+
 // ----- Dependency decoders
 
 lean_obj::import! {
@@ -1392,6 +1566,22 @@ pub fn decode_lean_options(v: Obj, es: Es) -> Res<LArray<LeanOpt>> {
 /// `Lake.StrPatDescr.decodeToml v`.
 pub fn str_pat_descr_decode_toml(v: Obj, es: Es) -> Res<Obj> {
     res(str_pat_descr_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.PathPatDescr.decodeToml v`.
+pub fn path_pat_descr_decode_toml(v: Obj, es: Es) -> Res<Obj> {
+    res(path_pat_descr_decode_toml_o(v, es.into_obj()))
+}
+
+/// `Lake.decodeRoots t v cfg` (`DecodeM`, never failing).
+pub fn decode_roots(
+    _n: lean_types::init::prelude::Name,
+    t: Obj,
+    v: Obj,
+    cfg: Obj,
+    es: Es,
+) -> Res<Obj> {
+    res(decode_roots_o(&t, v, cfg, es.into_obj()))
 }
 
 /// `Lake.decodeFacets kind val`.
