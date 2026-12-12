@@ -65,10 +65,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ScopedEnvExtension, runtime_initialize_Lean_Util_Recognizers, runtime_initialize_Lean_ExtraModUses] meta [];
     forward [
-        l_Lean_Compiler_CSimp_replaceConstant(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_CSimp_replaceConstant___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant (boxed)
         l_Lean_Compiler_CSimp_replaceConstant_x3f(O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant? def (Object, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_CSimp_replaceConstant_x3f___boxed(O, O, O, O, O) -> O; // Lean.Compiler.CSimp.replaceConstant? (boxed)
     ];
     aliases [];
     globals [l_Lean_Compiler_CSimp_ext];
@@ -388,134 +385,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_ExternAttr, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
     forward [
-        l_Lean_IR_Alt_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Alt.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_IR_Alt_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Alt.ctorElim (boxed)
-        l_Lean_IR_Alt_ctorElim___redArg(O, O) -> O; // Lean.IR.Alt.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Alt_ctor_elim(O, O, O, O) -> O; // Lean.IR.Alt.ctor.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Alt_ctor_elim___redArg(O, O) -> O; // Lean.IR.Alt.ctor.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Alt_default_elim(O, O, O, O) -> O; // Lean.IR.Alt.default.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Alt_default_elim___redArg(O, O) -> O; // Lean.IR.Alt.default.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Alt_modifyBodyM(O, O, O, O) -> O; // Lean.IR.Alt.modifyBodyM def (Erased, Object, TObject, Object) : TObject
-        l_Lean_IR_Alt_modifyBodyM___redArg(O, O, O) -> O; // Lean.IR.Alt.modifyBodyM._redArg def (Object, TObject, Object) : TObject
-        l_Lean_IR_Arg_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Arg.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_IR_Arg_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Arg.ctorElim (boxed)
-        l_Lean_IR_Arg_ctorElim___redArg(O, O) -> O; // Lean.IR.Arg.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_Arg_erased_elim(O, O, O, O) -> O; // Lean.IR.Arg.erased.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_Arg_erased_elim___redArg(O, O) -> O; // Lean.IR.Arg.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_Arg_var_elim(O, O, O, O) -> O; // Lean.IR.Arg.var.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_Arg_var_elim___redArg(O, O) -> O; // Lean.IR.Arg.var.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_Decl_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Decl.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_IR_Decl_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Decl.ctorElim (boxed)
-        l_Lean_IR_Decl_ctorElim___redArg(O, O) -> O; // Lean.IR.Decl.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Decl_extern_elim(O, O, O, O) -> O; // Lean.IR.Decl.extern.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Decl_extern_elim___redArg(O, O) -> O; // Lean.IR.Decl.extern.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Decl_fdecl_elim(O, O, O, O) -> O; // Lean.IR.Decl.fdecl.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Decl_fdecl_elim___redArg(O, O) -> O; // Lean.IR.Decl.fdecl.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_ap_elim(O, O, O, O) -> O; // Lean.IR.Expr.ap.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_ap_elim___redArg(O, O) -> O; // Lean.IR.Expr.ap.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_box_elim(O, O, O, O) -> O; // Lean.IR.Expr.box.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_box_elim___redArg(O, O) -> O; // Lean.IR.Expr.box.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_ctorElim(O, O, O, O, O) -> O; // Lean.IR.Expr.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.Expr.ctorElim (boxed)
-        l_Lean_IR_Expr_ctorElim___redArg(O, O) -> O; // Lean.IR.Expr.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_ctor_elim(O, O, O, O) -> O; // Lean.IR.Expr.ctor.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_ctor_elim___redArg(O, O) -> O; // Lean.IR.Expr.ctor.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_fap_elim(O, O, O, O) -> O; // Lean.IR.Expr.fap.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_fap_elim___redArg(O, O) -> O; // Lean.IR.Expr.fap.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_isShared_elim(O, O, O, O) -> O; // Lean.IR.Expr.isShared.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_isShared_elim___redArg(O, O) -> O; // Lean.IR.Expr.isShared.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_lit_elim(O, O, O, O) -> O; // Lean.IR.Expr.lit.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_lit_elim___redArg(O, O) -> O; // Lean.IR.Expr.lit.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_pap_elim(O, O, O, O) -> O; // Lean.IR.Expr.pap.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_pap_elim___redArg(O, O) -> O; // Lean.IR.Expr.pap.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_proj_elim(O, O, O, O) -> O; // Lean.IR.Expr.proj.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_proj_elim___redArg(O, O) -> O; // Lean.IR.Expr.proj.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_reset_elim(O, O, O, O) -> O; // Lean.IR.Expr.reset.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_reset_elim___redArg(O, O) -> O; // Lean.IR.Expr.reset.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_reuse_elim(O, O, O, O) -> O; // Lean.IR.Expr.reuse.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_reuse_elim___redArg(O, O) -> O; // Lean.IR.Expr.reuse.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_sproj_elim(O, O, O, O) -> O; // Lean.IR.Expr.sproj.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_sproj_elim___redArg(O, O) -> O; // Lean.IR.Expr.sproj.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_unbox_elim(O, O, O, O) -> O; // Lean.IR.Expr.unbox.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_unbox_elim___redArg(O, O) -> O; // Lean.IR.Expr.unbox.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_Expr_uproj_elim(O, O, O, O) -> O; // Lean.IR.Expr.uproj.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_Expr_uproj_elim___redArg(O, O) -> O; // Lean.IR.Expr.uproj.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_FnBody_case_elim(O, O, O, O) -> O; // Lean.IR.FnBody.case.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_case_elim___redArg(O, O) -> O; // Lean.IR.FnBody.case.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_ctorElim(O, O, O, O, O) -> O; // Lean.IR.FnBody.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.FnBody.ctorElim (boxed)
-        l_Lean_IR_FnBody_ctorElim___redArg(O, O) -> O; // Lean.IR.FnBody.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_dec_elim(O, O, O, O) -> O; // Lean.IR.FnBody.dec.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_dec_elim___redArg(O, O) -> O; // Lean.IR.FnBody.dec.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_del_elim(O, O, O, O) -> O; // Lean.IR.FnBody.del.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_del_elim___redArg(O, O) -> O; // Lean.IR.FnBody.del.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_inc_elim(O, O, O, O) -> O; // Lean.IR.FnBody.inc.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_inc_elim___redArg(O, O) -> O; // Lean.IR.FnBody.inc.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_jdecl_elim(O, O, O, O) -> O; // Lean.IR.FnBody.jdecl.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_jdecl_elim___redArg(O, O) -> O; // Lean.IR.FnBody.jdecl.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_jmp_elim(O, O, O, O) -> O; // Lean.IR.FnBody.jmp.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_jmp_elim___redArg(O, O) -> O; // Lean.IR.FnBody.jmp.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_ret_elim(O, O, O, O) -> O; // Lean.IR.FnBody.ret.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_ret_elim___redArg(O, O) -> O; // Lean.IR.FnBody.ret.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_setTag_elim(O, O, O, O) -> O; // Lean.IR.FnBody.setTag.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_setTag_elim___redArg(O, O) -> O; // Lean.IR.FnBody.setTag.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_set_elim(O, O, O, O) -> O; // Lean.IR.FnBody.set.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_set_elim___redArg(O, O) -> O; // Lean.IR.FnBody.set.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_sset_elim(O, O, O, O) -> O; // Lean.IR.FnBody.sset.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_sset_elim___redArg(O, O) -> O; // Lean.IR.FnBody.sset.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_unreachable_elim(O, O, O, O) -> O; // Lean.IR.FnBody.unreachable.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_unreachable_elim___redArg(O, O) -> O; // Lean.IR.FnBody.unreachable.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_uset_elim(O, O, O, O) -> O; // Lean.IR.FnBody.uset.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_uset_elim___redArg(O, O) -> O; // Lean.IR.FnBody.uset.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_FnBody_vdecl_elim(O, O, O, O) -> O; // Lean.IR.FnBody.vdecl.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_FnBody_vdecl_elim___redArg(O, O) -> O; // Lean.IR.FnBody.vdecl.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_ctorElim(O, O, O, O, O) -> O; // Lean.IR.IRType.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.IRType.ctorElim (boxed)
-        l_Lean_IR_IRType_ctorElim___redArg(O, O) -> O; // Lean.IR.IRType.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_erased_elim(O, O, O, O) -> O; // Lean.IR.IRType.erased.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_erased_elim___redArg(O, O) -> O; // Lean.IR.IRType.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_float32_elim(O, O, O, O) -> O; // Lean.IR.IRType.float32.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_float32_elim___redArg(O, O) -> O; // Lean.IR.IRType.float32.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_float_elim(O, O, O, O) -> O; // Lean.IR.IRType.float.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_float_elim___redArg(O, O) -> O; // Lean.IR.IRType.float.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_object_elim(O, O, O, O) -> O; // Lean.IR.IRType.object.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_object_elim___redArg(O, O) -> O; // Lean.IR.IRType.object.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_struct_elim(O, O, O, O) -> O; // Lean.IR.IRType.struct.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_struct_elim___redArg(O, O) -> O; // Lean.IR.IRType.struct.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_tagged_elim(O, O, O, O) -> O; // Lean.IR.IRType.tagged.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_tagged_elim___redArg(O, O) -> O; // Lean.IR.IRType.tagged.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_tobject_elim(O, O, O, O) -> O; // Lean.IR.IRType.tobject.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_tobject_elim___redArg(O, O) -> O; // Lean.IR.IRType.tobject.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_uint16_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint16.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_uint16_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint16.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_uint32_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint32.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_uint32_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint32.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_uint64_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint64.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_uint64_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint64.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_uint8_elim(O, O, O, O) -> O; // Lean.IR.IRType.uint8.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_uint8_elim___redArg(O, O) -> O; // Lean.IR.IRType.uint8.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_union_elim(O, O, O, O) -> O; // Lean.IR.IRType.union.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_union_elim___redArg(O, O) -> O; // Lean.IR.IRType.union.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_usize_elim(O, O, O, O) -> O; // Lean.IR.IRType.usize.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_usize_elim___redArg(O, O) -> O; // Lean.IR.IRType.usize.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_IRType_void_elim(O, O, O, O) -> O; // Lean.IR.IRType.void.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_IR_IRType_void_elim___redArg(O, O) -> O; // Lean.IR.IRType.void.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_IR_LitVal_ctorElim(O, O, O, O, O) -> O; // Lean.IR.LitVal.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_IR_LitVal_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.LitVal.ctorElim (boxed)
-        l_Lean_IR_LitVal_ctorElim___redArg(O, O) -> O; // Lean.IR.LitVal.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LitVal_num_elim(O, O, O, O) -> O; // Lean.IR.LitVal.num.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_LitVal_num_elim___redArg(O, O) -> O; // Lean.IR.LitVal.num.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LitVal_str_elim(O, O, O, O) -> O; // Lean.IR.LitVal.str.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_LitVal_str_elim___redArg(O, O) -> O; // Lean.IR.LitVal.str.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LocalContextEntry_ctorElim(O, O, O, O, O) -> O; // Lean.IR.LocalContextEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_IR_LocalContextEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.LocalContextEntry.ctorElim (boxed)
-        l_Lean_IR_LocalContextEntry_ctorElim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LocalContextEntry_localVar_elim(O, O, O, O) -> O; // Lean.IR.LocalContextEntry.localVar.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_LocalContextEntry_localVar_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.localVar.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LocalContextEntry_param_elim(O, O, O, O) -> O; // Lean.IR.LocalContextEntry.param.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_LocalContextEntry_param_elim___redArg(O, O) -> O; // Lean.IR.LocalContextEntry.param.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_modifyJPsM(O, O, O, O) -> O; // Lean.IR.modifyJPsM def (Erased, Object, Object, TObject) : TObject
-        l_Lean_IR_modifyJPsM___redArg(O, O, O) -> O; // Lean.IR.modifyJPsM._redArg def (Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -854,52 +723,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM, runtime_initialize_Lean_Runtime] meta [];
     forward [
-        l_Lean_IR_Checker_checkArg(O, O, O, O, O) -> O; // Lean.IR.Checker.checkArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkArg (boxed)
-        l_Lean_IR_Checker_checkArgs(O, O, O, O, O) -> O; // Lean.IR.Checker.checkArgs def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkArgs___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkArgs (boxed)
-        l_Lean_IR_Checker_checkDecl(O, O, O, O, O) -> O; // Lean.IR.Checker.checkDecl def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkDecl___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkDecl (boxed)
-        l_Lean_IR_Checker_checkEqTypes(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkEqTypes def (@& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkEqTypes___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkEqTypes (boxed)
-        l_Lean_IR_Checker_checkExpr(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkExpr def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkExpr___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkExpr (boxed)
-        l_Lean_IR_Checker_checkFnBody(O, O, O, O, O) -> O; // Lean.IR.Checker.checkFnBody def (TObject, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkFnBody___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkFnBody (boxed)
-        l_Lean_IR_Checker_checkFullApp(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkFullApp def (TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkFullApp___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkFullApp (boxed)
-        l_Lean_IR_Checker_checkJP(O, O, O, O, O) -> O; // Lean.IR.Checker.checkJP def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkJP___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkJP (boxed)
-        l_Lean_IR_Checker_checkObjType(O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjType def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkObjType___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjType (boxed)
-        l_Lean_IR_Checker_checkObjVar(O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkObjVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkObjVar (boxed)
-        l_Lean_IR_Checker_checkPartialApp(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkPartialApp def (TObject, @& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkPartialApp___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkPartialApp (boxed)
-        l_Lean_IR_Checker_checkScalarType(O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarType def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkScalarType___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarType (boxed)
-        l_Lean_IR_Checker_checkScalarVar(O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkScalarVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkScalarVar (boxed)
-        l_Lean_IR_Checker_checkType(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkType def (TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkType___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkType (boxed)
-        l_Lean_IR_Checker_checkVar(O, O, O, O, O) -> O; // Lean.IR.Checker.checkVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkVarType(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkVarType def (TObject, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_checkVarType___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkVarType (boxed)
-        l_Lean_IR_Checker_checkVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.checkVar (boxed)
-        l_Lean_IR_Checker_getDecl(O, O, O, O, O) -> O; // Lean.IR.Checker.getDecl def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_getDecl___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.getDecl (boxed)
-        l_Lean_IR_Checker_getType(O, O, O, O, O) -> O; // Lean.IR.Checker.getType def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_getType___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.getType (boxed)
-        l_Lean_IR_Checker_markJP(O, O, O, O, O) -> O; // Lean.IR.Checker.markJP def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_markJP___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.markJP (boxed)
-        l_Lean_IR_Checker_markVar(O, O, O, O, O) -> O; // Lean.IR.Checker.markVar def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_markVar___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.markVar (boxed)
-        l_Lean_IR_Checker_throwCheckerError(O, O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError def (Erased, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_throwCheckerError___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError (boxed)
-        l_Lean_IR_Checker_throwCheckerError___redArg(O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_throwCheckerError___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.Checker.throwCheckerError._redArg (boxed)
-        l_Lean_IR_Checker_withParams(O, O, O, O, O, O) -> O; // Lean.IR.Checker.withParams def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Checker_withParams___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.Checker.withParams (boxed)
     ];
     aliases [];
     globals [];
@@ -929,21 +752,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_IR_Format, runtime_initialize_Lean_Compiler_ExportAttr, runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt, runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_ModPkgExt, runtime_initialize_Init_Data_Format_Macro, runtime_initialize_Lean_Compiler_LCNF_Basic] meta [];
     forward [
-        l_Lean_IR_LogEntry_ctorElim(O, O, O, O, O) -> O; // Lean.IR.LogEntry.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
-        l_Lean_IR_LogEntry_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.IR.LogEntry.ctorElim (boxed)
-        l_Lean_IR_LogEntry_ctorElim___redArg(O, O) -> O; // Lean.IR.LogEntry.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LogEntry_message_elim(O, O, O, O) -> O; // Lean.IR.LogEntry.message.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_LogEntry_message_elim___redArg(O, O) -> O; // Lean.IR.LogEntry.message.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_LogEntry_step_elim(O, O, O, O) -> O; // Lean.IR.LogEntry.step.elim def (Erased, Object, Erased, TObject) : TObject
-        l_Lean_IR_LogEntry_step_elim___redArg(O, O) -> O; // Lean.IR.LogEntry.step.elim._redArg def (Object, TObject) : TObject
-        l_Lean_IR_logMessage(O, O, O, O, O) -> O; // Lean.IR.logMessage def (Erased, Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_logMessageIf(O, O, O, O, O, O) -> O; // Lean.IR.logMessageIf def (Erased, Object, TObject, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_logMessageIf___boxed(O, O, O, O, O, O, O) -> O; // Lean.IR.logMessageIf (boxed)
-        l_Lean_IR_logMessageIf___redArg(O, O, O, O, O) -> O; // Lean.IR.logMessageIf._redArg def (Object, TObject, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_logMessageIf___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.IR.logMessageIf._redArg (boxed)
-        l_Lean_IR_logMessage___boxed(O, O, O, O, O, O) -> O; // Lean.IR.logMessage (boxed)
-        l_Lean_IR_logMessage___redArg(O, O, O, O) -> O; // Lean.IR.logMessage._redArg def (Object, TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_logMessage___redArg___boxed(O, O, O, O, O) -> O; // Lean.IR.logMessage._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_IR_declMapExt];
@@ -1094,23 +902,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
     forward [
-        l_Lean_IR_CollectMaps_collectDecl(O, O) -> O; // Lean.IR.CollectMaps.collectDecl def (Object, Object) : Object
-        l_Lean_IR_CollectMaps_collectFnBody(O, O) -> O; // Lean.IR.CollectMaps.collectFnBody def (TObject, Object) : Object
-        l_Lean_IR_CollectMaps_collectJP(O, O, O) -> O; // Lean.IR.CollectMaps.collectJP def (TObject, Object, Object) : Object
-        l_Lean_IR_CollectMaps_collectParams(O, O) -> O; // Lean.IR.CollectMaps.collectParams def (@& Object, Object) : Object
-        l_Lean_IR_CollectMaps_collectParams___boxed(O, O) -> O; // Lean.IR.CollectMaps.collectParams (boxed)
-        l_Lean_IR_CollectMaps_collectVar(O, O, O) -> O; // Lean.IR.CollectMaps.collectVar def (TObject, TObject, Object) : Object
-        l_Lean_IR_CollectUsedDecls_collect(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collect def (TObject, @& Object, Object) : Object
-        l_Lean_IR_CollectUsedDecls_collectDecl(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDecl def (Object, @& Object, Object) : Object
-        l_Lean_IR_CollectUsedDecls_collectDeclLoop(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDeclLoop def (TObject, @& Object, Object) : Object
-        l_Lean_IR_CollectUsedDecls_collectDeclLoop___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDeclLoop (boxed)
-        l_Lean_IR_CollectUsedDecls_collectDecl___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectDecl (boxed)
-        l_Lean_IR_CollectUsedDecls_collectFnBody(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectFnBody def (TObject, @& Object, Object) : Object
-        l_Lean_IR_CollectUsedDecls_collectFnBody___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectFnBody (boxed)
-        l_Lean_IR_CollectUsedDecls_collectInitDecl(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectInitDecl def (TObject, @& Object, Object) : Object
-        l_Lean_IR_CollectUsedDecls_collectInitDecl___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collectInitDecl (boxed)
-        l_Lean_IR_CollectUsedDecls_collect___boxed(O, O, O) -> O; // Lean.IR.CollectUsedDecls.collect (boxed)
-        l_Lean_IR_CollectUsedDecls_collect___redArg(O, O) -> O; // Lean.IR.CollectUsedDecls.collect._redArg def (TObject, Object) : Object
         l_Lean_IR_mkVarJPMaps(O) -> O; // Lean.IR.mkVarJPMaps def (Object) : Object
     ];
     aliases [];
@@ -1140,8 +931,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_IR_Basic, runtime_initialize_Init_Data_Format_Macro] meta [];
     forward [
-        l_Lean_IR_formatArray(O, O, O) -> O; // Lean.IR.formatArray def (Erased, Object, Object) : TObject
-        l_Lean_IR_formatArray___redArg(O, O) -> O; // Lean.IR.formatArray._redArg def (Object, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -1473,27 +1262,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_IR_Basic] meta [];
     forward [
-        l_Lean_IR_NormalizeIds_normDecl(O, O, O) -> O; // Lean.IR.NormalizeIds.normDecl def (Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_normDecl___boxed(O, O, O) -> O; // Lean.IR.NormalizeIds.normDecl (boxed)
-        l_Lean_IR_NormalizeIds_normFnBody(O, O, O) -> O; // Lean.IR.NormalizeIds.normFnBody def (TObject, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_normFnBody___boxed(O, O, O) -> O; // Lean.IR.NormalizeIds.normFnBody (boxed)
-        l_Lean_IR_NormalizeIds_withJP(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP def (Erased, TObject, Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_withJP___boxed(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP (boxed)
-        l_Lean_IR_NormalizeIds_withJP___redArg(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP._redArg def (TObject, Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_withJP___redArg___boxed(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withJP._redArg (boxed)
-        l_Lean_IR_NormalizeIds_withParams(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams def (Erased, Object, Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_withParams___boxed(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams (boxed)
-        l_Lean_IR_NormalizeIds_withParams___redArg(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams._redArg def (Object, Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_withParams___redArg___boxed(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withParams._redArg (boxed)
-        l_Lean_IR_NormalizeIds_withVar(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar def (Erased, TObject, Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_withVar___boxed(O, O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar (boxed)
-        l_Lean_IR_NormalizeIds_withVar___redArg(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar._redArg def (TObject, Object, @& TObject, TObject) : Object
-        l_Lean_IR_NormalizeIds_withVar___redArg___boxed(O, O, O, O) -> O; // Lean.IR.NormalizeIds.withVar._redArg (boxed)
-        l_Lean_IR_UniqueIds_checkDecl(O, O) -> O; // Lean.IR.UniqueIds.checkDecl def (Object, TObject) : Object
-        l_Lean_IR_UniqueIds_checkFnBody(O, O) -> O; // Lean.IR.UniqueIds.checkFnBody def (TObject, TObject) : Object
-        l_Lean_IR_UniqueIds_checkId(O, O) -> O; // Lean.IR.UniqueIds.checkId def (TObject, TObject) : Object
-        l_Lean_IR_UniqueIds_checkParams(O, O) -> O; // Lean.IR.UniqueIds.checkParams def (@& Object, TObject) : Object
-        l_Lean_IR_UniqueIds_checkParams___boxed(O, O) -> O; // Lean.IR.UniqueIds.checkParams (boxed)
     ];
     aliases [];
     globals [];
@@ -1562,16 +1330,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM] meta [];
     forward [
-        l_Lean_IR_Sorry_collect(O, O, O, O) -> O; // Lean.IR.Sorry.collect def (@& Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Sorry_collect___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.collect (boxed)
-        l_Lean_IR_Sorry_visitDecl(O, O, O, O) -> O; // Lean.IR.Sorry.visitDecl def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Sorry_visitDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.visitDecl (boxed)
-        l_Lean_IR_Sorry_visitExpr(O, O, O, O) -> O; // Lean.IR.Sorry.visitExpr def (Object, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Sorry_visitExpr___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.visitExpr (boxed)
-        l_Lean_IR_Sorry_visitExpr___redArg(O, O, O) -> O; // Lean.IR.Sorry.visitExpr._redArg def (Object, Object, @& TObject, Void) : Object
-        l_Lean_IR_Sorry_visitExpr___redArg___boxed(O, O, O, O) -> O; // Lean.IR.Sorry.visitExpr._redArg (boxed)
-        l_Lean_IR_Sorry_visitFnBody(O, O, O, O) -> O; // Lean.IR.Sorry.visitFnBody def (TObject, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_Sorry_visitFnBody___boxed(O, O, O, O, O) -> O; // Lean.IR.Sorry.visitFnBody (boxed)
     ];
     aliases [];
     globals [];
@@ -1592,50 +1350,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_IR_CompilerM, runtime_initialize_Lean_Compiler_IR_ToIRType] meta [];
     forward [
-        l_Lean_IR_ToIR_M_run(O, O, O, O) -> O; // Lean.IR.ToIR.M.run def (Erased, Object, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_M_run___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.M.run (boxed)
-        l_Lean_IR_ToIR_M_run___redArg(O, O, O) -> O; // Lean.IR.ToIR.M.run._redArg def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_M_run___redArg___boxed(O, O, O, O) -> O; // Lean.IR.ToIR.M.run._redArg (boxed)
-        l_Lean_IR_ToIR_addDecl(O, O, O, O) -> O; // Lean.IR.ToIR.addDecl def (Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_addDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.addDecl (boxed)
-        l_Lean_IR_ToIR_addDecl___redArg(O, O) -> O; // Lean.IR.ToIR.addDecl._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_addDecl___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.addDecl._redArg (boxed)
-        l_Lean_IR_ToIR_bindErased(O, O, O, O) -> O; // Lean.IR.ToIR.bindErased def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_bindErased___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.bindErased (boxed)
-        l_Lean_IR_ToIR_bindErased___redArg(O, O) -> O; // Lean.IR.ToIR.bindErased._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_bindErased___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.bindErased._redArg (boxed)
-        l_Lean_IR_ToIR_bindJoinPoint(O, O, O, O) -> O; // Lean.IR.ToIR.bindJoinPoint def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_bindJoinPoint___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.bindJoinPoint (boxed)
-        l_Lean_IR_ToIR_bindJoinPoint___redArg(O, O) -> O; // Lean.IR.ToIR.bindJoinPoint._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_bindJoinPoint___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.bindJoinPoint._redArg (boxed)
-        l_Lean_IR_ToIR_bindVar(O, O, O, O) -> O; // Lean.IR.ToIR.bindVar def (TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_bindVar___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.bindVar (boxed)
-        l_Lean_IR_ToIR_bindVar___redArg(O, O) -> O; // Lean.IR.ToIR.bindVar._redArg def (TObject, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_bindVar___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.bindVar._redArg (boxed)
-        l_Lean_IR_ToIR_getFVarValue(O, O, O, O) -> O; // Lean.IR.ToIR.getFVarValue def (@& TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_getFVarValue___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.getFVarValue (boxed)
-        l_Lean_IR_ToIR_getFVarValue___redArg(O, O) -> O; // Lean.IR.ToIR.getFVarValue._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_getFVarValue___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.getFVarValue._redArg (boxed)
-        l_Lean_IR_ToIR_getJoinPointValue(O, O, O, O) -> O; // Lean.IR.ToIR.getJoinPointValue def (@& TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_getJoinPointValue___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.getJoinPointValue (boxed)
-        l_Lean_IR_ToIR_getJoinPointValue___redArg(O, O) -> O; // Lean.IR.ToIR.getJoinPointValue._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_getJoinPointValue___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.getJoinPointValue._redArg (boxed)
-        l_Lean_IR_ToIR_lowerAlt(O, O, O, O) -> O; // Lean.IR.ToIR.lowerAlt def (Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerAlt___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerAlt (boxed)
-        l_Lean_IR_ToIR_lowerArg(O, O, O, O) -> O; // Lean.IR.ToIR.lowerArg def (@& TObject, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerArg___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerArg (boxed)
-        l_Lean_IR_ToIR_lowerArg___redArg(O, O) -> O; // Lean.IR.ToIR.lowerArg._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerArg___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.lowerArg._redArg (boxed)
-        l_Lean_IR_ToIR_lowerCode(O, O, O, O) -> O; // Lean.IR.ToIR.lowerCode def (Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerCode___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerCode (boxed)
-        l_Lean_IR_ToIR_lowerDecl(O, O, O, O) -> O; // Lean.IR.ToIR.lowerDecl def (Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerDecl___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerDecl (boxed)
-        l_Lean_IR_ToIR_lowerLet(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerLet def (Object, Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerLet___boxed(O, O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerLet (boxed)
-        l_Lean_IR_ToIR_lowerParam(O, O, O, O) -> O; // Lean.IR.ToIR.lowerParam def (Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerParam___boxed(O, O, O, O, O) -> O; // Lean.IR.ToIR.lowerParam (boxed)
-        l_Lean_IR_ToIR_lowerParam___redArg(O, O) -> O; // Lean.IR.ToIR.lowerParam._redArg def (Object, @& TObject, Void) : Object
-        l_Lean_IR_ToIR_lowerParam___redArg___boxed(O, O, O) -> O; // Lean.IR.ToIR.lowerParam._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1712,8 +1426,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_InfoTree] meta [];
     forward [
-        l_Lean_setImplementedBy(O, O, O, O, O, O) -> O; // Lean.setImplementedBy def (Erased, Object, Object, Object, TObject, TObject) : TObject
-        l_Lean_setImplementedBy___redArg(O, O, O, O, O) -> O; // Lean.setImplementedBy._redArg def (Object, Object, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Compiler_implementedByAttr];
@@ -1755,8 +1467,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_AddDecl, runtime_initialize_Lean_Elab_InfoTree_Main, runtime_initialize_Init_Data_Range_Polymorphic_Stream, runtime_initialize_Lean_Compiler_NameMangling, runtime_initialize_Lean_Compiler_ModPkgExt] meta [];
     forward [
-        l_Lean_registerInitAttr(O, u8, O) -> O; // Lean.registerInitAttr def (TObject, UInt8, TObject, Void) : Object
-        l_Lean_registerInitAttr___boxed(O, O, O, O) -> O; // Lean.registerInitAttr (boxed)
     ];
     extern_boxed [
         l_Lean_runInit___boxed = lean_run_init(O borrowed, O borrowed, O borrowed, O borrowed, void) -> O; // Lean.runInit (boxed, over its extern symbol)
@@ -2474,27 +2184,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Irrelevant, runtime_initialize_Lean_Compiler_LCNF_MonoTypes, runtime_initialize_Lean_Runtime, runtime_initialize_Init_Data_Format_Macro] meta [];
     forward [
-        l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.ctorElim def (Erased, @& TObject, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.ctorElim (boxed)
-        l_Lean_Compiler_LCNF_CtorFieldInfo_ctorElim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.ctorElim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_erased_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.erased.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_erased_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.erased.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_object_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.object.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_object_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.object.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_scalar_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_scalar_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.scalar.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_spilled_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_spilled_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.spilled.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_usize_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.usize.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_usize_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.usize.elim._redArg def (TObject, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim(O, O, O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.void.elim def (Erased, TObject, Erased, TObject) : TObject
-        l_Lean_Compiler_LCNF_CtorFieldInfo_void_elim___redArg(O, O) -> O; // Lean.Compiler.LCNF.CtorFieldInfo.void.elim._redArg def (TObject, TObject) : TObject
         l_Lean_Compiler_LCNF_compileInductives(O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives def (@& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_compileInductives___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.compileInductives (boxed)
-        l_Lean_Compiler_LCNF_setCtorLayout(O, O, O) -> O; // Lean.Compiler.LCNF.setCtorLayout def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_setCtorLayout___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.setCtorLayout (boxed)
-        l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f(O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialImpureStructure? def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_setHasTrivialImpureStructure_x3f___boxed(O, O, O, O) -> O; // Lean.Compiler.LCNF.setHasTrivialImpureStructure? (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_ctorLayoutExt, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt, l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTypeExt];
@@ -2587,8 +2277,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF, runtime_initialize_Lean_Compiler_Options] meta [];
     forward [
-        l_Lean_Compiler_compile(O, O, O) -> O; // Lean.Compiler.compile def (Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_compile___boxed(O, O, O, O) -> O; // Lean.Compiler.compile (boxed)
     ];
     aliases [];
     globals [];
@@ -2665,15 +2353,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Environment, runtime_initialize_Lean_Compiler_NameMangling] meta [];
     forward [
-        l_Lean_Environment_setModulePackage(O, O) -> O; // Lean.Environment.setModulePackage def (TObject, Object) : Object
-        l_Lean_ModuleEnvExtension_getStateByIdx_x3f(O, O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx? def (Erased, TObject, @& Object, @& Object, @& TObject) : TObject
-        l_Lean_ModuleEnvExtension_getStateByIdx_x3f___boxed(O, O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx? (boxed)
         l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg(O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx?._redArg def (TObject, @& Object, @& Object, @& TObject) : TObject
-        l_Lean_ModuleEnvExtension_getStateByIdx_x3f___redArg___boxed(O, O, O, O) -> O; // Lean.ModuleEnvExtension.getStateByIdx?._redArg (boxed)
-        l_Lean_ModuleEnvExtension_instInhabited(O, O) -> O; // Lean.ModuleEnvExtension.instInhabited def (Erased, @& TObject) : Object
-        l_Lean_ModuleEnvExtension_instInhabited___boxed(O, O) -> O; // Lean.ModuleEnvExtension.instInhabited (boxed)
-        l_Lean_ModuleEnvExtension_instInhabited___redArg() -> O; // Lean.ModuleEnvExtension.instInhabited._redArg def (Void) : Object
-        l_Lean_ModuleEnvExtension_instInhabited___redArg___boxed(O) -> O; // Lean.ModuleEnvExtension.instInhabited._redArg (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Compiler_ModPkgExt_0__Lean_modPkgExt];

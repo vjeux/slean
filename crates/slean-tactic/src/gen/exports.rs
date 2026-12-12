@@ -115,8 +115,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_App, runtime_initialize_Lean_Elab_DeclNameGen, runtime_initialize_Lean_Compiler_NoncomputableAttr, runtime_initialize_Lean_Meta_WrapInstance] meta [];
     forward [
-        l_Lean_Elab_elabDeriving(O, O, O) -> O; // Lean.Elab.elabDeriving def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_elabDeriving___boxed(O, O, O, O) -> O; // Lean.Elab.elabDeriving (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_derivingHandlersRef];
@@ -261,8 +259,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Deriving_Basic, runtime_initialize_Lean_Elab_Deriving_Util] meta [];
     forward [
-        l_Lean_Elab_Deriving_FromToJson_mkJsonField(O, O, O) -> O; // Lean.Elab.Deriving.FromToJson.mkJsonField def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Deriving_FromToJson_mkJsonField___boxed(O, O, O, O) -> O; // Lean.Elab.Deriving.FromToJson.mkJsonField (boxed)
     ];
     aliases [];
     globals [];
@@ -1725,24 +1721,7 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Elab_Tactic_BuiltinTactic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_convert(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.convert def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_convert___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.convert (boxed)
-        l_Lean_Elab_Tactic_Conv_evalConv(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalConv def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalConvSeq1Indented(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalConvSeq1Indented def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalConvSeq1Indented___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalConvSeq1Indented (boxed)
-        l_Lean_Elab_Tactic_Conv_evalConvSeqBracketed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalConvSeqBracketed def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalConvSeqBracketed___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalConvSeqBracketed (boxed)
-        l_Lean_Elab_Tactic_Conv_evalConv___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalConv (boxed)
-        l_Lean_Elab_Tactic_Conv_evalFirst(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalFirst def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalFirst___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalFirst (boxed)
-        l_Lean_Elab_Tactic_Conv_evalNestedConv(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalNestedConv def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalNestedConv___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalNestedConv (boxed)
-        l_Lean_Elab_Tactic_Conv_evalSepByIndentConv(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSepByIndentConv def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalSepByIndentConv___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSepByIndentConv (boxed)
-        l_Lean_Elab_Tactic_Conv_getRhs(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.getRhs def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_getRhs___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.getRhs (boxed)
         l_Lean_Elab_Tactic_Conv_getRhs___redArg(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.getRhs._redArg def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_getRhs___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.getRhs._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1865,22 +1844,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Simp_Main, runtime_initialize_Lean_Meta_Tactic_Congr, runtime_initialize_Lean_Elab_Tactic_Conv_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_congr(O, u8, u8, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.congr def (TObject, UInt8, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_congrArgForall(O, u8, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.congrArgForall def (Object, UInt8, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_congrArgForall___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.congrArgForall (boxed)
-        l_Lean_Elab_Tactic_Conv_congrArgN(O, O, O, u8, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.congrArgN def (Object, TObject, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_congrArgN___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.congrArgN (boxed)
-        l_Lean_Elab_Tactic_Conv_congr___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.congr (boxed)
-        l_Lean_Elab_Tactic_Conv_evalArg(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalArg def (Object, TObject, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalArg___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalArg (boxed)
-        l_Lean_Elab_Tactic_Conv_evalArg___redArg(O, O, u8, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalArg._redArg def (Object, TObject, UInt8, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalArg___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalArg._redArg (boxed)
-        l_Lean_Elab_Tactic_Conv_evalEnter(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalEnter def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalEnter___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalEnter (boxed)
-        l_Lean_Elab_Tactic_Conv_evalSkip(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSkip def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalSkip___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSkip (boxed)
-        l_Lean_Elab_Tactic_Conv_evalSkip___redArg() -> O; // Lean.Elab.Tactic.Conv.evalSkip._redArg def (Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalSkip___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Conv.evalSkip._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -1953,8 +1916,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Lets, runtime_initialize_Lean_Elab_Tactic_Conv_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_evalExtractLets(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalExtractLets def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalExtractLets___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalExtractLets (boxed)
     ];
     aliases [];
     globals [];
@@ -1979,19 +1940,13 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Simp, runtime_initialize_Lean_Elab_Tactic_Conv_Basic] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_PatternMatchState_accept(O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.accept def (TObject, Object) : Object
         l_Lean_Elab_Tactic_Conv_PatternMatchState_all_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.all.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Conv_PatternMatchState_all_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.all.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Tactic_Conv_PatternMatchState_ctorElim(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.ctorElim def (Erased, @& TObject, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Conv_PatternMatchState_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.ctorElim (boxed)
         l_Lean_Elab_Tactic_Conv_PatternMatchState_ctorElim___redArg(O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.ctorElim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Conv_PatternMatchState_isDone(O) -> u8; // Lean.Elab.Tactic.Conv.PatternMatchState.isDone def (@& Object) : UInt8
-        l_Lean_Elab_Tactic_Conv_PatternMatchState_isDone___boxed(O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.isDone (boxed)
-        l_Lean_Elab_Tactic_Conv_PatternMatchState_isReady(O) -> u8; // Lean.Elab.Tactic.Conv.PatternMatchState.isReady def (@& Object) : UInt8
-        l_Lean_Elab_Tactic_Conv_PatternMatchState_isReady___boxed(O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.isReady (boxed)
         l_Lean_Elab_Tactic_Conv_PatternMatchState_occs_elim(O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.occs.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Tactic_Conv_PatternMatchState_occs_elim___redArg(O, O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.occs.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Tactic_Conv_PatternMatchState_skip(O) -> O; // Lean.Elab.Tactic.Conv.PatternMatchState.skip def (Object) : Object
         l_Lean_Elab_Tactic_Conv_matchPattern_x3f(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.matchPattern? def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_Conv_matchPattern_x3f___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.matchPattern? (boxed)
     ];
@@ -2040,14 +1995,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Split, runtime_initialize_Lean_Elab_Tactic_Conv_Basic, runtime_initialize_Lean_Elab_Tactic_SimpTrace] meta [];
     forward [
-        l_Lean_Elab_Tactic_Conv_evalDSimp(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalDSimp def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalDSimpTrace(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalDSimpTrace def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalDSimpTrace___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalDSimpTrace (boxed)
-        l_Lean_Elab_Tactic_Conv_evalDSimp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalDSimp (boxed)
-        l_Lean_Elab_Tactic_Conv_evalSimp(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSimp def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalSimpTrace(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSimpTrace def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_Conv_evalSimpTrace___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSimpTrace (boxed)
-        l_Lean_Elab_Tactic_Conv_evalSimp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.Conv.evalSimp (boxed)
     ];
     aliases [];
     globals [];
@@ -2894,10 +2841,7 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabLiftLetsConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabLiftLetsConfig (boxed)
         l_Lean_Elab_Tactic_elabLiftLetsConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.elabLiftLetsConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabLiftLetsConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabLiftLetsConfig._redArg (boxed)
-        l_Lean_Elab_Tactic_evalExtractLets(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalExtractLets def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_evalExtractLets___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.evalExtractLets (boxed)
         l_Lean_Elab_Tactic_extractLetsAddVarInfo(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.extractLetsAddVarInfo def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_extractLetsAddVarInfo___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.extractLetsAddVarInfo (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_linter_tactic_unusedName, l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprExtractLetsConfig, l___private_Lean_Elab_Tactic_Lets_0__Lean_Elab_Tactic_instEvalExprLiftLetsConfig];
@@ -2923,8 +2867,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_LibrarySearch, runtime_initialize_Lean_Meta_Tactic_TryThis, runtime_initialize_Lean_Elab_Tactic_ElabTerm, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_LibrarySearch_elabExact_x3fTerm(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.elabExact?Term def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_LibrarySearch_elabExact_x3fTerm___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.elabExact?Term (boxed)
         l_Lean_Elab_LibrarySearch_elabLibrarySearchConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.elabLibrarySearchConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_LibrarySearch_elabLibrarySearchConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.LibrarySearch.elabLibrarySearchConfig (boxed)
         l_Lean_Elab_LibrarySearch_elabLibrarySearchConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.LibrarySearch.elabLibrarySearchConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
@@ -3012,14 +2954,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Split, runtime_initialize_Lean_Elab_RecAppSyntax, runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Init_Internal_Order] meta [];
     forward [
-        l_Lean_Meta_Monotonicity_defaultFailK(O, O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.defaultFailK def (Erased, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Monotonicity_defaultFailK___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.defaultFailK (boxed)
-        l_Lean_Meta_Monotonicity_defaultFailK___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.defaultFailK._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Monotonicity_defaultFailK___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.defaultFailK._redArg (boxed)
-        l_Lean_Meta_Monotonicity_findMonoThms(O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.findMonoThms def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Monotonicity_findMonoThms___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.findMonoThms (boxed)
-        l_Lean_Meta_Monotonicity_solveMonoCall(O, O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.solveMonoCall def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Monotonicity_solveMonoCall___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Monotonicity.solveMonoCall (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Monotonicity_monotoneExt];
@@ -3057,38 +2991,10 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_NormCast, runtime_initialize_Lean_Elab_Tactic_Conv_Simp, runtime_initialize_Lean_Elab_ConfigEval] meta [];
     forward [
-        l_Lean_Elab_Tactic_NormCast_derive(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.derive def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_derive___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.derive (boxed)
-        l_Lean_Elab_Tactic_NormCast_elabAddElim(O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabAddElim def (TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_elabAddElim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabAddElim (boxed)
-        l_Lean_Elab_Tactic_NormCast_elabModCast(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabModCast def (TObject, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_elabModCast___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabModCast (boxed)
         l_Lean_Elab_Tactic_NormCast_elabNormCastConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_NormCast_elabNormCastConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig (boxed)
         l_Lean_Elab_Tactic_NormCast_elabNormCastConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_NormCast_elabNormCastConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.elabNormCastConfig._redArg (boxed)
-        l_Lean_Elab_Tactic_NormCast_evalConvNormCast(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalConvNormCast def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_evalConvNormCast___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalConvNormCast (boxed)
-        l_Lean_Elab_Tactic_NormCast_evalConvNormCast___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalConvNormCast._redArg def (@& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_evalConvNormCast___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalConvNormCast._redArg (boxed)
-        l_Lean_Elab_Tactic_NormCast_evalNormCast0(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalNormCast0 def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_evalNormCast0___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalNormCast0 (boxed)
-        l_Lean_Elab_Tactic_NormCast_evalPushCast(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalPushCast def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_evalPushCast___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.evalPushCast (boxed)
-        l_Lean_Elab_Tactic_NormCast_isNumeral_x3f(O) -> O; // Lean.Elab.Tactic.NormCast.isNumeral? def (@& Object) : TObject
-        l_Lean_Elab_Tactic_NormCast_isNumeral_x3f___boxed(O) -> O; // Lean.Elab.Tactic.NormCast.isNumeral? (boxed)
-        l_Lean_Elab_Tactic_NormCast_normCastHyp(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.normCastHyp def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_normCastHyp___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.normCastHyp (boxed)
-        l_Lean_Elab_Tactic_NormCast_normCastTarget(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.normCastTarget def (Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_normCastTarget___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.normCastTarget (boxed)
-        l_Lean_Elab_Tactic_NormCast_prove(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.prove def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_proveEqUsing(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.proveEqUsing def (Object, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_proveEqUsingDown(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.proveEqUsingDown def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_proveEqUsingDown___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.proveEqUsingDown (boxed)
-        l_Lean_Elab_Tactic_NormCast_proveEqUsing___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.proveEqUsing (boxed)
-        l_Lean_Elab_Tactic_NormCast_prove___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.prove (boxed)
-        l_Lean_Elab_Tactic_NormCast_upwardAndElim(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.upwardAndElim def (@& Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_NormCast_upwardAndElim___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.NormCast.upwardAndElim (boxed)
     ];
     aliases [];
     globals [];
@@ -3761,8 +3667,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Change] meta [];
     forward [
-        l_Lean_Elab_Tactic_elabShow(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabShow def (TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_Tactic_elabShow___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabShow (boxed)
     ];
     aliases [];
     globals [];
@@ -3872,10 +3776,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_elabSimpConfigCtxCore___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCtxCore (boxed)
         l_Lean_Elab_Tactic_elabSimpConfigCtxCore___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCtxCore._redArg def (TObject, Object, Object, @& Object, @& Object, @& TObject, Void) : Object
         l_Lean_Elab_Tactic_elabSimpConfigCtxCore___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.elabSimpConfigCtxCore._redArg (boxed)
-        l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo(O, O, O, O, O) -> O; // Lean.Elab.Tactic.pushUnusedSimpArgsInfo def (Erased, Object, Object, TObject, Object) : TObject
-        l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo___redArg(O, O, O, O) -> O; // Lean.Elab.Tactic.pushUnusedSimpArgsInfo._redArg def (Object, Object, TObject, Object) : TObject
-        l_Lean_Elab_Tactic_withLoopChecking(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withLoopChecking def (Erased, Erased, Object, Object, TObject, TObject, Object, TObject) : TObject
-        l_Lean_Elab_Tactic_withLoopChecking___redArg(O, O, O, O, O, O) -> O; // Lean.Elab.Tactic.withLoopChecking._redArg def (Object, Object, TObject, TObject, Object, TObject) : TObject
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_linter_unusedSimpArgs, l_Lean_Elab_Tactic_simpOnlyPos, l_Lean_Elab_Tactic_simpParamsPos, l_Lean_Elab_Tactic_tactic_simp_trace, l_Lean_Elab_Tactic_tactic_simp_user_exampleBool, l_Lean_Elab_Tactic_tactic_simp_user_exampleInt, l_Lean_Elab_Tactic_tactic_simp_user_exampleNat, l_Lean_Elab_Tactic_tactic_simp_user_exampleString, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfigCtx, l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_instEvalExprConfig__1];
@@ -4611,8 +4511,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Iterator, runtime_initialize_Lean_Meta_Tactic_IndependentOf, runtime_initialize_Init_Data_Nat_Internal_Linear, runtime_initialize_Init_Omega] meta [];
     forward [
-        l_Lean_Meta_Tactic_Backtrack_Backtrack_tryAllM(O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.Backtrack.Backtrack.tryAllM def (Erased, Erased, Erased, Object, Object, TObject, TObject) : TObject
-        l_Lean_Meta_Tactic_Backtrack_Backtrack_tryAllM___redArg(O, O, O, O) -> O; // Lean.Meta.Tactic.Backtrack.Backtrack.tryAllM._redArg def (Object, Object, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -5162,24 +5060,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Util, runtime_initialize_Lean_Meta_Tactic_FunIndInfo] meta [];
     forward [
-        l_Lean_Meta_FunInd_Collector_main(O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.main def (Object, TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_Collector_main___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.main (boxed)
-        l_Lean_Meta_FunInd_Collector_saveFunInd(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.saveFunInd def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_Collector_saveFunInd___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.saveFunInd (boxed)
-        l_Lean_Meta_FunInd_Collector_saveFunInd___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.saveFunInd._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_Collector_saveFunInd___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.saveFunInd._redArg (boxed)
-        l_Lean_Meta_FunInd_Collector_visit(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.visit def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_Collector_visitApp(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.visitApp def (Object, Object, @& Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_Collector_visitApp___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.visitApp (boxed)
-        l_Lean_Meta_FunInd_Collector_visitApp___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.visitApp._redArg def (Object, Object, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_Collector_visitApp___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.visitApp._redArg (boxed)
-        l_Lean_Meta_FunInd_Collector_visit___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.Collector.visit (boxed)
-        l_Lean_Meta_FunInd_SeenCalls_isEmpty(O) -> u8; // Lean.Meta.FunInd.SeenCalls.isEmpty def (@& Object) : UInt8
-        l_Lean_Meta_FunInd_SeenCalls_isEmpty___boxed(O) -> O; // Lean.Meta.FunInd.SeenCalls.isEmpty (boxed)
         l_Lean_Meta_FunInd_SeenCalls_push(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.SeenCalls.push def (Object, Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FunInd_SeenCalls_push___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FunInd.SeenCalls.push (boxed)
         l_Lean_Meta_FunInd_SeenCalls_uniques(O) -> O; // Lean.Meta.FunInd.SeenCalls.uniques def (@& Object) : TObject
-        l_Lean_Meta_FunInd_SeenCalls_uniques___boxed(O) -> O; // Lean.Meta.FunInd.SeenCalls.uniques (boxed)
     ];
     aliases [];
     globals [];
@@ -5496,54 +5378,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Replace, runtime_initialize_Lean_Meta_LetToHave] meta [];
     forward [
-        l_Lean_Meta_ExtractLets_addDecl(O, u8, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.addDecl def (Object, UInt8, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_addDecl___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.addDecl (boxed)
-        l_Lean_Meta_ExtractLets_addDecl___redArg(O, u8, O, O) -> O; // Lean.Meta.ExtractLets.addDecl._redArg def (Object, UInt8, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_addDecl___redArg___boxed(O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.addDecl._redArg (boxed)
-        l_Lean_Meta_ExtractLets_containsLet(O) -> u8; // Lean.Meta.ExtractLets.containsLet def (@& Object) : UInt8
-        l_Lean_Meta_ExtractLets_containsLet___boxed(O) -> O; // Lean.Meta.ExtractLets.containsLet (boxed)
-        l_Lean_Meta_ExtractLets_ensureIsLet(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.ensureIsLet def (@& TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_ensureIsLet___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.ensureIsLet (boxed)
-        l_Lean_Meta_ExtractLets_ensureIsLet___redArg(O, O) -> O; // Lean.Meta.ExtractLets.ensureIsLet._redArg def (@& TObject, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_ensureIsLet___redArg___boxed(O, O, O) -> O; // Lean.Meta.ExtractLets.ensureIsLet._redArg (boxed)
-        l_Lean_Meta_ExtractLets_extract(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.extract def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_extractCore(O, O, u8, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.extractCore def (TObject, Object, UInt8, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_extractCore___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.extractCore (boxed)
-        l_Lean_Meta_ExtractLets_extractTopLevel(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.extractTopLevel def (Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_extractTopLevel___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.extractTopLevel (boxed)
-        l_Lean_Meta_ExtractLets_extract___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.extract (boxed)
-        l_Lean_Meta_ExtractLets_extractable(O, O) -> u8; // Lean.Meta.ExtractLets.extractable def (@& TObject, Object) : UInt8
-        l_Lean_Meta_ExtractLets_extractable___boxed(O, O) -> O; // Lean.Meta.ExtractLets.extractable (boxed)
-        l_Lean_Meta_ExtractLets_flushDecls(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.flushDecls def (TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_flushDecls___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.flushDecls (boxed)
-        l_Lean_Meta_ExtractLets_hasNextName(O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.hasNextName def (@& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_hasNextName___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.hasNextName (boxed)
-        l_Lean_Meta_ExtractLets_hasNextName___redArg(O, O) -> O; // Lean.Meta.ExtractLets.hasNextName._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_hasNextName___redArg___boxed(O, O, O) -> O; // Lean.Meta.ExtractLets.hasNextName._redArg (boxed)
-        l_Lean_Meta_ExtractLets_initializeValueMap(O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.initializeValueMap def (@& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_initializeValueMap___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.initializeValueMap (boxed)
-        l_Lean_Meta_ExtractLets_isExtractableLet(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.isExtractableLet def (@& TObject, TObject, Object, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_isExtractableLet___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.isExtractableLet (boxed)
-        l_Lean_Meta_ExtractLets_isExtractableLet___redArg(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.isExtractableLet._redArg def (@& TObject, TObject, Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_isExtractableLet___redArg___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.isExtractableLet._redArg (boxed)
-        l_Lean_Meta_ExtractLets_mkLetDecls(O, O) -> O; // Lean.Meta.ExtractLets.mkLetDecls def (@& Object, Object) : Object
-        l_Lean_Meta_ExtractLets_mkLetDecls___boxed(O, O) -> O; // Lean.Meta.ExtractLets.mkLetDecls (boxed)
-        l_Lean_Meta_ExtractLets_nextNameForBinderName_x3f(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.nextNameForBinderName? def (TObject, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_nextNameForBinderName_x3f___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.nextNameForBinderName? (boxed)
-        l_Lean_Meta_ExtractLets_nextNameForBinderName_x3f___redArg(O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.nextNameForBinderName?._redArg def (TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_nextNameForBinderName_x3f___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.nextNameForBinderName?._redArg (boxed)
-        l_Lean_Meta_ExtractLets_nextName_x3f(O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.nextName? def (@& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_nextName_x3f___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.nextName? (boxed)
-        l_Lean_Meta_ExtractLets_nextName_x3f___redArg(O, O) -> O; // Lean.Meta.ExtractLets.nextName?._redArg def (@& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_nextName_x3f___redArg___boxed(O, O, O) -> O; // Lean.Meta.ExtractLets.nextName?._redArg (boxed)
-        l_Lean_Meta_ExtractLets_withDeclInContext(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.withDeclInContext def (Erased, @& TObject, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_withDeclInContext___boxed(O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.withDeclInContext (boxed)
-        l_Lean_Meta_ExtractLets_withDeclInContext___redArg(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.withDeclInContext._redArg def (@& TObject, Object, @& Object, @& TObject, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_ExtractLets_withDeclInContext___redArg___boxed(O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.withDeclInContext._redArg (boxed)
-        l_Lean_Meta_ExtractLets_withEnsuringDeclsInContext(O, O, O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.withEnsuringDeclsInContext def (Erased, Erased, Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_Meta_ExtractLets_withEnsuringDeclsInContext___redArg(O, O, O, O, O) -> O; // Lean.Meta.ExtractLets.withEnsuringDeclsInContext._redArg def (Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_Meta_extractLets(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.extractLets def (Erased, Erased, Object, Object, Object, TObject, TObject, Object) : TObject
-        l_Lean_Meta_extractLets___redArg(O, O, O, O, O, O) -> O; // Lean.Meta.extractLets._redArg def (Object, Object, Object, TObject, TObject, Object) : TObject
     ];
     aliases [];
     globals [];
@@ -5619,22 +5453,9 @@ lean_obj::export! {
         l_Lean_Meta_LibrarySearch_DeclMod_none_elim___redArg___boxed(O) -> O; // Lean.Meta.LibrarySearch.DeclMod.none.elim._redArg (boxed)
         l_Lean_Meta_LibrarySearch_DeclMod_ofNat(O) -> u8; // Lean.Meta.LibrarySearch.DeclMod.ofNat def (@& TObject) : UInt8
         l_Lean_Meta_LibrarySearch_DeclMod_ofNat___boxed(O) -> O; // Lean.Meta.LibrarySearch.DeclMod.ofNat (boxed)
-        l_Lean_Meta_LibrarySearch_abortSpeculation(O, O, O) -> O; // Lean.Meta.LibrarySearch.abortSpeculation def (Erased, Erased, Object) : TObject
-        l_Lean_Meta_LibrarySearch_abortSpeculation___redArg(O) -> O; // Lean.Meta.LibrarySearch.abortSpeculation._redArg def (Object) : TObject
-        l_Lean_Meta_LibrarySearch_getStarLemmas(O, O, O, O) -> O; // Lean.Meta.LibrarySearch.getStarLemmas def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LibrarySearch_getStarLemmas___boxed(O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.getStarLemmas (boxed)
         l_Lean_Meta_LibrarySearch_instDecidableEqDeclMod(u8, u8) -> u8; // Lean.Meta.LibrarySearch.instDecidableEqDeclMod def (UInt8, UInt8) : UInt8
         l_Lean_Meta_LibrarySearch_instDecidableEqDeclMod___boxed(O, O) -> O; // Lean.Meta.LibrarySearch.instDecidableEqDeclMod (boxed)
-        l_Lean_Meta_LibrarySearch_interleaveWith(O, O, O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.interleaveWith def (Erased, Erased, Erased, TObject, @& Object, TObject, @& Object) : Object
-        l_Lean_Meta_LibrarySearch_interleaveWith___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.interleaveWith (boxed)
-        l_Lean_Meta_LibrarySearch_interleaveWith___redArg(O, O, O, O) -> O; // Lean.Meta.LibrarySearch.interleaveWith._redArg def (TObject, @& Object, TObject, @& Object) : Object
-        l_Lean_Meta_LibrarySearch_interleaveWith___redArg___boxed(O, O, O, O) -> O; // Lean.Meta.LibrarySearch.interleaveWith._redArg (boxed)
         l_Lean_Meta_LibrarySearch_libSearchFindDecls(O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.libSearchFindDecls def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LibrarySearch_libSearchFindDecls___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.libSearchFindDecls (boxed)
-        l_Lean_Meta_LibrarySearch_mkHeartbeatCheck(O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.mkHeartbeatCheck def (@& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_LibrarySearch_mkHeartbeatCheck___boxed(O, O, O, O, O, O) -> O; // Lean.Meta.LibrarySearch.mkHeartbeatCheck (boxed)
-        l_Lean_Meta_LibrarySearch_mkHeartbeatCheck___redArg(O, O) -> O; // Lean.Meta.LibrarySearch.mkHeartbeatCheck._redArg def (@& TObject, @& Object, Void) : Object
-        l_Lean_Meta_LibrarySearch_mkHeartbeatCheck___redArg___boxed(O, O, O) -> O; // Lean.Meta.LibrarySearch.mkHeartbeatCheck._redArg (boxed)
     ];
     aliases [];
     globals [l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_abortSpeculationId, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_constantsPerImportTask, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_ext, l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_starLemmasExt];
@@ -6049,12 +5870,6 @@ lean_obj::export! {
         l_Lean_Meta_Rewrites_SideConditions_solveByElim_elim___redArg(O) -> O; // Lean.Meta.Rewrites.SideConditions.solveByElim.elim._redArg def (@& TObject) : TObject
         l_Lean_Meta_Rewrites_SideConditions_solveByElim_elim___redArg___boxed(O) -> O; // Lean.Meta.Rewrites.SideConditions.solveByElim.elim._redArg (boxed)
         l_Lean_Meta_Rewrites_createModuleTreeRef(O, O, O, O) -> O; // Lean.Meta.Rewrites.createModuleTreeRef def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_createModuleTreeRef___boxed(O, O, O, O, O) -> O; // Lean.Meta.Rewrites.createModuleTreeRef (boxed)
-        l_Lean_Meta_Rewrites_incPrio(O, O) -> O; // Lean.Meta.Rewrites.incPrio def (TObject, Object) : Object
-        l_Lean_Meta_Rewrites_rwFindDecls(O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rwFindDecls def (TObject, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_rwFindDecls___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.rwFindDecls (boxed)
-        l_Lean_Meta_Rewrites_takeListAux(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.takeListAux def (Object, Object, Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Rewrites_takeListAux___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Rewrites.takeListAux (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Rewrites_backwardWeight, l_Lean_Meta_Rewrites_forwardWeight, l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_constantsPerImportTask, l___private_Lean_Meta_Tactic_Rewrites_0__Lean_Meta_Rewrites_ext];
@@ -6374,12 +6189,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_Tactic_Cases, runtime_initialize_Lean_Meta_Tactic_Simp_Rewrite, runtime_initialize_Lean_Meta_Tactic_Simp_Main] meta [];
     forward [
-        l_Lean_Meta_FindSplitImpl_checkVisited(O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited def (Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FindSplitImpl_checkVisited___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited (boxed)
-        l_Lean_Meta_FindSplitImpl_checkVisited___redArg(O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited._redArg def (Object, Object, Void) : Object
-        l_Lean_Meta_FindSplitImpl_checkVisited___redArg___boxed(O, O, O) -> O; // Lean.Meta.FindSplitImpl.checkVisited._redArg (boxed)
-        l_Lean_Meta_FindSplitImpl_visit(O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.visit def (Object, @& Object, Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_FindSplitImpl_visit___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.Meta.FindSplitImpl.visit (boxed)
         l_Lean_Meta_SplitKind_both_elim(O, u8, O, O) -> O; // Lean.Meta.SplitKind.both.elim def (Erased, UInt8, Erased, @& TObject) : TObject
         l_Lean_Meta_SplitKind_both_elim___boxed(O, O, O, O) -> O; // Lean.Meta.SplitKind.both.elim (boxed)
         l_Lean_Meta_SplitKind_both_elim___redArg(O) -> O; // Lean.Meta.SplitKind.both.elim._redArg def (@& TObject) : TObject

@@ -177,12 +177,6 @@ lean_obj::export! {
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___boxed(O, O, O, O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim (boxed)
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg def (@& TObject) : TObject
         l_Lean_Elab_Tactic_Grind_LiftActionCoreResult_subgoals_elim___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.LiftActionCoreResult.subgoals.elim._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_instInhabitedGrindTacticM(O) -> O; // Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM def (Erased) : Object
-        l_Lean_Elab_Tactic_Grind_instInhabitedGrindTacticM___redArg() -> O; // Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM._redArg def (Void) : Object
-        l_Lean_Elab_Tactic_Grind_instInhabitedGrindTacticM___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM._redArg (boxed)
-        l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM(O) -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM def (Erased) : Object
-        l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM___redArg() -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM._redArg def (Void) : Object
-        l_Lean_Elab_Tactic_Grind_instOrElseGrindTacticM___redArg___boxed(O) -> O; // Lean.Elab.Tactic.Grind.instOrElseGrindTacticM._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_Tactic_Grind_grindTacElabAttribute, l_Lean_Elab_Tactic_Grind_instAlternativeGrindTacticM];
