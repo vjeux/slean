@@ -245,6 +245,10 @@ fn lrat_trim_matches_lean() {
                     "trim differs on {:?}",
                     String::from_utf8_lossy(input)
                 );
+                // The certificate path writes the same text as trimming emits it.
+                let c = slean_sat::lrat::cert_of_lrat(input, true).expect("trimmable");
+                assert_eq!(c.text, lean_trimmed, "trim_text differs");
+                assert_eq!((c.before, c.after), (p.len(), t.len()));
                 fast += 1;
             }
             None => {

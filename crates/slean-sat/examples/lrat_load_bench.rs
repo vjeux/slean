@@ -1,7 +1,7 @@
 //! Times bv_decide's certificate loading on a real proof: `cargo run --release -p slean-sat
 //! --example lrat_load_bench -- <proof.lrat> [rounds]`, with the solver's LRAT file (binary, as
 //! bv_decide asks for). Prints the times of parsing with ids, trimming and printing the text
-//! certificate, which is what `LratCert.ofFile` computes.
+//! certificate, which is what `LratCert.ofFile` computes (through `trim_text`, timed too).
 
 use slean_sat::lrat::{IdProof, parse};
 use std::time::Instant;
@@ -19,13 +19,18 @@ fn main() {
         let t2 = Instant::now();
         let text = t.to_text();
         let t3 = Instant::now();
+        // What the certificate path runs: trimming that writes the text as it goes.
+        let (_, fused) = p.trim_text().expect("a solver's proof");
+        let t4 = Instant::now();
+        assert_eq!(fused, text);
         println!(
-            "steps {} -> {}: parse {:.1} ms, trim {:.1} ms, print {:.1} ms ({} bytes)",
+            "steps {} -> {}: parse {:.1} ms, trim {:.1} ms, print {:.1} ms, trim+print fused {:.1} ms ({} bytes)",
             p.len(),
             t.len(),
             (t1 - t0).as_secs_f64() * 1e3,
             (t2 - t1).as_secs_f64() * 1e3,
             (t3 - t2).as_secs_f64() * 1e3,
+            (t4 - t3).as_secs_f64() * 1e3,
             text.len()
         );
     }

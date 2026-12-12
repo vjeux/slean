@@ -187,12 +187,32 @@ impl IdProof {
     /// `LRAT.trim proof`, when no `!` accessor of Lean's can fire (see the module documentation):
     /// `None` otherwise, and on Lean's own errors (no proof step, no empty clause).
     pub fn trim(&self) -> Option<IdProof> {
-        // `findInitialId`, and the add steps by id: consecutive ids from the first.
+        let mut out = IdProof::with_capacity(self.w.len());
+        self.trim_into(&mut out)?;
+        Some(out)
+    }
+
+    /// `lratProofToString (trim proof)` and its number of actions, written as trimming emits the
+    /// steps (no trimmed proof in between); `None` as for [`IdProof::trim`].
+    pub fn trim_text(&self) -> Option<(usize, String)> {
+        let mut t = Text::with_capacity(self.w.len() * 7);
+        self.trim_into(&mut t)?;
+        Some((t.actions, t.finish()))
+    }
+
+    /// [`IdProof::trim`]'s work, the trimmed steps written to `out` (nothing is written before
+    /// every check has passed).
+    fn trim_into<O: Out>(&self, out: &mut O) -> Option<()> {
+        // `findInitialId`, and the add steps by id: consecutive ids from the first (positive, as
+        // Lean's parsers make them).
         let adds: Vec<usize> = (0..self.len())
             .filter(|&i| self.action(i).0 != DEL)
             .collect();
         let first = *adds.first()?;
         let initial = self.action(first).1[0];
+        if initial == 0 {
+            return None;
+        }
         for (k, &i) in adds.iter().enumerate() {
             if self.action(i).1[0] as u64 != initial as u64 + k as u64 {
                 return None;
@@ -209,46 +229,46 @@ impl IdProof {
             let (kind, r) = self.action(adds[(id - initial) as usize]);
             (kind, add(kind, r))
         };
-        // Every hint names an earlier step or an input clause.
-        for &i in &adds {
-            let (kind, r) = self.action(i);
-            let a = add(kind, r);
-            let mut ok = a.hints.iter().all(|&h| h < a.id);
+        // `useAnalysis`: the steps the empty clause reaches, and each clause's last user among
+        // them (`lastUse`, over input clauses and steps: `initialId + proof.size` entries; `0`
+        // for none, as every user's id is positive). Lean walks the hints depth-first; with every
+        // hint naming an earlier clause (checked here, on the steps that are reached: the others'
+        // hints are never read), one sweep down from the empty clause reaches the same steps, and
+        // the first reached user of a clause is its last.
+        let mut used = vec![false; n];
+        let mut last_use = vec![0u32; initial as usize + n];
+        used[(empty - initial) as usize] = true;
+        for id in (initial..=empty).rev() {
+            if !used[(id - initial) as usize] {
+                continue;
+            }
+            let (_, a) = step(id);
+            let mut ok = true;
+            let mut use_it = |h: u32| {
+                if h >= id {
+                    ok = false;
+                    return;
+                }
+                let lu = &mut last_use[h as usize];
+                if *lu == 0 {
+                    *lu = id;
+                }
+                if h >= initial {
+                    used[(h - initial) as usize] = true;
+                }
+            };
+            for &h in a.hints {
+                use_it(h);
+            }
             for_groups(a.groups, a.ng, |g, hs| {
-                ok &= g < a.id && hs.iter().all(|&h| h < a.id);
+                use_it(g);
+                for &h in hs {
+                    use_it(h);
+                }
             });
             if !ok {
                 return None;
             }
-        }
-        // `useAnalysis`: the steps the empty clause reaches, and each clause's last user among
-        // them (`lastUse`, over input clauses and steps: `initialId + proof.size` entries).
-        let mut used = vec![false; n];
-        let mut last_use = vec![-1i64; initial as usize + n];
-        let mut work = vec![empty];
-        while let Some(id) = work.pop() {
-            if id < initial || used[(id - initial) as usize] {
-                continue;
-            }
-            used[(id - initial) as usize] = true;
-            let (_, a) = step(id);
-            let mut use_it = |h: u32, work: &mut Vec<u32>| {
-                let lu = &mut last_use[h as usize];
-                *lu = (*lu).max(id as i64);
-                // Lean's worklist takes every hint; one already used would be skipped when popped.
-                if h >= initial && !used[(h - initial) as usize] {
-                    work.push(h);
-                }
-            };
-            for &h in a.hints {
-                use_it(h, &mut work);
-            }
-            for_groups(a.groups, a.ng, |g, hs| {
-                use_it(g, &mut work);
-                for &h in hs {
-                    use_it(h, &mut work);
-                }
-            });
         }
         // `mapping`: the used steps up to the empty clause, renumbered from `initialId`, each
         // followed by the deletion of the clauses it is the last user of.
@@ -260,7 +280,6 @@ impl IdProof {
                 mapped[(x - initial) as usize]
             }
         };
-        let mut out = IdProof::with_capacity(self.w.len());
         let mut next = initial;
         let mut dels: Vec<u32> = Vec::new();
         for id in initial..=empty {
@@ -271,7 +290,7 @@ impl IdProof {
             let (kind, a) = step(id);
             dels.clear();
             if id != empty && kind != ADD_EMPTY {
-                let last = |h: u32| last_use[h as usize] == id as i64;
+                let last = |h: u32| last_use[h as usize] == id;
                 dels.extend(a.hints.iter().copied().filter(|&h| last(h)));
                 for_groups(a.groups, a.ng, |g, hs| {
                     if last(g) {
@@ -281,88 +300,184 @@ impl IdProof {
                 });
             }
             // `mapStep`.
-            out.starts.push(out.w.len() as u32);
-            out.w.push(kind);
-            out.w.push(map(&mapped, id));
-            if kind != ADD_EMPTY {
-                out.w.push(a.lits.len() as u32);
-                out.w.extend_from_slice(a.lits);
+            out.add_begin(kind, map(&mapped, id), a.lits, a.hints.len());
+            for &h in a.hints {
+                out.hint(map(&mapped, h));
             }
-            out.w.push(a.hints.len() as u32);
-            out.w.extend(a.hints.iter().map(|&h| map(&mapped, h)));
             if kind == ADD_RAT {
-                out.w.push(a.ng as u32);
+                out.groups_begin(a.ng);
                 for_groups(a.groups, a.ng, |g, hs| {
-                    out.w.push(map(&mapped, g));
-                    out.w.push(hs.len() as u32);
-                    out.w.extend(hs.iter().map(|&h| map(&mapped, h)));
+                    out.group(map(&mapped, g), hs.len());
+                    for &h in hs {
+                        out.hint(map(&mapped, h));
+                    }
                 });
             }
+            out.add_end();
             if !dels.is_empty() {
-                out.starts.push(out.w.len() as u32);
-                out.w.push(DEL);
-                out.w.push(dels.len() as u32);
-                out.w.extend(dels.iter().map(|&h| map(&mapped, h)));
+                for d in dels.iter_mut() {
+                    *d = map(&mapped, *d);
+                }
+                out.del(&dels);
             }
             next += 1;
         }
-        Some(out)
+        Some(())
     }
 
     /// `LRAT.lratProofToString proof`.
     pub fn to_text(&self) -> String {
-        let mut s: Vec<u8> = Vec::with_capacity(self.w.len() * 7);
-        let ids = |s: &mut Vec<u8>, xs: &[u32]| {
-            for &x in xs {
-                push_u32(s, x);
-                s.push(b' ');
-            }
-        };
+        let mut t = Text::with_capacity(self.w.len() * 7);
         for i in 0..self.len() {
             let (kind, r) = self.action(i);
             if kind == DEL {
-                s.extend_from_slice(b"1 d ");
-                ids(&mut s, &r[1..1 + r[0] as usize]);
-                s.extend_from_slice(b"0\n");
+                t.del(&r[1..1 + r[0] as usize]);
                 continue;
             }
             let a = add(kind, r);
-            push_u32(&mut s, a.id);
-            s.push(b' ');
-            for &l in a.lits {
-                let l = l as i32;
-                if l < 0 {
-                    s.push(b'-');
-                }
-                push_u32(&mut s, l.unsigned_abs());
-                s.push(b' ');
+            t.add_begin(kind, a.id, a.lits, a.hints.len());
+            for &h in a.hints {
+                t.hint(h);
             }
-            s.extend_from_slice(b"0 ");
-            ids(&mut s, a.hints);
             for_groups(a.groups, a.ng, |g, hs| {
-                s.push(b'-');
-                push_u32(&mut s, g);
-                s.push(b' ');
-                ids(&mut s, hs);
+                t.group(g, hs.len());
+                for &h in hs {
+                    t.hint(h);
+                }
             });
-            s.extend_from_slice(b"0\n");
+            t.add_end();
         }
-        String::from_utf8(s).expect("ASCII")
+        t.finish()
     }
 }
 
-/// Appends `x` in decimal (`toString` on a natural number).
+/// Where trimming writes the trimmed proof: an [`IdProof`]'s words, or the certificate text
+/// ([`Text`]). An add step is `add_begin`, its hints, for a RAT step `groups_begin` and each
+/// group with its hints, then `add_end`; a deletion is `del`.
+trait Out {
+    fn add_begin(&mut self, kind: u32, id: u32, lits: &[u32], hints: usize);
+    fn hint(&mut self, h: u32);
+    fn groups_begin(&mut self, groups: usize);
+    fn group(&mut self, g: u32, hints: usize);
+    fn add_end(&mut self);
+    fn del(&mut self, ids: &[u32]);
+}
+
+impl Out for IdProof {
+    fn add_begin(&mut self, kind: u32, id: u32, lits: &[u32], hints: usize) {
+        self.starts.push(self.w.len() as u32);
+        self.w.push(kind);
+        self.w.push(id);
+        if kind != ADD_EMPTY {
+            self.w.push(lits.len() as u32);
+            self.w.extend_from_slice(lits);
+        }
+        self.w.push(hints as u32);
+    }
+    fn hint(&mut self, h: u32) {
+        self.w.push(h);
+    }
+    fn groups_begin(&mut self, groups: usize) {
+        self.w.push(groups as u32);
+    }
+    fn group(&mut self, g: u32, hints: usize) {
+        self.w.push(g);
+        self.w.push(hints as u32);
+    }
+    fn add_end(&mut self) {}
+    fn del(&mut self, ids: &[u32]) {
+        self.starts.push(self.w.len() as u32);
+        self.w.push(DEL);
+        self.w.push(ids.len() as u32);
+        self.w.extend_from_slice(ids);
+    }
+}
+
+/// `lratProofToString`'s text, written as the steps come, with the number of actions.
+struct Text {
+    s: Vec<u8>,
+    actions: usize,
+}
+
+impl Text {
+    fn with_capacity(bytes: usize) -> Text {
+        Text {
+            s: Vec::with_capacity(bytes),
+            actions: 0,
+        }
+    }
+
+    fn finish(self) -> String {
+        String::from_utf8(self.s).expect("ASCII")
+    }
+}
+
+impl Out for Text {
+    fn add_begin(&mut self, _kind: u32, id: u32, lits: &[u32], _hints: usize) {
+        self.actions += 1;
+        push_u32(&mut self.s, id);
+        self.s.push(b' ');
+        for &l in lits {
+            let l = l as i32;
+            if l < 0 {
+                self.s.push(b'-');
+            }
+            push_u32(&mut self.s, l.unsigned_abs());
+            self.s.push(b' ');
+        }
+        self.s.extend_from_slice(b"0 ");
+    }
+    fn hint(&mut self, h: u32) {
+        push_u32(&mut self.s, h);
+        self.s.push(b' ');
+    }
+    fn groups_begin(&mut self, _groups: usize) {}
+    fn group(&mut self, g: u32, _hints: usize) {
+        self.s.push(b'-');
+        push_u32(&mut self.s, g);
+        self.s.push(b' ');
+    }
+    fn add_end(&mut self) {
+        self.s.extend_from_slice(b"0\n");
+    }
+    fn del(&mut self, ids: &[u32]) {
+        self.actions += 1;
+        self.s.extend_from_slice(b"1 d ");
+        for &x in ids {
+            push_u32(&mut self.s, x);
+            self.s.push(b' ');
+        }
+        self.s.extend_from_slice(b"0\n");
+    }
+}
+
+/// "00" to "99".
+const PAIRS: &[u8; 200] = b"0001020304050607080910111213141516171819\
+2021222324252627282930313233343536373839\
+4041424344454647484950515253545556575859\
+6061626364656667686970717273747576777879\
+8081828384858687888990919293949596979899";
+
+/// Appends `x` in decimal, two digits at a time.
 #[inline]
 fn push_u32(s: &mut Vec<u8>, mut x: u32) {
     let mut buf = [0u8; 10];
     let mut i = buf.len();
-    loop {
+    while x >= 100 {
+        let r = (x % 100) as usize * 2;
+        x /= 100;
+        i -= 2;
+        buf[i] = PAIRS[r];
+        buf[i + 1] = PAIRS[r + 1];
+    }
+    if x >= 10 {
+        let r = x as usize * 2;
+        i -= 2;
+        buf[i] = PAIRS[r];
+        buf[i + 1] = PAIRS[r + 1];
+    } else {
         i -= 1;
-        buf[i] = b'0' + (x % 10) as u8;
-        x /= 10;
-        if x == 0 {
-            break;
-        }
+        buf[i] = b'0' + x as u8;
     }
     s.extend_from_slice(&buf[i..]);
 }
@@ -385,10 +500,14 @@ pub fn cert_of_lrat(bytes: &[u8], trim: bool) -> Option<Cert> {
     let mut p = IdProof::with_capacity(bytes.len() / 3);
     super::parse(bytes, &mut p).ok()?;
     let before = p.len();
-    let p = if trim { p.trim()? } else { p };
+    let (after, text) = if trim {
+        p.trim_text()?
+    } else {
+        (before, p.to_text())
+    };
     Some(Cert {
         before,
-        after: p.len(),
-        text: p.to_text(),
+        after,
+        text,
     })
 }

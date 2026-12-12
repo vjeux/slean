@@ -725,3 +725,49 @@ fn dimacs_writer_atom_bound() {
     let mut w = DimacsWriter::new();
     assert!(!w.clause([(1, true), (u64::MAX, true)]));
 }
+
+/// spec 028 FR4: the certificate printer's numbers, at every digit count and at the bounds.
+#[test]
+fn lrat_print_numbers() {
+    let mut rng = Rng::new(0x9e37_79b9);
+    let mut values: Vec<u32> = vec![
+        0,
+        1,
+        9,
+        10,
+        99,
+        100,
+        101,
+        999,
+        1000,
+        65535,
+        u32::MAX - 1,
+        u32::MAX,
+    ];
+    for d in 0..10 {
+        let lo = 10u64.pow(d);
+        let hi = (lo * 10).min(u32::MAX as u64 + 1);
+        values.extend((0..200).map(|_| (lo + rng.below(hi - lo)) as u32));
+    }
+    for v in values {
+        if v == 0 {
+            // Ids and hints are positive (the text format's `0` ends a list).
+            continue;
+        }
+        // As a step id and as a hint.
+        let step = format!("{v} 1 0 0\n");
+        assert_eq!(
+            cert_of_lrat(step.as_bytes(), false)
+                .expect("printable")
+                .text,
+            step
+        );
+        let hint = format!("1 1 0 {v} 0\n");
+        assert_eq!(
+            cert_of_lrat(hint.as_bytes(), false)
+                .expect("printable")
+                .text,
+            hint
+        );
+    }
+}
