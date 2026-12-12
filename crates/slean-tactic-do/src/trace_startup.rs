@@ -71,3 +71,138 @@ pub fn init_fn_trace_basic_540456248() -> Result<Obj, IoError> {
         ),
     )
 }
+
+/// `src/Lean/Elab/Tactic/VCGen/FrameProcAttr.lean`'s `builtin_initialize frameProcExt :
+/// FrameProcExtension ← registerScopedEnvExtension { mkInitial := return {}, ofOLeanEntry := fun _
+/// declName => toFrameProcEntry declName, toOLeanEntry := (·.1), addEntry := fun s (_, fp) =>
+/// s.insert fp }`: its `initFn`, every callback the pap of an exported lambda the compiled closed
+/// terms build (spec 002 FR26), `finalizeImport`/`exportEntry?` the defaults.
+pub fn init_fn_frame_proc_ext() -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
+    use lean_types::lean::scoped_env_extension::{
+        ScopedEnvExtensionDescr, ScopedEnvExtensionDescrApi as _,
+    };
+    let descr = ScopedEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        slean_core::rt::names::name(&["Lean", "Elab", "Tactic", "VCGen", "frameProcExt"]),
+        frame_proc_mk_initial(lean_containers::hash_map::raw::empty(8)).into_obj(),
+        frame_proc_of_olean_entry().into_obj(),
+        frame_proc_to_olean_entry().into_obj(),
+        frame_proc_add_entry().into_obj(),
+        frame_proc_finalize_import().into_obj(),
+        frame_proc_export_entry().into_obj(),
+        false,
+        false,
+        lean_types::Option::none(),
+    );
+    lean_calls::lean::scoped_env_extension::register_scoped_env_extension_unsafe(
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `frameProcExt`'s `finalizeImport := id` (`initFn._lam_0`).
+pub fn frame_proc_ext_lam_0(s: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `frameProcExt`'s `exportEntry?`, the default (`initFn._lam_1`): the entry at every `.olean`
+/// level.
+pub fn frame_proc_ext_lam_1(_s: &Obj, e: Obj) -> Obj {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let s = lean_types::Option::<Obj>::some(e);
+    OLeanEntries::<lean_types::Option<Obj>>::mk(s.clone(), s.clone(), s).into_obj()
+}
+
+/// `frameProcExt`'s `addEntry := fun s (_declName, fp) => s.insert fp` (`initFn._lam_2`).
+pub fn frame_proc_ext_lam_2(s: Obj, e: Obj) -> Obj {
+    use lean_types::ProdApi as _;
+    let fp = lean_types::Prod::<Obj, Obj>::from_obj(e).snd().clone();
+    crate::vc_gen::frame_proc::frame_procs_insert(
+        lean_types::lean::elab::tactic::vc_gen::frame_proc::FrameProcs::from_obj(s),
+        lean_obj::Value::from_obj(fp),
+    )
+    .into_obj()
+}
+
+/// `frameProcExt`'s `toOLeanEntry := fun (declName, _) => declName` (`initFn._lam_3`).
+pub fn frame_proc_ext_lam_3(e: &Obj) -> Obj {
+    use lean_obj::Value as _;
+    use lean_types::ProdApi as _;
+    lean_types::Prod::<Obj, Obj>::cast_ref(e).fst().clone()
+}
+
+/// `frameProcExt`'s `ofOLeanEntry := fun _ declName => toFrameProcEntry declName` (`initFn._lam_4`,
+/// at `ImportM`).
+pub fn frame_proc_ext_lam_4(_s: &Obj, decl_name: Obj, ctx: &Obj) -> Obj {
+    let r = crate::vc_gen::frame_proc_attr::to_frame_proc_entry(
+        &lean_types::init::prelude::Name::from_obj(decl_name),
+        lean_obj::Value::cast_ref(ctx),
+    );
+    lean_obj::closure::est_out(r.map(|p| p.into_obj()).map_err(|e| e.into_obj()))
+}
+
+/// `frameProcExt`'s `mkInitial := return {}` (`initFn._lam_5`, `{}` the closed term's).
+pub fn frame_proc_ext_lam_5(empty: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(empty))
+}
+
+/// `src/Lean/Elab/Tactic/VCGen/FrameProcAttr.lean`'s `builtin_initialize registerBuiltinAttribute
+/// { ref := decl_name%, name := `frameproc, descr := "…", applicationTime := .afterCompilation, add
+/// := fun declName _stx kind => addFrameProcAttr declName kind }`: its `initFn` (`ref` its own
+/// name, `erase` the default over the attribute's name).
+pub fn init_fn_frameproc_attr() -> Result<Obj, IoError> {
+    let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
+    let r = hygienic_private_name(
+        &["Lean", "Elab", "Tactic", "VCGen", "FrameProcAttr"],
+        &["Lean", "Elab", "Tactic", "VCGen", "initFn"],
+        1192303900,
+        2,
+    );
+    let attr = s(slean_core::rt::names::name(&["frameproc"]));
+    slean_meta::startup::register_builtin_attribute(
+        s(r),
+        attr.clone(),
+        "register a frame inference procedure for `vcgen`",
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        frameproc_add(),
+        frameproc_erase(attr.into_obj()),
+    )
+}
+
+/// `frameproc`'s `add := fun declName _stx kind => addFrameProcAttr declName kind`
+/// (`initFn._lam_0`).
+pub fn frameproc_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Obj,
+    _stx: &Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    crate::vc_gen::frame_proc_attr::add_frame_proc_attr(
+        m,
+        &lean_types::init::prelude::Name::from_obj(decl_name),
+        lean_types::lean::attributes::AttributeKind::from_repr(kind),
+    )?;
+    Ok(Obj::boxed(0))
+}
+
+/// `frameproc`'s default `erase` (`initFn._lam_1`): the attribute cannot be erased.
+pub fn frameproc_attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+lean_obj::import! {
+    pap fn frame_proc_mk_initial(empty: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__5_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 2;
+    pap fn frame_proc_of_olean_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__4_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 4;
+    pap fn frame_proc_to_olean_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__3_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 1;
+    pap fn frame_proc_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__2_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2_" / 2;
+    pap fn frame_proc_finalize_import() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 1;
+    pap fn frame_proc_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1134118175____hygCtx___hyg_2____boxed" / 2;
+    pap fn frameproc_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__0_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed" / 6;
+    pap fn frameproc_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_VCGen_FrameProcAttr_0__Lean_Elab_Tactic_VCGen_initFn___lam__1_00___x40_Lean_Elab_Tactic_VCGen_FrameProcAttr_1192303900____hygCtx___hyg_2____boxed" / 5;
+}
