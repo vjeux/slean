@@ -196,3 +196,197 @@ lean_obj::import! {
     pap fn md_stats() -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__1_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_" / 1;
     pap fn md_export_entries() -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_103323494____hygCtx___hyg_2_" / 1;
 }
+
+/// `src/Lean/Linter/MissingDocs.lean`'s `builtin_initialize let mkAttr builtin name :=
+/// registerBuiltinAttribute {…}; mkAttr true `builtin_missing_docs_handler; mkAttr false
+/// `missing_docs_handler`: its `initFn` (`mkAttr` inlined; `ref` the initFn's own name).
+pub fn init_fn_missing_docs_handler_attrs() -> Result<Obj, IoError> {
+    missing_docs_handler_attr(true, "builtin_missing_docs_handler")?;
+    missing_docs_handler_attr(false, "missing_docs_handler")
+}
+
+/// `mkAttr builtin name` (`initFn._lam_1`): `add` the pap of the exported `_lam_2` over the
+/// closed terms' `"Lean"`, `"Linter"`, `"MissingDocs"`, `builtin`, `.anonymous` and the name;
+/// `erase` the default `_lam_0`.
+fn missing_docs_handler_attr(builtin: bool, attr_name: &str) -> Result<Obj, IoError> {
+    use lean_obj::Value as _;
+    use lean_types::init::prelude::NameApi as _;
+    let s = |n: lean_types::init::prelude::Name| lean_obj::Shared::new(n).into_inner();
+    let r = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Linter", "MissingDocs"],
+        &["Lean", "Linter", "MissingDocs", "initFn"],
+        573930092,
+        2,
+    );
+    let attr = s(slean_core::rt::names::name(&[attr_name]));
+    let descr = format!(
+        "{}adds a syntax traversal for the missing docs linter",
+        if builtin { "(builtin) " } else { "" }
+    );
+    let str_ = |v: &str| lean_obj::LString::new(v).into_obj();
+    slean_meta::startup::register_builtin_attribute(
+        s(r),
+        attr.clone(),
+        &descr,
+        lean_types::lean::attributes::AttributeApplicationTime::AfterCompilation,
+        mdh_add(
+            str_("Lean"),
+            str_("Linter"),
+            str_("MissingDocs"),
+            Obj::boxed(builtin as usize),
+            lean_types::init::prelude::Name::anonymous().into_obj(),
+            attr.clone().into_obj(),
+        ),
+        mdh_erase(attr.into_obj()),
+    )
+}
+
+/// The missing-docs-handler attributes' default `erase` (`initFn._lam_0`): the attribute cannot
+/// be erased.
+pub fn missing_docs_handler_attr_erase(
+    m: &mut lean_types::monad::CoreM<'_>,
+    attr: Obj,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    slean_meta::startup::attr_cannot_be_erased(m, &attr)
+}
+
+/// The missing-docs-handler attributes' `add` (`initFn._lam_2`): global only; a non-builtin
+/// handler must be `meta` and declared in the current module; the declaration a `Handler` or
+/// `SimpleHandler` (else the original's error); then for the builtin attribute `declareBuiltin
+/// declName (addBuiltinHandler key h)`, else `missingDocsExt.addEntry env (declName, key, ←
+/// mkHandler declName)`.
+#[allow(clippy::too_many_arguments)]
+pub fn missing_docs_handler_attr_add(
+    m: &mut lean_types::monad::CoreM<'_>,
+    lean: Obj,
+    linter: Obj,
+    missing_docs: Obj,
+    builtin: u8,
+    _anonymous: Obj,
+    attr: Obj,
+    decl_name: Obj,
+    stx: Obj,
+    kind: u8,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_obj::Value as _;
+    use lean_types::OptionApi as _;
+    use lean_types::containers::ListApi as _;
+    use lean_types::init::prelude::{Name, NameApi as _};
+    use lean_types::lean::expr::{Expr, ExprApi as _};
+    use lean_types::lean::message::MessageDataApi as _;
+    use slean_core::rt::core_m::CoreOps as _;
+    let builtin = builtin != 0;
+    let attr = Name::from_obj(attr);
+    let decl_name = Name::from_obj(decl_name);
+    let md = |last: &str| {
+        let n = Name::str(Name::anonymous(), lean_obj::LString::from_obj(lean.clone()));
+        let n = Name::str(n, lean_obj::LString::from_obj(linter.clone()));
+        let n = Name::str(n, lean_obj::LString::from_obj(missing_docs.clone()));
+        Name::str(n, lean_obj::LString::new(last))
+    };
+    if kind != 0 {
+        return slean_env::attributes::throw_attr_must_be_global(m, &attr, kind);
+    }
+    if !builtin {
+        lean_calls::lean::attributes::ensure_attr_decl_is_meta(
+            m,
+            attr.clone(),
+            decl_name.clone(),
+            kind,
+        )?;
+    }
+    let env = m.env();
+    if !builtin
+        && lean_calls::lean::environment::get_module_idx_for_q(&env, &decl_name)
+            .get()
+            .is_some()
+    {
+        return slean_env::attributes::throw_attr_decl_in_imported_module(m, &attr, &decl_name);
+    }
+    let decl = slean_core::rt::monad_env::get_const_info(m, decl_name.clone())?;
+    let fn_name_stx = lean_calls::lean::attributes::get_ident(
+        m,
+        lean_types::init::prelude::Syntax::from_obj(stx),
+    )?;
+    let key = lean_calls::lean::elab::info_tree::main::realize_global_const_no_overload_with_info(
+        m,
+        fn_name_stx,
+        lean_types::Option::none(),
+    )?;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &key, false)?;
+    let ty = lean_calls::lean::declaration::r_type(&decl);
+    let handler = md("Handler");
+    let simple = md("SimpleHandler");
+    let is_const = |n: &Name| {
+        lean_calls::lean::expr::eqv(&ty, &Expr::r#const(n.clone(), lean_types::List::nil()))
+    };
+    let no_levels = {
+        use lean_types::containers::ListApi as _;
+        lean_calls::lean::declaration::level_params(&decl)
+            .iter()
+            .next()
+            .is_none()
+    };
+    let (is_handler, is_simple) = (is_const(&handler), is_const(&simple));
+    if !(no_levels && (is_handler || is_simple)) {
+        use lean_calls::lean::message::of_const_name;
+        use slean_core::rt::message::{indent_expr, of_name, of_str};
+        let c = lean_types::lean::message::MessageData::compose;
+        let msg = c(
+            of_str("Unexpected type for missing docs handler: Expected `"),
+            of_const_name(handler, false),
+        );
+        let msg = c(c(msg, of_str("` or `")), of_const_name(simple, false));
+        let msg = c(c(msg, of_str("`, but `")), of_name(&decl_name));
+        let msg = c(c(msg, of_str("` has type")), indent_expr(&ty));
+        return slean_core::rt::monad_env::throw_error(m, msg);
+    }
+    if builtin {
+        let h = if is_simple {
+            lean_calls::lean::expr::mk_app(
+                lean_calls::lean::expr::mk_const(
+                    Name::str(simple.clone(), lean_obj::LString::new("toHandler")),
+                    lean_types::List::nil(),
+                ),
+                lean_calls::lean::expr::mk_const(decl_name.clone(), lean_types::List::nil()),
+            )
+        } else {
+            lean_calls::lean::expr::mk_const(decl_name.clone(), lean_types::List::nil())
+        };
+        let v = lean_calls::lean::expr::mk_app_b(
+            lean_calls::lean::expr::mk_const(md("addBuiltinHandler"), lean_types::List::nil()),
+            lean_calls::lean::to_expr::name_to_expr_aux(key),
+            h,
+        );
+        return lean_calls::lean::compiler::init_attr::declare_builtin(m, decl_name, v);
+    }
+    let ctx = {
+        use lean_types::lean::environment::{Context, ContextApi as _};
+        Context::mk(
+            env.clone(),
+            slean_env::core_m_ops::checked_options(m.context()),
+        )
+    };
+    let h = match crate::missing_docs::mk_handler_unsafe(decl_name.clone(), &ctx) {
+        Ok(h) => h,
+        Err(e) => {
+            // `liftM` of `ImportM` into `CoreM`: the error's text as an exception at the reference.
+            use lean_types::init::data::format::basic::FormatApi as _;
+            use lean_types::lean::exception::ExceptionApi as _;
+            let s = lean_calls::init::system::io_error::to_string(e);
+            let msg = slean_data::vocab::message::message_of_format(
+                lean_types::init::data::format::basic::Format::text(s),
+            );
+            return Err(lean_types::lean::exception::Exception::error(m.ref_(), msg));
+        }
+    };
+    let env = crate::missing_docs::add_handler(env, decl_name, key, h);
+    m.modify_env(|_| env);
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn mdh_add(lean: Obj, linter: Obj, missing_docs: Obj, builtin: Obj, anonymous: Obj, attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__2_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 12;
+    pap fn mdh_erase(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Linter_MissingDocs_0__Lean_Linter_MissingDocs_initFn___lam__0_00___x40_Lean_Linter_MissingDocs_573930092____hygCtx___hyg_2____boxed" / 5;
+}
