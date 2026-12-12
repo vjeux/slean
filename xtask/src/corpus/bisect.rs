@@ -157,14 +157,25 @@ impl Bisect<'_> {
         rust: Option<&str>,
         tag: &str,
     ) -> Result<BTreeMap<String, String>, String> {
+        let own: Vec<(String, String)> = rust
+            .map(|r| ("SLEAN_RUST".to_string(), r.to_string()))
+            .into_iter()
+            .collect();
+        self.run_env(c, lean, own, tag)
+    }
+
+    /// [`Bisect::run`] with these variables set for slean.
+    fn run_env(
+        &self,
+        c: &Compile,
+        lean: &Path,
+        own: Vec<(String, String)>,
+        tag: &str,
+    ) -> Result<BTreeMap<String, String>, String> {
         let dir = self.scratch.join(format!("{}-{tag}", c.module));
         remove(&dir)?;
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let (args, files) = redirect(&c.args, &dir);
-        let mut own = vec![];
-        if let Some(r) = rust {
-            own.push(("SLEAN_RUST".to_string(), r.to_string()));
-        }
         let spec: Spec = super::prepare::build_spec(
             lean,
             &args,
@@ -277,26 +288,101 @@ pub fn bisect(
             ));
         }
         let confirmed = rust_bisect::confirm(&ported, &culprits, &mut run)?;
+        let culprit_names: Vec<String> = confirmed.iter().map(|c| c.module.clone()).collect();
         for c in confirmed {
+            let breaks: Vec<String> = culprits
+                .iter()
+                .find(|x| x.module == c.module)
+                .map(|x| x.breaks.clone())
+                .unwrap_or_default();
             lines.push(format!(
                 "{} breaks {} alone; with every other port on: {}",
                 c.module,
-                culprits
-                    .iter()
-                    .find(|x| x.module == c.module)
-                    .map(|x| x.breaks.join(", "))
-                    .unwrap_or_default(),
+                breaks.join(", "),
                 if c.unconfirmed.is_empty() {
                     "confirmed".to_string()
                 } else {
                     format!("NOT confirmed for {}", c.unconfirmed.join(", "))
                 }
             ));
+            // The functions: the culprit's entry points checked against Lean's (SLEAN_RUST_CHECK)
+            // with the other culprits off, so that Lean calls into this one.
+            if let Some(m) = breaks.first() {
+                lines.push(check_line(
+                    b,
+                    &by_name[m],
+                    &expected[m],
+                    &c.module,
+                    &culprit_names,
+                )?);
+            }
         }
         Ok(lines)
     })();
     let _ = remove(work);
     result
+}
+
+/// `SLEAN_RUST_CHECK` on one culprit for a module it breaks (the other culprits off, so that Lean
+/// calls into it): the entry points whose results differ from Lean's, and whether keeping Lean's
+/// results gives the reference's outputs.
+fn check_line(
+    b: &Bisect,
+    c: &Compile,
+    want: &BTreeMap<String, String>,
+    culprit: &str,
+    culprits: &[String],
+) -> Result<String, String> {
+    let log = b.scratch.join(format!("{}-check.log", c.module));
+    let _ = std::fs::remove_file(&log);
+    let mut own = vec![
+        ("SLEAN_RUST_CHECK".to_string(), culprit.to_string()),
+        (
+            "SLEAN_RUST_CHECK_LOG".to_string(),
+            log.to_string_lossy().to_string(),
+        ),
+    ];
+    let others: Vec<String> = culprits
+        .iter()
+        .filter(|x| x.as_str() != culprit)
+        .map(|x| format!("-{x}"))
+        .collect();
+    if !others.is_empty() {
+        own.push((
+            "SLEAN_RUST".to_string(),
+            format!("all,{}", others.join(",")),
+        ));
+    }
+    let got = b.run_env(c, &b.slean_lean, own, "check")?;
+    let text = std::fs::read_to_string(&log).unwrap_or_default();
+    let mut found: Vec<String> = vec![];
+    for l in text.lines() {
+        let j: serde_json::Value = serde_json::from_str(l).unwrap_or_default();
+        let (Some(f), Some(call)) = (j["function"].as_str(), j["call"].as_u64()) else {
+            continue;
+        };
+        let s = format!("{f} (call {call})");
+        if !found.contains(&s) {
+            found.push(s);
+        }
+    }
+    let kept = if got == *want {
+        "identical to the reference's"
+    } else {
+        "still different"
+    };
+    Ok(if found.is_empty() {
+        format!(
+            "  {culprit}: SLEAN_RUST_CHECK on {}: no entry point differs from Lean's (the difference is in code the port's Rust calls directly); outputs {kept}",
+            c.module
+        )
+    } else {
+        format!(
+            "  {culprit}: SLEAN_RUST_CHECK on {}: {} differ from Lean's; with Lean's results kept, outputs {kept}",
+            c.module,
+            found.join(", ")
+        )
+    })
 }
 
 /// The ported modules slean reports (`--slean-ported`), Lake's left out (a compilation never
