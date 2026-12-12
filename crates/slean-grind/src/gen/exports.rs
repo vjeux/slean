@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: caf00e8dd6bc99f1
+//! ports.txt fingerprint: 9414a8303bc7b62a
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -2435,6 +2435,14 @@ lean_obj::export! {
         boxed l_Lean_Meta_Grind_Arith_CommRing_modify_x27___boxed;
         red_arg l_Lean_Meta_Grind_Arith_CommRing_modify_x27___redArg(x0, x1 borrowed, void) boxed l_Lean_Meta_Grind_Arith_CommRing_modify_x27___redArg___boxed;
     }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.0.Lean.Meta.Grind.Arith.CommRing.initFn._@.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.2273073757._hygCtx._hyg.2" = crate::solver_ext_startup::init_fn_ring_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::arith::comm_ring::types::State>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.0.Lean.Meta.Grind.Arith.CommRing.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Arith.CommRing.Types.2273073757._hygCtx._hyg.2" = crate::solver_ext_startup::mk_initial_lam {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_0__Lean_Meta_Grind_Arith_CommRing_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_CommRing_Types_2273073757____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -3534,6 +3542,14 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedDvdCnstr = crate::arith::cutsat::types::inst_inhabited_dvd_cnstr;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplitPred = crate::arith::cutsat::types::inst_inhabited_cooper_split_pred;
     global l_Lean_Meta_Grind_Arith_Cutsat_instInhabitedCooperSplit = crate::arith::cutsat::types::inst_inhabited_cooper_split;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.0.Lean.Meta.Grind.Arith.Cutsat.initFn._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.1820690160._hygCtx._hyg.2" = crate::solver_ext_startup::init_fn_cutsat_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::arith::cutsat::types::State>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.0.Lean.Meta.Grind.Arith.Cutsat.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Arith.Cutsat.Types.1820690160._hygCtx._hyg.2" = crate::solver_ext_startup::mk_initial_lam {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_0__Lean_Meta_Grind_Arith_Cutsat_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_Cutsat_Types_1820690160____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -5113,6 +5129,14 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedStruct_default = crate::derived::lean_meta_grind_arith_linear_inst_inhabited_struct_default;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedDiseqCnstr = crate::arith::linear::types::inst_inhabited_diseq_cnstr;
     global l_Lean_Meta_Grind_Arith_Linear_instInhabitedEqCnstr = crate::arith::linear::types::inst_inhabited_eq_cnstr;
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Types.0.Lean.Meta.Grind.Arith.Linear.initFn._@.Lean.Meta.Tactic.Grind.Arith.Linear.Types.874591972._hygCtx._hyg.2" = crate::solver_ext_startup::init_fn_linear_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Types_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_Types_874591972____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::arith::linear::types::State>;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Types_0__Lean_Meta_Grind_Arith_Linear_initFn_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_Types_874591972____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Arith.Linear.Types.0.Lean.Meta.Grind.Arith.Linear.initFn._lam_0._@.Lean.Meta.Tactic.Grind.Arith.Linear.Types.874591972._hygCtx._hyg.2" = crate::solver_ext_startup::mk_initial_lam {
+        fn l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Types_0__Lean_Meta_Grind_Arith_Linear_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_Types_874591972____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Arith_Linear_Types_0__Lean_Meta_Grind_Arith_Linear_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_Arith_Linear_Types_874591972____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -5858,6 +5882,14 @@ lean_obj::export! {
         fn l_Lean_Meta_Grind_BVDecide_setCaches(x0: lean_types::lean::meta::tactic::grind::bv_decide::types::Caches, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::GoalM<'_>;
         boxed l_Lean_Meta_Grind_BVDecide_setCaches___boxed;
         red_arg l_Lean_Meta_Grind_BVDecide_setCaches___redArg(x0, x1 borrowed, void) boxed l_Lean_Meta_Grind_BVDecide_setCaches___redArg___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.BVDecide.Types.0.Lean.Meta.Grind.BVDecide.initFn._@.Lean.Meta.Tactic.Grind.BVDecide.Types.499943386._hygCtx._hyg.2" = crate::solver_ext_startup::init_fn_bv_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_BVDecide_Types_0__Lean_Meta_Grind_BVDecide_initFn_00___x40_Lean_Meta_Tactic_Grind_BVDecide_Types_499943386____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::meta::tactic::grind::types::SolverExtension<lean_types::lean::meta::tactic::grind::bv_decide::types::Caches>;
+        boxed l___private_Lean_Meta_Tactic_Grind_BVDecide_Types_0__Lean_Meta_Grind_BVDecide_initFn_00___x40_Lean_Meta_Tactic_Grind_BVDecide_Types_499943386____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.BVDecide.Types.0.Lean.Meta.Grind.BVDecide.initFn._lam_0._@.Lean.Meta.Tactic.Grind.BVDecide.Types.499943386._hygCtx._hyg.2" = crate::solver_ext_startup::mk_initial_lam {
+        fn l___private_Lean_Meta_Tactic_Grind_BVDecide_Types_0__Lean_Meta_Grind_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_BVDecide_Types_499943386____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_BVDecide_Types_0__Lean_Meta_Grind_BVDecide_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_BVDecide_Types_499943386____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -9822,6 +9854,22 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.addBuiltin" = crate::propagator_attr::exports::add_builtin {
         fn l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_addBuiltin(x0: lean_types::init::prelude::Name, x1: &lean_types::init::prelude::Syntax, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_addBuiltin___boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.PropagatorAttr.3194545076._hygCtx._hyg.2" = crate::propagator_attr::init_fn_builtin_propagators_ref {
+        fn l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_3194545076____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_3194545076____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2" = crate::propagator_attr::init_fn_grind_propagator_builtin_attr {
+        fn l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_0._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2" = crate::propagator_attr::propagator_attr_add {
+        fn l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__0_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.PropagatorAttr.0.Lean.Meta.Grind.initFn._lam_1._@.Lean.Meta.Tactic.Grind.PropagatorAttr.2283482573._hygCtx._hyg.2" = crate::propagator_attr::propagator_attr_erase {
+        fn l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Meta_Tactic_Grind_PropagatorAttr_0__Lean_Meta_Grind_initFn___lam__1_00___x40_Lean_Meta_Tactic_Grind_PropagatorAttr_2283482573____hygCtx___hyg_2____boxed;
     }
 }
 

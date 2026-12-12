@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 387e66f658c1a757
+//! ports.txt fingerprint: f84a0bf6d72eb848
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10519,6 +10519,10 @@ lean_obj::export! {
         fn l_Lean_Language_Lean_LeanProcessingM_run(x0: _ O, x1: lean_obj::Obj, x2: lean_types::Option<lean_types::lean::parser::types::InputContext>, x3: &lean_types::lean::language::basic::ProcessingContext, x4: void) -> lean_obj::Obj;
         boxed l_Lean_Language_Lean_LeanProcessingM_run___boxed;
         red_arg l_Lean_Language_Lean_LeanProcessingM_run___redArg(x1, x2, x3 borrowed, void) boxed l_Lean_Language_Lean_LeanProcessingM_run___redArg___boxed;
+    }
+    port "_private.Lean.Language.Lean.0.Lean.Language.Lean.initFn._@.Lean.Language.Lean.3734918084._hygCtx._hyg.4" = crate::options_startup::init_fn_experimental_module {
+        fn l___private_Lean_Language_Lean_0__Lean_Language_Lean_initFn_00___x40_Lean_Language_Lean_3734918084____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Language_Lean_0__Lean_Language_Lean_initFn_00___x40_Lean_Language_Lean_3734918084____hygCtx___hyg_4____boxed;
     }
     port "Lean.Language.Lean.isBeforeEditPos" = crate::language::lean::main::is_before_edit_pos {
         fn l_Lean_Language_Lean_isBeforeEditPos(x0: &lean_types::init::prelude::PosRaw, x1: &lean_types::lean::language::lean::LeanProcessingContext, x2: void) -> bool;

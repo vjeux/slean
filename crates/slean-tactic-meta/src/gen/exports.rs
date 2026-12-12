@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6fa68a1fb722ad77
+//! ports.txt fingerprint: 69424a5cdd970016
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -355,6 +355,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_logUnnecessaryRwa(x0: lean_types::lean::elab::term::term_elab_m::TacticSavedState, x1: lean_types::init::prelude::Syntax, x2: lean_types::init::prelude::TSyntax, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_logUnnecessaryRwa___boxed;
     }
+    port "_private.Lean.Elab.Tactic.Rwa.0.Lean.Elab.Tactic.initFn._@.Lean.Elab.Tactic.Rwa.1572114636._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_unnecessary_rwa {
+        fn l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Rwa_1572114636____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Rwa_0__Lean_Elab_Tactic_initFn_00___x40_Lean_Elab_Tactic_Rwa_1572114636____hygCtx___hyg_4____boxed;
+    }
 }
 
 lean_obj::export! {
@@ -474,6 +478,10 @@ lean_obj::export! {
     port "Lean.Elab.Tactic.Simpa.evalSimpaUsingBang" = crate::elab::tactic::simpa::exports::eval_simpa_using_bang {
         fn l_Lean_Elab_Tactic_Simpa_evalSimpaUsingBang(x0: lean_types::init::prelude::Syntax, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio () via lean_types::monad::TacticM<'_>;
         boxed l_Lean_Elab_Tactic_Simpa_evalSimpaUsingBang___boxed;
+    }
+    port "_private.Lean.Elab.Tactic.Simpa.0.Lean.initFn._@.Lean.Elab.Tactic.Simpa.2098002731._hygCtx._hyg.4" = crate::options_startup::init_fn_linter_unnecessary_simpa {
+        fn l___private_Lean_Elab_Tactic_Simpa_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Simpa_2098002731____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Elab_Tactic_Simpa_0__Lean_initFn_00___x40_Lean_Elab_Tactic_Simpa_2098002731____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -1578,6 +1586,14 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Tactic_Cbv_cbv_warning = crate::meta::tactic::cbv::main::option_globals::cbv_warning;
     global l_Lean_Meta_Tactic_Cbv_cbv_maxSteps = crate::meta::tactic::cbv::main::option_globals::cbv_max_steps;
+    port "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Main.1624789814._hygCtx._hyg.4" = crate::options_startup::init_fn_cbv_warning {
+        fn l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Main_1624789814____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Main_1624789814____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Cbv.Main.0.Lean.Meta.Tactic.Cbv.initFn._@.Lean.Meta.Tactic.Cbv.Main.2158550632._hygCtx._hyg.4" = crate::options_startup::init_fn_cbv_max_steps {
+        fn l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Main_2158550632____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Meta_Tactic_Cbv_Main_0__Lean_Meta_Tactic_Cbv_initFn_00___x40_Lean_Meta_Tactic_Cbv_Main_2158550632____hygCtx___hyg_4____boxed;
+    }
 }
 
 lean_obj::export! {

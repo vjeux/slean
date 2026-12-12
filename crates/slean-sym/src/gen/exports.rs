@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4529c5f9857eee2c
+//! ports.txt fingerprint: 183220423e88bc24
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -1257,14 +1257,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Simp] meta [];
     forward [
-        l_Lean_Elab_WF_paramLet(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramLet def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_paramLet___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramLet (boxed)
-        l_Lean_Elab_WF_paramLet___redArg(O, O, O, O, O) -> O; // Lean.Elab.WF.paramLet._redArg def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_paramLet___redArg___boxed(O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramLet._redArg (boxed)
-        l_Lean_Elab_WF_paramMatcher(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramMatcher def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_paramMatcher___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramMatcher (boxed)
-        l_Lean_Elab_WF_paramProj(O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramProj def (Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Elab_WF_paramProj___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.Elab.WF.paramProj (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_WF_wfPreprocessSimpExtension, l_Lean_wf_preprocess];
@@ -1289,6 +1281,19 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.processParamLet" = crate::elab::pre_definition::wf::preprocess::entry_process_param_let {
         fn l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_processParamLet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_processParamLet___boxed;
+    }
+    port "Lean.Elab.WF.paramProj" = crate::elab::pre_definition::wf::preprocess::simprocs::param_proj {
+        fn l_Lean_Elab_WF_paramProj(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Elab_WF_paramProj___boxed;
+    }
+    port "Lean.Elab.WF.paramMatcher" = crate::elab::pre_definition::wf::preprocess::simprocs::param_matcher {
+        fn l_Lean_Elab_WF_paramMatcher(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Elab_WF_paramMatcher___boxed;
+    }
+    port "Lean.Elab.WF.paramLet" = crate::elab::pre_definition::wf::preprocess::simprocs::param_let {
+        fn l_Lean_Elab_WF_paramLet(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::transform::TransformStep via lean_types::monad::MetaSimpM<'_>;
+        boxed l_Lean_Elab_WF_paramLet___boxed;
+        red_arg l_Lean_Elab_WF_paramLet___redArg(x0, x4 borrowed, x5 borrowed, x6 borrowed, x7 borrowed, void) boxed l_Lean_Elab_WF_paramLet___redArg___boxed;
     }
     port "_private.Lean.Elab.PreDefinition.WF.Preprocess.0.Lean.Elab.WF.getSimpContext" = crate::elab::pre_definition::wf::preprocess::get_simp_context {
         fn l___private_Lean_Elab_PreDefinition_WF_Preprocess_0__Lean_Elab_WF_getSimpContext(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::meta::tactic::simp::types::Context via lean_types::monad::MetaM<'_>;
@@ -1363,6 +1368,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.isForallMotive" = crate::elab::pre_definition::wf::unfold::entry_is_forall_motive {
         fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_isForallMotive(x0: lean_types::lean::meta::r#match::matcher_app::basic::MatcherApp, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::lean::expr::Expr> via lean_types::monad::MetaM<'_>;
         boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_isForallMotive___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.matcherPushArg" = crate::elab::pre_definition::wf::unfold::simprocs::matcher_push_arg {
+        fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_matcherPushArg(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::meta::tactic::simp::types::Step via lean_types::monad::MetaSimpM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_matcherPushArg___boxed;
     }
     port "_private.Lean.Elab.PreDefinition.WF.Unfold.0.Lean.Elab.WF.splitMatchOrCasesOn" = crate::elab::pre_definition::wf::unfold::entry_split_match_or_cases_on {
         fn l___private_Lean_Elab_PreDefinition_WF_Unfold_0__Lean_Elab_WF_splitMatchOrCasesOn(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::expr::Expr, x2: &lean_types::lean::meta::r#match::matcher_info::MatcherInfo, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::List<lean_types::lean::expr::MVarId> via lean_types::monad::MetaM<'_>;
@@ -1787,6 +1796,36 @@ lean_obj::export! {
         fn l_Lean_Meta_Sym_mkBackwardRuleFromExpr(x0: lean_types::lean::expr::Expr, x1: lean_types::List<lean_types::init::prelude::Name>, x2: &lean_types::Option<lean_obj::Nat>, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::meta::sym::apply::BackwardRule via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_Sym_mkBackwardRuleFromExpr___boxed;
     }
+}
+
+lean_obj::export! {
+    module lean_meta_sym_arith = "Lean.Meta.Sym.Arith";
+    initializers runtime_initialize_Lean_Meta_Sym_Arith, meta_initialize_Lean_Meta_Sym_Arith, initialize_Lean_Meta_Sym_Arith;
+    imports [
+        Lean_Meta_Sym_Arith_Types: runtime_initialize_Lean_Meta_Sym_Arith_Types, initialize_Lean_Meta_Sym_Arith_Types;
+        Lean_Meta_Sym_Arith_EvalNum: runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, initialize_Lean_Meta_Sym_Arith_EvalNum;
+        Lean_Meta_Sym_Arith_Insts: runtime_initialize_Lean_Meta_Sym_Arith_Insts, initialize_Lean_Meta_Sym_Arith_Insts;
+        Lean_Meta_Sym_Arith_Classify: runtime_initialize_Lean_Meta_Sym_Arith_Classify, initialize_Lean_Meta_Sym_Arith_Classify;
+        Lean_Meta_Sym_Arith_MonadCanon: runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon, initialize_Lean_Meta_Sym_Arith_MonadCanon;
+        Lean_Meta_Sym_Arith_MonadRing: runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, initialize_Lean_Meta_Sym_Arith_MonadRing;
+        Lean_Meta_Sym_Arith_MonadSemiring: runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, initialize_Lean_Meta_Sym_Arith_MonadSemiring;
+        Lean_Meta_Sym_Arith_MonadVar: runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, initialize_Lean_Meta_Sym_Arith_MonadVar;
+        Lean_Meta_Sym_Arith_Functions: runtime_initialize_Lean_Meta_Sym_Arith_Functions, initialize_Lean_Meta_Sym_Arith_Functions;
+        Lean_Meta_Sym_Arith_Reify: runtime_initialize_Lean_Meta_Sym_Arith_Reify, initialize_Lean_Meta_Sym_Arith_Reify;
+        Lean_Meta_Sym_Arith_DenoteExpr: runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, initialize_Lean_Meta_Sym_Arith_DenoteExpr;
+        Lean_Meta_Sym_Arith_ToExpr: runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, initialize_Lean_Meta_Sym_Arith_ToExpr;
+        Lean_Meta_Sym_Arith_VarRename: runtime_initialize_Lean_Meta_Sym_Arith_VarRename, initialize_Lean_Meta_Sym_Arith_VarRename;
+        Lean_Meta_Sym_Arith_Poly: runtime_initialize_Lean_Meta_Sym_Arith_Poly, initialize_Lean_Meta_Sym_Arith_Poly;
+        Lean_Meta_Sym_Arith_SafePoly: runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, initialize_Lean_Meta_Sym_Arith_SafePoly;
+        Lean_Meta_Sym_Arith_Norm: runtime_initialize_Lean_Meta_Sym_Arith_Norm, initialize_Lean_Meta_Sym_Arith_Norm;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Sym_Arith_Types, runtime_initialize_Lean_Meta_Sym_Arith_EvalNum, runtime_initialize_Lean_Meta_Sym_Arith_Insts, runtime_initialize_Lean_Meta_Sym_Arith_Classify, runtime_initialize_Lean_Meta_Sym_Arith_MonadCanon, runtime_initialize_Lean_Meta_Sym_Arith_MonadRing, runtime_initialize_Lean_Meta_Sym_Arith_MonadSemiring, runtime_initialize_Lean_Meta_Sym_Arith_MonadVar, runtime_initialize_Lean_Meta_Sym_Arith_Functions, runtime_initialize_Lean_Meta_Sym_Arith_Reify, runtime_initialize_Lean_Meta_Sym_Arith_DenoteExpr, runtime_initialize_Lean_Meta_Sym_Arith_ToExpr, runtime_initialize_Lean_Meta_Sym_Arith_VarRename, runtime_initialize_Lean_Meta_Sym_Arith_Poly, runtime_initialize_Lean_Meta_Sym_Arith_SafePoly, runtime_initialize_Lean_Meta_Sym_Arith_Norm] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [] meta [];
 }
 
 lean_obj::export! {
@@ -8261,5 +8300,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_cadical, lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith_classify, lean_meta_sym_arith_denoteexpr, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_functions, lean_meta_sym_arith_insts, lean_meta_sym_arith_monadcanon, lean_meta_sym_arith_monadring, lean_meta_sym_arith_monadsemiring, lean_meta_sym_arith_monadvar, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_reify, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_replaces, lean_meta_sym_simp, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
+    entry_points [lean_cadical, lean_cadical_basic, lean_cadical_internal, lean_elab_predefinition_eqns, lean_elab_predefinition_mkinhabitant, lean_elab_predefinition_partialfixpoint_eqns, lean_elab_predefinition_partialfixpoint_induction, lean_elab_predefinition_partialfixpoint_main, lean_elab_predefinition_structural_brecon, lean_elab_predefinition_structural_eqns, lean_elab_predefinition_structural_main, lean_elab_predefinition_structural_recarginfo, lean_elab_predefinition_structural_smartunfolding, lean_elab_predefinition_terminationmeasure, lean_elab_predefinition_wf_basic, lean_elab_predefinition_wf_eqns, lean_elab_predefinition_wf_fix, lean_elab_predefinition_wf_guesslex, lean_elab_predefinition_wf_packmutual, lean_elab_predefinition_wf_preprocess, lean_elab_predefinition_wf_rel, lean_elab_predefinition_wf_unfold, lean_meta_sym, lean_meta_sym_abstracts, lean_meta_sym_alphasharebuilder, lean_meta_sym_alphasharecommon, lean_meta_sym_apply, lean_meta_sym_arith, lean_meta_sym_arith_classify, lean_meta_sym_arith_denoteexpr, lean_meta_sym_arith_evalnum, lean_meta_sym_arith_functions, lean_meta_sym_arith_insts, lean_meta_sym_arith_monadcanon, lean_meta_sym_arith_monadring, lean_meta_sym_arith_monadsemiring, lean_meta_sym_arith_monadvar, lean_meta_sym_arith_norm, lean_meta_sym_arith_poly, lean_meta_sym_arith_reify, lean_meta_sym_arith_safepoly, lean_meta_sym_arith_toexpr, lean_meta_sym_arith_types, lean_meta_sym_arith_varrename, lean_meta_sym_canon, lean_meta_sym_dsimp, lean_meta_sym_dsimp_app, lean_meta_sym_dsimp_dsimpm, lean_meta_sym_dsimp_dsimproc, lean_meta_sym_dsimp_evalground, lean_meta_sym_dsimp_forall, lean_meta_sym_dsimp_lambda, lean_meta_sym_dsimp_let, lean_meta_sym_dsimp_main, lean_meta_sym_dsimp_reduce, lean_meta_sym_dsimp_result, lean_meta_sym_dsimp_rewrite, lean_meta_sym_dsimp_variant, lean_meta_sym_eta, lean_meta_sym_exprptr, lean_meta_sym_grind, lean_meta_sym_infertype, lean_meta_sym_instantiatemvarss, lean_meta_sym_instantiates, lean_meta_sym_intro, lean_meta_sym_isclass, lean_meta_sym_lettohave, lean_meta_sym_liftlet, lean_meta_sym_litvalues, lean_meta_sym_loosebvarss, lean_meta_sym_maxfvar, lean_meta_sym_offset, lean_meta_sym_pattern, lean_meta_sym_proofinstinfo, lean_meta_sym_reduce, lean_meta_sym_replaces, lean_meta_sym_simp, lean_meta_sym_simp_app, lean_meta_sym_simp_arith, lean_meta_sym_simp_attr, lean_meta_sym_simp_congrinfo, lean_meta_sym_simp_controlflow, lean_meta_sym_simp_debug, lean_meta_sym_simp_discharger, lean_meta_sym_simp_discrtree, lean_meta_sym_simp_evalground, lean_meta_sym_simp_forall, lean_meta_sym_simp_goal, lean_meta_sym_simp_have, lean_meta_sym_simp_lambda, lean_meta_sym_simp_main, lean_meta_sym_simp_reduce, lean_meta_sym_simp_result, lean_meta_sym_simp_rewrite, lean_meta_sym_simp_simpm, lean_meta_sym_simp_simproc, lean_meta_sym_simp_telescope, lean_meta_sym_simp_theorems, lean_meta_sym_simp_variant, lean_meta_sym_symm, lean_meta_sym_synthinstance, lean_meta_sym_util, lean_meta_tactic_bvdecide, lean_meta_tactic_bvdecide_attr, lean_meta_tactic_bvdecide_counterexample, lean_meta_tactic_bvdecide_external, lean_meta_tactic_bvdecide_lrat, lean_meta_tactic_bvdecide_lrat_cert, lean_meta_tactic_bvdecide_lrat_trim, lean_meta_tactic_bvdecide_main, lean_meta_tactic_bvdecide_normalize, lean_meta_tactic_bvdecide_normalize_ac, lean_meta_tactic_bvdecide_normalize_andflatten, lean_meta_tactic_bvdecide_normalize_applycontrolflow, lean_meta_tactic_bvdecide_normalize_basic, lean_meta_tactic_bvdecide_normalize_collecthyps, lean_meta_tactic_bvdecide_normalize_embeddedconstraint, lean_meta_tactic_bvdecide_normalize_enums, lean_meta_tactic_bvdecide_normalize_inttobitvec, lean_meta_tactic_bvdecide_normalize_reduction, lean_meta_tactic_bvdecide_normalize_rewrite, lean_meta_tactic_bvdecide_normalize_shortcircuit, lean_meta_tactic_bvdecide_normalize_simproc, lean_meta_tactic_bvdecide_normalize_structures, lean_meta_tactic_bvdecide_normalize_typeanalysis, lean_meta_tactic_bvdecide_prover, lean_meta_tactic_bvdecide_prover_basic, lean_meta_tactic_bvdecide_prover_bitblast, lean_meta_tactic_bvdecide_prover_cegar, lean_meta_tactic_bvdecide_prover_cegar_basic, lean_meta_tactic_bvdecide_prover_cegar_bitvec, lean_meta_tactic_bvdecide_prover_cegar_function, lean_meta_tactic_bvdecide_prover_cegar_lemmas, lean_meta_tactic_bvdecide_reflect, lean_meta_tactic_bvdecide_reflect_basic, lean_meta_tactic_bvdecide_reflect_reifiedbvexpr, lean_meta_tactic_bvdecide_reflect_reifiedbvlogical, lean_meta_tactic_bvdecide_reflect_reifiedbvpred, lean_meta_tactic_bvdecide_reflect_reifiedlemmas, lean_meta_tactic_bvdecide_reflect_reify, lean_meta_tactic_bvdecide_reflect_satatbvlogical, lean_meta_tactic_bvdecide_tacticcontext];
 }
