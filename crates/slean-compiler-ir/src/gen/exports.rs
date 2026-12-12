@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 508f745b754f4656
+//! ports.txt fingerprint: 33576d8143c546f2
 
 lean_obj::export! {
     module lean_compiler = "Lean.Compiler";
@@ -2165,6 +2165,10 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_InferBorrow_419080822____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Compiler_LCNF_InferBorrow_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_InferBorrow_419080822____hygCtx___hyg_2____boxed;
     }
+    port "Lean.Compiler.LCNF.inferBorrow._lam_0" = crate::compiler::lcnf::infer_borrow::infer_borrow_lam_0 {
+        fn l_Lean_Compiler_LCNF_inferBorrow___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_inferBorrow___lam__0___boxed;
+    }
     global l_Lean_Compiler_LCNF_inferBorrow = crate::gen_constants::c_l_lean_compiler_lcnf_inferborrow;
 }
 
@@ -2334,6 +2338,10 @@ lean_obj::export! {
         fn l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed;
     }
+    port "Lean.Compiler.LCNF.detectSimpleGround._lam_0" = crate::compiler::lcnf::simple_ground_expr::detect_simple_ground_lam_0 {
+        fn l_Lean_Compiler_LCNF_detectSimpleGround___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_detectSimpleGround___lam__0___boxed;
+    }
     global l_Lean_Compiler_LCNF_detectSimpleGround = crate::gen_constants::c_l_lean_compiler_lcnf_detectsimpleground;
 }
 
@@ -2375,6 +2383,10 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.ToImpure.0.Lean.Compiler.LCNF.initFn._lam_0._@.Lean.Compiler.LCNF.ToImpure.1721792695._hygCtx._hyg.2" = crate::compiler::lcnf::to_impure::init_fn_tagged_return_attr_lam_0 {
         fn l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpure_1721792695____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: slot, x2: slot cell, x3: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_Compiler_LCNF_ToImpure_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpure_1721792695____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Compiler.LCNF.toImpure._lam_0" = crate::compiler::lcnf::to_impure::to_impure_lam_0 {
+        fn l_Lean_Compiler_LCNF_toImpure___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_toImpure___lam__0___boxed;
     }
     global l_Lean_Compiler_LCNF_toImpure = crate::gen_constants::c_l_lean_compiler_lcnf_toimpure;
 }

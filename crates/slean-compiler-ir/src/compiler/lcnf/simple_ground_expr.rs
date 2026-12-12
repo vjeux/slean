@@ -924,3 +924,18 @@ lean_obj::import! {
     pap fn simple_ground_decl_ext_mk_initial(initial: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__1_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed" / 2;
     pap fn simple_ground_decl_ext_replay() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_SimpleGroundExpr_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_SimpleGroundExpr_4094625352____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// `detectSimpleGround`'s `run decls` (`detectSimpleGround._lam_0`, the closed term's fixed `0`
+/// the `forM` loop's start): each declaration's `detectSimpleGround`, the declarations unchanged.
+pub fn detect_simple_ground_lam_0(
+    m: &mut CompilerM<'_>,
+    start: &Obj,
+    decls: Obj,
+) -> Result<Obj, Exception> {
+    let ds = LArray::<Decl>::cast_ref(&decls);
+    let start = Nat::cast_ref(start).to_u64().unwrap_or(u64::MAX) as usize;
+    for d in ds.iter().skip(start) {
+        decl_detect_simple_ground(m, d)?;
+    }
+    Ok(decls)
+}

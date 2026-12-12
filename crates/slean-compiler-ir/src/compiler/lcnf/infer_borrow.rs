@@ -9,7 +9,7 @@ use crate::lcnf_m::{
     CompilerTrace, code_update_alts, code_update_cont, code_update_jp, expr_is_possible_ref,
     expr_is_scalar, fun_decl_update, get_binder_name, map_alts_code, param_update_borrow,
 };
-use lean_calls::lean::compiler::lcnf::{infer_borrow as ib, phase_ext};
+use lean_calls::lean::compiler::lcnf::phase_ext;
 use lean_obj::{LArray, Obj, Value};
 use lean_types::init::prelude::{Name, NameView};
 use lean_types::lean::compiler::lcnf::basic::{
@@ -74,8 +74,14 @@ impl PMap {
 
 /// `Key`'s derived `BEq` and `Hashable` instances, as `Std.HashMap`'s operations receive them.
 fn with_key_ops<T>(f: impl FnOnce(&lean_containers::key::Instances<'_>) -> T) -> T {
-    let beq = ib::INST_B_EQ_KEY.get().as_obj().clone();
-    let hash = ib::INST_HASHABLE_KEY.get().as_obj().clone();
+    let beq = lean_calls::lean::compiler::lcnf::infer_borrow::INST_B_EQ_KEY
+        .get()
+        .as_obj()
+        .clone();
+    let hash = lean_calls::lean::compiler::lcnf::infer_borrow::INST_HASHABLE_KEY
+        .get()
+        .as_obj()
+        .clone();
     f(&lean_containers::key::Instances {
         beq: &beq,
         hash: &hash,
@@ -711,4 +717,17 @@ pub fn init_fn() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Er
             2,
         ),
     )
+}
+
+/// `inferBorrow`'s `run decls` (`inferBorrow._lam_0`, the closed term's fixed `0` the `forM`
+/// loop's start): `infer`, `apply`, then each declaration's `saveImpure`.
+pub fn infer_borrow_lam_0(m: &mut CompilerM<'_>, start: &Obj, decls: Obj) -> Res<Obj> {
+    let decls = LArray::<Decl>::from_obj(decls);
+    let map = infer(m, decls.clone())?;
+    let decls = apply(m, decls, map)?;
+    let start = lean_obj::Nat::cast_ref(start).to_u64().unwrap_or(u64::MAX) as usize;
+    for d in decls.iter().skip(start) {
+        phase_ext::save_impure(m.inner_mut(), d.clone())?;
+    }
+    Ok(decls.into_obj())
 }
