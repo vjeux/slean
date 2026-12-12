@@ -663,7 +663,7 @@ impl Simp {
                 LArray::from_vec(args),
             )?;
             if matches!(
-                lean_calls::lean::expr::head_beta(expected.clone()).view(),
+                slean_data::vocab::expr2::head_beta(expected.clone()).view(),
                 ExprView::ForallE { .. }
             ) {
                 // A function result: a local function (eta-expanded) instead of a join point
