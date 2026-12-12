@@ -8,6 +8,7 @@
 
 pub mod abi_selftest;
 pub mod check;
+pub mod config_elab;
 pub mod data;
 pub mod name;
 pub mod selftest;
