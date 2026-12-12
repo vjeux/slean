@@ -28,6 +28,7 @@ Lean.MapDeclarationExtension.find? = env_extension::map_find
 Lean.MapDeclarationExtension.contains = env_extension::map_contains
 _private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe = environment::get_state_unsafe
 _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore = environment::modify_state_core
+_private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl = environment::modify_state_impl_entry
 _private.Lean.Environment.0.Lean.EnvExtension.modifyStateCore._redArg._lam_0 = environment::msc_lam_0
 Lean.PersistentEnvExtension.addEntry = environment::add_entry
 Lean.Environment.registerConstAdded = environment::register_const_added
@@ -1094,7 +1095,6 @@ Lean.Environment.displayStats = environment::display_stats
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.findTaskCore
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.ensureGensArraySize
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.setStateImpl
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.checkImportConstMapsUnsafe
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.«throwNamedError»

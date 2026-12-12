@@ -1863,7 +1863,6 @@ Lean.Elab.runFrontend = frontend::run_frontend
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.foldConfigsM._redArg
 # Batch Y (kernel-perf, handed over by elab-do): Elab.Quotation.
 _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepFromSplice = quotation::elab::entries::get_sep_from_splice
 _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepStxFromSplice = quotation::elab::entries::get_sep_stx_from_splice
@@ -2336,7 +2335,6 @@ Lean.Elab.Command.instMonadCommandElabM._lam_1 = command_instances::inst_monad_c
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.ctorElim._redArg
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.name.elim._redArg
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.parts.elim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.liftMacroM
 
 # Elab.Quotation's and Quotation.Precheck's startup code (kernel perf, the all-Rust finish line's init steps)
 Lean.Elab.Term.Quotation.instReprMatchResult._lam_0 = quotation::elab::inst_repr_match_result_lam_0

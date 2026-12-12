@@ -4111,6 +4111,13 @@ pub fn modify_state_impl_port<S: Value>(
     }
 }
 
+/// `ext.modifyStateImpl exts f` (src/Lean/Environment.lean; its erased state type dropped), as
+/// compiled code calls it (`modifyStateCore`'s inlined code): [`modify_state_impl_port`] applying
+/// the closure `f`.
+pub fn modify_state_impl_entry(ext: &EnvExtension<Obj>, exts: LArray<Obj>, f: Obj) -> LArray<Obj> {
+    modify_state_impl_port(ext, exts, |s| Closure::cast_ref(&f).apply1(s))
+}
+
 /// `dyn.get? AsyncConsts |>.getD default` (Lean source: src/Init/Dynamic.lean's `Dynamic.get?Impl`):
 /// the value when the `Dynamic`'s type name is `AsyncConsts`'s.
 fn async_consts_of_dynamic(dynamic: &Obj) -> AsyncConsts {

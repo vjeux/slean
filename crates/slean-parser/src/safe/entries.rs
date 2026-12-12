@@ -523,6 +523,12 @@ pub fn with_reset_cache_fn(x0: Obj, x1: ParserContext, x2: ParserState) -> Parse
     t::with_reset_cache_fn(|c, s| t::run(&pf, c, s), &x1, x2)
 }
 
+/// `Lean.Parser.withStackDrop` (private; compiled code inlining `withResetCacheFn` calls it).
+pub fn with_stack_drop(x0: Nat, x1: Obj, x2: ParserContext, x3: ParserState) -> ParserState {
+    let pf = cl(x1);
+    t::with_stack_drop_nat(x0, |c, s| t::run(&pf, c, s), &x2, x3)
+}
+
 // ---------------------------------------------------------------------------------------------
 // Lean.Parser.Basic: combinators
 

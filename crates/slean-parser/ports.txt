@@ -238,6 +238,7 @@ Lean.Parser.withPosition = safe::entries::with_position
 Lean.Parser.withPositionAfterLinebreak = safe::entries::with_position_after_linebreak
 Lean.Parser.withResetCache = safe::entries::with_reset_cache
 Lean.Parser.withResetCacheFn = safe::entries::with_reset_cache_fn
+_private.Lean.Parser.Types.0.Lean.Parser.withStackDrop = safe::entries::with_stack_drop
 Lean.Parser.withResultOf = safe::entries::with_result_of
 Lean.Parser.withResultOfFn = safe::entries::with_result_of_fn
 Lean.Parser.withResultOfInfo = safe::entries::with_result_of_info
@@ -1169,7 +1170,6 @@ _private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.tokens.elim._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.unknown.elim._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Parser.Types.0.Lean.Parser.Error.expectedToString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Parser.Types.0.Lean.Parser.withStackDrop
 
 _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1174734686._hygCtx._hyg.2 = options_startup::init_fn_builtin_doc_strings
 _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.797151674._hygCtx._hyg.2 = options_startup::init_fn_builtin_verso_doc_strings
