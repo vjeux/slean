@@ -216,13 +216,12 @@ fn save_fun_ind(
                 .cloned()
         {
             let sc = st.result.fun_ind_candidates().clone();
-            let sc2 = lt::fun_ind_collect::push(
-                m,
+            let sc2 = slean_tactic::meta::tactic::fun_ind_collect::seen_calls_push(
                 e.clone(),
-                fun_ind_info,
+                &fun_ind_info,
                 &LArray::from_vec(args.to_vec()),
                 sc,
-            )?;
+            );
             st.result = st.result.clone().with_fun_ind_candidates(sc2);
         }
     }

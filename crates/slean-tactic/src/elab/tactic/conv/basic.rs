@@ -713,6 +713,11 @@ pub mod exports {
         super::get_lhs(t)
     }
 
+    pub fn get_rhs(t: &mut TacticM<'_>) -> TacticResult<Expr> {
+        crate::init_ports();
+        super::get_rhs(t)
+    }
+
     pub fn mk_lhs_goal(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
         crate::init_ports();
         super::mk_lhs_goal(m, e)

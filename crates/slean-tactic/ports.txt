@@ -159,6 +159,7 @@ Lean.Elab.Tactic.Conv.markAsConvGoal = elab::tactic::conv::basic::exports::mark_
 Lean.Elab.Tactic.Conv.getLhsRhsCore = elab::tactic::conv::basic::exports::get_lhs_rhs_core
 Lean.Elab.Tactic.Conv.getLhsRhs = elab::tactic::conv::basic::exports::get_lhs_rhs
 Lean.Elab.Tactic.Conv.getLhs = elab::tactic::conv::basic::exports::get_lhs
+Lean.Elab.Tactic.Conv.getRhs = elab::tactic::conv::basic::exports::get_rhs
 Lean.Elab.Tactic.Conv.updateLhs = elab::tactic::conv::basic::exports::update_lhs
 Lean.Elab.Tactic.Conv.changeLhs = elab::tactic::conv::basic::exports::change_lhs
 Lean.Elab.Tactic.Conv.convClear = elab::tactic::conv::basic::exports::conv_clear
@@ -323,6 +324,7 @@ Lean.Meta.LibrarySearch.grindDischarger = meta::tactic::library_search::discharg
 Lean.Meta.LibrarySearch.tryDischarger = meta::tactic::library_search::discharger_exports::try_discharger
 Lean.Meta.LibrarySearch.solveByElim = meta::tactic::library_search::discharger_exports::solve_by_elim
 Lean.Meta.Rewrites.rewriteResultLemma = meta::tactic::rewrites::exports::rewrite_result_lemma
+Lean.Meta.Rewrites.createModuleTreeRef = meta::tactic::rewrites::exports::create_module_tree_ref
 Lean.Meta.Rewrites.localHypotheses = meta::tactic::rewrites::exports::local_hypotheses
 Lean.Meta.Rewrites.dischargableWithRfl? = meta::tactic::rewrites::exports::dischargable_with_rfl_q
 Lean.Meta.Rewrites.RewriteResult.newGoal = meta::tactic::rewrites::exports::new_goal
@@ -340,6 +342,7 @@ Lean.Meta.getFunInduct? = meta::tactic::fun_ind_info::exports::get_fun_induct_q
 Lean.Meta.getFunIndInfoForInduct? = meta::tactic::fun_ind_info::exports::get_fun_ind_info_for_induct_q
 Lean.Meta.setFunIndInfo = meta::tactic::fun_ind_info::exports::set_fun_ind_info
 Lean.Meta.FunInd.collect = meta::tactic::fun_ind_collect::exports::collect
+Lean.Meta.FunInd.SeenCalls.push = meta::tactic::fun_ind_collect::exports::seen_calls_push
 Lean.Elab.Tactic.SolveByElim.evalApplyAssumption = elab::tactic::solve_by_elim::exports::eval_apply_assumption
 Lean.Elab.Tactic.SolveByElim.evalApplyRules = elab::tactic::solve_by_elim::exports::eval_apply_rules
 Lean.Elab.Tactic.SolveByElim.evalSolveByElim = elab::tactic::solve_by_elim::exports::eval_solve_by_elim
@@ -1379,7 +1382,6 @@ Lean.Meta.NormCast.instInhabitedNormCastExtension.default = gen_constants::c_l_l
 Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedkeys
 # ---- end of generated constants ----
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.getRhs
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congr
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congrArgForall
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Conv.congrArgN
@@ -1400,7 +1402,6 @@ Lean.Elab.Tactic.NormCast.proveEqUsingDown = elab::tactic::norm_cast::exports::p
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.withLoopChecking
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.pushUnusedSimpArgsInfo
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.SeenCalls.isEmpty
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.SeenCalls.push
 Lean.Meta.FunInd.SeenCalls.uniques = meta::tactic::fun_ind_collect::exports::seen_calls_uniques
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.saveFunInd
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FunInd.Collector.visitApp
@@ -1434,7 +1435,6 @@ Lean.Meta.LibrarySearch.getStarLemmas = meta::tactic::library_search::exports::g
 Lean.Meta.Rewrites.forwardWeight = meta::tactic::rewrites::forward_weight
 Lean.Meta.Rewrites.backwardWeight = meta::tactic::rewrites::backward_weight
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.droppedKeys
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.createModuleTreeRef
 _private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask = meta::tactic::rewrites::constants_per_import_task
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.incPrio
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Rewrites.rwFindDecls

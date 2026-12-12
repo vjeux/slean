@@ -183,6 +183,38 @@ impl HashEq for crate::containers::kinds::Prod<crate::lean::expr::Expr, crate::l
     }
 }
 
+/// `Name × Array Expr` (`FunInd.SeenCalls.seen : Std.HashSet (Name × Array Expr)`):
+/// `instHashableProd` over `Name.hash` and `Hashable (Array α)` (`as.foldl (fun r a => mixHash r
+/// (hash a)) 7`), and the derived `BEq` (`Name.beq`, then `Array.isEqv` with `Expr.eqv`).
+impl HashEq
+    for crate::containers::kinds::Prod<
+        crate::init::prelude::Name,
+        lean_obj::LArray<crate::lean::expr::Expr>,
+    >
+{
+    fn lean_hash(o: &Obj) -> u64 {
+        type P = crate::Prod<crate::init::prelude::Name, lean_obj::LArray<crate::lean::expr::Expr>>;
+        let p = P::cast_ref(o);
+        let arr = p.snd().iter().fold(7u64, |r, a| {
+            mix_hash(r, <expr_kinds::Expr as HashEq>::lean_hash(a.obj()))
+        });
+        mix_hash(
+            <prelude_kinds::Name as HashEq>::lean_hash(p.fst().obj()),
+            arr,
+        )
+    }
+    fn lean_beq(a: &Obj, b: &Obj) -> bool {
+        type P = crate::Prod<crate::init::prelude::Name, lean_obj::LArray<crate::lean::expr::Expr>>;
+        let (a, b) = (P::cast_ref(a), P::cast_ref(b));
+        <prelude_kinds::Name as HashEq>::lean_beq(a.fst().obj(), b.fst().obj())
+            && a.snd().len() == b.snd().len()
+            && a.snd()
+                .iter()
+                .zip(b.snd().iter())
+                .all(|(x, y)| <expr_kinds::Expr as HashEq>::lean_beq(x.obj(), y.obj()))
+    }
+}
+
 /// The low 64 bits of a natural number (`UInt64.ofNat`, `instance : Hashable Nat`).
 fn nat_low_bits(n: &lean_obj::Nat) -> u64 {
     match n.to_u64() {
