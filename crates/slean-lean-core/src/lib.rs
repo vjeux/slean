@@ -17,6 +17,7 @@ pub mod original_const_kind;
 pub mod private_name;
 pub mod proj_fns;
 pub mod runtime;
+pub mod startup;
 pub mod to_level;
 
 #[path = "gen/exports.rs"]

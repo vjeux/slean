@@ -31,6 +31,7 @@ pub mod log;
 pub mod module_data;
 pub mod monad_env;
 pub mod namespace;
+pub mod olean_db_startup;
 pub mod pp_attributes;
 pub mod pp_ext;
 pub mod pp_ext_startup;

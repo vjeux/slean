@@ -8,6 +8,8 @@ repository.workspace = true
 
 [dependencies]
 slean-leanobj = { path = "../slean-leanobj" }
+# TagAttribute.setTag's checks and entry (olean/db's DefEqAttrib startup).
+slean-env = { path = "../slean-env" }
 slean-core = { path = "../slean-core" }
 lean-obj = { path = "../lean-obj" }
 lean-types = { path = "../lean-types" }
