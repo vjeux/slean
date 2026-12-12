@@ -25,8 +25,12 @@ fn unit() -> PResult<Obj> {
     Ok(Obj::boxed(0))
 }
 
-/// Runs a `Parenthesizer` closure.
+/// Runs a `Parenthesizer` closure: a registered persistent one's body directly
+/// (`crate::direct`), any other through Lean's closure application.
 pub fn run(m: &mut ParenthesizerM<'_>, p: &Closure) -> PResult<Obj> {
+    if let Some(d) = crate::direct::parenthesizer(p.as_obj()) {
+        return d(m).map(|()| Obj::boxed(0));
+    }
     p.call(m, Vec::new()).map_err(Exception::from_obj)
 }
 

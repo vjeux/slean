@@ -30,8 +30,12 @@ fn unit() -> FResult<Obj> {
     Ok(Obj::boxed(0))
 }
 
-/// Runs a `Formatter` closure.
+/// Runs a `Formatter` closure: a registered persistent one's body directly (`crate::direct`),
+/// any other through Lean's closure application.
 pub fn run(m: &mut FormatterM<'_>, f: &Closure) -> FResult<Obj> {
+    if let Some(d) = crate::direct::formatter(f.as_obj()) {
+        return d(m).map(|()| Obj::boxed(0));
+    }
     f.call(m, Vec::new()).map_err(Exception::from_obj)
 }
 
