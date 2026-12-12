@@ -39,11 +39,9 @@ impl Simp {
                             "' is invalid"
                         );
                         return throw_error(m, msg);
-                    } else if lean_calls::lean::compiler::lcnf::phase_ext::get_local_decl_q(
-                        m, decl_name,
-                    )?
-                    .get()
-                    .is_none()
+                    } else if crate::lcnf::phase_ext::get_local_decl_q(m, decl_name)?
+                        .get()
+                        .is_none()
                     {
                         let msg = slean_core::m!(
                             "`inline` applied to non-local declaration '",
@@ -66,10 +64,9 @@ impl Simp {
                 if !self.config.inline_defs {
                     return Ok(None);
                 }
-                let Some(sig) =
-                    lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
-                        .get()
-                        .cloned()
+                let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+                    .get()
+                    .cloned()
                 else {
                     return Ok(None);
                 };
@@ -127,9 +124,12 @@ impl Simp {
                 }
                 if inline_if_reduce {
                     let Some(param_idx) =
-                        lean_calls::lean::compiler::lcnf::basic::is_cases_on_param_q(PURE, &decl)
-                            .get()
-                            .cloned()
+                        crate::lcnf::basic_ports::entries::decl_is_cases_on_param_q(
+                            Purity::Pure,
+                            &decl,
+                        )
+                        .get()
+                        .cloned()
                     else {
                         return Ok(None);
                     };
@@ -138,20 +138,23 @@ impl Simp {
                         return Ok(None);
                     }
                     let arg = args.iter().nth(param_idx).expect("in range");
-                    if !compiler_m::arg_is_constructor_app(m, PURE, arg)? {
+                    if !compiler_m::arg_is_constructor_app(m, Purity::Pure, arg)? {
                         return Ok(None);
                     }
                 }
-                let level =
-                    lean_calls::lean::compiler::lcnf::basic::instantiate_params_level_params;
-                let params = level(PURE, decl.clone(), us.clone());
-                let value = lean_calls::lean::compiler::lcnf::basic::instantiate_value_level_params(
+                let params =
+                    crate::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
+                        Purity::Pure,
+                        decl.clone(),
+                        us.clone(),
+                    );
+                let value = crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
                     code,
                     decl.to_signature().level_params().clone(),
                     us.clone(),
                 );
-                let f_type = lean_calls::lean::compiler::lcnf::basic::instantiate_type_level_params(
-                    PURE,
+                let f_type = crate::lcnf::basic_ports::entries::decl_instantiate_type_level_params(
+                    Purity::Pure,
                     decl.clone(),
                     us.clone(),
                 );
@@ -207,12 +210,13 @@ impl Simp {
         else {
             return Ok(None);
         };
-        let s_type = compiler_m::get_type(m, s.clone())?;
-        if types::is_class_q(m.inner_mut(), &s_type)?.get().is_none() {
+        // The lookups and type queries are this crate's, called in place (not through Lean's ABI).
+        let s_type = crate::lcnf::compiler_m_ports::get_type(m, s)?;
+        if crate::lcnf::types::is_class_q(m.inner_mut(), &s_type).is_none() {
             return Ok(None);
         }
-        let e_type = infer_type::let_value_infer_type(m, PURE, e.clone())?;
-        if types::is_class_q(m.inner_mut(), &e_type)?.get().is_some() {
+        let e_type = crate::lcnf::infer_type::let_value_infer_type(m, e)?;
+        if crate::lcnf::types::is_class_q(m.inner_mut(), &e_type).is_some() {
             return Ok(None);
         }
         let mut decls = Vec::new();
@@ -221,7 +225,9 @@ impl Simp {
         match r {
             Some(f) => Ok(Some((decls, f))),
             None => {
-                compiler_m::erase_code_decls(m, PURE, &LArray::from_vec(decls))?;
+                for d in &decls {
+                    crate::lcnf::compiler_m_ports::erase_code_decl(m, Purity::Pure, d);
+                }
                 Ok(None)
             }
         }
@@ -264,7 +270,10 @@ impl Simp {
                         let f = match arg.view() {
                             ArgView::Fvar { fvar_id } => fvar_id.clone(),
                             ArgView::Erased | ArgView::Type { .. } => {
-                                let aux = compiler_m::mk_let_decl_erased(m, PURE)?;
+                                let aux = crate::lcnf::compiler_m_ports::mk_let_decl_erased(
+                                    m,
+                                    Purity::Pure,
+                                );
                                 let f = aux.fvar_id().clone();
                                 decls.push(CodeDecl::r#let(aux));
                                 f
@@ -275,12 +284,10 @@ impl Simp {
                         }
                         fvar_id = f;
                     } else {
-                        let Some(sig) = lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(
-                            m,
-                            decl_name.clone(),
-                        )?
-                        .get()
-                        .cloned() else {
+                        let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+                            .get()
+                            .cloned()
+                        else {
                             return Ok(None);
                         };
                         if sig.fst().get() as u8 != Purity::Pure as u8 {
@@ -293,13 +300,14 @@ impl Simp {
                         if decl.recursive() || decl.to_signature().params().len() != args.len() {
                             return Ok(None);
                         }
-                        let params = lean_calls::lean::compiler::lcnf::basic::instantiate_params_level_params(
-                            PURE,
-                            decl.clone(),
-                            us.clone(),
-                        );
+                        let params =
+                            crate::lcnf::basic_ports::entries::decl_instantiate_params_level_params(
+                                Purity::Pure,
+                                decl.clone(),
+                                us.clone(),
+                            );
                         let code =
-                            lean_calls::lean::compiler::lcnf::basic::instantiate_value_level_params(
+                            crate::lcnf::basic_ports::entries::code_instantiate_value_level_params(
                                 code.clone(),
                                 decl.to_signature().level_params().clone(),
                                 us.clone(),
@@ -325,7 +333,11 @@ impl Simp {
                                     break;
                                 }
                                 _ => {
-                                    compiler_m::erase_code(m, PURE, &c)?;
+                                    crate::lcnf::compiler_m_ports::entries::erase_code(
+                                        m,
+                                        Purity::Pure,
+                                        &c,
+                                    )?;
                                     return Ok(None);
                                 }
                             }
@@ -389,7 +401,7 @@ impl Simp {
         if let LetValueView::Const { decl_name, .. } = e.view()
             && find_ctor_val(m, decl_name).is_some()
         {
-            let ex = lean_calls::lean::compiler::lcnf::basic::let_value_to_expr(PURE, e.clone());
+            let ex = crate::lcnf::basic_ports::entries::let_value_to_expr(Purity::Pure, e.clone());
             if let Some(f) = self.simp_ctor_discr_core(m, &ex)? {
                 return Ok(Some(LetValue::fvar(f, LArray::new())));
             }
@@ -462,10 +474,10 @@ impl Simp {
             return Ok(alts);
         }
         self.mark_simplified();
-        compiler_m::erase_params(m, PURE, &alt_params(&root))?;
+        compiler_m::erase_params(m, Purity::Pure, &alt_params(&root))?;
         for alt in &eqv {
-            compiler_m::erase_params(m, PURE, &alt_params(alt))?;
-            compiler_m::erase_code(m, PURE, alt_code(alt))?;
+            compiler_m::erase_params(m, Purity::Pure, &alt_params(alt))?;
+            compiler_m::erase_code(m, Purity::Pure, alt_code(alt))?;
         }
         different.push(Alt::default(alt_code(&root).clone()));
         Ok(LArray::from_vec(different))
@@ -486,7 +498,7 @@ impl Simp {
         let mut params_new = Vec::new();
         for param in info.params.iter().skip(info.args.len()) {
             let ty = norm_expr_imp(&subst, param.r#type(), true);
-            let p = compiler_m::mk_aux_param(m, PURE, ty, false)?;
+            let p = compiler_m::mk_aux_param(m, Purity::Pure, ty, false)?;
             subst = subst.insert(param.fvar_id().clone(), Arg::fvar(p.fvar_id().clone()));
             params_new.push(p);
         }
@@ -553,17 +565,16 @@ impl Simp {
             return Ok(None);
         };
         let info_type = lean_calls::lean::declaration::r_type(&info);
-        if !lean_calls::lean::compiler::lcnf::basic::has_local_inst(m.inner_mut(), info_type)? {
+        if !crate::lcnf::basic_ports::entries::has_local_inst(m.inner_mut(), info_type)? {
             return Ok(None);
         }
         if lean_calls::lean::reducibility_attrs::is_instance_reducible_core(env, decl_name.clone())
         {
             return Ok(None);
         }
-        let Some(sig) =
-            lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
-                .get()
-                .cloned()
+        let Some(sig) = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?
+            .get()
+            .cloned()
         else {
             return Ok(None);
         };
@@ -581,7 +592,7 @@ impl Simp {
             .chain(params.iter().map(|p| Arg::fvar(p.fvar_id().clone())))
             .collect();
         let value = LetValue::r#const(decl_name.clone(), us.clone(), all);
-        let aux = infer_type::mk_aux_let_decl(m, PURE, value, x_prefix())?;
+        let aux = infer_type::mk_aux_let_decl(m, Purity::Pure, value, x_prefix())?;
         let body = Code::r#let(aux.clone(), Code::r#return(aux.fvar_id().clone()));
         let fun_decl =
             infer_type::mk_aux_fun_decl(m, LArray::from_vec(params), body, fun_prefix())?;
@@ -628,7 +639,7 @@ impl Simp {
                 if num_args > arity {
                     let decl = infer_type::mk_aux_let_decl(
                         m,
-                        PURE,
+                        Purity::Pure,
                         LetValue::fvar(result, rest.clone()),
                         x_prefix(),
                     )?;
@@ -645,9 +656,9 @@ impl Simp {
                     simp_k(this, m, f)
                 })?));
             }
-            let expected = infer_type::lcnf_infer_app_type(
+            let expected = infer_type::infer_app_type(
                 m,
-                PURE,
+                Purity::Pure,
                 info.f_type.clone(),
                 LArray::from_vec(args),
             )?;
@@ -666,11 +677,11 @@ impl Simp {
                     k2,
                 )?));
             }
-            let jp_param = compiler_m::mk_aux_param(m, PURE, expected, false)?;
+            let jp_param = compiler_m::mk_aux_param(m, Purity::Pure, expected, false)?;
             let jp_value = simp_k(this, m, jp_param.fvar_id().clone())?;
             let jp_decl = infer_type::mk_aux_jp_decl(
                 m,
-                PURE,
+                Purity::Pure,
                 LArray::from_vec(vec![jp_param]),
                 jp_value,
                 jp_prefix(),
@@ -688,7 +699,7 @@ impl Simp {
         let ty = self.norm_expr(decl.r#type());
         let params = norm_params(m, &self.subst, decl.params(), false)?;
         let value = self.simp(m, decl.value())?;
-        compiler_m::update_fun_decl_imp(m, PURE, decl.clone(), ty, params, value)
+        compiler_m::update_fun_decl_imp(m, Purity::Pure, decl.clone(), ty, params, value)
     }
 
     /// `simpCasesOnCtor?`: a `cases` on a known constructor.
@@ -716,7 +727,7 @@ impl Simp {
             return Ok(None);
         }
         let (alt, rest) = cases_extract_alt(cases, &ctor_info.name());
-        compiler_m::erase_code(m, PURE, &Code::cases(rest))?;
+        compiler_m::erase_code(m, Purity::Pure, &Code::cases(rest))?;
         self.mark_simplified();
         match alt.view() {
             AltView::Default { code: k } => Ok(Some(self.simp(m, k)?)),
@@ -729,7 +740,7 @@ impl Simp {
                         self.add_subst(param.fvar_id(), field.clone());
                     }
                     let k = self.simp(m, k)?;
-                    compiler_m::erase_params(m, PURE, params)?;
+                    compiler_m::erase_params(m, Purity::Pure, params)?;
                     Ok(Some(k))
                 }
                 CtorInfo::NatVal(n) if n.to_u64() == Some(0) => Ok(Some(self.simp(m, k)?)),
@@ -737,14 +748,14 @@ impl Simp {
                     let pred = Nat::from_u64(n.to_u64().map_or(u64::MAX, |x| x - 1));
                     let aux = infer_type::mk_aux_let_decl(
                         m,
-                        PURE,
+                        Purity::Pure,
                         LetValue::lit(LitValue::nat(pred)),
                         x_prefix(),
                     )?;
                     let p0 = params.iter().next().expect("Nat.succ's field");
                     self.add_fvar_subst(m, p0.fvar_id(), aux.fvar_id())?;
                     let k = self.simp(m, k)?;
-                    compiler_m::erase_params(m, PURE, params)?;
+                    compiler_m::erase_params(m, Purity::Pure, params)?;
                     Ok(Some(Code::r#let(aux, k)))
                 }
             },
@@ -774,7 +785,7 @@ impl Simp {
                 }
                 if let Some(value) = self.simp_value(m, decl.value())? {
                     self.mark_simplified();
-                    decl = compiler_m::let_decl_update_value(m, PURE, decl, value)?;
+                    decl = compiler_m::let_decl_update_value(m, Purity::Pure, decl, value)?;
                 }
                 // `.return` takes an `FVarId`: an erased value stays a declaration.
                 if types::is_erased(decl.r#type())
@@ -785,12 +796,9 @@ impl Simp {
                     return self.simp(m, k);
                 }
                 if let Some(decls) =
-                    lean_calls::lean::compiler::lcnf::simp::constant_fold::fold_constants(
-                        m,
-                        decl.clone(),
-                    )?
-                    .get()
-                    .cloned()
+                    crate::lcnf::constant_fold::entries::fold_constants(m, decl.clone())?
+                        .get()
+                        .cloned()
                 {
                     self.mark_simplified();
                     let k = self.simp(m, k)?;
@@ -914,8 +922,8 @@ impl Simp {
                             }
                         }
                         if !unreach && no_ctors {
-                            let ty = infer_type::code_infer_type(m, PURE, k.clone())?;
-                            compiler_m::erase_code(m, PURE, k)?;
+                            let ty = infer_type::code_infer_type(m, Purity::Pure, k.clone())?;
+                            compiler_m::erase_code(m, Purity::Pure, k)?;
                             self.mark_simplified();
                             Ok(alt_update_code(alt, Code::unreach(ty)))
                         } else {
@@ -937,7 +945,7 @@ impl Simp {
                         } => {
                             if !params.iter().any(|p| self.is_used(p.fvar_id())) {
                                 for p in params.iter() {
-                                    compiler_m::erase_param(m, PURE, p)?;
+                                    compiler_m::erase_param(m, Purity::Pure, p)?;
                                 }
                                 self.mark_simplified();
                                 return Ok(k.clone());
@@ -952,7 +960,7 @@ impl Simp {
                 {
                     for a in alts.iter() {
                         for p in alt_params(a).iter() {
-                            compiler_m::erase_param(m, PURE, p)?;
+                            compiler_m::erase_param(m, Purity::Pure, p)?;
                         }
                     }
                     self.mark_simplified();
@@ -1113,8 +1121,11 @@ pub fn decl_simp(
 ) -> Res<Decl> {
     let mut config = config_of(&config);
     // No eta-expansion or partial inlining in template-like code, which gets no code.
-    if lean_calls::lean::compiler::lcnf::basic::is_template_like(m.inner_mut(), PURE, decl.clone())?
-    {
+    if crate::lcnf::basic_ports::entries::decl_is_template_like(
+        m.inner_mut(),
+        Purity::Pure,
+        decl.clone(),
+    )? {
         config.eta_poly = false;
         config.inline_partial = false;
     }
