@@ -458,6 +458,23 @@ pub fn recursor_get_major_induct(v: lean_types::lean::declaration::RecursorVal) 
     });
     match found {
         Some(n) => n,
-        None => crate::exports::lean_declaration::originals::recursor_get_major_induct(v.clone()),
+        // The panicking cases, through `go` as the original does.
+        None => {
+            recursor_get_major_induct_go(get_major_idx(&v), v.to_constant_val().r#type().clone())
+        }
+    }
+}
+
+/// `RecursorVal.getMajorInduct.go n e` (Declaration.lean:385): under `n` binders,
+/// `e.bindingDomain!.getAppFn.constName!` (each `!` panicking as Lean's does).
+pub fn recursor_get_major_induct_go(n: lean_obj::Nat, e: lean_types::lean::expr::Expr) -> Name {
+    use crate::vocab::expr::{binding_body_bang, binding_domain_bang, const_name_bang, get_app_fn};
+    let (mut n, mut e) = (n, e);
+    loop {
+        if n == lean_obj::Nat::small(0) {
+            return const_name_bang(&get_app_fn(&binding_domain_bang(&e)));
+        }
+        n = n.sub(&lean_obj::Nat::small(1));
+        e = binding_body_bang(&e);
     }
 }

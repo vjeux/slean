@@ -1325,6 +1325,7 @@ Lean.Syntax.identComponents = vocab::syntax::ident_components
 Lean.Json.render = data::json::render
 Lean.Json.pretty = data::json::pretty
 Lean.RecursorVal.getMajorInduct = vocab::declaration::recursor_get_major_induct
+# pending (batch off until the landing gate): _private.Lean.Declaration.0.Lean.RecursorVal.getMajorInduct.go = vocab::declaration::recursor_get_major_induct_go
 Lean.MessageData.ofFormat = vocab::message::message_of_format
 Lean.MessageData.ofName = vocab::message::message_of_name
 Lean.MessageData.bracket = vocab::message::message_bracket
