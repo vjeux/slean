@@ -2262,6 +2262,690 @@ pub fn c_l_lean_instvalueleanoptionvalue_closed_2() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `Lean.Json.json_`
+pub fn c_l_lean_json_json() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_json_00_closed_5());
+    V.get().clone()
+}
+
+/// `Lean.Json.json_._closed_0`
+pub fn c_l_lean_json_json_00_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("json_")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json_._closed_1`
+pub fn c_l_lean_json_json_00_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_00_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json_._closed_2`
+pub fn c_l_lean_json_json_00_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("str")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json_._closed_3`
+pub fn c_l_lean_json_json_00_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_00_closed_2();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json_._closed_4`
+pub fn c_l_lean_json_json_00_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_00_closed_3();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json_._closed_5`
+pub fn c_l_lean_json_json_00_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_00_closed_4();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let x_3 = c_l_lean_json_json_00_closed_1();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot`
+pub fn c_l_lean_json_json_quot() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_json_quot_closed_18());
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_0`
+pub fn c_l_lean_json_json_quot_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_1`
+pub fn c_l_lean_json_json_quot_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_10`
+pub fn c_l_lean_json_json_quot_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_9();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_11`
+pub fn c_l_lean_json_json_quot_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_5();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_12`
+pub fn c_l_lean_json_json_quot_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+        let x_2 = c_l_lean_json_json_quot_closed_11();
+        lean_obj::Obj::new_ctor(7, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_13`
+pub fn c_l_lean_json_json_quot_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(")")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_14`
+pub fn c_l_lean_json_json_quot_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_13();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_15`
+pub fn c_l_lean_json_json_quot_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_14();
+        let x_2 = c_l_lean_json_json_quot_closed_12();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_16`
+pub fn c_l_lean_json_json_quot_closed_16() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_15();
+        let x_2 = c_l_lean_json_json_quot_closed_10();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_17`
+pub fn c_l_lean_json_json_quot_closed_17() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_16();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let x_3 = c_l_lean_json_json_quot_closed_6();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_18`
+pub fn c_l_lean_json_json_quot_closed_18() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_17();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let x_3 = c_l_lean_json_json_quot_closed_4();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_2`
+pub fn c_l_lean_json_json_quot_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_3`
+pub fn c_l_lean_json_json_quot_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("quot")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_4`
+pub fn c_l_lean_json_json_quot_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_3();
+        let x_2 = c_l_lean_json_json_quot_closed_2();
+        let x_3 = c_l_lean_json_json_quot_closed_1();
+        let x_4 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_5`
+pub fn c_l_lean_json_json_quot_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("json")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_6`
+pub fn c_l_lean_json_json_quot_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_3();
+        let x_2 = c_l_lean_json_json_quot_closed_5();
+        f_l_lean_name_mkstr2(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_7`
+pub fn c_l_lean_json_json_quot_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_8`
+pub fn c_l_lean_json_json_quot_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_7();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.json.quot._closed_9`
+pub fn c_l_lean_json_json_quot_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("`(json| ")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»`
+pub fn c_l_lean_json_json_x2d() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_json_x2d_00_closed_11());
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_0`
+pub fn c_l_lean_json_json_x2d_00_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("json-_")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_1`
+pub fn c_l_lean_json_json_x2d_00_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_10`
+pub fn c_l_lean_json_json_x2d_00_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_9();
+        let x_2 = c_l_lean_json_json_x2d_00_closed_6();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_11`
+pub fn c_l_lean_json_json_x2d_00_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_10();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let x_3 = c_l_lean_json_json_x2d_00_closed_1();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_2`
+pub fn c_l_lean_json_json_x2d_00_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optional")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_3`
+pub fn c_l_lean_json_json_x2d_00_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_2();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_4`
+pub fn c_l_lean_json_json_x2d_00_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("-")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_5`
+pub fn c_l_lean_json_json_x2d_00_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_4();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_6`
+pub fn c_l_lean_json_json_x2d_00_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_5();
+        let x_2 = c_l_lean_json_json_x2d_00_closed_3();
+        lean_obj::Obj::new_ctor(1, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_7`
+pub fn c_l_lean_json_json_x2d_00_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("num")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_8`
+pub fn c_l_lean_json_json_x2d_00_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_7();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«json-_»._closed_9`
+pub fn c_l_lean_json_json_x2d_00_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_x2d_00_closed_8();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonFalse`
+pub fn c_l_lean_json_jsonfalse() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_jsonfalse_closed_4());
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonFalse._closed_0`
+pub fn c_l_lean_json_jsonfalse_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("jsonFalse")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonFalse._closed_1`
+pub fn c_l_lean_json_jsonfalse_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonfalse_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonFalse._closed_2`
+pub fn c_l_lean_json_jsonfalse_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("false")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonFalse._closed_3`
+pub fn c_l_lean_json_jsonfalse_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_jsonfalse_closed_2();
+        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
+            .u8(0, x_1)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonFalse._closed_4`
+pub fn c_l_lean_json_jsonfalse_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonfalse_closed_3();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let x_3 = c_l_lean_json_jsonfalse_closed_1();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField`
+pub fn c_l_lean_json_jsonfield() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_jsonfield_closed_6());
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_0`
+pub fn c_l_lean_json_jsonfield_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("jsonField")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_1`
+pub fn c_l_lean_json_jsonfield_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonfield_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_2`
+pub fn c_l_lean_json_jsonfield_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new(": ")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_3`
+pub fn c_l_lean_json_jsonfield_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonfield_closed_2();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_4`
+pub fn c_l_lean_json_jsonfield_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonfield_closed_3();
+        let x_2 = c_l_lean_json_jsonident();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_5`
+pub fn c_l_lean_json_jsonfield_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_12();
+        let x_2 = c_l_lean_json_jsonfield_closed_4();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonField._closed_6`
+pub fn c_l_lean_json_jsonfield_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonfield_closed_5();
+        let x_2 = c_l_lean_json_jsonfield_closed_1();
+        let x_3 = c_l_lean_json_jsonfield_closed_0();
+        lean_obj::Obj::new_ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent`
+pub fn c_l_lean_json_jsonident() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_jsonident_closed_8());
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_0`
+pub fn c_l_lean_json_jsonident_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("jsonIdent")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_1`
+pub fn c_l_lean_json_jsonident_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonident_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_2`
+pub fn c_l_lean_json_jsonident_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("orelse")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_3`
+pub fn c_l_lean_json_jsonident_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonident_closed_2();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_4`
+pub fn c_l_lean_json_jsonident_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_5`
+pub fn c_l_lean_json_jsonident_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonident_closed_4();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_6`
+pub fn c_l_lean_json_jsonident_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonident_closed_5();
+        lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_7`
+pub fn c_l_lean_json_jsonident_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_00_closed_4();
+        let x_2 = c_l_lean_json_jsonident_closed_6();
+        let x_3 = c_l_lean_json_jsonident_closed_3();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonIdent._closed_8`
+pub fn c_l_lean_json_jsonident_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonident_closed_7();
+        let x_2 = c_l_lean_json_jsonident_closed_1();
+        let x_3 = c_l_lean_json_jsonident_closed_0();
+        lean_obj::Obj::new_ctor(9, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull`
+pub fn c_l_lean_json_jsonnull() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_jsonnull_closed_5());
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull._closed_0`
+pub fn c_l_lean_json_jsonnull_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Json")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull._closed_1`
+pub fn c_l_lean_json_jsonnull_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("jsonNull")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull._closed_2`
+pub fn c_l_lean_json_jsonnull_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonnull_closed_1();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull._closed_3`
+pub fn c_l_lean_json_jsonnull_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("null")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull._closed_4`
+pub fn c_l_lean_json_jsonnull_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_jsonnull_closed_3();
+        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
+            .u8(0, x_1)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonNull._closed_5`
+pub fn c_l_lean_json_jsonnull_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsonnull_closed_4();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let x_3 = c_l_lean_json_jsonnull_closed_2();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonTrue`
+pub fn c_l_lean_json_jsontrue() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_jsontrue_closed_4());
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonTrue._closed_0`
+pub fn c_l_lean_json_jsontrue_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("jsonTrue")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonTrue._closed_1`
+pub fn c_l_lean_json_jsontrue_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsontrue_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonTrue._closed_2`
+pub fn c_l_lean_json_jsontrue_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("true")));
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonTrue._closed_3`
+pub fn c_l_lean_json_jsontrue_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 0u8;
+        let x_2 = c_l_lean_json_jsontrue_closed_2();
+        lean_obj::Obj::new_ctor(6, [x_2.clone()], 1)
+            .u8(0, x_1)
+            .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.jsonTrue._closed_4`
+pub fn c_l_lean_json_jsontrue_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_jsontrue_closed_3();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
+        let x_3 = c_l_lean_json_jsontrue_closed_1();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
 /// `Lean.Json.Parser.escapedChar._boxed_const_1`
 pub fn c_l_lean_json_parser_escapedchar_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
@@ -2339,6 +3023,69 @@ pub fn c_l_lean_json_parser_escapedchar_boxed_const_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 92u32;
         lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»`
+pub fn c_l_lean_json_termjson_x25() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_json_termjson_x25_00_closed_5());
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»._closed_0`
+pub fn c_l_lean_json_termjson_x25_00_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("termJson%_")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»._closed_1`
+pub fn c_l_lean_json_termjson_x25_00_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_termjson_x25_00_closed_0();
+        let x_2 = c_l_lean_json_jsonnull_closed_0();
+        let x_3 = c_l_lean_json_json_quot_closed_0();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»._closed_2`
+pub fn c_l_lean_json_termjson_x25_00_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("json% ")));
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»._closed_3`
+pub fn c_l_lean_json_termjson_x25_00_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_termjson_x25_00_closed_2();
+        lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»._closed_4`
+pub fn c_l_lean_json_termjson_x25_00_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_json_quot_closed_12();
+        let x_2 = c_l_lean_json_termjson_x25_00_closed_3();
+        let x_3 = c_l_lean_json_json_quot_closed_8();
+        lean_obj::Obj::new_ctor(2, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Json.«termJson%_»._closed_5`
+pub fn c_l_lean_json_termjson_x25_00_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_json_termjson_x25_00_closed_4();
+        let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
+        let x_3 = c_l_lean_json_termjson_x25_00_closed_1();
+        lean_obj::Obj::new_ctor(3, [x_3.clone(), x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }

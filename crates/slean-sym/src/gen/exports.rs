@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 113a04498966de19
+//! ports.txt fingerprint: d919184ab1e33b7f
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -887,6 +887,14 @@ lean_obj::export! {
     port "Lean.Elab.WF.registerEqnsInfo" = crate::elab::pre_definition::wf::eqns::entry_register_eqns_info {
         fn l_Lean_Elab_WF_registerEqnsInfo(x0: lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition>, x1: lean_types::init::prelude::Name, x2: lean_types::lean::elab::pre_definition::fixed_params::FixedParamPerms, x3: lean_types::lean::meta::args_packer::basic::ArgsPacker, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio () via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Elab_WF_registerEqnsInfo___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.copyPrivateUnfoldTheorem" = crate::elab::pre_definition::wf::eqns::entry_copy_private_unfold_theorem {
+        fn l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_copyPrivateUnfoldTheorem(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::Option<lean_types::init::prelude::Name> via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_copyPrivateUnfoldTheorem___boxed;
+    }
+    port "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.copyPrivateUnfoldTheorem._lam_0" = crate::elab::pre_definition::wf::eqns::copy_unfold_realize_l {
+        fn l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_copyPrivateUnfoldTheorem___lam__0(x0: lean_obj::Obj, x1: u8, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_obj::Obj via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_copyPrivateUnfoldTheorem___lam__0___boxed;
     }
     port "_private.Lean.Elab.PreDefinition.WF.Eqns.0.Lean.Elab.WF.initFn._@.Lean.Elab.PreDefinition.WF.Eqns.2013126914._hygCtx._hyg.2" = crate::trace_startup::init_fn_wf_eqns_getters {
         fn l___private_Lean_Elab_PreDefinition_WF_Eqns_0__Lean_Elab_WF_initFn_00___x40_Lean_Elab_PreDefinition_WF_Eqns_2013126914____hygCtx___hyg_2_(x0: void) -> eio ();

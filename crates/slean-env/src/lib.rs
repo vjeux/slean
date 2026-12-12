@@ -17,6 +17,7 @@ pub mod deprecated_module;
 pub mod env_extension;
 pub mod env_startup;
 pub mod environment;
+pub mod environment_startup;
 pub mod error_explanation;
 pub mod exception;
 pub mod extra_mod_uses;

@@ -3116,6 +3116,8 @@ Lean.Data.Json = module
 Lean.Data = module
 Lean.Data.NameMap = module
 Lean.Data.PPContext = module
+# elab-do: Lean.Data.Json.Elab (the coordinator's FL10 startup chain, #1): its category here, its parsers generated
+Lean.Parser.Category.json = data::json_elab::category_json
 Lean.Util = module
 Lean.Data.Lsp = module
 Lean.PostprocessTraces = module
@@ -3823,6 +3825,15 @@ _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._close
 _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_4._boxed_const_1 = gen_constants::c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_4_boxed_const_1
 _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_3._boxed_const_1 = gen_constants::c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_3_boxed_const_1
 _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1 = gen_constants::c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1
+Lean.Json.jsonFalse = gen_constants::c_l_lean_json_jsonfalse
+Lean.Json.jsonField = gen_constants::c_l_lean_json_jsonfield
+Lean.Json.jsonIdent = gen_constants::c_l_lean_json_jsonident
+Lean.Json.jsonNull = gen_constants::c_l_lean_json_jsonnull
+Lean.Json.jsonTrue = gen_constants::c_l_lean_json_jsontrue
+Lean.Json.json_ = gen_constants::c_l_lean_json_json
+Lean.Json.json.quot = gen_constants::c_l_lean_json_json_quot
+Lean.Json.json-_ = gen_constants::c_l_lean_json_json_x2d
+Lean.Json.termJson%_ = gen_constants::c_l_lean_json_termjson_x25
 Lean.Json.Parser.escapedChar._boxed_const_1 = gen_constants::c_l_lean_json_parser_escapedchar_boxed_const_1
 Lean.Json.Parser.escapedChar._boxed_const_2 = gen_constants::c_l_lean_json_parser_escapedchar_boxed_const_2
 Lean.Json.Parser.escapedChar._boxed_const_3 = gen_constants::c_l_lean_json_parser_escapedchar_boxed_const_3

@@ -1400,6 +1400,14 @@ _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyP
 _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Attributes.2550701167._hygCtx._hyg.2 = pp_attributes::init_fn_pp_no_dot_attr
 _private.Lean.PrettyPrinter.Delaborator.Attributes.0.Lean.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Attributes.4229509627._hygCtx._hyg.2 = pp_attributes::init_fn_validate_lam_0
 _private.Lean.ScopedEnvExtension.0.Lean.initFn._@.Lean.ScopedEnvExtension.3284267871._hygCtx._hyg.2 = scoped_env_extension::init_fn_scoped_env_extensions_ref
+# elab-do: Lean.Environment's startup (the coordinator's FL10 startup chain, #4)
+_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2748517946._hygCtx._hyg.2 = environment_startup::init_fn_env_extensions_ref
+_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2640339748._hygCtx._hyg.2 = environment_startup::init_fn_num_tracked_exts_ref
+_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.948872833._hygCtx._hyg.2 = environment_startup::init_fn_persistent_env_extensions_ref
+_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.2925065011._hygCtx._hyg.2 = environment_startup::init_fn_def_height_override_ext
+_private.Lean.Environment.0.Lean.initFn._lam_0._@.Lean.Environment.2925065011._hygCtx._hyg.2 = environment_startup::dho_mk_initial_l
+_private.Lean.Environment.0.Lean.initFn._@.Lean.Environment.811641457._hygCtx._hyg.4 = environment_startup::init_fn_skip_kernel_tc
+Lean.Kernel.Environment._private_1 = environment_startup::kernel_environment_header_default
 # elab-do (Lean.ReducibilityAttrs' and Lean.Structure's startup, elaborator core's Dec 11 handoff)
 # unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.ctorElim
 # unreferenced (oracle refscan ab32a81f: no reference in slean or Mathlib's compiled code): Lean.ReducibilityStatus.implicitReducible.elim
@@ -1590,6 +1598,7 @@ _private.Lean.Environment.0.Lean.Environment.instTypeNameRealizeConstResult = de
 _private.Lean.Environment.0.Lean.instImpl._@.Lean.Environment.1385329916._hygCtx._hyg.23 = derived::_private_lean_environment_0_lean_inst_impl_lean_environment_1385329916_hyg_ctx_hyg_23
 _private.Lean.Environment.0.Lean.instTypeNameAsyncConsts = derived::_private_lean_environment_0_lean_inst_type_name_async_consts
 # ---- end of derived instances ----
+
 
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.runAndCollectMessages
