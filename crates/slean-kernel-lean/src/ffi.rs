@@ -68,9 +68,28 @@ fn to_kernel_env(elab_env: &Obj) -> Environment {
     })
 }
 
-/// `elab_environment::add`.
-fn elab_add(elab_env: &Obj, d: &Obj, check: bool) -> R<Obj> {
-    let kenv = to_kernel_env(elab_env).add(d, check)?;
+/// `elab_environment::add`. A checked addition may be stood in for by a valid speculative check
+/// of `d` (spec 013 FR9), given the entry point's limits and cancellation token.
+fn elab_add(
+    elab_env: &Obj,
+    d: &Obj,
+    check: bool,
+    max_heartbeat: usize,
+    max_rec_depth: usize,
+    cancel_tk: *mut lean_object,
+) -> R<Obj> {
+    let kenv = {
+        let k = to_kernel_env(elab_env);
+        let spec = if check {
+            crate::spec::consume(&k, d, max_heartbeat, max_rec_depth, cancel_tk)
+        } else {
+            None
+        };
+        match spec {
+            Some(e) => e,
+            None => k.add(d, check)?,
+        }
+    };
     Ok(unsafe {
         Obj::from_owned(lean_elab_environment_update_base_after_kernel_add(
             elab_env.to_obj_arg(),
@@ -234,7 +253,14 @@ unsafe fn elab_add_decl(
     let r = {
         let e = unsafe { Obj::from_owned(env) };
         let d = unsafe { Obj::from_borrowed(decl) };
-        let r = elab_add(&e, &d, check);
+        let r = elab_add(
+            &e,
+            &d,
+            check,
+            max_heartbeat,
+            max_rec_depth,
+            cancel_tk(opt_cancel_tk),
+        );
         drop(d);
         drop(e);
         r

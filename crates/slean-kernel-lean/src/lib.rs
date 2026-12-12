@@ -26,11 +26,14 @@ pub mod nat;
 pub mod obj;
 pub mod quot;
 pub mod sharecommon;
+pub mod spec;
 pub mod type_checker;
 
 /// The kernel entry points this crate exports in place of Lean's C++ ones. A reference from code
-/// the binary runs keeps them in the link.
+/// the binary runs keeps them in the link. Also registers the speculative checks' hook with
+/// `addDecl` when they are on (spec 013 FR9).
 pub fn entry_points() -> Vec<*const ()> {
+    spec::install();
     vec![
         ffi::lean_add_decl as *const (),
         ffi::lean_add_decl_without_checking as *const (),

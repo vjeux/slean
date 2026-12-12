@@ -135,6 +135,37 @@ fn check_stack() -> R<()> {
     Ok(())
 }
 
+/// The stack left above this thread's stack-check threshold: how deep a check starting here may
+/// go before `check_stack` raises `deepRecursion`.
+pub fn stack_available() -> usize {
+    stack_pointer().saturating_sub(stack_threshold())
+}
+
+/// Raises this thread's stack-check threshold by `bytes`, so its checks raise `deepRecursion`
+/// that much earlier (spec 013 FR9: a speculation worker, whose accepted checks must also fit
+/// in the stack of the thread that uses them).
+pub fn set_stack_handicap(bytes: usize) {
+    let t = stack_threshold();
+    STACK_THRESHOLD.with(|s| s.set(t.saturating_add(bytes)));
+}
+
+/// The ticks counted on this thread since the last reset.
+pub fn ticks() -> usize {
+    HEARTBEAT.with(|h| h.get())
+}
+
+/// Sets this thread's tick count, to where a check that a speculation stands in for would have
+/// left it (spec 013 FR9).
+pub fn set_ticks(n: usize) {
+    HEARTBEAT.with(|h| h.set(n));
+}
+
+/// Whether the cancellation token of the current entry point's scope is set.
+pub fn cancel_requested() -> bool {
+    let tk = CANCEL_TK.with(|c| c.get());
+    !tk.is_null() && cancel_tk_is_set(tk)
+}
+
 /// `check_system(component, do_check_interrupted)`. The memory limit (`-M`) is not
 /// checked: it is unset by default.
 pub fn check_system(_component: &str, do_check_interrupted: bool) -> R<()> {

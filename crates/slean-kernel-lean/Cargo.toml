@@ -11,6 +11,9 @@ libc = "0.2"
 rustc-hash = "2"
 slean-leanobj = { path = "../slean-leanobj" }
 slean-rt = { path = "../slean-rt" }
+# The speculative checks (spec 013 FR9): `addDecl`'s kernel check hook and the handles it passes.
+lean-obj = { path = "../lean-obj" }
+slean-env = { path = "../slean-env" }
 
 [dev-dependencies]
 # Unit tests run on slean-rt's own runtime (the `abi` feature defines the C ABI).
