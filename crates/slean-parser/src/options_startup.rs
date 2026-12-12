@@ -121,3 +121,73 @@ pub fn init_fn_set_category_parser_fn() -> Result<(), lean_types::init::system::
     r.set(category_parser_fn_impl_closure().into_obj());
     Ok(())
 }
+
+// src/Lean/Parser/Basic.lean:1767-1769, ported by elaborator core.
+
+/// `categoryParserFnRef`'s initial function, `fun (_ : Name) => whitespace` (the initFn's
+/// `_lam_0`): the category name is ignored and `whitespace` runs on the context and state.
+pub fn category_parser_fn_default(
+    _cat: &lean_obj::Obj,
+    c: lean_obj::Obj,
+    s: lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::Value as _;
+    crate::safe::basic::whitespace(
+        lean_types::lean::parser::types::ParserContext::cast_ref(&c),
+        lean_types::lean::parser::types::ParserState::from_obj(s),
+    )
+    .into_obj()
+}
+
+lean_obj::import! {
+    pap fn category_parser_fn_default_pap() -> lean_obj::closure::Closure = "l___private_Lean_Parser_Basic_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Basic_367397207____hygCtx___hyg_2____boxed" / 3;
+    pap fn category_parser_fn_ext_mk_initial(r: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Parser_Basic_0__Lean_Parser_initFn___lam__0_00___x40_Lean_Parser_Basic_281847278____hygCtx___hyg_2____boxed" / 2;
+}
+
+/// `builtin_initialize categoryParserFnRef : IO.Ref CategoryParserFn ← IO.mkRef fun (_ : Name)
+/// => whitespace`: its `initFn`, a new reference to the initial function's closure.
+pub fn init_fn_category_parser_fn_ref()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(
+        category_parser_fn_default_pap().into_obj(),
+    )
+    .as_obj()
+    .clone())
+}
+
+/// `categoryParserFnExtension`'s initial state, `categoryParserFnRef.get` (the initFn's `_lam_0`,
+/// an `IO` action over the borrowed reference).
+pub fn category_parser_fn_ext_initial(r: &lean_obj::Obj) -> lean_obj::Obj {
+    let v = lean_obj::monad::LeanRef::<lean_obj::Obj>::new(r.clone())
+        .expect("an IO.Ref")
+        .get();
+    lean_obj::closure::est_out(Ok(v))
+}
+
+/// `builtin_initialize categoryParserFnExtension : EnvExtension CategoryParserFn ←
+/// registerEnvExtension $ categoryParserFnRef.get` (`asyncMode := .mainOnly`, `name :=
+/// decl_name%`): its `initFn`.
+pub fn init_fn_category_parser_fn_extension() -> Result<
+    lean_types::lean::environment::EnvExtension<lean_obj::Obj>,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_obj::Value as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let r = lean_calls::lean::parser::basic::CATEGORY_PARSER_FN_REF
+        .get()
+        .clone();
+    lean_calls::lean::environment::register_env_extension::<lean_obj::Obj>(
+        lean_obj::Shared::new(category_parser_fn_ext_mk_initial(r).into_obj()).into_inner(),
+        <lean_types::Option<lean_obj::Obj> as lean_types::OptionApi<lean_obj::Obj>>::none(),
+        AsyncMode::main_only(),
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Parser",
+            "categoryParserFnExtension",
+        ]))
+        .into_inner(),
+        false,
+        false,
+    )
+}
