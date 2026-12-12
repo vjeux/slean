@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f70cb4913d29fed0
+//! ports.txt fingerprint: 52f70727e10b7c42
 
 lean_obj::export! {
     module lean = "Lean";
@@ -6440,6 +6440,12 @@ lean_obj::export! {
     }
     global l_Lean_Lsp_instFromJsonMessageType = crate::data::lsp::inst_from_json_message_type;
     global l_Lean_Lsp_instToJsonMessageType = crate::data::lsp::inst_to_json_message_type;
+    port "Lean.Option.fromJson?._at_.Lean.Lsp.instFromJsonShowMessageResponse.spec_0" = crate::inst_lambdas::show_message_response_from_json {
+        fn l_Lean_Option_fromJson_x3f___at___00Lean_Lsp_instFromJsonShowMessageResponse_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Option.toJson._at_.Lean.Lsp.instToJsonShowMessageResponse.spec_0" = crate::inst_lambdas::show_message_response_to_json {
+        fn l_Lean_Option_toJson___at___00Lean_Lsp_instToJsonShowMessageResponse_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
     global l_Lean_Lsp_instFromJsonShowMessageResponse = crate::gen_constants::c_l_lean_lsp_instfromjsonshowmessageresponse;
     global l_Lean_Lsp_instToJsonShowMessageResponse = crate::gen_constants::c_l_lean_lsp_insttojsonshowmessageresponse;
 }
