@@ -598,6 +598,71 @@ pub fn record_final_impure_decl(env: LeanEnvironment, name: Name) -> LeanEnviron
     crate::lcnf::public_decls_ext::decl_set_insert(env, &ext, name)
 }
 
+/// A `panic!` of `getImpureDeclIndices` (`mkPanicMessageWithDecl` at its line and column).
+fn impure_decl_indices_panic(line: u32, col: u32, msg: &str) {
+    let msg = format!(
+        "PANIC at Lean.Compiler.LCNF.getImpureDeclIndices Lean.Compiler.LCNF.PhaseExt:{line}:{col}: {msg}"
+    );
+    let unit = lean_types::init::prelude::Inhabited::<Obj>::from_obj(Obj::boxed(0));
+    let _ = lean_calls::init::prelude::panic_core(&unit, lean_obj::LString::new(&msg));
+}
+
+/// `getImpureDeclIndices env targets`: each target's index in `declOrderExt`'s order, the most
+/// recently recorded declaration (the head of its list) `set.size`, the next one less. Its two
+/// `assert!`s as compiled: a panic in the loop ends it with `ForInStep`'s default (`done (∅, 0)`),
+/// the final one returns `Std.HashMap`'s default (`∅`).
+pub fn get_impure_decl_indices(
+    env: LeanEnvironment,
+    targets: &lean_obj::LArray<Name>,
+) -> lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat> {
+    use lean_containers::HashMapExt as _;
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::ListApi as _;
+    use lean_types::lean::environment::EnvExtensionApi as _;
+    type Indices = lean_types::lean_std::data::hash_map::basic::HashMap<Name, lean_obj::Nat>;
+    // `let (names, set) := declOrderExt.getState env`, its default `([], {})`.
+    let ext = environment::EnvExtension::<Obj>::from_obj(DECL_ORDER_EXT.get().clone());
+    let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
+        lean_types::Prod::<lean_types::List<Name>, Obj>::new(
+            lean_types::List::nil(),
+            Obj::boxed(1),
+        )
+        .into_obj(),
+    );
+    let st = slean_env::environment::get_state_unsafe(
+        &inst,
+        &ext,
+        env,
+        ext.async_mode(),
+        Name::anonymous(),
+        false,
+    );
+    let st = st.ctor().expect("declOrderExt's state is a pair");
+    let names = lean_types::List::<Name>::cast_ref(st.field(0));
+    let size =
+        lean_types::lean_std::data::tree_set::basic::TreeSet::<Name>::cast_ref(st.field(1)).size();
+    // `Std.HashSet.ofArray targets`: only its membership is read.
+    let target_set: rustc_hash::FxHashSet<NKey> = targets.iter().map(|n| NKey(n.clone())).collect();
+    let mut map = Indices::with_capacity(size);
+    let mut i = size;
+    for name in names.iter() {
+        if target_set.contains(&NKey(name.clone())) {
+            map = map.insert(name.clone(), lean_obj::Nat::small(i));
+        }
+        if i == 0 {
+            impure_decl_indices_panic(234, 4, "assertion violation: i != 0\n    ");
+            map = Indices::empty();
+            break;
+        }
+        i -= 1;
+    }
+    if map.size() != targets.len() {
+        impure_decl_indices_panic(236, 2, "assertion violation: map.size == targets.size\n  ");
+        return Indices::empty();
+    }
+    map
+}
+
 /// `declLt a b`: `Name.quickLt a.name b.name`.
 pub fn decl_lt(_pu: Purity, a: &Decl, b: &Decl) -> bool {
     lean_calls::lean::data::name::quick_lt(decl_name(a), decl_name(b))

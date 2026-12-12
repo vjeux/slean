@@ -4,7 +4,7 @@ spec 019 FR1 (exact output): `Lean.Compiler.LCNF.PhaseExt`'s lookups and saves, 
 (they used to run the compiled originals), against Lean's own: `getDeclAt?` per phase (the impure
 phase's error included), `getLocalDeclAt?`, `getLocalImpureDecl?`, `getImpureSignature?`, a
 declaration saved with `Decl.saveBase`/`saveMono` read back, and the module's `.olean` (the saved
-declarations are not exported: they name no public declaration).
+declarations are not exported: they name no public declaration), and `getImpureDeclIndices`.
 -/
 
 open Lean Compiler LCNF
@@ -48,3 +48,7 @@ def describe (d? : Option (Decl pu)) : String :=
   IO.println s!"saved mono: {describe (← getDeclAt? `fooMonoCopy .mono)}"
   let d ← (getLocalDeclAt? `fooCopy .base).run
   IO.println s!"saved base, local: {describe d}"
+
+#eval show CoreM Unit from do
+  let m := getImpureDeclIndices (← getEnv) #[``foo, ``bar, ``describe]
+  IO.println s!"impure indices: foo {m[``foo]?}, bar {m[``bar]?}, describe {m[``describe]?}, size {m.size}"
