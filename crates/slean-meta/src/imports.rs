@@ -523,11 +523,9 @@ pub fn instance_extension_env_extension() -> lean_types::lean::environment::EnvE
     lean_types::lean::environment::EnvExtension::<Obj>::cast_ref(ext.as_obj()).clone()
 }
 
-/// `synthInstanceConfig` (private in Lean/Meta/SynthInstance.lean).
+/// `synthInstanceConfig` (private in Lean/Meta/SynthInstance.lean): the own constant.
 pub fn synth_instance_config() -> MetaConfig {
-    lc::meta::synth_instance::SYNTH_INSTANCE_CONFIG
-        .get()
-        .clone()
+    crate::synth_instance_startup::synth_instance_config()
 }
 
 /// `isDefEqStuckExceptionId`'s index.
