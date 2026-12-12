@@ -88,6 +88,9 @@ Lean.Meta.Sym.Simp.SimpM	SimpM	9	--r-r-c-c
 Lean.Meta.Sym.Canon.CanonM	CanonM	7	s-r-c-c
 # `ReaderT PolyConfig (OptionT SymM)`: the `OptionT` layer adds no argument.
 Lean.Meta.Sym.Arith.PolyM	PolyM	7	--r-c-c
+# `DefEqM := ReaderT DefEqM.Context SymM` (Lean/Meta/Sym/Pattern.lean: `isDefEqMainImpl`, the
+# `lean_sym_def_eq` export).
+_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.DefEqM	DefEqM	7	--r-c-c
 # `ReaderT NormM.Context (StateRefT NormM.State SymM)`: pointer-keyed state, restored.
 Lean.Meta.Sym.Arith.NormM	NormM	8	-r-r-c-c
 # bv_decide's reflection and CEGAR monads: pointer-keyed caches and the solver, restored.

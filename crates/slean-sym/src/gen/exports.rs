@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e8daa65ef68c8fd
+//! ports.txt fingerprint: bf4502951fb8326d
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -4424,6 +4424,10 @@ lean_obj::export! {
     port "Lean.Meta.Sym.isDefEqS" = crate::pattern::entry_is_def_eq_s {
         fn l_Lean_Meta_Sym_isDefEqS(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: bool, x3: bool, x4: lean_obj::LArray<lean_types::lean::expr::MVarId>, x5: lean_obj::LArray<lean_types::lean::expr::MVarId>, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio bool via lean_types::monad::SymM<'_>;
         boxed l_Lean_Meta_Sym_isDefEqS___boxed;
+    }
+    port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqMainImpl" = crate::pattern::entry_is_def_eq_main_impl {
+        fn lean_sym_def_eq(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot owned, x3: slot owned, x4: slot owned restored, x5: slot owned, x6: slot owned cell, x7: slot owned, x8: slot owned cell, x9: void) -> eio bool via lean_types::monad::DefEqM<'_>;
+        boxed l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_isDefEqMainImpl___boxed;
     }
     port "_private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.isDefEqTypes" = crate::pattern::entry_is_def_eq_types {
         fn l___private_Lean_Meta_Sym_Pattern_0__Lean_Meta_Sym_isDefEqTypes(x0: lean_types::lean::expr::Expr, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio bool via lean_types::monad::MetaM<'_>;
