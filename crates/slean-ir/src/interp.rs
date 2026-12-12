@@ -489,9 +489,21 @@ thread_local! {
     /// This thread's last top-level interpreter (see [`with_interpreter`]), over an environment
     /// that holds references to the objects it reads ([`Env::owned`]), so they stay alive and
     /// their identity unique while it waits. `ManuallyDrop`: no thread-exit destructor, which
-    /// could run after the Lean runtime finalized; a thread's last one is left to the process.
+    /// could run after the Lean runtime finalized; a thread finalizer ([`drop_cached`]) drops it
+    /// at the end of the thread's Lean code, and the main thread's is left to the process.
     static CACHED: RefCell<ManuallyDrop<Option<Box<Interp>>>> =
         const { RefCell::new(ManuallyDrop::new(None)) };
+    /// Whether [`drop_cached`] is registered as this thread's finalizer.
+    static CACHED_FINALIZER: Cell<bool> = const { Cell::new(false) };
+}
+
+/// Drops this thread's cached interpreter: a thread finalizer, run at the end of the thread's Lean
+/// code while the runtime is alive (a dedicated task's thread ends with its task: each one kept
+/// its interpreter, 2.4 KB and the objects it held, until the process exited).
+extern "C" fn drop_cached(_: *mut c_void) {
+    CACHED_FINALIZER.with(|r| r.set(false));
+    let cached = CACHED.with(|c| c.borrow_mut().take());
+    drop(cached);
 }
 
 struct Restore(*const Interp);
@@ -531,6 +543,9 @@ pub fn with_interpreter<R>(env: Arc<dyn Env>, f: impl FnOnce(&Interp) -> R) -> R
     };
     // Not kept when `f` unwinds: its frames may be half-popped.
     CACHED.with(|c| **c.borrow_mut() = Some(cached));
+    if !CACHED_FINALIZER.with(|r| r.replace(true)) {
+        abi::register_thread_finalizer(drop_cached, std::ptr::null_mut());
+    }
     r
 }
 
