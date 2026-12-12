@@ -1,0 +1,8 @@
+{"module": "Lean.Meta.Tactic.Ext", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.Tactic.Ext","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Ext"},
+{"boxed":"l_Lean_Meta_Ext_ExtTheorems_contains___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Ext.ExtTheorems.contains","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Ext_ExtTheorems_contains"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Ext.ExtTheorems.eraseCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Ext_ExtTheorems_eraseCore"},
+{"boxed":null,"by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.Meta.Ext.extExtension","form":"global","modules":4,"references":6,"symbol":"l_Lean_Meta_Ext_extExtension"},
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Meta.Ext.instInhabitedExtTheorems.default","form":"global","modules":4,"references":5,"symbol":"l_Lean_Meta_Ext_instInhabitedExtTheorems_default"},
+{"boxed":"l_Lean_Meta_Ext_isExtTheorem___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Ext.isExtTheorem._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Ext_isExtTheorem___redArg"}
+]}

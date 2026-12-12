@@ -1,0 +1,8 @@
+{"module": "Lean.Data.AssocList", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Data.AssocList","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Data_AssocList"},
+{"boxed":"l_Lean_AssocList_any___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.AssocList.any._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_AssocList_any___redArg"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.AssocList.forM._redArg","form":"call","modules":1,"references":4,"symbol":"l_Lean_AssocList_forM___redArg"},
+{"boxed":"l_Lean_AssocList_isEmpty___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.AssocList.isEmpty._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_AssocList_isEmpty___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.AssocList.mapVal._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_AssocList_mapVal___redArg"},
+{"boxed":"l_Lean_AssocList_toList___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.AssocList.toList._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_AssocList_toList___redArg"}
+]}

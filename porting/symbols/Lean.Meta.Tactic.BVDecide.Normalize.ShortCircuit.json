@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.Normalize.ShortCircuit","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_BVDecide_Normalize_ShortCircuit"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass","form":"global","modules":1,"references":1,"symbol":"l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass"}
+]}

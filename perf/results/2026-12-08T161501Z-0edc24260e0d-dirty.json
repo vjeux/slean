@@ -1,0 +1,217 @@
+{
+  "date": "2026-12-08T16:15:01Z",
+  "commit": "0edc24260e0d-dirty",
+  "slean": "4774cb44a8ce",
+  "reference": "Lean (version 4.36.0, x86_64-unknown-linux-gnu, commit 611c117bfaf7b7ae1cfcf246ce6fba31e8f509e9, Release)",
+  "machine": {
+    "cpu": "AMD EPYC-Genoa Processor",
+    "logical_cpus": 40,
+    "physical_cores": 40,
+    "memory_gib": 98.1,
+    "os": "CentOS Stream 9",
+    "kernel": "6.16.1"
+  },
+  "runs": 2,
+  "items": [
+    {
+      "corpus": "mathlib",
+      "id": "olean/Mathlib",
+      "mode": "kernel",
+      "reference": {
+        "instructions": 10705075655424,
+        "wall_s": 1845.408671717,
+        "user_s": 1814.797772,
+        "sys_s": 8.009926,
+        "max_rss_kb": 9320608,
+        "major_faults": 1086
+      },
+      "slean": {
+        "instructions": 1296489429784,
+        "wall_s": 17.022356786,
+        "user_s": 437.908915,
+        "sys_s": 13.046529,
+        "max_rss_kb": 25398332,
+        "major_faults": 0
+      },
+      "notes": [
+        "leanchecker's replay skips unsafe and partial constants, which slean checks"
+      ]
+    }
+  ],
+  "port": {
+    "modules": 1424,
+    "ported_modules": 24,
+    "lines": 210446,
+    "ported_lines": 1079,
+    "areas": [
+      [
+        "Lake",
+        165,
+        3,
+        20692,
+        275
+      ],
+      [
+        "LakeMain",
+        1,
+        0,
+        7,
+        0
+      ],
+      [
+        "Lean",
+        51,
+        10,
+        11228,
+        385
+      ],
+      [
+        "Lean.Cadical",
+        3,
+        0,
+        281,
+        0
+      ],
+      [
+        "Lean.Compiler",
+        119,
+        0,
+        18527,
+        0
+      ],
+      [
+        "Lean.Data",
+        67,
+        0,
+        7388,
+        0
+      ],
+      [
+        "Lean.DocString",
+        11,
+        0,
+        4492,
+        0
+      ],
+      [
+        "Lean.Elab",
+        323,
+        1,
+        52131,
+        37
+      ],
+      [
+        "Lean.Language",
+        5,
+        0,
+        934,
+        0
+      ],
+      [
+        "Lean.LibrarySuggestions",
+        6,
+        0,
+        560,
+        0
+      ],
+      [
+        "Lean.Linter",
+        34,
+        0,
+        2434,
+        0
+      ],
+      [
+        "Lean.Meta",
+        494,
+        10,
+        68274,
+        382
+      ],
+      [
+        "Lean.Parser",
+        18,
+        0,
+        4774,
+        0
+      ],
+      [
+        "Lean.ParserCompiler",
+        2,
+        0,
+        166,
+        0
+      ],
+      [
+        "Lean.PostprocessTraces",
+        5,
+        0,
+        316,
+        0
+      ],
+      [
+        "Lean.PrettyPrinter",
+        14,
+        0,
+        3548,
+        0
+      ],
+      [
+        "Lean.Server",
+        45,
+        0,
+        9985,
+        0
+      ],
+      [
+        "Lean.Util",
+        45,
+        0,
+        2622,
+        0
+      ],
+      [
+        "Lean.Widget",
+        10,
+        0,
+        962,
+        0
+      ],
+      [
+        "LeanChecker",
+        1,
+        0,
+        114,
+        0
+      ],
+      [
+        "LeanExport",
+        3,
+        0,
+        835,
+        0
+      ],
+      [
+        "LeanIR",
+        1,
+        0,
+        130,
+        0
+      ],
+      [
+        "Leanc",
+        1,
+        0,
+        46,
+        0
+      ]
+    ],
+    "partial": [
+      [
+        "Lean.Environment",
+        186,
+        392
+      ]
+    ]
+  }
+}

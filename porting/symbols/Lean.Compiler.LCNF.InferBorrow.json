@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.InferBorrow", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.InferBorrow","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_InferBorrow"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.inferBorrow","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_inferBorrow"}
+]}

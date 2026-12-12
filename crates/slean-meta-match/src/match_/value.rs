@@ -1,0 +1,66 @@
+//! `Lean.Meta.Match.Value` (`Lean/Meta/Match/Value.lean`): which terms the match compiler
+//! splits on with `caseValues`.
+
+use crate::util::*;
+use lean_types::lean::expr::Expr;
+use lean_types::prelude::*;
+use slean_meta::basic::MetaM;
+use slean_meta::lit_values as lv;
+
+/// `isMatchValue e`: whether `e` is a term that the `match` compiler processes with
+/// `caseValues`.
+pub fn is_match_value(m: &mut MetaM<'_>, e: &Expr) -> R<bool> {
+    let e = instantiate_mvars(m, e.clone());
+    if lv::get_nat_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_int_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_fin_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_bit_vec_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_string_value_q(&e).is_some() {
+        return Ok(true);
+    }
+    if lv::get_char_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_uint8_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_uint16_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_uint32_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lv::get_uint64_value_q(m, &e)?.is_some() {
+        return Ok(true);
+    }
+    if lean_calls::lean::meta::lit_values::get_float_value_q(m, e.clone())?
+        .get()
+        .is_some()
+    {
+        return Ok(true);
+    }
+    if lean_calls::lean::meta::lit_values::get_float32_value_q(m, e)?
+        .get()
+        .is_some()
+    {
+        return Ok(true);
+    }
+    Ok(false)
+}
+
+/// The compiled entries.
+pub mod exports {
+    use super::*;
+
+    pub fn is_match_value(m: &mut MetaM<'_>, e: Expr) -> R<bool> {
+        super::is_match_value(m, &e)
+    }
+}

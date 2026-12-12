@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Tactic.Conv.Pattern", "symbols": [
+{"boxed":null,"by_library":{"Lean":1,"Mathlib":1},"decl":"Lean.Elab.Tactic.Conv.Pattern","form":"init","modules":2,"references":2,"symbol":"initialize_Lean_Elab_Tactic_Conv_Pattern"},
+{"boxed":"l_Lean_Elab_Tactic_Conv_matchPattern_x3f___boxed","by_library":{"Mathlib":1},"decl":"Lean.Elab.Tactic.Conv.matchPattern?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_Tactic_Conv_matchPattern_x3f"}
+]}

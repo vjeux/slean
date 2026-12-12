@@ -1,0 +1,7 @@
+{"module": "Lean.Util.FoldConsts", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":2},"decl":"Lean.Util.FoldConsts","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Util_FoldConsts"},
+{"boxed":null,"by_library":{"ImportGraph":5,"Lean":2},"decl":"Lean.ConstantInfo.getUsedConstantsAsSet","form":"call","modules":2,"references":7,"symbol":"l_Lean_ConstantInfo_getUsedConstantsAsSet"},
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"ImportGraph":1,"Lean":4,"Mathlib":5},"decl":"Lean.Expr.FoldConstsImpl.fold._redArg","form":"call","modules":9,"references":12,"symbol":"l_Lean_Expr_FoldConstsImpl_fold___redArg"},
+{"boxed":null,"by_library":{"Batteries":12,"Lean":5,"Mathlib":2},"decl":"Lean.Expr.getUsedConstants","form":"call","modules":10,"references":19,"symbol":"l_Lean_Expr_getUsedConstants"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Expr.getUsedConstantsAsSet","form":"call","modules":2,"references":3,"symbol":"l_Lean_Expr_getUsedConstantsAsSet"}
+]}
