@@ -2049,4 +2049,3 @@ pub fn simp_global_config() -> lean_types::lean::meta::basic::ConfigWithKey {
         .get()
         .clone()
 }
-

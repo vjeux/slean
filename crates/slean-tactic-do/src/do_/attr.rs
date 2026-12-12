@@ -1546,7 +1546,6 @@ pub fn do_mk_spec_ext_finalize(s: &lean_obj::Obj) -> lean_obj::Obj {
     mk_spec_ext_finalize(s)
 }
 
-
 pub mod exports {
     use super::*;
     pub use super::{

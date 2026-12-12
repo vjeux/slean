@@ -1523,8 +1523,7 @@ Lean.Elab.PreDefinition.WF = module
 # Sym.SymM's startup code (kernel perf, the all-Rust finish line's init steps)
 _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.2410647589._hygCtx._hyg.2 = sym_m_startup::init_fn_sym_issues
 _private.Lean.Meta.Sym.SymM.0.Lean.Meta.Sym.initFn._@.Lean.Meta.Sym.SymM.1317853661._hygCtx._hyg.2 = sym_m_startup::init_fn_sym_extensions_ref
-# NormM's monad instances and their lambdas (all-Rust finish line init gaps / unresolved symbols)
-# NormM instances' lambdas, which the generated instance constants reference
+# NormM instances' lambdas, which the generated instance constants reference (all-Rust finish line)
 Lean.Meta.Sym.Arith.instMonadCommRingNormM._lam_0 = arith::norm::norm_comm_ring_get (via Lean.Meta.Sym.Arith.NormM)
 Lean.Meta.Sym.Arith.instMonadCommRingNormM._lam_2 = arith::norm::norm_comm_ring_modify (via Lean.Meta.Sym.Arith.NormM)
 Lean.Meta.Sym.Arith.instMonadCommSemiringNormM._lam_0 = arith::norm::norm_comm_semiring_get (via Lean.Meta.Sym.Arith.NormM)
