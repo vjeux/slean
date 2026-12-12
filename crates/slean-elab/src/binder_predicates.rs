@@ -12,6 +12,13 @@ static K_LOCAL: LeanLazy<Name> =
 
 /// `checkBinderPredicate stx` (the `binder_predicate` missing-docs handler): a global binder
 /// predicate without a doc comment is linted at its pattern, or at its `(name := …)`.
+#[lean_obj::builtin_registrar(
+    "Lean.Linter.MissingDocs.addBuiltinHandler",
+    names = "Lean.Parser.Command.binderPredicate",
+    arity = "4",
+    decl = "Lean.Elab.Command.checkBinderPredicate",
+    lean_src = "Lean/Elab/BinderPredicates.lean:36"
+)]
 pub fn check_binder_predicate(m: &mut CommandM<'_>, stx: &Syntax) -> Result<(), Exception> {
     use crate::quot::arg;
     let kind = lean_calls::init::prelude::get_kind(arg(&arg(&arg(stx, 2), 0), 0));

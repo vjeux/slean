@@ -611,10 +611,24 @@ pub mod config_exports {
         super::elab_config(t, recover, struct_name, items)
     }
 
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.Tactic.configElab",
+        arity = "4",
+        decl = "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkConfigElab",
+        lean_src = "Lean/Elab/Tactic/Config.lean:200"
+    )]
     pub fn check_config_elab(c: &mut lean_types::monad::CommandM<'_>, stx: &Syntax) -> Res<()> {
         super::check_config_elab(c, stx)
     }
 
+    #[lean_obj::builtin_registrar(
+        "Lean.Linter.MissingDocs.addBuiltinHandler",
+        names = "Lean.Elab.Tactic.commandConfigElab",
+        arity = "4",
+        decl = "_private.Lean.Elab.Tactic.Config.0.Lean.Elab.Tactic.checkCommandConfigElab",
+        lean_src = "Lean/Elab/Tactic/Config.lean:217"
+    )]
     pub fn check_command_config_elab(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: &Syntax,
