@@ -1428,6 +1428,301 @@ pub fn lift_macro_m<H: MacroLiftM>(
     })
 }
 
+/// The instances [`lift_macro_m_entry`]'s continuations capture, and then what it reads, in order:
+/// indices into their `caps`.
+mod lift_caps {
+    pub const MONAD: usize = 0;
+    pub const ADAPTER: usize = 1;
+    pub const ENV_INST: usize = 2;
+    pub const REC_DEPTH: usize = 3;
+    pub const ERROR: usize = 4;
+    pub const RESOLVE: usize = 5;
+    pub const TRACE: usize = 6;
+    pub const OPTIONS: usize = 7;
+    pub const MSG_CTX: usize = 8;
+    pub const X: usize = 9;
+    /// The values read, in `liftMacroM`'s order: the environment, the options, the current
+    /// namespace, the open declarations, the reference, the current macro scope, the quotation
+    /// context, the recursion depth, the maximum recursion depth, the next macro scope.
+    pub const READ: usize = 10;
+    pub const N_READ: usize = 10;
+}
+
+/// `liftMacroM x` over its instances (Lean.Elab.Util; its erased monad and type dropped), as
+/// compiled code calls it (`adaptMacro`, and user code that inlines it): [`lift_macro_m_with`]'s
+/// steps through the monad's dictionaries. It reads the environment, options, namespace and open
+/// declarations, the reference (`MonadError`'s), the macro scope and quotation context
+/// (`MonadMacroAdapter`'s `MonadQuotation`), the recursion depths and the next macro scope, in
+/// that order; runs `x` with the macro methods over them; then throws as `liftMacroM` does
+/// (`throwUnsupportedSyntax`, `throwMaxRecDepthAt`, `throwErrorAt`), or records the expanded
+/// macros' modules (`recordExtraModUseFromDecl (isMeta := true)`), stores the next macro scope
+/// and traces the macro's messages, oldest first, before returning the value. `MonadLiftT IO m`
+/// is unused, as in Lean's. Its `_redArg` (which `adaptMacro` calls) is this entry, through the
+/// export glue.
+#[allow(clippy::too_many_arguments)]
+pub fn lift_macro_m_entry(
+    monad: lean_types::init::prelude::Monad<lean_obj::Obj>,
+    adapter: lean_types::lean::elab::util::MonadMacroAdapter<lean_obj::Obj>,
+    menv: lean_types::lean::environment::MonadEnv<lean_obj::Obj>,
+    rec_depth: lean_types::lean::exception::MonadRecDepth<lean_obj::Obj>,
+    error: lean_types::lean::exception::MonadError<lean_obj::Obj>,
+    resolve: lean_types::lean::resolve_name::MonadResolveName<lean_obj::Obj>,
+    trace: lean_types::lean::util::trace::MonadTrace<lean_obj::Obj>,
+    options: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>,
+    msg_ctx: lean_types::lean::message::AddMessageContext<lean_obj::Obj>,
+    _lift_io: &lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>,
+    x: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let caps = vec![
+        monad.into_obj(),
+        adapter.into_obj(),
+        menv.into_obj(),
+        rec_depth.into_obj(),
+        error.into_obj(),
+        resolve.into_obj(),
+        trace.into_obj(),
+        options.into_obj(),
+        msg_ctx.into_obj(),
+        x,
+    ];
+    lift_macro_m_read(caps)
+}
+
+/// The next read of [`lift_macro_m_entry`] (`caps` holds the instances and the earlier reads),
+/// then the one after, then the run.
+fn lift_macro_m_read(caps: Vec<lean_obj::Obj>) -> lean_obj::Obj {
+    use lean_types::init::prelude::{
+        MonadQuotation, MonadQuotationApi as _, MonadRef, MonadRefApi as _,
+    };
+    use lean_types::lean::data::options::{MonadOptions, MonadOptionsApi as _};
+    use lean_types::lean::elab::util::{MonadMacroAdapter, MonadMacroAdapterApi as _};
+    use lean_types::lean::environment::{MonadEnv, MonadEnvApi as _};
+    use lean_types::lean::exception::{
+        MonadError, MonadErrorApi as _, MonadRecDepth, MonadRecDepthApi as _,
+    };
+    use lean_types::lean::resolve_name::{MonadResolveName, MonadResolveNameApi as _};
+    use lift_caps::*;
+    let i = caps.len() - READ;
+    if i == N_READ {
+        return lift_macro_m_run(&caps);
+    }
+    let quotation = |c: &[lean_obj::Obj]| -> MonadQuotation<lean_obj::Obj> {
+        MonadMacroAdapter::<lean_obj::Obj>::cast_ref(&c[ADAPTER])
+            .to_monad_quotation()
+            .clone()
+    };
+    let action = match i {
+        0 => MonadEnv::<lean_obj::Obj>::cast_ref(&caps[ENV_INST])
+            .get_env()
+            .clone(),
+        1 => MonadOptions::<lean_obj::Obj>::cast_ref(&caps[OPTIONS])
+            .get_options()
+            .clone(),
+        2 => MonadResolveName::<lean_obj::Obj>::cast_ref(&caps[RESOLVE])
+            .get_curr_namespace()
+            .clone(),
+        3 => MonadResolveName::<lean_obj::Obj>::cast_ref(&caps[RESOLVE])
+            .get_open_decls()
+            .clone(),
+        4 => {
+            let r: MonadRef<lean_obj::Obj> = MonadError::<lean_obj::Obj>::cast_ref(&caps[ERROR])
+                .to_monad_ref()
+                .clone();
+            r.get_ref().clone()
+        }
+        5 => quotation(&caps).get_curr_macro_scope().clone(),
+        6 => quotation(&caps).get_context().clone(),
+        7 => MonadRecDepth::<lean_obj::Obj>::cast_ref(&caps[REC_DEPTH])
+            .get_rec_depth()
+            .clone(),
+        8 => MonadRecDepth::<lean_obj::Obj>::cast_ref(&caps[REC_DEPTH])
+            .get_max_rec_depth()
+            .clone(),
+        _ => MonadMacroAdapter::<lean_obj::Obj>::cast_ref(&caps[ADAPTER])
+            .get_next_macro_scope()
+            .clone(),
+    };
+    let d = slean_data::monad::Dict::of(&caps[MONAD]);
+    d.bind_with(action, caps, |c, v| {
+        let mut caps = c.to_vec();
+        caps.push(v);
+        lift_macro_m_read(caps)
+    })
+}
+
+/// [`lift_macro_m_entry`] once everything is read: `x` run, and its result turned into the
+/// monad's.
+fn lift_macro_m_run(c: &[lean_obj::Obj]) -> lean_obj::Obj {
+    use lean_types::ProdApi as _;
+    use lean_types::init::prelude::{ContextApi as _, ExceptionView, ResultView, StateApi as _};
+    use lean_types::lean::elab::util::{MonadMacroAdapter, MonadMacroAdapterApi as _};
+    use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
+    use lift_caps::*;
+    let r = |k: usize| c[READ + k].clone();
+    let methods = macro_methods(
+        Value::from_obj(r(0)),
+        Value::from_obj(r(1)),
+        Name::from_obj(r(2)),
+        Value::from_obj(r(3)),
+    );
+    // `Macro.Context`: methods, quotation context, macro scope, recursion depths, reference.
+    let ctx = lean_types::init::prelude::Context::mk(
+        methods.into_obj(),
+        Value::from_obj(r(6)),
+        Value::from_obj(r(5)),
+        Value::from_obj(r(7)),
+        Value::from_obj(r(8)),
+        Value::from_obj(r(4)),
+    );
+    let st = lean_types::init::prelude::State::mk(Value::from_obj(r(9)), List::nil(), List::nil());
+    let res =
+        lean_obj::closure::Closure::cast_ref(&c[X]).apply(vec![ctx.into_obj(), st.into_obj()]);
+    let res = lean_types::init::prelude::Result::<
+        lean_types::init::prelude::Exception,
+        lean_types::init::prelude::State,
+        lean_obj::Obj,
+    >::from_obj(res);
+    let error = MonadError::<lean_obj::Obj>::cast_ref(&c[ERROR]);
+    let text = |s: &lean_obj::LString| {
+        use lean_types::init::data::format::basic::FormatApi as _;
+        lean_calls::lean::message::of_format(lean_types::init::data::format::basic::Format::text(
+            s.clone(),
+        ))
+    };
+    match res.view() {
+        ResultView::Error { a0: ex, .. } => match ex.view() {
+            ExceptionView::Error { a0: r#ref, a1: msg } => {
+                if msg.as_str()
+                    == lean_calls::init::prelude::MAX_REC_DEPTH_ERROR_MESSAGE
+                        .get()
+                        .as_str()
+                {
+                    slean_env::exception::throw_max_rec_depth_at(error.clone(), r#ref.clone())
+                } else {
+                    slean_env::exception::throw_error_at(
+                        Value::from_obj(c[MONAD].clone()),
+                        error.clone(),
+                        r#ref.clone(),
+                        text(msg),
+                    )
+                }
+            }
+            _ => crate::exception::throw_unsupported_syntax(error.to_monad_except_of().clone()),
+        },
+        ResultView::Ok { a0: a, a1: s } => {
+            let d = slean_data::monad::Dict::of(&c[MONAD]);
+            let decls: Vec<lean_obj::Obj> = s
+                .expanded_macro_decls()
+                .iter()
+                .map(|n| n.clone().into_obj())
+                .collect();
+            // the traces, oldest first, as `(class, message)` pairs
+            let traces: Vec<lean_obj::Obj> = {
+                let msgs: Vec<_> = s.trace_msgs().iter().cloned().collect();
+                msgs.into_iter()
+                    .rev()
+                    .map(|m| {
+                        lean_types::Prod::<Name, lean_types::lean::message::MessageData>::new(
+                            m.fst().clone(),
+                            text(m.snd()),
+                        )
+                        .into_obj()
+                    })
+                    .collect()
+            };
+            let set_scope = lean_obj::closure::Closure::cast_ref(
+                MonadMacroAdapter::<lean_obj::Obj>::cast_ref(&c[ADAPTER]).set_next_macro_scope(),
+            )
+            .apply1(s.macro_scope().clone().into_obj());
+            // the instances, then the traces, the scope's update and the value
+            let mut caps = c[..X].to_vec();
+            caps.push(lean_obj::LArray::from_vec(traces).into_obj());
+            caps.push(set_scope);
+            caps.push(a.clone());
+            let recorded = d.fold_with(
+                lean_obj::LArray::from_vec(decls),
+                0,
+                lean_obj::Obj::boxed(0),
+                c[..X].to_vec(),
+                lift_macro_m_record,
+            );
+            d.bind_with(recorded, caps, |c, _| {
+                let d = slean_data::monad::Dict::of(&c[MONAD]);
+                let set_scope = c[c.len() - 2].clone();
+                d.bind_with(set_scope, c.to_vec(), |c, _| {
+                    let d = slean_data::monad::Dict::of(&c[MONAD]);
+                    let n = c.len();
+                    let traced = d.fold_with(
+                        lean_obj::LArray::from_obj(c[n - 3].clone()),
+                        0,
+                        lean_obj::Obj::boxed(0),
+                        c[..X].to_vec(),
+                        lift_macro_m_trace,
+                    );
+                    d.bind_with(traced, vec![c[MONAD].clone(), c[n - 1].clone()], |c, _| {
+                        slean_data::monad::Dict::of(&c[0]).pure(c[1].clone())
+                    })
+                })
+            })
+        }
+        #[allow(unreachable_patterns)]
+        _ => unreachable!("EStateM.Result has two constructors"),
+    }
+}
+
+/// `recordExtraModUseFromDecl (isMeta := true) n` for an expanded macro's declaration `n`
+/// ([`lift_macro_m_run`]'s fold; `c`: the instances).
+fn lift_macro_m_record(
+    _: &slean_data::monad::Dict,
+    c: &[lean_obj::Obj],
+    _: lean_obj::Obj,
+    n: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
+    use lift_caps::*;
+    slean_env::extra_mod_uses::record_extra_mod_use_from_decl_m(
+        Value::from_obj(c[MONAD].clone()),
+        Value::from_obj(c[ENV_INST].clone()),
+        Value::from_obj(c[TRACE].clone()),
+        Value::from_obj(c[OPTIONS].clone()),
+        MonadError::<lean_obj::Obj>::cast_ref(&c[ERROR])
+            .to_monad_ref()
+            .clone(),
+        Value::from_obj(c[MSG_CTX].clone()),
+        Name::from_obj(n.clone()),
+        true,
+    )
+}
+
+/// `trace cls fun _ => msg` for one of the macro's traces, a `(cls, msg)` pair
+/// ([`lift_macro_m_run`]'s fold; `c`: the instances).
+fn lift_macro_m_trace(
+    _: &slean_data::monad::Dict,
+    c: &[lean_obj::Obj],
+    _: lean_obj::Obj,
+    m: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_types::ProdApi as _;
+    use lean_types::lean::exception::{MonadError, MonadErrorApi as _};
+    use lift_caps::*;
+    let m = lean_types::Prod::<Name, lean_types::lean::message::MessageData>::cast_ref(m);
+    let msg =
+        lean_obj::closure::Closure::from_fn_with(vec![m.snd().clone().into_obj()], 1, |c, _| {
+            c[0].clone()
+        });
+    slean_data::util::trace::trace(
+        Value::from_obj(c[MONAD].clone()),
+        Value::from_obj(c[TRACE].clone()),
+        MonadError::<lean_obj::Obj>::cast_ref(&c[ERROR])
+            .to_monad_ref()
+            .clone(),
+        Value::from_obj(c[MSG_CTX].clone()),
+        Value::from_obj(c[OPTIONS].clone()),
+        m.fst().clone(),
+        msg.into_obj(),
+    )
+}
+
 /// [`lift_macro_m`] of a `MacroM` computation given as a Rust function of the macro context and
 /// state, giving the `EStateM.Result` object.
 pub fn lift_macro_m_with<H: MacroLiftM>(
