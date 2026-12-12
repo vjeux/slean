@@ -2918,4 +2918,6 @@ _private.Lean.Compiler.LCNF.Specialize.0.Lean.Compiler.LCNF.Specialize.instMonad
 Lean.Compiler.LCNF.toposortPass = gen_constants::c_l_lean_compiler_lcnf_toposortpass
 Lean.Compiler.term◾ = gen_constants::c_l_lean_compiler_term_u25fe
 Lean.Compiler.LCNF.checkTemplateVisibility = gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility
+Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkMeta.go.spec_1 = gen_constants::d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checkmeta_go_spec_1
+Lean.Option.get._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.shouldExportBody.spec_0 = gen_constants::d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_shouldexportbody_spec_0
 # ---- end of generated constants ----
