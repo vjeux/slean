@@ -173,11 +173,17 @@ pub fn item_check_failure(c: &ItemCheck) -> Option<String> {
 /// 31 Lake tests as "slean was not run" and still passed).
 pub const STANDING_DECLINES: &[&str] = &["tests/elab/3554.lean", "tests/misc_dir/rc_sticky"];
 
-/// The declined items of a landing gate's plain run outside [`STANDING_DECLINES`].
+/// The declined items of a landing gate's plain run outside [`STANDING_DECLINES`] and Lean's
+/// tests on the deferred heartbeat list (spec 001 FR5: a listed test whose difference involves
+/// heartbeats is declined by design, so its decline is standing too).
 pub fn unexpected_declines<'a>(declined: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let deferred = crate::deferred::parse(crate::deferred::LIST);
     declined
         .into_iter()
-        .filter(|id| !STANDING_DECLINES.contains(id))
+        .filter(|id| {
+            !STANDING_DECLINES.contains(id)
+                && !deferred.contains_key(&("lean-tests".to_string(), id.to_string()))
+        })
         .map(String::from)
         .collect()
 }
@@ -222,6 +228,8 @@ mod tests {
         assert!(
             unexpected_declines(["tests/elab/3554.lean", "tests/misc_dir/rc_sticky"]).is_empty()
         );
+        // a test on the deferred heartbeat list is a standing decline as well
+        assert!(unexpected_declines(["tests/elab/try_heartbeats.lean"]).is_empty());
         assert_eq!(
             unexpected_declines(["tests/elab/3554.lean", "tests/lake/tests/env"]),
             vec!["tests/lake/tests/env".to_string()]
