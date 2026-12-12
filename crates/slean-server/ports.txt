@@ -1300,7 +1300,7 @@ _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Serv
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.3220324137._hygCtx._hyg.2 = server_startup::init_fn_rpc_get_interactive_term_goal
 _private.Lean.Server.FileWorker.WidgetRequests.0.Lean.Widget.initFn._@.Lean.Server.FileWorker.WidgetRequests.616148837._hygCtx._hyg.2 = server_startup::init_fn_rpc_get_interactive_goals
 
-# pending (runtime batch 35): Lean.Server.rpcStoreRef._redArg._boxed_const_1 = server::rpc::basic::rpc_store_ref_boxed_const_1
+Lean.Server.rpcStoreRef._redArg._boxed_const_1 = server::rpc::basic::rpc_store_ref_boxed_const_1
 
 _private.Lean.Server.FileWorker.0.Lean.Server.FileWorker.initFn._@.Lean.Server.FileWorker.3591085687._hygCtx._hyg.4 = server_startup::init_fn_server_report_delay_ms
 _private.Lean.Server.Rpc.RequestHandling.0.Lean.Server.initFn._@.Lean.Server.Rpc.RequestHandling.2946836025._hygCtx._hyg.2 = server_startup::init_fn_user_rpc_procedures
