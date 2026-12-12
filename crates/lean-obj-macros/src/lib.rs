@@ -681,6 +681,18 @@ pub fn builtin_grind_propagator(args: TokenStream, item: TokenStream) -> TokenSt
         .into()
 }
 
+/// spec 002 FR19: `#[builtin_parser("<category>", decl = "<Lean name>", lean_src = "File.lean:line",
+/// [trailing], [prio = "N"], [doc], [range = "…", selection = "…"])]` on a ported parser constant
+/// registers what Lean's `@[builtin_term_parser]`, `@[builtin_tactic_parser]`, … do
+/// (`addBuiltinLeadingParser`, or `addBuiltinTrailingParser` when `trailing`, with the
+/// declaration's global as the parser; priority default 1000), with its doc string and ranges.
+#[proc_macro_attribute]
+pub fn builtin_parser(args: TokenStream, item: TokenStream) -> TokenStream {
+    builtin::expand("builtin_parser", args.into(), item.into())
+        .unwrap_or_else(|e| e.to_compile_error())
+        .into()
+}
+
 /// spec 002 FR19: `#[builtin_doc(decl = "<Lean name>", lean_src = "File.lean:line", doc, range = "…",
 /// selection = "…")]` registers what Lean's `@[builtin_doc]` does for a declaration (its doc string,
 /// the function's `///` lines, and its declaration ranges), with no attribute table.

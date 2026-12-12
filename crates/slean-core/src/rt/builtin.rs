@@ -296,6 +296,28 @@ pub fn run(e: &BuiltinEntry) -> Result<(), Obj> {
                 pa::register_builtin_downward_propagator(key, proc)
             }
         }
+        BuiltinData::Parser {
+            category,
+            leading,
+            global,
+            prio,
+        } => {
+            use lean_types::lean::parser::types::Parser;
+            // The parser constant: its global, which the module's initializer set.
+            let p = Parser::from_obj(lean_obj::builtin::decl_global(global));
+            if checking {
+                // The original registered first: a second registration would add the parser to
+                // its category twice.
+                return Ok(());
+            }
+            let cat = shared(name(category));
+            let prio = lean_obj::Nat::from_u64(u64::from(*prio));
+            if *leading {
+                lean_calls::lean::parser::extension::add_builtin_leading_parser(cat, decl, p, prio)
+            } else {
+                lean_calls::lean::parser::extension::add_builtin_trailing_parser(cat, decl, p, prio)
+            }
+        }
     };
     r.map(|_| ()).map_err(|e| e.into_obj())
 }

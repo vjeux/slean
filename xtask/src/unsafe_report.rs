@@ -242,7 +242,9 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // FR22), moved from slean-leanobj's 6 blocks.
     // +1 (Dec 12, coordinator's OK: reset/reuse setTag): `CtorMut::set_tag`, the tag of an
     // exclusive cell reused for a constructor of its own layout (checked).
-    ("lean-obj", 138),
+    // +1 (Dec 12, IR, the coordinator's FR19 registration assignment): `builtin::decl_global`,
+    // a parser constant's global read by its symbol for `#[builtin_parser]`'s registration.
+    ("lean-obj", 139),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
