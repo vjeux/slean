@@ -1500,31 +1500,12 @@ pub fn var_name_of(i: usize) -> String {
 /// `formatErrorMessage.inScope s`: whether the simple name `s` resolves to a global
 /// (`resolveGlobalName`, with its private-in-public warning) or names a local hypothesis.
 fn in_scope(m: &mut MetaM<'_>, s: &str) -> MetaResult<bool> {
-    use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
-    use lean_types::lean::environment::LeanEnvironmentApi as _;
-    use slean_core::rt::core_m::CoreOps as _;
     use slean_meta::basic::MetaOps as _;
     let n = lean_types::init::prelude::Name::str(
         lean_types::init::prelude::Name::anonymous(),
         lean_obj::LString::new(s),
     );
-    let env = m.inner().env();
-    let cold = m.inner().ctx().to_cold().clone();
-    let res = slean_env::resolve_name::resolve_global_name(
-        env.clone(),
-        cold.options(),
-        cold.curr_namespace().clone(),
-        cold.open_decls().clone(),
-        n.clone(),
-    );
-    // `isExporting` is already checked in `checkPrivateInPublic` but should be cheaper than `isPrivateName`
-    if env.is_exporting()
-        && let Some(prv) = res
-            .iter()
-            .find(|p| lean_calls::lean::private_name::is_private_name(p.fst()))
-    {
-        slean_core::rt::monad_env::check_private_in_public(m, &prv.fst().clone())?;
-    }
+    let res = slean_meta::dicts::resolve_global_name_meta(m, n.clone(), true)?;
     if res.iter().next().is_none()
         && lean_calls::lean::local_context::find_from_user_name_q(m.lctx(), &n)
             .get()

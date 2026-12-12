@@ -770,10 +770,7 @@ fn elab_decl_to_unfold_or_theorem(
     match e.view() {
         ExprView::Const { decl_name, .. } => {
             let decl_name = decl_name.clone();
-            let info = lean_calls::lean::elab::tactic::simp::get_const_val_at_elab_decl_to_unfold_or_theorem(
-                m,
-                decl_name.clone(),
-            )?;
+            let info = slean_core::rt::monad_env::get_const_val(m, decl_name.clone())?;
             use lean_types::lean::declaration::ConstantValApi as _;
             if crate::calls::is_prop(m, info.r#type().clone())? {
                 let thms = lean_calls::lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_const(
@@ -1496,7 +1493,7 @@ pub fn mk_simp_only(
                         decl_name.clone(),
                     )
                 {
-                    let n = orig::unresolve_name_global_avoiding_locals_at_mk_simp_only(
+                    let n = slean_meta::dicts::unresolve_name_global_avoiding_locals_meta(
                         m,
                         decl_name.clone(),
                         false,
@@ -1684,8 +1681,26 @@ pub fn warn_unused_simp_args(
         mask.push(lean_types::Boxed::new(used));
     }
     let r#ref = m.inner().ref_();
-    orig::push_unused_simp_args_info_at_warn_unused_simp_args(m, r#ref, LArray::from_vec(mask))
-        .map(drop)
+    push_unused_simp_args_info(m, r#ref, LArray::from_vec(mask));
+    Ok(())
+}
+
+/// `pushUnusedSimpArgsInfo simpStx mask`: a custom info leaf whose `Dynamic` value is the mask
+/// (`UnusedSimpArgsInfo`, represented by its one field), for the `unusedSimpArgs` linter.
+fn push_unused_simp_args_info(
+    m: &mut MetaM<'_>,
+    simp_stx: Syntax,
+    mask: LArray<lean_types::Boxed<bool>>,
+) {
+    use lean_types::lean::elab::info_tree::types::{
+        CustomInfo, CustomInfoApi as _, Info, InfoApi as _,
+    };
+    // `Dynamic.mk`: the type's `TypeName` (its name) paired with the value.
+    let type_name =
+        Name::from_obj(crate::gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo());
+    let value = lean_types::Prod::new(type_name, mask).into_obj();
+    let info = Info::of_custom_info(CustomInfo::mk(simp_stx, value));
+    slean_elab::info_tree::main::push_info_leaf(m, info);
 }
 
 /// `warnUnusedSimpArgs.usedThmIdOfSimpTheorem thm`: an equation theorem's use counts for its
@@ -1727,13 +1742,49 @@ fn with_loop_checking<R>(
                 &|n: &Name| *n == *TAG_NESTED_MAX_REC_DEPTH.get(),
             );
             if lean_calls::lean::exception::is_max_rec_depth(e.clone()) || nested {
-                orig::with_loop_checking_go_at_eval_simp(t, r.clone(), true)?;
+                with_loop_checking_go(t, r, true)?;
             }
             return Err(e);
         }
     };
-    orig::with_loop_checking_go_at_eval_simp(t, r.clone(), false)?;
+    with_loop_checking_go(t, r, false)?;
     Ok(x)
+}
+
+/// `withLoopChecking.go force` (`liftMetaM`): `Simp.checkLoops` with the default methods over the
+/// context's simprocs, on each theorem each simp argument added, at that argument's syntax.
+fn with_loop_checking_go(
+    t: &mut TacticM<'_>,
+    r: &MkSimpContextResult,
+    force: bool,
+) -> TacticResult<()> {
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi as _;
+    let m = meta(t);
+    for p in r.simp_args().iter() {
+        let (r#ref, arg) = (p.fst(), p.snd());
+        for thm in elab_simp_arg_result_simp_theorems(arg).iter() {
+            let methods = slean_simp::rewrite::mk_default_methods_core(r.simprocs().clone());
+            with_ref_meta(m, r#ref, |m| {
+                slean_simp::loop_protection::check_loops(
+                    m,
+                    force,
+                    r.ctx().clone(),
+                    methods,
+                    thm.clone(),
+                )
+            })?;
+        }
+    }
+    Ok(())
+}
+
+/// `withRef ref x` at `MetaM`: `x` with the core context's reference replaced (`replaceRef`).
+fn with_ref_meta<R>(m: &mut MetaM<'_>, r: &Syntax, f: impl FnOnce(&mut MetaM<'_>) -> R) -> R {
+    use lean_types::lean::core_m::ContextApi as _;
+    let core_ctx = m.inner().ctx().clone();
+    let new_ref = lean_calls::init::prelude::replace_ref(r, core_ctx.r#ref());
+    let core_ctx = core_ctx.with_ref(new_ref);
+    m.with_inner(|core| core.rebind(&core_ctx), |m| f(m))
 }
 
 /// `evalSimp stx`: the `simp` tactic.

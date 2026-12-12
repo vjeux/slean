@@ -3387,6 +3387,7 @@ lean::elab::tactic::simp::is_simproc_q
 lean::elab::tactic::simp::mk_discharge_wrapper
 lean::elab::tactic::simp::mk_simp_context
 lean::elab::tactic::simp::mk_simp_only
+lean::elab::tactic::simp::push_unused_simp_args_info
 lean::elab::tactic::simp::resolve_simp_id_theorem_q
 lean::elab::tactic::simp::set_simp_params
 lean::elab::tactic::simp::simp_location
@@ -3397,6 +3398,7 @@ lean::elab::tactic::simp::trace_simp_call
 lean::elab::tactic::simp::warn_unused_simp_args
 lean::elab::tactic::simp::with
 lean::elab::tactic::simp::with_loop_checking
+lean::elab::tactic::simp::with_loop_checking_go
 lean::elab::tactic::simp::with_simp_diagnostics
 lean::elab::tactic::simpa::UNNECESSARY_SIMPA
 lean::elab::tactic::simpa::eval_simpa
