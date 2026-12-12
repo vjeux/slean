@@ -16,21 +16,31 @@ type R<T> = Result<T, Exception>;
 
 pub(crate) mod imports {
     lean_obj::import! {
-        /// `liftMacroM x` at `CommandElabM`, as compiled `mkSyntaxAndPat` specializes it.
-        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_MacroArgUtil_0__Lean_Elab_Command_expandMacroArg_mkSyntaxAndPat_spec__2___redArg"(x, m..2);
         /// `liftTermElabM x`.
         pub fn lift_term_elab_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Elab_Command_liftTermElabM___redArg"(x, m..2);
-        /// `throwError msg` at `CommandElabM`, as compiled `mkAntiquotNode` specializes it.
-        pub fn throw_error(m: &mut lean_types::monad::CommandM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwError___at___00__private_Lean_Elab_MacroArgUtil_0__Lean_Elab_Command_expandMacroArg_mkAntiquotNode_spec__2___redArg"(msg, m..2);
         /// `expandMacros stx p`, as a MacroM closure.
         pub pap fn expand_macros_pap(stx: lean_types::init::prelude::Syntax, p: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_expandMacros" / 4;
         /// `strLitToPattern stx`, as a MacroM closure.
         pub pap fn str_lit_to_pattern_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_strLitToPattern___boxed" / 3;
         /// `Term.elabParserName? stx`, as a TermElabM closure.
         pub pap fn elab_parser_name_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_elabParserName_x3f___boxed" / 8;
+    }
+
+    /// `liftMacroM x` at `CommandElabM` (`mkSyntaxAndPat`'s specialization).
+    pub fn lift_macro_m(
+        m: &mut lean_types::monad::CommandM<'_>,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        crate::util::lift_macro_m(m, &x)
+    }
+
+    /// `throwError msg` at `CommandElabM` (`mkAntiquotNode`'s specialization).
+    pub fn throw_error(
+        m: &mut lean_types::monad::CommandM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        crate::command::throw_error(m, msg)
     }
 }
 

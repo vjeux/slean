@@ -2363,9 +2363,6 @@ pub fn elab_cdot_function_alias_q_lam_0(k: &lean_obj::Obj) -> u8 {
 
 mod cdot_imports {
     lean_obj::import! {
-        /// `liftMacroM x` at `TermElabM`, as compiled `elabCDotFunctionAlias?` specializes it.
-        pub fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Term_elabCDotFunctionAlias_x3f_spec__0___redArg"(x, m..6);
         /// `expandCDotArg? stx`, as a `MacroM` closure.
         pub pap fn expand_cdot_arg_q_pap(stx: lean_types::init::prelude::TSyntax) -> lean_obj::closure::Closure =
             "l___private_Lean_Elab_BuiltinNotation_0__Lean_Elab_Term_elabCDotFunctionAlias_x3f_expandCDotArg_x3f___boxed" / 3;
@@ -2375,6 +2372,14 @@ mod cdot_imports {
         /// `fun k => k != ``byTactic`, `expandMacros`' default predicate as this module compiles it.
         pub pap fn lam_0_pap() -> lean_obj::closure::Closure =
             "l_Lean_Elab_Term_elabCDotFunctionAlias_x3f___lam__0___boxed" / 1;
+    }
+
+    /// `liftMacroM x` at `TermElabM` (`elabCDotFunctionAlias?`'s specialization).
+    pub fn lift_macro_m(
+        m: &mut lean_types::monad::TermM<'_>,
+        x: lean_obj::Obj,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        crate::util::lift_macro_m(m, &x)
     }
 }
 

@@ -441,19 +441,36 @@ use lean_types::monad::TermM;
 
 mod pd_imports {
     lean_obj::import! {
-        /// `liftMacroM x` at `TermElabM`, as compiled `toParserDescr.process` specializes it.
-        pub fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Syntax_0__Lean_Elab_Term_toParserDescr_process_spec__0___redArg"(x, m..6);
-        /// `throwErrorAt ref msg` at `TermElabM`, as compiled `elabParserName?` specializes it.
-        pub fn throw_error_at(m: &mut lean_types::monad::TermM<'_>, r#ref: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwErrorAt___at___00Lean_Elab_Term_elabParserName_x3f_spec__0___redArg"(r#ref, msg, m..6);
-        /// `throwError msg` at `TermElabM`, as compiled `elabParserName?` specializes it.
-        pub fn throw_error(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwError___at___00Lean_Elab_Term_elabParserName_x3f_spec__4___redArg"(msg, m..6);
         /// `expandMacro? stx`, as a MacroM closure.
         pub pap fn expand_macro_q_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Macro_expandMacro_x3f" / 3;
         /// `expandOptPrecedence stx`, as a MacroM closure.
         pub pap fn expand_opt_precedence_pap(stx: lean_types::init::prelude::Syntax) -> lean_obj::closure::Closure = "l_Lean_Elab_Term_expandOptPrecedence___boxed" / 3;
+    }
+
+    type R = Result<lean_obj::Obj, lean_types::lean::exception::Exception>;
+
+    /// `liftMacroM x` at `TermElabM` (`toParserDescr.process`'s specialization).
+    pub fn lift_macro_m(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> R {
+        crate::util::lift_macro_m(m, &x)
+    }
+
+    /// `throwErrorAt ref msg` at `TermElabM` (`elabParserName?`'s specialization).
+    pub fn throw_error_at(
+        m: &mut lean_types::monad::TermM<'_>,
+        r#ref: lean_types::init::prelude::Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> R {
+        crate::term::term_elab_m::with_ref(m, &r#ref, |m| {
+            crate::term::term_elab_m::throw_error(m, msg)
+        })
+    }
+
+    /// `throwError msg` at `TermElabM` (`elabParserName?`'s specialization).
+    pub fn throw_error(
+        m: &mut lean_types::monad::TermM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> R {
+        crate::term::term_elab_m::throw_error(m, msg)
     }
 }
 
@@ -1239,15 +1256,6 @@ pub mod pd_entries {
 
 mod es_imports {
     lean_obj::import! {
-        /// `liftMacroM x` at `CommandElabM`, as compiled `elabSyntax` specializes it.
-        pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_liftMacroM___at___00Lean_Elab_Command_elabSyntax_spec__2___redArg"(x, m..2);
-        /// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM`.
-        pub fn record_extra_mod_use_from_decl(m: &mut lean_types::monad::CommandM<'_>, decl: lean_types::init::prelude::Name, is_meta: bool) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_recordExtraModUseFromDecl___at___00Lean_Elab_Command_elabSyntax_spec__7"(decl, is_meta, m..2);
-        /// `addTrace cls msg` at `CommandElabM`.
-        pub fn add_trace(m: &mut lean_types::monad::CommandM<'_>, cls: lean_types::init::prelude::Name, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_addTrace___at___00Lean_Elab_Command_elabSyntax_spec__3"(cls, msg, m..2);
         /// `checkTraceOption.go inherited opts opt` (private).
         pub fn check_trace_option_go(inherited: &lean_obj::Obj, opts: &lean_types::lean::data::options::Options, opt: lean_types::init::prelude::Name) -> bool =
             "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
@@ -1278,6 +1286,40 @@ mod es_imports {
     lean_obj::global! {
         /// `Lean.inheritedTraceOptions : IO.Ref (Std.HashSet Name)`.
         pub static INHERITED_TRACE_OPTIONS: lean_obj::Obj = "l_Lean_inheritedTraceOptions";
+    }
+
+    type R = Result<lean_obj::Obj, lean_types::lean::exception::Exception>;
+
+    /// `liftMacroM x` at `CommandElabM` (`elabSyntax`'s specialization).
+    pub fn lift_macro_m(m: &mut lean_types::monad::CommandM<'_>, x: lean_obj::Obj) -> R {
+        crate::util::lift_macro_m(m, &x)
+    }
+
+    /// `recordExtraModUseFromDecl declName isMeta` at `CommandElabM` (`elabSyntax`'s
+    /// specialization): its environment and trace updates through `liftCoreM`.
+    pub fn record_extra_mod_use_from_decl(
+        m: &mut lean_types::monad::CommandM<'_>,
+        decl: lean_types::init::prelude::Name,
+        is_meta: bool,
+    ) -> R {
+        let act = lean_obj::closure::Closure::from_monadic_fn_local::<lean_types::monad::CoreFamily>(
+            0,
+            move |cm, _| {
+                crate::error_explanation::core_record_extra_mod_use(cm, decl.clone(), is_meta as u8)
+                    .map_err(lean_types::lean::exception::Exception::into_obj)
+            },
+        );
+        crate::command::lift_core_m(m, lean_obj::Value::into_obj(act))
+    }
+
+    /// `addTrace cls msg` at `CommandElabM` (`elabSyntax`'s specialization).
+    pub fn add_trace(
+        m: &mut lean_types::monad::CommandM<'_>,
+        cls: lean_types::init::prelude::Name,
+        msg: lean_types::lean::message::MessageData,
+    ) -> R {
+        super::add_trace_cmd(m, &cls, msg)?;
+        Ok(lean_obj::Obj::boxed(0))
     }
 }
 

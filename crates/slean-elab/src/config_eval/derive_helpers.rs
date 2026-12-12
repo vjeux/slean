@@ -17,13 +17,14 @@ use lean_types::prelude::*;
 
 type R<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `getConstInfo n` at `TermElabM`, as compiled `ensureEvalExpr.getIndType` specializes it.
-    fn get_const_info(m: &mut TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> =
-        "l_Lean_getConstInfo___at___00__private_Lean_Elab_ConfigEval_DeriveEvalExpr_0__Lean_Elab_ConfigEval_ensureEvalExpr_getIndType_spec__0"(n, m..6);
-    /// `throwError msg` at `TermElabM`, as compiled `ensureEvalExpr.getIndType` specializes it.
-    fn throw_error(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_throwError___at___00__private_Lean_Elab_ConfigEval_DeriveEvalExpr_0__Lean_Elab_ConfigEval_ensureEvalExpr_getIndType_spec__1___redArg"(msg, m..6);
+/// `getConstInfo n` at `TermElabM` (`ensureEvalExpr.getIndType`'s specialization).
+fn get_const_info(m: &mut TermM<'_>, n: Name) -> Result<ConstantInfo, Exception> {
+    crate::term_dicts::get_const_info(m, n)
+}
+
+/// `throwError msg` at `TermElabM` (`ensureEvalExpr.getIndType`'s specialization).
+fn throw_error(m: &mut TermM<'_>, msg: MessageData) -> Result<Obj, Exception> {
+    crate::term::term_elab_m::throw_error(m, msg)
 }
 
 fn md(t: &str) -> MessageData {
