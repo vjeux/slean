@@ -328,7 +328,6 @@ pub fn struct_proj_cases() -> lean_types::lean::compiler::lcnf::pass_manager::Pa
 /// handle's cell, also after an error. The others work on Lean's values.
 pub mod entries {
     use super::*;
-    use crate::exports::lean_compiler_lcnf_structprojcases::originals as orig;
     use lean_containers::hash_map::HashMapExt;
     use lean_types::init::prelude::Name;
     use lean_types::lean::compiler::lcnf::basic::Param;
@@ -409,7 +408,7 @@ pub mod entries {
     }
 
     /// `StructProjCases.findStructCtorInfo? typeName`: the constructor of an inductive type with
-    /// exactly one. `getConstInfo`'s unknown-constant error comes from the original.
+    /// exactly one (`getConstInfo`'s unknown-constant error otherwise).
     pub fn find_struct_ctor_info_q(
         m: &mut CoreM<'_>,
         type_name: Name,
@@ -421,8 +420,10 @@ pub mod entries {
             type_name.clone(),
             false,
         );
-        let Some(info) = found.get().cloned() else {
-            return orig::find_struct_ctor_info_q(m, type_name);
+        let info = match found.get() {
+            Some(info) => info.clone(),
+            // `getConstInfo`'s unknown-constant error
+            None => slean_core::rt::monad_env::get_const_info(m, type_name.clone())?,
         };
         let ConstantInfoView::InductInfo { val } = info.view() else {
             return Ok(lean_types::Option::none());
