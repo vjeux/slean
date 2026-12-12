@@ -724,7 +724,15 @@ pub fn register_simple_scoped_env_extension(
         descr.log_writes(),
         descr.entry_decl_q().clone(),
     );
-    register_scoped_env_extension_unsafe(d).map(|e| e.into_obj())
+    let ext = register_scoped_env_extension_unsafe(d)?;
+    // Pure by construction (`ofOLeanEntry` returns its entry, `mkInitial` the initial state):
+    // `SLEAN_PARALLEL_IMPORT` may compute its imported state on a worker.
+    {
+        use lean_types::lean::environment::{EnvExtensionApi, PersistentEnvExtensionApi};
+        use lean_types::lean::scoped_env_extension::ScopedEnvExtensionApi;
+        crate::parallel_import::note_pure(ext.ext().to_env_extension().idx().to_u64());
+    }
+    Ok(ext.into_obj())
 }
 
 // ----- `Descr`'s hand-written `Inhabited` instance (Lean source: src/Lean/ScopedEnvExtension.lean),
