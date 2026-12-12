@@ -6,8 +6,8 @@
 
 use super::elab::{Table, Value};
 use crate::lake::config::{
-    BuildType, Dependency, DependencySrc, Glob, LeanConfig, LeanLibConfig, LeanOptions,
-    OptionValue, PackageConfig, legal_or_simple_name,
+    BuildType, Dependency, DependencySrc, Glob, LeanConfig, LeanExeConfig, LeanLibConfig,
+    LeanOptions, OptionValue, PackageConfig, legal_or_simple_name,
 };
 use crate::lake::hash::{Name, NamePart};
 use std::path::PathBuf;
@@ -569,7 +569,14 @@ impl D {
                 }
             }
             "moreLeancArgs" | "weakLeancArgs" | "moreLinkArgs" | "weakLinkArgs" => {
-                let _ = self.strings(v);
+                if let Ok(a) = self.strings(v) {
+                    match k {
+                        "moreLeancArgs" => c.more_leanc_args = a,
+                        "weakLeancArgs" => c.weak_leanc_args = a,
+                        "moreLinkArgs" => c.more_link_args = a,
+                        _ => c.weak_link_args = a,
+                    }
+                }
             }
             "moreLinkObjs" | "moreLinkLibs" | "dynlibs" | "plugins" => {
                 if let Ok(keys) = self.array(v, |d, v| d.build_key(v))
@@ -579,7 +586,11 @@ impl D {
                 }
             }
             "backend" => {
-                let _ = self.backend(v);
+                if self.backend(v).is_ok()
+                    && let Ok(s) = self.string(v)
+                {
+                    c.backend = Some(s);
+                }
             }
             "platformIndependent" => {
                 if let Ok(b) = self.opt_bool(v) {
@@ -787,39 +798,66 @@ impl D {
         l
     }
 
-    /// `LeanExeConfig.decodeToml`: the executable's root module (`root`, its name by default).
-    fn lean_exe(&mut self, name: Name, t: &Table) -> Name {
-        let mut root = name;
-        let mut lean = LeanConfig::default();
+    /// `LeanExeConfig.decodeToml`.
+    fn lean_exe(&mut self, name: Name, t: &Table) -> LeanExeConfig {
+        let mut e = LeanExeConfig {
+            root: name.clone(),
+            src_dir: PathBuf::from("."),
+            exe_name: crate::lake::exe::default_exe_name(
+                &name
+                    .0
+                    .iter()
+                    .map(|p| match p {
+                        NamePart::Str(s) => s.clone(),
+                        NamePart::Num(n) => n.to_string(),
+                    })
+                    .collect::<Vec<_>>(),
+            ),
+            lean: LeanConfig::default(),
+            needs: Vec::new(),
+            extra_dep_targets: Vec::new(),
+            support_interpreter: false,
+            name,
+        };
         for (k, v) in &t.0 {
-            if self.lean_config_field(k, v, &mut lean) {
+            if self.lean_config_field(k, v, &mut e.lean) {
                 continue;
             }
             match k.as_str() {
                 "srcDir" => {
-                    let _ = self.file_path(v);
+                    if let Ok(f) = self.file_path(v) {
+                        e.src_dir = f;
+                    }
                 }
                 "root" => {
                     if let Ok(n) = self.name(v) {
-                        root = n;
+                        e.root = n;
                     }
                 }
                 "exeName" => {
-                    let _ = self.string(v);
+                    if let Ok(s) = self.string(v) {
+                        e.exe_name = s;
+                    }
                 }
                 "needs" => {
-                    let _ = self.array(v, |d, v| d.build_key(v));
+                    if let Ok(n) = self.array(v, |d, v| d.build_key(v)) {
+                        e.needs = n;
+                    }
                 }
                 "extraDepTargets" => {
-                    let _ = self.names(v);
+                    if let Ok(n) = self.names(v) {
+                        e.extra_dep_targets = n;
+                    }
                 }
                 "supportInterpreter" => {
-                    let _ = self.bool(v);
+                    if let Ok(b) = self.bool(v) {
+                        e.support_interpreter = b;
+                    }
                 }
                 _ => {}
             }
         }
-        root
+        e
     }
 
     /// `InputFileConfig.decodeToml` (`dir`: `InputDirConfig`).
@@ -1166,7 +1204,8 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
                     p.lean_libs.push(l);
                 }
                 "lean_exe" => {
-                    let root = d.lean_exe(name.clone(), t);
+                    let exe = d.lean_exe(name.clone(), t);
+                    let root = exe.root.clone();
                     if let Some((_, orig)) = exe_roots.iter().find(|(r, _)| *r == root) {
                         let at = val.range().start;
                         let _ = d.err::<()>(
@@ -1178,7 +1217,7 @@ pub fn load_toml_config(input: &str, file_name: &str) -> Result<PackageConfig, V
                     } else {
                         exe_roots.push((root, name.clone()));
                     }
-                    p.lean_exes.push(name);
+                    p.lean_exes.push(exe);
                 }
                 _ => {
                     d.input(t, kw == "input_dir");

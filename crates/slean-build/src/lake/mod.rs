@@ -4,6 +4,7 @@
 pub mod build;
 pub mod cli_args;
 pub mod config;
+pub mod exe;
 pub mod hash;
 pub mod header;
 pub mod lean_json;

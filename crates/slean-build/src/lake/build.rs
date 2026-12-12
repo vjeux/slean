@@ -2,7 +2,8 @@
 //! (`lake/Lake/Build/Module.lean`), up-to-date checks against Lake's `.trace` files, and builds
 //! that run the reference `lean` exactly as Lake does (`compileLeanModule`).
 
-use super::config::{Glob, LeanOptions};
+use super::config::{Glob, LeanExeConfig, LeanLibConfig, LeanOptions};
+use super::exe;
 use super::hash::{
     Hash, Name, pure_hash_bool, pure_hash_option_string, pure_hash_string_array, unmix_left,
     unmix_right,
@@ -400,6 +401,8 @@ pub enum Status {
 struct Done {
     status: Status,
     export: Option<ExportInfo>,
+    /// The C file's hash, for its object file (spec 031 FR17).
+    c: Option<Hash>,
 }
 
 /// Options of `slean build`.
@@ -466,10 +469,19 @@ pub struct BuildReport {
     pub built: usize,
     /// Modules that did not build: failed, or skipped after an import failed.
     pub failed: Vec<Name>,
-    /// The modules whose own job logged an error (Lake's `failures`: not those skipped after an
-    /// import failed), in the order the jobs finished.
-    pub logged_failures: Vec<Name>,
+    /// The object files and executables that did not build (spec 031 FR17).
+    pub failed_jobs: Vec<String>,
+    /// The jobs that logged an error (Lake's `failures`: not those skipped after an import
+    /// failed), by caption, in the order they finished.
+    pub logged_failures: Vec<String>,
     pub dep_hashes: Vec<(Name, Hash)>,
+}
+
+impl BuildReport {
+    /// Whether every module, object file and executable built.
+    pub fn ok(&self) -> bool {
+        self.failed.is_empty() && self.failed_jobs.is_empty()
+    }
 }
 
 /// A build plan: the workspace, the modules to build and their inputs.
@@ -491,6 +503,27 @@ pub struct Plan {
     lake_pkgs: usize,
     /// The root modules, in the order the targets name them.
     root_order: Vec<usize>,
+    /// The executable targets (spec 031 FR17).
+    pub exes: Vec<PlanExe>,
+    /// The modules whose object file a job builds (`M:c.o`), in the order the executables need them.
+    pub cos: Vec<usize>,
+    /// For each module, its object file job, if any.
+    co_of: Vec<Option<usize>>,
+}
+
+/// An executable target of the plan (spec 031 FR17).
+#[derive(Clone, Debug)]
+pub struct PlanExe {
+    pub pkg: usize,
+    /// Its root module's library: the executable as a library (`LeanExeConfig.toLeanLibConfig`),
+    /// appended to its package's libraries in the plan's workspace.
+    pub lib: usize,
+    pub name: Name,
+    pub file: PathBuf,
+    pub support_interpreter: bool,
+    /// The modules whose object files it links: its root, then the root's transitive imports
+    /// (`recComputeModuleLinkInfo`).
+    pub objs: Vec<usize>,
 }
 
 /// A library's `extraDep` trace: computed by slean, or recovered from Lake on first use.
@@ -596,10 +629,80 @@ fn read_input(m: &Module) -> Result<Input, String> {
 
 /// A build target: `Lib`, `pkg/Lib`, `@pkg`, `+Module`, or a module name (Lake's target syntax,
 /// without facets).
+/// Gives each executable target a library for its root module (`LeanExeConfig.toLeanLibConfig`),
+/// appended to its package's libraries, and refuses what the native build does not reproduce
+/// (spec 031 FR17). Returns (package, library, executable) in `exes`'s order.
+fn add_exe_libs(
+    ws: &mut Workspace,
+    toolchain: &Toolchain,
+    exes: &[(usize, usize)],
+) -> Result<Vec<(usize, usize, LeanExeConfig)>, String> {
+    let mut out = Vec::new();
+    for &(pi, ei) in exes {
+        let p = &ws.packages[pi];
+        let e = p.config.lean_exes[ei].clone();
+        let refuse = |why: &str| {
+            Err(format!(
+                "target '{}': {why}: not supported by slean build yet",
+                e.name
+            ))
+        };
+        // The flags slean writes are those of the official Linux toolchain, whose C compiler
+        // Lake uses unless `LEAN_CC` names another.
+        if !cfg!(target_os = "linux") {
+            return refuse("executables outside Linux");
+        }
+        if std::env::var_os("LEAN_CC").is_some() {
+            return refuse("LEAN_CC");
+        }
+        if !exe::cc(&toolchain.sysroot).is_file() {
+            return refuse("a toolchain without its C compiler");
+        }
+        if e.lean.backend.as_deref() == Some("llvm")
+            || p.config.lean.backend.as_deref() == Some("llvm")
+        {
+            return refuse("the LLVM backend");
+        }
+        // A delegated `extraDep` is recovered from a module target, which an executable's root
+        // is not (`lake query +M`).
+        if !e.needs.is_empty() || !e.extra_dep_targets.is_empty() {
+            return refuse("needs or extraDepTargets");
+        }
+        if !p.config.extra_dep_targets.is_empty() {
+            return refuse("its package's extraDepTargets");
+        }
+        if !ws.find_modules(&e.root).is_empty() {
+            return refuse("a root module that a library also builds");
+        }
+        let lib = LeanLibConfig {
+            name: e.name.clone(),
+            src_dir: e.src_dir.clone(),
+            roots: Vec::new(),
+            globs: Vec::new(),
+            lean: e.lean.clone(),
+            extra_dep_targets: Vec::new(),
+            needs: Vec::new(),
+            precompile_modules: false,
+            precompile_library: false,
+            allow_import_all: false,
+            default_facets: None,
+        };
+        let libs = &mut ws.packages[pi].config.lean_libs;
+        libs.push(lib);
+        out.push((pi, libs.len() - 1, e));
+    }
+    Ok(out)
+}
+
+/// A root's library index for executable `k` of `resolve_target`'s list until the plan gives the
+/// executable its library.
+const EXE_LIB: usize = usize::MAX / 2;
+
 fn resolve_target(
     ws: &Workspace,
     t: &str,
     roots: &mut Vec<(usize, usize, Name)>,
+    exes: &mut Vec<(usize, usize)>,
 ) -> Result<(), String> {
     let lib_modules = |pi: usize, li: usize, roots: &mut Vec<(usize, usize, Name)>| {
         let p = &ws.packages[pi];
@@ -634,7 +737,12 @@ fn resolve_target(
         // A package: its default targets, which must be libraries.
         for &pi in &pkgs {
             for d in ws.packages[pi].config.default_targets.clone() {
-                resolve_target(ws, &format!("{}/{d}", ws.packages[pi].base_name), roots)?;
+                resolve_target(
+                    ws,
+                    &format!("{}/{d}", ws.packages[pi].base_name),
+                    roots,
+                    exes,
+                )?;
             }
         }
         return Ok(());
@@ -670,10 +778,17 @@ fn resolve_target(
             lib_modules(pi, li, roots);
             return Ok(());
         }
-        if p.config.lean_exes.contains(&name) {
-            return Err(format!(
-                "target '{t}': executables are not supported by slean build yet"
-            ));
+        if let Some(ei) = p.config.lean_exes.iter().position(|e| e.name == name) {
+            // An executable (spec 031 FR17): its root module, whose library the plan supplies.
+            let k = match exes.iter().position(|&x| x == (pi, ei)) {
+                Some(k) => k,
+                None => {
+                    exes.push((pi, ei));
+                    exes.len() - 1
+                }
+            };
+            roots.push((pi, EXE_LIB + k, p.config.lean_exes[ei].root.clone()));
+            return Ok(());
         }
     }
     if pkg.is_none()
@@ -690,6 +805,7 @@ impl Plan {
     /// default targets when `targets` is empty, with all their workspace imports.
     pub fn new(ws: Workspace, toolchain: Toolchain, targets: &[String]) -> Result<Plan, String> {
         let mut roots: Vec<(usize, usize, Name)> = Vec::new();
+        let mut exes: Vec<(usize, usize)> = Vec::new();
         if targets.is_empty() {
             let defaults = ws.root().config.default_targets.clone();
             if defaults.is_empty() {
@@ -698,11 +814,11 @@ impl Plan {
                 );
             }
             for d in defaults {
-                resolve_target(&ws, &d.to_string(), &mut roots)?;
+                resolve_target(&ws, &d.to_string(), &mut roots, &mut exes)?;
             }
         } else {
             for t in targets {
-                resolve_target(&ws, t, &mut roots)?;
+                resolve_target(&ws, t, &mut roots, &mut exes)?;
             }
         }
         let mut libs: Vec<(usize, usize)> = roots.iter().map(|(p, l, _)| (*p, *l)).collect();
@@ -739,10 +855,81 @@ impl Plan {
             })
             .collect();
         let _ = libs;
+        let mut ws = ws;
+        let exe_libs = add_exe_libs(&mut ws, &toolchain, &exes)?;
+        for r in roots.iter_mut().filter(|r| r.1 >= EXE_LIB) {
+            r.1 = exe_libs[r.1 - EXE_LIB].1;
+        }
         let mut plan = Plan::from_roots(ws, toolchain, roots)?;
         plan.lake_targets = lib_jobs.len();
         plan.lake_default_jobs = lib_jobs;
+        plan.add_exes(exe_libs);
         Ok(plan)
+    }
+
+    /// The plan's executables (spec 031 FR17) and the object files they link, each built once.
+    fn add_exes(&mut self, exes: Vec<(usize, usize, LeanExeConfig)>) {
+        for (pkg, lib, e) in exes {
+            let root = self.by_name[&e.root];
+            let objs = self.link_order(root);
+            let file = self.ws.packages[pkg].bin_dir().join(&e.exe_name);
+            self.exes.push(PlanExe {
+                pkg,
+                lib,
+                name: e.name,
+                file,
+                support_interpreter: e.support_interpreter,
+                objs,
+            });
+        }
+        self.co_of = vec![None; self.modules.len()];
+        for e in &self.exes {
+            for &m in &e.objs {
+                if self.co_of[m].is_none() {
+                    self.co_of[m] = Some(self.cos.len());
+                    self.cos.push(m);
+                }
+            }
+        }
+    }
+
+    /// `root`, then its transitive imports in Lake's order (`computeTransImportsAux`: each
+    /// direct import's transitive imports, then the import itself, the first occurrence kept),
+    /// which is a depth-first post-order over the imports in header order.
+    fn link_order(&self, root: usize) -> Vec<usize> {
+        let mut seen = vec![false; self.modules.len()];
+        seen[root] = true;
+        let mut out = vec![root];
+        let direct = |i: usize| -> Vec<usize> {
+            let mut d: Vec<usize> = Vec::new();
+            for (_, r) in &self.inputs[i].imports {
+                if let Some(j) = *r
+                    && !d.contains(&j)
+                {
+                    d.push(j);
+                }
+            }
+            d
+        };
+        // (module, its direct imports, the next one to visit)
+        let mut stack: Vec<(usize, Vec<usize>, usize)> = vec![(root, direct(root), 0)];
+        while let Some((i, ds, next)) = stack.last_mut() {
+            if *next < ds.len() {
+                let j = ds[*next];
+                *next += 1;
+                if !seen[j] {
+                    seen[j] = true;
+                    stack.push((j, direct(j), 0));
+                }
+            } else {
+                let i = *i;
+                stack.pop();
+                if i != root {
+                    out.push(i);
+                }
+            }
+        }
+        out
     }
 
     /// A plan for the given modules (package, library, name) and all their workspace imports.
@@ -830,6 +1017,9 @@ impl Plan {
             lake_default_jobs: Vec::new(),
             lake_pkgs,
             root_order,
+            exes: Vec::new(),
+            cos: Vec::new(),
+            co_of: Vec::new(),
         };
         plan.check_supported()?;
         plan.check_acyclic()?;
@@ -868,9 +1058,24 @@ impl Plan {
 
     /// The number of jobs Lake's monitor counts for building this plan (`lake build`'s
     /// `Build completed successfully (N jobs).`): each package's `extraDep`, two per module (the
-    /// module and its `irArts`), and each library target's `default` facet.
+    /// module and its `irArts`), each object file and executable (spec 031 FR17), and each library
+    /// target's `default` facet.
     pub fn lake_job_count(&self) -> usize {
-        self.lake_pkg_count() + 2 * self.modules.len() + self.lake_targets
+        self.lake_pkg_count()
+            + 2 * self.modules.len()
+            + self.cos.len()
+            + self.exes.len()
+            + self.lake_targets
+    }
+
+    /// Reserves the next `n` job numbers (Lake's `[k/N]`, which count the packages' `extraDep`
+    /// jobs first) and returns the first; without Lake's output, counts one module instead.
+    fn take_index(&self, counter: &AtomicUsize, opts: &BuildOptions, n: usize) -> usize {
+        if opts.lake_output {
+            self.lake_pkg_count() + counter.fetch_add(n, Ordering::Relaxed) + 1
+        } else {
+            counter.fetch_add(1, Ordering::Relaxed) + 1
+        }
     }
 
     fn lake_pkg_count(&self) -> usize {
@@ -878,16 +1083,16 @@ impl Plan {
     }
 
     /// A failed module job as Lake reports it: `✖ [k/N] Building M (time)`, then its whole log.
+    /// `index` is the module job's ([`Plan::take_index`]).
     fn lake_report_failed(
         &self,
-        k: usize,
+        index: usize,
         name: &str,
         ms: u64,
         log: &[LogEntry],
         opts: &BuildOptions,
     ) {
         let icon = lake_icon(log.iter().map(|e| e.level.as_str())).unwrap_or('✖');
-        let index = self.lake_pkg_count() + 2 * k - 1;
         let time = if ms > 0 {
             format!(" ({})", lake_format_time(ms))
         } else {
@@ -952,11 +1157,10 @@ impl Plan {
 
     /// A module job as Lake's monitor reports it (`reportJob`): shown when it was built (with
     /// its time) or its log has entries at `info` or above (`trace` too when verbose), then the
-    /// log. `k` counts modules finished; Lake's index also counts the packages' `extraDep` jobs
-    /// and each finished module's `irArts`.
+    /// log. `index` is the module job's ([`Plan::take_index`]); its `irArts` job follows it.
     fn lake_report(
         &self,
-        k: usize,
+        index: usize,
         verb: &str,
         name: &str,
         ms: Option<u64>,
@@ -990,7 +1194,6 @@ impl Plan {
         // A trace entry (shown when verbose) has Lake's info icon too.
         let icon = lake_icon(shown.iter().map(|e| e.level.as_str()))
             .unwrap_or(if shown.is_empty() { '✔' } else { 'ℹ' });
-        let index = self.lake_pkg_count() + 2 * k - 1;
         let time = ms
             .filter(|ms| *ms > 0)
             .map(|ms| format!(" ({})", lake_format_time(ms)))
@@ -1015,6 +1218,74 @@ impl Plan {
             }
         } else if opts.verbose {
             out.push_str(&self.lake_ran(index + 1, &format!("{name}:irArts")));
+        }
+        lake_write(opts, &out);
+    }
+
+    /// A job other than a module's (an object file, an executable) as Lake's monitor reports it
+    /// (`reportJob`): shown when it built (with its time), when its log has entries at the output
+    /// level, and always when verbose.
+    fn lake_report_job(
+        &self,
+        index: usize,
+        verb: &str,
+        caption: &str,
+        ms: Option<u64>,
+        log: &[LogEntry],
+        opts: &BuildOptions,
+    ) {
+        let shown: Vec<&LogEntry> = log
+            .iter()
+            .filter(|e| {
+                if opts.verbose {
+                    true
+                } else if opts.quiet {
+                    e.level == "warning" || e.level == "error"
+                } else {
+                    e.level != "trace"
+                }
+            })
+            .collect();
+        if shown.is_empty() && (ms.is_none() || opts.quiet) && !opts.verbose {
+            return;
+        }
+        let icon = lake_icon(shown.iter().map(|e| e.level.as_str()))
+            .unwrap_or(if shown.is_empty() { '✔' } else { 'ℹ' });
+        let time = ms
+            .filter(|ms| *ms > 0)
+            .map(|ms| format!(" ({})", lake_format_time(ms)))
+            .unwrap_or_default();
+        let mut out = format!(
+            "{icon} [{index}/{}] {verb} {caption}{time}\n",
+            self.lake_job_count()
+        );
+        for e in shown {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
+        }
+        lake_write(opts, &out);
+    }
+
+    /// A failed job other than a module's: `✖ [k/N] Building caption (time)`, then its whole log.
+    fn lake_report_job_failed(
+        &self,
+        index: usize,
+        caption: &str,
+        ms: u64,
+        log: &[LogEntry],
+        opts: &BuildOptions,
+    ) {
+        let icon = lake_icon(log.iter().map(|e| e.level.as_str())).unwrap_or('✖');
+        let time = if ms > 0 {
+            format!(" ({})", lake_format_time(ms))
+        } else {
+            String::new()
+        };
+        let mut out = format!(
+            "{icon} [{index}/{}] Building {caption}{time}\n",
+            self.lake_job_count()
+        );
+        for e in log {
+            out.push_str(&format!("{}: {}\n", e.level, e.message));
         }
         lake_write(opts, &out);
     }
@@ -1057,7 +1328,8 @@ impl Plan {
         if !(opts.lake_output && opts.verbose) {
             return;
         }
-        let first = self.lake_pkg_count() + 2 * self.modules.len();
+        let first =
+            self.lake_pkg_count() + 2 * self.modules.len() + self.cos.len() + self.exes.len();
         let out: String = self
             .lake_default_jobs
             .iter()
@@ -1505,11 +1777,55 @@ impl Plan {
             .collect::<Vec<_>>()
             .join(":");
         let costs = self.estimated_costs(opts.lake_output);
-        let order_prio =
-            dag::critical_path(&self.deps, &costs.iter().map(|c| c.0).collect::<Vec<_>>());
+        // The DAG: the modules, then the object files (each after its module), then the
+        // executables (each after its object files) (spec 031 FR17).
+        let (n_co, n_exe) = (self.cos.len(), self.exes.len());
+        let mut deps = self.deps.clone();
+        deps.extend(self.cos.iter().map(|&m| vec![m]));
+        deps.extend(self.exes.iter().map(|e| {
+            e.objs
+                .iter()
+                .filter_map(|&m| self.co_of[m].map(|j| n + j))
+                .collect()
+        }));
+        let mut cost: Vec<u64> = costs.iter().map(|c| c.0).collect();
+        cost.extend(self.cos.iter().map(|&m| (costs[m].0 / 8).max(1)));
+        cost.extend(std::iter::repeat_n(1000, n_exe));
+        let order_prio = dag::critical_path(&deps, &cost);
         let measured: Vec<OnceLock<u64>> = (0..n).map(|_| OnceLock::new()).collect();
+        let co_done: Vec<OnceLock<Option<Hash>>> = (0..n_co).map(|_| OnceLock::new()).collect();
         let logged = std::sync::Mutex::new(Vec::new());
+        let failed_jobs = std::sync::Mutex::new(Vec::new());
         let job = |i: usize| {
+            if i >= n {
+                // An object file or an executable: `None` when what it needs did not build.
+                let (r, caption) = if i < n + n_co {
+                    let r = self.build_co(i - n, opts, &done, &finished);
+                    let _ = co_done[i - n].set(r.as_ref().and_then(|r| r.as_ref().ok()).copied());
+                    (r, format!("{}:c.o", self.modules[self.cos[i - n]].name))
+                } else {
+                    let k = i - n - n_co;
+                    let r = self.build_exe(k, opts, &co_done, &finished);
+                    (r, format!("{}:exe", self.exes[k].name))
+                };
+                match r {
+                    Some(Ok(_)) => {}
+                    Some(Err(e)) => {
+                        if !opts.lake_output {
+                            eprintln!("error: {e}");
+                        }
+                        let caption = if opts.verbose && i < n + n_co {
+                            format!("{caption} (with exports)")
+                        } else {
+                            caption.clone()
+                        };
+                        logged.lock().unwrap().push(caption.clone());
+                        failed_jobs.lock().unwrap().push(caption);
+                    }
+                    None => failed_jobs.lock().unwrap().push(caption),
+                }
+                return;
+            }
             let r = self.build_one(i, opts, &done, &lean_path, &finished, &built, &measured[i]);
             match r {
                 Ok((d, h)) => {
@@ -1522,22 +1838,27 @@ impl Plan {
                     if !opts.lake_output {
                         eprintln!("error: {}: {e}", self.modules[i].name);
                     }
-                    logged.lock().unwrap().push(self.modules[i].name.clone());
+                    logged
+                        .lock()
+                        .unwrap()
+                        .push(self.modules[i].name.to_string());
                     let _ = done[i].set(Done {
                         status: Status::Failed,
                         export: None,
+                        c: None,
                     });
                 }
             }
         };
         self.lake_report_start(opts);
-        dag::run(&self.deps, &order_prio, opts.jobs, job);
+        dag::run(&deps, &order_prio, opts.jobs, job);
         self.lake_report_end(opts);
         let mut report = BuildReport {
             modules: n,
             up_to_date: 0,
             built: 0,
             failed: Vec::new(),
+            failed_jobs: failed_jobs.into_inner().unwrap(),
             logged_failures: logged.into_inner().unwrap(),
             dep_hashes: Vec::new(),
         };
@@ -1712,9 +2033,8 @@ impl Plan {
             if opts.lake_output {
                 // Lake's job for a module whose import failed ends without a log: counted, and
                 // shown (as run) only when verbose.
-                let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                let index = self.take_index(finished, opts, 2);
                 if opts.verbose {
-                    let index = self.lake_pkg_count() + 2 * k - 1;
                     let name = m.name.to_string();
                     let out = self.lake_ran(index, &name)
                         + &self.lake_ran(index + 1, &format!("{name}:irArts"));
@@ -1725,6 +2045,7 @@ impl Plan {
                 Done {
                     status: Status::Skipped,
                     export: None,
+                    c: None,
                 },
                 None,
             ));
@@ -1737,9 +2058,9 @@ impl Plan {
             matches!(&saved, Some(Ok(t)) if t.dep_hash == trace.hash) && self.artifacts_exist(i);
         let total = self.modules.len();
         if up_to_date {
+            let k = self.take_index(finished, opts, 2);
             if let Some(Ok(t)) = &saved {
                 if opts.lake_output {
-                    let k = finished.load(Ordering::Relaxed) + 1;
                     self.lake_report(k, "Replayed", &m.name.to_string(), None, &t.log, opts);
                 } else {
                     for e in &t.log {
@@ -1751,11 +2072,11 @@ impl Plan {
             }
             let out = self.outputs(i, opts.rehash, !opts.dry_run)?;
             let export = ExportInfo::new(m, &out, &info)?;
-            finished.fetch_add(1, Ordering::Relaxed);
             return Ok((
                 Done {
                     status: Status::UpToDate,
                     export: Some(export),
+                    c: out.c,
                 },
                 Some(trace.hash),
             ));
@@ -1764,7 +2085,7 @@ impl Plan {
             if opts.no_build && opts.lake_output {
                 // `Lake.Build.Common`'s check under `--no-build`: the job fails with this error
                 // (and Lake exits with `noBuildCode`).
-                let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                let k = self.take_index(finished, opts, 2);
                 let log = [LogEntry {
                     level: "error".into(),
                     message: "target is out-of-date and needs to be rebuilt".into(),
@@ -1788,7 +2109,7 @@ impl Plan {
             Err(e) => {
                 if opts.lake_output && !fail_log.is_empty() {
                     // Lake's report of a failed job: its log replayed at trace level.
-                    let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+                    let k = self.take_index(finished, opts, 2);
                     let ms = start.elapsed().as_millis() as u64;
                     self.lake_report_failed(k, &m.name.to_string(), ms, &fail_log, opts);
                 }
@@ -1807,7 +2128,7 @@ impl Plan {
         tf.write(&m.trace_file)
             .map_err(|e| format!("{}: {e}", m.trace_file.display()))?;
         let export = ExportInfo::new(m, &out, &info)?;
-        let k = finished.fetch_add(1, Ordering::Relaxed) + 1;
+        let k = self.take_index(finished, opts, 2);
         built.fetch_add(1, Ordering::Relaxed);
         if opts.lake_output {
             self.lake_report(
@@ -1829,9 +2150,256 @@ impl Plan {
             Done {
                 status: Status::Built,
                 export: Some(export),
+                c: out.c,
             },
             Some(trace.hash),
         ))
+    }
+
+    /// The next job number for a job other than a module's (Lake's output only).
+    fn take_job_index(&self, finished: &AtomicUsize, opts: &BuildOptions) -> usize {
+        if opts.lake_output {
+            self.lake_pkg_count() + finished.fetch_add(1, Ordering::Relaxed) + 1
+        } else {
+            0
+        }
+    }
+
+    /// `Module.recBuildLeanCToOExport` (spec 031 FR17): module `cos[j]`'s C file compiled to its
+    /// `.c.o.export` with Lake's arguments unless the object file's trace is up to date. `None`
+    /// when the module did not build (Lake's job then ends without a log).
+    fn build_co(
+        &self,
+        j: usize,
+        opts: &BuildOptions,
+        done: &[OnceLock<Done>],
+        finished: &AtomicUsize,
+    ) -> Option<Result<Hash, String>> {
+        let i = self.cos[j];
+        let m = &self.modules[i];
+        // `Module.recBuildLeanCToOExport`'s caption: the suffix only when verbose.
+        let caption = if opts.verbose {
+            format!("{}:c.o (with exports)", m.name)
+        } else {
+            format!("{}:c.o", m.name)
+        };
+        let Some(c_hash) = done[i].get().and_then(|d| d.c) else {
+            let index = self.take_job_index(finished, opts);
+            if opts.lake_output && opts.verbose {
+                lake_write(opts, &self.lake_ran(index, &caption));
+            }
+            return None;
+        };
+        let p = &self.ws.packages[m.pkg];
+        let l = &p.config.lean_libs[m.lib];
+        // `Module.leancArgs` (traced, with `-DLEAN_EXPORTING`) and `Module.weakLeancArgs`.
+        let mut traced = p.config.lean.build_type.min(l.lean.build_type).leanc_args();
+        traced.extend(p.config.lean.more_leanc_args.iter().cloned());
+        traced.extend(l.lean.more_leanc_args.iter().cloned());
+        traced.push("-DLEAN_EXPORTING".into());
+        let weak: Vec<String> = p
+            .config
+            .lean
+            .weak_leanc_args
+            .iter()
+            .chain(&l.lean.weak_leanc_args)
+            .cloned()
+            .collect();
+        let lean = self.toolchain.lean_trace();
+        let trace = exe::co_trace(
+            exe::c_trace(&m.name.to_string(), &m.c, c_hash, &lean),
+            &lean,
+            &traced,
+            &self.toolchain.target,
+        );
+        let o = PathBuf::from(format!("{}.o.export", m.c.display()));
+        let sysroot = &self.toolchain.sysroot;
+        Some(
+            self.build_artifact(&o, "o", &caption, &trace, opts, finished, || {
+                exe::run_proc(
+                    &exe::cc(sysroot),
+                    &exe::compile_args(sysroot, &o, &m.c, &weak, &traced),
+                )
+            }),
+        )
+    }
+
+    /// `LeanExe.recBuildExe` (spec 031 FR17): executable `k` linked from its object files with
+    /// Lake's arguments (through a response file) unless its trace is up to date. `None` when an
+    /// object file did not build.
+    fn build_exe(
+        &self,
+        k: usize,
+        opts: &BuildOptions,
+        co_done: &[OnceLock<Option<Hash>>],
+        finished: &AtomicUsize,
+    ) -> Option<Result<Hash, String>> {
+        let e = &self.exes[k];
+        let caption = format!("{}:exe", e.name);
+        let mut objs: Vec<(PathBuf, Hash)> = Vec::new();
+        for &m in &e.objs {
+            let hash = self.co_of[m]
+                .and_then(|j| co_done[j].get().copied())
+                .flatten();
+            let Some(hash) = hash else {
+                let index = self.take_job_index(finished, opts);
+                if opts.lake_output && opts.verbose {
+                    lake_write(opts, &self.lake_ran(index, &caption));
+                }
+                return None;
+            };
+            let c = &self.modules[m].c;
+            objs.push((PathBuf::from(format!("{}.o.export", c.display())), hash));
+        }
+        let p = &self.ws.packages[e.pkg];
+        let l = &p.config.lean_libs[e.lib];
+        // `LeanLib.linkArgs` and `weakLinkArgs` of the root's library, and
+        // `LeanExe.exeOnlyLinkArgs`.
+        let link: Vec<String> = p
+            .config
+            .lean
+            .more_link_args
+            .iter()
+            .chain(&l.lean.more_link_args)
+            .cloned()
+            .collect();
+        let weak_link: Vec<String> = p
+            .config
+            .lean
+            .weak_link_args
+            .iter()
+            .chain(&l.lean.weak_link_args)
+            .cloned()
+            .collect();
+        let exe_only: Vec<String> = if e.support_interpreter {
+            vec!["-rdynamic".into()]
+        } else {
+            Vec::new()
+        };
+        let lean = self.toolchain.lean_trace();
+        let root = self.modules[e.objs[0]].name.to_string();
+        let trace = exe::exe_trace(
+            exe::link_info_trace(&root, &objs, &link),
+            &exe_only,
+            &lean,
+            &self.toolchain.target,
+        );
+        let sysroot = &self.toolchain.sysroot;
+        Some(
+            self.build_artifact(&e.file, "", &caption, &trace, opts, finished, || {
+                // `self.exeOnlyLinkArgs ++ info.args`, then `mkLeanLinkArgs` into `mkArgs`'s
+                // response file.
+                let args: Vec<String> = exe_only
+                    .iter()
+                    .chain(&weak_link)
+                    .chain(&link)
+                    .cloned()
+                    .collect();
+                let paths: Vec<PathBuf> = objs.iter().map(|(o, _)| o.clone()).collect();
+                let rsp = PathBuf::from(format!("{}.rsp", e.file.display()));
+                if let Err(err) = std::fs::write(
+                    &rsp,
+                    exe::rsp_contents(&exe::link_args(sysroot, &paths, &args)),
+                ) {
+                    let entry = LogEntry {
+                        level: "error".into(),
+                        message: format!("{}: {err}", rsp.display()),
+                    };
+                    return (vec![entry], false);
+                }
+                exe::run_proc(
+                    &exe::cc(sysroot),
+                    &[
+                        "-o".into(),
+                        e.file.display().to_string(),
+                        format!("@{}", rsp.display()),
+                    ],
+                )
+            }),
+        )
+    }
+
+    /// `buildArtifactUnlessUpToDate` without an artifact cache: when `file`'s saved trace has
+    /// `trace`'s hash and `file` exists, its log is replayed; otherwise the file is removed,
+    /// `build` runs (returning its log and whether it succeeded), and the file's hash (`.hash`)
+    /// and trace are written. `ext` is the artifact's extension in the trace's `outputs`.
+    #[allow(clippy::too_many_arguments)]
+    fn build_artifact(
+        &self,
+        file: &Path,
+        ext: &str,
+        caption: &str,
+        trace: &BuildTrace,
+        opts: &BuildOptions,
+        finished: &AtomicUsize,
+        build: impl FnOnce() -> (Vec<LogEntry>, bool),
+    ) -> Result<Hash, String> {
+        let trace_file = PathBuf::from(format!("{}.trace", file.display()));
+        let saved =
+            TraceFile::read(&trace_file).map_err(|e| format!("{}: {e}", trace_file.display()))?;
+        if let Some(Ok(t)) = &saved
+            && t.dep_hash == trace.hash
+            && file.exists()
+        {
+            let index = self.take_job_index(finished, opts);
+            if opts.lake_output {
+                self.lake_report_job(index, "Replayed", caption, None, &t.log, opts);
+            }
+            return fetch_file_hash(file, opts.rehash, !opts.dry_run);
+        }
+        if opts.dry_run || opts.no_build {
+            let index = self.take_job_index(finished, opts);
+            if opts.no_build && opts.lake_output {
+                // `buildAction` under `--no-build`.
+                let log = [LogEntry {
+                    level: "error".into(),
+                    message: "target is out-of-date and needs to be rebuilt".into(),
+                }];
+                self.lake_report_job_failed(index, caption, 0, &log, opts);
+            }
+            return Err(format!("{caption}: out of date"));
+        }
+        let start = Instant::now();
+        let _ = std::fs::remove_file(file);
+        if let Some(dir) = file.parent() {
+            std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
+        }
+        let (log, ok) = build();
+        let ms = start.elapsed().as_millis() as u64;
+        let index = self.take_job_index(finished, opts);
+        if !ok {
+            if opts.lake_output {
+                self.lake_report_job_failed(index, caption, ms, &log, opts);
+            } else {
+                for e in &log {
+                    eprintln!("{}: {}", e.level, e.message);
+                }
+            }
+            return Err(format!("{caption}: failed"));
+        }
+        let _ = std::fs::remove_file(hash_file(file));
+        let _ = std::fs::remove_file(&trace_file);
+        let hash = fetch_file_hash(file, true, true)?;
+        let outputs = if ext.is_empty() {
+            hash.hex()
+        } else {
+            format!("{}.{ext}", hash.hex())
+        };
+        let tf = TraceFile {
+            dep_hash: trace.hash,
+            inputs: trace.inputs_json(),
+            outputs: Some(Value::String(outputs)),
+            log,
+            synthetic: false,
+        };
+        tf.write(&trace_file)
+            .map_err(|e| format!("{}: {e}", trace_file.display()))?;
+        if opts.lake_output {
+            self.lake_report_job(index, "Built", caption, Some(ms), &tf.log, opts);
+        } else {
+            eprintln!("✔ Built {caption} ({:.1}s)", ms as f64 / 1000.0);
+        }
+        Ok(hash)
     }
 
     /// `Module.buildLean`: clears the outputs and their `.hash` files, then runs `lean` with

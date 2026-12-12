@@ -162,8 +162,8 @@ pub fn legal_or_simple_name(s: &str) -> Name {
     }
 }
 
-/// `Lake.BuildType`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+/// `Lake.BuildType`, in Lake's order (`min` picks the smaller).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Default)]
 pub enum BuildType {
     Debug,
     RelWithDebInfo,
@@ -173,6 +173,17 @@ pub enum BuildType {
 }
 
 impl BuildType {
+    /// `BuildType.leancArgs`.
+    pub fn leanc_args(self) -> Vec<String> {
+        let a: &[&str] = match self {
+            BuildType::Debug => &["-O0", "-g"],
+            BuildType::RelWithDebInfo => &["-O3", "-g", "-DNDEBUG"],
+            BuildType::MinSizeRel => &["-Os", "-DNDEBUG"],
+            BuildType::Release => &["-O3", "-DNDEBUG"],
+        };
+        a.iter().map(|s| s.to_string()).collect()
+    }
+
     /// `BuildType.leanOptions`.
     pub fn lean_options(self) -> LeanOptions {
         let mut o = LeanOptions::default();
@@ -198,6 +209,14 @@ pub struct LeanConfig {
     pub precompile_imports: bool,
     pub requires_module_system: bool,
     pub allow_non_modules: bool,
+    /// `moreLeancArgs`, `weakLeancArgs`, `moreLinkArgs` and `weakLinkArgs` (C compilation and
+    /// linking of executables).
+    pub more_leanc_args: Vec<String>,
+    pub weak_leanc_args: Vec<String>,
+    pub more_link_args: Vec<String>,
+    pub weak_link_args: Vec<String>,
+    /// `backend` when set (`c`, `llvm` or `default`).
+    pub backend: Option<String>,
     /// Non-empty `dynlibs`/`plugins`/`moreLinkLibs` are not supported yet; recorded so that
     /// slean can refuse instead of computing a wrong trace.
     pub unsupported: Vec<String>,
@@ -230,6 +249,21 @@ impl LeanLibConfig {
                 .iter()
                 .any(|r| r.is_prefix_of(m) && self.globs.iter().any(|g| g.matches(r)))
     }
+}
+
+/// A `[[lean_exe]]` (`Lake.LeanExeConfig`).
+#[derive(Clone, Debug)]
+pub struct LeanExeConfig {
+    pub name: Name,
+    /// `root` (default: the name).
+    pub root: Name,
+    pub src_dir: PathBuf,
+    /// `exeName` (default: the name's components joined with `-`).
+    pub exe_name: String,
+    pub lean: LeanConfig,
+    pub needs: Vec<String>,
+    pub extra_dep_targets: Vec<Name>,
+    pub support_interpreter: bool,
 }
 
 /// A `[[require]]` (`Lake.Dependency`).
@@ -279,7 +313,7 @@ pub struct PackageConfig {
     pub default_targets: Vec<Name>,
     pub requires: Vec<Dependency>,
     pub lean_libs: Vec<LeanLibConfig>,
-    pub lean_exes: Vec<Name>,
+    pub lean_exes: Vec<LeanExeConfig>,
     /// Declared input files and directories (`input_file`, `input_dir`).
     pub inputs: Vec<Name>,
 }
