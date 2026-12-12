@@ -8,8 +8,3 @@ lean_obj::import! {
     #[slot]
     pub fn get_local_theorem_anchors(m: &mut lean_types::monad::GrindM<'_>, goal0: &lean_types::lean::meta::tactic::grind::types::Goal) -> core::result::Result<lean_obj::LArray<lean_types::lean::meta::tactic::grind::anchor::ExprWithAnchor>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Grind_getLocalTheoremAnchors"(goal0, m..9);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.unresolveNameGlobalAvoidingLocals._at_._private.Lean.Meta.Tactic.Grind.EMatchTheoremParam.0.Lean.Meta.Grind.globalDeclToGrindLemmaSyntax.spec_0` (calls-aux.txt)
-    pub fn unresolve_name_global_avoiding_locals_at_global_decl_to_grind_lemma_syntax(m: &mut lean_types::monad::MetaM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00__private_Lean_Meta_Tactic_Grind_EMatchTheoremParam_0__Lean_Meta_Grind_globalDeclToGrindLemmaSyntax_spec__0"(n, full_names, m..4);
-}

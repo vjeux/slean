@@ -74,7 +74,7 @@ pub fn global_decl_to_grind_lemma_syntax(
 ) -> Res<TSyntax> {
     use lean_types::OptionApi as _;
     let unresolve = |m: &mut MetaM<'_>, n: Name| {
-        lean_calls::lean::meta::tactic::grind::e_match_theorem_param::unresolve_name_global_avoiding_locals_at_global_decl_to_grind_lemma_syntax(m, n, false)
+        slean_meta::dicts::unresolve_name_global_avoiding_locals_meta(m, n, false)
     };
     let eqn = lean_calls::lean::meta::eqns::is_eqn_thm_q(m.inner_mut(), &decl_name)?;
     let r = slean_core::rt::core_m::CoreOps::ref_(m.inner_mut());
