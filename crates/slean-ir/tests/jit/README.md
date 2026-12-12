@@ -10,6 +10,9 @@ are `lean --run X.lean` of Lean v4.36.0 (stdout and stderr together). A test wit
   compiled code unwinds through it, and output printed before the error comes first.
 - `unknown_decl.lean`: a call of a declaration that has no IR raises the interpreter's "unknown
   declaration" error when it runs, here through a closure called by native code (`List.map`).
+- `cold_callee.lean`: a function compiled just in time before it ever called its callee, which
+  the JIT leaves out of the batch and compiles later on its own (spec 015 FR10;
+  `jit_compiles_hot_code_only` checks the JIT log).
 
 Neither runs with `--aot` here: object code raises the interpreter's error (`slean_ir_throw`),
 which then unwinds through the C++ frames of the reference toolchain's `libleanshared.so`

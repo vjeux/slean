@@ -50,15 +50,67 @@ pub trait JitEnv: Env {
 /// The most functions compiled in one batch ([`compile_hot`]).
 const HOT_BATCH_MAX: usize = 4096;
 
+/// The native entry of a function that compiled code calls while it still runs in the
+/// interpreter: 0 until the function is compiled in turn, then its native code (its C signature).
+/// Compiled callers read it at each call (spec 015 FR10).
+struct EntrySlot {
+    /// The code whose entry this is, kept alive so that no other code takes its address (the
+    /// slots' key).
+    _code: Arc<crate::code::Code>,
+    addr: std::sync::atomic::AtomicUsize,
+}
+
+/// The entry slots, by the address of their code; never freed (compiled code refers to them).
+fn entry_slots() -> &'static std::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>> {
+    static S: std::sync::OnceLock<std::sync::Mutex<crate::code::FxMap<usize, &'static EntrySlot>>> =
+        std::sync::OnceLock::new();
+    S.get_or_init(Default::default)
+}
+
+/// The entry slot of `code`, holding its native code if it was compiled already.
+fn entry_slot(code: &Arc<crate::code::Code>) -> &'static EntrySlot {
+    let mut slots = entry_slots().lock().unwrap();
+    slots.entry(Arc::as_ptr(code) as usize).or_insert_with(|| {
+        // Under the lock: `publish_entry` runs after `Code::jit` is set, so either it finds this
+        // slot or the code is compiled already.
+        let addr = code.jit.get().copied().flatten().map_or(0, |j| j.unboxed);
+        Box::leak(Box::new(EntrySlot {
+            _code: code.clone(),
+            addr: std::sync::atomic::AtomicUsize::new(addr),
+        }))
+    })
+}
+
+/// Makes `addr`, the native code just compiled for `code` (its [`Code::jit`] already set), the
+/// entry compiled callers call.
+///
+/// [`Code::jit`]: crate::code::Code::jit
+fn publish_entry(code: &Arc<crate::code::Code>, addr: usize) {
+    if let Some(s) = entry_slots()
+        .lock()
+        .unwrap()
+        .get(&(Arc::as_ptr(code) as usize))
+    {
+        s.addr.store(addr, std::sync::atomic::Ordering::Release);
+    }
+}
+
 /// Compiles `code`, which ran often in the interpreter (`SLEAN_JIT=1`), and, transitively, the
-/// functions it calls that would run in the interpreter (no native code, not compiled yet), with
-/// the boxed versions the interpreter calls, into one module; sets their
-/// [`Code::jit`](crate::code::Code::jit). The code is never compiled twice, even on failure.
+/// functions it calls that the interpreter ran (no native code, not compiled yet), with the boxed
+/// versions the interpreter calls, into one module; sets their
+/// [`Code::jit`](crate::code::Code::jit). A callee the interpreter never ran is not compiled with
+/// them: compiled code calls it through its entry slot, in the interpreter until it is compiled
+/// in turn (spec 015 FR10). The code is never compiled twice, even on failure.
 /// `SLEAN_JIT_VERBOSE=1` reports each batch on stderr, `SLEAN_JIT_LOG=<file>` appends it to a file.
 pub fn compile_hot(env: Arc<dyn JitEnv>, code: &crate::code::Code) {
+    let start = std::time::Instant::now();
     let r = hot_batch(&env, code);
+    let ms = start.elapsed().as_secs_f64() * 1e3;
     let line = match &r {
-        Ok(n) => format!("slean-ir jit: {} ({n} functions)", code.name),
+        Ok((n, size)) => format!(
+            "slean-ir jit: {} ({ms:.2} ms, {size} instructions, {n} functions)",
+            code.name
+        ),
         Err(e) => format!("slean-ir jit: {}: {e}", code.name),
     };
     if std::env::var_os("SLEAN_JIT_VERBOSE").is_some_and(|v| v == "1") {
@@ -78,8 +130,24 @@ pub fn compile_hot(env: Arc<dyn JitEnv>, code: &crate::code::Code) {
     let _ = code.jit.set(None);
 }
 
-fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<usize, String> {
+/// The number of IR instructions of `b`, nested bodies included.
+fn ir_size(b: &FnBody) -> usize {
+    let mut n = b.instrs.len() + 1;
+    for i in &b.instrs {
+        if let Instr::Jdecl(_, _, v) = i {
+            n += ir_size(v);
+        }
+    }
+    if let Terminal::Case { alts, .. } = &b.term {
+        n += alts.iter().map(|a| ir_size(a.body())).sum::<usize>();
+    }
+    n
+}
+
+/// Compiles the batch of [`compile_hot`]: the number of functions compiled and their IR size.
+fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<(usize, usize), String> {
     let mut names: Vec<Name> = Vec::new();
+    let mut size = 0;
     let mut seen = std::collections::HashSet::new();
     let mut work = vec![code.name.clone()];
     while let Some(n) = work.pop() {
@@ -95,12 +163,21 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<usize, S
         if params.is_empty() || env.jitted(&n).is_some() {
             continue;
         }
+        // A callee the interpreter never ran: compiled callers reach it through its entry slot.
+        if n != code.name
+            && env
+                .code(intern(&n))
+                .is_none_or(|c| c.calls.load(std::sync::atomic::Ordering::Relaxed) == 0)
+        {
+            continue;
+        }
         // Native code already (Lean's libraries, an ahead-of-time library): called directly.
         let (stem, boxed) = env.native_names(&n);
         if !abi::lookup_symbol(&boxed).is_null() || !abi::lookup_symbol(&stem).is_null() {
             continue;
         }
         names.push(n.clone());
+        size += ir_size(body);
         let b = n.str("_boxed");
         if env.decl(&b).is_some() && seen.insert(b.clone()) {
             names.push(b);
@@ -108,7 +185,7 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<usize, S
         body.callees(&mut work);
     }
     if names.is_empty() {
-        return Ok(0);
+        return Ok((0, 0));
     }
     let compiled = Jit::new(env.clone(), env.clone()).and_then(|mut jit| {
         let compiled = jit.compile_unregistered(&names)?;
@@ -137,12 +214,13 @@ fn hot_batch(env: &Arc<dyn JitEnv>, code: &crate::code::Code) -> Result<usize, S
         };
         let boxed = addr.get(&n.str("_boxed")).copied();
         let _ = c.jit.set(Some(crate::code::JitCode { unboxed, boxed }));
+        publish_entry(&c, unboxed);
         n_compiled += 1;
     }
     // The compiled code lives as long as the process.
     static LIVE: std::sync::Mutex<Vec<Jit>> = std::sync::Mutex::new(Vec::new());
     LIVE.lock().unwrap().push(jit);
-    Ok(n_compiled)
+    Ok((n_compiled, size))
 }
 
 /// Runtime entry points of compiled code that slean-ir implements.
@@ -354,18 +432,39 @@ pub struct Jit {
 // SAFETY: the compiler is used by one thread at a time; the handle is immutable.
 unsafe impl Send for Jit {}
 
-/// The Cranelift ISA for the host: optimized, with frame pointers and unwind information;
-/// position-independent code for shared libraries.
+/// Whether Cranelift's IR verifier checks each function compiled: in debug builds (so `cargo
+/// test` checks every function the tests compile) and with `SLEAN_CRANELIFT_VERIFY=1`. It checks
+/// the code without changing it, so object files do not depend on it.
+fn verify_ir() -> bool {
+    cfg!(debug_assertions) || std::env::var_os("SLEAN_CRANELIFT_VERIFY").is_some_and(|v| v == "1")
+}
+
+/// The Cranelift settings of [`host_isa`] (spec 015 FR11): frame pointers and unwind information
+/// always; position-independent code optimized for speed in object files (`pic`, compiled once
+/// per library), unoptimized code just in time, where compilation time counts against the
+/// interpreter time it saves (Cranelift's optimizations gain little on Lean's IR, which Lean's
+/// compiler optimized already); the IR verifier only when `verify`.
+fn cranelift_settings(pic: bool, verify: bool) -> [(&'static str, &'static str); 6] {
+    let b = |x: bool| if x { "true" } else { "false" };
+    [
+        ("use_colocated_libcalls", "false"),
+        ("is_pic", b(pic)),
+        ("opt_level", if pic { "speed" } else { "none" }),
+        ("unwind_info", "true"),
+        ("preserve_frame_pointers", "true"),
+        ("enable_verifier", b(verify)),
+    ]
+}
+
+/// The Cranelift ISA for the host ([`cranelift_settings`]): position-independent code for shared
+/// libraries (`pic`), else code for this process.
 fn host_isa(pic: bool) -> Result<cranelift_codegen::isa::OwnedTargetIsa, String> {
     let mut flags = settings::builder();
-    let set = |f: &mut settings::Builder, k: &str, v: &str| {
-        f.set(k, v).map_err(|e| format!("cranelift flag {k}: {e}"))
-    };
-    set(&mut flags, "use_colocated_libcalls", "false")?;
-    set(&mut flags, "is_pic", if pic { "true" } else { "false" })?;
-    set(&mut flags, "opt_level", "speed")?;
-    set(&mut flags, "unwind_info", "true")?;
-    set(&mut flags, "preserve_frame_pointers", "true")?;
+    for (k, v) in cranelift_settings(pic, verify_ir()) {
+        flags
+            .set(k, v)
+            .map_err(|e| format!("cranelift flag {k}: {e}"))?;
+    }
     cranelift_native::builder()
         .map_err(|e| format!("host not supported by cranelift: {e}"))?
         .finish(settings::Flags::new(flags))
@@ -1371,6 +1470,44 @@ impl Translator<'_, '_> {
                 }
             }
             Callee::Interp(decl) => {
+                // Its entry slot, which holds its native code once it is compiled (spec 015
+                // FR10): called directly then, through the interpreter before.
+                let slot = match &*decl {
+                    Decl::Fdecl { .. } if !self.jit.is_aot() => {
+                        self.jit.env.code(intern(f)).map(|c| entry_slot(&c))
+                    }
+                    _ => None,
+                };
+                let ty = cl_ty(t);
+                let join = slot.map(|slot| {
+                    let native = self.b.create_block();
+                    let interp = self.b.create_block();
+                    let join = self.b.create_block();
+                    self.b.append_block_param(join, ty);
+                    let cell = self.b.ins().iconst(types::I64, slot.addr.as_ptr() as i64);
+                    let p = self.b.ins().load(types::I64, NOTRAP, cell, 0);
+                    self.b.ins().brif(p, native, &[], interp, &[]);
+                    self.b.switch_to_block(native);
+                    let mut args = Vec::new();
+                    for (p, a) in decl.params().iter().zip(ys) {
+                        if matches!(p.ty, IrType::Void) {
+                            continue;
+                        }
+                        args.push(self.arg(a));
+                    }
+                    let args = if takes_array(decl.name(), args.len()) {
+                        vec![self.spill(&args)]
+                    } else {
+                        args
+                    };
+                    let sig = self.jit.signature(&decl, false);
+                    let sig = self.b.import_signature(sig);
+                    let c = self.b.ins().call_indirect(sig, p, &args);
+                    let r = self.b.inst_results(c)[0];
+                    self.b.ins().jump(join, &[r.into()]);
+                    self.b.switch_to_block(interp);
+                    join
+                });
                 let mut slots = Vec::new();
                 for (p, a) in decl.params().iter().zip(ys) {
                     let v = self.arg(a);
@@ -1380,7 +1517,15 @@ impl Translator<'_, '_> {
                 let h = self.handle();
                 let fid = self.b.ins().iconst(types::I32, intern(f) as i64);
                 let r = self.call_rt("slean_ir_rt_call", &[h, fid, arr]).unwrap();
-                Ok(self.of_slot_bits(r, cl_ty(t)))
+                let r = self.of_slot_bits(r, ty);
+                Ok(match join {
+                    Some(join) => {
+                        self.b.ins().jump(join, &[r.into()]);
+                        self.b.switch_to_block(join);
+                        self.b.block_params(join)[0]
+                    }
+                    None => r,
+                })
             }
             Callee::Missing(msg) | Callee::Unknown(msg) => {
                 self.throw_in_object(&msg)?;
@@ -1674,4 +1819,39 @@ impl Translator<'_, '_> {
 /// The boxed symbol of `stem` (`mkMangledBoxedName`), re-exported for callers of [`Jit`].
 pub fn boxed_symbol(stem: &str) -> String {
     mangled_boxed_name(stem)
+}
+
+#[cfg(test)]
+mod settings_tests {
+    use super::*;
+
+    /// spec 015 FR11: the IR verifier runs only when asked (debug builds, or
+    /// `SLEAN_CRANELIFT_VERIFY=1`); just-in-time code is unoptimized, object code optimized for
+    /// speed; both keep frame pointers and unwind information.
+    #[test]
+    fn verifier_only_when_asked_and_jit_code_unoptimized() {
+        let get = |pic, verify, key: &str| {
+            cranelift_settings(pic, verify)
+                .into_iter()
+                .find(|(k, _)| *k == key)
+                .map(|(_, v)| v)
+        };
+        for pic in [false, true] {
+            assert_eq!(get(pic, false, "enable_verifier"), Some("false"));
+            assert_eq!(get(pic, true, "enable_verifier"), Some("true"));
+            assert_eq!(get(pic, false, "preserve_frame_pointers"), Some("true"));
+            assert_eq!(get(pic, false, "unwind_info"), Some("true"));
+            // Every setting is one Cranelift knows.
+            let mut flags = settings::builder();
+            for (k, v) in cranelift_settings(pic, false) {
+                assert!(flags.set(k, v).is_ok(), "{k}={v}");
+            }
+        }
+        assert_eq!(get(false, false, "opt_level"), Some("none"));
+        assert_eq!(get(true, false, "opt_level"), Some("speed"));
+        // `cargo test` builds have debug assertions: the tests' code is verified.
+        if cfg!(debug_assertions) {
+            assert!(verify_ir());
+        }
+    }
 }
