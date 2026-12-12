@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d05b60d99773d4d4
+//! ports.txt fingerprint: cbe27164e3c8c57c
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -3622,6 +3622,10 @@ lean_obj::export! {
         boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4___lam__0___boxed;
     }
     global l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_instCoeTSyntaxConsSyntaxNodeKindStrNumAnonymousOfNatNatNilMkStr4 = crate::server::rpc::deriving::inst_coe_match_alt_term;
+    port "_private.Lean.Server.Rpc.Deriving.0.Lean.Server.RpcEncodable.initFn._@.Lean.Server.Rpc.Deriving.198155338._hygCtx._hyg.2" = crate::server_startup::init_fn_rpc_encodable_deriving {
+        fn l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_initFn_00___x40_Lean_Server_Rpc_Deriving_198155338____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Server_Rpc_Deriving_0__Lean_Server_RpcEncodable_initFn_00___x40_Lean_Server_Rpc_Deriving_198155338____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {
