@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.ForallProp", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.ForallProp","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_ForallProp"},
+{"boxed":"l_Lean_Meta_Grind_addForallSimproc___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.addForallSimproc","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_addForallSimproc"},
+{"boxed":"l_Lean_Meta_Grind_checkAnchorRefsEMatchTheoremProof___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.checkAnchorRefsEMatchTheoremProof","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_checkAnchorRefsEMatchTheoremProof"},
+{"boxed":"l_Lean_Meta_Grind_propagateForallPropDown___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.propagateForallPropDown","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_propagateForallPropDown"},
+{"boxed":"l_Lean_Meta_Grind_propagateForallPropUp___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.propagateForallPropUp","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_propagateForallPropUp"}
+]}

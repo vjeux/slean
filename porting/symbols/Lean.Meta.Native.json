@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Native", "symbols": [
+{"boxed":null,"by_library":{"Lean":2,"Mathlib":1},"decl":"Lean.Meta.Native","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Native"},
+{"boxed":"l_Lean_Meta_nativeEqTrue___boxed","by_library":{"Lean":5,"Mathlib":1},"decl":"Lean.Meta.nativeEqTrue","form":"call","modules":3,"references":6,"symbol":"l_Lean_Meta_nativeEqTrue"}
+]}

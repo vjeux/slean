@@ -1,0 +1,537 @@
+//! `Lean.Meta.Tactic.Contradiction` (`Lean/Meta/Tactic/Contradiction.lean`): `MVarId.contradiction`
+//! and `MVarId.contradictionCore`, closing a goal from contradictory hypotheses.
+
+use crate::calls;
+use crate::expr_util::app_fn_args;
+use crate::meta::tactic::assumption::find_local_decl_with_type;
+use crate::meta::tactic::cases::{cases, match_const_induct};
+use crate::meta::tactic::util::{check_not_assigned, get_type, throw_tactic_ex};
+use crate::names;
+use lean_obj::closure::Closure;
+use lean_obj::{LeanStatic, Nat, Obj, Value};
+use lean_types::expr_data::ExprDataApi;
+use lean_types::init::prelude::Name;
+use lean_types::lean::declaration::InductiveValApi;
+use lean_types::lean::expr::{Expr, ExprApi, ExprView, FVarId, MVarId};
+use lean_types::lean::local_context::LocalDecl;
+use lean_types::lean::meta::tactic::cases::CasesSubgoalApi;
+use lean_types::lean::meta::tactic::contradiction::{Config, ConfigApi};
+use lean_types::lean::meta::tactic::induction::InductionSubgoalApi;
+use lean_types::monad::MetaM;
+use lean_types::prelude::*;
+use slean_core::m;
+use slean_core::rt::trace::trace;
+use slean_core::rt::views::ExprExt;
+use slean_meta::basic::{LocalDeclExt, MetaOps, TransparencyMode};
+use slean_meta::imports::MetaResult;
+
+static NAME_CONTRADICTION: LeanStatic<Name> = LeanStatic::new();
+static NAME_FALSE_ELIM: LeanStatic<Name> = LeanStatic::new();
+static NAME_FALSE: LeanStatic<Name> = LeanStatic::new();
+static NAME_OF_DECIDE_EQ_FALSE: LeanStatic<Name> = LeanStatic::new();
+static TRACE_CONTRADICTION: LeanStatic<Name> = LeanStatic::new();
+
+fn dotted(parts: &[&str]) -> Name {
+    parts.iter().fold(names::anonymous(), |n, s| {
+        lean_types::init::prelude::Name::str(n, lean_obj::LString::new(s))
+    })
+}
+
+/// The module's closed terms, built once at initialization.
+pub fn init() {
+    NAME_CONTRADICTION.set(names::simple("contradiction"));
+    NAME_FALSE_ELIM.set(dotted(&["False", "elim"]));
+    NAME_FALSE.set(dotted(&["Bool", "false"]));
+    NAME_OF_DECIDE_EQ_FALSE.set(names::simple("of_decide_eq_false"));
+    TRACE_CONTRADICTION.set(dotted(&["Meta", "Tactic", "contradiction"]));
+}
+
+/// `{ : Contradiction.Config }`.
+pub fn default_config() -> Config {
+    Config::mk(true, true, Nat::small(16), false)
+}
+
+fn is_app_of_arity(e: &Expr, n: &Name, arity: usize) -> bool {
+    let (f, args) = app_fn_args(e);
+    args.len() == arity
+        && matches!(f.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, n))
+}
+
+fn app_arg(e: &Expr) -> Expr {
+    match e.view() {
+        ExprView::App { arg, .. } => arg.clone(),
+        _ => calls::default_expr(),
+    }
+}
+
+/// `nestedFalseElim mvarId`: a `False.elim h` (with `h` closed) in the target closes the goal.
+fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: &MVarId) -> MetaResult<bool> {
+    let target = get_type(m, mvar_id)?;
+    let p = Closure::from_fn(1, |mut args| {
+        let e = Expr::from_obj(args.pop().expect("one argument"));
+        let ok =
+            is_app_of_arity(&e, NAME_FALSE_ELIM.get(), 2) && app_arg(&e).loose_bvar_range() == 0;
+        Obj::boxed(ok as usize)
+    })
+    .into_obj();
+    let found = lean_calls::lean::util::find_expr::find_impl_q(&p, &target);
+    let Some(false_elim) = found.get() else {
+        return Ok(false);
+    };
+    let false_proof = app_arg(false_elim);
+    let ty = get_type(m, mvar_id)?;
+    let v = lean_calls::lean::meta::app_builder::mk_false_elim(m, ty, false_proof)?;
+    calls::assign(m, mvar_id, v);
+    Ok(true)
+}
+
+/// `isElimEmptyInductiveCandidate fvarId`: an inductive with no constructors, or an indexed
+/// family.
+fn is_elim_empty_inductive_candidate(m: &mut MetaM<'_>, fvar_id: &FVarId) -> MetaResult<bool> {
+    let ty = m.get_fvar_decl(fvar_id)?.type_().clone();
+    let ty = m.with_transparency(TransparencyMode::Default, |m| m.whnf(ty))?;
+    let (f, _) = app_fn_args(&ty);
+    Ok(match match_const_induct(m, &f)? {
+        Some((info, _)) => {
+            info.ctors().iter().count() == 0 || info.num_indices().to_small() != Some(0)
+        }
+        None => false,
+    })
+}
+
+/// `commitWhen x` in MetaM: the state kept only when `x` returns `true`.
+fn commit_when(
+    m: &mut MetaM<'_>,
+    x: impl FnOnce(&mut MetaM<'_>) -> MetaResult<bool>,
+) -> MetaResult<bool> {
+    let s = m.save_state()?;
+    match x(m) {
+        Ok(true) => Ok(true),
+        Ok(false) => {
+            m.restore(&s)?;
+            Ok(false)
+        }
+        Err(e) => {
+            m.restore(&s)?;
+            Err(e)
+        }
+    }
+}
+
+/// `ElimEmptyInductive.elim mvarId fvarId`, the fuel as Lean's `StateRefT Nat`.
+fn elim_empty(
+    m: &mut MetaM<'_>,
+    fuel: &mut usize,
+    mvar_id: &MVarId,
+    fvar_id: &FVarId,
+) -> MetaResult<bool> {
+    if *fuel == 0 {
+        trace(m, TRACE_CONTRADICTION.get(), || {
+            m!("elimEmptyInductive out-of-fuel")
+        })?;
+        return Ok(false);
+    }
+    *fuel -= 1;
+    commit_when(m, |m| {
+        let subgoals = lean_obj::except::try_catch(
+            m,
+            |m| cases(m, mvar_id, fvar_id, &[], false, None).map(Some),
+            |m, ex| {
+                let msg = calls::exception_to_message_data(&ex);
+                trace(m, TRACE_CONTRADICTION.get(), || msg)?;
+                Ok(None)
+            },
+        )?;
+        let Some(subgoals) = subgoals else {
+            return Ok(false);
+        };
+        trace(m, TRACE_CONTRADICTION.get(), || {
+            m!("elimEmptyInductive, number subgoals: ", subgoals.len())
+        })?;
+        for sg in &subgoals {
+            let isg = sg.to_induction_subgoal();
+            let g = isg.mvar_id().clone();
+            let fields: Vec<Expr> = isg.fields().iter().cloned().collect();
+            let subst = isg.subst().clone();
+            let found = m.with_mvar_context(&g, |m| {
+                for field in &fields {
+                    let field =
+                        lean_calls::lean::meta::tactic::f_var_subst::apply(subst.clone(), field);
+                    if let ExprView::Fvar { fvar_id: ff } = field.view() {
+                        let ff = ff.clone();
+                        if is_elim_empty_inductive_candidate(m, &ff)?
+                            && elim_empty(m, fuel, &g, &ff)?
+                        {
+                            return Ok(true);
+                        }
+                    }
+                }
+                Ok(false)
+            })?;
+            if !found {
+                return Ok(false);
+            }
+        }
+        Ok(true)
+    })
+}
+
+/// `elimEmptyInductive mvarId fvarId fuel`.
+fn elim_empty_inductive(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    fvar_id: &FVarId,
+    fuel: usize,
+) -> MetaResult<bool> {
+    m.with_mvar_context(mvar_id, |m| {
+        if is_elim_empty_inductive_candidate(m, fvar_id)? {
+            commit_when(m, |m| {
+                let g = lean_calls::lean::meta::tactic::apply::exfalso(m, mvar_id.clone())?;
+                let mut fuel = fuel;
+                elim_empty(m, &mut fuel, &g, fvar_id)
+            })
+        } else {
+            Ok(false)
+        }
+    })
+}
+
+fn is_eq_or_heq(e: &Expr) -> bool {
+    let (f, args) = app_fn_args(e);
+    match f.view() {
+        ExprView::Const { decl_name, .. } => {
+            let n = calls::name_to_string(decl_name);
+            (n == "Eq" && args.len() == 3) || (n == "HEq" && args.len() == 4)
+        }
+        _ => false,
+    }
+}
+
+fn is_false_const(e: &Expr) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, .. } if calls::name_to_string(decl_name) == "False")
+}
+
+/// `Simp.isEqnThmHypothesis e`.
+fn is_gen_diseq(e: &Expr) -> bool {
+    fn go(e: &Expr) -> bool {
+        match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => (is_eq_or_heq(binder_type) || calls::has_loose_bvar(body, 0)) && go(body),
+            _ => is_false_const(e),
+        }
+    }
+    matches!(e.view(), ExprView::ForallE { .. }) && go(e)
+}
+
+/// `mkGenDiseqMask e`: which binders are equalities without forward dependencies.
+pub fn mk_gen_diseq_mask(e: &Expr) -> Vec<bool> {
+    let mut acc = Vec::new();
+    let mut e = e.clone();
+    while let ExprView::ForallE {
+        binder_type, body, ..
+    } = e.view()
+    {
+        acc.push(!calls::has_loose_bvar(body, 0) && is_eq_or_heq(binder_type));
+        e = body.clone();
+    }
+    acc
+}
+
+/// `processGenDiseq mvarId localDecl`: a "generalized disequality" hypothesis closes the goal.
+fn process_gen_diseq(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    local_decl: &LocalDecl,
+) -> MetaResult<bool> {
+    let ty = local_decl.type_().clone();
+    let h = Expr::fvar(local_decl.fvar_id().clone());
+    let val = m.with_new_mctx_depth(false, |m| -> MetaResult<Option<Expr>> {
+        let (args, _, _) = calls::forall_meta_telescope(m, ty.clone())?;
+        let mask = mk_gen_diseq_mask(&ty);
+        for (arg, use_refl) in args.iter().zip(mask.iter()) {
+            if !*use_refl {
+                continue;
+            }
+            let at = m.infer_type(arg.clone())?;
+            if let Some(p) = lean_calls::lean::meta::match_util::match_eq_q(m, at.clone())?.get() {
+                let lhs = p.snd().fst().clone();
+                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, lhs)?;
+                if !m.is_def_eq(arg.clone(), refl)? {
+                    return Ok(None);
+                }
+            }
+            if let Some(p) = lean_calls::lean::meta::match_util::match_h_eq_q(m, at)?.get() {
+                let lhs = p.snd().fst().clone();
+                let refl = lean_calls::lean::meta::app_builder::mk_h_eq_refl(m, lhs)?;
+                if !m.is_def_eq(arg.clone(), refl)? {
+                    return Ok(None);
+                }
+            }
+        }
+        let false_proof = m.instantiate_mvars(crate::expr_util::mk_app_n(h.clone(), args.clone()));
+        if lean_calls::lean::meta::has_assignable_m_var::has_assignable_m_var(
+            m,
+            false_proof.clone(),
+        )? {
+            return Ok(None);
+        }
+        let ty = get_type(m, mvar_id)?;
+        Ok(Some(lean_calls::lean::meta::app_builder::mk_false_elim(
+            m,
+            ty,
+            false_proof,
+        )?))
+    })?;
+    match val {
+        Some(v) => {
+            calls::assign(m, mvar_id, v);
+            Ok(true)
+        }
+        None => Ok(false),
+    }
+}
+
+/// `mvarId.contradictionCore config`: whether the goal has contradictory hypotheses (and is now
+/// closed).
+pub fn contradiction_core(
+    m: &mut MetaM<'_>,
+    mvar_id: &MVarId,
+    config: &Config,
+) -> MetaResult<bool> {
+    m.with_mvar_context(mvar_id, |m| {
+        check_not_assigned(m, mvar_id, NAME_CONTRADICTION.get())?;
+        if nested_false_elim(m, mvar_id)? {
+            return Ok(true);
+        }
+        let decls = calls::lctx_decls(&m.lctx());
+        for decl in &decls {
+            if decl.is_implementation_detail() {
+                continue;
+            }
+            let ty = decl.type_().clone();
+            let h = Expr::fvar(decl.fvar_id().clone());
+            // (h : ¬ p) (h' : p)
+            if let Some(p) = lean_calls::lean::meta::match_util::match_not_q(m, ty.clone())?.get().cloned() {
+                if let Some(pf) = find_local_decl_with_type(m, &p)? {
+                    let gt = get_type(m, mvar_id)?;
+                    let v = lean_calls::lean::meta::app_builder::mk_false_elim(m, gt, Expr::app(h.clone(), Expr::fvar(pf)))?;
+                    calls::assign(m, mvar_id, v);
+                    return Ok(true);
+                }
+            }
+            // (h : Nat.hasNotBit mask i) where that bit is set
+            if let Some(prf) = lean_calls::lean::meta::has_not_bit::refutable_has_not_bit_q(m, ty.clone())?.get().cloned() {
+                let gt = get_type(m, mvar_id)?;
+                let v = lean_calls::lean::meta::app_builder::mk_absurd(m, gt, prf, h.clone())?;
+                calls::assign(m, mvar_id, v);
+                return Ok(true);
+            }
+            // (h : x ≠ x)
+            if let Some(p) = lean_calls::lean::meta::match_util::match_ne_q(m, ty.clone())?.get().cloned() {
+                let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
+                if m.is_def_eq(lhs.clone(), rhs)? {
+                    let gt = get_type(m, mvar_id)?;
+                    let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, lhs)?;
+                    let v = lean_calls::lean::meta::app_builder::mk_absurd(m, gt, refl, h.clone())?;
+                    calls::assign(m, mvar_id, v);
+                    return Ok(true);
+                }
+            }
+            let mut is_eq = false;
+            // (h : ctor₁ ... = ctor₂ ...)
+            if let Some(p) = lean_calls::lean::meta::match_util::match_eq_q(m, ty.clone())?.get().cloned() {
+                is_eq = true;
+                let (lhs, rhs) = (p.snd().fst().clone(), p.snd().snd().clone());
+                if let Some(lc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, lhs)?.get().cloned() {
+                    if let Some(rc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, rhs)?.get().cloned() {
+                        if !calls::name_beq(&calls::ctor_val_name(&lc), &calls::ctor_val_name(&rc)) {
+                            let gt = get_type(m, mvar_id)?;
+                            let v = calls::mk_no_confusion(m, gt, h.clone())?;
+                            calls::assign(m, mvar_id, v);
+                            return Ok(true);
+                        }
+                    }
+                }
+            }
+            let mut is_heq = false;
+            // (h : ctor₁ ... ≍ ctor₂ ...)
+            if let Some(p) = lean_calls::lean::meta::match_util::match_h_eq_q(m, ty.clone())?.get().cloned() {
+                is_heq = true;
+                let alpha = p.fst().clone();
+                let lhs = p.snd().fst().clone();
+                let beta = p.snd().snd().fst().clone();
+                let rhs = p.snd().snd().snd().clone();
+                if let Some(lc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, lhs)?.get().cloned() {
+                    if let Some(rc) = lean_calls::lean::meta::match_util::match_constructor_app_q(m, rhs)?.get().cloned() {
+                        if !calls::name_beq(&calls::ctor_val_name(&lc), &calls::ctor_val_name(&rc))
+                            && m.is_def_eq(alpha, beta)?
+                        {
+                            let gt = get_type(m, mvar_id)?;
+                            let heq = calls::mk_eq_of_heq(m, h.clone())?;
+                            let v = calls::mk_no_confusion(m, gt, heq)?;
+                            calls::assign(m, mvar_id, v);
+                            return Ok(true);
+                        }
+                    }
+                }
+            }
+            // (h : p) s.t. `decide p` evaluates to `false`
+            if config.use_decide() && !ty.has_fvar() {
+                let ity = m.instantiate_mvars(ty.clone());
+                if !ity.has_mvar() && !ity.has_fvar() {
+                    let r = lean_obj::except::try_catch(
+                        m,
+                        |m| {
+                            let d = lean_calls::lean::meta::app_builder::mk_decide(m, ty.clone())?;
+                            let r = m.with_transparency(TransparencyMode::Default, |m| m.whnf(d.clone()))?;
+                            if matches!(r.view(), ExprView::Const { decl_name, .. } if calls::name_beq(decl_name, NAME_FALSE.get())) {
+                                let refl = lean_calls::lean::meta::app_builder::mk_eq_refl(m, d.clone())?;
+                                let mut args = app_fn_args(&d).1;
+                                args.push(refl);
+                                let hn = crate::expr_util::mk_app_n(
+                                    Expr::r#const(NAME_OF_DECIDE_EQ_FALSE.get().clone(), lean_types::List::nil()),
+                                    args,
+                                );
+                                let gt = get_type(m, mvar_id)?;
+                                let v = lean_calls::lean::meta::app_builder::mk_absurd(m, gt, h.clone(), hn)?;
+                                calls::assign(m, mvar_id, v);
+                                return Ok(true);
+                            }
+                            Ok(false)
+                        },
+                        |_, _| Ok(false),
+                    )?;
+                    if r {
+                        return Ok(true);
+                    }
+                }
+            }
+            // "generalized" diseq
+            if config.gen_diseq() && is_gen_diseq(&ty) && process_gen_diseq(m, mvar_id, decl)? {
+                return Ok(true);
+            }
+            // (h : <empty-inductive-type>)
+            if config.empty_type()
+                && !is_eq
+                && !is_heq
+                && elim_empty_inductive(
+                    m,
+                    mvar_id,
+                    decl.fvar_id(),
+                    config.search_fuel().to_small().unwrap_or(usize::MAX),
+                )?
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    })
+}
+
+/// `mvarId.contradiction config`.
+pub fn contradiction(m: &mut MetaM<'_>, mvar_id: &MVarId, config: &Config) -> MetaResult<()> {
+    if !contradiction_core(m, mvar_id, config)? {
+        return throw_tactic_ex(m, NAME_CONTRADICTION.get(), mvar_id, None);
+    }
+    Ok(())
+}
+
+/// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
+pub mod exports {
+    use super::*;
+
+    /// `nestedFalseElim mvarId`.
+    pub fn nested_false_elim(m: &mut MetaM<'_>, mvar_id: MVarId) -> MetaResult<bool> {
+        crate::init_ports();
+        super::nested_false_elim(m, &mvar_id)
+    }
+
+    /// `isElimEmptyInductiveCandidate fvarId`.
+    pub fn is_elim_empty_inductive_candidate(
+        m: &mut MetaM<'_>,
+        fvar_id: FVarId,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::is_elim_empty_inductive_candidate(m, &fvar_id)
+    }
+
+    /// `elimEmptyInductive mvarId fvarId fuel`.
+    pub fn elim_empty_inductive(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+        fuel: lean_obj::Nat,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::elim_empty_inductive(m, &mvar_id, &fvar_id, fuel.to_small().unwrap_or(usize::MAX))
+    }
+
+    /// `ElimEmptyInductive.elim mvarId fvarId` at Lean's `M` (the fuel in its `StateRefT Nat`, written
+    /// back whatever the outcome).
+    pub fn elim(
+        m: &mut lean_types::monad::ElimEmptyInductiveM<'_>,
+        mvar_id: MVarId,
+        fvar_id: FVarId,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        let mut fuel = m.with_state(|n| n.to_small().unwrap_or(usize::MAX));
+        let r = super::elim_empty(m.inner_mut(), &mut fuel, &mvar_id, &fvar_id);
+        m.state().set(lean_obj::Nat::from_u64(fuel as u64));
+        r
+    }
+
+    /// `isGenDiseq e`.
+    pub fn is_gen_diseq(e: Expr) -> bool {
+        super::is_gen_diseq(&e)
+    }
+
+    /// `mkGenDiseqMask.go e acc`.
+    pub fn mk_gen_diseq_mask_go(
+        e: &Expr,
+        acc: lean_obj::LArray<lean_types::Boxed<bool>>,
+    ) -> lean_obj::LArray<lean_types::Boxed<bool>> {
+        let mut v: Vec<lean_types::Boxed<bool>> = acc.iter().cloned().collect();
+        v.extend(
+            super::mk_gen_diseq_mask(e)
+                .into_iter()
+                .map(lean_types::Boxed::new),
+        );
+        lean_obj::LArray::from_vec(v)
+    }
+
+    /// `processGenDiseq mvarId localDecl`.
+    pub fn process_gen_diseq(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        local_decl: LocalDecl,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::process_gen_diseq(m, &mvar_id, &local_decl)
+    }
+
+    /// `mkGenDiseqMask e`.
+    pub fn mk_gen_diseq_mask(e: &Expr) -> lean_obj::LArray<lean_types::Boxed<bool>> {
+        crate::init_ports();
+        lean_obj::LArray::from_vec(
+            super::mk_gen_diseq_mask(e)
+                .into_iter()
+                .map(lean_types::Boxed::new)
+                .collect(),
+        )
+    }
+
+    pub fn contradiction_core(
+        m: &mut MetaM<'_>,
+        mvar_id: MVarId,
+        config: Config,
+    ) -> MetaResult<bool> {
+        crate::init_ports();
+        super::contradiction_core(m, &mvar_id, &config)
+    }
+
+    pub fn contradiction(m: &mut MetaM<'_>, mvar_id: MVarId, config: Config) -> MetaResult<()> {
+        crate::init_ports();
+        super::contradiction(m, &mvar_id, &config)
+    }
+}

@@ -1,0 +1,10 @@
+{"module": "Lake.Util.IO", "symbols": [
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Util.IO","form":"init","modules":5,"references":5,"symbol":"initialize_Lake_Util_IO"},
+{"boxed":"l_Lake_copyFile___boxed","by_library":{"Lake":1},"decl":"Lake.copyFile","form":"call","modules":1,"references":1,"symbol":"l_Lake_copyFile"},
+{"boxed":"l_Lake_createParentDirs___boxed","by_library":{"Lake":26},"decl":"Lake.createParentDirs","form":"call","modules":5,"references":26,"symbol":"l_Lake_createParentDirs"},
+{"boxed":"l_Lake_removeDirAllIfExists___boxed","by_library":{"Lake":1},"decl":"Lake.removeDirAllIfExists","form":"call","modules":1,"references":1,"symbol":"l_Lake_removeDirAllIfExists"},
+{"boxed":"l_Lake_removeFileIfExists___boxed","by_library":{"Lake":26},"decl":"Lake.removeFileIfExists","form":"call","modules":5,"references":26,"symbol":"l_Lake_removeFileIfExists"},
+{"boxed":"l_Lake_resolvePath___boxed","by_library":{"Lake":1},"decl":"Lake.resolvePath","form":"call","modules":1,"references":1,"symbol":"l_Lake_resolvePath"},
+{"boxed":"l_Lake_writeBinFileIfNew___boxed","by_library":{"Lake":1},"decl":"Lake.writeBinFileIfNew","form":"call","modules":1,"references":1,"symbol":"l_Lake_writeBinFileIfNew"},
+{"boxed":"l_Lake_writeFileIfNew___boxed","by_library":{"Lake":2},"decl":"Lake.writeFileIfNew","form":"call","modules":2,"references":2,"symbol":"l_Lake_writeFileIfNew"}
+]}

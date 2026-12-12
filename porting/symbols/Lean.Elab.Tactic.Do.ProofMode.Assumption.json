@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.Tactic.Do.ProofMode.Assumption", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.Do.ProofMode.Assumption","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_Tactic_Do_ProofMode_Assumption"},
+{"boxed":"l_Lean_Elab_Tactic_Do_ProofMode_MGoal_assumption___boxed","by_library":{"Lean":5},"decl":"Lean.Elab.Tactic.Do.ProofMode.MGoal.assumption","form":"call","modules":3,"references":5,"symbol":"l_Lean_Elab_Tactic_Do_ProofMode_MGoal_assumption"},
+{"boxed":"l_Lean_Elab_Tactic_Do_ProofMode_MGoal_assumptionPure___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Tactic.Do.ProofMode.MGoal.assumptionPure","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_Tactic_Do_ProofMode_MGoal_assumptionPure"}
+]}

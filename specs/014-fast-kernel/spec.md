@@ -1,0 +1,65 @@
+**ID**: `014-fast-kernel` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: kernel perf · **Builds on**: spec 001, spec 004, spec 005
+
+# The fast kernel
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+`slean check` type-checks lean4export exports and .olean closures with the evaluation-based kernel (`slean-kernel/src/nbe`, the default; `--kernel ref` selects the substitution port of Lean's kernel). It exists to be fast: the target is to beat every checker of the Lean kernel arena, in instructions and wall time, on the arena's Mathlib export and the lean-bench exports. Speed never buys a different verdict. Every speedup is measured, and none may change what is accepted or rejected.
+
+## Terms
+
+- **Verdict**: accept, reject (the kernel found an error), or decline (slean could not decide within a resource limit; never presented as accept or reject).
+- **Arena**: leanprover/lean-kernel-arena's test corpus, run by `cargo xtask oracle arena`, with the outcome each test expects.
+- **Export reader**: `slean-export`, which builds the term store a check runs on.
+
+## Requirements
+
+- **FR1 — Arena verdicts.** On every arena test, `slean check` MUST give the expected outcome or time out. It MUST NOT accept a test that expects rejection, or reject one that expects acceptance. 271 of 272 tests pass; the one timeout is `corner-cases/eta-struct-major-and-no-whnf` (OQ1).
+- **FR2 — lean-bench accepted.** `slean check` MUST accept every lean-bench export (the oracle's `lean-bench` corpus, kernel mode).
+- **FR3 — Mathlib accepted.** `slean check` MUST accept the whole Mathlib export and every Mathlib declaration from its .olean files (all 789,559 of the closure today).
+- **FR4 — Parallel checking.** The verdict of `slean check -j N` MUST NOT depend on `N`, nor on the order the workers check declarations in. Workers share only immutable data: the frozen store, the environment, the support table and the table of the constants each term names. A worker that checks a declaration after a later one MUST first drop what it learnt if the declaration names a constant declared at or after it (after it, for an inductive block), since a term of an invalid export can name a constant declared after it.
+- **FR5 — The reader's store does not depend on threads.** The export reader MUST build the same store (`slean check --digest`) at any thread count, and with or without a contiguous expression block.
+- **FR6 — Declines are not verdicts.** When the evaluation-based kernel reaches a resource limit, it MUST decline. A decline MUST NOT be reported as acceptance or rejection.
+- **FR7 — Speedups are measured.** *(review)* A performance change to the kernel or the export reader MUST cite same-machine before/after numbers from `cargo xtask kbench` (instructions and wall) in its commit message, together with FR1–FR3 runs. A change that makes one export slower MUST name it.
+- **FR8 — A frozen store reads every id below its counts.** Interning threads reserve ids in blocks, so an id below a count may never have been written. Freezing a store MUST make every such id readable as an unused slot (a hole), including ids in chunks no write allocated. Reading a frozen store MUST never touch unallocated memory.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `oracle arena` | corpus |
+| FR2 | `oracle lean-bench` | integration |
+| FR3 | `oracle mathlib` | corpus |
+| FR4 | `nbe_verdict_does_not_depend_on_threads`; `nbe_rejects_a_forward_reference_at_any_number_of_threads`; `nbe_backward_steal_forgets_later_constants` | integration |
+| FR5 | `chunk_boundaries_do_not_matter`; `names_and_levels_across_chunks_do_not_matter`; `reads_a_small_export`; `bulk_matches_interning_with_and_without_a_block`; `bulk_in_ranges_matches_one_pass`; `bulk_in_ranges_rejects_a_forward_reference` | unit |
+| FR6 | `oracle arena`; `oracle mathlib` (both report declines in their own column, never as a pass or a failure) | corpus |
+| FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
+| FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
+
+## Decision log
+
+### DEC-1 — Evaluation-based kernel by default
+
+The default kernel evaluates terms to hash-consed values (normalization by evaluation, after nano-lean's design) instead of substituting into terms as Lean's kernel does. Sharing, memoization and comparison are cheap on values. The substitution port stays available as `--kernel ref`, and the evaluation-based kernel uses it for inductive types, quotients and unsafe or partial definitions. Rejected: optimizing the substitution port further, whose instantiation copies the terms that evaluation shares. Dec 8, 2026.
+
+### DEC-2 — No structural comparison in `quick`
+
+Lean's `quick_is_def_eq` compares terms structurally with its equivalence manager. The evaluation-based kernel has no structural comparison of values: most of such a comparison's work goes into pairs that turn out different. Two applications of the same definition compare their arguments within a step budget before either side reduces. Lazy delta remembers the forms each side unfolded through, and compares arguments when one side lands on a head the other side passed (nano-lean's `met_past`). Rejected: a structural comparison limited to applications whose head does not unfold. It makes core-bv-decide and core-wf-recursion about 4% faster and the arena Mathlib export about 2.5% slower. Dec 8, 2026.
+
+### DEC-3 — Namespace order, one part per worker, sessions across declarations
+
+The workers check declarations in namespace order: grouped by the first two components of their namespace, groups by first appearance, file order within a group (as gruszka). Each worker starts with a contiguous part of that order and takes half of the largest part left when it runs out. A worker keeps its values and caches from one declaration to the next, whatever their file order, because facts about a declaration's terms involve only the constants those terms name and earlier ones. It drops them only before a declaration that names a constant at or after its own position (FR4), which happens only in an invalid export. On the arena Mathlib export this order checks with about 10% fewer instructions and 15% fewer cycles than file order. Rejected: file order, which spreads a namespace's declarations over many modules and so over many sessions; and dropping the caches at every backward jump, which costs the small lean-bench exports 2-8% more instructions. Dec 8, 2026.
+
+### DEC-4 — Small sessions, tables sized to them, huge pages for large blocks
+
+A worker starts a new session after 2^18 values. Its tables (values, their memos, the hash-consing indexes, the memo maps) take about 100 bytes per value, and once they are larger than the caches hold, their misses cost more than the facts they keep save. The hash-consing indexes are sized for one session, tables that a large session grew are shrunk back when the next session starts, and the direct-mapped caches together take under 2 MB per worker. Against sessions of 2^19 values with the tables sized as before, the Mathlib export takes 11% fewer cycles and LTS 15% fewer, for 4% more instructions. The plain build's global allocator (`slean_kernel::alloc::HugePageAlloc`) asks for transparent huge pages on every block of at least 4 MB, because otherwise most random reads of terms, values and tables also miss the TLB: with it, LTS takes 21% fewer cycles and mathlib-kernel-grh 12% fewer. Builds that link Lean's or slean's runtime keep their own allocators. Rejected: sessions of 2^19 values or more (fewer instructions, more cycles), and 2^17 (2-4% more instructions again, for cycles that are lower on some exports and higher on others). Dec 8, 2026.
+
+### DEC-5 — The export read overlaps parsing, interning and building
+
+The reader parses chunks on the workers and interns names, levels and declarations in file order on one thread. Two fixers translate each chunk's expressions to store ids once the records before them are interned, and a builder computes the expressions' cached data in id order, so all of this happens while later chunks are still being parsed. The store's index is built at the end. On the arena Mathlib export the read takes 2.7 s instead of 4.8 s. Dec 8, 2026.
+
+## Open questions
+
+- **OQ1 — `eta-struct-major-and-no-whnf`.** The one arena timeout: a structure-eta comparison whose major premise the kernel does not put in weak head normal form first. Decide whether to fix it or to keep it as a documented timeout.

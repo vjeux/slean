@@ -1,0 +1,1303 @@
+//! Port of the Verso quotation grammar of Lean v4.36.0's `src/Lean/DocString/Syntax.lean`
+//! (Copyright Lean FRO, LLC, Apache 2.0): the token kinds, the delimiter and marker atoms, the
+//! inline and block parsers with their mutually recursive `*Quot` functions, `document`, and the
+//! `Coe` instances into `inline` and `block` (spec 002 FR16).
+//!
+//! Each parser is built from the combinators as Lean builds it (`onFirstUse fun _ => p` is
+//! `{ fn := fun c s => p.fn c s }` with the default info, `p` built once here). A parser that
+//! refers to a `*Quot` function holds its exported code, so the recursion goes back through the C
+//! symbol, which dispatches here once the entry is on.
+
+#![forbid(unsafe_code)]
+
+use super::basic::{
+    OrElseOnAntiquotBehavior, andthen, atomic, mk_antiquot, mk_parser, node, node_with_antiquot,
+    not_followed_by, orelse, token_with_antiquot, with_antiquot, with_antiquot_fn,
+};
+use super::types::{
+    has_error, input_at_end, input_get, input_next, input_of, mk_eoi_error, mk_error_at,
+    mk_unexpected_error, set_pos, stack_back, state_pos,
+};
+use lean_calls::lean::doc_string::syntax as syn;
+use lean_calls::lean::parser::extra;
+use lean_obj::closure::Closure;
+use lean_obj::{LString, LeanLazy, Nat, Obj, Value};
+use lean_types::List;
+use lean_types::init::prelude::{Name, Syntax, SyntaxView};
+use lean_types::lean::parser::types::*;
+use lean_types::prelude::*;
+
+fn s(x: &str) -> LString {
+    LString::new(x)
+}
+
+/// A dotted name.
+fn qn(dotted: &str) -> Name {
+    dotted
+        .split('.')
+        .fold(Name::anonymous(), |p, c| Name::str(p, LString::new(c)))
+}
+
+/// `Lean.Doc.Parser.<x>`.
+fn dn(x: &str) -> Name {
+    qn(&format!("Lean.Doc.Parser.{x}"))
+}
+
+/// `p.fn c s`.
+fn run(p: &Parser, c: &ParserContext, st: ParserState) -> ParserState {
+    ParserState::from_obj(
+        Closure::from_obj(p.r#fn().clone()).apply(vec![c.clone().into_obj(), st.into_obj()]),
+    )
+}
+
+/// A `ParserFn` as a Lean closure over nothing.
+fn parser_fn(
+    f: impl Fn(&ParserContext, ParserState) -> ParserState + Send + Sync + 'static,
+) -> Closure {
+    Closure::from_fn_with(Vec::new(), 2, move |_, mut args| {
+        let st = ParserState::from_obj(args.pop().expect("the parser state"));
+        let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+        f(&c, st).into_obj()
+    })
+}
+
+/// `{ fn := f }`: a parser with the default info.
+fn quot_parser(f: Closure) -> Parser {
+    mk_parser(super::doc_constants::default_info(), f)
+}
+
+/// `onFirstUse fun _ => p`: `p` built on first use, run by a closure with the default info.
+fn on_first_use(p: &'static LeanLazy<Parser>) -> Parser {
+    quot_parser(parser_fn(move |c, st| run(p.get(), c, st)))
+}
+
+/// `p₁ >> … >> pₙ` (right-associated, as `>>` is).
+fn seq(ps: &[Parser]) -> Parser {
+    let (last, init) = ps.split_last().expect("parsers");
+    init.iter()
+        .rev()
+        .fold(last.clone(), |acc, p| andthen(p, &acc))
+}
+
+/// `p₁ <|> … <|> pₙ` (right-associated).
+fn alts(ps: &[Parser]) -> Parser {
+    let (last, init) = ps.split_last().expect("parsers");
+    init.iter()
+        .rev()
+        .fold(last.clone(), |acc, p| orelse(p, &acc))
+}
+
+/// `many p`.
+fn many(p: Parser) -> Parser {
+    extra::many(p)
+}
+
+/// `many1 p`.
+fn many1(p: Parser) -> Parser {
+    extra::many1(p)
+}
+
+lean_obj::import! {
+    /// `rawFn p trailingWs`.
+    pap fn raw_fn_pap(p: Obj, trailing_ws: Obj) -> Closure = "l_Lean_Parser_rawFn___boxed" / 4;
+    /// `inlineQuot`.
+    pap fn inline_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_inlineQuot" / 2;
+    /// `textQuot`.
+    pap fn text_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_textQuot" / 2;
+    /// `emphQuot`.
+    pap fn emph_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_emphQuot" / 2;
+    /// `boldQuot`.
+    pap fn bold_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_boldQuot" / 2;
+    /// `displayMathQuot`.
+    pap fn display_math_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_displayMathQuot" / 2;
+    /// `inlineMathQuot`.
+    pap fn inline_math_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_inlineMathQuot" / 2;
+    /// `mathQuot`.
+    pap fn math_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_mathQuot" / 2;
+    /// `linkQuot`.
+    pap fn link_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_linkQuot" / 2;
+    /// `imageQuot`.
+    pap fn image_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_imageQuot" / 2;
+    /// `footnoteQuot`.
+    pap fn footnote_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_footnoteQuot" / 2;
+    /// `linebreakQuot`.
+    pap fn linebreak_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_linebreakQuot" / 2;
+    /// `roleQuot`.
+    pap fn role_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_roleQuot" / 2;
+    /// `blockQuot`.
+    pap fn block_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_blockQuot" / 2;
+    /// `paraQuot`.
+    pap fn para_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_paraQuot" / 2;
+    /// `listItemQuot marker`.
+    pap fn list_item_quot_pap(marker: Parser) -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_listItemQuot" / 3;
+    /// `descItemQuot`.
+    pap fn desc_item_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_descItemQuot" / 2;
+    /// `ulQuot`.
+    pap fn ul_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_ulQuot" / 2;
+    /// `olQuot`.
+    pap fn ol_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_olQuot" / 2;
+    /// `dlQuot`.
+    pap fn dl_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_dlQuot" / 2;
+    /// `blockquoteQuot`.
+    pap fn blockquote_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_blockquoteQuot" / 2;
+    /// `codeblockQuot`.
+    pap fn codeblock_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_codeblockQuot" / 2;
+    /// `directiveQuot`.
+    pap fn directive_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_directiveQuot" / 2;
+    /// `headerQuot`.
+    pap fn header_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_headerQuot" / 2;
+    /// `linkRefQuot`.
+    pap fn link_ref_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_linkRefQuot" / 2;
+    /// `footnoteRefQuot`.
+    pap fn footnote_ref_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_footnoteRefQuot" / 2;
+    /// `metadataQuot`.
+    pap fn metadata_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_metadataQuot" / 2;
+    /// `commandQuot`.
+    pap fn command_quot_pap() -> Closure = "l___private_Lean_DocString_Syntax_0__Lean_Doc_Parser_commandQuot" / 2;
+    /// `TSyntax.getVersoBlocks`.
+    pap fn get_verso_blocks_pap() -> Closure = "l_Lean_TSyntax_getVersoBlocks___boxed" / 1;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Token kinds
+
+/// `versoTextKind`.
+pub fn verso_text_kind() -> Name {
+    dn("versoText")
+}
+/// `versoRefKind`.
+pub fn verso_ref_kind() -> Name {
+    dn("versoRef")
+}
+/// `versoLinkUrlKind`.
+pub fn verso_link_url_kind() -> Name {
+    dn("versoLinkUrl")
+}
+/// `versoLinkRefUrlKind`.
+pub fn verso_link_ref_url_kind() -> Name {
+    dn("versoLinkRefUrl")
+}
+/// `versoImageAltKind`.
+pub fn verso_image_alt_kind() -> Name {
+    dn("versoImageAlt")
+}
+/// `versoCodeKind`.
+pub fn verso_code_kind() -> Name {
+    dn("versoCode")
+}
+/// `versoCodeLineKind`.
+pub fn verso_code_line_kind() -> Name {
+    dn("versoCodeLine")
+}
+/// `versoCodeBlockKind`.
+pub fn verso_code_block_kind() -> Name {
+    dn("versoCodeBlock")
+}
+/// `parseFailureKind`.
+pub fn parse_failure_kind() -> Name {
+    dn("parseFailure")
+}
+
+// ---------------------------------------------------------------------------------------------
+// Atoms
+
+/// `satisfyFn (· == ch) msg c s`.
+fn satisfy_eq(ch: u32, msg: &str, c: &ParserContext, st: ParserState) -> ParserState {
+    let x = input_of(c);
+    let i = state_pos(&st);
+    if input_at_end(x, i) {
+        mk_eoi_error(st, List::nil())
+    } else if input_get(x, i) == ch {
+        set_pos(st, input_next(x, i))
+    } else {
+        mk_unexpected_error(st, s(msg), List::nil(), true)
+    }
+}
+
+/// `takeWhile1Fn p msg c s`.
+fn take_while1(
+    p: impl Fn(u32) -> bool,
+    msg: &str,
+    c: &ParserContext,
+    st: ParserState,
+) -> ParserState {
+    let x = input_of(c);
+    let i = state_pos(&st);
+    if input_at_end(x, i) {
+        return mk_eoi_error(st, List::nil());
+    }
+    if !p(input_get(x, i)) {
+        return mk_unexpected_error(st, s(msg), List::nil(), true);
+    }
+    // `takeWhileFn p`: `takeUntilFn (! p ·)`.
+    let mut i = input_next(x, i);
+    while !input_at_end(x, i) && p(input_get(x, i)) {
+        i = input_next(x, i);
+    }
+    set_pos(st, i)
+}
+
+/// `atomOf s`'s scanner: the characters of `s` one at a time, a failure reported as the whole
+/// atom expected where it would have begun.
+fn atom_of_scan(lit: &LString, c: &ParserContext, st: ParserState) -> ParserState {
+    let start = state_pos(&st);
+    // `s.foldl (init := fun _ st => st) fun p ch => p >> satisfyFn (· == ch) ch.toString`.
+    let mut st2 = st;
+    for ch in lit.as_str().chars() {
+        if has_error(&st2) {
+            break;
+        }
+        st2 = satisfy_eq(ch as u32, &ch.to_string(), c, st2);
+    }
+    if has_error(&st2) {
+        mk_error_at(st2, &format!("'{}'", lit.as_str()), start, None)
+    } else {
+        st2
+    }
+}
+
+/// `atomOf s`: the literal characters of `s` as one atom that takes a position binder.
+pub fn atom_of(lit: LString) -> Parser {
+    let scan = Closure::from_fn_with(vec![lit.into_obj()], 2, |caps, mut args| {
+        let st = ParserState::from_obj(args.pop().expect("the parser state"));
+        let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+        atom_of_scan(&LString::from_obj(caps[0].clone()), &c, st).into_obj()
+    });
+    let raw = raw_fn_pap(scan.into_obj(), Obj::boxed(1));
+    token_with_antiquot(quot_parser(raw))
+}
+
+/// `charRun ch`'s scanner.
+fn char_run_scan(ch: u32, c: &ParserContext, st: ParserState) -> ParserState {
+    let start = state_pos(&st);
+    let ch_s = char::from_u32(ch).map(String::from).unwrap_or_default();
+    let st2 = take_while1(|x| x == ch, &format!("'{ch_s}'"), c, st);
+    if has_error(&st2) {
+        mk_error_at(st2, &format!("one or more '{ch_s}'"), start, None)
+    } else {
+        st2
+    }
+}
+
+/// `charRun ch`: a run of one or more `ch` as one atom.
+pub fn char_run(ch: u32) -> Parser {
+    let scan = Closure::from_fn_with(Vec::new(), 2, move |_, mut args| {
+        let st = ParserState::from_obj(args.pop().expect("the parser state"));
+        let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+        char_run_scan(ch, &c, st).into_obj()
+    });
+    let raw = raw_fn_pap(scan.into_obj(), Obj::boxed(1));
+    token_with_antiquot(quot_parser(raw))
+}
+
+/// `bulletAtom`'s scanner: one of `*`, `-` and `+`, in a single scan.
+fn bullet_scan(c: &ParserContext, st: ParserState) -> ParserState {
+    let x = input_of(c);
+    let i = state_pos(&st);
+    if input_at_end(x, i) {
+        return mk_eoi_error(st, List::nil());
+    }
+    let ch = input_get(x, i);
+    if ch == '*' as u32 || ch == '-' as u32 || ch == '+' as u32 {
+        set_pos(st, input_next(x, i))
+    } else {
+        mk_error_at(st, "'*', '-', or '+'", i, None)
+    }
+}
+
+/// `numberAtom`'s scanner: digits, then `.` or `)`.
+fn number_scan(c: &ParserContext, st: ParserState) -> ParserState {
+    let start = state_pos(&st);
+    let st2 = take_while1(|x| ('0' as u32..='9' as u32).contains(&x), "'0'-'9'", c, st);
+    let st2 = if has_error(&st2) {
+        st2
+    } else {
+        let x = input_of(c);
+        let i = state_pos(&st2);
+        if input_at_end(x, i) {
+            mk_eoi_error(st2, List::nil())
+        } else {
+            let ch = input_get(x, i);
+            if ch == '.' as u32 || ch == ')' as u32 {
+                set_pos(st2, input_next(x, i))
+            } else {
+                mk_unexpected_error(st2, s("'.' or ')'"), List::nil(), true)
+            }
+        }
+    };
+    if has_error(&st2) {
+        mk_error_at(st2, "a number followed by '.' or ')'", start, None)
+    } else {
+        st2
+    }
+}
+
+/// `tokenWithAntiquot { fn := rawFn scan (trailingWs := true) }`.
+fn raw_token(scan: fn(&ParserContext, ParserState) -> ParserState) -> Parser {
+    let raw = raw_fn_pap(parser_fn(scan).into_obj(), Obj::boxed(1));
+    token_with_antiquot(quot_parser(raw))
+}
+
+static BULLET_ATOM: LeanLazy<Parser> = LeanLazy::new(|| raw_token(bullet_scan));
+/// `bulletAtom`: an unordered list item's marker as one atom.
+pub fn bullet_atom() -> Parser {
+    on_first_use(&BULLET_ATOM)
+}
+
+static NUMBER_ATOM: LeanLazy<Parser> = LeanLazy::new(|| raw_token(number_scan));
+/// `numberAtom`: an ordered list item's marker as one atom.
+pub fn number_atom() -> Parser {
+    on_first_use(&NUMBER_ATOM)
+}
+
+static METADATA_CONTENTS: LeanLazy<Parser> = LeanLazy::new(|| {
+    use lean_calls::lean::parser::term::basic as term;
+    with_antiquot(
+        &mk_antiquot(
+            &s("metadataContents"),
+            &qn("Lean.Parser.Term.structInstFields"),
+            true,
+            false,
+        ),
+        &term::struct_inst_fields(extra::sep_by_indent(
+            term::STRUCT_INST_FIELD.get().clone(),
+            s(", "),
+            super::basic::symbol(&s(", ")),
+            true,
+        )),
+    )
+});
+
+/// `metadataContentsLit`: the fields of a structure instance, with `%%%` a token while they are
+/// read.
+pub fn metadata_contents_lit() -> Parser {
+    let add_token = Closure::from_fn_with(Vec::new(), 1, |_, mut args| {
+        let core = ParserContextCore::from_obj(args.pop().expect("the parser context"));
+        let tokens =
+            lean_calls::lean::data::trie::insert(core.tokens().clone(), &s("%%%"), s("%%%"));
+        core.with_tokens(tokens).into_obj()
+    });
+    let add_token = add_token.into_obj();
+    quot_parser(Closure::from_fn_with(
+        vec![add_token],
+        2,
+        |caps, mut args| {
+            let st = ParserState::from_obj(args.pop().expect("the parser state"));
+            let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+            lean_calls::lean::parser::types::adapt_uncacheable_context_fn(
+                caps[0].clone(),
+                METADATA_CONTENTS.get().r#fn().clone(),
+                c,
+                st,
+            )
+            .into_obj()
+        },
+    ))
+}
+
+// ---------------------------------------------------------------------------------------------
+// Markers and delimiters
+
+static HEADER_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("headerMarker"),
+        &dn("headerMarker"),
+        &char_run('#' as u32),
+        false,
+    )
+});
+/// `headerMarker`.
+pub fn header_marker() -> Parser {
+    on_first_use(&HEADER_MARKER)
+}
+
+static LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("listMarker"),
+        &dn("listMarker"),
+        &orelse(
+            &atomic(syn::BULLET_ATOM.get().clone()),
+            syn::NUMBER_ATOM.get(),
+        ),
+        false,
+    )
+});
+/// `listMarker`.
+pub fn list_marker() -> Parser {
+    on_first_use(&LIST_MARKER)
+}
+
+static UNORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("listMarker"),
+        &dn("listMarker"),
+        syn::BULLET_ATOM.get(),
+        false,
+    )
+});
+/// `unorderedListMarker`.
+pub fn unordered_list_marker() -> Parser {
+    on_first_use(&UNORDERED_LIST_MARKER)
+}
+
+static ORDERED_LIST_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("listMarker"),
+        &dn("listMarker"),
+        syn::NUMBER_ATOM.get(),
+        false,
+    )
+});
+/// `orderedListMarker`.
+pub fn ordered_list_marker() -> Parser {
+    on_first_use(&ORDERED_LIST_MARKER)
+}
+
+static DESC_ITEM_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    let colon = quot_parser(parser_fn(|c, st| satisfy_eq(':' as u32, "':'", c, st)));
+    atomic(andthen(
+        &atom_of(s(":")),
+        &not_followed_by(&colon, s("':'")),
+    ))
+});
+/// `descItemMarker`: the `:` that introduces a description list item.
+pub fn desc_item_marker() -> Parser {
+    on_first_use(&DESC_ITEM_MARKER)
+}
+
+/// `nodeWithAntiquot name decl_name% (charRun ch)`.
+fn run_node(name: &str, ch: char) -> Parser {
+    node_with_antiquot(&s(name), &dn(name), &char_run(ch as u32), false)
+}
+
+static EMPH_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("emphDelimiter", '_'));
+/// `emphDelimiter`.
+pub fn emph_delimiter() -> Parser {
+    on_first_use(&EMPH_DELIMITER)
+}
+
+static BOLD_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("boldDelimiter", '*'));
+/// `boldDelimiter`.
+pub fn bold_delimiter() -> Parser {
+    on_first_use(&BOLD_DELIMITER)
+}
+
+static CODE_DELIMITER: LeanLazy<Parser> = LeanLazy::new(|| run_node("codeDelimiter", '`'));
+/// `codeDelimiter`.
+pub fn code_delimiter() -> Parser {
+    on_first_use(&CODE_DELIMITER)
+}
+
+static CODE_BLOCK_FENCE: LeanLazy<Parser> = LeanLazy::new(|| run_node("codeBlockFence", '`'));
+/// `codeBlockFence`.
+pub fn code_block_fence() -> Parser {
+    on_first_use(&CODE_BLOCK_FENCE)
+}
+
+static INLINE_MATH_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("inlineMathMarker"),
+        &dn("inlineMathMarker"),
+        &atom_of(s("$")),
+        false,
+    )
+});
+/// `inlineMathMarker`.
+pub fn inline_math_marker() -> Parser {
+    on_first_use(&INLINE_MATH_MARKER)
+}
+
+static DISPLAY_MATH_MARKER: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("displayMathMarker"),
+        &dn("displayMathMarker"),
+        &atom_of(s("$$")),
+        false,
+    )
+});
+/// `displayMathMarker`.
+pub fn display_math_marker() -> Parser {
+    on_first_use(&DISPLAY_MATH_MARKER)
+}
+
+static DIRECTIVE_DELIMITER: LeanLazy<Parser> =
+    LeanLazy::new(|| run_node("directiveDelimiter", ':'));
+/// `directiveDelimiter`.
+pub fn directive_delimiter() -> Parser {
+    on_first_use(&DIRECTIVE_DELIMITER)
+}
+
+/// `runLength stx`: the length of a delimiter node's one atom.
+pub fn run_length(stx: &Syntax) -> Option<Nat> {
+    let SyntaxView::Node { args, .. } = stx.view() else {
+        return None;
+    };
+    if args.len() != 1 {
+        return None;
+    }
+    match args.get(0).expect("one argument").view() {
+        SyntaxView::Atom { val, .. } => Some(Nat::from_u64(val.as_str().chars().count() as u64)),
+        _ => None,
+    }
+}
+
+/// `matchingDelimiterLengths delim ch contents`: `contents` between two delimiters of `ch`, the
+/// closing one as long as the opening one.
+pub fn matching_delimiter_lengths(
+    delim: &Parser,
+    ch: u32,
+    contents: &Parser,
+    c: &ParserContext,
+    st: ParserState,
+) -> ParserState {
+    let st = run(delim, c, st);
+    if has_error(&st) {
+        return st;
+    }
+    let opener = stack_back(st.stx_stack());
+    let st = run(contents, c, st);
+    if has_error(&st) {
+        return st;
+    }
+    let closer_pos = state_pos(&st);
+    let st = run(delim, c, st);
+    if has_error(&st) {
+        return st;
+    }
+    let closer = stack_back(st.stx_stack());
+    match (run_length(&opener), run_length(&closer)) {
+        (Some(o), Some(cl)) if o != cl => {
+            let ch_s = char::from_u32(ch).map(String::from).unwrap_or_default();
+            let run: String = ch_s.repeat(o.to_u64().unwrap_or(0) as usize);
+            mk_error_at(
+                st,
+                &format!("'{run}' to close what '{run}' opened"),
+                closer_pos,
+                None,
+            )
+        }
+        _ => st,
+    }
+}
+
+/// `{ fn := matchingDelimiterLengths delim ch contents }`.
+fn matching(delim: Parser, ch: char, contents: Parser) -> Parser {
+    let caps = vec![delim.into_obj(), contents.into_obj()];
+    quot_parser(Closure::from_fn_with(caps, 2, move |caps, mut args| {
+        let st = ParserState::from_obj(args.pop().expect("the parser state"));
+        let c = ParserContext::from_obj(args.pop().expect("the parser context"));
+        matching_delimiter_lengths(
+            &Parser::from_obj(caps[0].clone()),
+            ch as u32,
+            &Parser::from_obj(caps[1].clone()),
+            &c,
+            st,
+        )
+        .into_obj()
+    }))
+}
+
+static INLINE_CODE: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("code"),
+        &qn("Lean.Doc.Parser.Inline.code"),
+        &matching(
+            syn::CODE_DELIMITER.get().clone(),
+            '`',
+            syn::VERSO_CODE.get().clone(),
+        ),
+        false,
+    )
+});
+/// `inlineCode`: inline code, alone and as the content of mathematical notation.
+pub fn inline_code() -> Parser {
+    on_first_use(&INLINE_CODE)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Inline elements
+
+/// `{ fn := inlineQuot }`, under `atomic`.
+fn atomic_inline() -> Parser {
+    atomic(quot_parser(inline_quot_pap()))
+}
+
+/// `{ fn := blockQuot }`, under `atomic`.
+fn atomic_block() -> Parser {
+    atomic(quot_parser(block_quot_pap()))
+}
+
+/// `(nodeWithAntiquot name kind p).fn c s`.
+fn node_run(cell: &'static LeanLazy<Parser>, c: &ParserContext, st: ParserState) -> ParserState {
+    run(cell.get(), c, st)
+}
+
+static INLINE_ALTS: LeanLazy<Parser> = LeanLazy::new(|| {
+    alts(&[
+        quot_parser(text_quot_pap()),
+        quot_parser(emph_quot_pap()),
+        quot_parser(bold_quot_pap()),
+        syn::INLINE_CODE.get().clone(),
+        quot_parser(math_quot_pap()),
+        quot_parser(footnote_quot_pap()),
+        quot_parser(link_quot_pap()),
+        quot_parser(image_quot_pap()),
+        quot_parser(linebreak_quot_pap()),
+        quot_parser(role_quot_pap()),
+    ])
+});
+static INLINE_ANTIQUOT: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("inline"), &dn("inline"), true, true));
+
+/// `inlineQuot`: any inline element, an antiquotation accepted without backtracking into the
+/// alternatives.
+pub fn inline_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    with_antiquot_fn(
+        &Closure::from_obj(INLINE_ANTIQUOT.get().r#fn().clone()),
+        &Closure::from_obj(INLINE_ALTS.get().r#fn().clone()),
+        OrElseOnAntiquotBehavior::AcceptLhs,
+        c,
+        st,
+    )
+}
+
+static TEXT_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(&s("text"), &dn("Inline.text"), syn::VERSO_TEXT.get(), false)
+});
+/// `textQuot`.
+pub fn text_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&TEXT_QUOT, c, st)
+}
+
+static EMPH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("emph"),
+        &dn("Inline.emph"),
+        &matching(
+            syn::EMPH_DELIMITER.get().clone(),
+            '_',
+            many(atomic_inline()),
+        ),
+        false,
+    )
+});
+/// `emphQuot`.
+pub fn emph_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&EMPH_QUOT, c, st)
+}
+
+static BOLD_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("bold"),
+        &dn("Inline.bold"),
+        &matching(
+            syn::BOLD_DELIMITER.get().clone(),
+            '*',
+            many(atomic_inline()),
+        ),
+        false,
+    )
+});
+/// `boldQuot`.
+pub fn bold_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&BOLD_QUOT, c, st)
+}
+
+static DISPLAY_MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("display_math"),
+        &dn("Inline.display_math"),
+        &seq(&[
+            syn::DISPLAY_MATH_MARKER.get().clone(),
+            syn::INLINE_CODE.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `displayMathQuot`.
+pub fn display_math_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&DISPLAY_MATH_QUOT, c, st)
+}
+
+static INLINE_MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("inline_math"),
+        &dn("Inline.inline_math"),
+        &seq(&[
+            syn::INLINE_MATH_MARKER.get().clone(),
+            syn::INLINE_CODE.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `inlineMathQuot`.
+pub fn inline_math_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&INLINE_MATH_QUOT, c, st)
+}
+
+static MATH_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    orelse(
+        &atomic(quot_parser(display_math_quot_pap())),
+        &quot_parser(inline_math_quot_pap()),
+    )
+});
+/// `mathQuot`.
+pub fn math_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&MATH_QUOT, c, st)
+}
+
+static LINK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("link"),
+        &dn("Inline.link"),
+        &seq(&[
+            atom_of(s("[")),
+            many(atomic_inline()),
+            atom_of(s("]")),
+            syn::LINK_TARGET.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `linkQuot`.
+pub fn link_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&LINK_QUOT, c, st)
+}
+
+static IMAGE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("image"),
+        &dn("Inline.image"),
+        &seq(&[
+            atom_of(s("![")),
+            syn::VERSO_IMAGE_ALT.get().clone(),
+            atom_of(s("]")),
+            syn::LINK_TARGET.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `imageQuot`.
+pub fn image_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&IMAGE_QUOT, c, st)
+}
+
+static FOOTNOTE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("footnote"),
+        &dn("Inline.footnote"),
+        &seq(&[
+            atom_of(s("[^")),
+            syn::VERSO_REF.get().clone(),
+            atom_of(s("]")),
+        ]),
+        false,
+    )
+});
+/// `footnoteQuot`.
+pub fn footnote_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&FOOTNOTE_QUOT, c, st)
+}
+
+static LINEBREAK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("linebreak"),
+        &dn("Inline.linebreak"),
+        &char_run('\n' as u32),
+        false,
+    )
+});
+/// `linebreakQuot`.
+pub fn linebreak_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&LINEBREAK_QUOT, c, st)
+}
+
+static ROLE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    let null = super::basic::null_kind();
+    let bracketed = seq(&[
+        node(&null, &atom_of(s("["))),
+        many(atomic_inline()),
+        node(&null, &atom_of(s("]"))),
+    ]);
+    let bare = seq(&[
+        node(&null, lean_calls::lean::parser::basic::SKIP.get()),
+        many1(atomic_inline()),
+        node(&null, lean_calls::lean::parser::basic::SKIP.get()),
+    ]);
+    node_with_antiquot(
+        &s("role"),
+        &dn("Inline.role"),
+        &seq(&[
+            atom_of(s("{")),
+            extra::IDENT.get().clone(),
+            many(syn::ARG.get().clone()),
+            atom_of(s("}")),
+            orelse(&bracketed, &bare),
+        ]),
+        false,
+    )
+});
+/// `roleQuot`.
+pub fn role_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&ROLE_QUOT, c, st)
+}
+
+// ---------------------------------------------------------------------------------------------
+// Block elements
+
+static BLOCK_ALTS: LeanLazy<Parser> = LeanLazy::new(|| {
+    alts(&[
+        quot_parser(ul_quot_pap()),
+        quot_parser(ol_quot_pap()),
+        quot_parser(dl_quot_pap()),
+        quot_parser(blockquote_quot_pap()),
+        quot_parser(codeblock_quot_pap()),
+        quot_parser(directive_quot_pap()),
+        quot_parser(header_quot_pap()),
+        quot_parser(footnote_ref_quot_pap()),
+        quot_parser(link_ref_quot_pap()),
+        quot_parser(metadata_quot_pap()),
+        quot_parser(command_quot_pap()),
+        quot_parser(para_quot_pap()),
+    ])
+});
+static BLOCK_ANTIQUOT: LeanLazy<Parser> =
+    LeanLazy::new(|| mk_antiquot(&s("block"), &dn("block"), true, true));
+
+/// `blockQuot`: any block element, an antiquotation accepted without backtracking into the
+/// alternatives.
+pub fn block_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    with_antiquot_fn(
+        &Closure::from_obj(BLOCK_ANTIQUOT.get().r#fn().clone()),
+        &Closure::from_obj(BLOCK_ALTS.get().r#fn().clone()),
+        OrElseOnAntiquotBehavior::AcceptLhs,
+        c,
+        st,
+    )
+}
+
+static PARA_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("para"),
+        &dn("Block.para"),
+        &many1(atomic_inline()),
+        false,
+    )
+});
+/// `paraQuot`.
+pub fn para_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&PARA_QUOT, c, st)
+}
+
+/// `listItemQuot marker`.
+pub fn list_item_quot(marker: &Parser, c: &ParserContext, st: ParserState) -> ParserState {
+    let p = node_with_antiquot(
+        &s("ListItem.item"),
+        &dn("ListItem.item"),
+        &andthen(marker, &many(atomic_block())),
+        false,
+    );
+    run(&p, c, st)
+}
+
+static DESC_ITEM_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("DescItem.item"),
+        &dn("DescItem.item"),
+        &seq(&[
+            syn::DESC_ITEM_MARKER.get().clone(),
+            many(atomic_inline()),
+            many(atomic_block()),
+        ]),
+        false,
+    )
+});
+/// `descItemQuot`.
+pub fn desc_item_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&DESC_ITEM_QUOT, c, st)
+}
+
+static UL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    let item = atomic(quot_parser(list_item_quot_pap(
+        syn::UNORDERED_LIST_MARKER.get().clone(),
+    )));
+    node_with_antiquot(&s("ul"), &dn("Block.ul"), &many1(item), false)
+});
+/// `ulQuot`.
+pub fn ul_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&UL_QUOT, c, st)
+}
+
+static OL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    let item = atomic(quot_parser(list_item_quot_pap(
+        syn::ORDERED_LIST_MARKER.get().clone(),
+    )));
+    node_with_antiquot(&s("ol"), &dn("Block.ol"), &many1(item), false)
+});
+/// `olQuot`.
+pub fn ol_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&OL_QUOT, c, st)
+}
+
+static DL_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("dl"),
+        &dn("Block.dl"),
+        &many1(atomic(quot_parser(desc_item_quot_pap()))),
+        false,
+    )
+});
+/// `dlQuot`.
+pub fn dl_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&DL_QUOT, c, st)
+}
+
+static BLOCKQUOTE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("blockquote"),
+        &dn("Block.blockquote"),
+        &andthen(&atom_of(s(">")), &many(atomic_block())),
+        false,
+    )
+});
+/// `blockquoteQuot`.
+pub fn blockquote_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&BLOCKQUOTE_QUOT, c, st)
+}
+
+static CODEBLOCK_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("codeblock"),
+        &dn("Block.codeblock"),
+        &seq(&[
+            syn::CODE_BLOCK_FENCE.get().clone(),
+            extra::optional(andthen(extra::IDENT.get(), &many(syn::ARG.get().clone()))),
+            syn::VERSO_CODE_BLOCK.get().clone(),
+            syn::CODE_BLOCK_FENCE.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `codeblockQuot`.
+pub fn codeblock_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&CODEBLOCK_QUOT, c, st)
+}
+
+static DIRECTIVE_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("directive"),
+        &dn("Block.directive"),
+        &seq(&[
+            syn::DIRECTIVE_DELIMITER.get().clone(),
+            extra::IDENT.get().clone(),
+            many(syn::ARG.get().clone()),
+            many(atomic_block()),
+            syn::DIRECTIVE_DELIMITER.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `directiveQuot`.
+pub fn directive_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&DIRECTIVE_QUOT, c, st)
+}
+
+static HEADER_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("header"),
+        &dn("Block.header"),
+        &andthen(syn::HEADER_MARKER.get(), &many1(atomic_inline())),
+        false,
+    )
+});
+/// `headerQuot`.
+pub fn header_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&HEADER_QUOT, c, st)
+}
+
+static LINK_REF_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("link_ref"),
+        &dn("Block.link_ref"),
+        &seq(&[
+            atom_of(s("[")),
+            syn::VERSO_REF.get().clone(),
+            atom_of(s("]:")),
+            syn::VERSO_LINK_REF_URL.get().clone(),
+        ]),
+        false,
+    )
+});
+/// `linkRefQuot`.
+pub fn link_ref_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&LINK_REF_QUOT, c, st)
+}
+
+static FOOTNOTE_REF_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("footnote_ref"),
+        &dn("Block.footnote_ref"),
+        &seq(&[
+            atom_of(s("[^")),
+            syn::VERSO_REF.get().clone(),
+            atom_of(s("]:")),
+            many(atomic_inline()),
+        ]),
+        false,
+    )
+});
+/// `footnoteRefQuot`.
+pub fn footnote_ref_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&FOOTNOTE_REF_QUOT, c, st)
+}
+
+static METADATA_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("metadata_block"),
+        &dn("Block.metadata_block"),
+        &seq(&[
+            atom_of(s("%%%")),
+            syn::METADATA_CONTENTS_LIT.get().clone(),
+            atom_of(s("%%%")),
+        ]),
+        false,
+    )
+});
+/// `metadataQuot`.
+pub fn metadata_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&METADATA_QUOT, c, st)
+}
+
+static COMMAND_QUOT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("command"),
+        &dn("Block.command"),
+        &seq(&[
+            atom_of(s("{")),
+            extra::IDENT.get().clone(),
+            many(syn::ARG.get().clone()),
+            atom_of(s("}")),
+        ]),
+        false,
+    )
+});
+/// `commandQuot`.
+pub fn command_quot(c: &ParserContext, st: ParserState) -> ParserState {
+    node_run(&COMMAND_QUOT, c, st)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The parsers
+
+/// `Inline.text`.
+pub fn inline_text() -> Parser {
+    quot_parser(text_quot_pap())
+}
+/// `Inline.emph`.
+pub fn inline_emph() -> Parser {
+    quot_parser(emph_quot_pap())
+}
+/// `Inline.bold`.
+pub fn inline_bold() -> Parser {
+    quot_parser(bold_quot_pap())
+}
+/// `Inline.code`: `inlineCode`.
+pub fn inline_code_parser() -> Parser {
+    syn::INLINE_CODE.get().clone()
+}
+/// `Inline.inline_math`.
+pub fn inline_inline_math() -> Parser {
+    quot_parser(inline_math_quot_pap())
+}
+/// `Inline.display_math`.
+pub fn inline_display_math() -> Parser {
+    quot_parser(display_math_quot_pap())
+}
+/// `Inline.link`.
+pub fn inline_link() -> Parser {
+    quot_parser(link_quot_pap())
+}
+/// `Inline.image`.
+pub fn inline_image() -> Parser {
+    quot_parser(image_quot_pap())
+}
+/// `Inline.footnote`.
+pub fn inline_footnote() -> Parser {
+    quot_parser(footnote_quot_pap())
+}
+/// `Inline.linebreak`.
+pub fn inline_linebreak() -> Parser {
+    quot_parser(linebreak_quot_pap())
+}
+/// `Inline.role`.
+pub fn inline_role() -> Parser {
+    quot_parser(role_quot_pap())
+}
+/// `inline`.
+pub fn inline() -> Parser {
+    quot_parser(inline_quot_pap())
+}
+/// `ListItem.item`.
+pub fn list_item_item() -> Parser {
+    quot_parser(list_item_quot_pap(syn::LIST_MARKER.get().clone()))
+}
+/// `DescItem.item`.
+pub fn desc_item_item() -> Parser {
+    quot_parser(desc_item_quot_pap())
+}
+/// `Block.para`.
+pub fn block_para() -> Parser {
+    quot_parser(para_quot_pap())
+}
+/// `Block.ul`.
+pub fn block_ul() -> Parser {
+    quot_parser(ul_quot_pap())
+}
+/// `Block.ol`.
+pub fn block_ol() -> Parser {
+    quot_parser(ol_quot_pap())
+}
+/// `Block.dl`.
+pub fn block_dl() -> Parser {
+    quot_parser(dl_quot_pap())
+}
+/// `Block.blockquote`.
+pub fn block_blockquote() -> Parser {
+    quot_parser(blockquote_quot_pap())
+}
+/// `Block.codeblock`.
+pub fn block_codeblock() -> Parser {
+    quot_parser(codeblock_quot_pap())
+}
+/// `Block.directive`.
+pub fn block_directive() -> Parser {
+    quot_parser(directive_quot_pap())
+}
+/// `Block.header`.
+pub fn block_header() -> Parser {
+    quot_parser(header_quot_pap())
+}
+/// `Block.link_ref`.
+pub fn block_link_ref() -> Parser {
+    quot_parser(link_ref_quot_pap())
+}
+/// `Block.footnote_ref`.
+pub fn block_footnote_ref() -> Parser {
+    quot_parser(footnote_ref_quot_pap())
+}
+/// `Block.metadata_block`.
+pub fn block_metadata_block() -> Parser {
+    quot_parser(metadata_quot_pap())
+}
+/// `Block.command`.
+pub fn block_command() -> Parser {
+    quot_parser(command_quot_pap())
+}
+/// `block`.
+pub fn block() -> Parser {
+    quot_parser(block_quot_pap())
+}
+
+static DOCUMENT: LeanLazy<Parser> = LeanLazy::new(|| {
+    node_with_antiquot(
+        &s("document"),
+        &dn("document"),
+        &many(atomic(syn::BLOCK.get().clone())),
+        false,
+    )
+});
+/// `document`: a Verso document, a sequence of blocks.
+pub fn document() -> Parser {
+    on_first_use(&DOCUMENT)
+}
+
+// ---------------------------------------------------------------------------------------------
+// The `Coe` instances
+
+/// `fun s => ⟨s⟩`, the coercion of every inline or block element into `inline` or `block`: one
+/// closure, which every instance shares.
+static COE_ID: LeanLazy<Obj> = LeanLazy::new(|| {
+    Closure::from_fn_with(Vec::new(), 1, |_, mut args| args.pop().expect("the syntax")).into_obj()
+});
+/// The `Coe (TSyntax k) (TSyntax ``inline)` and `Coe (TSyntax k) (TSyntax ``block)` instances.
+pub fn inst_coe_t_syntax() -> Obj {
+    COE_ID.get().clone()
+}
+/// `instance : Coe VersoDocument (TSyntaxArray ``Parser.block)`: `getVersoBlocks`.
+pub fn inst_coe_verso_document() -> Obj {
+    get_verso_blocks_pap().into_obj()
+}
+
+/// The entries' signatures (owned arguments, as Lean passes them).
+pub mod entries {
+    use super::*;
+
+    /// `atomOf s`.
+    pub fn atom_of(lit: LString) -> Parser {
+        super::atom_of(lit)
+    }
+    /// `charRun ch`.
+    pub fn char_run(ch: char) -> Parser {
+        super::char_run(ch as u32)
+    }
+    /// `runLength stx`.
+    pub fn run_length(stx: &Syntax) -> lean_types::Option<Nat> {
+        match super::run_length(stx) {
+            Some(n) => lean_types::Option::some(n),
+            None => lean_types::Option::none(),
+        }
+    }
+    /// `matchingDelimiterLengths delim ch contents c s`.
+    pub fn matching_delimiter_lengths(
+        delim: Parser,
+        ch: char,
+        contents: Parser,
+        c: ParserContext,
+        st: ParserState,
+    ) -> ParserState {
+        super::matching_delimiter_lengths(&delim, ch as u32, &contents, &c, st)
+    }
+    /// `listItemQuot marker c s`.
+    pub fn list_item_quot(marker: Parser, c: ParserContext, st: ParserState) -> ParserState {
+        super::list_item_quot(&marker, &c, st)
+    }
+
+    macro_rules! quot_entries {
+        ($($name:ident),* $(,)?) => {
+            $(
+                #[doc = concat!("`", stringify!($name), "` (a `ParserFn`).")]
+                pub fn $name(c: ParserContext, st: ParserState) -> ParserState {
+                    super::$name(&c, st)
+                }
+            )*
+        };
+    }
+    quot_entries!(
+        inline_quot,
+        text_quot,
+        emph_quot,
+        bold_quot,
+        display_math_quot,
+        inline_math_quot,
+        math_quot,
+        link_quot,
+        image_quot,
+        footnote_quot,
+        linebreak_quot,
+        role_quot,
+        block_quot,
+        para_quot,
+        desc_item_quot,
+        ul_quot,
+        ol_quot,
+        dl_quot,
+        blockquote_quot,
+        codeblock_quot,
+        directive_quot,
+        header_quot,
+        link_ref_quot,
+        footnote_ref_quot,
+        metadata_quot,
+        command_quot,
+    );
+}

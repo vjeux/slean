@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.AssertExists", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.AssertExists":1},"ctor":"Lean.Elab.Command.AssertExists.mk","field_reads":{"givenName":{"Lean.Elab.AssertExists":8},"isDecl":{"Lean.Elab.AssertExists":8},"modName":{"Lean.Elab.AssertExists":4}},"fields":["isDecl","givenName","modName"],"matched_by":{"Lean.Elab.AssertExists":8}}],"type":"Lean.Elab.Command.AssertExists"}
+]}

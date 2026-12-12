@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Repeat", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Repeat","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Repeat"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Meta.repeat'._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_repeat_x27___redArg"}
+]}

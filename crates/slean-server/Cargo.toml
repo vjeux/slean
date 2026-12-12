@@ -1,0 +1,31 @@
+[package]
+name = "slean-server"
+description = "Lean's language server (Lean.Server, Lean.Widget) in Rust on lean-obj's safe API (PORT-DESIGN.md; server track)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+lean-obj = { path = "../lean-obj" }
+lean-types = { path = "../lean-types" }
+# Typed calls into compiled Lean: the server's unported definitions and the LSP, JSON and
+# runtime functions its ports call.
+lean-calls = { path = "../lean-calls" }
+lean-containers = { path = "../lean-containers" }
+# The swap and check machinery the generated export! entries call.
+slean-leanobj = { path = "../slean-leanobj" }
+# API only: out-of-line runtime functions bind to whichever Lean runtime the binary links.
+slean-rt = { path = "../slean-rt" }
+# MetaOps (instantiateMVars, inferType, withLocalDecl, ...) for the widget and request ports.
+slean-meta = { path = "../slean-meta" }
+# `liftMetaTactic1` for the `suggestions` tactic (Lean.LibrarySuggestions.Basic).
+slean-tactic = { path = "../slean-tactic" }
+# Syntax quotations (`slean_elab::quot`) for the deriving handler.
+slean-elab = { path = "../slean-elab" }
+# `trace[cls] msg` over the elaborator monads.
+slean-core = { path = "../slean-core" }
+# `Lean.Compiler.IR.EmitLLVM`'s EmitUtil (isTailCallTo, collectUsedDecls, usesModuleFrom) and NormIds.
+slean-compiler-ir = { path = "../slean-compiler-ir" }
+# The `Monad` dictionary of monad-generic code (`slean_data::monad::Dict`).
+slean-data = { path = "../slean-data" }

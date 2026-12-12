@@ -1,0 +1,5 @@
+{"module": "Lake.Toml.Data.Value", "symbols": [
+{"boxed":null,"by_library":{"Lake":4},"decl":"Lake.Toml.Data.Value","form":"init","modules":4,"references":4,"symbol":"initialize_Lake_Toml_Data_Value"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.Toml.Value.table","form":"closure","modules":1,"references":1,"symbol":"l_Lake_Toml_Value_table"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.Toml.ppKey","form":"call","modules":1,"references":2,"symbol":"l_Lake_Toml_ppKey"}
+]}
