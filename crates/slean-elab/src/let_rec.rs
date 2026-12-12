@@ -133,6 +133,13 @@ pub fn register_let_recs_to_lift(
 
 /// `elabLetRec`: `let rec` declarations: elaborated as auxiliary local declarations, the body
 /// abstracted over them and applied to the metavariables the lifted declarations will assign.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.letrec",
+    decl = "Lean.Elab.Term.elabLetRec",
+    lean_src = "Lean/Elab/LetRec.lean:123",
+    range = "123:30-132:52",
+    selection = "123:34-123:44"
+)]
 pub fn elab_let_rec(
     m: &mut TermM<'_>,
     stx: &Syntax,

@@ -386,8 +386,15 @@ static LEAN_CALC: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
 static CALC_STEPS: lean_obj::LeanLazy<lean_types::init::prelude::Name> =
     lean_obj::LeanLazy::new(|| crate::options::name_of(&["Lean", "calcSteps"]));
 
-/// `elabCalc`: `calc` in term mode: the chain elaborated, then checked against the expected type
-/// (`throwCalcFailure` explains a mismatch).
+/// Elaborator for the `calc` term mode variant.
+#[lean_obj::builtin_term_elab(
+    "Lean.calc",
+    decl = "Lean.Elab.Term.elabCalc",
+    lean_src = "Lean/Elab/Calc.lean:116",
+    doc,
+    range = "116:0-121:15",
+    selection = "116:4-116:12"
+)]
 pub fn elab_calc(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     let n = |i: u64| Nat::from_u64(i);
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), LEAN_CALC.get()) {

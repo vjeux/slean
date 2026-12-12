@@ -286,6 +286,11 @@ fn compose_all(
 /// `elabRegisterErrorExplanation`: `register_error_explanation% id t`: the error explanation
 /// `id` (two components, accessible, not yet registered) with the metadata `t` evaluates to,
 /// recorded at `id`'s range in the explanations extension.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.registerErrorExplanationStx",
+    decl = "Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation",
+    lean_src = "Lean/Elab/ErrorExplanation.lean:98"
+)]
 pub fn elab_register_error_explanation(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,

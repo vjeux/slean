@@ -530,6 +530,11 @@ pub fn get_struct_name(
 
 /// `elabStructInstDefault`: `struct_inst_default%`, the structure built from default values and
 /// `Inhabited` instances.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.structInstDefault",
+    decl = "Lean.Elab.Term.StructInst.elabStructInstDefault",
+    lean_src = "Lean/Elab/StructInst.lean:1409"
+)]
 pub fn elab_struct_inst_default(
     m: &mut lean_types::monad::TermM<'_>,
     stx: Syntax,
@@ -3609,7 +3614,16 @@ fn struct_inst_type_ascription(q: &crate::quot::Quot, e: Syntax, ty: Syntax) -> 
     )
 }
 
-/// `expandStructInstExpectedType stx`: `{ x := 0 : Foo }` is `({ x := 0 } : Foo)`.
+/// Transforms structure instances such as `{ x := 0 : Foo }` into `({ x := 0 } : Foo)`.
+/// Structure instance notation makes use of the expected type.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.structInst",
+    decl = "Lean.Elab.Term.StructInst.expandStructInstExpectedType",
+    lean_src = "Lean/Elab/StructInst.lean:28",
+    doc,
+    range = "28:45-35:28",
+    selection = "28:49-28:77"
+)]
 pub fn expand_struct_inst_expected_type(
     stx: Syntax,
     ctx: &MacroContext,
@@ -3696,8 +3710,16 @@ pub fn mk_struct_inst_field(
     )
 }
 
-/// `expandStructInstFields stx`: every field expanded to `lval := val` (abbreviations,
-/// equations, binders and types), unsupported when none changes.
+/// Expands fields.
+/// * Abbreviations. Example: `{ x }` expands to `{ x := x }`.
+/// * Equations. Example: `{ f | 0 => 0 | n + 1 => n }` expands to `{ f := fun x => match x with | 0 => 0 | n + 1 => n }`.
+/// * Binders and types. Example: `{ f n : Nat := n + 1 }` expands to `{ f := fun n => (n + 1 : Nat) }`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.structInst",
+    decl = "Lean.Elab.Term.StructInst.expandStructInstFields",
+    lean_src = "Lean/Elab/StructInst.lean:123",
+    doc
+)]
 pub fn expand_struct_inst_fields(
     stx: Syntax,
     ctx: &MacroContext,
@@ -3741,6 +3763,13 @@ pub fn expand_struct_inst_fields(
 
 /// `elabStructInst stx expectedType?`: the structure instance notation, its non-atomic sources
 /// bound first, an array update elaborated by `elabModifyOp`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.structInst",
+    decl = "Lean.Elab.Term.StructInst.elabStructInst",
+    lean_src = "Lean/Elab/StructInst.lean:948",
+    range = "948:32-958:52",
+    selection = "948:36-948:50"
+)]
 pub fn elab_struct_inst(
     m: &mut lean_types::monad::TermM<'_>,
     stx: Syntax,
