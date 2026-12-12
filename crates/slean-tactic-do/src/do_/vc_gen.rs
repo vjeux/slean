@@ -550,18 +550,29 @@ pub fn on_split(
         .map_err(Value::into_obj)
     })
     .into_obj();
-    // `info.splitWith goal onAlt (useSplitter := true)` at `VCGenM`: MetaM's, with `onAlt` run
-    // on this layer's context and state reference over each alternative's `MetaM`.
+    split_with_vcgen(v, info, &goal_expr, &on_alt, true)
+}
+
+/// `info.splitWith resTy onAlt useSplitter` at `VCGenM` (the specialization at `genVCs.onSplit`):
+/// MetaM's, with `onAlt` (a `VCGenM` closure) run on this layer's context and state reference
+/// over each alternative's `MetaM`.
+pub(crate) fn split_with_vcgen(
+    v: &mut DoVCGenM<'_>,
+    info: &lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo,
+    res_ty: &Expr,
+    on_alt: &lean_obj::Obj,
+    use_splitter: bool,
+) -> MetaResult<Expr> {
     use lean_obj::monad::MonadHandle as _;
     let ctx = v.ctx().clone();
     let st = v.state_ref();
     crate::do_::vc_gen::split::split_with(
         v.inner_mut(),
         info,
-        &goal_expr,
+        res_ty,
         &|m, name, ty, idx, fvars| {
             lean_obj::monad::Layer::with_state_ref(&ctx, &st, m.reborrow(), |v| {
-                lean_obj::closure::Closure::cast_ref(&on_alt)
+                lean_obj::closure::Closure::cast_ref(on_alt)
                     .call(
                         v,
                         vec![
@@ -575,7 +586,7 @@ pub fn on_split(
                     .map_err(lean_types::lean::exception::Exception::from_obj)
             })
         },
-        true,
+        use_splitter,
     )
 }
 
@@ -1202,6 +1213,25 @@ pub fn gen_v_cs(
 
 /// The generated entries' signatures (ports.txt, src/gen/exports.rs).
 pub mod exports {
+    /// `SplitInfo.splitWith` specialized at `genVCs.onSplit` (`spec_20`, at `VCGenM`).
+    pub fn split_with_spec(
+        v: &mut DoVCGenM<'_>,
+        info: lean_obj::Obj,
+        res_ty: lean_obj::Obj,
+        on_alt: lean_obj::Obj,
+        use_splitter: u8,
+    ) -> MetaResult<lean_obj::Obj> {
+        let info = lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo::from_obj(info);
+        super::split_with_vcgen(
+            v,
+            &info,
+            &Expr::from_obj(res_ty),
+            &on_alt,
+            use_splitter != 0,
+        )
+        .map(|e| e.into_obj())
+    }
+
     use super::*;
 
     pub fn gen_v_cs(

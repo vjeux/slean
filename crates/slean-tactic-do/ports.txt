@@ -268,6 +268,7 @@ _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.assignMVar
 _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onGoal = do_::vc_gen::exports::on_goal
 _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onWPApp = do_::vc_gen::exports::on_wp_app
 _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onSplit = do_::vc_gen::exports::on_split
+Lean.Elab.Tactic.Do.SplitInfo.splitWith._at_._private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onSplit.spec_20 = do_::vc_gen::exports::split_with_spec (via Lean.Elab.Tactic.Do.VCGenM)
 _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJoinPoint = do_::vc_gen::exports::on_join_point
 _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onJumpSite = do_::vc_gen::exports::on_jump_site
 _private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.tryGoal = do_::vc_gen::exports::try_goal
