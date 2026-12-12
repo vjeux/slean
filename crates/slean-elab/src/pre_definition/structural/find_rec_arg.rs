@@ -566,3 +566,10 @@ fn lambda_telescope<T>(
         |m, ys, _body| k(m, LArray::from_vec(ys.to_vec())),
     )
 }
+
+/// `def maxCombinationSize : Nat := 10` (Structural/FindRecArg.lean:226): a module constant,
+/// given its Rust value so the module's initializer runs without the compiled original (spec 016
+/// FR37).
+pub fn max_combination_size() -> lean_obj::Nat {
+    lean_obj::Nat::small(10)
+}

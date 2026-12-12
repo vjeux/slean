@@ -262,3 +262,25 @@ pub fn from_string_q(s: LString) -> lean_types::init::prelude::Except<LString, N
     }
     Except::ok(p)
 }
+
+/// `def maxChildren := 4` (SubExpr.lean:29): a module constant, given its Rust value so the
+/// module's initializer runs without the compiled original (spec 016 FR37).
+pub fn max_children() -> lean_obj::Nat {
+    lean_obj::Nat::small(4)
+}
+
+/// `def typeCoord : Nat := maxChildren - 1` (SubExpr.lean:33).
+pub fn type_coord() -> lean_obj::Nat {
+    lean_obj::Nat::small(3)
+}
+
+/// `instance : Inhabited Pos := ⟨root⟩` (SubExpr.lean:40): `Inhabited` is a one-field
+/// structure, so the instance is `root` itself.
+pub fn inst_inhabited() -> lean_obj::Nat {
+    root()
+}
+
+/// `instance : EmptyCollection Pos := ⟨root⟩`: the instance is `root` itself, as above.
+pub fn inst_empty_collection() -> lean_obj::Nat {
+    root()
+}
