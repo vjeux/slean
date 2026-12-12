@@ -1047,7 +1047,7 @@ fn decl_simp_step(m: &mut CompilerM<'_>, decl: &Decl, config: Config) -> Res<Opt
     let c_info = cls(&["Compiler", "simp", "inline", "info"]);
     if tracing(m, &c_info) {
         let map = FunDeclInfoMap::mk(s.fun_decl_info.clone());
-        let fmt = lean_calls::lean::compiler::lcnf::simp::fun_decl_info::format(m, &map)?;
+        let fmt = crate::lcnf::simp::fun_decl_info::entries::format(m, &map)?;
         let nested =
             lean_types::init::data::format::basic::Format::nest(lean_obj::Int::from_i64(2), fmt);
         let msg = slean_core::m!(

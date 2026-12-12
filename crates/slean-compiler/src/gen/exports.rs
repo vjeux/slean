@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ce30d5752cd7201a
+//! ports.txt fingerprint: 9ae86b3c433ffb32
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -5211,8 +5211,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_Simp_Basic, runtime_initialize_Init_Data_Format_Macro] meta [];
     forward [
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format def (@& Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format___boxed(O, O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format (boxed)
         l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim(O, O, u8, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim def (Erased, @& TObject, UInt8, Erased, @& TObject) : TObject
         l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___boxed(O, O, O, O, O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim (boxed)
         l_Lean_Compiler_LCNF_Simp_FunDeclInfo_ctorElim___redArg(O) -> O; // Lean.Compiler.LCNF.Simp.FunDeclInfo.ctorElim._redArg def (@& TObject) : TObject
@@ -5258,6 +5256,10 @@ lean_obj::export! {
     port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.update" = crate::lcnf::simp::fun_decl_info::entries::update {
         fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_update(x0: lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: lean_types::lean::compiler::lcnf::basic::Code, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap via lean_types::monad::CompilerM<'_>;
         boxed l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_update___boxed;
+    }
+    port "Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format" = crate::lcnf::simp::fun_decl_info::entries::format {
+        fn l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format(x0: &lean_types::lean::compiler::lcnf::simp::fun_decl_info::FunDeclInfoMap, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_Simp_FunDeclInfoMap_format___boxed;
     }
 }
 

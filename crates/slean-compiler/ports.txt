@@ -862,6 +862,7 @@ Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addHo = lcnf::simp::fun_decl_info::entrie
 Lean.Compiler.LCNF.Simp.FunDeclInfoMap.addMustInline = lcnf::simp::fun_decl_info::entries::add_must_inline
 Lean.Compiler.LCNF.Simp.FunDeclInfoMap.restore = lcnf::simp::fun_decl_info::entries::restore
 Lean.Compiler.LCNF.Simp.FunDeclInfoMap.update = lcnf::simp::fun_decl_info::entries::update
+Lean.Compiler.LCNF.Simp.FunDeclInfoMap.format = lcnf::simp::fun_decl_info::entries::format
 Lean.Compiler.LCNF.Simp.withInlining = lcnf::simp::simp_m::entries::with_inlining
 _private.Lean.Compiler.LCNF.Simp.SimpM.0.Lean.Compiler.LCNF.Simp.withInlining.check = lcnf::simp::simp_m::entries::with_inlining_check
 Lean.Compiler.LCNF.Simp.withIncRecDepth = lcnf::simp::simp_m::entries::with_inc_rec_depth
