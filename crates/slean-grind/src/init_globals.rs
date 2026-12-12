@@ -1,4 +1,4 @@
-//! Computed constants of slean-grind's modules (`Lean.Meta.Tactic.Grind.Attr`, `Finish`):
+//! Computed constants of slean-grind's modules (`Lean.Meta.Tactic.Grind.Attr`, `Finish`, `Lookahead`):
 //! with them in Rust, the modules initialize through `init!` steps instead of their
 //! compiled initializers (spec 016 FR37). Ported by kernel perf (`abi-gen --exports --init-gaps`).
 
@@ -16,5 +16,10 @@ pub fn register_attr_auto_1() -> Obj {
 
 /// `Action.maxIterationsDefault := 10000` (Grind/Finish.lean).
 pub fn action_max_iterations_default() -> Nat {
+    Nat::small(10000)
+}
+
+/// `maxIterations := 10000` (Grind/Lookahead.lean, private).
+pub fn lookahead_max_iterations() -> Nat {
     Nat::small(10000)
 }

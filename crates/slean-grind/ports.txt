@@ -2177,13 +2177,22 @@ Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer = gen_pp_grind_parser::comma
 _private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.mkGrindAttr._auto_1 = init_globals::mk_grind_attr_auto_1
 Lean.Meta.Grind.registerAttr._auto_1 = init_globals::register_attr_auto_1
 Lean.Meta.Grind.Action.maxIterationsDefault = init_globals::action_max_iterations_default
+_private.Lean.Meta.Tactic.Grind.Lookahead.0.Lean.Meta.Grind.maxIterations = init_globals::lookahead_max_iterations
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Grind.SolverExtensionStateSpec = gen_constants::c_l_lean_meta_grind_solverextensionstatespec
 Lean.Meta.Grind.instAndThenVarCollector = gen_constants::c_l_lean_meta_grind_instandthenvarcollector
 Lean.Meta.Grind.instCoeFunVarRenameForallVar = gen_constants::c_l_lean_meta_grind_instcoefunvarrenameforallvar
 # ---- end of generated constants ----
 
+# Whole-module swaps (kernel perf, the all-Rust finish line's unported modules; spec 016 FR31)
+Lean.Meta.Tactic.Grind.AC = module
+Lean.Meta.Tactic.Grind.Arith = module
+Lean.Meta.Tactic.Grind.BVDecide = module
+Lean.Meta.Tactic.Grind.Lookahead = module
+Lean.Meta.Tactic.Grind.Order = module
+Lean.Meta.Tactic.Grind.RegisterCommand = module
 # tactics share, Left declarations nothing references (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C, the earlier rounds' lines marked dead
+
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Grind.CommRing.Expr.denoteExpr'
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Grind.CommRing.Power.denoteExpr
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Grind.CommRing.Mon.denoteExpr
