@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7cb7120e85f8441a
+//! ports.txt fingerprint: 9a1bd7d6545e89c7
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10720,8 +10720,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Types, runtime_initialize_Lean_Util_Trace, runtime_initialize_Lean_Elab_InfoTree_Basic] meta [];
     forward [
-        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3(O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 def (Object, Void) : Object
-        l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3___boxed(O, O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 (boxed)
     ];
     aliases [];
     globals [l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos];
@@ -10974,6 +10972,10 @@ lean_obj::export! {
     port "Lean.Language.SnapshotTask.cancelRec" = crate::language::basic::entry_cancel_rec_full unchecked {
         fn l_Lean_Language_SnapshotTask_cancelRec(x0: _ O, x1: lean_types::lean::language::basic::ToSnapshotTree<lean_obj::Obj>, x2: lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>, x3: void) -> ();
         boxed l_Lean_Language_SnapshotTask_cancelRec___boxed;
+    }
+    port "IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3" = crate::language::basic::report_messages_println {
+        fn l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3(x0: lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3___boxed;
     }
     global l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3093936625____hygCtx___hyg_8_ = crate::gen_constants::c_l_lean_language_instimpl_00_x40_lean_language_basic_3093936625_hygctx_hyg_8;
     global l_Lean_Language_instInhabitedSnapshotTreeTransform = crate::gen_constants::c_l_lean_language_instinhabitedsnapshottreetransform;
