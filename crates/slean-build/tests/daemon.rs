@@ -276,3 +276,50 @@ fn a_changed_module_file_restarts_the_daemon() {
     assert_ne!(daemon_pid(&c), new_pid);
     stop(&c);
 }
+
+/// spec 030 FR17: a daemon over its memory budget (`SLEAN_DAEMON_MAX_RSS`, megabytes) leaves the
+/// next check to a new daemon; a daemon whose binary was rebuilt exits (no client reaches it).
+#[test]
+fn daemons_exit_over_budget_or_when_their_binary_changes() {
+    let d = tmp("budget");
+    std::fs::create_dir_all(d.join("sockets")).unwrap();
+    std::fs::write(d.join("A.lean"), "out a\n").unwrap();
+    let c = ctx(&d, &[("SLEAN_DAEMON_MAX_RSS", "1")]);
+    let (r, out, _) = run(&c, &["A.lean"]);
+    assert_eq!((r, out.as_str()), (Route::Done(0), "a\n"));
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while c.socket().unwrap().exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    assert!(
+        !c.socket().unwrap().exists(),
+        "over budget, the daemon exits"
+    );
+    assert_eq!(run(&c, &["A.lean"]).0, Route::Done(0));
+    // A copy of the daemon's binary, rebuilt while it runs.
+    let exe = d.join("fake-daemon");
+    std::fs::copy(env!("CARGO_BIN_EXE_slean-fake-daemon"), &exe).unwrap();
+    let mut c = ctx(&d, &[("LEAN_TEST_DAEMON", "copy")]);
+    c.exe = exe.clone();
+    // Executing a file just written can fail while another test's child, forked before the
+    // copy was closed, still holds it open for writing (ETXTBSY): try again.
+    let mut routed = false;
+    for _ in 0..20 {
+        if run(&c, &["A.lean"]).0 == Route::Done(0) {
+            routed = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    assert!(routed);
+    let socket = c.socket().unwrap();
+    assert!(socket.exists());
+    let tmp_exe = d.join("fake-daemon.new");
+    std::fs::copy(env!("CARGO_BIN_EXE_slean-fake-daemon"), &tmp_exe).unwrap();
+    std::fs::rename(&tmp_exe, &exe).unwrap();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while socket.exists() && Instant::now() < deadline {
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    assert!(!socket.exists(), "a daemon whose binary changed exits");
+}
