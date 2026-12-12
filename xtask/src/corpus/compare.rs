@@ -68,7 +68,12 @@ fn output_hash(
     if normalized_kind(rel) {
         let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
         if let Ok(text) = String::from_utf8(bytes) {
-            let t = replace_all(&text, replacements);
+            let mut t = replace_all(&text, replacements);
+            // A trace file keeps its build's log, whose heartbeat counts are not compared (spec
+            // 001 FR5, DEC-4).
+            if rel.ends_with(".trace") {
+                t = mask_heartbeats(&t);
+            }
             return Ok(slean_oracle::hash::bytes(t.as_bytes()).hex());
         }
     }
@@ -553,6 +558,20 @@ mod tests {
         let out_b = outputs(&base, &d, &reps_b).unwrap();
         assert_eq!(out["A.trace"], out_b["A.trace"]);
         assert_ne!(out["A.olean"], out_b["A.olean"]);
+        // A trace's logged heartbeat counts are not compared (spec 001 FR5, DEC-4).
+        std::fs::write(
+            d.join("A.trace"),
+            "{\"log\":\"/tc/b/bin/lean A.lean\",\n\"m\":\"proof: 755 heartbeats\"}",
+        )
+        .unwrap();
+        let hb_a = outputs(&base, &d, &reps_b).unwrap();
+        std::fs::write(
+            d.join("A.trace"),
+            "{\"log\":\"/tc/b/bin/lean A.lean\",\n\"m\":\"proof: 422 heartbeats\"}",
+        )
+        .unwrap();
+        let hb_b = outputs(&base, &d, &reps_b).unwrap();
+        assert_eq!(hb_a["A.trace"], hb_b["A.trace"]);
         let _ = std::fs::remove_dir_all(&d);
     }
 }

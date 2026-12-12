@@ -44,7 +44,7 @@ pub const USAGE: &str =
 
 /// Bumped when what a cached reference result holds changes, or how its log and outputs are
 /// normalized (a cached result keeps the normalization it was made with).
-const RESULT_VERSION: u64 = 3;
+const RESULT_VERSION: u64 = 4;
 
 #[derive(Parser)]
 #[command(
