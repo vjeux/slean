@@ -3946,3 +3946,110 @@ fn spine_m(d: &mut SimpM<'_>, e: &Expr) -> (Expr, Vec<Expr>) {
     let e = slean_meta::offset::instantiate_mvars_if_mvar_app(meta, e);
     crate::expr_match::safe::spine(&e)
 }
+
+// ---- The lambdas of `NormM`'s instances (src/Lean/Meta/Sym/Arith/Norm.lean), which main's
+// generated instance constants reference (their captured dictionaries unused): they run the Rust
+// methods above.
+
+/// `instMonadCommRingNormM`'s `getCommRing` continuation (`_lam_0`, after `getKind`).
+pub fn norm_comm_ring_get(
+    d: &mut NormM<'_>,
+    _inh: &lean_obj::Obj,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    _kind: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    get_comm_ring(d).map(|r| r.into_obj())
+}
+
+/// `instMonadCommRingNormM`'s `modifyCommRing f` (`_lam_2`).
+pub fn norm_comm_ring_modify(
+    d: &mut NormM<'_>,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    modify_comm_ring(d, |r| CommRing::from_obj(f.apply1(r.into_obj())))?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `instMonadCommSemiringNormM`'s `getCommSemiring` continuation (`_lam_0`).
+pub fn norm_comm_semiring_get(
+    d: &mut NormM<'_>,
+    _inh: &lean_obj::Obj,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    _kind: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    get_comm_semiring(d).map(|r| r.into_obj())
+}
+
+/// `instMonadCommSemiringNormM`'s `modifyCommSemiring f` (`_lam_2`).
+pub fn norm_comm_semiring_modify(
+    d: &mut NormM<'_>,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    modify_comm_semiring(d, |r| CommSemiring::from_obj(f.apply1(r.into_obj())))?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `instMonadRingNormM`'s `getRing` continuation (`_lam_0`).
+pub fn norm_ring_get(
+    d: &mut NormM<'_>,
+    _inh: &lean_obj::Obj,
+    _inh2: &lean_obj::Obj,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    _kind: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    get_ring(d).map(|r| r.into_obj())
+}
+
+/// `instMonadRingNormM`'s `modifyRing f` (`_lam_3`).
+pub fn norm_ring_modify(
+    d: &mut NormM<'_>,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    modify_ring(d, |r| Ring::from_obj(f.apply1(r.into_obj())))?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `instMonadSemiringNormM`'s `getSemiring` continuation (`_lam_0`).
+pub fn norm_semiring_get(
+    d: &mut NormM<'_>,
+    _inh: &lean_obj::Obj,
+    _inh2: &lean_obj::Obj,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    _kind: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    get_semiring(d).map(|r| r.into_obj())
+}
+
+/// `instMonadSemiringNormM`'s `modifySemiring f` (`_lam_3`).
+pub fn norm_semiring_modify(
+    d: &mut NormM<'_>,
+    _monad: lean_obj::Obj,
+    _error: lean_obj::Obj,
+    f: lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    let f = lean_obj::closure::Closure::from_obj(f);
+    modify_semiring(d, |r| Semiring::from_obj(f.apply1(r.into_obj())))?;
+    Ok(lean_obj::Obj::boxed(0))
+}
+
+/// `instMonadGetVarNormM`'s `getVar x` (`_lam_0`).
+pub fn norm_get_var(
+    d: &mut NormM<'_>,
+    _inh: &lean_obj::Obj,
+    x: &lean_obj::Obj,
+) -> Res<lean_obj::Obj> {
+    Ok(get_var(d, &Nat::from_obj(x.clone())).into_obj())
+}
