@@ -152,6 +152,21 @@ impl Ctx<'_> {
     }
 
     fn call(&mut self, f: &str, args: &[Term]) -> String {
+        // `andthen p₁ p₂` runs `p₂`, then `p₁` (formatters and parenthesizers go right to left, as
+        // slean-pp's `andthen_formatter` does): inline, without a closure for either side.
+        if args.len() == 2
+            && matches!(
+                f,
+                "Lean.PrettyPrinter.Formatter.andthen.formatter"
+                    | "Lean.PrettyPrinter.Parenthesizer.andthen.parenthesizer"
+            )
+            && self.is_pp(&args[0])
+            && self.is_pp(&args[1])
+        {
+            let r2 = self.run(&args[1]);
+            let r1 = self.run(&args[0]);
+            return format!("{{ {r2}?; {r1} }}");
+        }
         if let Some(l) = self.local.get(f).cloned() {
             if l.arity != args.len() {
                 self.missing
@@ -901,7 +916,8 @@ mod tests {
 
     /// spec 024 FR4: a formatter definition becomes a call of its head combinator with the
     /// monad handle, a formatter argument a boxed closure over its own code, a definition of the
-    /// module a direct call; a lambda passed to `withFn.formatter` (never run) is any object.
+    /// module a direct call; a lambda passed to `withFn.formatter` (never run) is any object;
+    /// `andthen p₁ p₂` runs `p₂`, then `p₁`, inline.
     #[test]
     fn formatters_become_handle_calls_and_closures() {
         let mut calls = BTreeMap::new();
@@ -959,11 +975,9 @@ mod tests {
         assert!(missing.is_empty(), "{missing:?}");
         assert_eq!(
             out,
-            "lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, \
-             fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m))), \
-             fclo(Box::new(move |m: &mut FormatterM<'_>| \
-             lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, Obj::boxed(0), \
-             fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m)))).map(drop)))).map(drop)"
+            "{ lean_calls::lean::pretty_printer::formatter::with_fn_formatter(m, Obj::boxed(0), \
+             fclo(Box::new(move |m: &mut FormatterM<'_>| term_argument_formatter(m)))).map(drop)?; \
+             term_argument_formatter(m) }"
         );
         // a lambda anywhere else leaves the definition compiled
         let bad = Term::Call(
