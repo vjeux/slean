@@ -411,7 +411,8 @@ impl Tr<'_> {
         let mut types: HashMap<u32, IrType> = HashMap::new();
         for p in params {
             types.insert(p.x, p.ty.clone());
-            let m = if looped { "mut " } else { "" };
+            // Mutable: a tail call assigns it, a scalar set may update it in place.
+            let m = "mut ";
             let local = if looped {
                 format!("x_{}", p.x)
             } else {
@@ -794,6 +795,32 @@ impl Tr<'_> {
                             let _ = writeln!(out, "        let {xn} = {v};");
                             continue;
                         }
+                        // spec 016 FR53: lean.h's other `static inline` primitives, written out by
+                        // olean/db's shared table (`prim`) and the generator's (`prim_more`).
+                        if self.fr53 {
+                            use crate::derive_lams::Held;
+                            let held: HashMap<u32, Held> = args
+                                .iter()
+                                .filter_map(|a| match a {
+                                    Arg::Var(y) => Some((
+                                        *y,
+                                        if types.get(y).and_then(scalar).is_some() {
+                                            Held::Scalar
+                                        } else {
+                                            Held::Owned
+                                        },
+                                    )),
+                                    Arg::Erased => None,
+                                })
+                                .collect();
+                            let name = f.to_string();
+                            if let Some(e) = crate::derive_lams::prim(&name, args, &held)
+                                .or_else(|| crate::derive_lams::prim_more(&name, args, &held))
+                            {
+                                let _ = writeln!(out, "        let {xn} = {};", e?);
+                                continue;
+                            }
+                        }
                         let Some(slean_ir::types::ExternEntry::Standard(_, csym)) =
                             slean_ir::jit::c_extern_entry(ext)
                         else {
@@ -843,10 +870,15 @@ impl Tr<'_> {
                         return Err(format!("{f}: an over- or under-application"));
                     }
                     let bname = ident(self.names, self.taken, "f", &sym);
+                    // spec 016 FR46, FR53: a `void` parameter (the world) is not in the callee's C
+                    // prototype (EmitC leaves it out), so neither the import nor the call has it.
+                    let keep: Vec<bool> = d.params().iter().map(|p| p.ty != IrType::Void).collect();
                     let ps: Vec<String> = params
                         .iter()
+                        .zip(&keep)
+                        .filter(|(_, k)| **k)
                         .enumerate()
-                        .map(|(j, t)| format!("a{j}: {t}"))
+                        .map(|(j, (t, _))| format!("a{j}: {t}"))
                         .collect();
                     self.imports.insert(
                         bname.clone(),
@@ -855,7 +887,9 @@ impl Tr<'_> {
                     let call: Vec<String> = args
                         .iter()
                         .zip(&params)
-                        .map(|(a, t)| arg(a, &types, t.starts_with('&')))
+                        .zip(&keep)
+                        .filter(|(_, k)| **k)
+                        .map(|((a, t), _)| arg(a, &types, t.starts_with('&')))
                         .collect();
                     let _ = writeln!(out, "        let {xn} = {bname}({});", call.join(", "));
                 }
@@ -1005,7 +1039,9 @@ impl Tr<'_> {
                     }
                     let pn = var(p.x, used);
                     types.insert(p.x, p.ty.clone());
-                    let _ = writeln!(out, "        let {pn} = {};", arg(a, types, false));
+                    // Mutable in a function: a scalar set may update the object in place.
+                    let m = if self.func.is_some() { "mut " } else { "" };
+                    let _ = writeln!(out, "        let {m}{pn} = {};", arg(a, types, false));
                 }
                 return self.emit(&jb, out, types, used, flow);
             }
@@ -1264,7 +1300,7 @@ pub fn translate_functions(
                 if is_ported(cd.name()) {
                     continue;
                 }
-                if !compiler_made(base) {
+                if !compiler_made(base) && !targets.iter().any(|t| t == base) {
                     err = Some(format!(
                         "calls {}, a declaration of this module no port provides",
                         cd.name()
@@ -1441,7 +1477,7 @@ mod tests {
             ),
             "{code}"
         );
-        assert!(code.contains("let x_2 = p_2.clone();"), "{code}");
+        assert!(code.contains("let mut x_2 = p_2.clone();"), "{code}");
         assert!(
             code.contains(
                 "match x_2.unbox().unwrap_or_else(|| usize::from(x_2.tag().expect(\"an object\")))"
@@ -1553,6 +1589,56 @@ mod tests {
             "{code}"
         );
         assert!(code.contains(".set_u8(8 * (0 - n) + 0, x_3);"), "{code}");
+    }
+
+    /// spec 016 FR53: a callee's `void` parameter (the world) is not in its C prototype: the import
+    /// and the call leave it out.
+    #[test]
+    fn a_callee_s_world_parameter_is_not_passed() {
+        let io = Decl::Fdecl {
+            name: n("M.io"),
+            params: vec![
+                Param {
+                    x: 1,
+                    borrow: false,
+                    ty: IrType::Object,
+                },
+                Param {
+                    x: 2,
+                    borrow: false,
+                    ty: IrType::Void,
+                },
+            ],
+            ty: IrType::Object,
+            body: FnBody {
+                instrs: vec![],
+                term: ret(1),
+            },
+            info: Default::default(),
+        };
+        let f = def(
+            "M.f",
+            1,
+            vec![Instr::Vdecl(
+                2,
+                IrType::Object,
+                Expr::Fap(n("M.io"), vec![Arg::Var(1), Arg::Erased]),
+            )],
+            ret(2),
+        );
+        let out = run_fns(&[f], vec![io], &["M.f"]);
+        assert!(out.skipped.is_empty(), "{:?}", out.skipped);
+        let import = out
+            .imports
+            .values()
+            .find(|l| l.contains("\"l_M_io\""))
+            .expect("an import");
+        assert!(
+            import.contains("(a0: lean_obj::Obj) -> lean_obj::Obj"),
+            "{import}"
+        );
+        let code = &out.fns["d_l_m_f"];
+        assert!(code.contains("(x_1.clone())"), "{code}");
     }
 
     /// spec 016 FR46: an initializer-computed constant's projection of another constant reads its
