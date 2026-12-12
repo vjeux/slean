@@ -89,7 +89,7 @@ fn lctx_find(
 fn get_binder_name(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId) -> Res<Name> {
     match lctx_find(lctx, fvar_id) {
         Some(d) => Ok(lean_calls::lean::local_context::user_name(&d)),
-        None => lean_calls::lean::compiler::lcnf::compiler_m::get_binder_name(m, fvar_id.clone()),
+        None => crate::lcnf::compiler_m_ports::entries::get_binder_name(m, fvar_id.clone()),
     }
 }
 
@@ -97,7 +97,7 @@ fn get_binder_name(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId)
 fn get_type(m: &mut CompilerM<'_>, lctx: &LocalContext, fvar_id: &FVarId) -> Res<Expr> {
     match lctx_find(lctx, fvar_id) {
         Some(d) => Ok(lean_calls::lean::local_context::r_type(&d)),
-        None => lean_calls::lean::compiler::lcnf::compiler_m::get_type(m, fvar_id.clone()),
+        None => crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone()),
     }
 }
 
@@ -155,7 +155,7 @@ pub fn infer_const_type(
     if *decl_name == name(&["lcErased"]) {
         return Ok(erased_expr());
     }
-    let found = lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?;
+    let found = crate::lcnf::phase_ext::get_decl_q(m, decl_name.clone())?;
     if let Some(sigma) = found.get() {
         use lean_types::init::core::SigmaApi as _;
         let pu = sigma.fst().get();
@@ -192,7 +192,7 @@ pub fn infer_arg_type(m: &mut CompilerM<'_>, lctx: &LocalContext, arg: &Arg) -> 
         ArgView::Type { expr } => infer_type_in(m, lctx, expr),
         // `LCNF.getType`: the local context is not consulted.
         ArgView::Fvar { fvar_id } => {
-            lean_calls::lean::compiler::lcnf::compiler_m::get_type(m, fvar_id.clone())
+            crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone())
         }
         _ => unreachable!(),
     }
@@ -585,10 +585,10 @@ pub fn code_infer_type(m: &mut CompilerM<'_>, code: &Code) -> Res<Expr> {
         let next = match code.view() {
             CodeView::Let { k, .. } | CodeView::Fun { k, .. } | CodeView::Jp { k, .. } => k.clone(),
             CodeView::Return { fvar_id } => {
-                return lean_calls::lean::compiler::lcnf::compiler_m::get_type(m, fvar_id.clone());
+                return crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone());
             }
             CodeView::Jmp { fvar_id, args } => {
-                let t = lean_calls::lean::compiler::lcnf::compiler_m::get_type(m, fvar_id.clone())?;
+                let t = crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone())?;
                 return infer_app_type_core(m, &empty_lctx(), t, args);
             }
             CodeView::Unreach { r#type } => return Ok(r#type.clone()),
@@ -625,9 +625,9 @@ pub fn mk_aux_let_decl(
     e: LetValue,
     prefix_name: Name,
 ) -> Res<LetDecl> {
-    let n = lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, prefix_name)?;
+    let n = crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, prefix_name)?;
     let ty = let_value_infer_type(m, &e)?;
-    lean_calls::lean::compiler::lcnf::compiler_m::mk_let_decl(m, pu as u8, n, ty, e)
+    crate::lcnf::compiler_m_ports::entries::mk_let_decl(m, pu, n, ty, e)
 }
 
 /// `mkForallParams params type` (pure).
@@ -649,8 +649,8 @@ pub fn mk_aux_fun_decl_aux(
 ) -> Res<FunDecl> {
     let code_ty = code_infer_type(m, &code)?;
     let ty = mk_forall_params(m, &params, code_ty)?;
-    let n = lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, prefix_name)?;
-    lean_calls::lean::compiler::lcnf::compiler_m::mk_fun_decl(m, pu as u8, n, ty, params, code)
+    let n = crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, prefix_name)?;
+    crate::lcnf::compiler_m_ports::entries::mk_fun_decl(m, pu, n, ty, params, code)
 }
 
 /// `mkCasesResultType alts`.
@@ -702,7 +702,7 @@ pub fn is_erased_compatible(m: &mut CompilerM<'_>, ty: &Expr, pred_vars: Vec<boo
                 .unwrap_or(false))
         }
         ExprView::Fvar { fvar_id } => {
-            let t = lean_calls::lean::compiler::lcnf::compiler_m::get_type(m, fvar_id.clone())?;
+            let t = crate::lcnf::compiler_m_ports::entries::get_type(m, fvar_id.clone())?;
             Ok(is_predicate_type(&t))
         }
         _ => {
@@ -864,9 +864,9 @@ pub mod entries {
         e: LetValue,
         prefix_name: Name,
     ) -> Res<LetDecl> {
-        let n = lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, prefix_name)?;
+        let n = crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, prefix_name)?;
         let ty = let_value_infer_type(m, pu, e.clone())?;
-        lean_calls::lean::compiler::lcnf::compiler_m::mk_let_decl(m, pu as u8, n, ty, e)
+        crate::lcnf::compiler_m_ports::entries::mk_let_decl(m, pu, n, ty, e)
     }
     /// `mkForallParams`.
     pub fn mk_forall_params(
@@ -893,8 +893,8 @@ pub mod entries {
     ) -> Res<FunDecl> {
         let code_ty = code_infer_type(m, pu, code.clone())?;
         let ty = mk_forall_params(m, pu, params.clone(), &code_ty)?;
-        let n = lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, prefix_name)?;
-        lean_calls::lean::compiler::lcnf::compiler_m::mk_fun_decl(m, pu as u8, n, ty, params, code)
+        let n = crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, prefix_name)?;
+        crate::lcnf::compiler_m_ports::entries::mk_fun_decl(m, pu, n, ty, params, code)
     }
     /// `mkAuxFunDecl` (pure).
     pub fn mk_aux_fun_decl(

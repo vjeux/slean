@@ -1601,7 +1601,7 @@ pub fn cleanup_binder_name(
 ) -> Res<Name> {
     if lean_calls::init::prelude::has_macro_scopes(&binder_name) {
         let n = lean_calls::init::prelude::erase_macro_scopes(&binder_name);
-        return lean_calls::lean::compiler::lcnf::compiler_m::mk_fresh_binder_name(m, n);
+        return crate::lcnf::compiler_m_ports::entries::mk_fresh_binder_name(m, n);
     }
     Ok(binder_name)
 }

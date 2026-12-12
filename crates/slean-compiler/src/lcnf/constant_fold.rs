@@ -776,7 +776,7 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
         }
         F::Shift(shift, ty, kind) => {
             let shift_name = name(shift);
-            if lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(fm.m, shift_name.clone())?
+            if crate::lcnf::phase_ext::get_decl_q(fm.m, shift_name.clone())?
                 .get()
                 .is_none()
             {
@@ -811,7 +811,7 @@ fn run(fm: &mut FolderM<'_, '_>, f: &F, args: &[Arg]) -> Res<Option<LetValue>> {
                 "shiftLeft"
             };
             let shift_name = name(&["USize", shift]);
-            if lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(fm.m, shift_name.clone())?
+            if crate::lcnf::phase_ext::get_decl_q(fm.m, shift_name.clone())?
                 .get()
                 .is_none()
             {
@@ -2581,7 +2581,7 @@ fn folder_shift(
     args: &LArray<Arg>,
     lit_left: bool,
 ) -> FOpt {
-    if lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(fm.inner_mut(), shift.clone())?
+    if crate::lcnf::phase_ext::get_decl_q(fm.inner_mut(), shift.clone())?
         .get()
         .is_none()
     {
@@ -2662,7 +2662,7 @@ fn folder_shift_usize(
     lit_left: bool,
 ) -> FOpt {
     let shift = name(shift);
-    if lean_calls::lean::compiler::lcnf::phase_ext::get_decl_q(fm.inner_mut(), shift.clone())?
+    if crate::lcnf::phase_ext::get_decl_q(fm.inner_mut(), shift.clone())?
         .get()
         .is_none()
     {
