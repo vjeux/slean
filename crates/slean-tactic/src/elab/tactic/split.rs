@@ -8,7 +8,6 @@ use crate::elab::tactic::location::expand_opt_location;
 use crate::names;
 use crate::runtime::TacticResult;
 use crate::syntax;
-use lean_calls::lean::elab::tactic::split as split_calls;
 use lean_calls::lean::meta::tactic::split::{split_local_decl_q, split_target_q};
 use lean_obj::{LArray, LeanStatic};
 use lean_types::List;
@@ -237,6 +236,101 @@ pub fn throw_multiple_locations_at<T>(
     crate::calls::throw_error_at(m, stx, text)
 }
 
+/// `evalSplit.throwTermUnsupported t loc`: a term to split is not supported; for a local
+/// hypothesis named by `t` (and no location), the error hints at `split at t`.
+fn throw_term_unsupported(
+    t: &mut TacticM<'_>,
+    term: &Syntax,
+    loc: Option<Syntax>,
+) -> TacticResult<()> {
+    use lean_types::lean::message::{MessageData, MessageDataApi as _};
+    use lean_types::lean::meta::hint::{DiffGranularity, Suggestion, SuggestionApi as _};
+    use lean_types::lean::meta::try_this::{
+        Suggestion as TryThisSuggestion, SuggestionApi as _, SuggestionText, SuggestionTextApi as _,
+    };
+    crate::elab::tactic::basic::with_main_context(t, |t| {
+        let mut error =
+            msg("Tactic `split` failed: Specifying a term to split is not supported yet");
+        if syntax::is_ident(term) {
+            let name = syntax::get_id(term);
+            if matches!(name.view(), lean_types::init::prelude::NameView::Str { .. })
+                && loc.is_none()
+            {
+                let lctx = {
+                    use slean_meta::basic::MetaOps as _;
+                    t.inner_mut().inner_mut().lctx().clone()
+                };
+                if let Some(decl) =
+                    lean_calls::lean::local_context::find_from_user_name_q(&lctx, &name)
+                        .get()
+                        .cloned()
+                {
+                    use lean_types::lean::local_context::LocalDeclView;
+                    let fvar_id = match decl.view() {
+                        LocalDeclView::Cdecl { fvar_id, .. }
+                        | LocalDeclView::Ldecl { fvar_id, .. } => fvar_id.clone(),
+                        LocalDeclView::_Phantom(n, _) => match n {},
+                    };
+                    let e = lean_types::lean::expr::Expr::fvar(fvar_id);
+                    let q = crate::quote::Q::new(t.inner_mut().inner_mut().inner().ctx());
+                    // `(tactic|split at $(mkIdent name):ident)`
+                    let stx = q.node(
+                        &KIND_SPLIT,
+                        vec![
+                            q.atom("split"),
+                            q.null(vec![]),
+                            q.null(vec![q.node_of(
+                                &dotted("Lean.Parser.Tactic.location"),
+                                vec![
+                                    q.atom("at"),
+                                    q.node_of(
+                                        &dotted("Lean.Parser.Tactic.locationHyp"),
+                                        vec![q.null(vec![crate::quote::mk_ident(&name)])],
+                                    ),
+                                ],
+                            )]),
+                        ],
+                    );
+                    let suggestion = Suggestion::mk(
+                        TryThisSuggestion::mk(
+                            SuggestionText::tsyntax(
+                                dotted("tactic"),
+                                lean_types::init::prelude::TSyntax::from_obj(
+                                    lean_obj::Value::into_obj(stx),
+                                ),
+                            ),
+                            lean_types::Option::none(),
+                            lean_types::Option::none(),
+                            lean_types::Option::none(),
+                            lean_types::Option::none(),
+                            lean_types::Option::none(),
+                        ),
+                        lean_types::Option::none(),
+                        lean_types::Option::none(),
+                        DiffGranularity::Auto,
+                    );
+                    let hint = slean_meta::hint::message_data_hint(
+                        t.inner_mut().inner_mut().inner_mut(),
+                        cat(vec![
+                            msg("To apply `split` at the hypothesis `"),
+                            slean_core::rt::message::of_expr(&e),
+                            msg("`, use `split at "),
+                            slean_core::rt::message::of_expr(&e),
+                            msg("`:"),
+                        ]),
+                        &LArray::from_vec(vec![suggestion]),
+                        None,
+                        lean_types::Option::none(),
+                        false,
+                    )?;
+                    error = MessageData::compose(error, hint);
+                }
+            }
+        }
+        crate::calls::throw_error_at(t.inner_mut().inner_mut(), term, error)
+    })
+}
+
 /// `evalSplit`: `split`, `split at h` or `split at *`.
 pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     // `split $t:term $[at $loc]?`: a term to split is not supported.
@@ -247,10 +341,7 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
                 Some(l) => lean_types::Option::some(l),
                 None => lean_types::Option::none(),
             };
-            // A `TSyntax` is its syntax at runtime.
-            let tsyn =
-                lean_types::init::prelude::TSyntax::from_obj(lean_obj::Value::into_obj(term));
-            return split_calls::throw_term_unsupported(t, tsyn, loc).map(drop);
+            return throw_term_unsupported(t, &term, loc.get().cloned());
         }
     }
     let loc_stx = syntax::arg(stx, 2);
@@ -312,6 +403,18 @@ pub fn eval_split(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    /// `evalSplit.throwTermUnsupported t loc`.
+    pub fn throw_term_unsupported(
+        t: &mut TacticM<'_>,
+        term: lean_types::init::prelude::TSyntax,
+        loc: lean_types::Option<Syntax>,
+    ) -> TacticResult<()> {
+        crate::init_ports();
+        // A `TSyntax` is its syntax at runtime.
+        let term = Syntax::from_obj(lean_obj::Value::into_obj(term));
+        super::throw_term_unsupported(t, &term, loc.get().cloned())
+    }
 
     /// `evalSplit.mkCasesHint type`.
     pub fn mk_cases_hint(

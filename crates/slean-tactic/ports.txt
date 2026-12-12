@@ -910,6 +910,7 @@ _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitG
 _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitHyp = elab::tactic::split::exports::throw_could_not_split_hyp
 _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwCouldNotSplitWildcard = elab::tactic::split::exports::throw_could_not_split_wildcard
 _private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwMultipleLocationsAt = elab::tactic::split::exports::throw_multiple_locations_at
+_private.Lean.Elab.Tactic.Split.0.Lean.Elab.Tactic.evalSplit.throwTermUnsupported = elab::tactic::split::exports::throw_term_unsupported
 _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.withEqs = meta::tactic::split::exports::with_eqs
 _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchPropDiscrs = meta::tactic::split::exports::generalize_match_prop_discrs
 _private.Lean.Meta.Tactic.Split.0.Lean.Meta.Split.generalizeMatchDiscrs = meta::tactic::split::exports::generalize_match_discrs

@@ -3408,13 +3408,6 @@ lean::elab::tactic::simpa::get_linter_unnecessary_simpa
 lean::elab::tactic::simpa::log_unnecessary_simpa
 lean::elab::tactic::solve_by_elim::elab_apply_rules_config
 lean::elab::tactic::solve_by_elim::elab_config
-lean::elab::tactic::split::eval_split
-lean::elab::tactic::split::mk_cases_hint
-lean::elab::tactic::split::throw_could_not_split_goal
-lean::elab::tactic::split::throw_could_not_split_hyp
-lean::elab::tactic::split::throw_could_not_split_wildcard
-lean::elab::tactic::split::throw_multiple_locations_at
-lean::elab::tactic::split::throw_term_unsupported
 lean::elab::tactic::vc_gen::context::mk_backward_rules
 lean::elab::tactic::vc_gen::driver::elab_invariant
 lean::elab::tactic::vc_gen::entails::split_lattice_op_q
