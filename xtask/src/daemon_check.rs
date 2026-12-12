@@ -164,8 +164,8 @@ fn run(
     match rx.recv_timeout(timeout) {
         Ok(Ok(out)) => Ok((
             Outcome {
-                stdout: out.stdout,
-                stderr: out.stderr,
+                stdout: without_addresses(&out.stdout),
+                stderr: without_addresses(&out.stderr),
                 code: out.status.code(),
             },
             t.elapsed(),
@@ -176,6 +176,26 @@ fn run(
             Err(format!("timed out after {} s", timeout.as_secs()))
         }
     }
+}
+
+/// An output with the addresses of backtrace lines masked (`lean(+0x1a4bb436) [0x55e9b2273436]`,
+/// `lean(f+0x39) [0x559c32765b99]`: a panic's report): they differ between processes (address
+/// space layout randomization).
+fn without_addresses(out: &[u8]) -> Vec<u8> {
+    let text = String::from_utf8_lossy(out);
+    let mut s = String::with_capacity(text.len());
+    for line in text.split_inclusive('\n') {
+        let body = line.trim_end_matches('\n');
+        match body.rfind(" [0x") {
+            Some(i) if body.contains("+0x") && body.ends_with(']') => {
+                s.push_str(&body[..i]);
+                s.push_str(" [0x\u{2026}]");
+                s.push_str(&line[body.len()..]);
+            }
+            _ => s.push_str(line),
+        }
+    }
+    s.into_bytes()
 }
 
 /// The first line where two outputs differ, for the report.
@@ -460,6 +480,23 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 030 FR12: backtrace addresses, which differ between processes, are masked before the
+    /// outputs are compared.
+    #[test]
+    fn backtrace_addresses_are_masked() {
+        let a = b"PANIC at f\nbacktrace:\n/t/lean(+0x1a4bb436) [0x55e9b2273436]\nok [0x1]\n";
+        let b = b"PANIC at f\nbacktrace:\n/t/lean(+0x1a4bb436) [0x5596ab501436]\nok [0x1]\n";
+        let c = b"/t/lean(lean_panic_fn_borrowed+0x39) [0x56441039bb99]\n";
+        let d = b"/t/lean(lean_panic_fn_borrowed+0x39) [0x559c32765b99]\n";
+        assert_eq!(without_addresses(c), without_addresses(d));
+        assert_eq!(without_addresses(a), without_addresses(b));
+        assert!(
+            String::from_utf8(without_addresses(a))
+                .unwrap()
+                .ends_with("ok [0x1]\n")
+        );
+    }
 
     /// spec 030 FR12, FR18: a scenario file (`tests/daemon`) is checked version by version, split at
     /// its marker lines; other files get random edits.
