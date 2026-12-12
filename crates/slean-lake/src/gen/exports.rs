@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: adbe253deb645320
+//! ports.txt fingerprint: e469f0cd8a405c6b
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";

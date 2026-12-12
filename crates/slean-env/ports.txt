@@ -1859,7 +1859,6 @@ Lean.mkLabelExt._auto_1 = gen_constants::c_l_lean_mklabelext_auto_1
 Lean.registerLabelAttr._auto_1 = gen_constants::c_l_lean_registerlabelattr_auto_1
 _private.Lean.LoadDynlib.0.Lean.DynlibImpl = gen_constants::c_l_private_lean_loaddynlib_0_lean_dynlibimpl
 Lean.errorDescriptionWidget = gen_constants::c_l_lean_errordescriptionwidget
-Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg = gen_constants::d_l_lean_smap_iter_at_00lean_environment_getnamespaces_spec_0_redarg
 Lean.Plugin.instCoeFilePath = gen_constants::c_l_lean_plugin_instcoefilepath
 Lean.Plugin.instFromJson = gen_constants::c_l_lean_plugin_instfromjson
 Lean.instCoeNameImport = gen_constants::c_l_lean_instcoenameimport

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 504e7730a87d2faa
+//! ports.txt fingerprint: d2971a5e1d17d8be
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -1485,6 +1485,18 @@ lean_obj::export! {
     port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.strFn._lam_1" = crate::safe::doc_entries::str_fn_lam_1 {
         fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_strFn___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_strFn___lam__1___boxed;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker" = crate::safe::doc::after_marker_entry {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_types::lean::parser::types::ParserContext, x4: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_0" = crate::safe::doc::after_marker_lam_0 {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_1" = crate::safe::doc::after_marker_lam_1 {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker._lam_2" = crate::safe::doc::after_marker_lam_2 {
+        fn l___private_Lean_DocString_Parser_0__Lean_Doc_Parser_afterMarker___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Doc_Parser_blockOpenerFn___lam__1___boxed__const__1 = crate::gen_constants::c_l_lean_doc_parser_blockopenerfn_lam_1_boxed_const_1;
     global l_Lean_Doc_Parser_blockOpenerFn___lam__3___boxed__const__1 = crate::gen_constants::c_l_lean_doc_parser_blockopenerfn_lam_3_boxed_const_1;

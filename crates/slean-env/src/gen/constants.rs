@@ -32,7 +32,6 @@ lean_obj::import! {
     fn f_l_lean_persistenthashmap_mkcollisionnode_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkCollisionNode___redArg";
     fn f_l_lean_persistenthashmap_mkemptyentries_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntries___redArg";
     fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
-    fn f_l_lean_persistenthashmap_zipper_prependnode_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_Zipper_prependNode___redArg";
     fn f_l_lean_replaceref(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_replaceRef";
     fn f_l_lean_syntax_getpos_x3f(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Syntax_getPos_x3f";
     fn f_l_lean_syntax_gettailpos_x3f(a0: &lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Syntax_getTailPos_x3f";
@@ -11476,27 +11475,6 @@ pub fn d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_a
         }
         _ => unreachable!("a case with no alternative for its value"),
     }
-}
-
-/// `Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
-#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
-pub fn d_l_lean_smap_iter_at_00lean_environment_getnamespaces_spec_0_redarg(
-    p_1: lean_obj::Obj,
-) -> lean_obj::Obj {
-    let mut x_1 = p_1;
-    let x_2 = x_1.ctor().expect("a constructor object").field(0).clone();
-    let x_3 = x_1.ctor().expect("a constructor object").field(1).clone();
-    let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
-    let mut _x_5 = lean_obj::Obj::boxed(0);
-    let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-    let mut x_14 = lean_obj::Obj::new_ctor(0, [x_4.clone(), x_7.clone()], 0).finish();
-    let mut x_8 = x_14.clone();
-    let mut x_9 = lean_obj::Obj::boxed(0);
-    let mut x_10 = lean_obj::Obj::new_ctor(0, [x_8.clone(), x_9.clone()], 0).finish();
-    let mut x_11 = lean_obj::Obj::boxed(0);
-    let x_12 = f_l_lean_persistenthashmap_zipper_prependnode_redarg(x_3.clone(), x_11.clone());
-    let mut x_13 = lean_obj::Obj::new_ctor(0, [x_10.clone(), x_12.clone()], 0).finish();
-    return x_13;
 }
 
 /// `List.beq._at_.Lean.Core.instantiateTypeLevelParams.spec_2` (spec 016 FR53: compiled code downstream calls it)

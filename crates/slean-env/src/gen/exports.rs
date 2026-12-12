@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 96a6c74e9659daaf
+//! ports.txt fingerprint: da5a0918fa25f196
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3610,9 +3610,6 @@ lean_obj::export! {
     }
     port "Lean.Environment.getNamespaces" = crate::namespace::get_namespaces {
         fn l_Lean_Environment_getNamespaces(x0: lean_types::lean::environment::LeanEnvironment) -> lean_types::init::data::iterators::basic::Iter<lean_obj::Obj, lean_types::init::prelude::Name>;
-    }
-    port "Lean.SMap.iter._at_.Lean.Environment.getNamespaces.spec_0._redArg" = crate::gen_constants::d_l_lean_smap_iter_at_00lean_environment_getnamespaces_spec_0_redarg {
-        fn l_Lean_SMap_iter___at___00Lean_Environment_getNamespaces_spec__0___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
