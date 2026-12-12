@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 37d13141917ef139
+//! ports.txt fingerprint: 07208da7a74af9b4
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -6646,6 +6646,10 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.Visibility.3356661454._hygCtx._hyg.2" = crate::lcnf_trace_startup::init_fn_infer_visibility {
         fn l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Visibility_3356661454____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_Visibility_3356661454____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Compiler.LCNF.checkTemplateVisibility._lam_0" = crate::lcnf::visibility::check_template_visibility_lam_entry {
+        fn l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CompilerM<'_>;
+        boxed l_Lean_Compiler_LCNF_checkTemplateVisibility___lam__0___boxed;
     }
     global l_Lean_Compiler_LCNF_checkTemplateVisibility = crate::gen_constants::c_l_lean_compiler_lcnf_checktemplatevisibility;
 }
