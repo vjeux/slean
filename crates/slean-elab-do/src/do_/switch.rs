@@ -19,6 +19,11 @@ fn legacy(m: &TermM<'_>) -> bool {
 }
 
 /// `elabDo`: the `do` term elaborator.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.do",
+    decl = "Lean.Elab.Term.elabDo",
+    lean_src = "Lean/Elab/Do/Switch.lean:39"
+)]
 pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     if legacy(m) {
         lean_calls::lean::elab::r#do::legacy::elab_do(m, stx, expected_type_q)
@@ -28,6 +33,11 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
 }
 
 /// `elabTermNestedAction`: the nested action `(← e)` elaborator.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.nestedAction",
+    decl = "Lean.Elab.Term.elabTermNestedAction",
+    lean_src = "Lean/Elab/Do/Switch.lean:45"
+)]
 pub fn elab_term_nested_action(m: &mut TermM<'_>, stx: Syntax, ty: &LOption<Expr>) -> R<Expr> {
     if legacy(m) {
         lean_calls::lean::elab::r#do::legacy::elab_nested_action(m, &stx, ty)
