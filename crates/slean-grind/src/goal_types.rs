@@ -22,7 +22,8 @@ use lean_types::lean::data::persistent_hash_map::PersistentHashMap;
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
 use lean_types::lean::meta::tactic::grind::types::{
-    ENode, Goal, ParentSet, SolverTerms, SplitInfo, SplitInfoView, ToProcessElement,
+    ENode, Goal, GoalState, GoalStateApi, ParentSet, SolverTerms, SplitInfo, SplitInfoView,
+    ToProcessElement,
 };
 use lean_types::monad::{GoalM, MetaM};
 use lean_types::prelude::*;
@@ -35,6 +36,99 @@ use slean_sym::name;
 name! {
     CLS_GRIND = "grind",
     CLS_GRIND_DEBUG = "grind.debug",
+}
+
+/// Object-field indices of `GoalState`'s constructor (`inconsistent`, a `Bool`, is a scalar), as
+/// the generated `with_*` setters use them; [`GoalStateMut::modify_field`] checks each against
+/// its accessor in debug builds.
+pub(crate) mod gs_field {
+    pub const ENODE_MAP: usize = 1;
+    pub const EXPRS: usize = 2;
+    pub const PARENTS: usize = 3;
+    pub const CONGR_TABLE: usize = 4;
+    pub const TO_PROCESS: usize = 7;
+    pub const FACTS: usize = 11;
+    pub const EMATCH: usize = 13;
+    pub const SSTATES: usize = 17;
+}
+
+/// The goal's `GoalState`, taken out of the goal for an update ([`modify_goal_state`]): a field
+/// taken out with [`GoalStateMut::modify_field`] is updated in place when the goal holds the only
+/// reference, instead of copying the state (21 fields) and path-copying the field's persistent
+/// map, as `goal.toGoalState.clone()` followed by `with_*` does.
+pub(crate) struct GoalStateMut {
+    o: lean_obj::Obj,
+}
+
+impl GoalStateMut {
+    /// The state, read-only.
+    pub(crate) fn get(&self) -> &GoalState {
+        GoalState::cast_ref(&self.o)
+    }
+
+    /// `f` over object field `i` (`accessor` reads the same field), taken out and put back.
+    pub(crate) fn modify_field(
+        &mut self,
+        i: usize,
+        accessor: fn(&GoalState) -> &lean_obj::Obj,
+        f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+    ) {
+        debug_assert!(
+            accessor(self.get()).ptr_eq(self.o.ctor().expect("GoalState").field(i)),
+            "GoalState field {i}"
+        );
+        let v = self.o.make_mut().expect("GoalState").take(i);
+        let v = f(v);
+        self.o.make_mut().expect("GoalState").set(i, v);
+    }
+
+    /// `f` over the whole state (its other fields, scalars included), in place when exclusive.
+    pub(crate) fn update(&mut self, f: impl FnOnce(GoalState) -> GoalState) {
+        let o = std::mem::replace(&mut self.o, lean_obj::Obj::boxed(0));
+        self.o = f(GoalState::from_obj(o)).into_obj();
+    }
+}
+
+/// `modify fun goal => { goal with toGoalState := … }`, with the state taken out of the goal so
+/// that `f`'s updates happen in place (see [`GoalStateMut`]).
+pub(crate) fn modify_goal_state<R>(g: &mut GoalM<'_>, f: impl FnOnce(&mut GoalStateMut) -> R) -> R {
+    let mut out = None;
+    g.state().update(|goal| {
+        let mut o = goal.into_obj();
+        {
+            let mut gm = o.make_mut().expect("Goal");
+            let mut gs = GoalStateMut { o: gm.take(0) };
+            out = Some(f(&mut gs));
+            gm.set(0, gs.o);
+        }
+        Goal::from_obj(o)
+    });
+    out.expect("set by the update")
+}
+
+/// `ext.modifyState f` for the solver extension numbered `id` (`modifyStateImpl`: `Array.modify`,
+/// unchanged out of range): the solver's state taken out of `sstates`, itself taken out of the
+/// goal's state, so `f` updates an exclusive state in place.
+pub(crate) fn modify_solver_state(
+    g: &mut GoalM<'_>,
+    id: usize,
+    f: impl FnOnce(lean_obj::Obj) -> lean_obj::Obj,
+) {
+    modify_goal_state(g, |gs| {
+        gs.modify_field(
+            gs_field::SSTATES,
+            |s: &GoalState| s.sstates().as_obj(),
+            |a| {
+                let mut a = lean_obj::LArray::<lean_obj::Obj>::from_obj(a);
+                if id < a.len() {
+                    let mut m = a.make_mut();
+                    let x = m.take(id);
+                    m.set(id, f(x));
+                }
+                a.into_obj()
+            },
+        )
+    });
 }
 
 fn enode_map(goal: &Goal) -> &PersistentHashMap<ExprPtr, ENode> {
@@ -241,12 +335,16 @@ pub fn goal_get_target_q(goal: &Goal, e: &Expr) -> LOption<Expr> {
 }
 
 fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let tp = gs.to_process().clone();
-        let gs = gs.with_to_process(lean_obj::LArray::new());
-        let tp = tp.push(el);
-        goal.with_to_goal_state(gs.with_to_process(tp))
+    modify_goal_state(g, |gs| {
+        gs.modify_field(
+            gs_field::TO_PROCESS,
+            |s: &GoalState| s.to_process().as_obj(),
+            |tp| {
+                lean_obj::LArray::<ToProcessElement>::from_obj(tp)
+                    .push(el)
+                    .into_obj()
+            },
+        )
     });
 }
 
@@ -366,12 +464,12 @@ fn set_parents_map(
     g: &mut GoalM<'_>,
     f: impl FnOnce(PersistentHashMap<ExprPtr, ParentSet>) -> PersistentHashMap<ExprPtr, ParentSet>,
 ) {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let map = parents_map(&goal).clone();
-        let gs = gs.with_parents(PersistentHashMap::<ExprPtr, ParentSet>::empty().into_obj());
-        let map = f(map);
-        goal.with_to_goal_state(gs.with_parents(map.into_obj()))
+    modify_goal_state(g, |gs| {
+        gs.modify_field(
+            gs_field::PARENTS,
+            <GoalState as GoalStateApi>::parents,
+            |m| f(PersistentHashMap::<ExprPtr, ParentSet>::from_obj(m)).into_obj(),
+        )
     });
 }
 
@@ -469,21 +567,21 @@ pub fn mk_enode_core(
         fun_cc,
         diag,
     );
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let map = enode_map(&goal).clone();
-        let exprs = PersistentArray::<Expr>::cast_ref(gs.exprs()).clone();
-        let next = gs.next_idx().add(&Nat::small(1));
-        let gs = gs
-            .with_enode_map(PersistentHashMap::<ExprPtr, ENode>::empty().into_obj())
-            .with_exprs(PersistentArray::<Expr>::empty().into_obj());
-        let map = map.insert(ExprPtr::mk(e.clone()), n);
-        let exprs = exprs.push(e);
-        goal.with_to_goal_state(
-            gs.with_enode_map(map.into_obj())
-                .with_exprs(exprs.into_obj())
-                .with_next_idx(next),
-        )
+    modify_goal_state(g, |gs| {
+        let next = gs.get().next_idx().add(&Nat::small(1));
+        gs.modify_field(
+            gs_field::ENODE_MAP,
+            <GoalState as GoalStateApi>::enode_map,
+            |m| {
+                PersistentHashMap::<ExprPtr, ENode>::from_obj(m)
+                    .insert(ExprPtr::mk(e.clone()), n)
+                    .into_obj()
+            },
+        );
+        gs.modify_field(gs_field::EXPRS, <GoalState as GoalStateApi>::exprs, |a| {
+            PersistentArray::<Expr>::from_obj(a).push(e).into_obj()
+        });
+        gs.update(|s| s.with_next_idx(next));
     });
     Ok(())
 }
@@ -502,12 +600,16 @@ pub fn mk_enode(g: &mut GoalM<'_>, e: Expr, generation: Nat, fun_cc: bool) -> Re
 
 /// `setENode e n`.
 pub fn set_enode(g: &mut GoalM<'_>, e: Expr, n: ENode) -> Res<()> {
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let map = enode_map(&goal).clone();
-        let gs = gs.with_enode_map(PersistentHashMap::<ExprPtr, ENode>::empty().into_obj());
-        let map = map.insert(ExprPtr::mk(e), n);
-        goal.with_to_goal_state(gs.with_enode_map(map.into_obj()))
+    modify_goal_state(g, |gs| {
+        gs.modify_field(
+            gs_field::ENODE_MAP,
+            <GoalState as GoalStateApi>::enode_map,
+            |m| {
+                PersistentHashMap::<ExprPtr, ENode>::from_obj(m)
+                    .insert(ExprPtr::mk(e), n)
+                    .into_obj()
+            },
+        )
     });
     Ok(())
 }
@@ -585,10 +687,7 @@ pub fn mark_as_inconsistent(g: &mut GoalM<'_>) -> Res<()> {
             Ok(m!("closed `", slean_core::rt::message::of_name(&tag), "`"))
         })?;
     }
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone().with_inconsistent(true);
-        goal.with_to_goal_state(gs)
-    });
+    modify_goal_state(g, |gs| gs.update(|s| s.with_inconsistent(true)));
     Ok(())
 }
 

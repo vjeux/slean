@@ -36,7 +36,7 @@ use lean_types::lean::meta::tactic::grind::types::SolverExtension;
 use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::GoalM;
 use lean_types::prelude::*;
-use lean_types::{LArray, Option as LOption, Prod};
+use lean_types::{Option as LOption, Prod};
 use slean_core::m;
 use slean_core::rt::message::of_text;
 use slean_sym::arith::to_expr::int_to_expr;
@@ -125,17 +125,7 @@ pub fn get(g: &mut GoalM<'_>) -> Res<State> {
 /// updated, and put back (in place when nothing else holds them).
 pub fn modify(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
     let id = ext_id();
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let mut states = gs.sstates().clone();
-        let gs = gs.with_sstates(LArray::new());
-        {
-            let mut m = states.make_mut();
-            let s = State::from_obj(m.take(id));
-            m.set(id, f(s).into_obj());
-        }
-        goal.with_to_goal_state(gs.with_sstates(states))
-    });
+    crate::goal_types::modify_solver_state(g, id, |s| f(State::from_obj(s)).into_obj());
 }
 
 /// `modify' f` with a Lean closure `f`.

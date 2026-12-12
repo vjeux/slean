@@ -291,7 +291,7 @@ pub fn structural_is_inst_h_mod_nat(m: &mut lean_types::monad::MetaM<'_>, e: &Ex
 use lean_calls::lean::meta::tactic::grind::homomorphism as lh;
 use lean_containers::phash_set::PersistentHashSetExt;
 use lean_containers::tree_set::TreeSetExt;
-use lean_obj::{LArray, Obj, Value};
+use lean_obj::{Obj, Value};
 use lean_types::init::grind::config::ConfigApi;
 use lean_types::lean::data::persistent_hash_set::PersistentHashSet;
 use lean_types::lean::meta::sym::expr_ptr::{ExprPtr, ExprPtrApi};
@@ -328,17 +328,7 @@ fn get_state(g: &mut GoalM<'_>) -> Res<State> {
 /// `homExt.modifyState f`.
 fn modify_with(g: &mut GoalM<'_>, f: impl FnOnce(State) -> State) {
     let id = ext_id();
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let mut states = gs.sstates().clone();
-        let gs = gs.with_sstates(LArray::new());
-        {
-            let mut m = states.make_mut();
-            let s = State::from_obj(m.take(id));
-            m.set(id, f(s).into_obj());
-        }
-        goal.with_to_goal_state(gs.with_sstates(states))
-    });
+    crate::goal_types::modify_solver_state(g, id, |s| f(State::from_obj(s)).into_obj());
 }
 
 /// `init` (private): the homomorphism theorems, predicate theorems and source types, loaded once.
