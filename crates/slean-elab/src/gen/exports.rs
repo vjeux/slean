@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ad94bbcce645c42b
+//! ports.txt fingerprint: a354bc54546cd784
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -2556,6 +2556,14 @@ lean_obj::export! {
     port "Lean.Elab.Command.wrapAsyncAsSnapshot._redArg" = crate::command::wrap_async_as_snapshot_red_arg {
         fn l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
         boxed l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___boxed;
+    }
+    port "Lean.Elab.Command.wrapAsyncAsSnapshot._redArg._lam_2" = crate::command::wrap_async_as_snapshot_wrapped {
+        fn l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CommandM<'_>;
+        boxed l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__2___boxed;
+    }
+    port "Lean.Elab.Command.wrapAsyncAsSnapshot._redArg._lam_3" = crate::command::wrap_async_as_snapshot_run {
+        fn l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_wrapAsyncAsSnapshot___redArg___lam__3___boxed;
     }
     port "Lean.Elab.Command.liftTermElabM._redArg._lam_0" = crate::command::lift_term_elab_m_body {
         fn l_Lean_Elab_Command_liftTermElabM___redArg___lam__0(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::Obj via lean_types::monad::TermM<'_>;
