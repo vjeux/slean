@@ -2198,6 +2198,11 @@ _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.Term
 _private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1238572749._hygCtx._hyg.2 = trace_startup::init_fn_macro_attribute
 _private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2 = trace_startup::init_fn_eq_unfold_reserved_name_action
 _private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._lam_0._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2 = trace_startup::eq_unfold_reserved_name_action (via Lean.Core.CoreM)
+_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2 = trace_startup::init_fn_expose_attr
+_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2 = trace_startup::expose_attr_add (via Lean.Core.CoreM)
+_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2 = trace_startup::mutual_def_attr_erase (via Lean.Core.CoreM)
+_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2 = trace_startup::init_fn_no_expose_attr
+_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2 = trace_startup::no_expose_attr_add (via Lean.Core.CoreM)
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDefEvalConfigItemCmd
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareCoreConfigElab
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.ConfigEval.Builtins.0.Lean.Elab.ConfigEval.checkDeclareTermConfigElab
