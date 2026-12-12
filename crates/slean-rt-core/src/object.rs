@@ -998,6 +998,16 @@ unsafe fn ref_maybe_mt(r: b_lean_obj_arg) -> bool {
     unsafe { lean_is_mt(r) || lean_is_persistent(r) }
 }
 
+/// Experiment: `SLEAN_MT_SPINS` pauses before yielding (default 128); `swap`: the old swap loop.
+fn mt_spins() -> u32 {
+    static S: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *S.get_or_init(|| match std::env::var("SLEAN_MT_SPINS") {
+        Ok(v) if v == "swap" => 0,
+        Ok(v) => v.parse().unwrap_or(MT_SPINS),
+        Err(_) => MT_SPINS,
+    })
+}
+
 /// Takes the value out of a multi-threaded reference's slot (leaving it null), waiting while
 /// another thread has it out. The waiting threads only read the slot until it is filled again
 /// (test and test-and-set: swapping a null slot in a loop kept its cache line moving between
@@ -1011,7 +1021,9 @@ fn mt_take(slot: &AtomicPtr<lean_object>) -> *mut lean_object {
         if !v.is_null() {
             return v;
         }
-        mt_wait(slot);
+        if mt_spins() != 0 {
+            mt_wait(slot);
+        }
     }
 }
 
@@ -1020,7 +1032,7 @@ fn mt_take(slot: &AtomicPtr<lean_object>) -> *mut lean_object {
 fn mt_wait(slot: &AtomicPtr<lean_object>) {
     let mut spins = 0u32;
     while slot.load(Ordering::Relaxed).is_null() {
-        if spins < MT_SPINS {
+        if spins < mt_spins() {
             core::hint::spin_loop();
             spins += 1;
         } else {
