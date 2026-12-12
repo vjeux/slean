@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cae3ca88cb4ad701
+//! ports.txt fingerprint: 516c28098f7ec502
 
 lean_obj::export! {
     module lean_docstring = "Lean.DocString";
@@ -204,6 +204,11 @@ lean_obj::export! {
         boxed l_Lean_Doc_instReprSuggestionMode_repr___boxed;
     }
     global l_Lean_Doc_instReprSuggestionMode = crate::derived::lean_doc_inst_repr_suggestion_mode;
+    port "_private.Lean.Elab.DocString.0.Lean.Doc.instReprArgSpec.repr" = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec_repr {
+        fn l___private_Lean_Elab_DocString_0__Lean_Doc_instReprArgSpec_repr(x0: lean_types::lean::elab::doc_string::ArgSpec, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l___private_Lean_Elab_DocString_0__Lean_Doc_instReprArgSpec_repr___boxed;
+    }
+    global l___private_Lean_Elab_DocString_0__Lean_Doc_instReprArgSpec = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_repr_arg_spec;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_2947527990____hygCtx___hyg_8_ = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_2947527990_hyg_ctx_hyg_8;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_3059754301____hygCtx___hyg_10_ = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_3059754301_hyg_ctx_hyg_10;
     global l___private_Lean_Elab_DocString_0__Lean_Doc_instImpl_00___x40_Lean_Elab_DocString_316072650____hygCtx___hyg_8_ = crate::derived::_private_lean_elab_doc_string_0_lean_doc_inst_impl_lean_elab_doc_string_316072650_hyg_ctx_hyg_8;

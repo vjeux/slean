@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 82a22185ccf91922
+//! ports.txt fingerprint: 2c4ffb4b7765024a
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -912,13 +912,19 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Server_Requests] meta [];
     forward [
-        l_Lean_Server_instFromJsonCodeActionResolveData_fromJson(O) -> O; // Lean.Server.instFromJsonCodeActionResolveData.fromJson def (TObject) : Object
-        l_Lean_Server_instToJsonCodeActionResolveData_toJson(O) -> O; // Lean.Server.instToJsonCodeActionResolveData.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Server_instFromJsonCodeActionResolveData, l_Lean_Server_instInhabitedCodeActionProvider, l_Lean_Server_instToJsonCodeActionResolveData];
+    aliases [l_Lean_Server_instInhabitedCodeActionProvider];
     globals [l_Lean_Server_codeActionProviderExt, l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_builtinCodeActionProviders];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_2573400817____hygCtx___hyg_2_ -> l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_builtinCodeActionProviders, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_454587247____hygCtx___hyg_2_ -> l_Lean_Server_codeActionProviderExt, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1656927832____hygCtx___hyg_2_, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_275661449____hygCtx___hyg_2_, init l___private_Lean_Server_CodeActions_Basic_0__Lean_Server_initFn_00___x40_Lean_Server_CodeActions_Basic_1161087171____hygCtx___hyg_2_] meta [];
+    port "Lean.Server.instFromJsonCodeActionResolveData.fromJson" = crate::derived::lean_server_inst_from_json_code_action_resolve_data_from_json {
+        fn l_Lean_Server_instFromJsonCodeActionResolveData_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::code_actions::basic::CodeActionResolveData>;
+    }
+    global l_Lean_Server_instFromJsonCodeActionResolveData = crate::derived::lean_server_inst_from_json_code_action_resolve_data;
+    port "Lean.Server.instToJsonCodeActionResolveData.toJson" = crate::derived::lean_server_inst_to_json_code_action_resolve_data_to_json {
+        fn l_Lean_Server_instToJsonCodeActionResolveData_toJson(x0: lean_types::lean::server::code_actions::basic::CodeActionResolveData) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_instToJsonCodeActionResolveData = crate::derived::lean_server_inst_to_json_code_action_resolve_data;
     port "Lean.Server.CodeAction.getFileSource!" = crate::server::code_actions::basic::code_action_get_file_source_bang {
         fn l_Lean_Server_CodeAction_getFileSource_x21(x0: lean_types::lean::data::lsp::code_actions::CodeAction) -> lean_obj::LString;
     }
@@ -3984,47 +3990,101 @@ lean_obj::export! {
         l_Lean_Server_Test_Runner_Client_StrictOrLazy_lazy_elim___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.StrictOrLazy.lazy.elim._redArg def (Object, TObject) : TObject
         l_Lean_Server_Test_Runner_Client_StrictOrLazy_strict_elim(O, O, O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.StrictOrLazy.strict.elim def (Erased, Erased, Erased, Object, Erased, TObject) : TObject
         l_Lean_Server_Test_Runner_Client_StrictOrLazy_strict_elim___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.StrictOrLazy.strict.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonHighlightMatchesParams.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonHighlightedMsgEmbed.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonHyp_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonHyp.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonInfoPopup.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonMsgEmbed.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy(O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy def (Erased, Erased, Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy._redArg def (Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy_fromJson(O, O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson def (Erased, Erased, Object, Object, TObject) : Object
         l_Lean_Server_Test_Runner_Client_instFromJsonStrictOrLazy_fromJson___redArg(O, O, O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonStrictOrLazy.fromJson._redArg def (Object, Object, TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo_fromJson(O) -> O; // Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo.fromJson def (TObject) : Object
-        l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams.toJson def (@& Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson___boxed(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams.toJson (boxed)
         l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonHighlightMatchesParams.toJson def (Object) : TObject
         l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonHighlightedMsgEmbed.toJson def (TObject) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo.toJson def (TObject) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonHyp_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonHyp.toJson def (Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonInfoPopup.toJson def (Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore.toJson def (Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal.toJson def (Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson def (Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal.toJson def (Object) : TObject
         l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonMsgEmbed.toJson def (Object) : TObject
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy(O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy def (Erased, Erased, Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy___redArg(O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy._redArg def (Object, Object) : Object
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy_toJson(O, O, O, O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy.toJson def (Erased, Erased, Object, Object, Object) : TObject
         l_Lean_Server_Test_Runner_Client_instToJsonStrictOrLazy_toJson___redArg(O, O, O) -> O; // Lean.Server.Test.Runner.Client.instToJsonStrictOrLazy.toJson._redArg def (Object, Object, Object) : TObject
-        l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo_toJson(O) -> O; // Lean.Server.Test.Runner.Client.instToJsonSubexprInfo.toJson def (Object) : TObject
         l_Lean_Server_Test_Runner_ident(O) -> O; // Lean.Server.Test.Runner.ident def (Object) : Object
         l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse_fromJson(O) -> O; // Lean.Server.Test.Runner.instFromJsonGetWidgetsResponse.fromJson def (TObject) : Object
         l_Lean_Server_Test_Runner_word(O) -> O; // Lean.Server.Test.Runner.word def (Object) : Object
     ];
-    aliases [l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo, l_Lean_Server_Test_Runner_Client_instFromJsonHyp, l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals, l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal, l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo, l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo, l_Lean_Server_Test_Runner_Client_instToJsonHyp, l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals, l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal, l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo, l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse];
+    aliases [l_Lean_Server_Test_Runner_Client_instFromJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instFromJsonMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonHighlightMatchesParams, l_Lean_Server_Test_Runner_Client_instToJsonHighlightedMsgEmbed, l_Lean_Server_Test_Runner_Client_instToJsonMsgEmbed, l_Lean_Server_Test_Runner_instFromJsonGetWidgetsResponse];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lean.Server.Test.Runner.Client.instFromJsonGetGoToLocationParams.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_get_go_to_location_params_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::GetGoToLocationParams>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonGetGoToLocationParams = crate::derived::lean_server_test_runner_client_inst_from_json_get_go_to_location_params;
+    port "Lean.Server.Test.Runner.Client.instToJsonGetGoToLocationParams.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_get_go_to_location_params_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson(x0: &lean_types::lean::server::test::runner::GetGoToLocationParams) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams_toJson___boxed;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonGetGoToLocationParams = crate::derived::lean_server_test_runner_client_inst_to_json_get_go_to_location_params;
+    port "Lean.Server.Test.Runner.Client.instFromJsonHighlightedSubexprInfo.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::HighlightedSubexprInfo>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonHighlightedSubexprInfo = crate::derived::lean_server_test_runner_client_inst_from_json_highlighted_subexpr_info;
+    port "Lean.Server.Test.Runner.Client.instToJsonHighlightedSubexprInfo.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_highlighted_subexpr_info_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo_toJson(x0: lean_types::lean::server::test::runner::HighlightedSubexprInfo) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonHighlightedSubexprInfo = crate::derived::lean_server_test_runner_client_inst_to_json_highlighted_subexpr_info;
+    port "Lean.Server.Test.Runner.Client.instFromJsonHyp.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_hyp_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonHyp_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::Hyp>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonHyp = crate::derived::lean_server_test_runner_client_inst_from_json_hyp;
+    port "Lean.Server.Test.Runner.Client.instToJsonHyp.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_hyp_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonHyp_toJson(x0: lean_types::lean::server::test::runner::Hyp) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonHyp = crate::derived::lean_server_test_runner_client_inst_to_json_hyp;
+    port "Lean.Server.Test.Runner.Client.instFromJsonInfoPopup.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_info_popup_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::InfoPopup>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonInfoPopup = crate::derived::lean_server_test_runner_client_inst_from_json_info_popup;
+    port "Lean.Server.Test.Runner.Client.instToJsonInfoPopup.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_info_popup_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup_toJson(x0: lean_types::lean::server::test::runner::InfoPopup) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonInfoPopup = crate::derived::lean_server_test_runner_client_inst_to_json_info_popup;
+    port "Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoal.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_goal_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::InteractiveGoal>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoal = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_goal;
+    port "Lean.Server.Test.Runner.Client.instToJsonInteractiveGoal.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_goal_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal_toJson(x0: lean_types::lean::server::test::runner::InteractiveGoal) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoal = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_goal;
+    port "Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoalCore.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_goal_core_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::InteractiveGoalCore>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoalCore = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_goal_core;
+    port "Lean.Server.Test.Runner.Client.instToJsonInteractiveGoalCore.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_goal_core_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore_toJson(x0: lean_types::lean::server::test::runner::InteractiveGoalCore) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoalCore = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_goal_core;
+    port "Lean.Server.Test.Runner.Client.instFromJsonInteractiveGoals.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_goals_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::InteractiveGoals>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveGoals = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_goals;
+    port "Lean.Server.Test.Runner.Client.instToJsonInteractiveGoals.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_goals_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals_toJson(x0: lean_types::lean::server::test::runner::InteractiveGoals) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonInteractiveGoals = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_goals;
+    port "Lean.Server.Test.Runner.Client.instFromJsonInteractiveTermGoal.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_term_goal_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::InteractiveTermGoal>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonInteractiveTermGoal = crate::derived::lean_server_test_runner_client_inst_from_json_interactive_term_goal;
+    port "Lean.Server.Test.Runner.Client.instToJsonInteractiveTermGoal.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_term_goal_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal_toJson(x0: lean_types::lean::server::test::runner::InteractiveTermGoal) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonInteractiveTermGoal = crate::derived::lean_server_test_runner_client_inst_to_json_interactive_term_goal;
+    port "Lean.Server.Test.Runner.Client.instFromJsonSubexprInfo.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_subexpr_info_from_json {
+        fn l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::SubexprInfo>;
+    }
+    global l_Lean_Server_Test_Runner_Client_instFromJsonSubexprInfo = crate::derived::lean_server_test_runner_client_inst_from_json_subexpr_info;
+    port "Lean.Server.Test.Runner.Client.instToJsonSubexprInfo.toJson" = crate::derived::lean_server_test_runner_client_inst_to_json_subexpr_info_to_json {
+        fn l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo_toJson(x0: lean_types::lean::server::test::runner::SubexprInfo) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l_Lean_Server_Test_Runner_Client_instToJsonSubexprInfo = crate::derived::lean_server_test_runner_client_inst_to_json_subexpr_info;
     port "Lean.Server.Test.Runner.Client.instFromJsonWidgetInstance.fromJson" = crate::derived::lean_server_test_runner_client_inst_from_json_widget_instance_from_json {
         fn l_Lean_Server_Test_Runner_Client_instFromJsonWidgetInstance_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::server::test::runner::WidgetInstance>;
     }

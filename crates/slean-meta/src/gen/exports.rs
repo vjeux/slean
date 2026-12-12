@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a8aa100417914787
+//! ports.txt fingerprint: 0a9e6bd9a2ef1140
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -6656,15 +6656,18 @@ lean_obj::export! {
         l_Lean_TransformStep_done_elim___redArg(O, O) -> O; // Lean.TransformStep.done.elim._redArg def (Object, TObject) : TObject
         l_Lean_TransformStep_visit_elim(O, O, O, O) -> O; // Lean.TransformStep.visit.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_TransformStep_visit_elim___redArg(O, O) -> O; // Lean.TransformStep.visit.elim._redArg def (Object, TObject) : TObject
-        l_Lean_instReprTransformStep_repr(O, O) -> O; // Lean.instReprTransformStep.repr def (Object, @& TObject) : TObject
-        l_Lean_instReprTransformStep_repr___boxed(O, O) -> O; // Lean.instReprTransformStep.repr (boxed)
     ];
-    aliases [l_Lean_instReprTransformStep];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_instInhabitedTransformStep_default "Lean.instInhabitedTransformStep.default", constant l_Lean_instInhabitedTransformStep "Lean.instInhabitedTransformStep"] meta [];
     global l_Lean_instInhabitedTransformStep = crate::derived::lean_inst_inhabited_transform_step;
     global l_Lean_instInhabitedTransformStep_default = crate::derived::lean_inst_inhabited_transform_step_default;
+    port "Lean.instReprTransformStep.repr" = crate::derived::lean_inst_repr_transform_step_repr {
+        fn l_Lean_instReprTransformStep_repr(x0: lean_types::lean::meta::transform::TransformStep, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprTransformStep_repr___boxed;
+    }
+    global l_Lean_instReprTransformStep = crate::derived::lean_inst_repr_transform_step;
     port "Lean.Core.betaReduce" = crate::transform::exports::beta_reduce {
         fn l_Lean_Core_betaReduce(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Core_betaReduce___boxed;
