@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93cfb7b23bb9bc20
+//! ports.txt fingerprint: da3011d27a3b1046
 
 lean_obj::export! {
     module lean = "Lean";
@@ -347,6 +347,18 @@ lean_obj::export! {
     port "Lean.Std.Format.getUnicode" = crate::data::options::format_get_unicode {
         fn l_Lean_Std_Format_getUnicode(x0: &lean_types::lean::data::options::Options) -> bool;
         boxed l_Lean_Std_Format_getUnicode___boxed;
+    }
+    port "_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.3484694372._hygCtx._hyg.4" = crate::data::format_startup::init_fn_format_width {
+        fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_3484694372____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_3484694372____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.2495473732._hygCtx._hyg.4" = crate::data::format_startup::init_fn_format_unicode {
+        fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_2495473732____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_2495473732____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.1056614795._hygCtx._hyg.4" = crate::data::format_startup::init_fn_format_indent {
+        fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_1056614795____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_1056614795____hygCtx___hyg_4____boxed;
     }
     port "Lean.instToFormatName_lean._lam_0" = crate::data::options::inst_to_format_name_lam_0 {
         fn l_Lean_instToFormatName__lean___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
@@ -11282,6 +11294,10 @@ lean_obj::export! {
     port "Lean.instToMessageDataSubarray._redArg._lam_0" = crate::vocab::message_inline::subarray_inst::lambdas::subarray_lam_0 {
         fn l_Lean_instToMessageDataSubarray___redArg___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "_private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4" = crate::options_startup::init_fn_max_trace_children {
+        fn l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4____boxed;
+    }
     global l_Lean_instImpl_00___x40_Lean_Message_4238524789____hygCtx___hyg_139_ = crate::gen_constants::c_l_lean_instimpl_00_x40_lean_message_4238524789_hygctx_hyg_139;
     global l_Lean_termM_x21__ = crate::gen_constants::c_l_lean_termm_x21;
 }
@@ -14873,6 +14889,38 @@ lean_obj::export! {
         fn l_Lean_registerTraceClass(x0: lean_types::init::prelude::Name, x1: bool, x2: lean_types::init::prelude::Name, x3: void) -> eio ();
         boxed l_Lean_registerTraceClass___boxed;
     }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3842689300._hygCtx._hyg.2" = crate::util::trace::init_fn_inherited_trace_options {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3842689300____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3842689300____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1728529786._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1728529786____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1728529786____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2834694386._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_threshold {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2834694386____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2834694386____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3737982518._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_use_heartbeats {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3737982518____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3737982518____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.545552135._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_output {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_545552135____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_545552135____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1925802394._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_serve {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1925802394____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1925802394____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.4169215340._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_output_pp {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_4169215340____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_4169215340____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2" = crate::util::trace::init_fn_debug_trace_class {
+        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2826257906____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2826257906____hygCtx___hyg_2____boxed;
+    }
     port "_private.Lean.Util.Trace.0.Lean.checkTraceOption.go" = crate::util::trace::check_trace_option_go {
         fn l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go(x0: &lean_types::lean_std::data::hash_set::basic::HashSet<lean_types::init::prelude::Name>, x1: &lean_types::lean::data::options::Options, x2: &lean_types::init::prelude::Name) -> bool;
         boxed l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go___boxed;
@@ -15033,22 +15081,6 @@ lean_obj::export! {
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_data_format_pending;
-    port "_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.3484694372._hygCtx._hyg.4" = crate::data::format_startup::init_fn_format_width {
-        fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_3484694372____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-        boxed l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_3484694372____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.2495473732._hygCtx._hyg.4" = crate::data::format_startup::init_fn_format_unicode {
-        fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_2495473732____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_2495473732____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Data.Format.0.Lean.Std.Format.initFn._@.Lean.Data.Format.1056614795._hygCtx._hyg.4" = crate::data::format_startup::init_fn_format_indent {
-        fn l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_1056614795____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-        boxed l___private_Lean_Data_Format_0__Lean_Std_Format_initFn_00___x40_Lean_Data_Format_1056614795____hygCtx___hyg_4____boxed;
     }
 }
 
@@ -15376,53 +15408,9 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_message_pending;
-    port "_private.Lean.Message.0.Lean.MessageData.initFn._@.Lean.Message.1828196597._hygCtx._hyg.4" = crate::options_startup::init_fn_max_trace_children {
-        fn l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-        boxed l___private_Lean_Message_0__Lean_MessageData_initFn_00___x40_Lean_Message_1828196597____hygCtx___hyg_4____boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_postprocesstraces_storedtraces_pending;
     global l_Lean_PostprocessTraces_postprocessStoredTracesCmd = crate::gen_constants::c_l_lean_postprocesstraces_postprocessstoredtracescmd;
     global l_Lean_PostprocessTraces_storeTracesAsCmd = crate::gen_constants::c_l_lean_postprocesstraces_storetracesascmd;
-}
-
-lean_obj::export! {
-    pending lean_util_trace_pending;
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3842689300._hygCtx._hyg.2" = crate::util::trace::init_fn_inherited_trace_options {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3842689300____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3842689300____hygCtx___hyg_2____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1728529786._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1728529786____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1728529786____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2834694386._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_threshold {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2834694386____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2834694386____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.3737982518._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_use_heartbeats {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3737982518____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_3737982518____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.545552135._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_output {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_545552135____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::LString>;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_545552135____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.1925802394._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_serve {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1925802394____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_1925802394____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.4169215340._hygCtx._hyg.4" = crate::util::trace::init_fn_trace_profiler_output_pp {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_4169215340____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_4169215340____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Util.Trace.0.Lean.initFn._@.Lean.Util.Trace.2826257906._hygCtx._hyg.2" = crate::util::trace::init_fn_debug_trace_class {
-        fn l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2826257906____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Util_Trace_0__Lean_initFn_00___x40_Lean_Util_Trace_2826257906____hygCtx___hyg_2____boxed;
-    }
 }
 
 lean_obj::export! {
