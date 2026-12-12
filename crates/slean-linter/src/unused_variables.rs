@@ -235,6 +235,110 @@ fn visit(cx: &Cx, st: &mut Refs, t: &InfoTree, ctx: Option<ContextInfo>, ignored
     }
 }
 
+/// `Lean.Linter.collectMacroExpansions? range tree` (src/Lean/Linter/Util.lean): from the
+/// smallest node covering `range` upwards, the macro expansions on the way, the one applied first
+/// first (`some []` when there are none, `none` when no node covers `range`). Its monad is only
+/// `pure`, so it runs as a plain walk.
+fn collect_macro_expansions_q(
+    range: &Range,
+    tree: &InfoTree,
+) -> Option<Vec<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>> {
+    match collect_macro_expansions_go(range, tree, None) {
+        Some(Some(mut r)) => {
+            r.reverse();
+            Some(r)
+        }
+        _ => None,
+    }
+}
+
+/// `collectMacroExpansions?.go`: `tree.visitM (postNode := …)` (`InfoTree.visitM.go`, the
+/// default `preNode`), `none` for a hole or a context-free node (after its panic).
+fn collect_macro_expansions_go(
+    range: &Range,
+    t: &InfoTree,
+    ctx: Option<ContextInfo>,
+) -> Option<Option<Vec<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>>> {
+    use lean_types::lean::syntax::RangeApi as _;
+    match t.view() {
+        InfoTreeView::Context { i, t } => {
+            let ctx = lean_calls::lean::elab::info_tree::basic::merge_into_outer_q(
+                i.clone(),
+                to_lean_option(ctx),
+            );
+            collect_macro_expansions_go(range, t, ctx.get().cloned())
+        }
+        InfoTreeView::Node { i, children } => match ctx {
+            Some(ci) => {
+                let ctx2 = lean_calls::lean::elab::info_tree::basic::update_context_q(
+                    lean_types::Option::some(ci),
+                    i,
+                );
+                let ctx2 = ctx2.get().cloned();
+                let cs: Vec<InfoTree> = children.foldl(Vec::new(), |mut v, c| {
+                    v.push(c.clone());
+                    v
+                });
+                // `results.filterMap id |>.filterMap id`: the children's found lists.
+                let results: Vec<Vec<_>> = cs
+                    .iter()
+                    .filter_map(|c| collect_macro_expansions_go(range, c, ctx2.clone()))
+                    .flatten()
+                    .collect();
+                let mei = match i.view() {
+                    InfoView::OfMacroExpansionInfo { i } => Some(i.clone()),
+                    _ => None,
+                };
+                if let Some(first) = results.into_iter().next() {
+                    let mut r = Vec::new();
+                    if let Some(m) = mei {
+                        r.push(m);
+                    }
+                    r.extend(first);
+                    return Some(Some(r));
+                }
+                // `i.contains range.start && i.contains (includeStop := true) range.stop`
+                let contains = |pos: &lean_types::init::prelude::PosRaw, include_stop: bool| {
+                    use lean_types::init::prelude::PosRawApi as _;
+                    let pos = pos.byte_idx();
+                    lean_calls::lean::elab::info_tree::util::range_q(i)
+                        .get()
+                        .is_some_and(|r| {
+                            let (start, stop) = (r.start().byte_idx(), r.stop().byte_idx());
+                            start <= pos
+                                && if include_stop {
+                                    pos <= stop
+                                } else {
+                                    pos < stop
+                                }
+                        })
+                };
+                if contains(range.start(), false) && contains(range.stop(), true) {
+                    return Some(Some(mei.into_iter().collect()));
+                }
+                Some(None)
+            }
+            None => {
+                let msg = lean_calls::init::util::mk_panic_message_with_decl(
+                    &LString::new("Lean.Elab.InfoTree.Util"),
+                    &LString::new(
+                        "_private.Lean.Elab.InfoTree.Util.0.Lean.Elab.InfoTree.visitM.go",
+                    ),
+                    Nat::small(65),
+                    Nat::small(21),
+                    &LString::new("unexpected context-free info tree node"),
+                );
+                let _: Obj = lean_calls::init::prelude::panic_core(
+                    &lean_types::init::prelude::Inhabited::mk(Obj::boxed(0)),
+                    msg,
+                );
+                None
+            }
+        },
+        _ => None,
+    }
+}
+
 fn to_lean_option<T: Value>(o: Option<T>) -> lean_types::Option<T> {
     match o {
         Some(v) => lean_types::Option::some(v),
@@ -628,9 +732,6 @@ mod run_imports {
     use lean_types::lean::exception::Exception;
     use lean_types::monad::CommandM;
     lean_obj::import! {
-        /// `collectMacroExpansions? range tree` at `CommandElabM`.
-        pub fn collect_macro_expansions(m: &mut CommandM<'_>, range: lean_types::lean::syntax::Range, tree: lean_types::lean::elab::info_tree::types::InfoTree) -> Result<lean_types::Option<lean_types::List<lean_types::lean::elab::info_tree::types::MacroExpansionInfo>>, Exception> =
-            "l_Lean_Linter_collectMacroExpansions_x3f___at___00Lean_Linter_UnusedVariables_unusedVariables_spec__7"(range, tree, m..2);
         /// `getUnusedVariablesIgnoreFns`.
         pub fn get_ignore_fns(m: &mut CommandM<'_>) -> Result<lean_obj::LArray<lean_obj::Obj>, Exception> =
             "l_Lean_Linter_getUnusedVariablesIgnoreFns"(m..2);
@@ -835,10 +936,7 @@ pub fn run(
         // the ignore functions again on the macro expansions' outputs
         let mut ignored = false;
         for tree in info_trees.iter() {
-            let Some(expansions) = ri::collect_macro_expansions(m, range.clone(), tree.clone())?
-                .get()
-                .cloned()
-            else {
+            let Some(expansions) = collect_macro_expansions_q(&range, tree) else {
                 continue;
             };
             let hit = expansions.iter().any(|exp| {
