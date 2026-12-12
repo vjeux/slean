@@ -107,9 +107,9 @@ Agreed with vjeux on Dec 8 ("do this ordering tweak and start the work", then "d
 
 In a module with ported definitions, the original definitions are weakened and kept under `slean_lean_<sym>` aliases rather than renamed. Every reference to a ported definition, the module's own compiled code included, therefore binds to the Rust definition, and forwarders reach the original through its alias. Renaming had left the module's internal calls on the originals (276 references in Lean.Environment alone), so ported hooks such as dependency recording never ran on internal paths. Copies of an original that Lean's compiler inlined still run the original. Dec 8, 2026.
 
-### DEC-9 — Porting comes first
+### DEC-9 — Porting and port-independent optimizations in parallel
 
-vjeux, Dec 8, on ways to go faster: the fast-kernel performance track pauses and its agent ports (`Lean.Meta.Sym`, its share in PORTING.md); no Lean-to-Rust translator (DEC-1 stands); the number of agents stays as is. vjeux, Dec 9: "let's keep the port going for now, but can you keep track of all the optimization opportunities somewhere": newly found optimization opportunities are recorded in perf/OPPORTUNITIES.md instead of started, and taken up in their subsystem's optimization pass (DEC-3) or after the port. Dec 9, 2026.
+vjeux, Dec 11: "Can you spawn 6 more agents to work on them?" The 10 porting agents stay on the all-Rust port finish line, while 6 parallel optimization agents work on the six port-independent tracks (`slean-db` live import and tiered eviction, resident daemon and `B2` declaration reuse/proof cache, `slean-ir` JIT/AOT, algorithmic fixes in already-ported Meta/Grind/PP crates, `slean-rt` runtime and PGO tuning, and `slean-kernel` K2 fast kernel). No Lean-to-Rust translator (DEC-1 stands). Other optimization opportunities are recorded in perf/OPPORTUNITIES.md and taken up once the all-Rust finish line lands (DEC-3). Dec 11, 2026.
 
 ### DEC-10 — Derived instances through Rust's derive
 
