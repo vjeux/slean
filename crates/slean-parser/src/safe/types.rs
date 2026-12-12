@@ -6,6 +6,7 @@
 
 #![forbid(unsafe_code)]
 
+use lean_obj::Value as _;
 use lean_obj::{LArray, LString, Nat};
 use lean_types::init::prelude::{
     Name, PosRaw, PosRawApi, SourceInfo, SourceInfoApi, Syntax, SyntaxApi,
@@ -146,10 +147,7 @@ fn drop_of(st: &SyntaxStack) -> usize {
     st.drop().to_small().expect("a stack depth fits a scalar")
 }
 
-/// `SyntaxStack.empty`.
-/// The persistent empty array and syntax stack the take-out updates leave behind (never freed, no
-/// reference counting), as compiled code's reset/reuse allocates nothing there.
-static EMPTY_RAW: lean_obj::LeanLazy<LArray<Syntax>> = lean_obj::LeanLazy::new(LArray::new);
+/// `SyntaxStack.empty`: a persistent empty syntax stack (never freed, no reference counting).
 static EMPTY_STACK: lean_obj::LeanLazy<SyntaxStack> =
     lean_obj::LeanLazy::new(|| SyntaxStack::mk(LArray::new(), Nat::small(0)));
 /// The persistent empty parser cache: `withResetCacheFn`'s `{}` and the take-out placeholder of a
@@ -171,22 +169,20 @@ pub fn stack_shrink(st: SyntaxStack, n: usize) -> SyntaxStack {
     if st.raw().len() <= keep {
         return st;
     }
-    let mut raw = st.raw().clone();
-    let st = st.with_raw(EMPTY_RAW.get().clone());
-    {
-        let mut m = raw.make_mut();
-        while m.len() > keep {
-            m.pop();
+    modify_raw(st, |mut raw| {
+        {
+            let mut m = raw.make_mut();
+            while m.len() > keep {
+                m.pop();
+            }
         }
-    }
-    st.with_raw(raw)
+        raw
+    })
 }
 
 /// `stack.push a`.
 pub fn stack_push(st: SyntaxStack, a: Syntax) -> SyntaxStack {
-    let raw = st.raw().clone();
-    let st = st.with_raw(EMPTY_RAW.get().clone());
-    st.with_raw(raw.push(a))
+    modify_raw(st, |raw| raw.push(a))
 }
 
 /// `stack.pop`: the last accessible element removed, if any.
@@ -194,10 +190,10 @@ pub fn stack_pop(st: SyntaxStack) -> SyntaxStack {
     if stack_size(&st) == 0 {
         return st;
     }
-    let mut raw = st.raw().clone();
-    let st = st.with_raw(EMPTY_RAW.get().clone());
-    raw.make_mut().pop();
-    st.with_raw(raw)
+    modify_raw(st, |mut raw| {
+        raw.make_mut().pop();
+        raw
+    })
 }
 
 /// `stack.back`: the last accessible element (Lean panics on an empty stack; this returns
@@ -258,18 +254,71 @@ pub fn state_pos(s: &ParserState) -> usize {
     pos_usize(s.pos())
 }
 
-/// Takes the stack out of `s` (leaving an empty one), so updating it does not copy it.
-fn take_stack(s: ParserState) -> (ParserState, SyntaxStack) {
-    let st = s.stx_stack().clone();
-    (s.with_stx_stack(stack_empty()), st)
+/// `ParserState`'s object fields, in its constructor's order, and `SyntaxStack.raw`'s and
+/// `ParserCache`'s.
+const STX_STACK_FIELD: usize = 0;
+const LHS_PREC_FIELD: usize = 1;
+const POS_FIELD: usize = 2;
+const CACHE_FIELD: usize = 3;
+const ERROR_MSG_FIELD: usize = 4;
+const RAW_FIELD: usize = 0;
+pub(crate) const TOKEN_CACHE_FIELD: usize = 0;
+const PARSER_CACHE_FIELD: usize = 1;
+
+/// `{ s with … }` as one constructor update: `f` sets `s`'s fields in place (`s` copied first
+/// when shared), as compiled code's reset/reuse does.
+fn update(s: ParserState, f: impl FnOnce(&mut lean_obj::CtorMut<'_>)) -> ParserState {
+    let mut o = s.into_obj();
+    f(&mut o.make_mut().expect("a ParserState"));
+    ParserState::from_obj(o)
+}
+
+/// The stack taken out of a state being updated (left `box(0)` until set back), so nothing else
+/// references an exclusive stack while it is updated.
+fn take_stack(m: &mut lean_obj::CtorMut<'_>) -> SyntaxStack {
+    SyntaxStack::from_obj(m.take(STX_STACK_FIELD))
+}
+
+/// `f` over `s`'s syntax stack, updated in place.
+fn modify_stack(s: ParserState, f: impl FnOnce(SyntaxStack) -> SyntaxStack) -> ParserState {
+    update(s, |m| {
+        let st = take_stack(m);
+        m.set(STX_STACK_FIELD, f(st).into_obj());
+    })
+}
+
+/// `{ s with cache := … }`: `f` updates `s`'s cache in place (taken out of `s` likewise, so an
+/// exclusive cache is not copied).
+pub(crate) fn modify_cache(
+    s: ParserState,
+    f: impl FnOnce(&mut lean_obj::CtorMut<'_>),
+) -> ParserState {
+    update(s, |m| {
+        let mut cache = m.take(CACHE_FIELD);
+        f(&mut cache.make_mut().expect("a ParserCache"));
+        m.set(CACHE_FIELD, cache);
+    })
+}
+
+/// `f` over the stack's array, updated in place likewise.
+fn modify_raw(st: SyntaxStack, f: impl FnOnce(LArray<Syntax>) -> LArray<Syntax>) -> SyntaxStack {
+    let mut o = st.into_obj();
+    {
+        let mut m = o.make_mut().expect("a SyntaxStack");
+        let raw = LArray::<Syntax>::from_obj(m.take(RAW_FIELD));
+        m.set(RAW_FIELD, f(raw).into_obj());
+    }
+    SyntaxStack::from_obj(o)
 }
 
 /// `s.restore iniStackSz iniPos`.
 pub fn restore(s: ParserState, ini_stack_sz: usize, ini_pos: usize) -> ParserState {
-    let (s, st) = take_stack(s);
-    s.with_stx_stack(stack_shrink(st, ini_stack_sz))
-        .with_error_msg(LOption::none())
-        .with_pos(pos(ini_pos))
+    update(s, |m| {
+        let st = take_stack(m);
+        m.set(STX_STACK_FIELD, stack_shrink(st, ini_stack_sz).into_obj());
+        m.set(ERROR_MSG_FIELD, LOption::<Error>::none().into_obj());
+        m.set(POS_FIELD, pos(ini_pos).into_obj());
+    })
 }
 
 /// `s.setPos p`.
@@ -279,20 +328,17 @@ pub fn set_pos(s: ParserState, p: usize) -> ParserState {
 
 /// `s.pushSyntax n`.
 pub fn push_syntax(s: ParserState, n: Syntax) -> ParserState {
-    let (s, st) = take_stack(s);
-    s.with_stx_stack(stack_push(st, n))
+    modify_stack(s, |st| stack_push(st, n))
 }
 
 /// `s.popSyntax`.
 pub fn pop_syntax(s: ParserState) -> ParserState {
-    let (s, st) = take_stack(s);
-    s.with_stx_stack(stack_pop(st))
+    modify_stack(s, stack_pop)
 }
 
 /// `s.shrinkStack iniStackSz`.
 pub fn shrink_stack(s: ParserState, ini_stack_sz: usize) -> ParserState {
-    let (s, st) = take_stack(s);
-    s.with_stx_stack(stack_shrink(st, ini_stack_sz))
+    modify_stack(s, |st| stack_shrink(st, ini_stack_sz))
 }
 
 /// `s.next c p`.
@@ -308,8 +354,7 @@ pub fn mk_node(s: ParserState, k: Name, ini_stack_sz: usize) -> ParserState {
     }
     let args = stack_extract(s.stx_stack(), ini_stack_sz, size);
     let node = Syntax::node(SourceInfo::none(), k, args);
-    let s = shrink_stack(s, ini_stack_sz);
-    push_syntax(s, node)
+    modify_stack(s, |st| stack_push(stack_shrink(st, ini_stack_sz), node))
 }
 
 /// `s.mkTrailingNode k iniStackSz`.
@@ -317,8 +362,7 @@ pub fn mk_trailing_node(s: ParserState, k: Name, ini_stack_sz: usize) -> ParserS
     let size = state_stack_size(&s);
     let args = stack_extract(s.stx_stack(), ini_stack_sz - 1, size);
     let node = Syntax::node(SourceInfo::none(), k, args);
-    let s = shrink_stack(s, ini_stack_sz - 1);
-    push_syntax(s, node)
+    modify_stack(s, |st| stack_push(stack_shrink(st, ini_stack_sz - 1), node))
 }
 
 /// `s.setError e`.
@@ -555,8 +599,7 @@ pub fn adapt_cacheable_context_fn(
 
 /// `{ s with stxStack.drop := d }`.
 fn with_drop(s: ParserState, d: usize) -> ParserState {
-    let (s, st) = take_stack(s);
-    s.with_stx_stack(st.with_drop(Nat::small(d)))
+    modify_stack(s, |st| st.with_drop(Nat::small(d)))
 }
 
 /// `withStackDrop drop p c s`.
@@ -580,14 +623,18 @@ pub fn with_reset_cache_fn(
     with_stack_drop(
         0,
         |c, s| {
-            let parser_cache = s.cache().parser_cache().clone();
-            let cache = s
-                .cache()
-                .clone()
-                .with_parser_cache(EMPTY_PARSER_CACHE.get().clone());
-            let s = p(c, s.with_cache(cache));
-            let cache = s.cache().clone().with_parser_cache(parser_cache);
-            s.with_cache(cache)
+            let mut saved = None;
+            let s = modify_cache(s, |cm| {
+                saved = Some(cm.take(PARSER_CACHE_FIELD));
+                cm.set(
+                    PARSER_CACHE_FIELD,
+                    EMPTY_PARSER_CACHE.get().clone().into_obj(),
+                );
+            });
+            let s = p(c, s);
+            modify_cache(s, |cm| {
+                cm.set(PARSER_CACHE_FIELD, saved.expect("the saved parser cache"))
+            })
         },
         c,
         s,
@@ -627,16 +674,19 @@ pub fn with_cache_fn(
     let key = ParserCacheKey::mk(cacheable_of(c).clone(), parser_name, s.pos().clone());
     if let Some(r) = s.cache().parser_cache().get(&key) {
         let r = r.clone();
-        let s = push_syntax(s, r.stx().clone());
-        return s
-            .with_lhs_prec(r.lhs_prec().clone())
-            .with_pos(r.new_pos().clone())
-            .with_error_msg(r.error_msg().clone());
+        return update(s, |m| {
+            let st = take_stack(m);
+            m.set(STX_STACK_FIELD, stack_push(st, r.stx().clone()).into_obj());
+            m.set(LHS_PREC_FIELD, r.lhs_prec().clone().into_obj());
+            m.set(POS_FIELD, r.new_pos().clone().into_obj());
+            m.set(ERROR_MSG_FIELD, r.error_msg().clone().into_obj());
+        });
     }
     let init_stack_sz = s.stx_stack().raw().len();
-    let s = s
-        .with_lhs_prec(Nat::small(0))
-        .with_error_msg(LOption::none());
+    let s = update(s, |m| {
+        m.set(LHS_PREC_FIELD, Nat::small(0).into_obj());
+        m.set(ERROR_MSG_FIELD, LOption::<Error>::none().into_obj());
+    });
     let s = with_stack_drop(init_stack_sz, p, c, s);
     assert_eq!(
         s.stx_stack().raw().len(),
@@ -649,14 +699,13 @@ pub fn with_cache_fn(
         s.pos().clone(),
         s.error_msg().clone(),
     );
-    let pc = s.cache().parser_cache().clone();
-    let cache = s
-        .cache()
-        .clone()
-        .with_parser_cache(EMPTY_PARSER_CACHE.get().clone());
-    let s = s.with_cache(cache);
-    let cache = s.cache().clone().with_parser_cache(pc.insert(key, entry));
-    s.with_cache(cache)
+    modify_cache(s, |cm| {
+        let pc = <lean_types::lean_std::data::hash_map::basic::HashMap<
+            ParserCacheKey,
+            ParserCacheEntry,
+        > as lean_obj::Value>::from_obj(cm.take(PARSER_CACHE_FIELD));
+        cm.set(PARSER_CACHE_FIELD, pc.insert(key, entry).into_obj());
+    })
 }
 
 /// `s.toErrorMsg ctx`.
