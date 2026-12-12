@@ -1367,7 +1367,7 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     // dynamic list's symbols (C symbols: no quoting; the heartbeat switch is in every object).
     preemptible.sort();
     preemptible.dedup();
-    let bind = if preemptible.is_empty() {
+    let bind = if preemptible.is_empty() || cfg!(target_vendor = "apple") {
         "-Wl,-Bsymbolic".to_string()
     } else {
         let mut text = String::from("{\n");
@@ -1379,9 +1379,22 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
         format!("-Wl,--dynamic-list={}", list.display())
     };
     let tmp = out.with_extension(format!("tmp{}", std::process::id()));
-    let status = std::process::Command::new("cc")
-        .arg("-shared")
-        .arg(bind)
+    let mut cc = std::process::Command::new("cc");
+    if cfg!(target_vendor = "apple") {
+        // Mach-O (spec 035 FR7): references to the host slean resolve when the library is
+        // loaded, as `-shared` leaves them undefined on Linux; the two-level namespace already
+        // binds the library's own references to its definitions (no `-Bsymbolic`), except the
+        // interposable list's (Mach-O names: a leading underscore).
+        cc.args(["-dynamiclib", "-Wl,-undefined,dynamic_lookup"]);
+        if !preemptible.is_empty() {
+            let text: String = preemptible.iter().map(|s| format!("_{s}\n")).collect();
+            std::fs::write(&list, text).map_err(|e| format!("{}: {e}", list.display()))?;
+            cc.arg(format!("-Wl,-interposable_list,{}", list.display()));
+        }
+    } else {
+        cc.arg("-shared").arg(bind);
+    }
+    let status = cc
         .arg("-o")
         .arg(&tmp)
         .arg(format!("@{}", rsp.display()))
@@ -1396,17 +1409,23 @@ pub fn link_shared(objs: &[PathBuf], out: &Path) -> Result<(), String> {
     std::fs::rename(&tmp, out).map_err(|e| format!("{}: {e}", out.display()))
 }
 
-/// The global symbols the ELF object file `path` defines and exports (not the hidden ones).
+/// The global symbols the object file `path` defines and exports (not the hidden ones), by their C
+/// names: an ELF object's as they are, a Mach-O object's without the leading underscore (spec 035
+/// FR7).
 fn defined_symbols(path: &Path) -> Result<Vec<String>, String> {
-    use cranelift_object::object::read::elf::ElfFile64;
     use cranelift_object::object::read::{Object, ObjectSymbol};
-    use cranelift_object::object::{Endianness, SymbolScope};
+    use cranelift_object::object::{BinaryFormat, SymbolScope};
     let data = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    let f =
-        ElfFile64::<Endianness>::parse(&*data).map_err(|e| format!("{}: {e}", path.display()))?;
+    let f = cranelift_object::object::File::parse(&*data)
+        .map_err(|e| format!("{}: {e}", path.display()))?;
+    let macho = f.format() == BinaryFormat::MachO;
     Ok(f.symbols()
         .filter(|s| s.is_global() && s.is_definition() && s.scope() == SymbolScope::Dynamic)
-        .filter_map(|s| s.name().ok().map(str::to_string))
+        .filter_map(|s| s.name().ok())
+        .map(|n| match n.strip_prefix('_') {
+            Some(c) if macho => c.to_string(),
+            _ => n.to_string(),
+        })
         .collect())
 }
 
@@ -2058,6 +2077,55 @@ pub fn load_libraries(search_path: &[PathBuf]) -> Vec<Result<PathBuf, String>> {
 
 #[cfg(test)]
 mod tests {
+    /// spec 035 FR7: an object's exported definitions by their C names, from ELF and from Mach-O
+    /// (whose symbols carry a leading underscore); hidden and undefined symbols are not listed.
+    #[test]
+    fn defined_symbols_are_c_names_in_elf_and_macho() {
+        use cranelift_object::object::write::{Object, Symbol, SymbolSection};
+        use cranelift_object::object::{
+            Architecture, BinaryFormat, Endianness, SectionKind, SymbolFlags, SymbolKind,
+            SymbolScope,
+        };
+        let dir = std::env::temp_dir().join(format!("slean-ir-defsyms-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (format, arch) in [
+            (BinaryFormat::Elf, Architecture::X86_64),
+            (BinaryFormat::MachO, Architecture::Aarch64),
+        ] {
+            let mut o = Object::new(format, arch, Endianness::Little);
+            let text = o.add_section(vec![], b"__text".to_vec(), SectionKind::Text);
+            let off = o.append_section_data(text, &[0xc3; 16], 4);
+            for (name, scope, defined) in [
+                ("l_exported", SymbolScope::Dynamic, true),
+                ("l_hidden", SymbolScope::Linkage, true),
+                ("l_undefined", SymbolScope::Dynamic, false),
+            ] {
+                o.add_symbol(Symbol {
+                    name: name.as_bytes().to_vec(),
+                    value: if defined { off } else { 0 },
+                    size: if defined { 4 } else { 0 },
+                    kind: SymbolKind::Text,
+                    scope,
+                    weak: false,
+                    section: if defined {
+                        SymbolSection::Section(text)
+                    } else {
+                        SymbolSection::Undefined
+                    },
+                    flags: SymbolFlags::None,
+                });
+            }
+            let path = dir.join(format!("{format:?}.o"));
+            std::fs::write(&path, o.write().unwrap()).unwrap();
+            assert_eq!(
+                super::defined_symbols(&path).unwrap(),
+                ["l_exported"],
+                "{format:?}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
     /// spec 015 FR8: an import is attributed to the first library directory it is under, with its
     /// path there, exactly as `Path::strip_prefix` says, whether bytes decide (paths spelled as
     /// their components) or components are compared (`.` components, doubled or trailing
