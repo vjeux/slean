@@ -29,24 +29,6 @@ fn larray<T: Value + Clone>(xs: &[T]) -> LArray<T> {
     LArray::from_vec(xs.to_vec())
 }
 
-/// Runs a `MetaM` action built by a generic compiled function at `MetaM`'s instances.
-fn run_meta<T: Value>(m: &mut MetaM<'_>, act: Obj) -> MetaResult<T> {
-    Closure::from_obj(act)
-        .call(m, vec![])
-        .map(T::from_obj)
-        .map_err(lean_types::lean::exception::Exception::from_obj)
-}
-
-fn meta_instances() -> (
-    lean_types::init::prelude::Monad<Obj>,
-    lean_types::lean::metavar_context::MonadMCtx<Obj>,
-) {
-    (
-        meta_basic::INST_MONAD_META_M.get().clone(),
-        meta_basic::INST_MONAD_M_CTX_META_M.get().clone(),
-    )
-}
-
 /// `stringToMessageData s` (a closed term's value, at initialization).
 pub fn string_to_message_data(s: &str) -> MessageData {
     message_calls::string_to_message_data(LString::new(s))
@@ -362,16 +344,20 @@ pub fn let_to_have(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 
 /// `localDeclDependsOn localDecl fvarId` (`generalizeNondepLet := true`).
 pub fn local_decl_depends_on(m: &mut MetaM<'_>, d: &LocalDecl, fvar: &FVarId) -> MetaResult<bool> {
-    let (monad, mctx) = meta_instances();
-    let act: Obj = mctx_calls::local_decl_depends_on(monad, mctx, d.clone(), fvar.clone(), true);
-    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+    // On the state's metavariable context, moved out and back (perf: the monad-generic entry
+    // built and ran a `MetaM` action through the `Monad` dictionary per declaration, 39% of
+    // core/structural's samples under `clear`).
+    let mut r = false;
+    m.modify_mctx(|mut mctx| {
+        r = slean_data::vocab::mk_binding::local_decl_depends_on_in(&mut mctx, d, fvar, true);
+        mctx
+    });
+    Ok(r)
 }
 
 /// `exprDependsOn e fvarId`.
 pub fn expr_depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> MetaResult<bool> {
-    let (monad, mctx) = meta_instances();
-    let act: Obj = mctx_calls::expr_depends_on(monad, mctx, e.clone(), fvar.clone());
-    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+    slean_meta::expr_def_eq::expr_depends_on(m, e, fvar)
 }
 
 /// `lctx.erase fvarId`.
@@ -1018,18 +1004,15 @@ pub fn depends_on_fvar_set(
     e: &Expr,
     set: &std::collections::HashSet<FVarId>,
 ) -> MetaResult<bool> {
-    // The set as a Lean array (the closure's capture): a linear scan, the sets being small.
-    let arr = LArray::from_vec(set.iter().cloned().collect::<Vec<FVarId>>());
-    let pf = Closure::from_fn_with(vec![arr.into_obj()], 1, |c, mut args| {
-        let f = FVarId::from_obj(args.pop().expect("one argument"));
-        let found = LArray::<FVarId>::cast_ref(&c[0]).iter().any(|g| g == &f);
-        Obj::boxed(found as usize)
+    // On the state's metavariable context (the monad-generic entry ran a `MetaM` action per call).
+    let mut r = false;
+    m.modify_mctx(|mut mctx| {
+        r = slean_data::vocab::mk_binding::find_expr_depends_on_in(&mut mctx, e, &|f: &FVarId| {
+            set.contains(f)
+        });
+        mctx
     });
-    let pm = Closure::from_fn(1, |_| Obj::boxed(0));
-    let (monad, mctx) = meta_instances();
-    let act: Obj =
-        mctx_calls::depends_on_pred(monad, mctx, e.clone(), pf.into_obj(), pm.into_obj());
-    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+    Ok(r)
 }
 
 /// `mkAdd a b`.
@@ -1062,38 +1045,14 @@ pub fn find_local_decl_depends_on(
     d: &LocalDecl,
     pf: &dyn Fn(&FVarId) -> bool,
 ) -> MetaResult<bool> {
-    // The predicate's answers for this context's variables, so the closure owns its data.
-    let lctx = m.lctx().clone();
-    let answers: std::collections::HashSet<FVarId> = lctx_decls(&lctx)
-        .iter()
-        .filter_map(|d| {
-            let f = match d.view() {
-                lean_types::lean::local_context::LocalDeclView::Cdecl { fvar_id, .. }
-                | lean_types::lean::local_context::LocalDeclView::Ldecl { fvar_id, .. } => {
-                    fvar_id.clone()
-                }
-                _ => unreachable!(),
-            };
-            pf(&f).then_some(f)
-        })
-        .collect();
-    let arr = LArray::from_vec(answers.into_iter().collect::<Vec<FVarId>>());
-    let pf_obj = Closure::from_fn_with(vec![arr.into_obj()], 1, |c, mut args| {
-        let f = FVarId::from_obj(args.pop().expect("one argument"));
-        let found = LArray::<FVarId>::cast_ref(&c[0]).iter().any(|g| g == &f);
-        Obj::boxed(found as usize)
+    // On the state's metavariable context, `pf` asked of every free variable met, the ones in
+    // metavariables' local contexts included, as Lean's `findLocalDeclDependsOn` does.
+    let mut r = false;
+    m.modify_mctx(|mut mctx| {
+        r = slean_data::vocab::mk_binding::find_local_decl_depends_on_in(&mut mctx, d, pf, true);
+        mctx
     });
-    let pm = Closure::from_fn(1, |_| Obj::boxed(0));
-    let (monad, mctx) = meta_instances();
-    let act: Obj = mctx_calls::find_local_decl_depends_on(
-        monad,
-        mctx,
-        d.clone(),
-        pf_obj.into_obj(),
-        pm.into_obj(),
-        true,
-    );
-    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+    Ok(r)
 }
 
 /// `n.hasMacroScopes`.
@@ -1238,10 +1197,7 @@ pub fn mvar_kind(m: &mut MetaM<'_>, g: &MVarId) -> MetaResult<MetavarKind> {
 
 /// `occursCheck mvarId e`: whether `e` is free of `mvarId` (through assignments).
 pub fn occurs_check(m: &mut MetaM<'_>, mvar_id: &MVarId, e: &Expr) -> MetaResult<bool> {
-    let (monad, mctx) = meta_instances();
-    let act: Obj =
-        lean_calls::lean::util::occurs_check::occurs_check(monad, mctx, mvar_id.clone(), e.clone());
-    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+    Ok(slean_meta::expr_def_eq::occurs_check(m, mvar_id, e))
 }
 
 /// `e.hasLooseBVar i`.
@@ -1323,23 +1279,7 @@ pub fn find_local_decl_depends_on_any(
     d: &LocalDecl,
     fvar_ids: &[FVarId],
 ) -> MetaResult<bool> {
-    let arr = LArray::from_vec(fvar_ids.to_vec());
-    let pf_obj = Closure::from_fn_with(vec![arr.into_obj()], 1, |c, mut args| {
-        let f = FVarId::from_obj(args.pop().expect("one argument"));
-        let found = LArray::<FVarId>::cast_ref(&c[0]).iter().any(|g| g == &f);
-        Obj::boxed(found as usize)
-    });
-    let pm = Closure::from_fn(1, |_| Obj::boxed(0));
-    let (monad, mctx) = meta_instances();
-    let act: Obj = mctx_calls::find_local_decl_depends_on(
-        monad,
-        mctx,
-        d.clone(),
-        pf_obj.into_obj(),
-        pm.into_obj(),
-        true,
-    );
-    run_meta::<lean_obj::Obj>(m, act).map(|b| b.unbox() == Some(1))
+    find_local_decl_depends_on(m, d, &|f: &FVarId| fvar_ids.contains(f))
 }
 
 /// `localDecl.fvarId`.

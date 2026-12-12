@@ -307,6 +307,54 @@ fn find_local_decl_depends_on(
     *mctx = dep.mctx;
     r
 }
+/// `localDeclDependsOn localDecl fvarId generalizeNondepLet` over a metavariable context, which
+/// it updates as Lean's `setMCtx` does: for Rust callers in a monad that holds one, where the
+/// monad-generic entry (`metavar_context::local_decl_depends_on`) builds and runs a monadic action
+/// through the `Monad` dictionary on every call.
+pub fn local_decl_depends_on_in(
+    mctx: &mut MetavarContext,
+    decl: &LocalDecl,
+    fvar_id: &FVarId,
+    generalize_nondep_let: bool,
+) -> bool {
+    find_local_decl_depends_on(
+        mctx,
+        decl,
+        &|f: &FVarId| f == fvar_id,
+        generalize_nondep_let,
+    )
+}
+
+/// `findLocalDeclDependsOn localDecl pf (pm := fun _ => false) generalizeNondepLet` over a
+/// metavariable context (see [`local_decl_depends_on_in`]).
+pub fn find_local_decl_depends_on_in(
+    mctx: &mut MetavarContext,
+    decl: &LocalDecl,
+    pf: &dyn Fn(&FVarId) -> bool,
+    generalize_nondep_let: bool,
+) -> bool {
+    find_local_decl_depends_on(mctx, decl, pf, generalize_nondep_let)
+}
+
+/// `findExprDependsOn e pf (pm := fun _ => false)` over a metavariable context, which it updates
+/// as Lean's `setMCtx` does (see [`local_decl_depends_on_in`]).
+pub fn find_expr_depends_on_in(
+    mctx: &mut MetavarContext,
+    e: &Expr,
+    pf: &dyn Fn(&FVarId) -> bool,
+) -> bool {
+    let pm = |_: &MVarId| false;
+    let mut dep = Dep {
+        pf,
+        pm: &pm,
+        visited: ExprSet::default(),
+        mctx: take_mctx(mctx),
+    };
+    let r = dep.main(e);
+    *mctx = dep.mctx;
+    r
+}
+
 fn take_mctx(m: &mut MetavarContext) -> MetavarContext {
     std::mem::replace(m, MetavarContext::from_obj(Obj::boxed(0)))
 }

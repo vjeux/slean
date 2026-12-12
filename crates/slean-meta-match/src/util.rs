@@ -515,9 +515,9 @@ pub fn get_level(m: &mut MetaM<'_>, ty: &Expr) -> R<Level> {
 
 /// `dependsOn e fvarId`.
 pub fn depends_on(m: &mut MetaM<'_>, e: &Expr, fvar: &FVarId) -> R<bool> {
-    let (monad, mctx) = meta_instances();
-    let act: Obj = mctx_calls::depends_on(monad, mctx, e.clone(), fvar.clone());
-    Ok(run_meta::<Obj>(m, act)?.unbox() == Some(1))
+    // Directly on the state's metavariable context (the monad-generic entry ran a `MetaM` action
+    // through the `Monad` dictionary per call).
+    slean_meta::expr_def_eq::expr_depends_on(m, e, fvar)
 }
 
 /// `(← getEnv).find? n`.
