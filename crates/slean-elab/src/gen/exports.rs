@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cdfd58c9200e55da
+//! ports.txt fingerprint: b53d75fd915448e6
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -110,16 +110,19 @@ lean_obj::export! {
         l_Lean_Elab_Term_LValResolution_projFn_elim___redArg(O, O) -> O; // Lean.Elab.Term.LValResolution.projFn.elim._redArg def (Object, TObject) : TObject
         l_Lean_Elab_Term_LValResolution_projIdx_elim(O, O, O, O) -> O; // Lean.Elab.Term.LValResolution.projIdx.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Elab_Term_LValResolution_projIdx_elim___redArg(O, O) -> O; // Lean.Elab.Term.LValResolution.projIdx.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Elab_Term_instReprElabElimInfo_repr(O, O) -> O; // Lean.Elab.Term.instReprElabElimInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed(O, O) -> O; // Lean.Elab.Term.instReprElabElimInfo.repr (boxed)
-        l_Lean_Elab_Term_instReprElabElimInfo_repr___redArg(O) -> O; // Lean.Elab.Term.instReprElabElimInfo.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Elab_Term_instReprElabElimInfo];
+    aliases [];
     globals [l_Lean_Elab_Term_elabAsElim, l_Lean_Elab_Term_elabWithoutExpectedTypeAttr];
     scalar_globals [];
     init_steps runtime [init l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_App_3067922437____hygCtx___hyg_2_ -> l_Lean_Elab_Term_elabWithoutExpectedTypeAttr, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabWithoutExpectedTypeAttr___regBuiltin_Lean_Elab_Term_elabWithoutExpectedTypeAttr_docString__1 "Lean.Elab.Term.elabWithoutExpectedTypeAttr" DocString, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabWithoutExpectedTypeAttr___regBuiltin_Lean_Elab_Term_elabWithoutExpectedTypeAttr_declRange__3 "Lean.Elab.Term.elabWithoutExpectedTypeAttr" DeclRange, constant l_Lean_Elab_Term_instInhabitedElabElimInfo_default "Lean.Elab.Term.instInhabitedElabElimInfo.default", constant l_Lean_Elab_Term_instInhabitedElabElimInfo "Lean.Elab.Term.instInhabitedElabElimInfo", init l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_App_3092713055____hygCtx___hyg_2_ -> l_Lean_Elab_Term_elabAsElim, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAsElim___regBuiltin_Lean_Elab_Term_elabAsElim_docString__1 "Lean.Elab.Term.elabAsElim" DocString, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabAsElim___regBuiltin_Lean_Elab_Term_elabAsElim_declRange__3 "Lean.Elab.Term.elabAsElim" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabApp___regBuiltin_Lean_Elab_Term_elabApp__1 "Lean.Elab.Term.elabApp" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabApp___regBuiltin_Lean_Elab_Term_elabApp_declRange__3 "Lean.Elab.Term.elabApp" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabIdent___regBuiltin_Lean_Elab_Term_elabIdent__1 "Lean.Elab.Term.elabIdent" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabIdent___regBuiltin_Lean_Elab_Term_elabIdent_declRange__3 "Lean.Elab.Term.elabIdent" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabNamedPattern___regBuiltin_Lean_Elab_Term_elabNamedPattern__1 "Lean.Elab.Term.elabNamedPattern" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabNamedPattern___regBuiltin_Lean_Elab_Term_elabNamedPattern_declRange__3 "Lean.Elab.Term.elabNamedPattern" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabDotIdent___regBuiltin_Lean_Elab_Term_elabDotIdent__1 "Lean.Elab.Term.elabDotIdent" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabDotIdent___regBuiltin_Lean_Elab_Term_elabDotIdent_declRange__3 "Lean.Elab.Term.elabDotIdent" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabExplicitUniv___regBuiltin_Lean_Elab_Term_elabExplicitUniv__1 "Lean.Elab.Term.elabExplicitUniv" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabExplicitUniv___regBuiltin_Lean_Elab_Term_elabExplicitUniv_declRange__3 "Lean.Elab.Term.elabExplicitUniv" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabPipeProj___regBuiltin_Lean_Elab_Term_elabPipeProj__1 "Lean.Elab.Term.elabPipeProj" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabPipeProj___regBuiltin_Lean_Elab_Term_elabPipeProj_declRange__3 "Lean.Elab.Term.elabPipeProj" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabExplicit___regBuiltin_Lean_Elab_Term_elabExplicit__1 "Lean.Elab.Term.elabExplicit" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabExplicit___regBuiltin_Lean_Elab_Term_elabExplicit_declRange__3 "Lean.Elab.Term.elabExplicit" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabChoice___regBuiltin_Lean_Elab_Term_elabChoice__1 "Lean.Elab.Term.elabChoice" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabChoice___regBuiltin_Lean_Elab_Term_elabChoice_declRange__3 "Lean.Elab.Term.elabChoice" DeclRange, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabProj___regBuiltin_Lean_Elab_Term_elabProj__1 "Lean.Elab.Term.elabProj" Declare, builtin l___private_Lean_Elab_App_0__Lean_Elab_Term_elabProj___regBuiltin_Lean_Elab_Term_elabProj_declRange__3 "Lean.Elab.Term.elabProj" DeclRange, init l___private_Lean_Elab_App_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_App_86049619____hygCtx___hyg_2_] meta [];
     global l_Lean_Elab_Term_instInhabitedElabElimInfo = crate::derived::lean_elab_term_inst_inhabited_elab_elim_info;
     global l_Lean_Elab_Term_instInhabitedElabElimInfo_default = crate::derived::lean_elab_term_inst_inhabited_elab_elim_info_default;
+    port "Lean.Elab.Term.instReprElabElimInfo.repr" = crate::derived::lean_elab_term_inst_repr_elab_elim_info_repr {
+        fn l_Lean_Elab_Term_instReprElabElimInfo_repr(x0: lean_types::lean::elab::app::ElabElimInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed;
+        red_arg l_Lean_Elab_Term_instReprElabElimInfo_repr___redArg(x0);
+    }
+    global l_Lean_Elab_Term_instReprElabElimInfo = crate::derived::lean_elab_term_inst_repr_elab_elim_info;
     port "Lean.Elab.Term.hasElabWithoutExpectedType" = crate::app::has_elab_without_expected_type {
         fn l_Lean_Elab_Term_hasElabWithoutExpectedType(x0: lean_types::lean::environment::LeanEnvironment, x1: lean_types::init::prelude::Name) -> bool;
         boxed l_Lean_Elab_Term_hasElabWithoutExpectedType___boxed;
@@ -7354,11 +7357,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Meta_InferType] meta [];
     forward [
-        l_Lean_Elab_Structural_instReprIndGroupInst_repr(O, O) -> O; // Lean.Elab.Structural.instReprIndGroupInst.repr def (Object, @& TObject) : TObject
-        l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed(O, O) -> O; // Lean.Elab.Structural.instReprIndGroupInst.repr (boxed)
-        l_Lean_Elab_Structural_instReprIndGroupInst_repr___redArg(O) -> O; // Lean.Elab.Structural.instReprIndGroupInst.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_Elab_Structural_instReprIndGroupInst];
+    aliases [];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -7377,6 +7377,12 @@ lean_obj::export! {
     global l_Lean_Elab_Structural_instReprIndGroupInfo = crate::derived::lean_elab_structural_inst_repr_ind_group_info;
     global l_Lean_Elab_Structural_instInhabitedIndGroupInst = crate::derived::lean_elab_structural_inst_inhabited_ind_group_inst;
     global l_Lean_Elab_Structural_instInhabitedIndGroupInst_default = crate::derived::lean_elab_structural_inst_inhabited_ind_group_inst_default;
+    port "Lean.Elab.Structural.instReprIndGroupInst.repr" = crate::derived::lean_elab_structural_inst_repr_ind_group_inst_repr {
+        fn l_Lean_Elab_Structural_instReprIndGroupInst_repr(x0: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed;
+        red_arg l_Lean_Elab_Structural_instReprIndGroupInst_repr___redArg(x0);
+    }
+    global l_Lean_Elab_Structural_instReprIndGroupInst = crate::derived::lean_elab_structural_inst_repr_ind_group_inst;
     port "Lean.Elab.Structural.IndGroupInfo.ofInductiveVal" = crate::pre_definition::structural::ind_group_info::of_inductive_val {
         fn l_Lean_Elab_Structural_IndGroupInfo_ofInductiveVal(x0: lean_types::lean::declaration::InductiveVal) -> lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInfo;
     }

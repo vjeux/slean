@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 67032ac4484258de
+//! ports.txt fingerprint: caf00e8dd6bc99f1
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -7295,13 +7295,8 @@ lean_obj::export! {
         l_Lean_Meta_Grind_Entry_funCC_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.funCC.elim._redArg def (Object, TObject) : TObject
         l_Lean_Meta_Grind_Entry_inj_elim(O, O, O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim def (Erased, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_Entry_inj_elim___redArg(O, O) -> O; // Lean.Meta.Grind.Entry.inj.elim._redArg def (Object, TObject) : TObject
-        l_Lean_Meta_Grind_instReprCnstrRHS_repr(O, O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr (boxed)
-        l_Lean_Meta_Grind_instReprCnstrRHS_repr___redArg(O) -> O; // Lean.Meta.Grind.instReprCnstrRHS.repr._redArg def (Object) : TObject
-        l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr(O, O) -> O; // Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr def (Object, @& TObject) : TObject
-        l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr (boxed)
     ];
-    aliases [l_Lean_Meta_Grind_instReprCnstrRHS, l_Lean_Meta_Grind_instReprEMatchTheoremConstraint];
+    aliases [];
     globals [l_Lean_Meta_Grind_mkExtension___auto__1];
     scalar_globals [];
     global l_Lean_Meta_Grind_instInhabitedCasesTypes = crate::derived::lean_meta_grind_inst_inhabited_cases_types;
@@ -7313,6 +7308,12 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instBEqCnstrRHS = crate::derived::lean_meta_grind_inst_beq_cnstr_rhs;
     global l_Lean_Meta_Grind_instInhabitedCnstrRHS = crate::derived::lean_meta_grind_inst_inhabited_cnstr_rhs;
     global l_Lean_Meta_Grind_instInhabitedCnstrRHS_default = crate::derived::lean_meta_grind_inst_inhabited_cnstr_rhs_default;
+    port "Lean.Meta.Grind.instReprCnstrRHS.repr" = crate::derived::lean_meta_grind_inst_repr_cnstr_rhs_repr {
+        fn l_Lean_Meta_Grind_instReprCnstrRHS_repr(x0: lean_types::lean::meta::tactic::grind::extension::CnstrRHS, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed;
+        red_arg l_Lean_Meta_Grind_instReprCnstrRHS_repr___redArg(x0);
+    }
+    global l_Lean_Meta_Grind_instReprCnstrRHS = crate::derived::lean_meta_grind_inst_repr_cnstr_rhs;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheorem_default = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem_default;
     port "Lean.Meta.Grind.instBEqEMatchTheoremConstraint.beq" = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_constraint_beq {
@@ -7322,6 +7323,11 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instBEqEMatchTheoremConstraint = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_constraint;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem_constraint;
     global l_Lean_Meta_Grind_instInhabitedEMatchTheoremConstraint_default = crate::derived::lean_meta_grind_inst_inhabited_ematch_theorem_constraint_default;
+    port "Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr" = crate::derived::lean_meta_grind_inst_repr_ematch_theorem_constraint_repr {
+        fn l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr(x0: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr___boxed;
+    }
+    global l_Lean_Meta_Grind_instReprEMatchTheoremConstraint = crate::derived::lean_meta_grind_inst_repr_ematch_theorem_constraint;
     port "Lean.Meta.Grind.instBEqEMatchTheoremKind.beq" = crate::derived::lean_meta_grind_inst_beq_ematch_theorem_kind_beq {
         fn l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq(x0: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind, x1: &lean_types::lean::meta::tactic::grind::extension::EMatchTheoremKind) -> bool;
         boxed l_Lean_Meta_Grind_instBEqEMatchTheoremKind_beq___boxed;
@@ -10432,8 +10438,6 @@ lean_obj::export! {
         l_Lean_Meta_Grind_instInhabitedSolverExtension_default(O) -> O; // Lean.Meta.Grind.instInhabitedSolverExtension.default def (Erased) : Object
         l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg() -> O; // Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg def (Void) : Object
         l_Lean_Meta_Grind_instInhabitedSolverExtension_default___redArg___boxed(O) -> O; // Lean.Meta.Grind.instInhabitedSolverExtension.default._redArg (boxed)
-        l_Lean_Meta_Grind_instReprSolverTerms_repr(O, O) -> O; // Lean.Meta.Grind.instReprSolverTerms.repr def (TObject, @& TObject) : TObject
-        l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed(O, O) -> O; // Lean.Meta.Grind.instReprSolverTerms.repr (boxed)
         l_Lean_Meta_Grind_mapGrindM(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.mapGrindM def (Erased, Object, Object, Object, Erased, TObject) : TObject
         l_Lean_Meta_Grind_mapGrindM___redArg(O, O, O, O) -> O; // Lean.Meta.Grind.mapGrindM._redArg def (Object, Object, Object, TObject) : TObject
         l_Lean_Meta_Grind_withEmatchDiagSource(O, O, O, O, O, O) -> O; // Lean.Meta.Grind.withEmatchDiagSource def (Erased, Erased, Object, Object, TObject, TObject) : TObject
@@ -10452,7 +10456,7 @@ lean_obj::export! {
         l_Lean_Meta_Grind_preprocess___boxed = lean_grind_preprocess(O, O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.preprocess (boxed, over its extern symbol)
         l_Lean_Meta_Grind_processToDo___boxed = lean_grind_process_to_do(O, O, O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Grind.processToDo (boxed, over its extern symbol)
     ];
-    aliases [l_Lean_Meta_Grind_instBEqEMatchDiagNode, l_Lean_Meta_Grind_instHashableEMatchDiagNode, l_Lean_Meta_Grind_instReprSolverTerms];
+    aliases [l_Lean_Meta_Grind_instBEqEMatchDiagNode, l_Lean_Meta_Grind_instHashableEMatchDiagNode];
     globals [l_Lean_Meta_Grind_backward_grind_normalizer, l_Lean_Meta_Grind_grind_debug, l_Lean_Meta_Grind_grind_debug_proofs, l_Lean_Meta_Grind_grind_ematch_diagnostics, l_Lean_Meta_Grind_grind_ematch_diagnostics_branchThreshold, l_Lean_Meta_Grind_grind_ematch_diagnostics_costThreshold, l_Lean_Meta_Grind_grind_unusedLemmaThreshold, l_Lean_Meta_Grind_grind_warning, l_Lean_Meta_Grind_instInhabitedMethods, l_Lean_Meta_Grind_instInhabitedMethods_default, l_Lean_Meta_Grind_instInhabitedSolverExtensionState, l___private_Lean_Meta_Tactic_Grind_Types_0__Lean_Meta_Grind_solverExtensionsRef];
     scalar_globals [];
     global l_Lean_Meta_Grind_instInhabitedActionResult = crate::derived::lean_meta_grind_inst_inhabited_action_result;
@@ -10499,6 +10503,11 @@ lean_obj::export! {
     global l_Lean_Meta_Grind_instInhabitedParentSet_default = crate::derived::lean_meta_grind_inst_inhabited_parent_set_default;
     global l_Lean_Meta_Grind_instInhabitedSolverTerms = crate::derived::lean_meta_grind_inst_inhabited_solver_terms;
     global l_Lean_Meta_Grind_instInhabitedSolverTerms_default = crate::derived::lean_meta_grind_inst_inhabited_solver_terms_default;
+    port "Lean.Meta.Grind.instReprSolverTerms.repr" = crate::derived::lean_meta_grind_inst_repr_solver_terms_repr {
+        fn l_Lean_Meta_Grind_instReprSolverTerms_repr(x0: lean_types::lean::meta::tactic::grind::types::SolverTerms, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed;
+    }
+    global l_Lean_Meta_Grind_instReprSolverTerms = crate::derived::lean_meta_grind_inst_repr_solver_terms;
     global l_Lean_Meta_Grind_Split_instInhabitedState = crate::derived::lean_meta_grind_split_inst_inhabited_state;
     global l_Lean_Meta_Grind_Split_instInhabitedState_default = crate::derived::lean_meta_grind_split_inst_inhabited_state_default;
     global l_Lean_Meta_Grind_instInhabitedSplitInfo = crate::derived::lean_meta_grind_inst_inhabited_split_info;

@@ -469,6 +469,22 @@ pub fn lean_meta_grind_inst_inhabited_cnstr_rhs()
 {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>>::mk(<lean_types::lean::meta::tactic::grind::extension::CnstrRHS as Inhabited>::default_value())
 }
+/// `Lean.Meta.Grind.instReprCnstrRHS.repr`.
+pub fn lean_meta_grind_inst_repr_cnstr_rhs_repr(
+    x: lean_types::lean::meta::tactic::grind::extension::CnstrRHS,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprCnstrRHS.repr`.
+    pap fn lean_meta_grind_inst_repr_cnstr_rhs_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprCnstrRHS_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprCnstrRHS`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_cnstr_rhs()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::extension::CnstrRHS> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::extension::CnstrRHS>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_cnstr_rhs_closure()))
+}
 /// `Lean.Meta.Grind.instInhabitedCounters.default`.
 pub fn lean_meta_grind_inst_inhabited_counters_default()
 -> lean_types::lean::meta::tactic::grind::types::Counters {
@@ -640,6 +656,29 @@ pub fn lean_meta_grind_inst_inhabited_ematch_theorem_constraint()
     lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint>>::mk(<lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr`.
+pub fn lean_meta_grind_inst_repr_ematch_theorem_constraint_repr(
+    x: lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr`.
+    pap fn lean_meta_grind_inst_repr_ematch_theorem_constraint_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprEMatchTheoremConstraint_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprEMatchTheoremConstraint`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_ematch_theorem_constraint() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::meta::tactic::grind::extension::EMatchTheoremConstraint,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_meta_grind_inst_repr_ematch_theorem_constraint_closure(),
+    ))
 }
 /// `Lean.Meta.Grind.instBEqEMatchTheoremKind.beq`.
 pub fn lean_meta_grind_inst_beq_ematch_theorem_kind_beq(
@@ -1042,6 +1081,22 @@ pub fn lean_meta_grind_inst_inhabited_solver_terms_default()
 pub fn lean_meta_grind_inst_inhabited_solver_terms()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(<lean_types::lean::meta::tactic::grind::types::SolverTerms as Inhabited>::default_value())
+}
+/// `Lean.Meta.Grind.instReprSolverTerms.repr`.
+pub fn lean_meta_grind_inst_repr_solver_terms_repr(
+    x: lean_types::lean::meta::tactic::grind::types::SolverTerms,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Meta.Grind.instReprSolverTerms.repr`.
+    pap fn lean_meta_grind_inst_repr_solver_terms_closure() -> lean_obj::closure::Closure = "l_Lean_Meta_Grind_instReprSolverTerms_repr___boxed" / 2;
+}
+/// `Lean.Meta.Grind.instReprSolverTerms`: the closure over its one method.
+pub fn lean_meta_grind_inst_repr_solver_terms()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::tactic::grind::types::SolverTerms> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::tactic::grind::types::SolverTerms>>::mk(lean_obj::Value::into_obj(lean_meta_grind_inst_repr_solver_terms_closure()))
 }
 /// `Lean.Meta.Grind.Split.instInhabitedState.default`.
 pub fn lean_meta_grind_split_inst_inhabited_state_default()

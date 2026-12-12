@@ -944,7 +944,7 @@ pub mod kinds {
     #[lean(field = "structName", get = struct_name, ty = crate::init::prelude::Name)]
     #[lean(field = "fields", get = fields, ty = lean_obj::LArray<crate::lean::structure::StructureFieldInfo>)]
     pub struct StructureDescr;
-    #[derive(lean_derive::Inhabited)]
+    #[derive(lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::structure::StructureFieldInfo as crate::lean::structure::StructureFieldInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::Option<crate::init::prelude::Name> as crate::OptionApi<_>>::none(), <crate::lean::expr::BinderInfo as crate::derive::Inhabited>::default_value(), <crate::Option<crate::lean::expr::Expr> as crate::OptionApi<_>>::none()))]
     #[lean(name = "Lean.StructureFieldInfo", rust = crate::lean::structure::StructureFieldInfo, structure)]
     #[lean(field = "fieldName", get = field_name, ty = crate::init::prelude::Name)]
@@ -952,6 +952,11 @@ pub mod kinds {
     #[lean(field = "subobject?", get = subobject_q, ty = crate::Option<crate::init::prelude::Name>)]
     #[lean(field = "binderInfo", get = binder_info, ty = crate::lean::expr::BinderInfo)]
     #[lean(field = "autoParam?", get = auto_param_q, ty = crate::Option<crate::lean::expr::Expr>)]
+    #[lean(reprfield = "fieldName", get = field_name)]
+    #[lean(reprfield = "projFn", get = proj_fn)]
+    #[lean(reprfield = "subobject?", get = subobject_q)]
+    #[lean(reprfield = "binderInfo", get = binder_info)]
+    #[lean(reprfield = "autoParam?", get = auto_param_q)]
     pub struct StructureFieldInfo;
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::structure::StructureInfo as crate::lean::structure::StructureInfoApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![]), lean_obj::LArray::from_vec(vec![])))]

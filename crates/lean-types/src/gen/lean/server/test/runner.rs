@@ -2511,19 +2511,84 @@ impl RunnerStateApi for RunnerState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.GetGoToLocationParams", rust = crate::lean::server::test::runner::GetGoToLocationParams, structure)]
+    #[lean(field = "kind", get = kind, ty = crate::lean::server::go_to::GoToKind)]
+    #[lean(field = "info", get = info, ty = usize, via = crate::derive_hand::RpcRefJson)]
+    #[lean(mk = <crate::lean::server::test::runner::GetGoToLocationParams as crate::lean::server::test::runner::GetGoToLocationParamsApi>::mk(kind, info))]
     pub struct GetGoToLocationParams;
     pub struct HighlightMatchesParams;
     pub struct HighlightedMsgEmbed;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.HighlightedSubexprInfo", rust = crate::lean::server::test::runner::HighlightedSubexprInfo, inductive)]
+    #[lean(ctor = "subexpr", variant = Subexpr, mk = <crate::lean::server::test::runner::HighlightedSubexprInfo as crate::lean::server::test::runner::HighlightedSubexprInfoApi>::subexpr(info), fields(info: crate::lean::server::test::runner::SubexprInfo = "info"))]
+    #[lean(ctor = "highlighted", variant = Highlighted, mk = <crate::lean::server::test::runner::HighlightedSubexprInfo as crate::lean::server::test::runner::HighlightedSubexprInfoApi>::highlighted(), fields())]
     pub struct HighlightedSubexprInfo;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.Hyp", rust = crate::lean::server::test::runner::Hyp, structure)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>)]
+    #[lean(field = "names", get = names, ty = lean_obj::LArray<lean_obj::LString>)]
+    #[lean(field = "fvarIds", get = fvar_ids, ty = lean_obj::LArray<crate::lean::expr::FVarId>)]
+    #[lean(field = "val?", get = val_q, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>>)]
+    #[lean(field = "isInstance?", get = is_instance_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isType?", get = is_type_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isInserted?", get = is_inserted_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isRemoved?", get = is_removed_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::server::test::runner::Hyp as crate::lean::server::test::runner::HypApi>::mk(r#type, names, fvar_ids, val_q, is_instance_q, is_type_q, is_inserted_q, is_removed_q))]
     pub struct Hyp;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.InfoPopup", rust = crate::lean::server::test::runner::InfoPopup, structure)]
+    #[lean(field = "type", get = r#type, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>>)]
+    #[lean(field = "exprExplicit", get = expr_explicit, ty = crate::Option<crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>>)]
+    #[lean(field = "doc", get = doc, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::server::test::runner::InfoPopup as crate::lean::server::test::runner::InfoPopupApi>::mk(r#type, expr_explicit, doc))]
     pub struct InfoPopup;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.InteractiveGoal", rust = crate::lean::server::test::runner::InteractiveGoal, structure)]
+    #[lean(field = "hyps", get = to_interactive_goal_core.hyps, ty = lean_obj::LArray<crate::lean::server::test::runner::Hyp>)]
+    #[lean(field = "type", get = to_interactive_goal_core.r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>)]
+    #[lean(field = "ctx", get = to_interactive_goal_core.ctx, ty = usize, via = crate::derive_hand::RpcRefJson)]
+    #[lean(field = "userName?", get = user_name_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "goalPrefix", get = goal_prefix, ty = lean_obj::LString)]
+    #[lean(field = "mvarId", get = mvar_id, ty = crate::lean::expr::MVarId)]
+    #[lean(field = "isInserted?", get = is_inserted_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(field = "isRemoved?", get = is_removed_q, ty = crate::Option<crate::Boxed<bool>>)]
+    #[lean(mk = <crate::lean::server::test::runner::InteractiveGoal as crate::lean::server::test::runner::InteractiveGoalApi>::mk(<crate::lean::server::test::runner::InteractiveGoalCore as crate::lean::server::test::runner::InteractiveGoalCoreApi>::mk(hyps, r#type, ctx), user_name_q, goal_prefix, mvar_id, is_inserted_q, is_removed_q))]
     pub struct InteractiveGoal;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.InteractiveGoalCore", rust = crate::lean::server::test::runner::InteractiveGoalCore, structure)]
+    #[lean(field = "hyps", get = hyps, ty = lean_obj::LArray<crate::lean::server::test::runner::Hyp>)]
+    #[lean(field = "type", get = r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>)]
+    #[lean(field = "ctx", get = ctx, ty = usize, via = crate::derive_hand::RpcRefJson)]
+    #[lean(mk = <crate::lean::server::test::runner::InteractiveGoalCore as crate::lean::server::test::runner::InteractiveGoalCoreApi>::mk(hyps, r#type, ctx))]
     pub struct InteractiveGoalCore;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.InteractiveGoals", rust = crate::lean::server::test::runner::InteractiveGoals, structure)]
+    #[lean(field = "goals", get = goals, ty = lean_obj::LArray<crate::lean::server::test::runner::InteractiveGoal>)]
+    #[lean(mk = <crate::lean::server::test::runner::InteractiveGoals as crate::lean::server::test::runner::InteractiveGoalsApi>::mk(goals))]
     pub struct InteractiveGoals;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.InteractiveTermGoal", rust = crate::lean::server::test::runner::InteractiveTermGoal, structure)]
+    #[lean(field = "hyps", get = to_interactive_goal_core.hyps, ty = lean_obj::LArray<crate::lean::server::test::runner::Hyp>)]
+    #[lean(field = "type", get = to_interactive_goal_core.r#type, ty = crate::lean::widget::tagged_text::TaggedText<crate::lean::server::test::runner::SubexprInfo>)]
+    #[lean(field = "ctx", get = to_interactive_goal_core.ctx, ty = usize, via = crate::derive_hand::RpcRefJson)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "term", get = term, ty = usize, via = crate::derive_hand::RpcRefJson)]
+    #[lean(mk = <crate::lean::server::test::runner::InteractiveTermGoal as crate::lean::server::test::runner::InteractiveTermGoalApi>::mk(<crate::lean::server::test::runner::InteractiveGoalCore as crate::lean::server::test::runner::InteractiveGoalCoreApi>::mk(hyps, r#type, ctx), range, term))]
     pub struct InteractiveTermGoal;
     pub struct MsgEmbed;
     pub struct NormalizeState;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.StrictOrLazy", rust = crate::lean::server::test::runner::StrictOrLazy<T0, T1>, inductive)]
+    #[lean(ctor = "strict", variant = Strict, mk = <crate::lean::server::test::runner::StrictOrLazy<T0, T1> as crate::lean::server::test::runner::StrictOrLazyApi<T0, T1>>::strict(a0), fields(a0: T0 = _))]
+    #[lean(ctor = "lazy", variant = Lazy, mk = <crate::lean::server::test::runner::StrictOrLazy<T0, T1> as crate::lean::server::test::runner::StrictOrLazyApi<T0, T1>>::lazy(a0), fields(a0: T1 = _))]
     pub struct StrictOrLazy<T0, T1>(core::marker::PhantomData<fn() -> (T0, T1)>);
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.Test.Runner.Client.SubexprInfo", rust = crate::lean::server::test::runner::SubexprInfo, structure)]
+    #[lean(field = "info", get = info, ty = usize, via = crate::derive_hand::RpcRefJson)]
+    #[lean(field = "subexprPos", get = subexpr_pos, ty = lean_obj::LString)]
+    #[lean(field = "diffStatus?", get = diff_status_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(mk = <crate::lean::server::test::runner::SubexprInfo as crate::lean::server::test::runner::SubexprInfoApi>::mk(info, subexpr_pos, diff_status_q))]
     pub struct SubexprInfo;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Server.Test.Runner.Client.WidgetInstance", rust = crate::lean::server::test::runner::WidgetInstance, structure)]

@@ -1329,6 +1329,12 @@ pub mod kinds {
     #[lean(field = "resolveSupport?", get = resolve_support_q, ty = crate::Option<crate::lean::data::lsp::basic::ResolveSupport>)]
     #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionClientCapabilities as crate::lean::data::lsp::code_actions::CodeActionClientCapabilitiesApi>::mk(dynamic_registration_q, is_preferred_support_q, disabled_support_q, data_support_q, honors_change_annotations_q, code_action_literal_support_q, resolve_support_q))]
     pub struct CodeActionClientCapabilities;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionContext", rust = crate::lean::data::lsp::code_actions::CodeActionContext, structure)]
+    #[lean(field = "diagnostics", get = diagnostics, ty = lean_obj::LArray<crate::lean::data::lsp::diagnostics::DiagnosticWith<lean_obj::LString>>)]
+    #[lean(field = "only?", get = only_q, ty = crate::Option<lean_obj::LArray<lean_obj::LString>>)]
+    #[lean(field = "triggerKind?", get = trigger_kind_q, ty = crate::Option<crate::Boxed<crate::lean::data::lsp::code_actions::CodeActionTriggerKind>>)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionContext as crate::lean::data::lsp::code_actions::CodeActionContextApi>::mk(diagnostics, only_q, trigger_kind_q))]
     pub struct CodeActionContext;
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.CodeActionDisabled", rust = crate::lean::data::lsp::code_actions::CodeActionDisabled, structure)]
@@ -1352,5 +1358,13 @@ pub mod kinds {
     #[lean(field = "resolveProvider?", get = resolve_provider_q, ty = crate::Option<crate::Boxed<bool>>)]
     #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionOptions as crate::lean::data::lsp::code_actions::CodeActionOptionsApi>::mk(to_work_done_progress_options, code_action_kinds_q, resolve_provider_q))]
     pub struct CodeActionOptions;
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Lsp.CodeActionParams", rust = crate::lean::data::lsp::code_actions::CodeActionParams, structure)]
+    #[lean(field = "workDoneToken?", get = to_work_done_progress_params.work_done_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "partialResultToken?", get = to_partial_result_params.partial_result_token_q, ty = crate::Option<lean_obj::LString>)]
+    #[lean(field = "textDocument", get = text_document, ty = crate::lean::data::lsp::basic::TextDocumentIdentifier)]
+    #[lean(field = "range", get = range, ty = crate::lean::data::lsp::basic_aux::Range)]
+    #[lean(field = "context", get = context, ty = crate::lean::data::lsp::code_actions::CodeActionContext)]
+    #[lean(mk = <crate::lean::data::lsp::code_actions::CodeActionParams as crate::lean::data::lsp::code_actions::CodeActionParamsApi>::mk(<crate::lean::data::lsp::basic::WorkDoneProgressParams as crate::lean::data::lsp::basic::WorkDoneProgressParamsApi>::mk(work_done_token_q), <crate::lean::data::lsp::basic::PartialResultParams as crate::lean::data::lsp::basic::PartialResultParamsApi>::mk(partial_result_token_q), text_document, range, context))]
     pub struct CodeActionParams;
 }

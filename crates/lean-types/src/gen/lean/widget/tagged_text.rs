@@ -334,6 +334,14 @@ impl TaggedStateApi for TaggedState {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson, lean_derive::BEq, lean_derive::Repr)]
+    #[lean(name = "Lean.Widget.TaggedText", rust = crate::lean::widget::tagged_text::TaggedText<T0>, inductive)]
+    #[lean(ctor = "text", variant = Text, mk = <crate::lean::widget::tagged_text::TaggedText<T0> as crate::lean::widget::tagged_text::TaggedTextApi<T0>>::text(a0), fields(a0: lean_obj::LString = _))]
+    #[lean(reprctor = "Lean.Widget.TaggedText.text", variant = Text, args(a0))]
+    #[lean(ctor = "append", variant = Append, mk = <crate::lean::widget::tagged_text::TaggedText<T0> as crate::lean::widget::tagged_text::TaggedTextApi<T0>>::append(a0), fields(a0: lean_obj::LArray<crate::lean::widget::tagged_text::TaggedText<T0>> = _))]
+    #[lean(reprctor = "Lean.Widget.TaggedText.append", variant = Append, args(a0))]
+    #[lean(ctor = "tag", variant = Tag, mk = <crate::lean::widget::tagged_text::TaggedText<T0> as crate::lean::widget::tagged_text::TaggedTextApi<T0>>::tag(a0, a1), fields(a0: T0 = _, a1: crate::lean::widget::tagged_text::TaggedText<T0> = _))]
+    #[lean(reprctor = "Lean.Widget.TaggedText.tag", variant = Tag, args(a0, a1))]
     pub struct TaggedText<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::widget::tagged_text::TaggedState as crate::lean::widget::tagged_text::TaggedStateApi>::mk(<crate::lean::widget::tagged_text::TaggedText<crate::Prod<lean_obj::Nat, lean_obj::Nat>> as crate::lean::widget::tagged_text::TaggedTextApi<crate::Prod<lean_obj::Nat, lean_obj::Nat>>>::text(lean_obj::LString::new("")), <crate::List<crate::Prod<lean_obj::Nat, crate::Prod<lean_obj::Nat, crate::lean::widget::tagged_text::TaggedText<crate::Prod<lean_obj::Nat, lean_obj::Nat>>>>> as crate::ListApi<_>>::nil(), lean_obj::Nat::from_u64(0)))]

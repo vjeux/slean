@@ -2156,6 +2156,11 @@ impl lean_obj::HashEq for kinds::VarId {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AlphaEqv<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::ir::basic::Alt as crate::lean::compiler::ir::basic::AltApi>::ctor(<crate::lean::compiler::ir::basic::CtorInfo as crate::derive::Inhabited>::default_value(), <crate::lean::compiler::ir::basic::FnBody as crate::derive::Inhabited>::default_value()))]
+    #[lean(name = "Lean.IR.Alt", rust = crate::lean::compiler::ir::basic::Alt, inductive)]
+    #[lean(ctor = "ctor", variant = Ctor, mk = <crate::lean::compiler::ir::basic::Alt as crate::lean::compiler::ir::basic::AltApi>::ctor(info, b), fields(info: crate::lean::compiler::ir::basic::CtorInfo = "info", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "default", variant = Default, mk = <crate::lean::compiler::ir::basic::Alt as crate::lean::compiler::ir::basic::AltApi>::default(b), fields(b: crate::lean::compiler::ir::basic::FnBody = "b"))]
     pub struct Alt;
     #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::compiler::ir::basic::Arg as crate::lean::compiler::ir::basic::ArgApi>::var(<crate::lean::compiler::ir::basic::VarId as crate::derive::Inhabited>::default_value()))]
@@ -2208,6 +2213,22 @@ pub mod kinds {
     #[lean(ctor = "lit", variant = Lit, mk = <crate::lean::compiler::ir::basic::Expr as crate::lean::compiler::ir::basic::ExprApi>::lit(v), fields(v: crate::lean::compiler::ir::basic::LitVal = "v"))]
     #[lean(ctor = "isShared", variant = IsShared, mk = <crate::lean::compiler::ir::basic::Expr as crate::lean::compiler::ir::basic::ExprApi>::is_shared(x), fields(x: crate::lean::compiler::ir::basic::VarId = "x"))]
     pub struct Expr;
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::case(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous(), <crate::lean::compiler::ir::basic::VarId as crate::derive::Inhabited>::default_value(), <crate::lean::compiler::ir::basic::IRType as crate::derive::Inhabited>::default_value(), <lean_obj::LArray<crate::lean::compiler::ir::basic::Alt>>::new()))]
+    #[lean(name = "Lean.IR.FnBody", rust = crate::lean::compiler::ir::basic::FnBody, inductive)]
+    #[lean(ctor = "vdecl", variant = Vdecl, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::vdecl(x, ty, e, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", ty: crate::lean::compiler::ir::basic::IRType = "ty", e: crate::lean::compiler::ir::basic::Expr = "e", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "jdecl", variant = Jdecl, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::jdecl(j, xs, v, b), fields(j: crate::lean::compiler::ir::basic::JoinPointId = "j", xs: lean_obj::LArray<crate::lean::compiler::ir::basic::Param> = "xs", v: crate::lean::compiler::ir::basic::FnBody = "v", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "set", variant = Set, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::set(x, i, y, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", i: lean_obj::Nat = "i", y: crate::lean::compiler::ir::basic::Arg = "y", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "setTag", variant = SetTag, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::set_tag(x, cidx, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", cidx: lean_obj::Nat = "cidx", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "uset", variant = Uset, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::uset(x, i, y, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", i: lean_obj::Nat = "i", y: crate::lean::compiler::ir::basic::VarId = "y", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "sset", variant = Sset, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::sset(x, i, offset, y, ty, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", i: lean_obj::Nat = "i", offset: lean_obj::Nat = "offset", y: crate::lean::compiler::ir::basic::VarId = "y", ty: crate::lean::compiler::ir::basic::IRType = "ty", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "inc", variant = Inc, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::inc(x, n, c, persistent, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", n: lean_obj::Nat = "n", c: bool = "c", persistent: bool = "persistent", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "dec", variant = Dec, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::dec(x, n, c, persistent, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", n: lean_obj::Nat = "n", c: bool = "c", persistent: bool = "persistent", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "del", variant = Del, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::del(x, b), fields(x: crate::lean::compiler::ir::basic::VarId = "x", b: crate::lean::compiler::ir::basic::FnBody = "b"))]
+    #[lean(ctor = "case", variant = Case, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::case(tid, x, x_type, cs), fields(tid: crate::init::prelude::Name = "tid", x: crate::lean::compiler::ir::basic::VarId = "x", x_type: crate::lean::compiler::ir::basic::IRType = "xType", cs: lean_obj::LArray<crate::lean::compiler::ir::basic::Alt> = "cs"))]
+    #[lean(ctor = "ret", variant = Ret, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::ret(x), fields(x: crate::lean::compiler::ir::basic::Arg = "x"))]
+    #[lean(ctor = "jmp", variant = Jmp, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::jmp(j, ys), fields(j: crate::lean::compiler::ir::basic::JoinPointId = "j", ys: lean_obj::LArray<crate::lean::compiler::ir::basic::Arg> = "ys"))]
+    #[lean(ctor = "unreachable", variant = Unreachable, mk = <crate::lean::compiler::ir::basic::FnBody as crate::lean::compiler::ir::basic::FnBodyApi>::unreachable(), fields())]
     pub struct FnBody;
     #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::compiler::ir::basic::IRType as crate::lean::compiler::ir::basic::IRTypeApi>::float())]

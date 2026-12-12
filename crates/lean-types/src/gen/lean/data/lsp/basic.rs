@@ -3278,6 +3278,10 @@ pub mod kinds {
     #[lean(field = "partialResultToken?", get = partial_result_token_q, ty = crate::Option<lean_obj::LString>)]
     #[lean(mk = <crate::lean::data::lsp::basic::PartialResultParams as crate::lean::data::lsp::basic::PartialResultParamsApi>::mk(partial_result_token_q))]
     pub struct PartialResultParams;
+    #[derive(lean_derive::ToJson)]
+    #[lean(name = "Lean.Lsp.ProgressParams", rust = crate::lean::data::lsp::basic::ProgressParams<T0>, structure)]
+    #[lean(field = "token", get = token, ty = lean_obj::LString)]
+    #[lean(field = "value", get = value, ty = T0)]
     pub struct ProgressParams<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::ToJson, lean_derive::FromJson)]
     #[lean(name = "Lean.Lsp.RenameFile", rust = crate::lean::data::lsp::basic::RenameFile, structure)]

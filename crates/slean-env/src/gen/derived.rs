@@ -897,6 +897,22 @@ pub fn lean_inst_inhabited_structure_field_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureFieldInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::structure::StructureFieldInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::structure::StructureFieldInfo>>::mk(<lean_types::lean::structure::StructureFieldInfo as Inhabited>::default_value())
 }
+/// `Lean.instReprStructureFieldInfo.repr`.
+pub fn lean_inst_repr_structure_field_info_repr(
+    x: lean_types::lean::structure::StructureFieldInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprStructureFieldInfo.repr`.
+    pap fn lean_inst_repr_structure_field_info_closure() -> lean_obj::closure::Closure = "l_Lean_instReprStructureFieldInfo_repr___boxed" / 2;
+}
+/// `Lean.instReprStructureFieldInfo`: the closure over its one method.
+pub fn lean_inst_repr_structure_field_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::structure::StructureFieldInfo> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::structure::StructureFieldInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::structure::StructureFieldInfo>>::mk(lean_obj::Value::into_obj(lean_inst_repr_structure_field_info_closure()))
+}
 /// `Lean.instInhabitedStructureInfo.default`.
 pub fn lean_inst_inhabited_structure_info_default() -> lean_types::lean::structure::StructureInfo {
     <lean_types::lean::structure::StructureInfo as Inhabited>::default_value()

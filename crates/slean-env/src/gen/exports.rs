@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 93e52503b46f2a79
+//! ports.txt fingerprint: 38665b90acab3e86
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -3929,11 +3929,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_ProjFns, runtime_initialize_Lean_Exception, runtime_initialize_Init_While, runtime_initialize_Init_Data_Range_Polymorphic_RangeIterator, runtime_initialize_Init_Data_Range_Polymorphic_Iterators] meta [];
     forward [
-        l_Lean_instReprStructureFieldInfo_repr(O, O) -> O; // Lean.instReprStructureFieldInfo.repr def (Object, @& TObject) : TObject
-        l_Lean_instReprStructureFieldInfo_repr___boxed(O, O) -> O; // Lean.instReprStructureFieldInfo.repr (boxed)
-        l_Lean_instReprStructureFieldInfo_repr___redArg(O) -> O; // Lean.instReprStructureFieldInfo.repr._redArg def (Object) : TObject
     ];
-    aliases [l_Lean_instReprStructureFieldInfo];
+    aliases [];
     globals [l_Lean_structureResolutionExt, l___private_Lean_Structure_0__Lean_structureExt];
     scalar_globals [];
     init_steps runtime [constant l_Lean_instInhabitedStructureState_default "Lean.instInhabitedStructureState.default", constant l___private_Lean_Structure_0__Lean_instInhabitedStructureState "_private.Lean.Structure.0.Lean.instInhabitedStructureState", init l___private_Lean_Structure_0__Lean_initFn_00___x40_Lean_Structure_1029248034____hygCtx___hyg_2_ -> l___private_Lean_Structure_0__Lean_structureExt, constant l_Lean_instInhabitedStructureResolutionState_default "Lean.instInhabitedStructureResolutionState.default", constant l_Lean_instInhabitedStructureResolutionState "Lean.instInhabitedStructureResolutionState", init l___private_Lean_Structure_0__Lean_initFn_00___x40_Lean_Structure_2045624844____hygCtx___hyg_2_ -> l_Lean_structureResolutionExt] meta [];
@@ -3941,6 +3938,12 @@ lean_obj::export! {
     global l_Lean_instInhabitedStructureDescr_default = crate::derived::lean_inst_inhabited_structure_descr_default;
     global l_Lean_instInhabitedStructureFieldInfo = crate::derived::lean_inst_inhabited_structure_field_info;
     global l_Lean_instInhabitedStructureFieldInfo_default = crate::derived::lean_inst_inhabited_structure_field_info_default;
+    port "Lean.instReprStructureFieldInfo.repr" = crate::derived::lean_inst_repr_structure_field_info_repr {
+        fn l_Lean_instReprStructureFieldInfo_repr(x0: lean_types::lean::structure::StructureFieldInfo, x1: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
+        boxed l_Lean_instReprStructureFieldInfo_repr___boxed;
+        red_arg l_Lean_instReprStructureFieldInfo_repr___redArg(x0);
+    }
+    global l_Lean_instReprStructureFieldInfo = crate::derived::lean_inst_repr_structure_field_info;
     global l_Lean_instInhabitedStructureInfo = crate::derived::lean_inst_inhabited_structure_info;
     global l_Lean_instInhabitedStructureInfo_default = crate::derived::lean_inst_inhabited_structure_info_default;
     global l_Lean_instInhabitedStructureParentInfo = crate::derived::lean_inst_inhabited_structure_parent_info;

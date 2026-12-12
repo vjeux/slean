@@ -776,21 +776,39 @@ impl<T0: lean_obj::Value> RooHasRcoIntersectionApi<T0> for RooHasRcoIntersection
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Rcc", rust = crate::init::data::range::polymorphic::p_range::Rcc<T0>, structure)]
+    #[lean(raw = lower)]
+    #[lean(raw = upper)]
     pub struct Rcc<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RccHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Rci<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RciHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Rco", rust = crate::init::data::range::polymorphic::p_range::Rco<T0>, structure)]
+    #[lean(raw = lower)]
+    #[lean(raw = upper)]
     pub struct Rco<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RcoHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Ric<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RicHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Rii", rust = crate::init::data::range::polymorphic::p_range::Rii<T0>, structure)]
     pub struct Rii<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Rio<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RioHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Roc", rust = crate::init::data::range::polymorphic::p_range::Roc<T0>, structure)]
+    #[lean(raw = lower)]
+    #[lean(raw = upper)]
     pub struct Roc<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RocHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct Roi<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RoiHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::DecidableEq)]
+    #[lean(name = "Std.Roo", rust = crate::init::data::range::polymorphic::p_range::Roo<T0>, structure)]
+    #[lean(raw = lower)]
+    #[lean(raw = upper)]
     pub struct Roo<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     pub struct RooHasRcoIntersection<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

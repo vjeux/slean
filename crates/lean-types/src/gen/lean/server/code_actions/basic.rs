@@ -241,6 +241,12 @@ impl LazyCodeActionApi for LazyCodeAction {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.Server.CodeActionResolveData", rust = crate::lean::server::code_actions::basic::CodeActionResolveData, structure)]
+    #[lean(field = "params", get = params, ty = crate::lean::data::lsp::code_actions::CodeActionParams)]
+    #[lean(field = "providerName", get = provider_name, ty = crate::init::prelude::Name)]
+    #[lean(field = "providerResultIndex", get = provider_result_index, ty = lean_obj::Nat)]
+    #[lean(mk = <crate::lean::server::code_actions::basic::CodeActionResolveData as crate::lean::server::code_actions::basic::CodeActionResolveDataApi>::mk(params, provider_name, provider_result_index))]
     pub struct CodeActionResolveData;
     pub struct LazyCodeAction;
 }

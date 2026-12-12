@@ -393,16 +393,27 @@ impl lean_obj::HashEq for kinds::LevelMVarId {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Repr)]
+    #[lean(name = "Lean.Level", rust = crate::lean::level::Level, inductive)]
+    #[lean(ctor = "zero", variant = Zero, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::zero(), fields())]
+    #[lean(reprctor = "Lean.Level.zero", variant = Zero, args())]
+    #[lean(ctor = "succ", variant = Succ, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::succ(a0), fields(a0: crate::lean::level::Level = _))]
+    #[lean(reprctor = "Lean.Level.succ", variant = Succ, args(a0))]
+    #[lean(ctor = "max", variant = Max, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::max(a0, a1), fields(a0: crate::lean::level::Level = _, a1: crate::lean::level::Level = _))]
+    #[lean(reprctor = "Lean.Level.max", variant = Max, args(a0, a1))]
+    #[lean(ctor = "imax", variant = Imax, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::imax(a0, a1), fields(a0: crate::lean::level::Level = _, a1: crate::lean::level::Level = _))]
+    #[lean(reprctor = "Lean.Level.imax", variant = Imax, args(a0, a1))]
+    #[lean(ctor = "param", variant = Param, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::param(a0), fields(a0: crate::init::prelude::Name = _))]
+    #[lean(reprctor = "Lean.Level.param", variant = Param, args(a0))]
+    #[lean(ctor = "mvar", variant = Mvar, mk = <crate::lean::level::Level as crate::lean::level::LevelApi>::mvar(a0), fields(a0: crate::lean::level::LevelMVarId = _))]
+    #[lean(reprctor = "Lean.Level.mvar", variant = Mvar, args(a0))]
     pub struct Level;
     pub struct Context;
     pub struct Result;
-    #[derive(
-        lean_derive::BEq, lean_derive::Hashable, lean_derive::Repr, lean_derive::Inhabited,
-    )]
+    #[derive(lean_derive::BEq, lean_derive::Hashable, lean_derive::Inhabited)]
     #[lean(default = <crate::lean::level::LevelMVarId as crate::lean::level::LevelMVarIdApi>::mk(<crate::init::prelude::Name as crate::init::prelude::NameApi>::anonymous()))]
     #[lean(name = "Lean.LevelMVarId", rust = crate::lean::level::LevelMVarId, structure)]
     #[lean(field = "name", get = name, ty = crate::init::prelude::Name)]
     #[lean(raw = name)]
-    #[lean(reprfield = "name", get = name)]
     pub struct LevelMVarId;
 }

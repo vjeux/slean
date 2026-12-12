@@ -187,5 +187,12 @@ impl crate::BoxedScalar for Gate {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Hashable)]
+    #[lean(name = "Std.Tactic.BVDecide.BoolExpr", rust = crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0>, inductive)]
+    #[lean(ctor = "literal", variant = Literal, mk = <crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> as crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExprApi<T0>>::literal(a0), fields(a0: T0 = _))]
+    #[lean(ctor = "const", variant = Const, mk = <crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> as crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExprApi<T0>>::r#const(a0), fields(a0: bool = _))]
+    #[lean(ctor = "not", variant = Not, mk = <crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> as crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExprApi<T0>>::not(a0), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> = _))]
+    #[lean(ctor = "gate", variant = Gate, mk = <crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> as crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExprApi<T0>>::gate(a0, a1, a2), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::Gate = _, a1: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> = _, a2: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> = _))]
+    #[lean(ctor = "ite", variant = Ite, mk = <crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> as crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExprApi<T0>>::ite(a0, a1, a2), fields(a0: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> = _, a1: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> = _, a2: crate::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<T0> = _))]
     pub struct BoolExpr<T0>(core::marker::PhantomData<fn() -> (T0,)>);
 }

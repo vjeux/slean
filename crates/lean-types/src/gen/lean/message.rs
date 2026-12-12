@@ -1573,6 +1573,17 @@ impl crate::BoxedScalar for TraceResult {
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
     pub struct AddMessageContext<T0>(core::marker::PhantomData<fn() -> (T0,)>);
+    #[derive(lean_derive::ToJson, lean_derive::FromJson)]
+    #[lean(name = "Lean.BaseMessage", rust = crate::lean::message::BaseMessage<T0>, structure)]
+    #[lean(field = "fileName", get = file_name, ty = lean_obj::LString)]
+    #[lean(field = "pos", get = pos, ty = crate::lean::data::position::Position)]
+    #[lean(field = "endPos", get = end_pos, ty = crate::Option<crate::lean::data::position::Position>)]
+    #[lean(field = "keepFullRange", get = keep_full_range, ty = bool)]
+    #[lean(field = "severity", get = severity, ty = crate::lean::message::MessageSeverity)]
+    #[lean(field = "isSilent", get = is_silent, ty = bool)]
+    #[lean(field = "caption", get = caption, ty = lean_obj::LString)]
+    #[lean(field = "data", get = data, ty = T0)]
+    #[lean(mk = <crate::lean::message::BaseMessage<T0> as crate::lean::message::BaseMessageApi<T0>>::mk(file_name, pos, end_pos, keep_full_range, severity, is_silent, caption, data))]
     pub struct BaseMessage<T0>(core::marker::PhantomData<fn() -> (T0,)>);
     #[derive(lean_derive::Inhabited)]
     #[lean(default = <crate::lean::message::MessageData as crate::lean::message::MessageDataApi>::of_goal(<crate::lean::expr::MVarId as crate::derive::Inhabited>::default_value()))]

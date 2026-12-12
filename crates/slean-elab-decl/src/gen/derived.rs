@@ -66,6 +66,22 @@ pub fn lean_elab_command_inst_inhabited_pre_elab_header_result()
         ),
     )
 }
+/// `Lean.Elab.Command.Structure.instReprStructFieldDefault.repr`.
+pub fn lean_elab_command_structure_inst_repr_struct_field_default_repr(
+    x: lean_types::lean::elab::structure::StructFieldDefault,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Command.Structure.instReprStructFieldDefault.repr`.
+    pap fn lean_elab_command_structure_inst_repr_struct_field_default_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Command_Structure_instReprStructFieldDefault_repr___boxed" / 2;
+}
+/// `Lean.Elab.Command.Structure.instReprStructFieldDefault`: the closure over its one method.
+pub fn lean_elab_command_structure_inst_repr_struct_field_default()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::structure::StructFieldDefault> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::structure::StructFieldDefault> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::structure::StructFieldDefault>>::mk(lean_obj::Value::into_obj(lean_elab_command_structure_inst_repr_struct_field_default_closure()))
+}
 /// `Lean.Elab.Command.Structure.instInhabitedStructFieldInfo.default`.
 pub fn lean_elab_command_structure_inst_inhabited_struct_field_info_default()
 -> lean_types::lean::elab::structure::StructFieldInfo {

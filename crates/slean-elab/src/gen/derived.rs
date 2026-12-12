@@ -421,6 +421,29 @@ pub fn lean_elab_structural_inst_inhabited_ind_group_inst() -> lean_types::init:
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst>>::mk(<lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst as Inhabited>::default_value())
 }
+/// `Lean.Elab.Structural.instReprIndGroupInst.repr`.
+pub fn lean_elab_structural_inst_repr_ind_group_inst_repr(
+    x: lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Structural.instReprIndGroupInst.repr`.
+    pap fn lean_elab_structural_inst_repr_ind_group_inst_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Structural_instReprIndGroupInst_repr___boxed" / 2;
+}
+/// `Lean.Elab.Structural.instReprIndGroupInst`: the closure over its one method.
+pub fn lean_elab_structural_inst_repr_ind_group_inst() -> lean_types::init::data::repr::Repr<
+    lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
+> {
+    <lean_types::init::data::repr::Repr<
+        lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
+    > as lean_types::init::data::repr::ReprApi<
+        lean_types::lean::elab::pre_definition::structural::ind_group_info::IndGroupInst,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_elab_structural_inst_repr_ind_group_inst_closure(),
+    ))
+}
 /// `Lean.Elab.Tactic.instInhabitedState.default`.
 pub fn lean_elab_tactic_inst_inhabited_state_default()
 -> lean_types::lean::elab::term::term_elab_m::TacticState {
@@ -468,6 +491,22 @@ pub fn lean_elab_term_inst_inhabited_elab_elim_info_default()
 pub fn lean_elab_term_inst_inhabited_elab_elim_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::app::ElabElimInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::app::ElabElimInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::app::ElabElimInfo>>::mk(<lean_types::lean::elab::app::ElabElimInfo as Inhabited>::default_value())
+}
+/// `Lean.Elab.Term.instReprElabElimInfo.repr`.
+pub fn lean_elab_term_inst_repr_elab_elim_info_repr(
+    x: lean_types::lean::elab::app::ElabElimInfo,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Elab.Term.instReprElabElimInfo.repr`.
+    pap fn lean_elab_term_inst_repr_elab_elim_info_closure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instReprElabElimInfo_repr___boxed" / 2;
+}
+/// `Lean.Elab.Term.instReprElabElimInfo`: the closure over its one method.
+pub fn lean_elab_term_inst_repr_elab_elim_info()
+-> lean_types::init::data::repr::Repr<lean_types::lean::elab::app::ElabElimInfo> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::elab::app::ElabElimInfo> as lean_types::init::data::repr::ReprApi<lean_types::lean::elab::app::ElabElimInfo>>::mk(lean_obj::Value::into_obj(lean_elab_term_inst_repr_elab_elim_info_closure()))
 }
 /// `Lean.Elab.Term.instInhabitedLetRecToLift.default`.
 pub fn lean_elab_term_inst_inhabited_let_rec_to_lift_default()

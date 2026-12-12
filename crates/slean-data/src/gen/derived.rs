@@ -713,6 +713,21 @@ pub fn lean_elab_inst_inhabited_term_info()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TermInfo> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::elab::info_tree::types::TermInfo> as lean_types::init::prelude::InhabitedApi<lean_types::lean::elab::info_tree::types::TermInfo>>::mk(<lean_types::lean::elab::info_tree::types::TermInfo as Inhabited>::default_value())
 }
+/// `Lean.instReprExpr.repr`.
+pub fn lean_inst_repr_expr_repr(
+    x: lean_types::lean::expr::Expr,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprExpr.repr`.
+    pap fn lean_inst_repr_expr_closure() -> lean_obj::closure::Closure = "l_Lean_instReprExpr_repr___boxed" / 2;
+}
+/// `Lean.instReprExpr`: the closure over its one method.
+pub fn lean_inst_repr_expr() -> lean_types::init::data::repr::Repr<lean_types::lean::expr::Expr> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::expr::Expr> as lean_types::init::data::repr::ReprApi<lean_types::lean::expr::Expr>>::mk(lean_obj::Value::into_obj(lean_inst_repr_expr_closure()))
+}
 /// `Lean.instInhabitedExprStructEq.default`.
 pub fn lean_inst_inhabited_expr_struct_eq_default() -> lean_types::lean::expr::ExprStructEq {
     <lean_types::lean::expr::ExprStructEq as Inhabited>::default_value()
@@ -1309,6 +1324,22 @@ pub fn lean_html_syntax_inst_repr_tag_view()
 -> lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> {
     <lean_types::init::data::repr::Repr<lean_types::lean::data::html::syntax::TagView> as lean_types::init::data::repr::ReprApi<lean_types::lean::data::html::syntax::TagView>>::mk(lean_obj::Value::into_obj(lean_html_syntax_inst_repr_tag_view_closure()))
 }
+/// `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
+pub fn lean_html_syntax_inst_beq_text_comments_view_beq(
+    a: &lean_types::lean::data::html::syntax::TextCommentsView,
+    b: &lean_types::lean::data::html::syntax::TextCommentsView,
+) -> bool {
+    BEq::beq(a, b)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Html.Syntax.instBEqTextCommentsView.beq`.
+    pap fn lean_html_syntax_inst_beq_text_comments_view_closure() -> lean_obj::closure::Closure = "l_Lean_Html_Syntax_instBEqTextCommentsView_beq___boxed" / 2;
+}
+/// `Lean.Html.Syntax.instBEqTextCommentsView`: the closure over its one method.
+pub fn lean_html_syntax_inst_beq_text_comments_view()
+-> lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> {
+    <lean_types::init::prelude::BEq<lean_types::lean::data::html::syntax::TextCommentsView> as lean_types::init::prelude::BEqApi<lean_types::lean::data::html::syntax::TextCommentsView>>::mk(lean_obj::Value::into_obj(lean_html_syntax_inst_beq_text_comments_view_closure()))
+}
 /// `Lean.Html.Syntax.instInhabitedTextCommentsView.default`.
 pub fn lean_html_syntax_inst_inhabited_text_comments_view_default()
 -> lean_types::lean::data::html::syntax::TextCommentsView {
@@ -1732,6 +1763,38 @@ pub fn lean_inst_inhabited_lean_options()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptions> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::util::lean_options::LeanOptions> as lean_types::init::prelude::InhabitedApi<lean_types::lean::util::lean_options::LeanOptions>>::mk(<lean_types::lean::util::lean_options::LeanOptions as Inhabited>::default_value())
 }
+/// `Lean.instReprLevel.repr`.
+pub fn lean_inst_repr_level_repr(
+    x: lean_types::lean::level::Level,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprLevel.repr`.
+    pap fn lean_inst_repr_level_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevel_repr___boxed" / 2;
+}
+/// `Lean.instReprLevel`: the closure over its one method.
+pub fn lean_inst_repr_level() -> lean_types::init::data::repr::Repr<lean_types::lean::level::Level>
+{
+    <lean_types::init::data::repr::Repr<lean_types::lean::level::Level> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::Level>>::mk(lean_obj::Value::into_obj(lean_inst_repr_level_closure()))
+}
+/// `Lean.instReprLevelMVarId.repr`.
+pub fn lean_inst_repr_level_mvar_id_repr(
+    x: lean_types::lean::level::LevelMVarId,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    lean_types::derive_hand::level_mvar_id_derived_repr::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprLevelMVarId.repr`.
+    pap fn lean_inst_repr_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevelMVarId_repr___boxed" / 2;
+}
+/// `Lean.instReprLevelMVarId`: the closure over its one method.
+pub fn lean_inst_repr_level_mvar_id()
+-> lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::LevelMVarId>>::mk(lean_obj::Value::into_obj(lean_inst_repr_level_mvar_id_closure()))
+}
 /// `Lean.instBEqLevelMVarId.beq`.
 pub fn lean_inst_beq_level_mvar_id_beq(
     a: &lean_types::lean::level::LevelMVarId,
@@ -1769,22 +1832,6 @@ pub fn lean_inst_inhabited_level_mvar_id_default() -> lean_types::lean::level::L
 pub fn lean_inst_inhabited_level_mvar_id()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::level::LevelMVarId> as lean_types::init::prelude::InhabitedApi<lean_types::lean::level::LevelMVarId>>::mk(<lean_types::lean::level::LevelMVarId as Inhabited>::default_value())
-}
-/// `Lean.instReprLevelMVarId.repr`.
-pub fn lean_inst_repr_level_mvar_id_repr(
-    x: lean_types::lean::level::LevelMVarId,
-    prec: &lean_obj::Nat,
-) -> lean_types::init::data::format::basic::Format {
-    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
-}
-lean_obj::import! {
-    /// The closure compiled code builds over `Lean.instReprLevelMVarId.repr`.
-    pap fn lean_inst_repr_level_mvar_id_closure() -> lean_obj::closure::Closure = "l_Lean_instReprLevelMVarId_repr___boxed" / 2;
-}
-/// `Lean.instReprLevelMVarId`: the closure over its one method.
-pub fn lean_inst_repr_level_mvar_id()
--> lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> {
-    <lean_types::init::data::repr::Repr<lean_types::lean::level::LevelMVarId> as lean_types::init::data::repr::ReprApi<lean_types::lean::level::LevelMVarId>>::mk(lean_obj::Value::into_obj(lean_inst_repr_level_mvar_id_closure()))
 }
 /// `Lean.instInhabitedLevelMetavarDecl.default`.
 pub fn lean_inst_inhabited_level_metavar_decl_default()
@@ -2515,6 +2562,59 @@ pub fn lean_lsp_inst_to_json_code_action_client_capabilities()
         lean_lsp_inst_to_json_code_action_client_capabilities_closure(),
     ))
 }
+/// `Lean.Lsp.instFromJsonCodeActionContext.fromJson`.
+pub fn lean_lsp_inst_from_json_code_action_context_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::code_actions::CodeActionContext,
+> {
+    except(
+        <lean_types::lean::data::lsp::code_actions::CodeActionContext as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonCodeActionContext.fromJson`.
+    pap fn lean_lsp_inst_from_json_code_action_context_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionContext_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonCodeActionContext`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_code_action_context()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::code_actions::CodeActionContext,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::code_actions::CodeActionContext,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::code_actions::CodeActionContext,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_code_action_context_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonCodeActionContext.toJson`.
+pub fn lean_lsp_inst_to_json_code_action_context_to_json(
+    x: lean_types::lean::data::lsp::code_actions::CodeActionContext,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonCodeActionContext.toJson`.
+    pap fn lean_lsp_inst_to_json_code_action_context_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCodeActionContext_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonCodeActionContext`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_code_action_context()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::code_actions::CodeActionContext,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::code_actions::CodeActionContext,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::code_actions::CodeActionContext,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_code_action_context_closure(),
+    ))
+}
 /// `Lean.Lsp.instFromJsonCodeActionDisabled.fromJson`.
 pub fn lean_lsp_inst_from_json_code_action_disabled_from_json(
     x: lean_types::lean::data::json::basic::Json,
@@ -2717,6 +2817,59 @@ pub fn lean_lsp_inst_to_json_code_action_options()
         lean_types::lean::data::lsp::code_actions::CodeActionOptions,
     >>::mk(lean_obj::Value::into_obj(
         lean_lsp_inst_to_json_code_action_options_closure(),
+    ))
+}
+/// `Lean.Lsp.instFromJsonCodeActionParams.fromJson`.
+pub fn lean_lsp_inst_from_json_code_action_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::code_actions::CodeActionParams,
+> {
+    except(
+        <lean_types::lean::data::lsp::code_actions::CodeActionParams as FromJson>::from_json::<Rt>(
+            &x,
+        ),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonCodeActionParams.fromJson`.
+    pap fn lean_lsp_inst_from_json_code_action_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonCodeActionParams_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonCodeActionParams`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_code_action_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::code_actions::CodeActionParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::code_actions::CodeActionParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::code_actions::CodeActionParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_code_action_params_closure(),
+    ))
+}
+/// `Lean.Lsp.instToJsonCodeActionParams.toJson`.
+pub fn lean_lsp_inst_to_json_code_action_params_to_json(
+    x: lean_types::lean::data::lsp::code_actions::CodeActionParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonCodeActionParams.toJson`.
+    pap fn lean_lsp_inst_to_json_code_action_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonCodeActionParams_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonCodeActionParams`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_code_action_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::code_actions::CodeActionParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::code_actions::CodeActionParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::code_actions::CodeActionParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_code_action_params_closure(),
     ))
 }
 /// `Lean.Lsp.instToJsonColor.toJson`.
@@ -7080,6 +7233,36 @@ pub fn lean_lsp_inst_to_json_prepare_rename_params()
         lean_lsp_inst_to_json_prepare_rename_params_closure(),
     ))
 }
+/// `Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson`.
+pub fn lean_lsp_inst_from_json_publish_diagnostics_params_from_json(
+    x: lean_types::lean::data::json::basic::Json,
+) -> lean_types::init::prelude::Except<
+    lean_obj::LString,
+    lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+> {
+    except(
+        <lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams as FromJson>::from_json::<
+            Rt,
+        >(&x),
+    )
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instFromJsonPublishDiagnosticsParams.fromJson`.
+    pap fn lean_lsp_inst_from_json_publish_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instFromJsonPublishDiagnosticsParams_fromJson" / 1;
+}
+/// `Lean.Lsp.instFromJsonPublishDiagnosticsParams`: the closure over its one method.
+pub fn lean_lsp_inst_from_json_publish_diagnostics_params()
+-> lean_types::lean::data::json::from_to_json::basic::FromJson<
+    lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::FromJson<
+        lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    > as lean_types::lean::data::json::from_to_json::basic::FromJsonApi<
+        lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_from_json_publish_diagnostics_params_closure(),
+    ))
+}
 /// `Lean.Lsp.instInhabitedPublishDiagnosticsParams.default`.
 pub fn lean_lsp_inst_inhabited_publish_diagnostics_params_default()
 -> lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams {
@@ -7091,6 +7274,29 @@ pub fn lean_lsp_inst_inhabited_publish_diagnostics_params() -> lean_types::init:
     lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
 > {
     <lean_types::init::prelude::Inhabited<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams> as lean_types::init::prelude::InhabitedApi<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams>>::mk(<lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams as Inhabited>::default_value())
+}
+/// `Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson`.
+pub fn lean_lsp_inst_to_json_publish_diagnostics_params_to_json(
+    x: lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+) -> lean_types::lean::data::json::basic::Json {
+    ToJson::to_json::<Rt>(&x)
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Lsp.instToJsonPublishDiagnosticsParams.toJson`.
+    pap fn lean_lsp_inst_to_json_publish_diagnostics_params_closure() -> lean_obj::closure::Closure = "l_Lean_Lsp_instToJsonPublishDiagnosticsParams_toJson" / 1;
+}
+/// `Lean.Lsp.instToJsonPublishDiagnosticsParams`: the closure over its one method.
+pub fn lean_lsp_inst_to_json_publish_diagnostics_params()
+-> lean_types::lean::data::json::from_to_json::basic::ToJson<
+    lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+> {
+    <lean_types::lean::data::json::from_to_json::basic::ToJson<
+        lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    > as lean_types::lean::data::json::from_to_json::basic::ToJsonApi<
+        lean_types::lean::data::lsp::diagnostics::PublishDiagnosticsParams,
+    >>::mk(lean_obj::Value::into_obj(
+        lean_lsp_inst_to_json_publish_diagnostics_params_closure(),
+    ))
 }
 /// `Lean.Lsp.instBEqRange.beq`.
 pub fn lean_lsp_inst_beq_range_beq(

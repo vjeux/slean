@@ -291,6 +291,15 @@ pub fn lean_inst_hashable_extern_entry()
 -> lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> {
     <lean_types::init::prelude::Hashable<lean_types::lean::compiler::extern_attr::ExternEntry> as lean_types::init::prelude::HashableApi<lean_types::lean::compiler::extern_attr::ExternEntry>>::mk(lean_obj::Value::into_obj(lean_inst_hashable_extern_entry_closure()))
 }
+/// `Lean.IR.instInhabitedAlt.default_1`.
+pub fn lean_ir_inst_inhabited_alt_default_1() -> lean_types::lean::compiler::ir::basic::Alt {
+    <lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value()
+}
+/// `Lean.IR.instInhabitedAlt`: its default (a one-field class is its field).
+pub fn lean_ir_inst_inhabited_alt()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Alt> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Alt>>::mk(<lean_types::lean::compiler::ir::basic::Alt as Inhabited>::default_value())
+}
 /// `Lean.IR.instBEqArg.beq`.
 pub fn lean_ir_inst_beq_arg_beq(
     a: &lean_types::lean::compiler::ir::basic::Arg,
@@ -391,6 +400,15 @@ pub fn lean_ir_inst_inhabited_expr_default() -> lean_types::lean::compiler::ir::
 pub fn lean_ir_inst_inhabited_expr()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::Expr> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::Expr>>::mk(<lean_types::lean::compiler::ir::basic::Expr as Inhabited>::default_value())
+}
+/// `Lean.IR.instInhabitedFnBody.default_1`.
+pub fn lean_ir_inst_inhabited_fn_body_default_1() -> lean_types::lean::compiler::ir::basic::FnBody {
+    <lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value()
+}
+/// `Lean.IR.instInhabitedFnBody`: its default (a one-field class is its field).
+pub fn lean_ir_inst_inhabited_fn_body()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::compiler::ir::basic::FnBody> as lean_types::init::prelude::InhabitedApi<lean_types::lean::compiler::ir::basic::FnBody>>::mk(<lean_types::lean::compiler::ir::basic::FnBody as Inhabited>::default_value())
 }
 /// `Lean.IR.instBEqIRType.beq`.
 pub fn lean_ir_inst_beq_irtype_beq(

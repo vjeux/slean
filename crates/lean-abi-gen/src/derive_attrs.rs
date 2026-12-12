@@ -32,9 +32,20 @@ const HAND_BASE: &[(&str, &[&str])] = &[
     ("lean::level::Level", &["BEq", "Hashable"]),
     ("lean::expr::FVarId", &["Repr"]),
     ("lean::expr::MVarId", &["Repr"]),
+    // `instance : Repr LMVarId` (Lean/Level.lean), declared after the derived
+    // `instReprLevelMVarId`: instance resolution gives every field the hand-written one.
+    ("lean::level::LevelMVarId", &["Repr"]),
     ("init::prelude::PosRaw", &["BEq", "Repr"]),
     ("init::system::file_path::FilePath", &["Repr"]),
     ("lean::data::json_rpc::RequestID", &["ToJson", "FromJson"]),
+    (
+        "lean::data::lsp::diagnostics::DiagnosticCode",
+        &["ToJson", "FromJson"],
+    ),
+    (
+        "lean::data::lsp::diagnostics::LeanDiagnosticTag",
+        &["ToJson", "FromJson"],
+    ),
     ("init::prelude::SubstringRaw", &["BEq", "Repr"]),
     ("init::prelude::Syntax", &["BEq"]),
     ("init::prelude::TSyntax", &["BEq"]),
@@ -99,6 +110,49 @@ const HAND_BASE: &[(&str, &[&str])] = &[
         &["ToJson"],
     ),
 ];
+
+/// Derived instances of a type whose lean-types impl is the hand-written instance its fields
+/// get (HAND_BASE): view path, class, and the function in derive_hand.rs that is the derived
+/// instance itself, for its export.
+pub const HAND_DERIVED: &[(&str, &str, &str)] = &[(
+    "lean::level::LevelMVarId",
+    "Repr",
+    "level_mvar_id_derived_repr",
+)];
+/// A `derive_emitted` path prefix: the row's export calls its HAND_DERIVED function.
+pub const HAND_DERIVED_PATH: &str = "hand-derived:";
+
+/// One-field structures over a scalar whose instances fields reach through a wrapper in
+/// derive_hand.rs (`via`): Lean type, classes, wrapper.
+const VIA: &[(&str, &[&str], &str)] = &[(
+    "Lean.Lsp.RpcRef",
+    &["ToJson", "FromJson"],
+    "crate::derive_hand::RpcRefJson",
+)];
+
+/// The wrapper a field of Lean type head `head` reaches its class through.
+pub fn via(class: &str, head: &str) -> Option<&'static str> {
+    VIA.iter()
+        .find(|(t, cs, _)| *t == head && cs.contains(&class))
+        .map(|(_, _, w)| *w)
+}
+
+/// A generic type's arguments, `<T0, T2>` (empty for none): its type parameters' names.
+pub fn generic_args(params: &[u32]) -> String {
+    if params.is_empty() {
+        return String::new();
+    }
+    let names: Vec<String> = params.iter().map(|i| format!("T{i}")).collect();
+    format!("<{}>", names.join(", "))
+}
+
+/// The derive_hand.rs function of a HAND_DERIVED instance.
+pub fn hand_derived_fn(class: &str, path: &str) -> Option<&'static str> {
+    HAND_DERIVED
+        .iter()
+        .find(|(p, c, _)| *p == path && *c == class)
+        .map(|(_, _, f)| *f)
+}
 
 fn hand_base(class: &str, path: &str) -> bool {
     HAND_BASE
@@ -378,6 +432,15 @@ impl TypeDb {
         inst: &str,
     ) -> bool {
         let mut f = format!("{inst}.{m}");
+        // A mutual block's `deriving Inhabited` names its defaults `default_1` (IR's `Alt` and
+        // `FnBody`).
+        if !decls.contains_key(&f)
+            && m == "default"
+            && decls.contains_key(&format!("{inst}.default_1"))
+        {
+            f = format!("{inst}.default_1");
+            self.derived_decl.insert((t.to_string(), class), f.clone());
+        }
         if !decls.contains_key(&f) {
             // A private type's instance is private, but the `deriving` handler's own
             // definitions (`.default`) are not: `_private.M.0.N.instInhabitedT` has
@@ -464,8 +527,14 @@ impl TypeDb {
                     .collect(),
             ));
         }
+        // A generic type derives with its type parameters bounded by the class (phase 6); a
+        // generic structure with parents stays compiled.
         let g = self.type_params(ind);
-        if !g.is_empty() {
+        if !g.is_empty()
+            && ind.ctors.iter().any(|c| {
+                (0..self.ctor_fields(ind, c).len()).any(|i| self.parent_of(ind, c, i).is_some())
+            })
+        {
             return None;
         }
         // A computed-field type (Expr, Level): its runtime constructors `<ctor>._impl` hold the
@@ -603,6 +672,25 @@ impl TypeDb {
         (p.ctors.len() == 1 && p.num_params == 0).then_some(p)
     }
 
+    /// Whether field `i` is a subobject over a generic parent (`SerialMessage extends BaseMessage
+    /// String`): the JSON and `Repr` flatten it, which [`Self::flattened`] does not do for a
+    /// generic parent yet.
+    fn generic_parent(&self, ind: &Inductive, ctor: &str, i: usize) -> bool {
+        let Some((name, Some(head))) = self.ctor_field_heads(ind, ctor).into_iter().nth(i) else {
+            return false;
+        };
+        let parent = match self.subobject_parent(ind, &name) {
+            Some(p) => p,
+            None => {
+                let last = head.rsplit('.').next().unwrap_or(&head);
+                (name == format!("to{last}")).then(|| head.clone())
+            }
+        };
+        parent
+            .and_then(|p| self.inductive(&p))
+            .is_some_and(|p| p.num_params > 0)
+    }
+
     /// The structure's fields with its parents' flattened in (`getStructureFieldsFlattened`
     /// without subobject fields); `None` when a parent's shape is not handled.
     fn flattened(
@@ -621,6 +709,9 @@ impl TypeDb {
             let expr = exprs.get(i).map(|(_, e)| *e);
             let mut get = prefix.to_vec();
             get.push(f.ident.clone());
+            if self.generic_parent(ind, &cv.lean_name, i) {
+                return None;
+            }
             if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
                 if self.trivial.contains_key(&p.name) {
                     // Represented by its only field, which the subobject view's own getter
@@ -659,14 +750,20 @@ impl TypeDb {
 
     /// The constructor expression of a structure over its flattened fields' variables (a
     /// field's variable is its getter path's last segment).
-    fn structure_mk(&self, ind: &Inductive, rust: &str, cv: &CtorView) -> Option<String> {
+    fn structure_mk(
+        &self,
+        ind: &Inductive,
+        rust: &str,
+        gargs: &str,
+        cv: &CtorView,
+    ) -> Option<String> {
         let mut args = Vec::new();
         for (i, f) in cv.fields.iter().enumerate() {
             if let Some(p) = self.parent_of(ind, &cv.lean_name, i) {
                 if !self.trivial.contains_key(&p.name) {
                     let pcv = self.ctor_view(&p, &p.ctors[0], &[]);
                     let prust = format!("crate::{}", self.view_path(&p.name)?);
-                    args.push(self.structure_mk(&p, &prust, &pcv)?);
+                    args.push(self.structure_mk(&p, &prust, "", &pcv)?);
                     continue;
                 }
                 // A one-field parent built from its field's variable (`flattened`).
@@ -685,7 +782,10 @@ impl TypeDb {
         } else {
             cv.ident.clone()
         };
-        Some(format!("<{rust} as {rust}Api>::{f}({})", args.join(", ")))
+        Some(format!(
+            "<{rust}{gargs} as {rust}Api{gargs}>::{f}({})",
+            args.join(", ")
+        ))
     }
 
     /// Whether lean-derive can derive `class` for values of `ty`: lean-types' base instances, or
@@ -729,6 +829,18 @@ impl TypeDb {
     /// Whether lean-derive can derive the class for values of `ty` (Lean type `e`): lean-types'
     /// base instances, or a type in `ok`. A single-field structure over a scalar has the scalar's
     /// Rust type but instances of its own, so a scalar type must come from the scalar itself.
+    /// A direct field: through its `VIA` wrapper (a `Lean.Lsp.RpcRef`), else [`Self::derive_ty_ok`].
+    fn field_ok(
+        &self,
+        class: &str,
+        ty: &RustTy,
+        e: Option<ExprId>,
+        ok: &FxHashSet<String>,
+    ) -> bool {
+        let head = e.and_then(|e| self.head_args(e).0);
+        head.is_some_and(|h| via(class, &h).is_some()) || self.derive_ty_ok(class, ty, e, ok)
+    }
+
     fn derive_ty_ok(
         &self,
         class: &str,
@@ -759,11 +871,14 @@ impl TypeDb {
                 .ambiguous_inst
                 .iter()
                 .any(|(p, c)| p == path && *c == class)
+                && !hand_base(class, path)
             {
                 return false;
             }
         }
         match ty {
+            // A generic type's parameter: the impl bounds it by the class.
+            RustTy::Param(_) => true,
             RustTy::Bool | RustTy::Nat | RustTy::Int | RustTy::Str => true,
             RustTy::Scalar(crate::types::Scalar::U64 | crate::types::Scalar::USize) => true,
             RustTy::Scalar(
@@ -806,7 +921,13 @@ impl TypeDb {
                 args,
                 trivial: false,
             } => {
-                args.is_empty()
+                // A generic type's application (`TaggedText SubexprInfo`): its arguments too.
+                (args.is_empty()
+                    || (ok.contains(path)
+                        && args
+                            .iter()
+                            .enumerate()
+                            .all(|(i, a)| self.derive_ty_ok(class, a, arg(i), ok))))
                     && (ok.contains(path)
                         || hand_base(class, path)
                         || (path == "init::prelude::Name" && !ord)
@@ -910,6 +1031,11 @@ impl TypeDb {
             let Some(path) = self.view_path(&ind.name) else {
                 continue;
             };
+            // A base impl in lean-types stands for the instance fields get (LevelMVarId's `Repr`):
+            // the type's own derived instance stays compiled.
+            if hand_base(class, &path) {
+                continue;
+            }
             // A computed-field type's values are built through its compiled `_override`s: only the
             // classes that read them.
             if class == "FromJson" && self.computed_type(&ind.name) {
@@ -956,7 +1082,7 @@ impl TypeDb {
                 .filter(|p| {
                     !cands[*p]
                         .iter()
-                        .all(|(t, e)| self.derive_ty_ok(class, t, *e, &ok))
+                        .all(|(t, e)| self.field_ok(class, t, *e, &ok))
                 })
                 .cloned()
                 .collect();
@@ -966,7 +1092,7 @@ impl TypeDb {
                         if !ok.contains(p) {
                             let t = tys
                                 .iter()
-                                .find(|(t, e)| !self.derive_ty_ok(class, t, *e, &ok))
+                                .find(|(t, e)| !self.field_ok(class, t, *e, &ok))
                                 .map(|(t, _)| t);
                             eprintln!("derive {class} {p}: field type {t:?}");
                         }
@@ -988,6 +1114,9 @@ impl TypeDb {
         }
         let path = self.view_path(&ind.name)?;
         let rust = format!("crate::{path}");
+        // A generic type's arguments (`<T0>`), on the type and on its Api trait.
+        let gargs = generic_args(&self.type_params(ind));
+        let rust_t = format!("{rust}{gargs}");
         if self.trivial.contains_key(&ind.name) && classes == ["LeanConfig"] {
             return self.trivial_config_attrs(ind, &rust);
         }
@@ -1009,7 +1138,7 @@ impl TypeDb {
         match self.derive_shape(ind)? {
             Shape::Enumeration(ctors) => {
                 s.push_str(&format!(
-                    "#[lean(name = \"{}\", rust = {rust}, enumeration)]\n",
+                    "#[lean(name = \"{}\", rust = {rust_t}, enumeration)]\n",
                     ind.name
                 ));
                 if classes.contains(&"LeanConfig") && self.config_unsupported(ind) {
@@ -1024,13 +1153,24 @@ impl TypeDb {
             }
             Shape::Structure(cv) => {
                 s.push_str(&format!(
-                    "#[lean(name = \"{}\", rust = {rust}, structure)]\n",
+                    "#[lean(name = \"{}\", rust = {rust_t}, structure)]\n",
                     ind.name
                 ));
                 if classes.iter().any(|c| !raw_class(c)) {
                     for f in self.flattened(ind, &cv, &[], 0)? {
+                        // A field reaching its JSON through a wrapper (`VIA`).
+                        let w = f
+                            .expr
+                            .and_then(|e| self.head_args(e).0)
+                            .and_then(|h| {
+                                classes
+                                    .iter()
+                                    .find_map(|c| via(c, &h))
+                                    .map(|w| format!(", via = {w}"))
+                            })
+                            .unwrap_or_default();
                         s.push_str(&format!(
-                            "#[lean(field = \"{}\", get = {}, ty = {})]\n",
+                            "#[lean(field = \"{}\", get = {}, ty = {}{w})]\n",
                             f.name,
                             f.get.join("."),
                             fty(&f.ty, &[])
@@ -1096,7 +1236,7 @@ impl TypeDb {
                             crate::views::upper_camel(c.rsplit('.').next().unwrap_or(c))
                         )
                     } else {
-                        self.structure_mk(ind, &rust, &cv)?
+                        self.structure_mk(ind, &rust, &gargs, &cv)?
                     };
                     s.push_str(&format!("#[lean(mk = {mk})]\n"));
                 }
@@ -1104,7 +1244,7 @@ impl TypeDb {
             }
             Shape::Inductive(ctors) => {
                 s.push_str(&format!(
-                    "#[lean(name = \"{}\", rust = {rust}, inductive)]\n",
+                    "#[lean(name = \"{}\", rust = {rust_t}, inductive)]\n",
                     ind.name
                 ));
                 if classes.contains(&"LeanConfig") && self.config_unsupported(ind) {
@@ -1126,7 +1266,7 @@ impl TypeDb {
                         })
                         .collect();
                     s.push_str(&format!(
-                        "#[lean(ctor = \"{short}\", variant = {}, mk = <{rust} as {rust}Api>::{}({}), fields({}))]\n",
+                        "#[lean(ctor = \"{short}\", variant = {}, mk = <{rust_t} as {rust}Api{gargs}>::{}({}), fields({}))]\n",
                         c.variant,
                         c.ident,
                         args.join(", "),

@@ -598,6 +598,22 @@ pub fn lean_inst_inhabited_transform_step()
 -> lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> {
     <lean_types::init::prelude::Inhabited<lean_types::lean::meta::transform::TransformStep> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::transform::TransformStep>>::mk(<lean_types::lean::meta::transform::TransformStep as Inhabited>::default_value())
 }
+/// `Lean.instReprTransformStep.repr`.
+pub fn lean_inst_repr_transform_step_repr(
+    x: lean_types::lean::meta::transform::TransformStep,
+    prec: &lean_obj::Nat,
+) -> lean_types::init::data::format::basic::Format {
+    Repr::repr_prec::<Rt>(&x, lean_types::derive::prec_of(prec))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.instReprTransformStep.repr`.
+    pap fn lean_inst_repr_transform_step_closure() -> lean_obj::closure::Closure = "l_Lean_instReprTransformStep_repr___boxed" / 2;
+}
+/// `Lean.instReprTransformStep`: the closure over its one method.
+pub fn lean_inst_repr_transform_step()
+-> lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> {
+    <lean_types::init::data::repr::Repr<lean_types::lean::meta::transform::TransformStep> as lean_types::init::data::repr::ReprApi<lean_types::lean::meta::transform::TransformStep>>::mk(lean_obj::Value::into_obj(lean_inst_repr_transform_step_closure()))
+}
 /// `Lean.Meta.instInhabitedPersistentSynthInstanceCache.default`.
 pub fn lean_meta_inst_inhabited_persistent_synth_instance_cache_default()
 -> lean_types::lean::meta::basic::PersistentSynthInstanceCache {
