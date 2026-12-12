@@ -939,6 +939,29 @@ pub fn add_term_suggestions(
     )
 }
 
+/// `attribute [builtin_widget_module] Hint.tryThisDiffWidget` (TryThis.lean:30): the widget
+/// module's value is the declaration's global (slean-meta's generated constant), so this body never
+/// runs.
+#[lean_obj::builtin_registrar(
+    "Lean.Widget.addBuiltinModule",
+    names = "Lean.Meta.Hint.tryThisDiffWidget",
+    arity = "0",
+    decl = "Lean.Meta.Hint.tryThisDiffWidget",
+    lean_src = "Lean/Meta/Tactic/TryThis.lean:30"
+)]
+pub fn try_this_diff_widget_registration() {}
+
+/// `attribute [builtin_widget_module] Hint.textInsertionWidget` (TryThis.lean:31): the widget
+/// module's value is the declaration's global (slean-meta's generated constant).
+#[lean_obj::builtin_registrar(
+    "Lean.Widget.addBuiltinModule",
+    names = "Lean.Meta.Hint.textInsertionWidget",
+    arity = "0",
+    decl = "Lean.Meta.Hint.textInsertionWidget",
+    lean_src = "Lean/Meta/Tactic/TryThis.lean:31"
+)]
+pub fn text_insertion_widget_registration() {}
+
 /// `tryThisProvider params snap` (the builtin code action provider): a quickfix for each
 /// `TryThisInfo` in the snapshot's info tree whose syntax spans lines overlapping the requested
 /// range, applying its edit to the document.
