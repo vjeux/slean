@@ -2527,7 +2527,6 @@ lean::environment::main_module
 lean::environment::mark_all_exported
 lean::environment::mark_recording_start
 lean::environment::mk_empty_environment
-lean::environment::mk_fallback_const_info
 lean::environment::modify_state_core
 lean::environment::of_kernel_env
 lean::environment::panic_unlogged_write
@@ -3859,7 +3858,6 @@ lean::meta::tactic::f_var_subst::insert
 lean::meta::tactic::f_var_subst::is_empty
 lean::meta::tactic::f_var_subst::local_decl_apply_f_var_subst
 lean::meta::tactic::fun_ind_collect::INST_EMPTY_COLLECTION_SEEN_CALLS
-lean::meta::tactic::fun_ind_collect::push
 lean::meta::tactic::fun_ind_info::INST_INHABITED_FUN_IND_INFO_DEFAULT
 lean::meta::tactic::fun_ind_info::get_fun_cases_name
 lean::meta::tactic::fun_ind_info::get_fun_ind_info_q
