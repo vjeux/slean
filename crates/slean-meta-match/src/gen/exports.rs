@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f1c60555af3e5303
+//! ports.txt fingerprint: dd0008fd1def7954
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -620,6 +620,29 @@ lean_obj::export! {
     port "_private.Lean.Meta.IndPredBelow.0.Lean.Meta.IndPredBelow.initFn._@.Lean.Meta.IndPredBelow.3441964792._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_ind_pred_below {
         fn l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_initFn_00___x40_Lean_Meta_IndPredBelow_3441964792____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Meta_IndPredBelow_0__Lean_Meta_IndPredBelow_initFn_00___x40_Lean_Meta_IndPredBelow_3441964792____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_meta_match = "Lean.Meta.Match";
+    initializers runtime_initialize_Lean_Meta_Match, meta_initialize_Lean_Meta_Match, initialize_Lean_Meta_Match;
+    imports [
+        Lean_Meta_Match_MatchPatternAttr: runtime_initialize_Lean_Meta_Match_MatchPatternAttr, initialize_Lean_Meta_Match_MatchPatternAttr;
+        Lean_Meta_Match_Match: runtime_initialize_Lean_Meta_Match_Match, initialize_Lean_Meta_Match_Match;
+        Lean_Meta_Match_CaseValues: runtime_initialize_Lean_Meta_Match_CaseValues, initialize_Lean_Meta_Match_CaseValues;
+        Lean_Meta_Match_CaseArraySizes: runtime_initialize_Lean_Meta_Match_CaseArraySizes, initialize_Lean_Meta_Match_CaseArraySizes;
+        Lean_Meta_Match_MatchEqs: runtime_initialize_Lean_Meta_Match_MatchEqs, initialize_Lean_Meta_Match_MatchEqs;
+    ];
+    phases runtime [runtime_initialize_Lean_Meta_Match_MatchPatternAttr, runtime_initialize_Lean_Meta_Match_Match, runtime_initialize_Lean_Meta_Match_CaseValues, runtime_initialize_Lean_Meta_Match_CaseArraySizes, runtime_initialize_Lean_Meta_Match_MatchEqs] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Meta.Match.0.Lean.initFn._@.Lean.Meta.Match.3442551600._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_match {
+        fn l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -2173,14 +2196,6 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    pending lean_meta_match_pending;
-    port "_private.Lean.Meta.Match.0.Lean.initFn._@.Lean.Meta.Match.3442551600._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_match {
-        fn l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2_(x0: void) -> eio ();
-        boxed l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2____boxed;
-    }
-}
-
-lean_obj::export! {
     pending lean_meta_match_match_pending;
     port "_private.Lean.Meta.Match.Match.0.Lean.Meta.Match.initFn._@.Lean.Meta.Match.Match.3141877250._hygCtx._hyg.4" = crate::match_startup::init_fn_backward_match_sparse_cases {
         fn l___private_Lean_Meta_Match_Match_0__Lean_Meta_Match_initFn_00___x40_Lean_Meta_Match_Match_3141877250____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
@@ -2221,5 +2236,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_compiler_lcnf_withptreq, lean_meta_constructions, lean_meta_constructions_brecon, lean_meta_constructions_caseson, lean_meta_constructions_casesonsamector, lean_meta_constructions_ctorelim, lean_meta_constructions_ctoridx, lean_meta_constructions_noconfusion, lean_meta_constructions_recon, lean_meta_constructions_sparsecaseson, lean_meta_constructions_sparsecasesoneq, lean_meta_indpredbelow, lean_meta_match_alttelescopes, lean_meta_match_basic, lean_meta_match_casearraysizes, lean_meta_match_casevalues, lean_meta_match_mvarrenaming, lean_meta_match_match, lean_meta_match_matcheqs, lean_meta_match_matcheqsext, lean_meta_match_matchpatternattr, lean_meta_match_matcherapp, lean_meta_match_matcherapp_basic, lean_meta_match_matcherapp_transform, lean_meta_match_matcherinfo, lean_meta_match_namedpatterns, lean_meta_match_rewrite, lean_meta_match_simph, lean_meta_match_solveoverlap, lean_meta_match_value, lean_meta_sizeof, lean_shell];
+    entry_points [lean_compiler_lcnf_withptreq, lean_meta_constructions, lean_meta_constructions_brecon, lean_meta_constructions_caseson, lean_meta_constructions_casesonsamector, lean_meta_constructions_ctorelim, lean_meta_constructions_ctoridx, lean_meta_constructions_noconfusion, lean_meta_constructions_recon, lean_meta_constructions_sparsecaseson, lean_meta_constructions_sparsecasesoneq, lean_meta_indpredbelow, lean_meta_match, lean_meta_match_alttelescopes, lean_meta_match_basic, lean_meta_match_casearraysizes, lean_meta_match_casevalues, lean_meta_match_mvarrenaming, lean_meta_match_match, lean_meta_match_matcheqs, lean_meta_match_matcheqsext, lean_meta_match_matchpatternattr, lean_meta_match_matcherapp, lean_meta_match_matcherapp_basic, lean_meta_match_matcherapp_transform, lean_meta_match_matcherinfo, lean_meta_match_namedpatterns, lean_meta_match_rewrite, lean_meta_match_simph, lean_meta_match_solveoverlap, lean_meta_match_value, lean_meta_sizeof, lean_shell];
 }

@@ -273,6 +273,6 @@ Lean.Elab.Command.Structure.instInhabitedState.default = derived::lean_elab_comm
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
-# pending (generated constants, off until their landing gate): Lean.Elab.Command.reprove = gen_constants::c_l_lean_elab_command_reprove
-# pending (generated constants, off until their landing gate): Lean.testExternCmd = gen_constants::c_l_lean_testexterncmd
+Lean.Elab.Command.reprove = gen_constants::c_l_lean_elab_command_reprove
+Lean.testExternCmd = gen_constants::c_l_lean_testexterncmd
 # ---- end of generated constants ----
