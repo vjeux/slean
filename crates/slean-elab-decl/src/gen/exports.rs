@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cf34976b0e7b5cc2
+//! ports.txt fingerprint: eef9f671445113fd
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -1162,6 +1162,16 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_Structure_0__Lean_Elab_Command_initFn_00___x40_Lean_Elab_Structure_3541201813____hygCtx___hyg_4____boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_util_reprove_pending;
+    global l_Lean_Elab_Command_reprove = crate::gen_constants::c_l_lean_elab_command_reprove;
+}
+
+lean_obj::export! {
+    pending lean_util_testextern_pending;
+    global l_Lean_testExternCmd = crate::gen_constants::c_l_lean_testexterncmd;
 }
 
 lean_obj::export! {

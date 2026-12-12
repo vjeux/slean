@@ -267,3 +267,8 @@ Lean.Elab.Term.CollectPatternVars.instInhabitedContext.default = derived::lean_e
 Lean.Elab.Term.CollectPatternVars.instInhabitedState = derived::lean_elab_term_collect_pattern_vars_inst_inhabited_state
 Lean.Elab.Term.CollectPatternVars.instInhabitedState.default = derived::lean_elab_term_collect_pattern_vars_inst_inhabited_state_default
 # ---- end of derived instances ----
+
+# ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+# pending (generated constants, off until their landing gate): Lean.Elab.Command.reprove = gen_constants::c_l_lean_elab_command_reprove
+# pending (generated constants, off until their landing gate): Lean.testExternCmd = gen_constants::c_l_lean_testexterncmd
+# ---- end of generated constants ----
