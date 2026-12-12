@@ -6971,6 +6971,7 @@ Lake.registerOrderedTagAttribute._lam_8 = util::ordered_tag_attribute::rota_lam_
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.versionStringCore
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.versionString
 # unreferenced (oracle refscan 897f378b: no reference in slean or Mathlib's compiled code): Lake.uiVersionString
+# unreferenced (oracle refscan 9a1b3704: no reference in slean or Mathlib's compiled code): Lake.decodeVersionTags
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lake.instSmartInsertBackend = gen_constants::c_l_lake_instsmartinsertbackend
