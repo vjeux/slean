@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e6870b5938e632d3
+//! ports.txt fingerprint: d80ae6cf5a835dfa
 
 lean_obj::export! {
     module lean_elab_deriving = "Lean.Elab.Deriving";
@@ -722,6 +722,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprInstanceCmds" = crate::elab::deriving::to_expr::exports::mk_to_expr_instance_cmds {
         fn l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceCmds(x0: &lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: void) -> eio lean_obj::LArray<lean_types::init::prelude::Syntax> via lean_types::monad::TermM<'_>;
         boxed l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceCmds___boxed;
+    }
+    port "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.mkToExprInstanceHandler" = crate::elab::deriving::to_expr::exports::mk_to_expr_instance_handler {
+        fn l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceHandler(x0: lean_obj::LArray<lean_types::init::prelude::Name>, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CommandM<'_>;
+        boxed l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_mkToExprInstanceHandler___boxed;
     }
     port "_private.Lean.Elab.Deriving.ToExpr.0.Lean.Elab.Deriving.ToExpr.initFn._@.Lean.Elab.Deriving.ToExpr.1932707508._hygCtx._hyg.2" = crate::deriving_startup::init_fn_deriving_to_expr {
         fn l___private_Lean_Elab_Deriving_ToExpr_0__Lean_Elab_Deriving_ToExpr_initFn_00___x40_Lean_Elab_Deriving_ToExpr_1932707508____hygCtx___hyg_2_(x0: void) -> eio ();
