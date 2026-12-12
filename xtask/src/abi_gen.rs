@@ -851,6 +851,8 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let t1 = std::time::Instant::now();
     let mut st = slean_term::Local::new(tdb.db.terms());
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
+    // spec 016 FR53: the Lean-core symbols compiled code downstream calls, by module.
+    let downstream = downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?;
     stamp("referenced_symbols", t1);
     if !monads.is_empty() {
         // spec 016 FR41/FR42: a port is in a changed monad's crate when its type mentions every
@@ -1136,6 +1138,55 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                         if !miss.is_empty() {
                             for (n, why) in &generated.skipped[before_skipped..] {
                                 eprintln!("computed-skip: {module}: {n}: {why}");
+                            }
+                        }
+                    }
+                }
+                // spec 016 FR53: the functions compiled code downstream of Lean calls (Mathlib's
+                // and its packages': `porting/downstream-refs.tsv`) that nothing else of the
+                // module provides (a port with its boxed and `_redArg` forms, an extern's boxed
+                // form, a generated constant) are translated from their IR and ported, always on.
+                if let Some(syms) = downstream.get(module.as_str()) {
+                    let mut provided: BTreeSet<String> = skip.clone();
+                    provided.extend(parts.extern_boxed.iter().map(|e| e.0.clone()));
+                    provided.extend(generated.port_symbols.iter().cloned());
+                    let mut fn_targets: Vec<String> = vec![];
+                    for s in syms {
+                        let base = s.strip_suffix("___boxed").unwrap_or(s);
+                        if provided.contains(s) || provided.contains(base) {
+                            continue;
+                        }
+                        // The compiler-made functions (specializations, lambdas, `_redArg` forms);
+                        // a declaration of the source is its owner's port.
+                        let made = base.ends_with("___redArg")
+                            || base.contains("___lam__")
+                            || (base.contains("___at___") && base.contains("_spec"));
+                        if !made {
+                            continue;
+                        }
+                        if !fn_targets.iter().any(|t| t == base) {
+                            fn_targets.push(base.to_string());
+                        }
+                    }
+                    if !fn_targets.is_empty() {
+                        let o = obj.join(module.replace('.', "/")).with_extension("o");
+                        let linkable = crate::symbols::object_undefined(&o)?;
+                        let before = generated.ports.len();
+                        let before_skipped = generated.skipped.len();
+                        lean_abi_gen::calls::constants::translate_functions(
+                            &mut generated,
+                            &ir.decls,
+                            &env,
+                            &fn_targets,
+                            &ported,
+                            &linkable,
+                        );
+                        for (d, f) in &generated.ports[before..] {
+                            auto_on.insert(format!("{d} = gen_constants::{f}"));
+                        }
+                        if report {
+                            for (n, why) in &generated.skipped[before_skipped..] {
+                                eprintln!("downstream-skip: {module}: {n}: {why}");
                             }
                         }
                     }
@@ -4288,4 +4339,29 @@ fn add_derived_module(c: &str) -> Result<(), String> {
     }
     eprintln!("abi-gen --safe: {c} gets a derived module (lib.rs, Cargo.toml)");
     Ok(())
+}
+
+/// spec 016 FR53: `porting/downstream-refs.tsv`, the Lean-core symbols compiled code downstream of
+/// Lean (Mathlib and its packages) calls, `module<TAB>symbol` a line (`#` comments), by module; no
+/// file is no symbols.
+fn downstream_refs(
+    path: &std::path::Path,
+) -> Result<std::collections::BTreeMap<String, Vec<String>>, String> {
+    let mut out: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+    let Ok(text) = std::fs::read_to_string(path) else {
+        return Ok(out);
+    };
+    for (i, line) in text.lines().enumerate() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (m, s) = line
+            .split_once('\t')
+            .ok_or_else(|| format!("{}:{}: not `module<TAB>symbol`", path.display(), i + 1))?;
+        out.entry(m.trim().to_string())
+            .or_default()
+            .push(s.trim().to_string());
+    }
+    Ok(out)
 }
