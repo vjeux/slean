@@ -252,6 +252,11 @@ pub fn elab_m_revert(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mrevert",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRevert",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Revert.lean:85"
+    )]
     pub fn elab_m_revert(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_revert(t, &stx)

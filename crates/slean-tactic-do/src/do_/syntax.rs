@@ -247,6 +247,11 @@ pub mod exports {
         super::unexpand_post_cond_may_throw(m)
     }
 
+    #[lean_obj::builtin_term_elab(
+        "Std.Do.triple",
+        decl = "_private.Lean.Elab.Tactic.Do.Syntax.0.Std.Do.elabTriple",
+        lean_src = "Lean/Elab/Tactic/Do/Syntax.lean:37"
+    )]
     pub fn elab_triple(
         m: &mut TermM<'_>,
         stx: Syntax,

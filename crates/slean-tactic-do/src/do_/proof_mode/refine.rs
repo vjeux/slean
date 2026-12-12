@@ -367,12 +367,22 @@ pub fn elab_m_refine(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mrefine",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMRefine",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Refine.lean:67"
+    )]
     pub fn elab_m_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_refine(t, &stx)
     }
     use lean_types::Option as LOption;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mexists",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMExists",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Refine.lean:83"
+    )]
     pub fn elab_m_exists(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_exists(t, &stx)
