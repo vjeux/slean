@@ -10,7 +10,6 @@
 //! `rt::builtin::run`) is reached from the `init!` steps alone.
 
 use crate::{Obj, Value as _};
-use std::collections::HashMap;
 use std::sync::OnceLock;
 
 /// What an entry registers: the kind of the `_regBuiltin…` init entry it replaces.
@@ -244,6 +243,49 @@ pub fn entries() -> &'static [BuiltinEntry] {
     }
 }
 
+/// The length of `decl` without its macro scope (`X._@.M._hygCtx._hyg.N` → `X`'s).
+const fn erased_len(d: &[u8]) -> usize {
+    let mut i = 0;
+    while i + 4 <= d.len() {
+        if d[i] == b'.' && d[i + 1] == b'_' && d[i + 2] == b'@' && d[i + 3] == b'.' {
+            return i;
+        }
+        i += 1;
+    }
+    d.len()
+}
+
+/// `decl`'s bytes without its macro scope.
+fn erased(d: &str) -> &[u8] {
+    &d.as_bytes()[..erased_len(d.as_bytes())]
+}
+
+/// spec 002 FR19: the registry's index key of a step: FNV-1a over the module, the declaration
+/// with any macro scope erased, the kind and the ordinal. `const`, so the glue's init steps carry
+/// theirs as constants (the startup check: a SipHash-keyed map cost ~6 M instructions).
+pub const fn key(module: &str, decl: &str, kind: BuiltinKind, ordinal: u32) -> u64 {
+    const PRIME: u64 = 0x0000_0100_0000_01b3;
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    let m = module.as_bytes();
+    let mut i = 0;
+    while i < m.len() {
+        h = (h ^ m[i] as u64).wrapping_mul(PRIME);
+        i += 1;
+    }
+    // Separators no name byte equals (names are UTF-8).
+    h = (h ^ 0xff).wrapping_mul(PRIME);
+    let d = decl.as_bytes();
+    let end = erased_len(d);
+    let mut i = 0;
+    while i < end {
+        h = (h ^ d[i] as u64).wrapping_mul(PRIME);
+        i += 1;
+    }
+    h = (h ^ 0xfe).wrapping_mul(PRIME);
+    h = (h ^ kind as u64).wrapping_mul(PRIME);
+    (h ^ ordinal as u64).wrapping_mul(PRIME)
+}
+
 /// The entry registering the `ordinal`-th `kind` step (from 0) of the declaration `decl` of
 /// `module`, if a ported function carries it. An entry's declaration is found by its name with
 /// any macro scope erased (`X._@.M._hygCtx._hyg.N` as `X`), the name the init steps give a
@@ -254,30 +296,57 @@ pub fn find(
     kind: BuiltinKind,
     ordinal: u32,
 ) -> Option<&'static BuiltinEntry> {
-    type Index = HashMap<(&'static str, &'static str, BuiltinKind, u32), usize>;
-    static INDEX: OnceLock<Index> = OnceLock::new();
-    let erased = |d: &'static str| d.split_once("._@.").map_or(d, |(base, _)| base);
+    find_key(
+        key(module, decl, kind, ordinal),
+        module,
+        decl,
+        kind,
+        ordinal,
+    )
+}
+
+/// [`find`] with the step's [`key`] already computed (the glue's constant).
+pub fn find_key(
+    k: u64,
+    module: &str,
+    decl: &str,
+    kind: BuiltinKind,
+    ordinal: u32,
+) -> Option<&'static BuiltinEntry> {
+    // The entries' keys, sorted: built once, on the first lookup.
+    static INDEX: OnceLock<Vec<(u64, u32)>> = OnceLock::new();
     let index = INDEX.get_or_init(|| {
-        entries()
+        let mut v: Vec<(u64, u32)> = entries()
             .iter()
             .enumerate()
             .filter(|(_, e)| !e.module.is_empty())
-            .map(|(i, e)| ((e.module, erased(e.decl), e.kind(), e.ordinal), i))
-            .collect()
+            .map(|(i, e)| (key(e.module, e.decl, e.kind(), e.ordinal), i as u32))
+            .collect();
+        v.sort_unstable();
+        v
     });
-    let decl = decl.split_once("._@.").map_or(decl, |(base, _)| base);
-    if let Some(&i) = index.get(&(module, decl, kind, ordinal)) {
-        return Some(&entries()[i]);
+    let hit = |k: u64, ordinal: u32| -> Option<&'static BuiltinEntry> {
+        let from = index.partition_point(|&(x, _)| x < k);
+        index[from..]
+            .iter()
+            .take_while(|&&(x, _)| x == k)
+            .map(|&(_, i)| &entries()[i as usize])
+            .find(|e| {
+                e.module == module
+                    && e.kind() == kind
+                    && e.ordinal == ordinal
+                    && erased(e.decl) == erased(decl)
+            })
+    };
+    if let Some(e) = hit(k, ordinal) {
+        return Some(e);
     }
     // A declaration's later doc string or ranges step registers them again (Lean's
     // `builtin_doc` on a declaration whose other builtin attribute already registers them: one
     // `addBuiltinDocString`/`addBuiltinDeclarationRanges` each, of the same values): its
     // entry is the ordinal-0 one.
     let again = matches!(kind, BuiltinKind::DocString | BuiltinKind::DeclRange) && ordinal > 0;
-    let &i = again
-        .then(|| index.get(&(module, decl, kind, 0)))
-        .flatten()?;
-    Some(&entries()[i])
+    again.then(|| hit(key(module, decl, kind, 0), 0)).flatten()
 }
 
 /// spec 002 FR19: the closure of a function declaration, as `mkConst` of it compiles: its boxed
