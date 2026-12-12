@@ -1863,7 +1863,6 @@ Lean.Elab.runFrontend = frontend::run_frontend
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo'._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.EvalTerm.evalTermWithInfo._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.foldConfigsM
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Elab.ConfigEval.foldConfigsM._redArg
 # Batch Y (kernel-perf, handed over by elab-do): Elab.Quotation.
 _private.Lean.Elab.Quotation.0.Lean.Elab.Term.Quotation.getSepFromSplice = quotation::elab::entries::get_sep_from_splice
@@ -2035,22 +2034,13 @@ _private.Lean.Elab.GuardMsgs.0.Lean.initFn._@.Lean.Elab.GuardMsgs.2868335979._hy
 _private.Lean.Elab.Match.0.Lean.Elab.Term.initFn._@.Lean.Elab.Match.209675103._hygCtx._hyg.4 = options_startup::init_fn_match_ignore_unused_alts
 _private.Lean.Elab.Quotation.Util.0.Lean.Elab.Term.Quotation.initFn._@.Lean.Elab.Quotation.Util.137815056._hygCtx._hyg.4 = options_startup::init_fn_hygiene
 # Lean.Elab.DefView (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DefView --all at 54671572).
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.abbrev.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.abbrev.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.def.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.def.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.example.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.example.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.instance.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.instance.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.opaque.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.opaque.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.theorem.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.DefKind.theorem.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeDefsParsedSnapshot
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DefView's own On or replaced declarations): Lean.Elab.instToSnapshotTreeHeaderProcessedSnapshot
 Lean.Elab.ErrorExplanation.elabRegisterErrorExplanation._lam_1 = error_explanation::elab_register_error_explanation_lam_1 (via Lean.Elab.Term.TermElabM)
 Lean.Elab.checkSyntaxNodeKind._redArg._lam_0 = util::check_syntax_node_kind_fail
 Lean.Elab.checkSyntaxNodeKind._redArg._lam_1 = util::check_syntax_node_kind_private
@@ -2239,23 +2229,14 @@ _private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.Term
 _private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1238572749._hygCtx._hyg.2 = trace_startup::init_fn_macro_attribute
 _private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2 = trace_startup::init_fn_eq_unfold_reserved_name_action
 _private.Lean.Elab.PreDefinition.EqUnfold.0.Lean.Meta.initFn._lam_0._@.Lean.Elab.PreDefinition.EqUnfold.1356299382._hygCtx._hyg.2 = trace_startup::eq_unfold_reserved_name_action (via Lean.Core.CoreM)
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.ctorElim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.ctorElim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.other.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.other.elim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.shape.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.shape.elim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.slice.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.slice.elim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.unconditional.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.HeadCheck.unconditional.elim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.covered.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.covered.elim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.ctorElim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.ctorElim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.uncovered.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.uncovered.elim._redArg
-# unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.undecided.elim
 # unreferenced (oracle refscan a4c2f358: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Quotation.MatchResult.undecided.elim._redArg
 _private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2 = trace_startup::init_fn_expose_attr
 _private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2 = trace_startup::expose_attr_add (via Lean.Core.CoreM)
@@ -2279,45 +2260,25 @@ _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_1._
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshotInner
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.instToSnapshotTreeTacticParsedSnapshotInner._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.ContainsPendingMVar.visit
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LVal.ctorElim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LVal.ctorElim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LVal.fieldIdx.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LVal.fieldIdx.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LVal.fieldName.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LVal.fieldName.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.ctorElim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.ctorElim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.custom.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.custom.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.hole.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.hole.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.implicitArg.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.MVarErrorKind.implicitArg.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.coe.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.coe.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.ctorElim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.ctorElim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.postponed.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.postponed.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.tactic.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.tactic.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.typeClass.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.SyntheticMVarKind.typeClass.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.autoParam.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.autoParam.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.ctorElim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.ctorElim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.fieldAutoParam.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.fieldAutoParam.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.term.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.TacticMVarKind.term.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.ctorElim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.ctorElim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.no.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.no.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.postpone.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.postpone.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.yes.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.UseImplicitLambdaResult.yes.elim._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.withMacroExpansion
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.withMacroExpansion._redArg
@@ -2343,18 +2304,11 @@ _private.Lean.Elab.Quotation.Precheck.0.Lean.Elab.Term.Quotation.initFn._lam_1._
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.withoutModifyingStateWithInfoAndMessages._redArg
 Lean.Parser.Term.elabToSyntax.formatter = term::gen_pp::term_elab_to_syntax_formatter
 Lean.Parser.Term.elabToSyntax.parenthesizer = term::gen_pp::term_elab_to_syntax_parenthesizer
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.const.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.const.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.ctorElim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.ctorElim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.localRec.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.localRec.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.projFn.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.projFn.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.projIdx.elim
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.LValResolution.projIdx.elim._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.instReprElabElimInfo.repr
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.instReprElabElimInfo.repr._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.addDeclarationRangesForBuiltin
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.addDeclarationRangesForBuiltin._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.addDeclarationRangesFromSyntax
@@ -2363,104 +2317,26 @@ Lean.Parser.Term.elabToSyntax.parenthesizer = term::gen_pp::term_elab_to_syntax_
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Elab.getDeclarationRange?._redArg
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Meta.forallTelescopeCompatible
 # unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.Meta.forallTelescopeCompatible._redArg
-# unreferenced (oracle refscan 4d0a8c5f: no reference in slean or Mathlib's compiled code): Lean.instToJsonPrintImportsResult.toJson
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.elabAttr
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.elabAttr._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.elabAttrs
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.elabAttrs._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.elabDeclAttrs
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.elabDeclAttrs._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.instToFormatAttribute
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter.default
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedStatefulLinter.default._redArg
 Lean.Elab.Command.instMonadCommandElabM._lam_0 = command_instances::inst_monad_command_elab_m_lam_0 (via Lean.Elab.Command.CommandElabM)
 Lean.Elab.Command.instMonadCommandElabM._lam_1 = command_instances::inst_monad_command_elab_m_lam_1 (via Lean.Elab.Command.CommandElabM)
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedLinterState
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.prevStateImpl
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.StatefulLinter.preStateImpl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadExceptOfExceptionCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.addLinter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.addModuleLinter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.registerStatefulLinterImpl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadInfoTreeCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadEnvCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadOptionsCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instAddMessageContextCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadRefCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadTraceCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instAddErrorMessageContextCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadDeclNameGeneratorCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.getMainModule
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadQuotationCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.runCore
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.liftCoreM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadLiftTIOCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.getScope
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadResolveNameCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadLogCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runLinters
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runModuleLinters
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runStatefulLinters
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.initialLinterStates
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.prevLinterStatesTask
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.withLoggingExceptions
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.wrapAsync
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.wrapAsyncAsSnapshot
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.logSnapshotTask
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runLintersAsync
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runModuleLintersAsync
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runStatefulLintersAsync
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.mkInfoTree
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.withoutCommandIncrementality
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.elabCommandUsing
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.withMacroExpansion
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadMacroAdapterCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadRecDepthCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instToSnapshotTreeMacroExpandedSnapshot
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.withInitQuotContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.recordUsedSyntaxKinds
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.elabCommandTopLevel
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.adaptExpander
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.getVarDecls
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instInhabitedCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.mkMetaContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.getBracketedBinderIds
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.mkTermContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.instMonadEvalTermElabMCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.runTermElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.Elab.Command.liftAttrM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.getScopes
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.modifyScope
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.withScope
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.getLevelNames
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Elab.Command.addUnivLevel
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Command.0.Lean.liftCommandElabMCore
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.liftCommandElabM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Command.visibility.ofBool
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Command.visibility.ofAttrKind
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.ctorElim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.ctorElim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.expr.elim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.expr.elim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.stx.elim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.stx.elim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.ctorElim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.ctorElim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.parameter.elim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.parameter.elim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.type.elim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.type.elim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.ctorElim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.ctorElim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.name.elim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.name.elim._redArg
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.parts.elim
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.parts.elim._redArg
 # unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.liftMacroM
-# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.liftMacroM._redArg
 
 # Elab.Quotation's and Quotation.Precheck's startup code (kernel perf, the all-Rust finish line's init steps)
 Lean.Elab.Term.Quotation.instReprMatchResult._lam_0 = quotation::elab::inst_repr_match_result_lam_0

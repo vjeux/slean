@@ -1755,77 +1755,42 @@ _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.M
 _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.EMatchTheorem.3641107727._hygCtx._hyg.4 = options_startup::init_fn_backward_grind_infer_pattern
 
 # kernel: forwarded declarations nothing outside their module references (spec 040 FR33, the coordinator's Dec 10 rule)
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.closed.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.closed.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.stuck.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActionResult.stuck.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActivateNextGuardResult.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActivateNextGuardResult.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActivateNextGuardResult.next.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActivateNextGuardResult.next.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActivateNextGuardResult.ready.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ActivateNextGuardResult.ready.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.EMatchDiagSource.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.EMatchDiagSource.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.EMatchDiagSource.ematch.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.EMatchDiagSource.ematch.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.EMatchDiagSource.other.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.EMatchDiagSource.other.elim._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.Goal.withContext
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.Goal.withContext._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SolverTerms.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SolverTerms.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SolverTerms.next.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SolverTerms.next.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SolverTerms.nil.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SolverTerms.nil.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.arg.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.arg.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.default.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.default.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.imp.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitInfo.imp.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.beta.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.beta.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.ematch.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.ematch.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.existsProp.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.existsProp.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.ext.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.ext.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.forallProp.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.forallProp.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.guard.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.guard.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.inj.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.inj.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.input.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.input.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.mbtc.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.SplitSource.mbtc.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.eq.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.eq.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.fact.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.fact.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.propagateUp.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.propagateUp.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.solverDiseq.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.solverDiseq.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.solverEq.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.ToProcessElement.solverEq.elim._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.instBEqCongrKey
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.instHashableCongrKey
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.instInhabitedSolverExtension
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.instInhabitedSolverExtension._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.instReprSolverTerms.repr
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.mapGrindM
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.mapGrindM._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.withEmatchDiagSource
@@ -1834,158 +1799,78 @@ _private.Lean.Meta.Tactic.Grind.EMatchTheorem.0.Lean.Meta.Grind.initFn._@.Lean.M
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.withGTransparency._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.withSplitSource
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Types's own On or replaced declarations): Lean.Meta.Grind.withSplitSource._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.CheckCoverageResult.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.CheckCoverageResult.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.CheckCoverageResult.missing.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.CheckCoverageResult.missing.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.CheckCoverageResult.ok.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.CheckCoverageResult.ok.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.both.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.both.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.no.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.no.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.yes.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.MinIndexableMode.yes.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.instImplicit.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.instImplicit.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.outParam.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.outParam.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.proof.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.proof.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.relevant.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.relevant.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.typeFormer.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.PatternArgKind.typeFormer.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.NormalizePattern.instReprPatternArgKind.repr
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.instReprGenPatternInfo.repr
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatchTheorem's own On or replaced declarations): Lean.Meta.Grind.instReprGenPatternInfo.repr._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.check.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.check.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.defEq.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.defEq.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.depthLt.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.depthLt.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.genLt.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.genLt.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.guard.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.guard.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.isGround.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.isGround.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.isValue.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.isValue.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.maxInsts.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.notDefEq.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.notValue.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.notValue.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremConstraint.sizeLt.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.bwd.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.bwd.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.default.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.default.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqBoth.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqBwd.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqLhs.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.eqRhs.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.fwd.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.fwd.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.leftRight.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.rightLeft.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.user.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.EMatchTheoremKind.user.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.cases.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.cases.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.ematch.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.ematch.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.ext.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.ext.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.funCC.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.funCC.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.inj.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.Entry.inj.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.instReprCnstrRHS.repr
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.instReprCnstrRHS.repr._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.instReprEMatchTheoremConstraint.repr
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Extension's own On or replaced declarations): Lean.Meta.Grind.instReprEMatchTheoremKind.repr
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.cases.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.cases.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.ematch.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.ematch.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.ext.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.ext.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.funCC.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.funCC.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.homo.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.homo.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.homoPred.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.homoPred.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.infer.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.infer.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.inj.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.inj.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.intro.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.intro.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.norm.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.norm.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.symbol.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.symbol.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.unfold.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Attr's own On or replaced declarations): Lean.Meta.Grind.AttrKind.unfold.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.continue.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.continue.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.match.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.match.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.offset.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.EMatch's own On or replaced declarations): Lean.Meta.Grind.EMatch.Cnstr.offset.elim._redArg
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Arith.Linear.LinearM's own On or replaced declarations): Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfMonadLift
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Arith.Linear.LinearM's own On or replaced declarations): Lean.Meta.Grind.Arith.Linear.instMonadGetStructOfMonadLift._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.decl.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.decl.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.fvar.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.fvar.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.local.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.local.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.stx.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.Origin.stx.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.instInhabitedTheorems
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.instInhabitedTheorems._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Theorems's own On or replaced declarations): Lean.Meta.Grind.instReprOrigin.repr
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.AC.Util's own On or replaced declarations): Lean.Meta.Grind.AC.instMonadGetStructOfMonadLift
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.AC.Util's own On or replaced declarations): Lean.Meta.Grind.AC.instMonadGetStructOfMonadLift._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.ctorElim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.ctorElim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.notReady.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.notReady.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.ready.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.ready.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.resolved.elim
 # unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.SplitStatus.resolved.elim._redArg
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instBEqSplitStatus.beq
-# unreferenced (oracle refscan 6363bef4: no reference outside Lean.Meta.Tactic.Grind.Split's own On or replaced declarations): Lean.Meta.Grind.instReprSplitStatus.repr
 Lean.Meta.Grind.getNumDigitsForAnchors = split_anchor::entry_get_num_digits_for_anchors
 Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_0 = theorem_like::ematch_get_symbols
 Lean.Meta.Grind.instTheoremLikeEMatchTheorem._lam_1 = theorem_like::ematch_set_symbols
@@ -2091,8 +1976,6 @@ Lean.Meta.Tactic.Grind.Arith.CommRing.DenoteExpr = module
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.mkVarCore
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.mkSVarCore
 # unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.collectMapVars
-# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instAndThenVarCollector
-# unreferenced (oracle refscan 4e1411b5: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.instCoeFunVarRenameForallVar
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteIneq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.mkEq
 # unreferenced (oracle refscan 00e0ff91: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.Linear.DenoteExpr.0.Lean.Meta.Grind.Arith.Linear.denoteNum
@@ -2336,106 +2219,55 @@ Lean.Meta.Tactic.Grind.RegisterCommand = module
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadLift
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instMonadRingStateOfMonadOfMonadCommRingState
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instMonadSemiringStateOfMonadLift
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstrProof
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.instInhabitedEqCnstr
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.Grind.Arith.CommRing.PP.0.Lean.Meta.Grind.Arith.CommRing.instMonadCanonM
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.core.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.erase0.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.erase0.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.erase_dup.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.erase_dup.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_ac.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_ac.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_exact.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_exact.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_middle.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_middle.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_prefix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_prefix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_suffix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.DiseqCnstrProof.simp_suffix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.core.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.core.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.ctorElim
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase0.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase0.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase0_rhs.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase_dup.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase_dup.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.erase_dup_rhs.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.refl.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.refl.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_ac.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_exact.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_exact.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_middle.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_middle.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_prefix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_prefix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_suffix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.simp_suffix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_ac_idempotent.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_head_idempotent.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.superpose_tail_idempotent.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.swap.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.AC.EqCnstrProof.swap.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.exact.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.exact.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.false.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.false.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.middle.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.middle.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.prefix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.prefix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.suffix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubseqResult.suffix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.exact.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.exact.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.false.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.false.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.strict.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.AC.SubsetResult.strict.elim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.mkVarCore._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.nonzeroCharInst?._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.CommRing.mkSVarCore._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.instHashableExpr_lean.hash
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.diseq.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.dvd.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.FindIntValResult.found.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.CaseKind.cooper.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.CaseKind.cooper.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.CaseKind.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.CaseKind.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.CaseKind.diseq.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.CaseKind.diseq.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.Search.Kind.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.Search.Kind.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.Search.Kind.int.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Cutsat.Search.Kind.rat.elim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.Linarith.Expr.denoteExpr._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Grind.Linarith.Poly.denoteExpr._redArg
@@ -2446,51 +2278,27 @@ Lean.Meta.Tactic.Grind.RegisterCommand = module
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.getLeFn._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.getLtFn
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Arith.Linear.getLtFn._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.closed.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.closed.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.none.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.none.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.progress.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.progress.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.propagated.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.CheckResult.propagated.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.and.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.and.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.const.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.const.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.fvar.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.fvar.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.gen.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.gen.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.not.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.not.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.or.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.or.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.true.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Filter.true.elim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.withProtectedMCtx._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.CnstrKind.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.CnstrKind.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.CnstrKind.le.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.CnstrKind.le.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.CnstrKind.lt.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.CnstrKind.lt.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.eq.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.eq.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.eqFalse.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.eqFalse.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.eqTrue.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.ToPropagate.eqTrue.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.instInhabitedCnstr
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.instInhabitedCnstr._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.instInhabitedCnstr.default
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.Order.instInhabitedCnstr.default._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.withoutReportingMVarIssues._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Grind.collectMapVars._redArg
 

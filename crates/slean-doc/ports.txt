@@ -340,11 +340,8 @@ _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.addVersoModDocStringCore._redArg
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.validateDocComment
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.validateDocComment._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.document.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.document.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.parseFailure.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Add's own On or replaced declarations): Lean.VersoDocstringMarkup.parseFailure.elim._redArg
 
 # Lean.DocString.Extension (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString.Extension --all at 54671572).
@@ -377,56 +374,22 @@ _private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.Doc.DeferredCheck.initFn._
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.Extension's own On or replaced declarations): Lean.VersoModuleDocs.instReprSnippet.repr._redArg
 
 # Lean.Elab.DocString (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DocString --all at 54671572).
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ident.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.ident.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.num.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.num.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.str.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.DocArg.str.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.instBEqSuggestionMode.beq
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.instReprSuggestionMode.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.batch.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.batch.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.interactive.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): Lean.Doc.SuggestionMode.interactive.elim._redArg
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString's own On or replaced declarations): _private.Lean.Elab.DocString.0.Lean.Doc.DocM.mk
 
 # Lean.Elab.DocString.Builtin (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.Elab.DocString.Builtin --all at 54671572).
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttribute.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttribute.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttributes.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprAttributes.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConst.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConst.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConvTactic.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprConvTactic.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprModuleName.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprModuleName.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprOption.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprOption.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntaxCat.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntaxCat.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntax.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprSyntax.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprTactic.repr
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.Data.instReprTactic.repr._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.const.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.const.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.field.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.field.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.keyword.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.keyword.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.literal.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.literal.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.option.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.option.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.var.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.DocHighlight.var.elim._redArg
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.«open»
 # unreferenced (oracle refscan 54671572: no reference outside Lean.Elab.DocString.Builtin's own On or replaced declarations): Lean.Doc.«set_option»

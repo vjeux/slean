@@ -71,12 +71,6 @@ Lean.getNoConfusionInfo = aux_recursor::get_no_confusion_info
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.getProjectionFnInfo?._redArg
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.isProjectionFn
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.isProjectionFn._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.addProjectionFnInfo
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.getProjectionFnInfo?
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.isProjectionFn
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.getProjectionStructureName?
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.addAuxParentProjectionInfo
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.getAuxParentProjectionInfo?
 # Startup code (olean/db, spec 002 FR26): the extensions' initFns and their exportEntriesFn lambdas.
 _private.Lean.Modifiers.0.Lean.initFn._@.Lean.Modifiers.2938752216._hygCtx._hyg.2 = startup::init_fn_protected_ext
 _private.Lean.AuxRecursor.0.Lean.initFn._@.Lean.AuxRecursor.4193738739._hygCtx._hyg.2 = startup::init_fn_aux_rec_ext

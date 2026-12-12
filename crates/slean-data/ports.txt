@@ -2296,28 +2296,19 @@ Lean.CollectLevelMVars.instInhabitedState = util::collect_level_mvars::inst_inha
 Lean.CollectLevelParams.instInhabitedState = util::collect_level_params::inst_inhabited_state
 Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_used_constants_as_set
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.default.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.default.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.implicit.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.implicit.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.instImplicit.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.instImplicit.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.strictImplicit.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.strictImplicit.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.BinderInfo.toUInt64
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.app.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.app.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.appArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.appArg._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.appFn
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.appFn._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.bvar.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.bvar.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.const.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.const.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.ctorElim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.data
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.foldlM
@@ -2326,33 +2317,23 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallBody._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallDomain
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallDomain._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallE.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallE.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallInfo
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallInfo._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallName
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.forallName._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.fvar.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.fvar.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.getArg!'
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.getArgD
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lam.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lam.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.letE.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.letE.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lit.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lit.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mdata.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mdata.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkDataForBinder
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkDataForLet
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mvar.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mvar.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.proj.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.proj.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.quickComp
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.setOption._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.sort.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.sort.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.traverseApp
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.traverseApp._redArg
@@ -2364,11 +2345,8 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.withAppRev._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.FVarIdMap.insert
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.FVarIdMap.insert._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Literal.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Literal.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Literal.natVal.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Literal.natVal.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Literal.strVal.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Literal.strVal.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.MVarIdMap.insert
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.MVarIdMap.insert._redArg
@@ -2392,11 +2370,8 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkFreshLMVarId._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkFreshMVarId
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkFreshMVarId._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instLTLiteral
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.MData.empty
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkData
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.mkAppData
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprData_1
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.mkAppRangeAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.quickLt
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.lt
@@ -2412,7 +2387,6 @@ Lean.ConstantInfo.getUsedConstantsAsSet = util::fold_consts::constant_info_get_u
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.instantiateRevRange
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.abstract
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.abstractRange
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instCoeExprExprStructEq
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.mkAppRevRangeAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.etaExpandedBody
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.etaExpandedAux
@@ -2420,33 +2394,19 @@ _private.Lean.Expr.0.Lean.Expr.updateConst!Impl = vocab::expr_odb::more_entries:
 _private.Lean.Expr.0.Lean.Expr.updateSort!Impl = vocab::expr_odb::more_entries::update_sort_bang_impl
 _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries::update_forall_bang_impl
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateLambda!Impl
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.Expr.updateLet!Impl
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.imaxNode.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.imaxNode.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.leaf.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.leaf.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.maxNode.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.maxNode.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.num.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.num.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.offset.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.PP.Result.offset.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.imax.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.imax.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instOfNat
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.max.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.max.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.mvar.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.mvar.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.param.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.param.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.succ.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.succ.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.zero.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.zero.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instEmptyCollectionLMVarIdMap
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instEmptyCollectionLMVarIdMap._redArg
@@ -2456,15 +2416,8 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instForInLMVarIdSetLMVarIdOfMonad._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedLMVarIdMap
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedLMVarIdMap._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprLevelMVarId.repr
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprLevelMVarId.repr._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkLevelZeroEx._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedData
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.mkData
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprData
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.levelZero
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.one
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.levelOne
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.mkIMaxAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.getMaxArgsAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.accMax
@@ -2473,9 +2426,6 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.isExplicitSubsumedAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.isExplicitSubsumed
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.Level.PP.parenIfFalse
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instToFormat
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instToString
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Level.instQuoteMkStr1
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.mkLevelMaxCore
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Level.0.Lean.mkLevelIMaxCore
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.all
@@ -2497,93 +2447,51 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.getFromUserName!
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.instForInLocalDeclOfMonad
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalContext.instForInLocalDeclOfMonad._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDecl.cdecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDecl.cdecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDecl.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDecl.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDecl.ldecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDecl.ldecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.auxDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.auxDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.default.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.default.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.implDetail.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.implDetail.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LocalDeclKind.ofNat
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.getLocalHyps
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.getLocalHyps._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instDecidableEqLocalDeclKind
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instMonadLCtxOfMonadLift
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instMonadLCtxOfMonadLift._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.LocalContext.0.Lean.LocalContext.popTailNoneAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.LocalContext.0.Lean.LocalContext.getUnusedNameAux
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.axiomInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.axiomInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.ctorInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.ctorInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.defnInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.defnInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.inductInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.inductInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.opaqueInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.opaqueInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.quotInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.quotInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.recInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.recInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.thmInfo.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ConstantInfo.thmInfo.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.axiomDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.axiomDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.defnDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.defnDecl.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.forExprM
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.forExprM._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.inductDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.inductDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.mutualDefnDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.mutualDefnDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.opaqueDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.opaqueDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.quotDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.quotDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.thmDecl.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Declaration.thmDecl.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.partial.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.partial.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.safe.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.safe.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.unsafe.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DefinitionSafety.unsafe.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.ctor.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.ctor.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.ind.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.ind.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.lift.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.lift.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.type.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.QuotKind.type.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.abbrev.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.abbrev.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.opaque.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.opaque.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.regular.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.ReducibilityHints.regular.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instBEqConstructor.beq
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instBEqDeclaration.beq
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instBEqInductiveType.beq
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.allM
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.allM._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.forMAux
@@ -2596,36 +2504,19 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.instForInOfMonad._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.instGetElemNatLtSizeOfInhabited
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.instGetElemNatLtSizeOfInhabited._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArrayNode.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArrayNode.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArrayNode.leaf.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArrayNode.leaf.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArrayNode.node.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArrayNode.node.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPersistentArray
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPersistentArray._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPersistentArrayNode
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPersistentArrayNode._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.initShift
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.branching
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentArray.tooBig
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.emptyArray
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlMAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.foldlFromMAux
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Data.PersistentArray.0.Lean.PersistentArray.forFromMAux
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.entry.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.entry.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.null.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.null.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.ref.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Entry.ref.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Node.collision.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Node.collision.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Node.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Node.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Node.entries.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.Node.entries.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.instGetElemOptionTrue
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.instGetElemOptionTrue._redArg
@@ -2633,23 +2524,12 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.instInhabitedEntry._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.instInhabitedNode
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.instInhabitedNode._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.shift
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.branching
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.maxDepth
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PersistentHashMap.maxCollisions
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofBool.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofBool.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofInt.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofInt.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofName.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofName.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofNat.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofNat.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofString.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofString.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofSyntax.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.DataValue.ofSyntax.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.forIn
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.forIn._redArg
@@ -2659,27 +2539,12 @@ _private.Lean.Expr.0.Lean.Expr.updateForall!Impl = vocab::expr_odb::more_entries
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.instForInProdNameDataValueOfMonad._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.set._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.update._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instCoeSyntaxDataValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.instToString
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.forIn.
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.KVMap.instValueSyntax
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ofBool.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ofBool.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ofNat.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ofNat.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ofString.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.LeanOptionValue.ofString.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instOfNatLeanOptionValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instCoeStringLeanOptionValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instCoeBoolLeanOptionValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instCoeNatLeanOptionValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instFromJsonLeanOptionValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToJsonLeanOptionValue
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instEmptyCollectionLeanOptions
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instFromJsonLeanOptions
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToJsonLeanOptions
 Lean.KVMap.empty = data::kv_map::empty
 Lean.instCoeStringDataValue._lam_0 = data::kv_map::coe_string
 Lean.instCoeBoolDataValue._lam_0 = data::kv_map::coe_bool
@@ -3094,9 +2959,6 @@ _private.Lean.Level.0.Lean.Level.updateIMax!Impl = vocab::level::update_imax_ban
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instEmptyCollection._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instForInProdOfMonad
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.AssocList.instForInProdOfMonad._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatProdNameDataValue
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instToFormatKVMap
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.KVMap.instBEq
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instInhabitedNameTrie._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instEmptyCollectionNameTrie
@@ -3122,11 +2984,6 @@ _private.Lean.Level.0.Lean.Level.updateIMax!Impl = vocab::level::update_imax_ban
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Trie.0.Lean.Data.Trie.toStringAux
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instToString
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Data.Trie.instToString._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instBEqData
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instReprLMVarId
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instValueLeanOptionValue
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instAppendLeanOptions
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.instHAppendLeanOptionsArrayLeanOption
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.markFound
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.incNumCalls
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Util.ParamMinimizer.0.Lean.Util.ParamMinimizer.erase
@@ -3212,11 +3069,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad._redArg
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad.loop
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Syntax.instForInTopDownOfMonad.loop._redArg
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instHashableLiteral
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instHashableBinderInfo
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprFVarId
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprMVarId
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Expr.instHashable
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.Expr.0.Lean.patternRefAnnotationKey
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForMProdOfMonad
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForMProdOfMonad._redArg
@@ -3224,8 +3076,6 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.SMap.instForInProdOfMonad._redArg
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSMap
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instReprSMap._redArg
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToExprDeclarationRange
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instToExprDeclarationRanges
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTreeNode
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTreeNode._redArg
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.instInhabitedPrefixTree
@@ -3248,15 +3098,10 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.StoredTraces.0.Lean.Elab.PostprocessTraces.resolveStoredTrace
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Expr.traverseAppWithPos
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Expr.traverseAppWithPos._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.ctorElim
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.ctorElim._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hyp.elim
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hyp.elim._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypType.elim
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypType.elim._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypValue.elim
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.hypValue.elim._redArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.target.elim
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.GoalLocation.target.elim._redArg
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldlM
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldlM._redArg
@@ -3264,185 +3109,37 @@ _private.Lean.Util.Profile.0.Lean.initFn._@.Lean.Util.Profile.3464325698._hygCtx
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldrM._redArg
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.fromString!
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instDecidableEq
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.asNat
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.root
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instInhabited
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.isRoot
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.head
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.tail
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.push
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldl
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.foldr
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.depth
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.all
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.append
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.ofArray
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.toArray
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushBindingDomain
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushBindingBody
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushLetVarType
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushLetValue
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushLetBody
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushAppFn
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushAppArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushProj
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushType
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNaryFn
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNaryArg
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNthBindingDomain
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.pushNthBindingBody
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.toString
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.SubExpr.0.Lean.SubExpr.Pos.ofStringCoord
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.fromString?
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instOrd
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instToString
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instEmptyCollection
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instRepr
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instToJson
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.Pos.instFromJson
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.mkRoot
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.isRoot
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.bindingBody!
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.bindingDomain!
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instToJsonFVarId
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instToJsonMVarId
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instFromJsonFVarId
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.SubExpr.instFromJsonMVarId
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.main
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.mkParamName
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.visitLevel
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.addExprMVarDeclExp
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.natural.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.natural.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.synthetic.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.synthetic.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.syntheticOpaque.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.syntheticOpaque.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instBEqLocalInstance
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instHashableLocalInstance
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.LocalInstances.erase
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.isSyntheticOpaque
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarKind.isNatural
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedMetavarContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instMonadMCtxStateMMetavarContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instMonadMCtxOfMonadLift
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.setMCtx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getLevelMVarAssignment?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.getExprAssignmentCore?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getExprMVarAssignment?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.getDelayedMVarAssignmentCore?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getDelayedMVarAssignment?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getDelayedMVarRoot
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.isLevelMVarAssigned
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.isAssigned
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.isDelayedAssigned
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.markInstanceTyped
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.isInstanceTyped
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.isAssignedOrDelayedAssigned
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.findLevelDecl?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.getLevelDecl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.isLevelMVarAssignable
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.findDecl?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.getDecl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.isAssignable
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.hasAssignedMVar
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.assignLevelMVar
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.assign
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.assignDelayedMVar
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateLevelMVars
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateExprMVars
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instMonadMCtxStateRefT'MetavarContextST
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateMVarsCore
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateMVars
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateLCtxMVars
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateMVarDeclMVars
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instantiateLocalDeclMVars
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.DependsOn.instMonadMCtxM
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.DependsOn.shouldVisit
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.DependsOn.dep
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.DependsOn.main
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.findExprDependsOn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.findLocalDeclDependsOn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.exprDependsOn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.dependsOn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.localDeclDependsOn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.exprDependsOn'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.localDeclDependsOn'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.dependsOnPred
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.localDeclDependsOnPred
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.findUserName?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.modifyExprMVarDecl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setMVarKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setMVarUserName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setMVarUserNameTemporarily
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setMVarType
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.modifyExprMVarLCtx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setFVarKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setFVarBinderInfo
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.setFVarType
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.findLevelDepth?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.getLevelDepth
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.isAnonymousMVar
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.incDepth
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.instToStringException
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.instMonadMCtxM
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName = vocab::mk_binding::helpers::mk_fresh_binder_name_entry
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.preserveOrder
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.instMonadHashMapCacheAdapterExprStructEqExprM
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getLocalDeclWithSmallestIdx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.collectForwardDeps
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.reduceLocalContext
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope = vocab::mk_binding::helpers::get_in_scope_entry
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.withFreshCache
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp = vocab::mk_binding::helpers::mk_mvar_app_entry
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.visit = vocab::mk_binding::helpers::visit_entry
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.elimApp = vocab::mk_binding::helpers::elim_app_entry
 _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType = vocab::mk_binding::helpers::mk_aux_mvar_type_entry
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.elimMVarDeps
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.revert
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.abstractRange
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkLambda'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.MkBinding.mkBinding
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.elimMVarDeps
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.revert
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.mkBinding
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.mkLambda
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.mkForall
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.abstractRange
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.collectForwardDeps
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.isWellFormed
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.instMonadMCtxM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.LevelMVarToParam.instMonadCacheExprStructEqExprM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.levelMVarToParam
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MetavarContext.getExprAssignmentDomain
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.modifyDecl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.modifyLCtx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.setFVarKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.setFVarBinderInfo
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MVarId.setFVarType
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.interp.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.interp.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.str.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.str.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.bool.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.bool.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.interp.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.interp.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.val.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.val.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.element.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.element.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.interp.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.interp.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.textComments.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ContentItemView.textComments.elim._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.attrName.parenthesizer
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.attrName.parenthesizer._redArg
@@ -3450,34 +3147,6 @@ _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType = voc
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.comment.parenthesizer._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.element.formatter
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.element.parenthesizer
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqAttrValView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqAttrView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqContentItemView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqElementView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqInterpView
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqInterpView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqInterpView.beq._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqTagView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqTextCommentsView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instBEqValAttrView.beq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instInhabitedInterpView
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instInhabitedInterpView._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instInhabitedInterpView.default
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instInhabitedInterpView.default._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprAttrValView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprAttrView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprContentItemView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprElementView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprElementView.repr._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprInterpView
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprInterpView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprInterpView.repr._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprTagView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprTagView.repr._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprTextCommentsView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprTextCommentsView.repr._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprValAttrView.repr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.instReprValAttrView.repr._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.interpKind
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.tagName.parenthesizer
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.tagName.parenthesizer._redArg
@@ -3485,274 +3154,32 @@ _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType = voc
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.text.parenthesizer._redArg
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.«html%».formatter
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.«html%».parenthesizer
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany.parenthesizer
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.parseFirstMany.formatter
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.viewNodeAtom
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.subsyntaxNodeAtom
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.decodeCharacterReferenceAt
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.decodeCharacterReferences
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.rawSymbol
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.rawSymbol.parenthesizer
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.rawSymbol.formatter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.interpWith
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.interp
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.interpMany
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.Interp.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.InterpView.of
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.textKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.finish
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.push
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.commentContentsFn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.commentFn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.commentKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.Comment.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.tagNameKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.TagName.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.attrNameKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrName.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.attrValKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrVal.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrValView.of
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.attrKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.Attr.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.AttrView.of
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.elementKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.contentKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.elementWith
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.Element.view
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.ElementView.of
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.contentWith
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.content
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.contentItem.parenthesizer
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.contentItem.formatter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.element
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.TextCommentsView.getText
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.TextCommentsView.getSyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.Content.view
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Html.Syntax.«html%»
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOption
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOption._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOption.default
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOption.default._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Options.0.Lean.Options.getEmpty
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.instInhabited
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.instToString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.instForInProdNameDataValueOfMonad
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.instBEq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.instEmptyCollection
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.find?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.find
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.get?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.get
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.getBool
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.contains
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.insert
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.set
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.setBool
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.erase
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.mergeBy
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.OptionDecl.fullDescr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOptionDecls
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.registerOption
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getOptionDecls
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getOptionDecl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getOptionDefaultValue
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getOptionDescr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instMonadOptionsOfMonadLift
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getBoolOption
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.getNatOption
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instMonadWithOptionsOfMonadFunctor
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.withInPattern
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Options.getInPattern
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Option.get?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Option.get
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Options.0.Lean.Option.getBool
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Option.getM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Option.set
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Options.0.Lean.Option.updateBool
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Option.setIfNotSet
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Option.register
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Data.Options.0.Lean.Option.declWithDeprecation
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.compose.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.compose.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.group.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.group.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.nest.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.nest.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofFormatWithInfos.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofFormatWithInfos.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofGoal.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofGoal.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofLazy.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofLazy.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofOriginatingSyntax.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofOriginatingSyntax.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofWidget.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofWidget.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.tagged.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.tagged.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.trace.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.trace.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.withContext.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.withContext.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.withNamingContext.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.withNamingContext.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.error.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.error.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.information.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.information.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.warning.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageSeverity.warning.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.error.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.error.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.failure.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.failure.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.success.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.success.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instFromJsonBaseMessage
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instFromJsonBaseMessage._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instFromJsonBaseMessage.fromJson
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instFromJsonBaseMessage.fromJson._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedBaseMessage
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedBaseMessage._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedBaseMessage.default
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instInhabitedBaseMessage.default._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToJsonBaseMessage
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToJsonBaseMessage._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToJsonBaseMessage.toJson
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToJsonBaseMessage.toJson._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToJsonSerialMessage.toJson
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToStringMessageSeverity
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.TraceResult.toEmoji
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.lazy
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.hasTag
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.kind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.originatingSyntax?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.isTrace
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.composePreservingKind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.nil
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.mkPPContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.withExprHover
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.withExprHoverM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofUserName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.hasSyntheticSorry
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.formatAux
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.toString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instAppend
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeFormat
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeLevel
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeSyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeMVarId
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeOptionExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.arrayExpr.toMessageData
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeArrayExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.bracket
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.paren
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.sbracket
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.joinSep
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.ofArray
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.orList
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.note
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.hint'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeList
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.instCoeListExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.errorNameSuffix
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.kindOfErrorName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.tagWithErrorName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.stripNestedTags
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.errorNameOfKind?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.errorName?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Message.errorName?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.SerialMessage.toMessage
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.SerialMessage.toString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.SerialMessage.instToString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Message.kind
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Message.isTrace
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Message.serialize
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Message.toJson
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.empty
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.msgs
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.reportedPlusUnreported
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.hasUnreported
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.instAppend
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.markAllReported
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.errorsToWarnings
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.errorsToInfos
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.getInfoMessages
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.getWarningMessages
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.forM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageLog.toArray
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MessageData.nestD
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.indentD
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.indentExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Message.0.Lean.MessageData.formatExpensively
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.inlineExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.inlineExprTrailing
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.aquote
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instAddMessageContextOfMonadLift
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataOfToFormat
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataLevel
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataSyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataTSyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataFormat
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataMVarId
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataMessageData
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataList
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataArray
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataSubarray
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataOption
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataProd
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.instToMessageDataOptionExpr
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.toMessageList
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Message.0.Lean.Kernel.Exception.mkCtx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Kernel.Exception.toMessageData
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.toTraceElem
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.instRepr
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.instRepr._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.instEmptyCollection
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.instInhabited
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.instInsertProdName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.instForInProdNameOfMonad
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameMap.filter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instEmptyCollection
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instInhabited
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instInsertName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instForInNameOfMonad
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instAppend
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instSingletonName
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instUnion
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instInter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.instSDiff
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.filter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.ofList
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSet.ofArray
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSSet.empty
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSSet.instEmptyCollection
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSSet.instInhabited
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSSet.insert
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameSSet.contains
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameHashSet.empty
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameHashSet.instEmptyCollection
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameHashSet.instInhabited
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameHashSet.insert
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameHashSet.contains
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.NameHashSet.filter
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MacroScopesView.isPrefixOf
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.MacroScopesView.isSuffixOf
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.AxiomVal.isUnsafeEx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.ConstantInfo.isAxiom
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.ConstantInfo.isTheorem
@@ -3771,22 +3198,6 @@ _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType = voc
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkInductiveValEx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkQuotValEx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkRecursorValEx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.ReducibilityHints.instOrd
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkInductiveDeclEs
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Declaration.isUnsafeInductiveDeclEx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Declaration.definitionVal!
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Declaration.getTopLevelNames
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Declaration.getNames
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Declaration.foldExprM
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.InductiveVal.numCtors
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.InductiveVal.isNested
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.InductiveVal.numTypeFormers
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.RecursorVal.getMajorIdx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.RecursorVal.getFirstIndexIdx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.RecursorVal.getFirstMinorIdx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.RecursorVal.getMajorInduct
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.ConstantInfo.all
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkRecName
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.depth
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.depthEx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.hasMVarEx
@@ -3801,50 +3212,6 @@ _private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkAuxMVarType = voc
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkLevelParamEx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkLevelSuccEx
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkLevelZeroEx
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Nat.imax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.instHashable
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.isNeverZero
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.isAlwaysZero
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.ofNat
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.addOffsetAux
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.addOffset
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.isExplicit
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.getOffsetAux
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.getOffset
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.getLevelOffset
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.toNat
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.instBEq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.occurs
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.ctorToNat
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.normLtAux
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.normLt
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.isAlreadyNormalizedCheap
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.normalize
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.isEquiv
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.dec
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.PP.Result.succ
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.PP.Result.max
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.PP.Result.imax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.PP.toResult
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.PP.Result.quote
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.format
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.quote
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkLevelMax'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.simpLevelMax'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.mkLevelIMax'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.simpLevelIMax'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Level.0.Lean.Level.updateSucc!Impl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Level.0.Lean.Level.updateMax!Impl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Level.0.Lean.Level.updateIMax!Impl
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.mkNaryMax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.substParams
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.getParamSubst
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.instantiateParams
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.geq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.collectMVars
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.find?
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Level.any
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Nat.toLevel
 
 _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.2007882598._hygCtx._hyg.2 = util::path::init_fn_search_path_ref
 _private.Lean.Util.Path.0.Lean.initFn._@.Lean.Util.Path.182869876._hygCtx._hyg.2 = util::path::init_fn_olean_root_cache_ref

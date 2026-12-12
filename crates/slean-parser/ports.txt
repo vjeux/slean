@@ -1038,36 +1038,16 @@ Lean.instReprElabBlock._lam_0 = safe::doc_extension_repr::repr_elab_block
 Lean.instReprVersoModuleDocs._lam_0 = safe::doc_extension_repr::repr_verso_module_docs
 Lean.Parser.Term.Doc.addRecommendedSpelling = safe::term_doc::add_recommended_spelling
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ordered.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.ordered.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.unordered.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.ListStyle.unordered.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.numDot.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.numDot.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.ofNat
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.parenAfter.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.OrderedListType.parenAfter.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.asterisk.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.asterisk.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.dash.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.dash.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.ofNat
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.plus.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.UnorderedListType.plus.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instBEqOrderedListType.beq
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instBEqUnorderedListType.beq
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instDecidableEqOrderedListType
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instDecidableEqUnorderedListType
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprBlockCtxt.repr
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprBlockCtxt.repr._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprOrderedListType.repr
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.Doc.Parser.instReprUnorderedListType.repr
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.DocString.Parser.0.Lean.Doc.Parser.afterMarker
 Lean.Doc.runMarkdown = safe::markdown::render::run_markdown
 
@@ -1077,75 +1057,40 @@ _private.Lean.Parser.Extension.0.Lean.Parser.initFn._@.Lean.Parser.Extension.424
 _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1462683259._hygCtx._hyg.4 = options_startup::init_fn_doc_verso
 _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.2096677768._hygCtx._hyg.4 = options_startup::init_fn_doc_verso_module
 # Lean.DocString.View (from build, Dec 10): forwarded names with no reference outside the module's own On or replaced declarations (oracle refscan --module Lean.DocString.View --all at 54671572).
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.name.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.name.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.num.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.num.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.str.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgValView.str.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.anon.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.anon.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.flag.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.flag.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.named.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.ArgView.named.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.blockquote.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.blockquote.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.codeblock.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.codeblock.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.command.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.command.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.directive.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.directive.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.dl.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.dl.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.footnoteRef.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.footnoteRef.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.header.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.header.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.linkRef.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.linkRef.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.metadata.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.metadata.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ol.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ol.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.para.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.para.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ul.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.BlockView.ul.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.bold.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.bold.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.code.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.code.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.emph.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.emph.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.footnote.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.footnote.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.image.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.image.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.linebreak.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.linebreak.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.link.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.link.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.math.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.math.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.role.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.role.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.text.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.InlineView.text.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ctorElim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ctorElim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ref.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.ref.elim._redArg
-# unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.url.elim
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.LinkTargetView.url.elim._redArg
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoCodeBlockFromRef
 # unreferenced (oracle refscan 54671572: no reference outside Lean.DocString.View's own On or replaced declarations): Lean.Doc.mkVersoCodeBlockFromRef._redArg
@@ -1212,104 +1157,19 @@ Lean.Parser.withResetCacheFn._lam_0 = safe::lams::with_reset_cache_fn_lam_0
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instEmptyCollection._redArg
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.TokenMap.instForInProdNameListOfMonad._redArg
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedPrattParsingTables
-# unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedInputContext
 Lean.Doc.Parser.withoutVersoSyntax._lam_0 = safe::doc::without_verso_syntax_lam_0
 Lean.Parser.parserOfStack._lam_0 = safe::extension::parser_of_stack_lam_0
 
 # Lean.DocString.Links' manualRoot (tactic-meta)
 _private.Lean.DocString.Links.0.Lean.initFn._@.Lean.DocString.Links.3730308748._hygCtx._hyg.2 = safe::links::init_fn_manual_root
 # unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instMarkdownBlockEmpty
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instMarkdownInlineEmpty
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instToMarkdownInlineOfMarkdownInline
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instToMarkdownBlockOfMarkdownInlineOfMarkdownBlock
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instToMarkdownPartOfMarkdownInlineOfMarkdownBlock
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instMarkdownInlineElabInline
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instMarkdownBlockElabInlineElabBlock
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instToMarkdownVersoDocString
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Doc.instToMarkdownSnippet
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.ctorElim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.ctorElim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.epsilon.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.epsilon.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.optTokens.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.optTokens.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.tokens.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.tokens.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.unknown.elim
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.unknown.elim._redArg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.mkAtom
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.mkIdent
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.getNext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.maxPrec
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.argPrec
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.leadPrec
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.minPrec
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxNodeKindSet.insert
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.mk
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.input
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.atEnd
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.get
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.get'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.next
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.next'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.extract
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.substring
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.getNext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.InputContext.prev
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.instBEqCacheableParserContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.instCoeParserContextInputContext
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserContext.setEndPos
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Parser.Types.0.Lean.Parser.Error.expectedToString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Error.instToString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Error.merge
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.instHashableParserCacheKey
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.initCacheForInput
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.toSubarray
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.empty
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.size
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.isEmpty
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.shrink
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.push
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.pop
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.back
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.get!
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.extract
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.SyntaxStack.instHAppendArraySyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.hasError
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.stackSize
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.restore
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.setPos
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.setCache
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.pushSyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.popSyntax
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.shrinkStack
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.next
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.next'
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkNode
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkTrailingNode
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.allErrors
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.setError
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkError
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkUnexpectedError
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkEOIError
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkErrorsAt
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkErrorAt
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkUnexpectedTokenErrors
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkUnexpectedTokenError
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.mkUnexpectedErrorAt
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserState.toErrorMsg
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.instInhabitedParserFn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.seq
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.toOptional
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.merge
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.FirstTokens.instToString
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.withFn
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.adaptCacheableContext
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): _private.Lean.Parser.Types.0.Lean.Parser.withStackDrop
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.withResetCache
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.withCache
-# unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.ParserFn.run
 
 _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.1174734686._hygCtx._hyg.2 = options_startup::init_fn_builtin_doc_strings
 _private.Lean.DocString.Extension.0.Lean.initFn._@.Lean.DocString.Extension.797151674._hygCtx._hyg.2 = options_startup::init_fn_builtin_verso_doc_strings

@@ -591,15 +591,10 @@ Lean.PrettyPrinter.OneLine.pretty = formatter::one_line_pretty
 Lean.PrettyPrinter.Delaborator.SubExpr.getExpr = delab_consts::sub_expr_get_expr
 Lean.PrettyPrinter.Delaborator.SubExpr.getPos = delab_consts::sub_expr_get_pos
 # runtime's modules: names no compiled code or Rust references (oracle refscan --module --all at 75365a55, Lean's and Mathlib's compiled C and slean's Rust; the coordinator's Dec 10 ruling, spec 040 FR33):
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.ctorElim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.named.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.optional.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.regular.elim._redArg
-# unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.AppImplicitArg.skip.elim._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.SubExpr.descend._redArg
 # unreferenced (oracle refscan 75365a55: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.SubExpr.nextExtraPos._redArg
@@ -676,10 +671,8 @@ Lean.PrettyPrinter.Delaborator.addDelabTermInfo._redArg._lam_0 = delab_basic::ad
 
 # runtime's remaining declarations with no live reference (refscan --module --all --mathlib, Dec 11)
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.ppExprLegacy
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.declSigWithId
 
 # runtime's remaining instances and helpers with no live reference (refscan --module --all --mathlib, Dec 11)
-# unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.instAlternativeDelabM
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.instOrElseDelabM
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.PrettyPrinter.Delaborator.instOrElseDelabM._redArg
 # unreferenced (runtime refscan e5004b6f --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.withoutContext

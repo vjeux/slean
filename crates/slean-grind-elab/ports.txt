@@ -291,9 +291,6 @@ _private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Le
 _private.Lean.Elab.Tactic.Grind.SimprocDSL.0.Lean.Elab.Tactic.Grind.initFn._@.Lean.Elab.Tactic.Grind.SimprocDSL.2342394239._hygCtx._hyg.2 = ext_startup::init_fn_sym_discharger_elab_attribute
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instInhabitedGrindTacticM
 # unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instOrElseGrindTacticM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadGrindTacticM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadBacktrackSavedStateGrindTacticM
-# unreferenced (refscan 2ed6342d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.Grind.instMonadExceptExceptionGrindTacticM
 
 # Only #grind_lint commands (olean entries) and imports: no compiled definitions (spec 016 FR31, all-Rust finish line)
 Lean.Elab.Tactic.Grind.LintExceptions = module

@@ -1357,8 +1357,6 @@ Lean.Meta.Sym.Arith.denoteRingExpr' = arith::denote_expr::dict::denote_ring_expr
 Lean.Meta.Sym.Arith.denoteRingExpr'._redArg = arith::denote_expr::dict::denote_ring_expr_prime_red
 
 # tactics share, unreferenced instances (spec 040 FR33): refscan with Lean's and Mathlib v4.36.0's compiled C found no reference
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.instMonadCanonNormM
-# unreferenced (refscan 4078a83b with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.instMonadMkVarNormM
 
 # registerTraceClass initFns (compiler-ir, the coordinator's startup assignment of Dec 11)
 _private.Lean.Elab.PreDefinition.PartialFixpoint.Induction.0.initFn._@.Lean.Elab.PreDefinition.PartialFixpoint.Induction.486719255._hygCtx._hyg.2 = trace_startup::init_fn_trace_induction_486719255
@@ -1384,29 +1382,14 @@ Lean.Meta.Sym.Simp.mkSymSimpAttr._auto_1 = init_globals::mk_sym_simp_attr_auto_1
 Lean.Meta.Sym.Simp.registerSymSimpAttr._auto_1 = init_globals::register_sym_simp_attr_auto_1
 Lean.Meta.Sym.Simp.mkSymSimpExt._auto_1 = init_globals::mk_sym_simp_ext_auto_1
 _private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = init_globals::huge_nat
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.ofNat
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.satisfiable.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.satisfiable.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.unknown.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.unknown.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.unsatisfiable.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Status.unsatisfiable.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.instDecidableEqState
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.instDecidableEqState.decEq
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.instDecidableEqStatus
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.instHashableState.hash
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.ofNat
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.satisfiable.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.satisfiable.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.unknown.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.unknown.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.unsatisfiable.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.Status.unsatisfiable.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Cadical.Internal.instDecidableEqStatus
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Expr.updateAppS!._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Expr.updateForallS!._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Expr.updateLambdaS!._redArg
@@ -1433,80 +1416,43 @@ _private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = init_globals::huge_nat
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Internal.mkLitS._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Internal.mkMVarS._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Internal.mkSortS._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.ApplyResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.ApplyResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.ApplyResult.failed.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.ApplyResult.failed.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.ApplyResult.goals.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.ApplyResult.goals.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.DSimp.Result.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.DSimp.Result.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.DSimp.Result.rfl.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.DSimp.Result.rfl.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.DSimp.Result.step.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.DSimp.Result.step.elim._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.hashPtrExpr.unsafe_1
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.IntrosResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.IntrosResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.IntrosResult.failed.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.IntrosResult.failed.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.IntrosResult.goal.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.IntrosResult.goal.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.add.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.add.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.num.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Offset.num.elim._redArg
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go = pattern::mk_pattern_from_type_with_key_go
 _private.Lean.Meta.Sym.Pattern.0.Lean.Meta.Sym.mkPatternFromTypeWithKey.go._redArg = pattern::mk_pattern_from_type_with_key_go_red_arg (via Lean.Meta.MetaM)
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.failed.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.failed.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.solved.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.DischargeResult.solved.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.closed.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.closed.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.goal.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.goal.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.noProgress.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.SimpGoalResult.noProgress.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.Result.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.Result.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.Result.rfl.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.Result.rfl.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.Result.step.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Simp.Result.step.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.congrTheorem.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.congrTheorem.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.fixedPrefix.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.fixedPrefix.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.interlaced.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.interlaced.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.none.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.CongrInfo.none.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.instInhabitedSymExtension
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.instInhabitedSymExtension._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.instInhabitedSymExtension.default
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.instInhabitedSymExtension.default._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.withLetDeclS._redArg
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.withLocalDeclS._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.SolverResult.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.SolverResult.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.SolverResult.sat.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.SolverResult.sat.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.SolverResult.unsat.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.ctorElim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.ctorElim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.success.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.success.elim._redArg
-# unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim._redArg
 
 # Whole-module swaps (kernel perf, the all-Rust finish line's unported modules; spec 016 FR31)
