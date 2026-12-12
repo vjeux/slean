@@ -2,7 +2,7 @@
 //! constructor 0, `NamePart.num n` constructor 1), ordered by `NamePart.cmp`.
 
 use super::prefix_tree::{
-    Cmp, empty_obj, find_longest_prefix_obj, find_obj, fold_matching_obj, ignore_acc,
+    Cmp, empty_obj, find_longest_prefix_by, find_obj, fold_matching_obj, ignore_acc,
 };
 use lean_containers::tree_map::raw as tmap;
 use lean_obj::closure::Closure;
@@ -104,9 +104,53 @@ pub fn empty() -> Obj {
 pub fn find_q(t: Obj, k: &Name) -> LOption<Obj> {
     LOption::from_obj(find_obj(&cmp(), &t, &to_key(k)))
 }
-/// `NameTrie.findLongestPrefix? t k`.
+/// `NameTrie.findLongestPrefix? t k`. `toKey k`'s parts are read from `k`'s own nodes instead of
+/// being built: [`node_part_cmp`] orders a name node's last component against a stored
+/// `NamePart`. Every environment lookup that misses the kernel map asks this of the
+/// asynchronous constants' trie (`AsyncConsts.findPrefix?`), so the key's `NamePart` objects
+/// were allocated and freed on each name resolution.
 pub fn find_longest_prefix_q(t: Obj, k: &Name) -> LOption<Obj> {
-    LOption::from_obj(find_longest_prefix_obj(&cmp(), &t, &to_key(k)))
+    let depth = name_depth(k);
+    let parts = (0..depth).map(|i| name_ancestor(k, depth - 1 - i).obj());
+    LOption::from_obj(find_longest_prefix_by(&node_part_cmp, &t, parts))
+}
+
+/// The number of components of `n`.
+fn name_depth(n: &Name) -> usize {
+    let mut d = 0;
+    let mut cur = n;
+    while let NameView::Str { pre, .. } | NameView::Num { pre, .. } = cur.view() {
+        d += 1;
+        cur = pre;
+    }
+    d
+}
+
+/// `n` with its last `j` components dropped.
+fn name_ancestor(n: &Name, j: usize) -> &Name {
+    let mut cur = n;
+    for _ in 0..j {
+        match cur.view() {
+            NameView::Str { pre, .. } | NameView::Num { pre, .. } => cur = pre,
+            NameView::Anonymous => break,
+        }
+    }
+    cur
+}
+
+/// `NamePart.cmp` of a name node's last component (`Name.str _ s` is constructor 1 and
+/// `Name.num _ i` constructor 2, the component in field 1) against a stored `NamePart`
+/// (`str s` constructor 0, `num n` constructor 1): [`part_cmp`] without building the part.
+fn node_part_cmp(node: &Obj, part: &Obj) -> Ordering {
+    let (cn, cp) = (node.ctor().unwrap(), part.ctor().unwrap());
+    match (cn.tag(), cp.tag()) {
+        (1, 0) => LString::cast_ref(cn.field(1))
+            .as_str()
+            .cmp(LString::cast_ref(cp.field(0)).as_str()),
+        (2, 1) => Nat::cast_ref(cn.field(1)).cmp(Nat::cast_ref(cp.field(0))),
+        (2, 0) => Ordering::Less,
+        _ => Ordering::Greater,
+    }
 }
 /// `NameTrie.foldMatchingM t k init f`.
 pub fn fold_matching_m(inst: Monad<Obj>, t: Obj, k: &Name, init: Obj, f: Obj) -> Obj {

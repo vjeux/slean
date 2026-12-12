@@ -350,31 +350,40 @@ fn get_attr_param(env: &Environment, n: &Name) -> Option<MethodSpecsAttrData> {
 }
 
 /// `isSpecThmNameFor env name`.
+///
+/// Every global name resolution asks the reserved-name predicates about each candidate, so this
+/// runs for almost every identifier the elaborator resolves. Two shortcuts keep Lean's answer:
+/// - `isSpecThmLikeSuffix fieldName s` holds only when `s` is `{fieldName}_spec` or starts with
+///   `{fieldName}_spec_`, so a last component without `_spec` matches no field of any class and
+///   the answer is `none` whatever `methodSpecsAttr` holds (its lookups have no effect);
+/// - `[p, privateToUserName p].firstM` tries `p` twice when `p` is not private
+///   (`privateToUserName` returns it unchanged), and the second try repeats the first's answer.
 pub fn is_spec_thm_name_for(env: &Environment, name: &Name) -> Option<Name> {
     let NameView::Str { pre: p, str: s } = name.view() else {
         return None;
     };
-    let s = s.as_str().to_string();
-    for p in [p.clone(), lc::private_name::private_to_user_name(p.clone())] {
-        let Some(attr_data) = get_attr_param(env, &p) else {
-            continue;
-        };
-        let fields = lc::structure::get_structure_fields(env.clone(), attr_data.cls_name().clone());
-        let mut found = false;
-        for field_name in fields.iter() {
-            if is_spec_thm_like_suffix(field_name, &s)
-                && *name
-                    == mk_spec_theorem_name(env, &p, attr_data.private_specs(), &LString::new(&s))
-            {
-                found = true;
-                break;
-            }
-        }
-        if found {
-            return Some(p);
-        }
+    if !s.as_str().contains("_spec") {
+        return None;
     }
-    None
+    if let Some(p) = spec_thm_name_for_prefix(env, name, p, s) {
+        return Some(p);
+    }
+    if !lc::private_name::is_private_name(p) {
+        return None;
+    }
+    let up = lc::private_name::private_to_user_name(p.clone());
+    spec_thm_name_for_prefix(env, name, &up, s)
+}
+
+/// `isSpecThmNameFor`'s `firstM` body for one candidate instance name `p`.
+fn spec_thm_name_for_prefix(env: &Environment, name: &Name, p: &Name, s: &LString) -> Option<Name> {
+    let attr_data = get_attr_param(env, p)?;
+    let fields = lc::structure::get_structure_fields(env.clone(), attr_data.cls_name().clone());
+    let found = fields.iter().any(|field_name| {
+        is_spec_thm_like_suffix(field_name, s.as_str())
+            && *name == mk_spec_theorem_name(env, p, attr_data.private_specs(), s)
+    });
+    found.then(|| p.clone())
 }
 
 /// `rewriteThm ctx simprocs eqThmName destThmName`.

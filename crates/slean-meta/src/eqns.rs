@@ -59,10 +59,10 @@ pub fn decl_from_eq_like_name(env: &Environment, name: &Name) -> Option<(Name, S
     let NameView::Str { pre, str: s } = name.view() else {
         return None;
     };
-    let s = s.as_str().to_string();
-    if !is_eqn_like_suffix(&s) {
+    if !is_eqn_like_suffix(s.as_str()) {
         return None;
     }
+    let s = s.as_str().to_string();
     let env_ne = lc::environment::set_exporting(env.clone(), false);
     for p in [
         pre.clone(),

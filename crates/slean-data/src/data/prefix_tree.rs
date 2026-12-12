@@ -128,6 +128,37 @@ pub(crate) fn find_longest_prefix_obj(cmp: &Cmp, t: &Obj, ks: &[Obj]) -> Obj {
     if is_some(v) { v.clone() } else { acc }
 }
 
+/// `findLongestPrefix? t k` with the key's parts read in place: `parts` yields them root first
+/// as objects `cmp(part, storedKey)` orders against the stored keys, so no key list is built.
+/// Same walk as [`find_longest_prefix_obj`].
+pub(crate) fn find_longest_prefix_by<'t, 'k>(
+    cmp: &impl Fn(&Obj, &Obj) -> std::cmp::Ordering,
+    t: &'t Obj,
+    parts: impl Iterator<Item = &'k Obj>,
+) -> Obj {
+    let mut acc: Option<&'t Obj> = None;
+    let mut t = t;
+    for k in parts {
+        let (v, m) = fields(t);
+        match tmap::get_entry(cmp, m, k) {
+            // The missing child's case returns the node's own value only.
+            None => return v.clone(),
+            Some((_, c)) => {
+                if is_some(v) {
+                    acc = Some(v);
+                }
+                t = c;
+            }
+        }
+    }
+    let v = fields(t).0;
+    if is_some(v) {
+        v.clone()
+    } else {
+        acc.map_or_else(none, Obj::clone)
+    }
+}
+
 /// `foldMatchingM.fold t d`: the node's value, then the children in key order.
 fn fold_node(d: &Dict, f: &Obj, t: &Obj, acc: Obj) -> Obj {
     fn step(d: &Dict, c: &[Obj], acc: Obj, child: &Obj) -> Obj {
