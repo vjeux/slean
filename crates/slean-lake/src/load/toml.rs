@@ -952,6 +952,12 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
         )
         .finish());
     }
+    decode_errors(log, &ictx, &errs)
+}
+
+/// The decode errors of a TOML file, each logged at its position (`errorWithLog <| errs.forM fun
+/// {ref, msg} => logError <| mkErrorStringWithPos ictx.fileName pos msg`).
+fn decode_errors<T>(log: &mut Log, ictx: &Obj, errs: &LArray<Obj>) -> Result<T, Failed> {
     let ic = ictx.ctor().expect("an InputContext");
     let (file_name, file_map) = (LString::cast_ref(ic.field(1)).clone(), ic.field(2).clone());
     error_with_log(log, |log| {
@@ -970,6 +976,218 @@ fn load_toml_config_go(cfg: &Obj, log: &mut Log) -> Result<Obj, Failed> {
             log.push(ERROR, msg.as_str());
         }
     })
+}
+
+lean_obj::import! {
+    fn lake_name_map_insert(e: Obj, m: Obj, k: Name, v: Obj) -> Obj = "l_Lean_NameMap_insert";
+    fn lake_name_map_find(e: Obj, m: &Obj, k: &Name) -> Obj = "l_Lean_NameMap_find_x3f";
+}
+
+/// The one-component name `` `s ``.
+fn simple_name(s: &str) -> Name {
+    Name::from_obj(crate::cli::encode_rt::name(s))
+}
+
+/// `CacheServiceName.reservoir` (`⟨"reservoir"⟩`, a one-field structure: its string), as the
+/// `name?` that `CacheService.reservoirService` defaults to.
+fn reservoir_name() -> LOption<Obj> {
+    LOption::some(LString::new("reservoir").into_obj())
+}
+
+/// A `CacheServiceConfig` (`name`, `apiEndpoint`, `artifactEndpoint`, `revisionEndpoint`, then
+/// `kind`'s byte: 0 `undef`, 1 `reservoir`, 2 `s3`).
+fn cache_service_config(name: &str, kind: u8, api: LString) -> Obj {
+    Obj::new_ctor(
+        0,
+        [
+            LString::new(name).into_obj(),
+            api.into_obj(),
+            LString::new("").into_obj(),
+            LString::new("").into_obj(),
+        ],
+        1,
+    )
+    .u8(0, kind)
+    .finish()
+}
+
+/// `{config, defaultCacheService, defaultCacheUploadService?, cacheServices} : LoadedLakeConfig`.
+fn loaded_lake_config(config: Obj, default: Obj, upload: LOption<Obj>, services: Obj) -> Obj {
+    Obj::new_ctor(0, [config, default, upload.into_obj(), services], 0).finish()
+}
+
+/// `LoadedLakeConfig.mkDefault lakeEnv` (`Lake/Load/Toml.lean`): the default reservoir service,
+/// the configuration's only one. `LakeConfig` has one field, `cache`, so at runtime it is its
+/// `CacheConfig` (`defaultService`, `defaultUploadService`, `services`).
+fn loaded_lake_config_mk_default(env: &Obj) -> Obj {
+    let api = LString::cast_ref(field(env, 3)).clone();
+    let default = crate::config::cache::reservoir_service(api.clone(), reservoir_name());
+    let config = Obj::new_ctor(
+        0,
+        [
+            LString::new("").into_obj(),
+            LString::new("").into_obj(),
+            LArray::from_vec(vec![cache_service_config("reservoir", 1, api)]).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    let services = lake_name_map_insert(
+        Obj::boxed(0),
+        Obj::boxed(0),
+        simple_name("reservoir"),
+        default.clone(),
+    );
+    loaded_lake_config(config, default, LOption::none(), services)
+}
+
+/// `Lake.loadLakeConfigCore path lakeEnv` (private), a `LogIO` computation: the system Lake
+/// configuration read and decoded (the generated `LakeConfig.decodeToml`, spec 016 FR51), its
+/// cache services validated into a map, the default and upload services chosen, and the default
+/// reservoir service added unless one is named `reservoir`.
+fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj {
+    let mut log = Log::of(log);
+    let r = load_lake_config_core_go(path, env, &mut log);
+    log.finish(r)
+}
+
+fn load_lake_config_core_go(path: Obj, env: &Obj, log: &mut Log) -> Result<Obj, Failed> {
+    let path = FilePath::from_obj(path);
+    let input = log.io(read_file(&path))?;
+    let end_pos = Nat::from_u64(input.as_str().len() as u64).into_obj();
+    // `path.toString`: a `FilePath` is its string.
+    let file_name = LString::cast_ref(path.as_obj()).clone();
+    let ictx = mk_input_context(input, file_name, 1, end_pos, Obj::boxed(0));
+    let r = load_toml(ictx.clone());
+    let rc = r.ctor().expect("an EStateM.Result");
+    if rc.tag() != 0 {
+        let msgs = list_items(message_log_to_list(rc.field(0)));
+        return error_with_log(log, |log| {
+            for m in msgs {
+                let s = message_to_string(m, 0);
+                log.push(ERROR, s.as_str());
+            }
+        });
+    }
+    let table = rc.field(0).clone();
+    let (config, es) = decoded(crate::gen_decoders::lake_config_decode_toml(
+        table,
+        LArray::new(),
+    ));
+    let errs = LArray::<Obj>::from_obj(es);
+    if !errs.is_empty() {
+        return decode_errors(log, &ictx, &errs);
+    }
+    let api_url = LString::cast_ref(field(env, 3)).clone();
+    let default_service =
+        crate::config::cache::reservoir_service(api_url.clone(), reservoir_name());
+    let mut services = Obj::boxed(0);
+    for cfg in LArray::<Obj>::cast_ref(field(&config, 2)).iter() {
+        let name = LString::cast_ref(field(cfg, 0)).clone();
+        let validate = |log: &mut Log, key: &str, url: &Obj| -> Result<LString, Failed> {
+            let url = LString::cast_ref(url);
+            let s = url.as_str();
+            if s.is_empty() {
+                return Err(log.error(&format!(
+                    "cache service `{}` is missing field `{key}`",
+                    name.as_str()
+                )));
+            }
+            Ok(match s.strip_suffix('/') {
+                Some(t) => LString::new(t),
+                None => url.clone(),
+            })
+        };
+        let service = match cfg.ctor().expect("a CacheServiceConfig").u8(0) {
+            1 => {
+                let api = validate(log, "apiEndpoint", field(cfg, 1))?;
+                crate::config::cache::reservoir_service(api, LOption::some(name.clone().into_obj()))
+            }
+            2 => {
+                let art = validate(log, "artifactEndpoint", field(cfg, 2))?;
+                let rev = validate(log, "revisionEndpoint", field(cfg, 3))?;
+                crate::config::cache::download_service(
+                    art,
+                    rev,
+                    LOption::some(name.clone().into_obj()),
+                )
+            }
+            _ => {
+                return Err(log.error(&format!(
+                    "cache service `{}` is missing field `kind`",
+                    name.as_str()
+                )));
+            }
+        };
+        services =
+            lake_name_map_insert(Obj::boxed(0), services, simple_name(name.as_str()), service);
+    }
+    let find = |services: &Obj, n: &str| {
+        option(lake_name_map_find(Obj::boxed(0), services, &simple_name(n)))
+    };
+    let default_name = LString::cast_ref(field(&config, 0)).clone();
+    let default_cache_service = if default_name.as_str().is_empty() {
+        find(&services, "reservoir").unwrap_or_else(|| default_service.clone())
+    } else {
+        match find(&services, default_name.as_str()) {
+            Some(s) => s,
+            None => {
+                return Err(log.error(&format!(
+                    "the configured default cache service `{}` is not defined; please add a `cache.service` with that name",
+                    default_name.as_str()
+                )));
+            }
+        }
+    };
+    let upload_name = LString::cast_ref(field(&config, 1)).clone();
+    let upload = if upload_name.as_str().is_empty() {
+        LOption::none()
+    } else {
+        match find(&services, upload_name.as_str()) {
+            Some(s) => LOption::some(s),
+            None => {
+                return Err(log.error(&format!(
+                    "the configured default cache upload service `{}` is not defined; please add a `cache.service` with that name",
+                    upload_name.as_str()
+                )));
+            }
+        }
+    };
+    if find(&services, "reservoir").is_some() {
+        return Ok(loaded_lake_config(
+            config,
+            default_cache_service,
+            upload,
+            services,
+        ));
+    }
+    let services = lake_name_map_insert(
+        Obj::boxed(0),
+        services,
+        simple_name("reservoir"),
+        default_service,
+    );
+    let mut all: Vec<Obj> = LArray::<Obj>::cast_ref(field(&config, 2))
+        .iter()
+        .cloned()
+        .collect();
+    all.push(cache_service_config("reservoir", 1, api_url));
+    let config = Obj::new_ctor(
+        0,
+        [
+            field(&config, 0).clone(),
+            field(&config, 1).clone(),
+            LArray::from_vec(all).into_obj(),
+        ],
+        0,
+    )
+    .finish();
+    Ok(loaded_lake_config(
+        config,
+        default_cache_service,
+        upload,
+        services,
+    ))
 }
 
 // ----- The ports' typed signatures
@@ -1073,10 +1291,6 @@ pub fn dependency_decode_toml(t: Obj, r: Syntax, es: Es) -> Res<Obj> {
 // ----- The system configuration loader
 
 lean_obj::import! {
-    /// `Lake.loadLakeConfigCore path lakeEnv` (private; `LogIO`)
-    fn load_lake_config_core(path: Obj, env: &Obj, log: Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_loadLakeConfigCore";
-    /// `Lake.LoadedLakeConfig.mkDefault lakeEnv` (private; `lakeEnv` borrowed)
-    fn loaded_lake_config_mk_default(env: &Obj) -> Obj = "l___private_Lake_Load_Toml_0__Lake_LoadedLakeConfig_mkDefault";
     /// `System.FilePath.pathExists`
     fn path_exists(p: &FilePath) -> u8 = "l_System_FilePath_pathExists";
 }
