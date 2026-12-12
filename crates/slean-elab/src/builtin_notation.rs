@@ -469,7 +469,7 @@ pub fn elab_anonymous_ctor(
         );
     }
     let ctor = ctors[0].clone();
-    if lean_calls::lean::elab::builtin_notation::is_inaccessible_private_name_at_elab_anonymous_ctor(m, ctor.clone())? {
+    if slean_core::rt::monad_env::is_inaccessible_private_name(m, &ctor)? {
         return throw(
             m,
             cat(vec![
@@ -479,11 +479,7 @@ pub fn elab_anonymous_ctor(
             ]),
         );
     }
-    let cinfo =
-        lean_calls::lean::elab::builtin_notation::get_const_info_ctor_at_elab_anonymous_ctor(
-            m,
-            ctor.clone(),
-        )?;
+    let cinfo = slean_core::rt::monad_env::get_const_info_ctor(m, ctor.clone())?;
     let num_params = cinfo.num_params().to_u64().unwrap_or(u64::MAX) as usize;
     // `forallTelescopeReducing cinfo.type fun xs _ => …`: the explicit binders after the
     // parameters (the continuation only reads local declarations: MetaM's telescope).
@@ -898,7 +894,7 @@ pub fn elab_unsafe(
         false,
         true,
     )?;
-    let panic_at = |m: &mut TermM<'_>, line: u64, col: u64| -> TermResult<Expr> {
+    let panic_at = |_m: &mut TermM<'_>, line: u64, col: u64| -> TermResult<Expr> {
         let msg = lean_calls::init::util::mk_panic_message_with_decl(
             &LString::new("Lean.Elab.BuiltinNotation"),
             &LString::new("Lean.Elab.Term.elabUnsafe"),
@@ -906,7 +902,7 @@ pub fn elab_unsafe(
             Nat::from_u64(col),
             &LString::new("unreachable code has been reached"),
         );
-        lean_calls::lean::elab::builtin_notation::panic_at_elab_unsafe(m, msg)
+        slean_core::rt::monad_env::panic_throw_default(msg)
     };
     let head = lean_calls::lean::expr::get_app_fn(&t);
     let (unsafe_fn, unsafe_lvls) = match head.view() {
@@ -961,11 +957,30 @@ pub fn elab_unsafe(
         Declaration::opaque_decl(opaque),
         false,
     )?;
-    lean_calls::lean::elab::builtin_notation::set_implemented_by_at_elab_unsafe(
-        m,
-        impl_name.clone(),
-        unsafe_fn,
-    )?;
+    // `setImplementedBy implName unsafeFn`: `Compiler.setImplementedBy` on the environment, set
+    // (MetaM's `setEnv`: the caches reset) or its error thrown.
+    {
+        use lean_types::init::prelude::ExceptView;
+        let env = slean_core::rt::core_m::CoreOps::env(m.inner().inner());
+        let r = lean_calls::lean::compiler::implemented_by_attr::compiler_set_implemented_by(
+            env,
+            impl_name.clone(),
+            unsafe_fn,
+        );
+        match r.view() {
+            ExceptView::Ok { a0 } => {
+                let env = a0.clone();
+                slean_meta::imports::meta_modify_env(m.inner_mut(), |_| env);
+            }
+            ExceptView::Error { a0 } => {
+                return slean_core::rt::monad_env::throw_error(
+                    m,
+                    slean_core::rt::message::of_text_string(a0.clone()),
+                );
+            }
+            ExceptView::_Phantom(n, ..) => match n {},
+        }
+    }
     let args = lean_calls::lean::expr::get_app_args(t);
     Ok(lean_calls::lean::expr::mk_app_n(
         Expr::r#const(impl_name, unsafe_lvls),

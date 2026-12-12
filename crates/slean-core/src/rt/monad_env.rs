@@ -379,6 +379,21 @@ get_const_info_of_kind! {
         Recursor, RecInfo, "` is not a recursor";
 }
 
+/// `panic! msg` at a monad whose `Inhabited` default is `throw default` (`CoreM`, `MetaM`,
+/// `TermElabM` and the layers above them): Lean's panic report (`panicCore`), then that default's
+/// exception (`Exception.error default default`).
+pub fn panic_throw_default<T>(msg: lean_obj::LString) -> CoreResult<T> {
+    use lean_types::init::prelude::InhabitedApi as _;
+    let _: lean_obj::Obj = lean_calls::init::prelude::panic_core(
+        &lean_types::init::prelude::Inhabited::mk(lean_obj::Obj::boxed(0)),
+        msg,
+    );
+    Err(lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+        .get()
+        .default()
+        .clone())
+}
+
 /// `throwError msg` (src/Lean/Exception.lean) at a monad whose `AddErrorMessageContext` is its
 /// `addMessageContext` (`CoreM`, `MetaM` and the layers between): the error at the current
 /// reference.

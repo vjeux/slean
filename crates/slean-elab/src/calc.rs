@@ -68,8 +68,7 @@ pub fn get_rel_univ(m: &mut MetaM<'_>, r: Expr) -> Result<lean_types::lean::leve
                     text("unexpected relation type"),
                     lean_calls::lean::message::indent_expr(r_type2.clone()),
                 );
-                lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)
-                    .map(lean_types::lean::level::Level::from_obj)
+                slean_core::rt::monad_env::throw_error(m, msg)
             }
         }
     })
@@ -96,18 +95,20 @@ pub fn mk_calc_trans(
     step_type: Expr,
 ) -> Result<Prod<Expr, Expr>> {
     let Some((r, a, b)) = calc_relation(result_type) else {
-        let r = lean_calls::lean::elab::calc::panic_at_mk_calc_trans(
-            m,
-            unreachable_msg("Lean.Elab.Term.mkCalcTrans", 34, 53),
-        )?;
+        let r: Obj = slean_core::rt::monad_env::panic_throw_default(unreachable_msg(
+            "Lean.Elab.Term.mkCalcTrans",
+            34,
+            53,
+        ))?;
         return Ok(Prod::from_obj(r));
     };
     let step_type = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, step_type)?;
     let Some((s, _, c)) = calc_relation(&step_type) else {
-        let r = lean_calls::lean::elab::calc::panic_at_mk_calc_trans(
-            m,
-            unreachable_msg("Lean.Elab.Term.mkCalcTrans", 35, 72),
-        )?;
+        let r: Obj = slean_core::rt::monad_env::panic_throw_default(unreachable_msg(
+            "Lean.Elab.Term.mkCalcTrans",
+            35,
+            72,
+        ))?;
         return Ok(Prod::from_obj(r));
     };
     let u = get_rel_univ(m, r.clone())?;
@@ -176,7 +177,7 @@ pub fn mk_calc_trans(
                     text("invalid 'calc' step, step result is not a relation"),
                     lean_calls::lean::message::indent_expr(result_type),
                 );
-                lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)?;
+                slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
                 unreachable!("throwError returns no value");
             }
             Ok(Prod::new(result, result_type))
@@ -187,7 +188,7 @@ pub fn mk_calc_trans(
                 lean_calls::lean::message::indent_expr(self_type),
                 lean_calls::lean::core_m::USE_DIAGNOSTIC_MSG.get().clone(),
             ]);
-            lean_calls::lean::elab::calc::throw_error_at_get_rel_univ(m, msg)?;
+            slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
             unreachable!("throwError returns no value")
         }
     }
@@ -276,8 +277,17 @@ pub fn elab_calc_steps(
     lean_calls::lean::elab::synthetic_m_vars::synthesize_synthetic_m_vars_using_default(m)?;
     match result_q {
         Some((a, b)) => Ok(Prod::new(a, b)),
-        None => Ok(Prod::from_obj(
-            lean_calls::lean::elab::calc::panic_at_elab_calc_steps(
+        None => Ok(
+            // `panic!` at `Expr × Expr`: its default, `(default, default)`.
+            lean_calls::init::prelude::panic_core::<lean_types::Prod<Expr, Expr>>(
+                &lean_types::init::prelude::Inhabited::mk({
+                    use lean_types::init::prelude::InhabitedApi as _;
+                    let e = lean_calls::lean::expr::INST_INHABITED_EXPR
+                        .get()
+                        .default()
+                        .clone();
+                    lean_types::Prod::new(e.clone(), e)
+                }),
                 lean_calls::init::util::mk_panic_message_with_decl(
                     &LString::new("Init.Data.Option.BasicAux"),
                     &LString::new("Option.get!"),
@@ -286,7 +296,7 @@ pub fn elab_calc_steps(
                     &LString::new("value is none"),
                 ),
             ),
-        )),
+        ),
     }
 }
 
@@ -302,10 +312,11 @@ pub fn throw_calc_failure(
     let ty = lean_calls::lean::elab::app::instantiate_mvars_at_mk_motive(m, ty)?;
     let result_type = lean_calls::lean::expr::head_beta(ty);
     let Some((r, lhs, rhs)) = calc_relation(&result_type) else {
-        return lean_calls::lean::elab::calc::panic_at_throw_calc_failure(
-            m,
-            unreachable_msg("Lean.Elab.Term.throwCalcFailure", 133, 57),
-        );
+        return slean_core::rt::monad_env::panic_throw_default(unreachable_msg(
+            "Lean.Elab.Term.throwCalcFailure",
+            133,
+            57,
+        ));
     };
     if let Some((er, elhs, erhs)) = calc_relation(&expected_type) {
         if lean_calls::lean::meta::basic::is_expr_def_eq_guarded(m, r, er)? {

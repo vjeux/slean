@@ -720,7 +720,7 @@ pub fn synthesize_pending_inst_mvar(
             lean_obj::Nat::from_u64(26),
             &lean_obj::LString::new("unreachable code has been reached"),
         );
-        lean_calls::lean::elab::synthetic_m_vars::term_panic_at_synthesize_pending_inst_mvar(m, msg)
+        slean_core::rt::monad_env::panic_throw_default(msg)
     })
 }
 
@@ -1303,7 +1303,7 @@ pub fn report_stuck_synthetic_mvar(
                         .reduce(MessageData::compose),
                 }
                 .expect("nonempty");
-                lean_calls::lean::elab::synthetic_m_vars::throw_error_at_report_stuck_synthetic_mvar(m, msg)?;
+                slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
                 unreachable!("throwError returns no value")
             })
         }
@@ -1333,7 +1333,10 @@ pub fn report_stuck_synthetic_mvar(
                             ],
                         )
                         .map_err(Exception::from_obj)?;
-                    lean_calls::lean::elab::synthetic_m_vars::throw_error_at_report_stuck_synthetic_mvar(m, MessageData::from_obj(msg))?;
+                    slean_core::rt::monad_env::throw_error::<_, Obj>(
+                        m,
+                        MessageData::from_obj(msg),
+                    )?;
                     unreachable!("throwError returns no value");
                 }
                 use lean_types::init::data::format::basic::{Format, FormatApi};
@@ -1366,14 +1369,14 @@ pub fn report_stuck_synthetic_mvar(
                 0,
                 move |m, _args| {
                     crate::term::term_elab_m::with_mvar_context(m, &mv.clone(), |m| {
-                    let decl = crate::term::term_elab_m::get_mvar_decl(m, mv.clone())?;
-                    let msg = MessageData::compose(
-                        text("tactic execution is stuck, goal contains metavariables"),
-                        indent_expr(decl.r#type().clone()),
-                    );
-                    lean_calls::lean::elab::synthetic_m_vars::throw_error_at_report_stuck_synthetic_mvar(m, msg)
-                })
-                .map_err(|e| e.into_obj())
+                        let decl = crate::term::term_elab_m::get_mvar_decl(m, mv.clone())?;
+                        let msg = MessageData::compose(
+                            text("tactic execution is stuck, goal contains metavariables"),
+                            indent_expr(decl.r#type().clone()),
+                        );
+                        slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)
+                    })
+                    .map_err(|e| e.into_obj())
                 },
             );
             crate::term::term_elab_m::with_saved_context(m, ctx.clone(), k.into_obj())?;
@@ -1387,7 +1390,7 @@ pub fn report_stuck_synthetic_mvar(
                 lean_obj::Nat::from_u64(11),
                 &LString::new("unreachable code has been reached"),
             );
-            lean_calls::lean::elab::synthetic_m_vars::panic_at_report_stuck_synthetic_mvar(m, msg)?;
+            slean_core::rt::monad_env::panic_throw_default::<Obj>(msg)?;
             Ok(())
         }
     })
@@ -1933,7 +1936,7 @@ fn run_tactic_exporting(
                             remaining_goals,
                         ),
                     );
-                    lean_calls::lean::elab::synthetic_m_vars::throw_error_at_report_stuck_synthetic_mvar(m, msg)?;
+                    slean_core::rt::monad_env::throw_error::<_, Obj>(m, msg)?;
                     unreachable!("throwError returns no value");
                 }
             }

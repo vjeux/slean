@@ -2098,8 +2098,8 @@ pub fn mvar_error_info_log_error(
     info: lean_types::lean::elab::term::term_elab_m::MVarErrorInfo,
     extra_msg_q: LOption<MessageData>,
 ) -> TermResult<()> {
-    use lean_calls::lean::elab::synthetic_m_vars::term_log_error_at;
     use lean_types::lean::elab::term::term_elab_m::{MVarErrorInfoApi, MVarErrorKindView};
+    use slean_core::rt::log::log_error_at as term_log_error_at;
     let mvar_id = info.mvar_id().clone();
     let r = info.r#ref().clone();
     let append_extra = |msg: MessageData| match extra_msg_q.get() {
