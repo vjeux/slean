@@ -291,12 +291,16 @@ fn import_cache_hits_only_identical_keys() {
         let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert!(lean_is_scalar(miss), "nothing cached yet");
         // the first miss only leaves a marker, the second one saves
+        // each save stands for a fresh process (spec 011 FR9 saves only a first import)
+        slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 0, 3, names, regions, env,
         ));
         assert_eq!(saved, lean_box(0));
         let miss = io_value(slean_import_image_load(imports, opts, 0, 3, names, regions));
         assert!(lean_is_scalar(miss));
+        // each save stands for a fresh process (spec 011 FR9 saves only a first import)
+        slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 0, 3, names, regions, env,
         ));
@@ -325,6 +329,8 @@ fn import_cache_hits_only_identical_keys() {
 
         // `always` saves on the first miss
         std::env::set_var("SLEAN_IMAGES", "always");
+        // each save stands for a fresh process (spec 011 FR9 saves only a first import)
+        slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 5, 3, names, regions, env,
         ));
@@ -349,6 +355,8 @@ fn import_cache_hits_only_identical_keys() {
         lean_inc(cregion);
         let cregions = mk_array(vec![cregion]);
         let cenv = sample_graph(cregion);
+        // each save stands for a fresh process (spec 011 FR9 saves only a first import)
+        slean_image::forget_imports();
         let saved = io_value(slean_import_image_save(
             imports, opts, 7, 3, names, cregions, cenv,
         ));
