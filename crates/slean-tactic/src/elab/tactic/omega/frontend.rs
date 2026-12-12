@@ -2148,6 +2148,13 @@ pub mod exports {
         super::omega_default(t)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.omega",
+        decl = "Lean.Elab.Tactic.Omega.evalOmega",
+        lean_src = "Lean/Elab/Tactic/Omega/Frontend.lean:694",
+        range = "694:0-698:31",
+        selection = "694:4-694:13"
+    )]
     pub fn eval_omega(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,

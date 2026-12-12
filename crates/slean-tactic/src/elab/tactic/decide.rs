@@ -321,11 +321,25 @@ pub mod exports {
         super::elab_decide_config(t, cfg, init, log)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.decide",
+        decl = "Lean.Elab.Tactic.evalDecide",
+        lean_src = "Lean/Elab/Tactic/Decide.lean:373",
+        range = "373:44-397:74",
+        selection = "373:48-373:58"
+    )]
     pub fn eval_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_decide(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.nativeDecide",
+        decl = "Lean.Elab.Tactic.evalNativeDecide",
+        lean_src = "Lean/Elab/Tactic/Decide.lean:410",
+        range = "410:50-417:160",
+        selection = "410:54-410:70"
+    )]
     pub fn eval_native_decide(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_native_decide(t, stx)

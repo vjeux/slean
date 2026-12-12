@@ -105,11 +105,27 @@ pub fn elab_show_term(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.showTerm",
+        decl = "Lean.Elab.Tactic.ShowTerm.evalShowTerm",
+        lean_src = "Lean/Elab/Tactic/ShowTerm.lean:13",
+        range = "13:27-19:31",
+        selection = "13:31-13:43"
+    )]
     pub fn eval_show_term(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_show_term(t, &stx)
     }
 
+    /// Implementation of `show_term` term elaborator.
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.showTermElabImpl",
+        decl = "Lean.Elab.Tactic.ShowTerm.elabShowTerm",
+        lean_src = "Lean/Elab/Tactic/ShowTerm.lean:22",
+        doc,
+        range = "22:38-28:34",
+        selection = "22:42-22:54"
+    )]
     pub fn elab_show_term(
         t: &mut TermM<'_>,
         stx: Syntax,

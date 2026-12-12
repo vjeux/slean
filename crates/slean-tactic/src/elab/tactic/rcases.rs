@@ -1166,16 +1166,31 @@ pub mod exports {
         LArray::from_vec(v.into_iter().map(to_tstx).collect())
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rcases",
+        decl = "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRCases",
+        lean_src = "Lean/Elab/Tactic/RCases.lean:521"
+    )]
     pub fn eval_rcases(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_rcases(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.obtain",
+        decl = "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalObtain",
+        lean_src = "Lean/Elab/Tactic/RCases.lean:534"
+    )]
     pub fn eval_obtain(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_obtain(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rintro",
+        decl = "_private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.evalRIntro",
+        lean_src = "Lean/Elab/Tactic/RCases.lean:554"
+    )]
     pub fn eval_rintro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_rintro(t, &stx)

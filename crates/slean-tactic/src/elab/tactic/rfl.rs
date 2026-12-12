@@ -39,6 +39,16 @@ pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    /// This tactic applies to a goal whose target has the form `x ~ x`, where `~` is a reflexive
+    /// relation, that is, a relation which has a reflexive lemma tagged with the attribute [refl].
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.applyRfl",
+        decl = "Lean.Elab.Tactic.Rfl.evalApplyRfl",
+        lean_src = "Lean/Elab/Tactic/Rfl.lean:19",
+        doc,
+        range = "19:46-22:31",
+        selection = "19:50-19:62"
+    )]
     pub fn eval_apply_rfl(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply_rfl(t, &stx)

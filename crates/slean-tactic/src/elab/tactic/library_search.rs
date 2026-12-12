@@ -286,11 +286,25 @@ pub fn eval_apply(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.exact?",
+        decl = "Lean.Elab.LibrarySearch.evalExact",
+        lean_src = "Lean/Elab/Tactic/LibrarySearch.lean:51",
+        range = "51:0-54:33",
+        selection = "51:4-51:13"
+    )]
     pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_exact(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.apply?",
+        decl = "Lean.Elab.LibrarySearch.evalApply",
+        lean_src = "Lean/Elab/Tactic/LibrarySearch.lean:58",
+        range = "58:0-61:34",
+        selection = "58:4-58:13"
+    )]
     pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply(t, &stx)

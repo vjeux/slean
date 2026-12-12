@@ -153,11 +153,21 @@ pub mod exports {
         super::cbv_target(t)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.cbv",
+        decl = "Lean.Elab.Tactic.Cbv.evalCbv",
+        lean_src = "Lean/Elab/Tactic/Cbv.lean:33"
+    )]
     pub fn eval_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_cbv(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.decide_cbv",
+        decl = "Lean.Elab.Tactic.Cbv.evalDecideCbv",
+        lean_src = "Lean/Elab/Tactic/Cbv.lean:48"
+    )]
     pub fn eval_decide_cbv(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_decide_cbv(t, &stx)
