@@ -68,6 +68,9 @@ static KERNEL_REPLAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicB
 /// stopped, and the file that took it there found as a crash's is (spec 033 FR11).
 static MEMORY_LIMIT_KB: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
+/// Worker processes started (one per header group, more after a crash or a limit).
+static WORKERS: AtomicUsize = AtomicUsize::new(0);
+
 /// How often a worker's memory is read against `--memory-limit-mb`.
 const MEMORY_CHECK_EVERY: std::time::Duration = std::time::Duration::from_millis(50);
 
@@ -231,8 +234,10 @@ fn run(args: &[String]) -> Result<i32, String> {
         let ok = results.iter().filter(|r| r["ok"] == true).count();
         let secs = started.elapsed().as_secs_f64();
         eprintln!(
-            "slean verify-batch: {n} files, {ok} ok, {} header group(s), {secs:.2} s ({:.1} files/s)",
+            "slean verify-batch: {n} files, {ok} ok, {} header group(s), {} worker(s), {secs:.2} s \
+             ({:.1} files/s)",
             groups.len(),
+            WORKERS.load(Ordering::Relaxed),
             n as f64 / secs.max(1e-9)
         );
     }
@@ -439,6 +444,7 @@ fn run_worker_once(
 ) -> Result<WorkerRun, String> {
     use std::io::Read;
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    WORKERS.fetch_add(1, Ordering::Relaxed);
     let mut child = std::process::Command::new(exe)
         .args(["verify-batch", "--worker", "--jobs", &jobs.to_string(), "-"])
         .args(
@@ -581,7 +587,9 @@ fn emit(v: &Json) {
     let _guard = OUT.lock().unwrap_or_else(|e| e.into_inner());
     let mut v = v.clone();
     v["nonce"] = json!(NONCE.get().map(String::as_str).unwrap_or(""));
-    let mut line = v.to_string();
+    // A newline first: output a checked file left without one (an `#eval` writing to the real
+    // stdout) ends there instead of running into this line.
+    let mut line = format!("\n{v}");
     line.push('\n');
     let mut out = std::io::stdout().lock();
     let _ = out.write_all(line.as_bytes());
