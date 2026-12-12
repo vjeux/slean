@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d4d6720e97baaefd
+//! ports.txt fingerprint: bfa92b8002729bb1
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -9706,8 +9706,16 @@ lean_obj::export! {
     global l_Lake_instInhabitedPackageEntry_default = crate::derived::lake_inst_inhabited_package_entry_default;
     global l_Lake_instInhabitedPackageEntrySrc = crate::derived::lake_inst_inhabited_package_entry_src;
     global l_Lake_instInhabitedPackageEntrySrc_default = crate::derived::lake_inst_inhabited_package_entry_src_default;
+    port "_private.Lake.Load.Manifest.0.Lake.instFromJsonPackageEntryV6.fromJson" = crate::derived::_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6_from_json {
+        fn l___private_Lake_Load_Manifest_0__Lake_instFromJsonPackageEntryV6_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_obj::Obj>;
+    }
+    global l___private_Lake_Load_Manifest_0__Lake_instFromJsonPackageEntryV6 = crate::derived::_private_lake_load_manifest_0_lake_inst_from_json_package_entry_v6;
     global l___private_Lake_Load_Manifest_0__Lake_instInhabitedPackageEntryV6 = crate::derived::_private_lake_load_manifest_0_lake_inst_inhabited_package_entry_v6;
     global l_Lake_instInhabitedPackageEntryV6_default = crate::derived::lake_inst_inhabited_package_entry_v6_default;
+    port "_private.Lake.Load.Manifest.0.Lake.instToJsonPackageEntryV6.toJson" = crate::derived::_private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6_to_json {
+        fn l___private_Lake_Load_Manifest_0__Lake_instToJsonPackageEntryV6_toJson(x0: lean_obj::Obj) -> lean_types::lean::data::json::basic::Json;
+    }
+    global l___private_Lake_Load_Manifest_0__Lake_instToJsonPackageEntryV6 = crate::derived::_private_lake_load_manifest_0_lake_inst_to_json_package_entry_v6;
     port "Lake.PackageEntrySrc.git.elim" = crate::derived::lake_package_entry_src_git_elim {
         fn l_Lake_PackageEntrySrc_git_elim(x0: _ O, x1: lean_obj::Obj, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lake_PackageEntrySrc_git_elim___redArg(x1, x3);
