@@ -104,6 +104,16 @@ pub fn get_param_from_ext_q(
 ) -> LOption<Obj> {
     param_from_ext(&inst, ext_obj(ext), preserve_order, &env, &decl)
 }
+/// A parametric attribute's state default, `([], ∅)` (its `Inhabited`), built once as Lean's
+/// closed term is: every `getParam?` passes it, and building it per call was an allocation.
+static PARAM_STATE_DEFAULT: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
+    Prod::<Obj, Obj>::new(
+        lean_types::List::<Obj>::nil().into_obj(),
+        TreeMap::<Name, Obj>::empty().into_obj(),
+    )
+    .into_obj()
+});
+
 fn param_from_ext(
     inst: &Inhabited<Obj>,
     ext: &Ext,
@@ -112,15 +122,7 @@ fn param_from_ext(
     decl: &Name,
 ) -> LOption<Obj> {
     // The state's `Inhabited`: `([], default)`.
-    let state_inst = || {
-        Inhabited::mk(
-            Prod::<Obj, Obj>::new(
-                lean_types::List::<Obj>::nil().into_obj(),
-                TreeMap::<Name, Obj>::empty().into_obj(),
-            )
-            .into_obj(),
-        )
-    };
+    let state_inst = || Inhabited::mk(PARAM_STATE_DEFAULT.get().clone());
     let _ = inst;
     LOption::from_option(match get_module_idx_for_q(env, decl).get() {
         Some(m) => {
@@ -622,15 +624,7 @@ pub fn set_param_from_ext(
 ) -> LExcept<lean_obj::LString, LeanEnvironment> {
     use lean_types::init::prelude::ExceptApi;
     let e = PersistentEnvExtension::<Obj, Obj, Obj>::from_obj(ext.clone().into_obj());
-    let state_inst = || {
-        Inhabited::mk(
-            Prod::<lean_types::List<Name>, Obj>::new(
-                lean_types::List::nil(),
-                TreeMap::<Name, Obj>::empty().into_obj(),
-            )
-            .into_obj(),
-        )
-    };
+    let state_inst = || Inhabited::mk(PARAM_STATE_DEFAULT.get().clone());
     let refusal = if get_module_idx_for_q(&env, &decl).get().is_some() {
         Some("Declaration is in an imported module")
     } else {
