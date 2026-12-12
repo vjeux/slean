@@ -1,0 +1,957 @@
+//! `cargo xtask snapshot test|bench`: end-to-end tests and benchmarks of slean's proof-state
+//! snapshot RPC (spec 032) against a toolchain, through `slean-snapshot-client`.
+
+use serde_json::{Value, json};
+use slean_oracle::process::{Spec, run};
+use slean_snapshot_client::holes::{Hole, find_sorries, splice};
+use slean_snapshot_client::lsp::LspError;
+use slean_snapshot_client::session::{BranchArgs, SnapshotSession, child_pids, rss_kib};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+pub const USAGE: &str = "  snapshot test [--slean BIN] [--lean REF] [--keep DIR]
+      End-to-end tests of the proof-state snapshot RPC (spec 032) on tests/snapshot/e2e.lean:
+      ping/capture/branch/release through `lean --server`, parallel and sequential branches,
+      child snapshots, circular proofs, heartbeat and wall-clock limits, eviction and release,
+      malformed requests, and every candidate spliced back into the file and checked by the
+      reference Lean (REF, default elan's v4.36.0) agreeing with the snapshot's verdict. BIN
+      defaults to target/slean-toolchain/bin/lean.
+  snapshot bench --file F.lean --candidates C.txt [--slean BIN] [--lean REF] [--lean-path P]
+      [--jobs N] [--json OUT]
+      Every `sorry` of F times every line of C: the cold fallback (each candidate spliced into F
+      and the file elaborated by `lean`, sequentially and N at a time) against one server
+      (capture each hole once, then `snapshotBranch` all candidates in parallel): wall times,
+      peak RSS, RSS per branch, and the agreement of every verdict with the reference Lean's,
+      plus the winners spliced together and checked. P is added to LEAN_PATH (a Mathlib
+      checkout's library directories).
+";
+
+fn default_slean() -> PathBuf {
+    crate::util::repo_root().join("target/slean-toolchain/bin/lean")
+}
+
+fn reference_lean(a: &crate::util::Args) -> Result<PathBuf, String> {
+    match a.value("lean") {
+        Some(p) => Ok(PathBuf::from(p)),
+        None => Ok(crate::gen_check::lean_sysroot()?.join("bin/lean")),
+    }
+}
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let a = crate::util::Args::parse(
+        args,
+        &[
+            "slean",
+            "lean",
+            "keep",
+            "file",
+            "candidates",
+            "lean-path",
+            "jobs",
+            "json",
+        ],
+    )?;
+    a.check(&[
+        "slean",
+        "lean",
+        "keep",
+        "file",
+        "candidates",
+        "lean-path",
+        "jobs",
+        "json",
+    ])?;
+    match a.positional.first().map(String::as_str) {
+        Some("test") => test(&a),
+        Some("bench") => bench(&a),
+        _ => Err(format!("snapshot: test or bench\n{USAGE}")),
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Verdicts of full-file elaboration.
+
+/// One message of `lean FILE`'s output: `FILE:line:col: severity: text` (line 1-based).
+#[derive(Debug, Clone)]
+struct LeanMsg {
+    line: u64,
+    severity: String,
+    text: String,
+}
+
+fn parse_lean_output(out: &str, file_name: &str) -> Vec<LeanMsg> {
+    let mut msgs: Vec<LeanMsg> = Vec::new();
+    for l in out.lines() {
+        let rest = match l.find(file_name) {
+            Some(i) if l[i + file_name.len()..].starts_with(':') => &l[i + file_name.len() + 1..],
+            _ => {
+                if let Some(m) = msgs.last_mut() {
+                    m.text.push('\n');
+                    m.text.push_str(l);
+                }
+                continue;
+            }
+        };
+        let mut parts = rest.splitn(4, ':');
+        let (Some(line), Some(_col), Some(sev), Some(text)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            continue;
+        };
+        let Ok(line) = line.trim().parse::<u64>() else {
+            continue;
+        };
+        msgs.push(LeanMsg {
+            line,
+            severity: sev.trim().to_string(),
+            text: text.trim().to_string(),
+        });
+    }
+    msgs
+}
+
+/// The 0-based line ranges `[start, end)` of the file's declarations (lines starting with a
+/// declaration keyword).
+fn decl_ranges(text: &str) -> Vec<(u64, u64)> {
+    let starts: Vec<u64> = text
+        .lines()
+        .enumerate()
+        .filter(|(_, l)| {
+            [
+                "theorem ",
+                "lemma ",
+                "example ",
+                "def ",
+                "instance ",
+                "abbrev ",
+                "@[",
+            ]
+            .iter()
+            .any(|k| l.starts_with(k))
+        })
+        .map(|(i, _)| i as u64)
+        .collect();
+    let n = text.lines().count() as u64 + 1;
+    starts
+        .iter()
+        .enumerate()
+        .map(|(i, &s)| (s, starts.get(i + 1).copied().unwrap_or(n)))
+        .collect()
+}
+
+/// Whether the candidate closed its hole in a full-file elaboration of the spliced file: no
+/// error in the hole's declaration, no `sorry` in the candidate, and no "declaration uses
+/// 'sorry'" warning for the declaration unless another hole of it is still a `sorry`.
+fn full_file_verdict(
+    msgs: &[LeanMsg],
+    decl: (u64, u64),
+    other_holes_in_decl: bool,
+    candidate: &str,
+) -> bool {
+    let in_decl = |m: &&LeanMsg| m.line > decl.0 && m.line <= decl.1;
+    let errors = msgs.iter().filter(in_decl).any(|m| m.severity == "error");
+    let uses_sorry = msgs
+        .iter()
+        .filter(in_decl)
+        .any(|m| m.severity == "warning" && m.text.contains("declaration uses 'sorry'"));
+    let cand_sorry = find_sorries(candidate).len() > 0 || candidate.contains("admit");
+    !errors && !cand_sorry && (other_holes_in_decl || !uses_sorry)
+}
+
+/// Runs `lean` on `file` (in its directory); its output and the run's usage.
+fn run_lean(
+    lean: &Path,
+    file: &Path,
+    lean_path: Option<&str>,
+    log: &Path,
+) -> Result<(String, slean_oracle::process::Outcome), String> {
+    let dir = file.parent().unwrap_or(Path::new("."));
+    let mut spec = Spec::new(lean, dir)
+        .arg(file.file_name().unwrap())
+        .timeout(Duration::from_secs(1800));
+    if let Some(p) = lean_path {
+        spec = spec.env("LEAN_PATH", p);
+    }
+    let o = run(&spec, log)?;
+    let out = std::fs::read_to_string(log).unwrap_or_default();
+    Ok((out, o))
+}
+
+// ---------------------------------------------------------------------------------------------
+// The end-to-end test.
+
+struct Checks {
+    passed: usize,
+    failed: Vec<String>,
+}
+
+impl Checks {
+    fn check(&mut self, what: &str, ok: bool, detail: impl FnOnce() -> String) {
+        if ok {
+            self.passed += 1;
+            println!("  ok   {what}");
+        } else {
+            let d = detail();
+            println!("  FAIL {what}: {d}");
+            self.failed.push(format!("{what}: {d}"));
+        }
+    }
+}
+
+fn result_of<'a>(branch: &'a Value, cand: &str) -> &'a Value {
+    branch["results"]
+        .as_array()
+        .and_then(|rs| rs.iter().find(|r| r["candidate"] == cand))
+        .unwrap_or(&Value::Null)
+}
+
+fn closed(branch: &Value, cand: &str) -> bool {
+    result_of(branch, cand)["closed"] == true
+}
+
+/// The candidates the end-to-end test evaluates per hole of tests/snapshot/e2e.lean.
+fn e2e_candidates() -> Vec<Vec<&'static str>> {
+    vec![
+        vec![
+            "omega",
+            "rfl",
+            "exact Nat.add_comm a b",
+            "simp [Nat.add_comm]",
+            "exact add_comm' a b",
+            "sorry",
+            "intro x",
+            "this is not a tactic (((",
+        ],
+        vec![
+            "constructor",
+            "exact ⟨hp, hq⟩",
+            "constructor <;> assumption",
+            "exact hp",
+        ],
+        vec!["rfl", "decide", "simp", "norm_num"],
+        vec!["rfl", "simp"],
+        vec!["simp", "omega", "rfl"],
+        vec![
+            "omega",
+            "exact Nat.lt_trans h (by decide)",
+            "simp_all",
+            "exact h",
+        ],
+        vec![
+            "unfold double; omega",
+            "simp [double]; omega",
+            "rfl",
+            "omega",
+        ],
+    ]
+}
+
+fn test(a: &crate::util::Args) -> Result<(), String> {
+    let slean = a
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_slean);
+    let reference = reference_lean(a)?;
+    let src = crate::util::repo_root().join("tests/snapshot/e2e.lean");
+    let dir = match a.value("keep") {
+        Some(d) => PathBuf::from(d),
+        None => std::env::temp_dir().join(format!("slean-snapshot-test-{}", std::process::id())),
+    };
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join("E2E.lean");
+    std::fs::copy(&src, &file).map_err(|e| format!("{}: {e}", src.display()))?;
+    let text = std::fs::read_to_string(&file).map_err(|e| e.to_string())?;
+    let holes = find_sorries(&text);
+    let cands = e2e_candidates();
+    if holes.len() != cands.len() {
+        return Err(format!(
+            "{}: {} holes, {} candidate lists",
+            src.display(),
+            holes.len(),
+            cands.len()
+        ));
+    }
+    let mut c = Checks {
+        passed: 0,
+        failed: vec![],
+    };
+    println!("snapshot test: {} on {}", slean.display(), file.display());
+    let mut s = SnapshotSession::open(&slean, &file, &[], Some(&dir.join("server.stderr")))?;
+
+    // FR1, FR6: capability ping, answered by the watchdog without a document and by the worker
+    // with one.
+    let ping = s
+        .client
+        .request("$/slean/snapshotPing", json!({}), Duration::from_secs(60))
+        .map_err(|e| format!("ping: {e}"))?;
+    c.check(
+        "watchdog ping",
+        ping["protocol"] == 1
+            && ping["methods"].as_array().is_some_and(|m| m.len() == 4)
+            && ping.get("snapshots").is_none(),
+        || ping.to_string(),
+    );
+    let ping = s.ping().map_err(|e| format!("ping: {e}"))?;
+    c.check(
+        "worker ping",
+        ping["protocol"] == 1 && ping["snapshots"] == 0,
+        || ping.to_string(),
+    );
+
+    // FR2: captures.
+    let mut ids = vec![];
+    for (i, h) in holes.iter().enumerate() {
+        let cap = s
+            .capture(h.line, h.character, Some(600_000))
+            .map_err(|e| format!("capture hole {i}: {e}"))?;
+        let goals = cap["goals"].as_array().cloned().unwrap_or_default();
+        c.check(
+            &format!("capture hole {i} has goals"),
+            !goals.is_empty(),
+            || cap.to_string(),
+        );
+        ids.push(cap["snapshotId"].as_str().unwrap_or_default().to_string());
+        if i == 0 {
+            c.check(
+                "capture shows the goal",
+                goals
+                    .iter()
+                    .any(|g| g.as_str().is_some_and(|g| g.contains("a + b = b + a"))),
+                || cap.to_string(),
+            );
+            c.check(
+                "capture uses the environment before the declaration",
+                cap["envBeforeDeclaration"] == true,
+                || cap.to_string(),
+            );
+        }
+    }
+    let err = s.capture(0, 0, None);
+    c.check(
+        "capture outside a proof is an invalid-params error",
+        matches!(err, Err(LspError::Rpc { code: -32602, .. })),
+        || format!("{err:?}"),
+    );
+
+    // FR3: branches, parallel and sequential, identical verdicts.
+    let mut verdicts: Vec<Vec<bool>> = vec![];
+    for (i, id) in ids.iter().enumerate() {
+        let cs: Vec<String> = cands[i].iter().map(|s| s.to_string()).collect();
+        let par = s
+            .branch(id, &cs, &BranchArgs::default())
+            .map_err(|e| format!("branch hole {i}: {e}"))?;
+        let seq = s
+            .branch(
+                id,
+                &cs,
+                &BranchArgs {
+                    sequential: true,
+                    ..Default::default()
+                },
+            )
+            .map_err(|e| format!("branch hole {i}: {e}"))?;
+        let strip = |b: &Value| -> Vec<(Value, Value, Value)> {
+            b["results"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|r| {
+                    (
+                        r["ok"].clone(),
+                        r["closed"].clone(),
+                        r["remainingGoals"].clone(),
+                    )
+                })
+                .collect()
+        };
+        c.check(
+            &format!("hole {i}: parallel and sequential agree"),
+            strip(&par) == strip(&seq),
+            || format!("{par}\n{seq}"),
+        );
+        c.check(
+            &format!("hole {i}: parallel on several threads"),
+            cs.len() < 2 || par["threads"].as_u64().unwrap_or(0) > 1,
+            || par.to_string(),
+        );
+        verdicts.push(cs.iter().map(|cand| closed(&par, cand)).collect());
+        if i == 0 {
+            c.check("omega closes a + b = b + a", closed(&par, "omega"), || {
+                par.to_string()
+            });
+            c.check(
+                "exact Nat.add_comm closes it",
+                closed(&par, "exact Nat.add_comm a b"),
+                || par.to_string(),
+            );
+            c.check("rfl fails", result_of(&par, "rfl")["ok"] == false, || {
+                par.to_string()
+            });
+            c.check(
+                "a proof by the declaration itself is not closed",
+                !closed(&par, "exact add_comm' a b"),
+                || par.to_string(),
+            );
+            c.check(
+                "sorry is not closed",
+                result_of(&par, "sorry")["ok"] == true && !closed(&par, "sorry"),
+                || par.to_string(),
+            );
+            c.check(
+                "a parse error is reported",
+                result_of(&par, "this is not a tactic (((")["error"]
+                    .as_str()
+                    .is_some_and(|e| e.starts_with("parse error")),
+                || par.to_string(),
+            );
+            c.check(
+                "closed proofs are kernel-checked",
+                result_of(&par, "omega")["kernelChecked"] == true,
+                || par.to_string(),
+            );
+        }
+        if i == 1 {
+            // FR7: child snapshots, recursively.
+            let r = result_of(&par, "constructor").clone();
+            let child = r["childSnapshotId"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            c.check(
+                "constructor leaves two goals and a child",
+                r["ok"] == true
+                    && r["remainingGoals"].as_array().is_some_and(|g| g.len() == 2)
+                    && !child.is_empty(),
+                || r.to_string(),
+            );
+            let b2 = s
+                .branch(
+                    &child,
+                    &["exact hp".to_string(), "exact hq".to_string()],
+                    &BranchArgs::default(),
+                )
+                .map_err(|e| format!("branch child: {e}"))?;
+            let r2 = result_of(&b2, "exact hp").clone();
+            let grandchild = r2["childSnapshotId"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            c.check(
+                "the child's first goal closes, a grandchild remains",
+                r2["ok"] == true
+                    && r2["remainingGoals"]
+                        .as_array()
+                        .is_some_and(|g| g.len() == 1)
+                    && !grandchild.is_empty()
+                    && b2["depth"] == 1,
+                || b2.to_string(),
+            );
+            c.check(
+                "a wrong step on the child fails",
+                result_of(&b2, "exact hq")["ok"] == false,
+                || b2.to_string(),
+            );
+            let b3 = s
+                .branch(
+                    &grandchild,
+                    &["exact hq".to_string()],
+                    &BranchArgs::default(),
+                )
+                .map_err(|e| format!("branch grandchild: {e}"))?;
+            c.check(
+                "the grandchild closes",
+                closed(&b3, "exact hq") && b3["depth"] == 2,
+                || b3.to_string(),
+            );
+            // FR4: release.
+            let rel = s
+                .release(Some(&[
+                    child.clone(),
+                    grandchild.clone(),
+                    "nope".to_string(),
+                ]))
+                .map_err(|e| format!("release: {e}"))?;
+            c.check(
+                "release frees the listed snapshots",
+                rel["released"] == 2,
+                || rel.to_string(),
+            );
+            let gone = s.branch(&child, &["exact hp".to_string()], &BranchArgs::default());
+            c.check(
+                "a released snapshot is unknown",
+                matches!(gone, Err(LspError::Rpc { code: -32602, .. })),
+                || format!("{gone:?}"),
+            );
+        }
+    }
+
+    // FR10: heartbeat and wall-clock limits.
+    let hb = s
+        .branch(
+            &ids[0],
+            &["simp [Nat.add_comm]".to_string()],
+            &BranchArgs {
+                max_heartbeats: Some(1),
+                ..Default::default()
+            },
+        )
+        .map_err(|e| format!("branch: {e}"))?;
+    let r = result_of(&hb, "simp [Nat.add_comm]");
+    c.check(
+        "maxHeartbeats stops a candidate",
+        r["ok"] == false
+            && r["error"]
+                .as_str()
+                .is_some_and(|e| e.contains("heartbeats")),
+        || hb.to_string(),
+    );
+    let t0 = Instant::now();
+    let slow = "iterate 100 sleep 20".to_string();
+    let to = s
+        .branch(
+            &ids[0],
+            &[slow.clone(), "omega".to_string()],
+            &BranchArgs {
+                timeout_ms: Some(200),
+                ..Default::default()
+            },
+        )
+        .map_err(|e| format!("branch: {e}"))?;
+    let took = t0.elapsed();
+    let r = result_of(&to, &slow);
+    c.check(
+        "timeoutMs stops a candidate",
+        r["ok"] == false && r["error"] == "timeout" && took < Duration::from_millis(1500),
+        || format!("{to} in {took:?}"),
+    );
+    c.check(
+        "timeoutMs leaves the others alone",
+        closed(&to, "omega"),
+        || to.to_string(),
+    );
+
+    // Malformed requests.
+    let bad = s.raw(
+        "$/slean/snapshotBranch",
+        json!({"snapshotId": ids[0], "candidates": "omega"}),
+    );
+    c.check(
+        "malformed candidates are an invalid-params error",
+        matches!(bad, Err(LspError::Rpc { code: -32602, .. })),
+        || format!("{bad:?}"),
+    );
+    let unknown = s.raw("$/slean/snapshotFoo", json!({}));
+    c.check(
+        "an unknown $/slean method is not found",
+        matches!(unknown, Err(LspError::Rpc { code: -32601, .. })),
+        || format!("{unknown:?}"),
+    );
+
+    // FR4, FR5: release all.
+    let before = s.ping().map_err(|e| format!("ping: {e}"))?;
+    let rel = s.release(None).map_err(|e| format!("release: {e}"))?;
+    c.check(
+        "release all",
+        rel["remaining"] == 0 && rel["released"] == before["snapshots"],
+        || format!("{before} {rel}"),
+    );
+    s.close();
+
+    // FR5: eviction in a small table.
+    let mut s2 = SnapshotSession::open(
+        &slean,
+        &file,
+        &[("SLEAN_SNAPSHOT_CAPACITY".to_string(), "2".to_string())],
+        None,
+    )?;
+    let h = holes[0];
+    let ids2: Vec<String> = (0..3)
+        .map(|_| {
+            s2.capture(h.line, h.character, None)
+                .map(|v| v["snapshotId"].as_str().unwrap_or_default().to_string())
+                .map_err(|e| format!("capture: {e}"))
+        })
+        .collect::<Result<_, _>>()?;
+    let evicted = s2.branch(&ids2[0], &["omega".to_string()], &BranchArgs::default());
+    let kept = s2.branch(&ids2[2], &["omega".to_string()], &BranchArgs::default());
+    let ping2 = s2.ping().map_err(|e| e.to_string())?;
+    c.check(
+        "the least recently used snapshot is evicted",
+        matches!(evicted, Err(LspError::Rpc { code: -32602, .. }))
+            && kept.as_ref().is_ok_and(|b| closed(b, "omega"))
+            && ping2["snapshots"] == 2
+            && ping2["evicted"] == 1,
+        || format!("{evicted:?} {kept:?} {ping2}"),
+    );
+    s2.close();
+
+    // FR12: every candidate spliced back, checked by the reference Lean.
+    let ranges = decl_ranges(&text);
+    let decl_of = |h: &Hole| {
+        ranges
+            .iter()
+            .copied()
+            .filter(|r| r.0 <= h.line && h.line < r.1)
+            .next_back()
+            .unwrap_or((0, u64::MAX))
+    };
+    let mut disagreements = vec![];
+    let mut n = 0;
+    for (i, h) in holes.iter().enumerate() {
+        let d = decl_of(h);
+        let others = holes
+            .iter()
+            .filter(|o| o.offset != h.offset && decl_of(o) == d)
+            .count()
+            > 0;
+        for (j, cand) in cands[i].iter().enumerate() {
+            let f = dir.join(format!("Splice_{i}_{j}.lean"));
+            std::fs::write(&f, splice(&text, h, cand)).map_err(|e| e.to_string())?;
+            let (out, _) = run_lean(
+                &reference,
+                &f,
+                None,
+                &dir.join(format!("Splice_{i}_{j}.out")),
+            )?;
+            let msgs = parse_lean_output(&out, &f.file_name().unwrap().to_string_lossy());
+            let full = full_file_verdict(&msgs, d, others, cand);
+            n += 1;
+            if full != verdicts[i][j] {
+                disagreements.push(format!(
+                    "hole {i} `{cand}`: snapshot {} vs reference {}",
+                    verdicts[i][j], full
+                ));
+            }
+        }
+    }
+    c.check(
+        &format!("{n} spliced candidates agree with the reference Lean"),
+        disagreements.is_empty(),
+        || disagreements.join("; "),
+    );
+
+    println!(
+        "snapshot test: {} passed, {} failed",
+        c.passed,
+        c.failed.len()
+    );
+    if c.failed.is_empty() {
+        if a.value("keep").is_none() {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        Ok(())
+    } else {
+        Err(format!(
+            "{} checks failed (outputs in {})",
+            c.failed.len(),
+            dir.display()
+        ))
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The benchmark.
+
+fn bench(a: &crate::util::Args) -> Result<(), String> {
+    let slean = a
+        .value("slean")
+        .map(PathBuf::from)
+        .unwrap_or_else(default_slean);
+    let reference = reference_lean(a)?;
+    let src = PathBuf::from(a.value("file").ok_or("--file is required")?);
+    let cands_file = a.value("candidates").ok_or("--candidates is required")?;
+    let lean_path = a.value("lean-path");
+    let jobs = crate::util::jobs(a);
+    let text = std::fs::read_to_string(&src).map_err(|e| format!("{}: {e}", src.display()))?;
+    let candidates: Vec<String> = std::fs::read_to_string(cands_file)
+        .map_err(|e| format!("{cands_file}: {e}"))?
+        .lines()
+        .map(str::trim_end)
+        .filter(|l| !l.trim().is_empty() && !l.starts_with("--"))
+        .map(str::to_string)
+        .collect();
+    let holes = find_sorries(&text);
+    let dir = std::env::temp_dir().join(format!("slean-snapshot-bench-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let file = dir.join(src.file_name().ok_or("--file: no file name")?);
+    std::fs::write(&file, &text).map_err(|e| e.to_string())?;
+    let n_pairs = holes.len() * candidates.len();
+    println!(
+        "snapshot bench: {} holes x {} candidates = {n_pairs} branches; {jobs} jobs; {}",
+        holes.len(),
+        candidates.len(),
+        file.display()
+    );
+    let envs: Vec<(String, String)> = lean_path
+        .map(|p| vec![("LEAN_PATH".to_string(), p.to_string())])
+        .unwrap_or_default();
+
+    // Snapshot mode: one server, each hole captured once, all candidates branched in parallel.
+    let t_all = Instant::now();
+    let mut s = SnapshotSession::open(&slean, &file, &envs, Some(&dir.join("server.stderr")))?;
+    let elab = s
+        .wait_elaborated(Duration::from_secs(3600))
+        .map_err(|e| format!("elaboration: {e}"))?;
+    let worker = s.worker_pid();
+    let rss_before = worker.and_then(rss_kib);
+    let t_cap = Instant::now();
+    let mut ids = vec![];
+    for h in &holes {
+        let cap = s
+            .capture(h.line, h.character, None)
+            .map_err(|e| format!("capture {}:{}: {e}", h.line, h.character))?;
+        ids.push(cap["snapshotId"].as_str().unwrap_or_default().to_string());
+    }
+    let capture_s = t_cap.elapsed().as_secs_f64();
+    let rss_captured = worker.and_then(rss_kib);
+    let t_br = Instant::now();
+    let mut snap_verdicts = vec![];
+    let mut branch_reports = vec![];
+    for id in &ids {
+        let b = s
+            .branch(id, &candidates, &BranchArgs::default())
+            .map_err(|e| format!("branch: {e}"))?;
+        snap_verdicts.push(
+            candidates
+                .iter()
+                .map(|cand| closed(&b, cand))
+                .collect::<Vec<_>>(),
+        );
+        branch_reports.push(b);
+    }
+    let branch_s = t_br.elapsed().as_secs_f64();
+    let rss_after = worker.and_then(rss_kib);
+    let snapshot_total_s = t_all.elapsed().as_secs_f64();
+    s.close();
+
+    // Cold fallback: every pair spliced into the file and elaborated from scratch.
+    let ranges = decl_ranges(&text);
+    let decl_of = |h: &Hole| {
+        ranges
+            .iter()
+            .copied()
+            .filter(|r| r.0 <= h.line && h.line < r.1)
+            .next_back()
+            .unwrap_or((0, u64::MAX))
+    };
+    let mut pairs = vec![];
+    for (i, h) in holes.iter().enumerate() {
+        for (j, cand) in candidates.iter().enumerate() {
+            let f = dir.join(format!("Cold_{i}_{j}.lean"));
+            std::fs::write(&f, splice(&text, h, cand)).map_err(|e| e.to_string())?;
+            pairs.push((i, j, f));
+        }
+    }
+    let run_all = |lean: &Path,
+                   par: usize,
+                   tag: &str|
+     -> Result<(f64, Vec<(bool, f64, u64)>), String> {
+        let t = Instant::now();
+        let results = std::sync::Mutex::new(vec![None; pairs.len()]);
+        let next = std::sync::atomic::AtomicUsize::new(0);
+        std::thread::scope(|sc| {
+            for _ in 0..par.max(1) {
+                sc.spawn(|| {
+                    loop {
+                        let k = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        if k >= pairs.len() {
+                            return;
+                        }
+                        let (i, j, f) = &pairs[k];
+                        let log = f.with_extension(format!("{tag}.out"));
+                        let r = run_lean(lean, f, lean_path, &log).map(|(out, o)| {
+                            let msgs =
+                                parse_lean_output(&out, &f.file_name().unwrap().to_string_lossy());
+                            let h = &holes[*i];
+                            let d = decl_of(h);
+                            let others = holes
+                                .iter()
+                                .filter(|o| o.offset != h.offset && decl_of(o) == d)
+                                .count()
+                                > 0;
+                            (
+                                full_file_verdict(&msgs, d, others, &candidates[*j]),
+                                o.usage.wall_s,
+                                o.usage.max_rss_kb,
+                            )
+                        });
+                        results.lock().unwrap()[k] = Some(r);
+                    }
+                });
+            }
+        });
+        let wall = t.elapsed().as_secs_f64();
+        let rs = results
+            .into_inner()
+            .unwrap()
+            .into_iter()
+            .map(|r| r.unwrap_or_else(|| Err("not run".into())))
+            .collect::<Result<Vec<_>, String>>()?;
+        Ok((wall, rs))
+    };
+    let (cold_par_wall, cold_par) = run_all(&slean, jobs, "par")?;
+    let (cold_seq_wall, cold_seq) = run_all(&slean, 1, "seq")?;
+    let (ref_par_wall, ref_par) = run_all(&reference, jobs, "ref")?;
+
+    // Agreement.
+    let mut disagreements = vec![];
+    for (k, (i, j, _)) in pairs.iter().enumerate() {
+        let (snap, refv, sl) = (snap_verdicts[*i][*j], ref_par[k].0, cold_seq[k].0);
+        if snap != refv || sl != refv {
+            disagreements.push(format!(
+                "hole {i} `{}`: snapshot {snap}, slean file {sl}, reference file {refv}",
+                candidates[*j]
+            ));
+        }
+    }
+    // The winners spliced together.
+    let mut spliced = text.clone();
+    let mut winners = vec![];
+    for (i, h) in holes.iter().enumerate().rev() {
+        if let Some(j) = snap_verdicts[i].iter().position(|&v| v) {
+            spliced = splice(&spliced, h, &candidates[j]);
+            winners.push((i, candidates[j].clone()));
+        }
+    }
+    winners.reverse();
+    let wf = dir.join("Winners.lean");
+    std::fs::write(&wf, &spliced).map_err(|e| e.to_string())?;
+    let (wout, _) = run_lean(&reference, &wf, lean_path, &dir.join("Winners.out"))?;
+    let wmsgs = parse_lean_output(&wout, "Winners.lean");
+    let winners_errors = wmsgs.iter().filter(|m| m.severity == "error").count();
+    let winners_sorry = wmsgs
+        .iter()
+        .filter(|m| m.text.contains("declaration uses 'sorry'"))
+        .count();
+    let unsolved = holes.len() - winners.len();
+
+    let max_rss = |v: &[(bool, f64, u64)]| v.iter().map(|r| r.2).max().unwrap_or(0);
+    let sum_wall = |v: &[(bool, f64, u64)]| v.iter().map(|r| r.1).sum::<f64>();
+    let per_branch_kib = match (rss_captured, rss_after) {
+        (Some(b), Some(a2)) => (a2.1 as f64 - b.1 as f64) / n_pairs.max(1) as f64,
+        _ => f64::NAN,
+    };
+    let report = json!({
+        "file": src.display().to_string(),
+        "holes": holes.len(),
+        "candidates": candidates.len(),
+        "branches": n_pairs,
+        "jobs": jobs,
+        "snapshot": {
+            "total_s": snapshot_total_s,
+            "elaborate_s": elab.as_secs_f64(),
+            "capture_s": capture_s,
+            "branch_s": branch_s,
+            "worker_peak_rss_kib": rss_after.map(|r| r.0),
+            "worker_rss_before_capture_kib": rss_before.map(|r| r.1),
+            "worker_rss_after_capture_kib": rss_captured.map(|r| r.1),
+            "worker_rss_after_branches_kib": rss_after.map(|r| r.1),
+            "rss_per_branch_kib": per_branch_kib,
+        },
+        "cold_slean": {
+            "sequential_wall_s": cold_seq_wall,
+            "sum_of_runs_s": sum_wall(&cold_seq),
+            "parallel_wall_s": cold_par_wall,
+            "peak_rss_per_process_kib": max_rss(&cold_seq),
+            "parallel_peak_rss_estimate_kib": max_rss(&cold_par) * jobs.min(n_pairs) as u64,
+        },
+        "cold_reference": {
+            "parallel_wall_s": ref_par_wall,
+            "peak_rss_per_process_kib": max_rss(&ref_par),
+        },
+        "speedup": {
+            "vs_cold_sequential": cold_seq_wall / snapshot_total_s,
+            "vs_cold_parallel": cold_par_wall / snapshot_total_s,
+            "branches_only_vs_cold_sequential": cold_seq_wall / branch_s,
+        },
+        "agreement": {
+            "pairs": n_pairs,
+            "disagreements": disagreements,
+            "winners": winners.iter().map(|(i, c)| json!({"hole": i, "candidate": c})).collect::<Vec<_>>(),
+            "unsolved_holes": unsolved,
+            "winners_file_errors": winners_errors,
+            "winners_file_sorry_warnings": winners_sorry,
+        },
+        "branch_results": branch_reports,
+        "child_pids": worker.map(child_pids),
+    });
+    let summary = format!(
+        "snapshot: {:.2} s total ({:.2} s elaboration, {:.3} s capture, {:.2} s for {n_pairs} branches), worker peak {} MiB, {:.1} KiB per branch\n\
+         cold slean: {:.2} s sequential, {:.2} s with {jobs} jobs, {} MiB per process; reference: {:.2} s with {jobs} jobs\n\
+         speedup: {:.1}x vs sequential, {:.1}x vs {jobs} jobs; agreement: {}/{n_pairs}; winners file: {} errors, {} sorry warnings, {} holes unsolved",
+        snapshot_total_s,
+        elab.as_secs_f64(),
+        capture_s,
+        branch_s,
+        rss_after.map_or(0, |r| r.0 / 1024),
+        per_branch_kib,
+        cold_seq_wall,
+        cold_par_wall,
+        max_rss(&cold_seq) / 1024,
+        ref_par_wall,
+        cold_seq_wall / snapshot_total_s,
+        cold_par_wall / snapshot_total_s,
+        n_pairs - disagreements.len(),
+        winners_errors,
+        winners_sorry,
+        unsolved,
+    );
+    println!("{summary}");
+    if let Some(out) = a.value("json") {
+        std::fs::write(out, serde_json::to_string_pretty(&report).unwrap())
+            .map_err(|e| format!("{out}: {e}"))?;
+    }
+    if !disagreements.is_empty() {
+        return Err(format!(
+            "{} disagreements: {}",
+            disagreements.len(),
+            disagreements.join("; ")
+        ));
+    }
+    if winners_errors > 0 {
+        return Err(format!(
+            "the winners file has {winners_errors} errors ({})",
+            wf.display()
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 032 FR12: `lean`'s messages are read with their lines and severities.
+    #[test]
+    fn snapshot_bench_parses_lean_output() {
+        let out = "F.lean:3:2: error: unsolved goals\nx : Nat\n⊢ x = x\nF.lean:5:8: warning: declaration uses 'sorry'\n";
+        let m = parse_lean_output(out, "F.lean");
+        assert_eq!(m.len(), 2);
+        assert_eq!((m[0].line, m[0].severity.as_str()), (3, "error"));
+        assert!(m[0].text.contains("⊢ x = x"));
+        assert_eq!((m[1].line, m[1].severity.as_str()), (5, "warning"));
+    }
+
+    /// spec 032 FR12: the full-file verdict of a spliced candidate.
+    #[test]
+    fn snapshot_bench_full_file_verdict() {
+        let text = "theorem a : True := by\n  sorry\n\ntheorem b : True := by\n  sorry\n";
+        let r = decl_ranges(text);
+        assert_eq!(r, vec![(0, 3), (3, 6)]);
+        let err = |line| LeanMsg {
+            line,
+            severity: "error".into(),
+            text: "x".into(),
+        };
+        let sorry = |line| LeanMsg {
+            line,
+            severity: "warning".into(),
+            text: "declaration uses 'sorry'".into(),
+        };
+        assert!(full_file_verdict(&[sorry(4)], r[0], false, "trivial"));
+        assert!(!full_file_verdict(&[err(2)], r[0], false, "trivial"));
+        assert!(!full_file_verdict(&[sorry(1)], r[0], false, "skip"));
+        assert!(full_file_verdict(&[sorry(1)], r[0], true, "trivial"));
+        assert!(!full_file_verdict(&[sorry(1)], r[0], true, "sorry"));
+    }
+}

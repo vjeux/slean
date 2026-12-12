@@ -29,6 +29,8 @@ slean-ir = { path = "../slean-ir" }
 # The swap machinery's startup hooks (`init!`'s constant evaluator).
 slean-leanobj = { path = "../slean-leanobj" }
 slean-coverage = { path = "../slean-coverage", optional = true }
+# `slean snapshot` (spec 032 FR11).
+slean-snapshot-client = { path = "../slean-snapshot-client" }
 
 [features]
 # slean-rt as the runtime (`cargo xtask slean --runtime slean`): the runtime's C ABI, the `lean`
