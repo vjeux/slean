@@ -18,6 +18,17 @@ fn name(parts: &[&str]) -> Name {
     lean_obj::Shared::new(slean_core::rt::names::name(parts)).into_inner()
 }
 
+/// `_private.<module>.0.<decl>`: the name of a declaration a `module` file does not make public
+/// (what `decl_name%` gives a private `builtin_initialize`).
+fn private_name(module: &[&str], decl: &[&str]) -> Name {
+    let mut n = slean_core::rt::names::name(&[&["_private"], module].concat());
+    n = Name::num(n, lean_obj::Nat::small(0));
+    for p in decl {
+        n = Name::str(n, lean_obj::LString::new(p));
+    }
+    lean_obj::Shared::new(n).into_inner()
+}
+
 lean_obj::import! {
     // moduleDenyListExt's (shared by nameDenyListExt)
     pap fn deny_add_entry_pap() -> Closure =
@@ -346,12 +357,16 @@ pub fn init_fn_trigger_deny_list_ext() -> Result<Obj, IoError> {
         "SizeOf.sizeOf",
     ]);
     register_simple(
-        name(&[
-            "Lean",
-            "LibrarySuggestions",
-            "SineQuaNon",
-            "triggerDenyListExt",
-        ]),
+        // private in its `module` file: its extension's name keeps the prefix
+        private_name(
+            &["Lean", "LibrarySuggestions", "SineQuaNon"],
+            &[
+                "Lean",
+                "LibrarySuggestions",
+                "SineQuaNon",
+                "triggerDenyListExt",
+            ],
+        ),
         name_set_insert_pap(),
         trigger_add_imported_pap(init.into_obj()),
         trigger_to_array_pap(),
