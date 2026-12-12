@@ -328,3 +328,15 @@ pub mod raw {
         super::raw(m).1.len()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    /// spec 017 FR6: `{}` has 16 buckets, as Lean's `emptyWithCapacity 8` rounds `8 * 4 / 3` up
+    /// to a power of two; the twin once allocated 8, which changed every later bucket index.
+    #[test]
+    fn empty_hash_map_has_16_buckets() {
+        assert_eq!(super::bucket_count(super::DEFAULT_CAPACITY), 16);
+        assert_eq!(super::bucket_count(1), 1);
+        assert_eq!(super::bucket_count(64), 128);
+    }
+}
