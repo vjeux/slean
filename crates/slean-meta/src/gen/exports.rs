@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1b13b425466f3083
+//! ports.txt fingerprint: b47632a07a5cd9f6
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -191,6 +191,13 @@ lean_obj::export! {
     }
     port "Lean.Meta.AbstractMVars.mkFreshFVarId" = crate::abstract_mvars::exports::mk_fresh_fvar_id_e {
         fn l_Lean_Meta_AbstractMVars_mkFreshFVarId(x0: lean_types::lean::meta::abstract_m_vars::State) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.AbstractMVars.instMonadMCtxM._lam_0" = crate::instance_lambdas::abstract_mvars_get_mctx {
+        fn l_Lean_Meta_AbstractMVars_instMonadMCtxM___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_AbstractMVars_instMonadMCtxM___lam__0___boxed;
+    }
+    port "Lean.Meta.AbstractMVars.instMonadMCtxM._lam_1" = crate::instance_lambdas::abstract_mvars_modify_mctx {
+        fn l_Lean_Meta_AbstractMVars_instMonadMCtxM___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Meta_AbstractMVars_instMonadMCtxM = crate::gen_constants::c_l_lean_meta_abstractmvars_instmonadmctxm;
 }
@@ -4522,6 +4529,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Instances_erase(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::meta::instances::Instances, x4: lean_types::init::prelude::Name) -> lean_obj::Obj;
         red_arg l_Lean_Meta_Instances_erase___redArg(x1, x2, x3, x4);
     }
+    port "Lean.Meta.instBEqInstanceEntry._lam_0" = crate::instance_lambdas::inst_beq_instance_entry {
+        fn l_Lean_Meta_instBEqInstanceEntry___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Meta_instBEqInstanceEntry___lam__0___boxed;
+    }
     port "_private.Lean.Meta.Instances.0.Lean.Meta.initFn._@.Lean.Meta.Instances.583220288._hygCtx._hyg.2" = crate::meta_startup::init_fn_instance_extension {
         fn l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Meta_Instances_0__Lean_Meta_initFn_00___x40_Lean_Meta_Instances_583220288____hygCtx___hyg_2____boxed;
@@ -5177,6 +5188,10 @@ lean_obj::export! {
     port "Lean.Meta.letToHave" = crate::let_to_have::exports::let_to_have {
         fn l_Lean_Meta_letToHave(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_letToHave___boxed;
+    }
+    port "_private.Lean.Meta.LetToHave.0.Lean.Meta.LetToHave.Context.check" = crate::let_to_have::exports::context_check {
+        fn l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Context_check(x0: &lean_types::lean::meta::let_to_have::Context) -> bool;
+        boxed l___private_Lean_Meta_LetToHave_0__Lean_Meta_LetToHave_Context_check___boxed;
     }
     port "_private.Lean.Meta.LetToHave.0.Lean.Meta.initFn._@.Lean.Meta.LetToHave.1606831773._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_let_to_have {
         fn l___private_Lean_Meta_LetToHave_0__Lean_Meta_initFn_00___x40_Lean_Meta_LetToHave_1606831773____hygCtx___hyg_2_(x0: void) -> eio ();
@@ -5932,6 +5947,10 @@ lean_obj::export! {
         fn l_Lean_Meta_getGoalPrefix(x0: &lean_types::lean::metavar_context::MetavarDecl) -> lean_obj::LString;
         boxed l_Lean_Meta_getGoalPrefix___boxed;
     }
+    port "_private.Lean.Meta.PPGoal.0.Lean.Meta.ppGoal.pushPending" = crate::pp_goal::exports::push_pending_e {
+        fn l___private_Lean_Meta_PPGoal_0__Lean_Meta_ppGoal_pushPending(x0: lean_obj::Int, x1: lean_types::List<lean_types::init::prelude::Name>, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::init::data::format::basic::Format, x4: slot, x5: slot cell, x6: slot, x7: slot cell, x8: void) -> eio lean_types::init::data::format::basic::Format via lean_types::monad::MetaM<'_>;
+        boxed l___private_Lean_Meta_PPGoal_0__Lean_Meta_ppGoal_pushPending___boxed;
+    }
 }
 
 lean_obj::export! {
@@ -6592,6 +6611,13 @@ lean_obj::export! {
     port "Lean.Meta.SynthInstance.getInstances" = crate::synth_instance::exports::get_instances {
         fn l_Lean_Meta_SynthInstance_getInstances(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::synth_instance::Instance> via lean_types::monad::MetaM<'_>;
         boxed l_Lean_Meta_SynthInstance_getInstances___boxed;
+    }
+    port "Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._lam_0" = crate::instance_lambdas::mk_table_key_get_mctx {
+        fn l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__0(x0: &lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__0___boxed;
+    }
+    port "Lean.Meta.SynthInstance.MkTableKey.instMonadMCtxM._lam_1" = crate::instance_lambdas::mk_table_key_modify_mctx {
+        fn l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM___lam__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     global l_Lean_Meta_SynthInstance_MkTableKey_instMonadMCtxM = crate::gen_constants::c_l_lean_meta_synthinstance_mktablekey_instmonadmctxm;
 }

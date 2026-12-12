@@ -857,7 +857,11 @@ pub fn register_builtin_bool_option_deprecated(
 /// `quickCmp` and `BEq DataValue`: equal sizes, and every entry of one found in the other with an
 /// equal value. Both maps are ordered by `quickCmp`, so that is their in-order entries equal pairwise.
 /// The instance object is FR46's generated constant (a pap of this lambda; spec 016 FR46).
-pub fn options_beq(o1: Obj, o2: Obj) -> bool {
+pub fn options_beq(o1: Obj, o2: Obj) -> u8 {
+    options_beq_bool(o1, o2) as u8
+}
+
+fn options_beq_bool(o1: Obj, o2: Obj) -> bool {
     use lean_containers::tree_map::raw;
     let m1 = o1.ctor().expect("an Options").field(0).clone();
     let m2 = o2.ctor().expect("an Options").field(0).clone();
