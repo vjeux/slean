@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: c3b8bee09b89613f
+//! ports.txt fingerprint: 2071400db6a86a0b
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
