@@ -162,6 +162,12 @@ impl Stats {
 /// instructions; 2^17 gains on some exports and loses on others, for 2-4% more again.
 const SESSION_VALUES: usize = 1 << 18;
 
+/// The bytes of universe levels and names (the overlay [`Vk::st`]), and the entries of the
+/// memos of level substitutions, past which a new session also drops them
+/// ([`Vk::flush_levels`]).
+const LEVELS_FLUSH_BYTES: usize = 64 << 20;
+const LEVELS_FLUSH_MEMOS: usize = 1 << 21;
+
 /// [`SESSION_VALUES`], or `SLEAN_NBE_SESSION` (log2) for experiments.
 fn session_values() -> usize {
     static S: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
@@ -614,17 +620,37 @@ impl<'a> Vk<'a> {
             stack_base: 0,
             stack_limit: 0,
         };
+        vk.flush_levels();
         vk.start_session();
         vk.set_stack_room(4 << 20);
         vk
     }
 
-    /// Drops every value and memo.
+    /// Drops every value and memo. Universe levels and the memos of their substitutions
+    /// name no value and no constant: they are kept across sessions until the overlay that
+    /// holds the levels, or those memos, pass a bound ([`Vk::flush_levels`]).
     pub fn reset_session(&mut self) {
         stat!(self.sessions);
+        if self.st.local_bytes() > LEVELS_FLUSH_BYTES
+            || self.sub_args.len() + self.sub_level.len() + self.sub_levels.len()
+                > LEVELS_FLUSH_MEMOS
+        {
+            self.flush_levels();
+        }
+        self.start_session();
+    }
+
+    /// Drops the overlay (universe levels, names) and every memo keyed by its ids.
+    fn flush_levels(&mut self) {
         self.st.clear();
         self.names = Names::new(&mut self.st);
-        self.start_session();
+        self.sub_index.clear();
+        self.sub_args.clear();
+        self.sub_args.push((SmallVec::new(), SmallVec::new()));
+        self.lparams.clear();
+        self.sub_level.clear();
+        self.sub_levels.clear();
+        self.level_eq.clear();
     }
 
     fn start_session(&mut self) {
@@ -638,9 +664,6 @@ impl<'a> Vk<'a> {
         self.frame_vals.clear();
         self.collapsed.clear();
         self.env_index.clear();
-        self.sub_index.clear();
-        self.sub_args.clear();
-        self.lparams.clear();
         self.lctx.clear();
         self.in_scope.clear();
         self.scope.clear();
@@ -683,9 +706,6 @@ impl<'a> Vk<'a> {
         self.delta.clear();
         self.rules.clear();
         self.derived.clear();
-        self.sub_level.clear();
-        self.sub_levels.clear();
-        self.level_eq.clear();
         self.envs.push(EnvNode {
             head: V::NONE,
             tail: EnvId::EMPTY,
@@ -695,7 +715,6 @@ impl<'a> Vk<'a> {
             open: false,
             frame: false,
         });
-        self.sub_args.push((SmallVec::new(), SmallVec::new()));
         let n = self.names.clone();
         self.w.nat = self.mk_const(n.nat, LevelsId::EMPTY);
         self.w.nat_zero = self.mk_const(n.nat_zero, LevelsId::EMPTY);
