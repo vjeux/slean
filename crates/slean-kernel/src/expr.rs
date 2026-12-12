@@ -246,6 +246,10 @@ pub(crate) fn has_loose_bvar<T: Terms>(st: &T, e: ExprId, i: u32) -> bool {
         if i >= n.loose_bvar_range() {
             return false;
         }
+        // A term of range at most 31 without a `let` keeps its support in its node.
+        if let Some(m) = n.support_mask() {
+            return m >> i & 1 != 0;
+        }
         if seen.insert((e.raw(), i), ()).is_some() {
             return false;
         }

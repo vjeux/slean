@@ -25,6 +25,7 @@
 - **FR7 — Speedups are measured.** *(review)* A performance change to the kernel or the export reader MUST cite same-machine before/after numbers from `cargo xtask kbench` (instructions and wall) in its commit message, together with FR1–FR3 runs. A change that makes one export slower MUST name it.
 - **FR8 — A frozen store reads every id below its counts.** Interning threads reserve ids in blocks, so an id below a count may never have been written. Freezing a store MUST make every such id readable as an unused slot (a hole), including ids in chunks no write allocated. Reading a frozen store MUST never touch unallocated memory.
 - **FR9 — Inductive blocks.** When the evaluation-based checker type-checks an inductive block's own terms for the reference port, it MUST check each in the environment Lean's kernel checks it in: the types of the block's inductive types with none of the block's constants visible, its constructors' types with only its inductive types visible (not its constructors or recursors), and its recursors' types with the whole block visible, once the export's recursors are known to equal the ones the kernel generates.
+- **FR10 — Kept supports are exact.** The support an expression node keeps (`ExprNode::support_mask`: the loose bound variables its term reads) MUST be exactly that set whenever it is present. It is present for every closed term but a `let` (empty), and for an open term of range at most 31 with no open `let` or open term of a larger range inside. The evaluation-based kernel trims closures and leaves unread arguments unevaluated by it (DEC-6): a missing variable would make it unsound.
 
 ## Verification plan
 
@@ -39,6 +40,7 @@
 | FR7 | `xtask kbench`; `review: performance commits carry kbench before/after numbers and name any export that got slower` | review |
 | FR8 | `frozen_store_reads_reserved_unwritten_ids` | unit |
 | FR9 | `nbe_rejects_a_constructor_type_naming_its_own_constructor`; `oracle arena` | integration |
+| FR10 | `support_masks_are_exact_for_every_kind`; `oracle arena`; `oracle lean-bench` | unit |
 
 ## Decision log
 
@@ -79,6 +81,10 @@ The reference port checks an inductive block as Lean's kernel does (FR9), but th
 ### DEC-8 — Expression nodes are 24 bytes
 
 An expression node of the store keeps its kind, binder bits, loose bound variable range (16 bits, saturated from 65,535 up: FR6 declines a declaration with such a term) and four fields, and 28 bits of its structural hash with the four `HAS_*` flags in one word: 24 bytes instead of 32. The evaluation-based checker reads a node for every term it visits, and most of its time is spent waiting for memory. On the arena Mathlib export: 1.0 GB less memory (7.58 to 6.59 GB), 2.5% fewer cycles and 2.6% less time, for 0.6% more instructions. A 16-byte node would also need the fourth field of `let` and the hash out of the node. Dec 12, 2026.
+
+### DEC-9 — Expression nodes keep their support
+
+An expression node's fourth field, used only by `let` (its body), keeps the node's support for every other kind (FR10), computed when the node is built from its children's, like its range and flags: the evaluation-based kernel reads a term's support from the node it has just read instead of from the shared support table, which it keeps for the rest (ranges 32 to 63, and terms with an open `let` inside); the reference port's loose-variable test reads it too. The node stays 24 bytes. Mapped stores are format v4 (`SLTERMv4`): v3 files are refused with a request to rebuild them. Dec 12, 2026.
 
 ## Open questions
 

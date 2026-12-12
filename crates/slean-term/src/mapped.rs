@@ -4,7 +4,7 @@
 //! Layout (little-endian, every section 4096-byte aligned):
 //!
 //! ```text
-//! header: magic "SLTERMv3", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
+//! header: magic "SLTERMv4", u32 0x01020304, u32 `HASH_VERSION`, u32 layout sizes (name,
 //!         level, expr nodes),
 //!         u32 counts per kind (8), u32 section count, then (offset u64, len u64) per section
 //! names, levels, exprs   node arrays, raw `#[repr(C)]` records, padded to whole chunks
@@ -35,7 +35,8 @@ use std::io::{self, Write};
 use std::sync::Arc;
 use std::sync::atomic::AtomicU32;
 
-const MAGIC: &[u8; 8] = b"SLTERMv3";
+/// v4 (Dec 12, 2026): expression nodes keep their support in `d` (spec 014 DEC-9).
+const MAGIC: &[u8; 8] = b"SLTERMv4";
 const ENDIAN: u32 = 0x0102_0304;
 const ALIGN: usize = 4096;
 
@@ -517,6 +518,13 @@ impl Frozen {
     pub fn open_mapped(bytes: Backing) -> Result<Frozen, String> {
         let b: &[u8] = (*bytes).as_ref();
         let err = |m: &str| format!("slean-term store: {m}");
+        if b.len() >= 64 && b[..6] == MAGIC[..6] && b[..8] != MAGIC[..] {
+            return Err(err(&format!(
+                "written in format {}, this build reads {}: rebuild the file",
+                String::from_utf8_lossy(&b[6..8]),
+                String::from_utf8_lossy(&MAGIC[6..8])
+            )));
+        }
         if b.len() < 64 || &b[..8] != MAGIC {
             return Err(err("not a store file"));
         }
