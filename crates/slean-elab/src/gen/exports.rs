@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 7c03b39e7bd464dc
+//! ports.txt fingerprint: 274ff64cbc2731f8
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -6336,6 +6336,26 @@ lean_obj::export! {
     port "Lean.Elab.Term.MutualClosure.main" = crate::mutual_closure::main {
         fn l_Lean_Elab_Term_MutualClosure_main(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_obj::LArray<lean_types::lean::elab::mutual_def::DefViewElabHeader>, x2: lean_obj::LArray<lean_types::lean::expr::Expr>, x3: lean_obj::LArray<lean_types::lean::expr::Expr>, x4: lean_types::List<lean_types::lean::elab::term::term_elab_m::LetRecToLift>, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::LArray<lean_types::lean::elab::pre_definition::basic::PreDefinition> via lean_types::monad::TermM<'_>;
         boxed l_Lean_Elab_Term_MutualClosure_main___boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2" = crate::trace_startup::init_fn_expose_attr {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2" = crate::trace_startup::expose_attr_add {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_1._@.Lean.Elab.MutualDef.2791506682._hygCtx._hyg.2" = crate::trace_startup::mutual_def_attr_erase {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2" = crate::trace_startup::init_fn_no_expose_attr {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.4023349454._hygCtx._hyg.2" = crate::trace_startup::no_expose_attr_add {
+        fn l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed;
     }
     global l_Lean_Elab_Term_instTypeNameAsyncBodyInfo = crate::gen_constants::c_l_lean_elab_term_insttypenameasyncbodyinfo;
 }
