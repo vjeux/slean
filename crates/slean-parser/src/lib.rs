@@ -19,7 +19,9 @@ pub mod gen_init_doc_parser;
 pub mod gen_init_extension;
 pub mod gen_pp_doc_parser;
 pub mod options_startup;
+pub mod parser_ext_startup;
 pub mod safe;
+pub mod term_doc_startup;
 
 /// Every entry point of every port, referenced from the binary so the linker keeps them.
 pub fn entry_points() -> Vec<*const ()> {
