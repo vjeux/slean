@@ -300,10 +300,15 @@ fn settled_recordings(max_wait: Duration) -> HashMap<u64, Recording> {
         }
         if c.settled() {
             out.insert(c.pos, c.recording());
+        } else {
+            UNSETTLED.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         }
     }
     out
 }
+
+/// How many collected commands never settled (see [`settled_recordings`]).
+static UNSETTLED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 impl LeanEngine {
     /// Finishes the full run a fast answer started: checks that its report is that answer (a
@@ -333,7 +338,7 @@ impl LeanEngine {
             self.fast_stats.verified += 1;
         }
         let mut recs = p.recs;
-        recs.extend(settled_recordings(Duration::from_millis(500)));
+        recs.extend(settled_recordings(Duration::from_secs(2)));
         if slean_elab::language::lean::main::wait_for_final_cmd_state_q(p.snap.clone())
             .get()
             .is_some()
@@ -391,9 +396,15 @@ impl LeanEngine {
         if tc.cmds.len() != i + 2 || tc.spans(cut)[i].1 != cut {
             return Err("the edit moved a command boundary".into());
         }
+        // The report waits for everything the edited command elaborates; its frame settles then.
+        let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
+        let rest = daemon_fast::command_tree(&oc.cmds[i + 1]);
+        if !report.spliced(&daemon_fast::header_tree(&tsnap), i, &rest) {
+            return Err("unexpected snapshot tree".into());
+        }
         let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
         let start = spans[i].0 as u64;
-        let new_rec = settled_recordings(Duration::from_millis(500)).remove(&start);
+        let new_rec = settled_recordings(Duration::from_secs(2)).remove(&start);
         if old.recs.get(&start).is_none() {
             return Err("the edited command was not recorded".into());
         }
@@ -428,11 +439,6 @@ impl LeanEngine {
                 }
                 return Err(format!("a later command read {}", read_name(&r, changed)));
             }
-        }
-        let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
-        let rest = daemon_fast::command_tree(&oc.cmds[i + 1]);
-        if !report.spliced(&daemon_fast::header_tree(&tsnap), i, &rest) {
-            return Err("unexpected snapshot tree".into());
         }
         if effects.names_moved && daemon_fast::shows_fresh_names(&report.out[report.splice_at..]) {
             return Err("fresh names moved and a later message shows one".into());
@@ -495,7 +501,7 @@ impl LeanEngine {
                     .map(|(pos, r)| (*pos, r.clone())),
             );
         }
-        recs.extend(settled_recordings(Duration::from_millis(500)));
+        recs.extend(settled_recordings(Duration::from_secs(2)));
         recs
     }
 }
@@ -791,6 +797,7 @@ impl Engine for LeanEngine {
                 "answered": self.fast_stats.answered,
                 "verified": self.fast_stats.verified,
                 "mismatches": self.fast_stats.mismatches,
+                "unsettled_commands": UNSETTLED.load(std::sync::atomic::Ordering::Relaxed),
                 "declined": self.fast_stats.declined,
             },
         })
