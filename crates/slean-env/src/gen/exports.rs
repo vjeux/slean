@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 06a7d48bb95a7930
+//! ports.txt fingerprint: 825e908c6e4d11a2
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1016,6 +1016,58 @@ lean_obj::export! {
     port "Lean.useDiagnosticMsg._lam_2" = crate::globals::use_diagnostic_msg_lam_2 {
         fn l_Lean_useDiagnosticMsg___lam__2(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
         boxed l_Lean_useDiagnosticMsg___lam__2___boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.3719377344._hygCtx._hyg.4" = crate::core_m_startup::init_fn_diagnostics {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_3719377344____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_3719377344____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1504562188._hygCtx._hyg.4" = crate::core_m_startup::init_fn_diagnostics_threshold {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1504562188____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1504562188____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1276945831._hygCtx._hyg.4" = crate::core_m_startup::init_fn_max_heartbeats {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1276945831____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_obj::Nat>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1276945831____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.2159144449._hygCtx._hyg.4" = crate::core_m_startup::init_fn_elab_async {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_2159144449____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_2159144449____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.4053927728._hygCtx._hyg.4" = crate::core_m_startup::init_fn_elab_in_server {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_4053927728____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_4053927728____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.652821380._hygCtx._hyg.4" = crate::core_m_startup::init_fn_internal_cmdline_snapshots {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_652821380____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_652821380____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.2405441116._hygCtx._hyg.4" = crate::core_m_startup::init_fn_debug_module_name_at_timeout {
+        fn l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_2405441116____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_2405441116____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.768847207._hygCtx._hyg.4" = crate::core_m_startup::init_fn_stderr_as_messages {
+        fn l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_768847207____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
+        boxed l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_768847207____hygCtx___hyg_4____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1205073392._hygCtx._hyg.2" = crate::core_m_startup::init_fn_trace_diagnostics {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1205073392____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1205073392____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.Core.initFn._@.Lean.CoreM.3777671385._hygCtx._hyg.2" = crate::core_m_startup::init_fn_trace_kernel {
+        fn l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_3777671385____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_CoreM_0__Lean_Core_initFn_00___x40_Lean_CoreM_3777671385____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.660971656._hygCtx._hyg.2" = crate::core_m_startup::init_fn_trace_elab_async {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_660971656____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_660971656____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._@.Lean.CoreM.1231651494._hygCtx._hyg.2" = crate::core_m_startup::init_fn_compile_decls_ref {
+        fn l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_CoreM_0__Lean_initFn_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.CoreM.0.Lean.initFn._lam_0._@.Lean.CoreM.1231651494._hygCtx._hyg.2" = crate::core_m_startup::init_fn_compile_decls_uninit {
+        fn l___private_Lean_CoreM_0__Lean_initFn___lam__0_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2_(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_CoreM_0__Lean_initFn___lam__0_00___x40_Lean_CoreM_1231651494____hygCtx___hyg_2____boxed;
     }
 }
 

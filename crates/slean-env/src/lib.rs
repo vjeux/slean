@@ -13,6 +13,7 @@ pub mod collect_axioms;
 pub mod compacted_region;
 pub mod core_m;
 pub mod core_m_ops;
+pub mod core_m_startup;
 pub mod declaration_range;
 pub mod deprecated_module;
 pub mod env_extension;
