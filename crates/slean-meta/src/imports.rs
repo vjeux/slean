@@ -367,7 +367,7 @@ pub fn term_saved_state_restore(
 // ---------------------------------------------------------------------------------------------
 // Lean.Meta.SynthInstance's callees.
 
-pub use lean_calls::lean::meta::synth_instance::{get_max_heartbeats, panic_cache_hit_differs};
+pub use lean_calls::lean::meta::synth_instance::get_max_heartbeats;
 
 /// `recordOptionAccess name value` (private in Lean/CoreM.lean).
 pub fn record_option_access(
