@@ -874,6 +874,8 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     for dir in crates {
         let tc = std::time::Instant::now();
         let text = std::fs::read_to_string(dir.join("ports.txt")).map_err(|e| e.to_string())?;
+        // spec 016 FR52: the declarations this crate records unreferenced keep no forward.
+        let dead = unreferenced_symbols(&text);
         // The constants are computed from the other ports, so a constant ported in the generated
         // section stays a candidate (the generation is a fixpoint).
         let ports_text = if constants {
@@ -1106,7 +1108,13 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 phase(&parts.phase_meta)
             );
             let _ = writeln!(out, "    forward [");
-            for (s, params, ret, comment) in &parts.fns {
+            // spec 016 FR52: a declaration recorded unreferenced keeps no forward, unless the link
+            // references its symbol (a compiled original of another module still calls it).
+            for (s, params, ret, comment) in parts
+                .fns
+                .iter()
+                .filter(|f| !dead_forward(&f.0, &dead) || referenced.contains(&f.0))
+            {
                 let _ = writeln!(
                     out,
                     "        {s}({}) -> {ret}; // {comment}",
@@ -3230,8 +3238,49 @@ fn derived_hash_eq(
     Ok(glue)
 }
 
+/// spec 016 FR52: the C symbols of the declarations a crate's ports.txt records unreferenced
+/// (`# unreferenced (…): NAME`, spec 040 FR33).
+fn unreferenced_symbols(ports: &str) -> std::collections::HashSet<String> {
+    ports
+        .lines()
+        .map(str::trim)
+        .filter_map(|l| {
+            let (_, name) = l.strip_prefix("# unreferenced (")?.split_once("): ")?;
+            Some(crate::refscan::c_symbol(name.trim()))
+        })
+        .collect()
+}
+
+/// spec 016 FR52: whether forward `sym` is a declaration recorded unreferenced, or its boxed or
+/// `_redArg` form: nothing calls the original, and the IR interpreter compiles a declaration with
+/// no native symbol from its IR.
+fn dead_forward(sym: &str, dead: &std::collections::HashSet<String>) -> bool {
+    let s = sym.strip_suffix("___boxed").unwrap_or(sym);
+    let s = s.strip_suffix("___redArg").unwrap_or(s);
+    dead.contains(s)
+}
 #[cfg(test)]
 mod tests {
+
+    /// spec 016 FR52: a declaration recorded unreferenced keeps no forward, nor do its boxed and
+    /// `_redArg` forms; other declarations keep theirs.
+    #[test]
+    fn unreferenced_declarations_keep_no_forward() {
+        let dead = super::unreferenced_symbols(
+            "A.f = x::f\n# unreferenced (oracle refscan 1: no reference in slean or Mathlib's compiled code): A.g\n",
+        );
+        for s in [
+            "l_A_g",
+            "l_A_g___boxed",
+            "l_A_g___redArg",
+            "l_A_g___redArg___boxed",
+        ] {
+            assert!(super::dead_forward(s, &dead), "{s}");
+        }
+        for s in ["l_A_f", "l_A_gg", "l_A_g___lam__0"] {
+            assert!(!super::dead_forward(s, &dead), "{s}");
+        }
+    }
 
     /// spec 002 FR17: a hand-written ports.txt entry naming a derived instance function, its instance
     /// object or its Inhabited default is refused; an entry naming anything else passes.
