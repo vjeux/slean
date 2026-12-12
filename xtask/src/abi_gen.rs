@@ -2819,11 +2819,17 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
                 globals.insert(format!("{inst} = derived::{fi}"));
             }
         } else if *class == "Inhabited" {
-            // `<inst>.default`: a constant, the default value.
+            // `<inst>.default`: a constant, the default value; over a type's value parameters
+            // (LCNF's `pu : Purity`, `MatchAltView k`), a function taking them unread.
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}() -> {ty} {{\n    <{ty} as Inhabited>::default_value()\n}}\n"
             ));
-            globals.insert(format!("{decl} = derived::{f}"));
+            let arity = tdb.derived_fns.get(&decl).map_or(0, |d| d.arity);
+            if arity > 0 {
+                extra_params.push((f.clone(), arity));
+            } else {
+                globals.insert(format!("{decl} = derived::{f}"));
+            }
             let inst = row_inst.clone();
             if hand_ported.contains(&inst) {
                 skipped.push(format!("{inst} (hand-ported)"));

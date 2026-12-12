@@ -1292,6 +1292,12 @@ pub fn lean_html_syntax_inst_beq_interp_view_beq<P0>(
 ) -> bool {
     BEq::beq(a, b)
 }
+/// `Lean.Html.Syntax.instInhabitedInterpView.default`.
+pub fn lean_html_syntax_inst_inhabited_interp_view_default<P0>(
+    _p0: P0,
+) -> lean_types::lean::data::html::syntax::InterpView {
+    <lean_types::lean::data::html::syntax::InterpView as Inhabited>::default_value()
+}
 /// `Lean.Html.Syntax.instReprInterpView.repr`.
 pub fn lean_html_syntax_inst_repr_interp_view_repr<P0>(
     _p0: P0,

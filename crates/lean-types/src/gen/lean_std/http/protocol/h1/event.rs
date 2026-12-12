@@ -131,5 +131,16 @@ impl EventApi for Event {
 
 /// The kind markers of this module's types (`lean_obj::Kind`).
 pub mod kinds {
+    #[derive(lean_derive::Inhabited)]
+    #[lean(default = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::need_more_data(<crate::Option<lean_obj::Nat> as crate::OptionApi<_>>::none()))]
+    #[lean(name = "Std.Http.Protocol.H1.Event", rust = crate::lean_std::http::protocol::h1::event::Event, inductive)]
+    #[lean(ctor = "endHeaders", variant = EndHeaders, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::end_headers(head), fields(head: lean_obj::Obj = "head"))]
+    #[lean(ctor = "needMoreData", variant = NeedMoreData, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::need_more_data(size), fields(size: crate::Option<lean_obj::Nat> = "size"))]
+    #[lean(ctor = "failed", variant = Failed, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::failed(err), fields(err: crate::lean_std::http::protocol::h1::error::Error = "err"))]
+    #[lean(ctor = "close", variant = Close, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::close(), fields())]
+    #[lean(ctor = "closeBody", variant = CloseBody, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::close_body(), fields())]
+    #[lean(ctor = "needAnswer", variant = NeedAnswer, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::need_answer(), fields())]
+    #[lean(ctor = "next", variant = Next, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::next(), fields())]
+    #[lean(ctor = "continue", variant = Continue, mk = <crate::lean_std::http::protocol::h1::event::Event as crate::lean_std::http::protocol::h1::event::EventApi>::r#continue(), fields())]
     pub struct Event;
 }

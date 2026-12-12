@@ -985,8 +985,12 @@ pub mod kinds {
     #[lean(reprfield = "children?", get = children_q)]
     #[lean(reprfield = "endTag?", get = end_tag_q)]
     pub struct ElementView;
-    #[derive(lean_derive::BEq, lean_derive::Repr)]
+    #[derive(lean_derive::BEq, lean_derive::Repr, lean_derive::Inhabited)]
+    #[lean(default = <crate::lean::data::html::syntax::InterpView as crate::lean::data::html::syntax::InterpViewApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing(), <crate::init::prelude::TSyntax as crate::init::prelude::TSyntaxApi>::mk(<crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()), <crate::init::prelude::Syntax as crate::init::prelude::SyntaxApi>::missing()))]
     #[lean(name = "Lean.Html.Syntax.InterpView", rust = crate::lean::data::html::syntax::InterpView, structure)]
+    #[lean(field = "openBrace", get = open_brace, ty = crate::init::prelude::Syntax)]
+    #[lean(field = "term", get = term, ty = crate::init::prelude::TSyntax)]
+    #[lean(field = "closeBrace", get = close_brace, ty = crate::init::prelude::Syntax)]
     #[lean(raw = open_brace)]
     #[lean(raw = term)]
     #[lean(raw = close_brace)]

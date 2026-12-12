@@ -4086,6 +4086,7 @@ Lean.Html.Syntax.instInhabitedElementView.default = derived::lean_html_syntax_in
 Lean.Html.Syntax.instReprElementView.repr = derived::lean_html_syntax_inst_repr_element_view_repr
 Lean.Html.Syntax.instReprElementView = derived::lean_html_syntax_inst_repr_element_view
 Lean.Html.Syntax.instBEqInterpView.beq = derived::lean_html_syntax_inst_beq_interp_view_beq
+Lean.Html.Syntax.instInhabitedInterpView.default = derived::lean_html_syntax_inst_inhabited_interp_view_default
 Lean.Html.Syntax.instReprInterpView.repr = derived::lean_html_syntax_inst_repr_interp_view_repr
 Lean.Html.Syntax.instBEqTagView.beq = derived::lean_html_syntax_inst_beq_tag_view_beq
 Lean.Html.Syntax.instBEqTagView = derived::lean_html_syntax_inst_beq_tag_view
