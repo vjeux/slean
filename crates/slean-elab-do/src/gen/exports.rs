@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b9df84df70d806ae
+//! ports.txt fingerprint: d62c6acfc20df2fc
 
 lean_obj::export! {
     module lean_elab_builtindo_basic = "Lean.Elab.BuiltinDo.Basic";
@@ -1290,7 +1290,8 @@ lean_obj::export! {
     ];
     aliases [];
     globals [];
-    scalar_globals [l_Lean_Elab_Term_Do_ToTerm_instInhabitedKind: u8];
+    scalar_globals [];
+    init_steps runtime [constant l_Lean_Elab_Term_Do_ToTerm_instInhabitedKind "Lean.Elab.Term.Do.ToTerm.instInhabitedKind" u8] meta [];
     global l_Lean_Elab_Term_Do_instInhabitedCode = crate::derived::lean_elab_term_do_inst_inhabited_code;
     global l_Lean_Elab_Term_Do_instInhabitedCode_default = crate::derived::lean_elab_term_do_inst_inhabited_code_default;
     port "_private.Lean.Elab.Do.Legacy.0.Lean.Elab.Term.getDoSeqElems" = crate::do_::legacy::get_do_seq_elems {
@@ -1744,6 +1745,7 @@ lean_obj::export! {
     port "Lean.Elab.Term.Do.CodeBlock.toMessageData" = crate::do_::legacy::code_block_to_message_data {
         fn l_Lean_Elab_Term_Do_CodeBlock_toMessageData(x0: lean_types::lean::elab::r#do::legacy::CodeBlock) -> lean_types::lean::message::MessageData;
     }
+    global l_Lean_Elab_Term_Do_ToTerm_instInhabitedKind: u8 = crate::gen_constants::c_l_lean_elab_term_do_toterm_instinhabitedkind;
 }
 
 lean_obj::export! {

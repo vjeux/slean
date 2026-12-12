@@ -8,7 +8,7 @@ lean_obj::import! {
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
@@ -17,7 +17,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1563
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
@@ -26,7 +26,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1741
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
@@ -35,7 +35,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_2108
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
@@ -44,7 +44,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_2648
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
@@ -53,7 +53,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3070
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
@@ -62,7 +62,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3165
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
@@ -71,7 +71,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3372
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
@@ -80,7 +80,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3430
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
@@ -89,7 +89,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3817
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
@@ -98,7 +98,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3992
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
@@ -107,7 +107,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_9332
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
@@ -116,7 +116,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_9756
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
@@ -125,7 +125,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_9844
 }
 
 /// `Lean.Doc.Data.instImpl._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
@@ -134,7 +134,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_keyw
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
@@ -142,7 +142,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Syntax")));
@@ -150,7 +150,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("SyntaxCat")));
@@ -158,7 +158,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("LeanBlock")));
@@ -166,7 +166,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("SetOption")));
@@ -174,7 +174,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Option")));
@@ -182,7 +182,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Attribute")));
@@ -190,7 +190,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ConvTactic")));
@@ -198,7 +198,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Local")));
@@ -206,7 +206,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Attributes")));
@@ -214,7 +214,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("LeanTerm")));
@@ -222,7 +222,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ModuleName")));
@@ -230,7 +230,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
@@ -238,7 +238,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
@@ -246,7 +246,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.1563348410._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8();
@@ -259,7 +259,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.1741536020._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10();
@@ -272,7 +272,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.2108039916._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8();
@@ -285,7 +285,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.264819094._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15();
@@ -298,7 +298,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.3070054517._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15();
@@ -311,7 +311,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.3165776479._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10();
@@ -324,7 +324,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.3372342900._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8();
@@ -337,7 +337,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.3430689252._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8();
@@ -350,7 +350,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.3817989530._hygCtx._hyg.14`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14();
@@ -363,7 +363,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.3992687814._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8();
@@ -376,7 +376,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.933202971._hygCtx._hyg.15`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15();
@@ -389,7 +389,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.975656928._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8();
@@ -402,7 +402,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Doc")));
@@ -410,7 +410,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Doc")));
@@ -418,7 +418,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_1_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_2._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Data")));
@@ -426,7 +426,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_2._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Data")));
@@ -434,7 +434,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_2_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_3._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Const")));
@@ -442,7 +442,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_3._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Atom")));
@@ -450,7 +450,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_4._@.Lean.Elab.DocString.Builtin.984454940._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
+pub fn c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8();
@@ -463,7 +463,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instImpl._closed_4._@.Lean.Elab.DocString.Builtin.Keywords.1640796728._hygCtx._hyg.10`
-pub(crate) fn c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
+pub fn c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_data_instimpl_closed_3_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10();
@@ -476,7 +476,7 @@ pub(crate) fn c_l_lean_doc_data_instimpl_closed_4_00_x40_lean_elab_docstring_bui
 }
 
 /// `Lean.Doc.Data.instTypeNameAtom`
-pub(crate) fn c_l_lean_doc_data_insttypenameatom() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameatom() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_keywords_1640796728_hygctx_hyg_10()
     });
@@ -484,7 +484,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameatom() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameAttribute`
-pub(crate) fn c_l_lean_doc_data_insttypenameattribute() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameattribute() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3372342900_hygctx_hyg_8()
     });
@@ -492,7 +492,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameattribute() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameAttributes`
-pub(crate) fn c_l_lean_doc_data_insttypenameattributes() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameattributes() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3992687814_hygctx_hyg_8()
     });
@@ -500,7 +500,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameattributes() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameConst`
-pub(crate) fn c_l_lean_doc_data_insttypenameconst() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameconst() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_984454940_hygctx_hyg_8()
     });
@@ -508,7 +508,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameconst() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameConvTactic`
-pub(crate) fn c_l_lean_doc_data_insttypenameconvtactic() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameconvtactic() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3430689252_hygctx_hyg_8()
     });
@@ -516,7 +516,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameconvtactic() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameLeanBlock`
-pub(crate) fn c_l_lean_doc_data_insttypenameleanblock() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameleanblock() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_264819094_hygctx_hyg_15()
     });
@@ -524,7 +524,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameleanblock() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameLeanTerm`
-pub(crate) fn c_l_lean_doc_data_insttypenameleanterm() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameleanterm() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_933202971_hygctx_hyg_15()
     });
@@ -532,7 +532,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameleanterm() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameLocal`
-pub(crate) fn c_l_lean_doc_data_insttypenamelocal() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenamelocal() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3817989530_hygctx_hyg_14()
     });
@@ -540,7 +540,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenamelocal() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameModuleName`
-pub(crate) fn c_l_lean_doc_data_insttypenamemodulename() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenamemodulename() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_975656928_hygctx_hyg_8()
     });
@@ -548,7 +548,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenamemodulename() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameOption`
-pub(crate) fn c_l_lean_doc_data_insttypenameoption() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenameoption() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3165776479_hygctx_hyg_10()
     });
@@ -556,7 +556,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenameoption() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameSetOption`
-pub(crate) fn c_l_lean_doc_data_insttypenamesetoption() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenamesetoption() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_3070054517_hygctx_hyg_15()
     });
@@ -564,7 +564,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenamesetoption() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameSyntax`
-pub(crate) fn c_l_lean_doc_data_insttypenamesyntax() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenamesyntax() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1741536020_hygctx_hyg_10()
     });
@@ -572,7 +572,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenamesyntax() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameSyntaxCat`
-pub(crate) fn c_l_lean_doc_data_insttypenamesyntaxcat() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenamesyntaxcat() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_2108039916_hygctx_hyg_8()
     });
@@ -580,7 +580,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenamesyntaxcat() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.Data.instTypeNameTactic`
-pub(crate) fn c_l_lean_doc_data_insttypenametactic() -> lean_obj::Obj {
+pub fn c_l_lean_doc_data_insttypenametactic() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_data_instimpl_00_x40_lean_elab_docstring_builtin_1563348410_hygctx_hyg_8()
     });
@@ -588,7 +588,7 @@ pub(crate) fn c_l_lean_doc_data_insttypenametactic() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
@@ -597,7 +597,7 @@ pub(crate) fn c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed
 }
 
 /// `Lean.Doc.instImpl._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
@@ -606,7 +606,7 @@ pub(crate) fn c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed
 }
 
 /// `Lean.Doc.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Doc")));
@@ -614,7 +614,7 @@ pub(crate) fn c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_
 }
 
 /// `Lean.Doc.instImpl._closed_0._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("PostponedKind"))
@@ -623,7 +623,7 @@ pub(crate) fn c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_
 }
 
 /// `Lean.Doc.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("PostponedName"))
@@ -632,7 +632,7 @@ pub(crate) fn c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_
 }
 
 /// `Lean.Doc.instImpl._closed_1._@.Lean.Elab.DocString.Builtin.Postponed.1858815893._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_instimpl_closed_0_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8();
@@ -644,7 +644,7 @@ pub(crate) fn c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_
 }
 
 /// `Lean.Doc.instImpl._closed_2._@.Lean.Elab.DocString.Builtin.Postponed.1706582166._hygCtx._hyg.8`
-pub(crate) fn c_l_lean_doc_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
+pub fn c_l_lean_doc_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_doc_instimpl_closed_1_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8();
@@ -656,7 +656,7 @@ pub(crate) fn c_l_lean_doc_instimpl_closed_2_00_x40_lean_elab_docstring_builtin_
 }
 
 /// `Lean.Doc.instTypeNamePostponedKind`
-pub(crate) fn c_l_lean_doc_insttypenamepostponedkind() -> lean_obj::Obj {
+pub fn c_l_lean_doc_insttypenamepostponedkind() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1858815893_hygctx_hyg_8()
     });
@@ -664,7 +664,7 @@ pub(crate) fn c_l_lean_doc_insttypenamepostponedkind() -> lean_obj::Obj {
 }
 
 /// `Lean.Doc.instTypeNamePostponedName`
-pub(crate) fn c_l_lean_doc_insttypenamepostponedname() -> lean_obj::Obj {
+pub fn c_l_lean_doc_insttypenamepostponedname() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_doc_instimpl_00_x40_lean_elab_docstring_builtin_postponed_1706582166_hygctx_hyg_8()
     });
@@ -672,7 +672,7 @@ pub(crate) fn c_l_lean_doc_insttypenamepostponedname() -> lean_obj::Obj {
 }
 
 /// `_private.Lean.Elab.DocString.Builtin.Postponed.0.Lean.initFn._closed_6._@.Lean.Elab.DocString.Builtin.Postponed.3257731387._hygCtx._hyg.4`
-pub(crate) fn c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4()
+pub fn c_l_private_lean_elab_docstring_builtin_postponed_0_lean_initfn_closed_6_00_x40_lean_elab_docstring_builtin_postponed_3257731387_hygctx_hyg_4()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));

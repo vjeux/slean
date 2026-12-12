@@ -3,19 +3,23 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
+    fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
+    pap fn p_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Impossible_0__Lean_Elab_Tactic_instEvalExprImpossibleConfig_evalExpr___boxed" / 6;
+    pap fn p_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_Tactic_Try_0__Lean_Elab_Tactic_instEvalExprConfig_evalExpr___boxed" / 6;
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_elab_tactic_commandconfigelab_closed_7());
     V.get().clone()
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_0`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("commandConfigElab"))
     });
@@ -23,7 +27,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_0() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_1`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_commandconfigelab_closed_0();
         let x_2 = c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_2();
@@ -35,7 +39,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_1() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_2`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("declare_command_config_elab_legacy"))
     });
@@ -43,7 +47,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_2() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_3`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_commandconfigelab_closed_2();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -52,7 +56,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_3() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_4`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_commandconfigelab_closed_3();
         let x_2 = c_l_lean_elab_tactic_configelab_closed_9();
@@ -63,7 +67,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_4() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_5`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let x_2 = c_l_lean_elab_tactic_commandconfigelab_closed_4();
@@ -74,7 +78,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_5() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_6`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let x_2 = c_l_lean_elab_tactic_commandconfigelab_closed_5();
@@ -85,7 +89,7 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_6() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.commandConfigElab._closed_7`
-pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_commandconfigelab_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_commandconfigelab_closed_6();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -96,21 +100,21 @@ pub(crate) fn c_l_lean_elab_tactic_commandconfigelab_closed_7() -> lean_obj::Obj
 }
 
 /// `Lean.Elab.Tactic.configElab`
-pub(crate) fn c_l_lean_elab_tactic_configelab() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_elab_tactic_configelab_closed_16());
     V.get().clone()
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_0`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("configElab")));
     V.get().clone()
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_1`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_0();
         let x_2 = c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_2();
@@ -122,7 +126,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_1() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_10`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("declare_config_elab_legacy"))
     });
@@ -130,7 +134,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_10() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_11`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_11() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_11() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_10();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -139,7 +143,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_11() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_12`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_12() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_12() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_11();
         let x_2 = c_l_lean_elab_tactic_configelab_closed_9();
@@ -150,7 +154,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_12() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_13`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_13() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_13() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_20();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -159,7 +163,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_13() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_14`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_14() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_14() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let x_2 = c_l_lean_elab_tactic_configelab_closed_12();
@@ -170,7 +174,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_14() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_15`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_15() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_15() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_13();
         let x_2 = c_l_lean_elab_tactic_configelab_closed_14();
@@ -181,7 +185,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_15() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_16`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_16() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_16() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_15();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -192,14 +196,14 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_16() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_2`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
     V.get().clone()
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_3`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_2();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -208,14 +212,14 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_3() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_4`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optional")));
     V.get().clone()
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_5`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_4();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -224,14 +228,14 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_5() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_6`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("docComment")));
     V.get().clone()
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_7`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_6();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -240,7 +244,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_7() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_8`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_7();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -249,7 +253,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_8() -> lean_obj::Obj {
 }
 
 /// `Lean.Elab.Tactic.configElab._closed_9`
-pub(crate) fn c_l_lean_elab_tactic_configelab_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_elab_tactic_configelab_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_elab_tactic_configelab_closed_8();
         let x_2 = c_l_lean_elab_tactic_configelab_closed_5();
@@ -259,7 +263,7 @@ pub(crate) fn c_l_lean_elab_tactic_configelab_closed_9() -> lean_obj::Obj {
 }
 
 /// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.Elab.Tactic.elabConfig.spec_4._lam_2._closed_8`
-pub(crate) fn c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_elab_tactic_elabconfig_spec_4_lam_2_closed_8()
+pub fn c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_elab_tactic_elabconfig_spec_4_lam_2_closed_8()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Elab")));
@@ -267,7 +271,7 @@ pub(crate) fn c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_
 }
 
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.mkConfigItemViews.spec_0._closed_0`
-pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_0()
+pub fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_0()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
@@ -275,7 +279,7 @@ pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean
 }
 
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.mkConfigItemViews.spec_0._closed_19`
-pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_19()
+pub fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_19()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("ident")));
@@ -283,7 +287,7 @@ pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean
 }
 
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.mkConfigItemViews.spec_0._closed_2`
-pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_2()
+pub fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_2()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
@@ -291,11 +295,205 @@ pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean
 }
 
 /// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_.Lean.Elab.Tactic.mkConfigItemViews.spec_0._closed_20`
-pub(crate) fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_20()
+pub fn c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_20()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00lean_elab_tactic_mkconfigitemviews_spec_0_closed_19();
         f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.AutoTry.0.Lean.Elab.Tactic.AutoTry.computeAppendSep._boxed_const_1`
+pub fn c_l_private_lean_elab_tactic_autotry_0_lean_elab_tactic_autotry_computeappendsep_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 32u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_3()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig._closed_0`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig._closed_1`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_5();
+        f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig._closed_2`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_1();
+        lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig._closed_3`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_2();
+        let x_2 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._closed_1`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._closed_2`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._closed_3`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Tactic")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._closed_4`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new("ImpossibleConfig"))
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Impossible.0.Lean.Elab.Tactic.instEvalExprImpossibleConfig.evalExpr._closed_5`
+pub fn c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_5()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_4();
+        let x_2 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_3();
+        let x_3 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_2();
+        let x_4 = c_l_private_lean_elab_tactic_impossible_0_lean_elab_tactic_instevalexprimpossibleconfig_evalexpr_closed_1();
+        f_l_lean_name_mkstr4(x_4.clone(), x_3.clone(), x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.initFn._closed_7._@.Lean.Elab.Tactic.Try.1610017672._hygCtx._hyg.4`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_initfn_closed_7_00_x40_lean_elab_tactic_try_1610017672_hygctx_hyg_4()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_3()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig._closed_0`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(
+            p_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_boxed_0(
+            ),
+        )
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig._closed_1`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_closed_3();
+        f_l_lean_expr_const_override(x_2.clone(), x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig._closed_2`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_1();
+        lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig._closed_3`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_2();
+        let x_2 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_closed_0();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._closed_1`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_closed_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Try")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._closed_2`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_closed_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Config")));
+    V.get().clone()
+}
+
+/// `_private.Lean.Elab.Tactic.Try.0.Lean.Elab.Tactic.instEvalExprConfig.evalExpr._closed_3`
+pub fn c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_closed_3()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_closed_2();
+        let x_2 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_instevalexprconfig_evalexpr_closed_1();
+        let x_3 = c_l_private_lean_elab_tactic_try_0_lean_elab_tactic_initfn_closed_7_00_x40_lean_elab_tactic_try_1610017672_hygctx_hyg_4();
+        f_l_lean_name_mkstr3(x_3.clone(), x_2.clone(), x_1.clone())
     });
     V.get().clone()
 }

@@ -7,14 +7,14 @@ lean_obj::import! {
 }
 
 /// `Lean.instHashableHeadIndex`
-pub(crate) fn c_l_lean_insthashableheadindex() -> lean_obj::Obj {
+pub fn c_l_lean_insthashableheadindex() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_insthashableheadindex_closed_0());
     V.get().clone()
 }
 
 /// `Lean.instHashableHeadIndex._closed_0`
-pub(crate) fn c_l_lean_insthashableheadindex_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_insthashableheadindex_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(p_l_lean_headindex_hash_boxed_0()));
     V.get().clone()

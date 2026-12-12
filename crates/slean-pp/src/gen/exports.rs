@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: d0b9f0aeff594a38
+//! ports.txt fingerprint: 2c37cbae1420633e
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -2540,6 +2540,11 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0(x0: _ O, x1: lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
         boxed l_Lean_PrettyPrinter_Parenthesizer_instMonadQuotationParenthesizerM___lam__0___boxed;
     }
+}
+
+lean_obj::export! {
+    pending lean_parsercompiler_attribute_pending;
+    global l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1 = crate::gen_constants::c_l_lean_parsercompiler_registercombinatorattribute_auto_1;
 }
 
 lean_obj::export! {

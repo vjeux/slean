@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 850a8421842fdde3
+//! ports.txt fingerprint: 59fad7e78dca2c00
 
 lean_obj::export! {
     module lean_elab_tactic_do = "Lean.Elab.Tactic.Do";
@@ -2702,6 +2702,13 @@ lean_obj::export! {
     global l_Lean_Elab_Tactic_Do_SpecAttr_instHashableSpecProof = crate::do_::attr::do_inst_hashable_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instHashableSpecProof = crate::do_::attr::inst_hashable_spec_proof;
     global l_Lean_Elab_Tactic_VCGen_SpecAttr_instBEqSpecTheorem = crate::do_::attr::inst_beq_spec_theorem;
+    global l_Lean_Elab_Tactic_Do_SpecAttr_mkSpecExt = crate::gen_constants::c_l_lean_elab_tactic_do_specattr_mkspecext;
+    global l_Lean_Elab_Tactic_VCGen_SpecAttr_mkSpecExt = crate::gen_constants::c_l_lean_elab_tactic_vcgen_specattr_mkspecext;
+}
+
+lean_obj::export! {
+    pending lean_elab_tactic_do_vcgen_basic_pending;
+    global l___private_Lean_Elab_Tactic_Do_VCGen_Basic_0__Lean_Elab_Tactic_Do_instEvalExprConfig = crate::gen_constants::c_l_private_lean_elab_tactic_do_vcgen_basic_0_lean_elab_tactic_do_instevalexprconfig;
 }
 
 lean_obj::export! {

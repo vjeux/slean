@@ -1139,12 +1139,31 @@ _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._lam_2._@.Lean.Me
 _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tactic.NormCast.1115639401._hygCtx._hyg.2 = meta_startup::init_fn_norm_cast_attr
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
+_private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig = gen_constants::c_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig
+_private.Lean.Elab.Tactic.ElabTerm.0.Lean.Elab.Tactic.instEvalExprConstructorConfig = gen_constants::c_l_private_lean_elab_tactic_elabterm_0_lean_elab_tactic_instevalexprconstructorconfig
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprExtractLetsConfig = gen_constants::c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprextractletsconfig
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Lets.0.Lean.Elab.Tactic.instEvalExprLiftLetsConfig = gen_constants::c_l_private_lean_elab_tactic_lets_0_lean_elab_tactic_instevalexprliftletsconfig
+_private.Lean.Elab.Tactic.LibrarySearch.0.Lean.Elab.LibrarySearch.instEvalExprLibrarySearchConfig = gen_constants::c_l_private_lean_elab_tactic_librarysearch_0_lean_elab_librarysearch_instevalexprlibrarysearchconfig
+_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprconfig
+_private.Lean.Elab.Tactic.NormCast.0.Lean.Elab.Tactic.NormCast.instEvalExprNormCastConfig = gen_constants::c_l_private_lean_elab_tactic_normcast_0_lean_elab_tactic_normcast_instevalexprnormcastconfig
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.instEvalExprOmegaConfig = gen_constants::c_l_private_lean_elab_tactic_omega_frontend_0_lean_elab_tactic_omega_instevalexpromegaconfig
+_private.Lean.Elab.Tactic.Rewrite.0.Lean.Elab.Tactic.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_rewrite_0_lean_elab_tactic_instevalexprconfig
 Lean.Elab.Tactic.instImpl._@.Lean.Elab.Tactic.Simp.2597418670._hygCtx._hyg.9 = gen_constants::c_l_lean_elab_tactic_instimpl_00_x40_lean_elab_tactic_simp_2597418670_hygctx_hyg_9
 Lean.Elab.Tactic.instTypeNameUnusedSimpArgsInfo = gen_constants::c_l_lean_elab_tactic_insttypenameunusedsimpargsinfo
 Lean.Elab.Tactic.simpOnlyBuiltins = gen_constants::c_l_lean_elab_tactic_simponlybuiltins
+# pending (generated constants, off until their landing gate): Lean.Elab.Tactic.simpOnlyPos = gen_constants::c_l_lean_elab_tactic_simponlypos
+# pending (generated constants, off until their landing gate): Lean.Elab.Tactic.simpParamsPos = gen_constants::c_l_lean_elab_tactic_simpparamspos
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfigCtx = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfigctx
+# pending (generated constants, off until their landing gate): _private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.instEvalExprConfig_1 = gen_constants::c_l_private_lean_elab_tactic_simp_0_lean_elab_tactic_instevalexprconfig_1
 Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM = gen_constants::c_l_lean_meta_elimemptyinductive_instmonadbacktracksavedstatem
+Lean.Meta.FunInd.instEmptyCollectionSeenCalls = gen_constants::c_l_lean_meta_funind_instemptycollectionseencalls
 Lean.Meta.LibrarySearch.droppedKeys = gen_constants::c_l_lean_meta_librarysearch_droppedkeys
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.constantsPerImportTask = gen_constants::c_l_private_lean_meta_tactic_librarysearch_0_lean_meta_librarysearch_constantsperimporttask
 Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedkeys
+# pending (generated constants, off until their landing gate): Lean.Meta.Rewrites.backwardWeight = gen_constants::c_l_lean_meta_rewrites_backwardweight
+# pending (generated constants, off until their landing gate): Lean.Meta.Rewrites.forwardWeight = gen_constants::c_l_lean_meta_rewrites_forwardweight
+# pending (generated constants, off until their landing gate): _private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask = gen_constants::c_l_private_lean_meta_tactic_rewrites_0_lean_meta_rewrites_constantsperimporttask
 # ---- end of generated constants ----
 # tactics share, Left declarations nothing references (spec 040 FR33): `cargo xtask refscan --module M --all` over Lean's and Mathlib v4.36.0's compiled C (its cache's ir/*.c) found no reference in slean or Mathlib
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.elabDeriving

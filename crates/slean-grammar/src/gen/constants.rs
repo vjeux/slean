@@ -7,8 +7,26 @@ lean_obj::import! {
     fn f_l_lean_name_mkstr5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr5";
 }
 
+/// `Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1`
+pub fn c_l_lean_parser_command_declid_lam_0_closed_0_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 125u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `Lean.Parser.Command.declId._lam_0._closed_1._boxed_const_1`
+pub fn c_l_lean_parser_command_declid_lam_0_closed_1_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 44u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         c_l_lean_parser_command_internalsyntax_end_local_scope_closed_10()
     });
@@ -16,7 +34,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope() -> lean_o
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_0`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("InternalSyntax"))
     });
@@ -24,7 +42,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_0() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_1`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("end_local_scope"))
     });
@@ -32,7 +50,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_10`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_10() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_10() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_9();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1022));
@@ -43,7 +61,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_10()
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_2`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1();
         let x_2 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_0();
@@ -62,14 +80,14 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_2() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_3`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("andthen")));
     V.get().clone()
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_4`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_3();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -78,7 +96,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_4() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_5`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_1();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -87,14 +105,14 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_5() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_6`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_6() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_6() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("num")));
     V.get().clone()
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_7`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_7() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_7() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_6();
         f_l_lean_name_mkstr1(x_1.clone())
@@ -103,7 +121,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_7() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_8`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_8() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_8() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_7();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
@@ -112,7 +130,7 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_8() 
 }
 
 /// `Lean.Parser.Command.InternalSyntax.end_local_scope._closed_9`
-pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_9() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_8();
         let x_2 = c_l_lean_parser_command_internalsyntax_end_local_scope_closed_5();
@@ -123,21 +141,30 @@ pub(crate) fn c_l_lean_parser_command_internalsyntax_end_local_scope_closed_9() 
 }
 
 /// `Lean.Parser.Command.quot._closed_0`
-pub(crate) fn c_l_lean_parser_command_quot_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_parser_command_quot_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Command")));
     V.get().clone()
 }
 
+/// `Lean.Parser.Term.doubleQuotedName.formatter._closed_3._boxed_const_1`
+pub fn c_l_lean_parser_term_doublequotedname_formatter_closed_3_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = 96u32;
+        lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
 /// `Lean.Parser.Term.InternalSyntax.doSkip`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_parser_term_internalsyntax_doskip_closed_5());
     V.get().clone()
 }
 
 /// `Lean.Parser.Term.InternalSyntax.doSkip._closed_0`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(lean_obj::LString::new("InternalSyntax"))
     });
@@ -145,14 +172,14 @@ pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_0() -> lean_obj:
 }
 
 /// `Lean.Parser.Term.InternalSyntax.doSkip._closed_1`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("doSkip")));
     V.get().clone()
 }
 
 /// `Lean.Parser.Term.InternalSyntax.doSkip._closed_2`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_2() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip_closed_2() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_term_internalsyntax_doskip_closed_1();
         let x_2 = c_l_lean_parser_term_internalsyntax_doskip_closed_0();
@@ -171,14 +198,14 @@ pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_2() -> lean_obj:
 }
 
 /// `Lean.Parser.Term.InternalSyntax.doSkip._closed_3`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_3() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip_closed_3() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("skip")));
     V.get().clone()
 }
 
 /// `Lean.Parser.Term.InternalSyntax.doSkip._closed_4`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_4() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip_closed_4() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_term_internalsyntax_doskip_closed_3();
         lean_obj::Obj::new_ctor(5, [x_1.clone()], 0).finish()
@@ -187,7 +214,7 @@ pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_4() -> lean_obj:
 }
 
 /// `Lean.Parser.Term.InternalSyntax.doSkip._closed_5`
-pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_5() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_internalsyntax_doskip_closed_5() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_lean_parser_term_internalsyntax_doskip_closed_4();
         let x_2 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1024));
@@ -198,28 +225,28 @@ pub(crate) fn c_l_lean_parser_term_internalsyntax_doskip_closed_5() -> lean_obj:
 }
 
 /// `Lean.Parser.Term.nestedAction._closed_0`
-pub(crate) fn c_l_lean_parser_term_nestedaction_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_nestedaction_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Term")));
     V.get().clone()
 }
 
 /// `Lean.Parser.Term.quot._closed_0`
-pub(crate) fn c_l_lean_parser_term_quot_closed_0() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_quot_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
     V.get().clone()
 }
 
 /// `Lean.Parser.Term.quot._closed_1`
-pub(crate) fn c_l_lean_parser_term_quot_closed_1() -> lean_obj::Obj {
+pub fn c_l_lean_parser_term_quot_closed_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
     V.get().clone()
 }
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.initFn._closed_2._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2`
-pub(crate) fn c_l_private_lean_parser_do_0_lean_parser_initfn_closed_2_00_x40_lean_parser_do_3778045372_hygctx_hyg_2()
+pub fn c_l_private_lean_parser_do_0_lean_parser_initfn_closed_2_00_x40_lean_parser_do_3778045372_hygctx_hyg_2()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Lean")));
@@ -227,7 +254,7 @@ pub(crate) fn c_l_private_lean_parser_do_0_lean_parser_initfn_closed_2_00_x40_le
 }
 
 /// `_private.Lean.Parser.Do.0.Lean.Parser.initFn._closed_3._@.Lean.Parser.Do.3778045372._hygCtx._hyg.2`
-pub(crate) fn c_l_private_lean_parser_do_0_lean_parser_initfn_closed_3_00_x40_lean_parser_do_3778045372_hygctx_hyg_2()
+pub fn c_l_private_lean_parser_do_0_lean_parser_initfn_closed_3_00_x40_lean_parser_do_3778045372_hygctx_hyg_2()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("Parser")));
