@@ -191,6 +191,11 @@ struct CorpusArgs {
     /// the others: resumes an interrupted run.
     #[arg(long)]
     resume: Option<PathBuf>,
+    /// With `--resume`: reuse the earlier report's identical results even when another slean made
+    /// them (each says so; every other package is built again), to finish a long tier with a
+    /// newer toolchain.
+    #[arg(long)]
+    resume_any: bool,
     /// Build with the reference even when a cached reference result exists.
     #[arg(long)]
     fresh_reference: bool,
@@ -549,10 +554,22 @@ fn run_corpus(a: &CorpusArgs) -> Result<(), String> {
         Some(f) => {
             let text = std::fs::read_to_string(f).map_err(|e| format!("{}: {e}", f.display()))?;
             let old: Report = serde_json::from_str(&text).map_err(|e| e.to_string())?;
-            if old.slean == rep.slean {
+            if old.slean == rep.slean || a.resume_any {
+                let other = old.slean != rep.slean;
                 old.packages
                     .into_iter()
                     .filter(|p| !p.key.is_empty() && p.verdict != Verdict::NotPrepared)
+                    // From another slean only agreement is kept: the rest is built again.
+                    .filter(|p| !other || p.verdict == Verdict::Identical)
+                    .map(|mut p| {
+                        if other {
+                            p.notes.push(format!(
+                                "result of an earlier run with another slean ({})",
+                                old.slean.as_deref().unwrap_or("none")
+                            ));
+                        }
+                        p
+                    })
                     .collect()
             } else {
                 eprintln!(
