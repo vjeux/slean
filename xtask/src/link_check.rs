@@ -683,9 +683,31 @@ pub(crate) fn glue_functions(root: &Path) -> BTreeSet<String> {
 /// The Lean symbols one exports file's port blocks define.
 fn glue_functions_of(text: &str) -> BTreeSet<String> {
     let mut out = BTreeSet::new();
+    // `extern_boxed [l_X___boxed = lean_c(…) -> …; …]` (spec 016 FR35): an extern's boxed form
+    // built in Rust over its C symbol (compiler-ir, Dec 12).
+    let mut in_extern_boxed = false;
     {
         for line in text.lines() {
             let t = line.trim_start();
+            let body = if let Some(r) = t.strip_prefix("extern_boxed [") {
+                in_extern_boxed = !r.trim_end().ends_with("];");
+                Some(r)
+            } else if in_extern_boxed {
+                if t.trim_end().ends_with("];") || t.starts_with(']') {
+                    in_extern_boxed = false;
+                }
+                Some(t)
+            } else {
+                None
+            };
+            for entry in body.into_iter().flat_map(|b| b.split(';')) {
+                if let Some((name, _)) = entry.split_once(" = ") {
+                    let n = name.trim().trim_start_matches('[').trim();
+                    if n.starts_with("l_") {
+                        out.insert(n.to_string());
+                    }
+                }
+            }
             if let Some(rest) = t.strip_prefix("fn ")
                 && let Some((name, _)) = rest.split_once('(')
             {
@@ -897,7 +919,8 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         let lean_c = value("--lean-c")
             .map(PathBuf::from)
             .unwrap_or_else(|| root.join("target/lean4/build/release/stage1/lib/temp"));
-        return downstream_report(&root, Path::new(&dir), &lean_c);
+        let refs_out = value("--refs-out").map(PathBuf::from);
+        return downstream_report(&root, Path::new(&dir), &lean_c, refs_out.as_deref());
     }
     let run_tests = args.iter().any(|a| a == "--run-tests");
     let discover = args.iter().any(|a| a == "--discover");
@@ -1361,7 +1384,12 @@ mod registry_tests {
 /// binary provides: a port's function, a glue global, or a swapped module's initializer. Init and
 /// Std stay compiled in every binary; any other module's symbol without a Rust provider is missing
 /// (the coordinator, Dec 12: downstream code calls `Lean.*` by symbol and nothing checked it).
-fn downstream_report(root: &Path, dir: &Path, lean_c: &Path) -> Result<(), String> {
+fn downstream_report(
+    root: &Path,
+    dir: &Path,
+    lean_c: &Path,
+    refs_out: Option<&Path>,
+) -> Result<(), String> {
     let mut core: BTreeMap<String, String> = BTreeMap::new();
     for f in walk_following(lean_c) {
         if f.extension().is_none_or(|e| e != "c") {
@@ -1399,6 +1427,17 @@ fn downstream_report(root: &Path, dir: &Path, lean_c: &Path) -> Result<(), Strin
         }));
     }
     let missing = missing_downstream(&needed, &provided);
+    // `--refs-out FILE`: every Lean-core symbol the downstream objects call (module, symbol), the
+    // input of abi-gen's downstream exports (compiler-ir, Dec 12).
+    if let Some(p) = refs_out {
+        let mut t = String::from(
+            "# Lean-core symbols downstream compiled objects call (link-check --downstream --refs-out): module, symbol\n",
+        );
+        for s in &needed {
+            t.push_str(&format!("{}\t{s}\n", core[s]));
+        }
+        std::fs::write(p, t).map_err(|e| format!("{}: {e}", p.display()))?;
+    }
     let head = git_head(root);
     let mut tsv = String::new();
     let mut by_owner: BTreeMap<String, [usize; 3]> = BTreeMap::new();
@@ -1589,13 +1628,14 @@ mod glue_function_tests {
     /// (with their own boxed wrappers); a `forward [...]` entry defines nothing (positive control).
     #[test]
     fn boxed_and_red_arg_forms_are_defined_by_the_glue() {
-        let text = "export! {\n    module m = \"Lean.M\";\n    port \"Lean.M.f\" = crate::m::f {\n        fn l_Lean_M_f(x: O) -> O;\n        boxed l_Lean_M_f___boxed;\n        red_arg l_Lean_M_f___redArg(x0) [boxed l_Lean_M_f___redArg___boxed];\n    }\n    forward [\n        l_Lean_M_g(O) -> O; // Lean.M.g def\n    ];\n}\n";
+        let text = "export! {\n    module m = \"Lean.M\";\n    port \"Lean.M.f\" = crate::m::f {\n        fn l_Lean_M_f(x: O) -> O;\n        boxed l_Lean_M_f___boxed;\n        red_arg l_Lean_M_f___redArg(x0) [boxed l_Lean_M_f___redArg___boxed];\n    }\n    extern_boxed [\n        l_Lean_M_e___boxed = lean_c(l_Lean_M_e) -> O;\n    ];\n    forward [\n        l_Lean_M_g(O) -> O; // Lean.M.g def\n    ];\n}\n";
         let d = super::glue_functions_of(text);
         for s in [
             "l_Lean_M_f",
             "l_Lean_M_f___boxed",
             "l_Lean_M_f___redArg",
             "l_Lean_M_f___redArg___boxed",
+            "l_Lean_M_e___boxed",
         ] {
             assert!(d.contains(s), "{s}: {d:?}");
         }
