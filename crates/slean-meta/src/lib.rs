@@ -46,6 +46,7 @@ pub mod congr_theorems;
 pub mod ctor_idx_hinj;
 pub mod dec_level;
 pub mod def_eq_attrib;
+pub mod depends_on;
 pub mod diagnostics;
 pub mod dicts;
 pub mod discr_tree;

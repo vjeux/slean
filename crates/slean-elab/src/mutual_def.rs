@@ -1479,19 +1479,8 @@ fn elab_fun_value_telescope(
             with_exporting_term(m, true, |m| run_term_action(m, k.into_obj())).map(|_| ())
         })?;
     }
-    let linter_opts = {
-        // `getLinterOptions` (the generic declaration on `MetaM`'s dictionaries)
-        let action = lean_calls::lean::linter::init::get_linter_options::<Obj>(
-            lean_calls::lean::meta::basic::INST_MONAD_META_M
-                .get()
-                .clone(),
-            slean_meta::dicts::meta_monad_options(),
-            lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-                .get()
-                .clone(),
-        );
-        Value::from_obj(slean_meta::dicts::run_meta(m.inner_mut(), action)?)
-    };
+    // `getLinterOptions` (slean-core's port, at `MetaM`)
+    let linter_opts = slean_core::rt::log::get_linter_options(m.inner_mut());
     let unused_opt = lean_calls::lean::elab::mutual_def::UNUSED_SECTION_VARS
         .get()
         .clone();
@@ -1568,21 +1557,11 @@ fn elab_fun_value_telescope(
                 lean_calls::lean::message::join_sep(list, crate::port_util::coerced_text(" ")),
                 " in theorem ..."
             );
-            // `logLint` (the generic declaration on `MetaM`'s dictionaries)
-            let action = lean_calls::lean::linter::init::log_lint::<Obj>(
-                lean_calls::lean::meta::basic::INST_MONAD_META_M
-                    .get()
-                    .clone(),
-                slean_meta::dicts::meta_monad_log(),
-                lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
-                    .get()
-                    .clone(),
-                slean_meta::dicts::meta_monad_options(),
-                unused_opt,
-                view.r#ref().clone(),
-                msg,
-            );
-            slean_meta::dicts::run_meta(m.inner_mut(), action)?;
+            // `logLint` (slean-core's port, at `MetaM`)
+            {
+                use lean_types::lean::data::options::OptionApi as _;
+                slean_core::rt::log::log_lint(m.inner_mut(), unused_opt.name(), view.r#ref(), msg)?;
+            }
         }
     }
     let _ = m.inner_mut().inner_mut().env();

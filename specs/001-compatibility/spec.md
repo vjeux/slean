@@ -32,7 +32,7 @@ slean is a drop-in replacement for Lean v4.36.0: any project that builds with Le
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `oracle lean-tests`; `oracle lean-bench`; `oracle mathlib-modules`; `oracle edits`; `oracle slean-tests` (tests/lean/simp/size_simprocs_fresh_names.lean: the fresh names a simp call with the USize/ISize simprocs draws, the name generator threaded as Lean threads it) | integration, corpus |
+| FR1 | `oracle lean-tests`; `oracle lean-bench`; `oracle mathlib-modules`; `oracle edits`; `oracle slean-tests` (tests/lean/simp/size_simprocs_fresh_names.lean: the fresh names a simp call with the USize/ISize simprocs draws, the name generator threaded as Lean threads it; tests/lean/elab/depends_on_direct.lean: auto-bound implicits, inductive constructor types, dependent matches, the deprecated colon-equals forms of inductive, structure and class, and unused section variables, with the dependency checks and lint messages run directly on the state) | integration, corpus |
 | FR2 | `oracle lean-bench`; `oracle mathlib`; `outputs_compare_by_name_and_hash` | integration, corpus |
 | FR3 | `oracle lean-tests`; `oracle lean-bench`; `oracle slean-tests` | integration |
 | FR4 | `oracle arena`; `oracle lean-core`; `oracle mathlib` | corpus |

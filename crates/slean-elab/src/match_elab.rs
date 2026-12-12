@@ -4379,26 +4379,20 @@ fn expr_depends_on_t(
     slean_meta::expr_def_eq::expr_depends_on(m.inner_mut(), &e, &fvar_id)
 }
 
-/// `localDeclDependsOn localDecl fvarId generalizeNondepLet` (the generic declaration on `MetaM`'s
-/// `Monad` and `MonadMCtx`, which slean-data ports).
+/// `localDeclDependsOn localDecl fvarId generalizeNondepLet`, on the state's metavariable context
+/// (`slean_meta::depends_on`).
 fn local_decl_depends_on_t(
     m: &mut TermM<'_>,
     decl: lean_types::lean::local_context::LocalDecl,
     fvar_id: lean_types::lean::expr::FVarId,
     generalize_nondep_let: bool,
 ) -> Result<bool> {
-    let action = lean_calls::lean::metavar_context::local_decl_depends_on::<Obj>(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
-            .get()
-            .clone(),
-        decl,
-        fvar_id,
+    Ok(slean_meta::depends_on::local_decl_depends_on(
+        m.inner_mut(),
+        &decl,
+        &fvar_id,
         generalize_nondep_let,
-    );
-    Ok(slean_meta::dicts::run_meta(m.inner_mut(), action)?.unbox() == Some(1))
+    ))
 }
 
 /// `withExistingLocalDecls decls k` at `TermElabM`: `k` in the local context extended by `decls`

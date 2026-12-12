@@ -3072,27 +3072,7 @@ fn unresolve_name_global_avoiding_locals_q_uncached(
     n: Name,
     full_names: bool,
 ) -> Result<lean_types::Option<Name>, Exception> {
-    let action = lean_calls::lean::resolve_name::unresolve_name_global_avoiding_locals_q::<Obj>(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        slean_meta::dicts::meta_monad_resolve_name(),
-        lean_calls::lean::meta::basic::INST_MONAD_ENV_META_M
-            .get()
-            .clone(),
-        slean_meta::dicts::meta_monad_options(),
-        slean_meta::dicts::meta_monad_log(),
-        lean_calls::lean::meta::basic::INST_ADD_MESSAGE_CONTEXT_META_M
-            .get()
-            .clone(),
-        // `MonadLCtx` is its one field.
-        lean_types::lean::local_context::MonadLCtx::from_obj(
-            slean_meta::inst_globals::inst_monad_lctx_meta_m().into_obj(),
-        ),
-        n,
-        full_names,
-    );
-    slean_meta::dicts::run_meta(m.inner_mut(), action).map(Value::from_obj)
+    slean_meta::dicts::unresolve_name_global_avoiding_locals_q_meta(m.inner_mut(), n, full_names)
 }
 
 /// `Name.modifyBase n privateToUserName`.

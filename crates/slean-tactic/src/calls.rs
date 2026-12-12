@@ -344,15 +344,9 @@ pub fn let_to_have(m: &mut MetaM<'_>, e: Expr) -> MetaResult<Expr> {
 
 /// `localDeclDependsOn localDecl fvarId` (`generalizeNondepLet := true`).
 pub fn local_decl_depends_on(m: &mut MetaM<'_>, d: &LocalDecl, fvar: &FVarId) -> MetaResult<bool> {
-    // On the state's metavariable context, moved out and back (perf: the monad-generic entry
-    // built and ran a `MetaM` action through the `Monad` dictionary per declaration, 39% of
-    // core/structural's samples under `clear`).
-    let mut r = false;
-    m.modify_mctx(|mut mctx| {
-        r = slean_data::vocab::mk_binding::local_decl_depends_on_in(&mut mctx, d, fvar, true);
-        mctx
-    });
-    Ok(r)
+    Ok(slean_meta::depends_on::local_decl_depends_on(
+        m, d, fvar, true,
+    ))
 }
 
 /// `exprDependsOn e fvarId`.
@@ -1004,15 +998,11 @@ pub fn depends_on_fvar_set(
     e: &Expr,
     set: &std::collections::HashSet<FVarId>,
 ) -> MetaResult<bool> {
-    // On the state's metavariable context (the monad-generic entry ran a `MetaM` action per call).
-    let mut r = false;
-    m.modify_mctx(|mut mctx| {
-        r = slean_data::vocab::mk_binding::find_expr_depends_on_in(&mut mctx, e, &|f: &FVarId| {
-            set.contains(f)
-        });
-        mctx
-    });
-    Ok(r)
+    Ok(slean_meta::depends_on::find_expr_depends_on(
+        m,
+        e,
+        &|f: &FVarId| set.contains(f),
+    ))
 }
 
 /// `mkAdd a b`.
@@ -1045,14 +1035,9 @@ pub fn find_local_decl_depends_on(
     d: &LocalDecl,
     pf: &dyn Fn(&FVarId) -> bool,
 ) -> MetaResult<bool> {
-    // On the state's metavariable context, `pf` asked of every free variable met, the ones in
-    // metavariables' local contexts included, as Lean's `findLocalDeclDependsOn` does.
-    let mut r = false;
-    m.modify_mctx(|mut mctx| {
-        r = slean_data::vocab::mk_binding::find_local_decl_depends_on_in(&mut mctx, d, pf, true);
-        mctx
-    });
-    Ok(r)
+    Ok(slean_meta::depends_on::find_local_decl_depends_on(
+        m, d, pf, true,
+    ))
 }
 
 /// `n.hasMacroScopes`.

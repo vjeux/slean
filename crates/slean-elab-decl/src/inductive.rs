@@ -101,31 +101,13 @@ pub fn reorder_ctor_args(m: &mut MetaM<'_>, ctor_type: Expr) -> R<Expr> {
             ) {
                 break;
             }
-            let as2 = LArray::from_vec(as_.clone());
-            let (pf, _scope_pf) = slean_elab::scoped::scoped_fn(1, move |args| {
-                let id = lean_types::lean::expr::FVarId::from_obj(
-                    args.into_iter().next().expect("a free variable"),
-                );
-                let r = as2
-                    .iter()
-                    .any(|p| name_eq(lean_calls::lean::expr::fvar_id_bang(p).name(), id.name()));
-                Obj::boxed(r as usize)
-            });
-            let (pm, _scope_pm) = slean_elab::scoped::scoped_fn(1, |_| Obj::boxed(0));
-            // `localDeclDependsOnPred` (the generic declaration on `MetaM`'s `Monad` and `MonadMCtx`)
-            let depends = lean_calls::lean::metavar_context::local_decl_depends_on_pred::<Obj>(
-                lean_calls::lean::meta::basic::INST_MONAD_META_M
-                    .get()
-                    .clone(),
-                lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
-                    .get()
-                    .clone(),
-                local_decl,
-                pf.into_obj(),
-                pm.into_obj(),
-                true,
-            );
-            if slean_meta::dicts::run_meta(m, depends)?.unbox() == Some(1) {
+            // `localDeclDependsOnPred localDecl (as.contains ·.fvarId!)`, on the state's
+            // metavariable context (`slean_meta::depends_on`).
+            let pf = |id: &lean_types::lean::expr::FVarId| {
+                as_.iter()
+                    .any(|p| name_eq(lean_calls::lean::expr::fvar_id_bang(p).name(), id.name()))
+            };
+            if slean_meta::depends_on::find_local_decl_depends_on(m, &local_decl, &pf, true) {
                 break;
             }
             bs_prefix.push(b.clone());

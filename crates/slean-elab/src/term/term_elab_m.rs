@@ -6506,26 +6506,20 @@ pub fn profileit_term(
     r.map(|o| o.unwrap_or_else(|| Obj::boxed(0)))
 }
 
-/// `localDeclDependsOn localDecl fvarId generalizeNondepLet` in `TermElabM` (Lean/MetavarContext.lean;
-/// the generic declaration, which slean-data ports, run on `MetaM`'s `Monad` and `MonadMCtx`).
+/// `localDeclDependsOn localDecl fvarId generalizeNondepLet` in `TermElabM` (Lean/MetavarContext.lean),
+/// on the state's metavariable context (`slean_meta::depends_on`).
 pub fn local_decl_depends_on(
     m: &mut TermM<'_>,
     decl: lean_types::lean::local_context::LocalDecl,
     fvar_id: lean_types::lean::expr::FVarId,
     generalize_nondep_let: bool,
 ) -> TermResult<bool> {
-    let action = lean_calls::lean::metavar_context::local_decl_depends_on::<Obj>(
-        lean_calls::lean::meta::basic::INST_MONAD_META_M
-            .get()
-            .clone(),
-        lean_calls::lean::meta::basic::INST_MONAD_M_CTX_META_M
-            .get()
-            .clone(),
-        decl,
-        fvar_id,
+    Ok(slean_meta::depends_on::local_decl_depends_on(
+        m.inner_mut(),
+        &decl,
+        &fvar_id,
         generalize_nondep_let,
-    );
-    Ok(slean_meta::dicts::run_meta(m.inner_mut(), action)?.unbox() == Some(1))
+    ))
 }
 
 /// `resolveLocalName n` at `TermElabM` (Lean/ResolveName.lean), monomorphic: the local declaration
