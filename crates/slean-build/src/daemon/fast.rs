@@ -41,21 +41,29 @@ pub fn edit(old: &str, new: &str) -> Option<Edit> {
     })
 }
 
-/// Whether the edit keeps the number of line breaks, so that every later line keeps its number
-/// and the later commands' messages their positions.
-pub fn keeps_lines(old: &str, new: &str, e: &Edit) -> bool {
-    let breaks = |s: &[u8]| s.iter().filter(|&&c| c == b'\n').count();
-    breaks(&old.as_bytes()[e.start..e.old_end]) == breaks(&new.as_bytes()[e.start..e.new_end])
+/// How many lines the edit adds (removes, when negative): every later line moves by as many, and
+/// so do the later commands' messages (their columns stay).
+pub fn line_shift(old: &str, new: &str, e: &Edit) -> i64 {
+    let breaks = |s: &[u8]| s.iter().filter(|&&c| c == b'\n').count() as i64;
+    breaks(&new.as_bytes()[e.start..e.new_end]) - breaks(&old.as_bytes()[e.start..e.old_end])
 }
 
-/// The command whose text holds the whole edit, given each command's byte range in the old text
-/// (a command's text runs to the next command's start, its trailing whitespace and comments
-/// included), if a command follows it.
-pub fn edited_command(spans: &[(usize, usize)], e: &Edit) -> Option<usize> {
-    let i = spans
+/// Whether the edit keeps the number of line breaks ([`line_shift`] 0).
+pub fn keeps_lines(old: &str, new: &str, e: &Edit) -> bool {
+    line_shift(old, new, e) == 0
+}
+
+/// The commands an edit replaces, `first..after` among the old text's commands (each command's
+/// byte range runs to the next command's start, its trailing whitespace and comments included;
+/// `spans` ends with the end of the input): the command holding the edit's start, up to the first
+/// command starting at or after the edit's end, when a command other than the end of the input
+/// follows (otherwise Lean's own reuse already elaborates nothing after the edit).
+pub fn edited_commands(spans: &[(usize, usize)], e: &Edit) -> Option<(usize, usize)> {
+    let first = spans
         .iter()
         .position(|&(s, end)| s <= e.start && e.start < end)?;
-    (e.old_end <= spans[i].1 && i + 1 < spans.len()).then_some(i)
+    let after = (first + 1..spans.len()).find(|&j| spans[j].0 >= e.old_end)?;
+    (after + 1 < spans.len()).then_some((first, after))
 }
 
 /// What the edited command changed, against the previous run, as recording keys.
@@ -197,24 +205,34 @@ mod tests {
         assert!(keeps_lines("a\nb\nc", "a\nB\nc", &e));
         let e = edit("a\nb\nc", "a\nb\n\nc").unwrap();
         assert!(!keeps_lines("a\nb\nc", "a\nb\n\nc", &e));
+        assert_eq!(line_shift("a\nb\nc", "a\nb\n\nc", &e), 1);
+        let e = edit("a\nb\nc\nd", "a\nd").unwrap();
+        assert_eq!(line_shift("a\nb\nc\nd", "a\nd", &e), -2);
     }
 
-    /// spec 030 FR18: only an edit inside one command, with a command after it, takes the fast
-    /// path; an edit across two commands, or in the last one, does not.
+    /// spec 030 FR18: an edit replaces the commands from the one holding its start up to the first
+    /// starting at or after its end, across commands too, and takes the fast path only with a
+    /// command after those.
     #[test]
-    fn the_edited_command_holds_the_whole_edit() {
-        let spans = [(0, 10), (10, 25), (25, 40), (40, 41)];
+    fn the_edited_commands_hold_the_whole_edit() {
+        // Four commands, then the end of the input.
+        let spans = [(0, 10), (10, 25), (25, 40), (40, 55), (55, 56)];
         let at = |start, old_end| Edit {
             start,
             old_end,
             new_end: old_end,
         };
-        assert_eq!(edited_command(&spans, &at(12, 20)), Some(1));
-        assert_eq!(edited_command(&spans, &at(10, 25)), Some(1));
-        assert_eq!(edited_command(&spans, &at(20, 30)), None);
-        assert_eq!(edited_command(&spans, &at(41, 41)), None);
-        assert_eq!(edited_command(&spans, &at(40, 41)), None);
-        assert_eq!(edited_command(&spans, &at(9, 9)), Some(0));
+        assert_eq!(edited_commands(&spans, &at(12, 20)), Some((1, 2)));
+        assert_eq!(edited_commands(&spans, &at(10, 25)), Some((1, 2)));
+        // Across two commands, and text inserted where a command starts.
+        assert_eq!(edited_commands(&spans, &at(20, 30)), Some((1, 3)));
+        assert_eq!(edited_commands(&spans, &at(10, 40)), Some((1, 3)));
+        assert_eq!(edited_commands(&spans, &at(10, 10)), Some((1, 2)));
+        assert_eq!(edited_commands(&spans, &at(9, 9)), Some((0, 1)));
+        // Nothing but the end of the input after the edit.
+        assert_eq!(edited_commands(&spans, &at(45, 50)), None);
+        assert_eq!(edited_commands(&spans, &at(30, 50)), None);
+        assert_eq!(edited_commands(&spans, &at(56, 56)), None);
     }
 
     /// spec 030 FR18: a later command conflicts with the edited command's changes exactly when it

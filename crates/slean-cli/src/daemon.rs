@@ -387,11 +387,11 @@ impl LeanEngine {
         }
     }
 
-    /// The fast path (spec 030 FR18): when the edit stays inside one command with commands after
-    /// it, keeps every line break, and the edited command leaves everything the later commands
-    /// read as the previous run left it, elaborates the text up to the end of that command alone
-    /// and reports the later commands' messages from the previous run; the full run continues in
-    /// the background. `Err` says why not.
+    /// The fast path (spec 030 FR18): when the commands an edit replaces have commands after them
+    /// and leave everything those commands read as the previous run left it, elaborates the text
+    /// up to the end of the new commands alone and reports the later commands' messages from the
+    /// previous run, moved by the lines the edit added or removed; the full run continues in the
+    /// background. `Err` says why not.
     fn fast_check(
         &mut self,
         old: &FileSnap,
@@ -402,57 +402,78 @@ impl LeanEngine {
     ) -> Result<CheckResult, String> {
         let started = Instant::now();
         let e = fast::edit(&old.text, new_text).ok_or("unchanged text")?;
-        if !fast::keeps_lines(&old.text, new_text, &e) {
-            return Err("line breaks changed".into());
-        }
+        // The later commands' messages move by the lines the edit added or removed.
+        let shift = fast::line_shift(&old.text, new_text, &e);
         let oc = daemon_fast::commands(&old.snap).ok_or("no commands")?;
         let spans = oc.spans(old.text.len());
-        let i = fast::edited_command(&spans, &e).ok_or("not inside one command")?;
+        // The edit replaces the old commands `i..j`; those from `j` on keep their text.
+        let (i, j) = fast::edited_commands(&spans, &e).ok_or("no command after the edit")?;
         let last = oc.cmds.len() - 1;
-        let mut later = Vec::new();
-        for span in &spans[i + 1..last] {
-            later.push(
-                old.recs
-                    .get(&(span.0 as u64))
-                    .ok_or_else(|| "a later command was not recorded".to_string())?,
-            );
-        }
-        let cut = (spans[i].1 + new_text.len())
+        let recorded = |range: &[(usize, usize)], what: &str| -> Result<Vec<&Recording>, String> {
+            range
+                .iter()
+                .map(|span| {
+                    old.recs
+                        .get(&(span.0 as u64))
+                        .ok_or_else(|| format!("{what} was not recorded"))
+                })
+                .collect()
+        };
+        let later = recorded(&spans[j..last], "a later command")?;
+        let replaced = recorded(&spans[i..j], "an edited command")?;
+        let cut = (spans[j].0 + new_text.len())
             .checked_sub(old.text.len())
             .filter(|&c| c >= spans[i].0 && new_text.is_char_boundary(c))
             .ok_or("no cut")?;
         slean_build::record::take_collected();
         let tsnap = run.process(&new_text[..cut], LOption::some(old.snap.clone()));
         let tc = daemon_fast::commands(&tsnap).ok_or("no commands after the edit")?;
-        if tc.cmds.len() != i + 2 || tc.spans(cut)[i].1 != cut {
+        // The new text up to the cut: the commands before `i` (reused), the new commands
+        // `i..i + m`, then the end of the input exactly at the cut.
+        let tspans = tc.spans(cut);
+        if tc.cmds.len() < i + 1 || tspans.last().map(|s| s.0) != Some(cut) {
             return Err("the edit moved a command boundary".into());
         }
-        // The report waits for everything the edited command elaborates; its frame settles then.
+        let m = tc.cmds.len() - 1 - i;
+        // A new command that does not parse may run on past the cut in the whole text (an
+        // unterminated comment, a construct the cut ends early): the whole check handles it.
+        if tc.cmds[i..i + m].iter().any(daemon_fast::parse_logged) {
+            return Err("an edited command does not parse".into());
+        }
+        // The report waits for everything the new commands elaborate; their frames settle then.
         let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
-        let rest = daemon_fast::command_tree(&oc.cmds[i + 1]);
-        if !report.spliced(&daemon_fast::header_tree(&tsnap), i, &rest) {
+        report.shift = shift;
+        let rest = daemon_fast::command_tree(&oc.cmds[j]);
+        if !report.spliced(
+            &daemon_fast::header_tree(&tsnap),
+            (i + m).checked_sub(1),
+            &rest,
+        ) {
             return Err("unexpected snapshot tree".into());
         }
         let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
-        let start = spans[i].0 as u64;
-        let new_rec = settled_recordings(Duration::from_millis(200)).remove(&start);
-        if old.recs.get(&start).is_none() {
-            return Err("the edited command was not recorded".into());
+        let mut collected = settled_recordings(Duration::from_millis(200));
+        let mut new_recs = Vec::new();
+        for span in &tspans[i..i + m] {
+            let pos = span.0 as u64;
+            let r = collected
+                .remove(&pos)
+                .ok_or("an edited command's new recording did not settle")?;
+            new_recs.push((pos, r));
         }
-        if new_rec.is_none() {
-            return Err("the edited command's new recording did not settle".into());
-        }
+        let old_rec = merged(replaced.iter().copied());
+        let new_rec = merged(new_recs.iter().map(|(_, r)| r));
         let effects = daemon_fast::changes(
             &oc.state_before(i),
-            &oc.state_after(i),
-            &tc.state_after(i),
-            old.recs.get(&start),
-            new_rec.as_ref(),
+            &oc.state_before(j),
+            &tc.state_before(i + m),
+            Some(&old_rec),
+            Some(&new_rec),
         )?;
         let changed = &effects.changed;
         if !effects.quot_diff.is_empty() {
             let taken = daemon_fast::quot_contexts(&oc.state_after(last))?;
-            let hints: Vec<u64> = oc.cmds[i + 1..last]
+            let hints: Vec<u64> = oc.cmds[j..last]
                 .iter()
                 .filter_map(|c| daemon_fast::text_hint(&old.text, c))
                 .collect();
@@ -465,11 +486,18 @@ impl LeanEngine {
                 if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
                     eprintln!(
                         "slean daemon: the command at byte {} read {r:?}",
-                        spans[i + 1 + k].0
+                        spans[j + k].0
                     );
                 }
                 return Err(format!("a later command read {}", read_name(&r, changed)));
             }
+        }
+        if effects.dedup_changed
+            && spans[j..last]
+                .iter()
+                .any(|&(s, end)| old.text[s..end].contains("extraModUses"))
+        {
+            return Err("a later command may trace extraModUses".into());
         }
         if effects.names_moved && daemon_fast::shows_fresh_names(&report.out[report.splice_at..]) {
             return Err("fresh names moved and a later message shows one".into());
@@ -485,15 +513,14 @@ impl LeanEngine {
         } else {
             0
         };
+        let start = spans[i].0 as u64;
         let mut recs: HashMap<u64, Recording> = old
             .recs
             .iter()
             .filter(|(pos, _)| **pos < start)
             .map(|(pos, r)| (*pos, r.clone()))
             .collect();
-        if let Some(r) = new_rec {
-            recs.insert(start, r);
-        }
+        recs.extend(new_recs);
         let bg = run.process(new_text, LOption::some(tsnap));
         self.pending = Some(Pending {
             file_key: file_key.clone(),
@@ -510,8 +537,10 @@ impl LeanEngine {
             code,
             stats: json!({
                 "start": "fast",
-                "edited_command": i,
+                "edited_commands": [i, j],
+                "new_commands": m,
                 "later_commands": later.len(),
+                "line_shift": shift,
                 "elab_ms": elab_ms,
                 "fast_ms": started.elapsed().as_secs_f64() * 1000.0,
             }),
@@ -887,4 +916,19 @@ fn has_parse_messages(snap: &HeaderParsedSnapshot) -> bool {
     )
     .get()
     .is_some_and(|r| r.unbox() == Some(1))
+}
+
+/// Several commands' recordings as one, for what an edited range of commands wrote.
+fn merged<'a>(recs: impl Iterator<Item = &'a Recording>) -> Recording {
+    let mut m = Recording::default();
+    for r in recs {
+        m.reads.extend(r.reads.iter().cloned());
+        m.writes.extend(r.writes.iter().cloned());
+        m.added.extend(r.added.iter().cloned());
+        m.entries.extend(r.entries.iter().cloned());
+        m.opaque.extend(r.opaque.iter().cloned());
+        m.key_writes.extend(r.key_writes.iter().cloned());
+        m.whole.extend(r.whole.iter().cloned());
+    }
+    m
 }

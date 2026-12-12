@@ -14,6 +14,7 @@ use lean_containers::PersistentHashMapExt;
 use lean_obj::graph::Walk;
 use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::Boxed;
+use lean_types::Option as LOption;
 use lean_types::init::data::format::basic::Format;
 use lean_types::init::prelude::Name;
 use lean_types::lean::data::kv_map::DataValueView;
@@ -167,17 +168,12 @@ pub fn changes(
     old_rec: Option<&Recording>,
     new_rec: Option<&Recording>,
 ) -> Result<Effects, String> {
-    let fields: [(&str, &Obj, &Obj); 3] = [
+    let fields: [(&str, &Obj, &Obj); 2] = [
         ("scopes", old.scopes().as_obj(), new.scopes().as_obj()),
         (
             "recursion depth",
             old.max_rec_depth().as_obj(),
             new.max_rec_depth().as_obj(),
-        ),
-        (
-            "declaration names",
-            old.aux_decl_n_gen().as_obj(),
-            new.aux_decl_n_gen().as_obj(),
         ),
     ];
     for (what, a, b) in fields {
@@ -185,7 +181,11 @@ pub fn changes(
             return Err(format!("{what} changed"));
         }
     }
+    // The generators of fresh ids, macro scopes and auxiliary declaration names (an async
+    // declaration takes a child generator, so a new or removed theorem moves the later ones'
+    // `_proof_` indices).
     let names_moved = !same(old.ngen().as_obj(), new.ngen().as_obj())
+        || !same(old.aux_decl_n_gen().as_obj(), new.aux_decl_n_gen().as_obj())
         || !same(
             old.next_macro_scope().as_obj(),
             new.next_macro_scope().as_obj(),
@@ -201,6 +201,7 @@ pub fn changes(
         _ => return Err("linter states changed".into()),
     }
     let mut changed = Changed::default();
+    let mut dedup_changed = false;
     let (oenv, nenv) = (old.env(), new.env());
     // Constants.
     let base_gen = before.env().const_gen();
@@ -266,7 +267,16 @@ pub fn changes(
             continue;
         }
         let ext_fp = keyed::ext_fp(ext.name());
-        changed.names.insert(ext_fp, name_str(ext.name()));
+        let ext_name = name_str(ext.name());
+        // Every later command is parsed with the parser the edit leaves, outside its recording.
+        if PARSER.contains(&ext_name.as_str()) {
+            return Err("the edit changed the parser".into());
+        }
+        if DEDUP_ONLY.contains(&ext_name.as_str()) {
+            dedup_changed = true;
+            continue;
+        }
+        changed.names.insert(ext_fp, ext_name);
         let keys = changed_keys(ext_fp, old_rec, new_rec);
         if std::env::var_os("SLEAN_DAEMON_FAST_DEBUG").is_some() {
             let status = |r: Option<&Recording>| {
@@ -297,6 +307,7 @@ pub fn changes(
         changed,
         quot_diff: oq.symmetric_difference(&nq).cloned().collect(),
         names_moved,
+        dedup_changed,
     })
 }
 
@@ -309,14 +320,30 @@ pub struct Effects {
     /// not depend on the names, but a message showing one (`?m.5`, `?u.3`, `x✝`) would show
     /// another (see [`shows_fresh_names`]).
     pub names_moved: bool,
+    /// A [`DEDUP_ONLY`] extension changed: only `trace.extraModUses` shows it.
+    pub dedup_changed: bool,
 }
 
+/// Extensions the parser reads (tokens, syntax kinds, categories, parsers): a command's parse is
+/// not in its recording, so a change to them (new notation, a `syntax` command) reaches every later
+/// command.
+pub const PARSER: &[&str] = &["Lean.Parser.parserExtension"];
+
+/// Extensions that elaboration reads only to avoid adding an entry twice (`extraModUses`, the
+/// modules a file uses beyond its imports' own uses, for the `.olean`): a change to them shows
+/// only in the trace `trace.extraModUses` prints (compiled callers read them whole, so their
+/// reads cannot tell).
+pub const DEDUP_ONLY: &[&str] = &["_private.Lean.ExtraModUses.0.Lean.extraModUses"];
+
 /// Whether report text shows names a name generator made: metavariables (`?m.5`, `?u.3`),
-/// unique ids, hygienic names.
+/// unique ids, hygienic names, auxiliary declarations (`foo._proof_1_2`, `match_1`).
 pub fn shows_fresh_names(s: &str) -> bool {
-    ["?m.", "?u.", "_uniq.", "_fvar.", "_hyg", "\u{271d}"]
-        .iter()
-        .any(|p| s.contains(p))
+    [
+        "?m.", "?u.", "_uniq.", "_fvar.", "_hyg", "\u{271d}", "_proof_", "match_", "_aux_",
+        "_simp_", "_example", "_lambda", "_closed",
+    ]
+    .iter()
+    .any(|p| s.contains(p))
 }
 
 /// A quotation context of the file (Lean's `withInitQuotContext`): `mainModule.num idx |>.str
@@ -395,6 +422,10 @@ pub struct Report<'a> {
     pub exited: bool,
     /// Where the previous run's messages start in `out` ([`Report::spliced`]).
     pub splice_at: usize,
+    /// The lines the previous run's messages move by (an edit that added or removed lines).
+    pub shift: i64,
+    /// Whether the previous run's messages are being reported.
+    shifting: bool,
 }
 
 impl<'a> Report<'a> {
@@ -411,6 +442,8 @@ impl<'a> Report<'a> {
             num_errors: Nat::small(0),
             exited: false,
             splice_at: 0,
+            shift: 0,
+            shifting: false,
         }
     }
 
@@ -438,6 +471,12 @@ impl<'a> Report<'a> {
                     .with_severity(MessageSeverity::from_repr(severity.view())),
                 None => msg.clone(),
             };
+            if self.shifting && self.shift != 0 {
+                let by = self.shift;
+                let end = msg.end_pos().get().map(|e| shifted(e, by));
+                let pos = shifted(msg.pos(), by);
+                msg = msg.with_pos(pos).with_end_pos(LOption::from_option(end));
+            }
             if msg.severity() == MessageSeverity::Error {
                 self.num_errors = self.num_errors.add(&Nat::small(1));
             }
@@ -478,10 +517,10 @@ impl<'a> Report<'a> {
     }
 
     /// The report of a file whose commands up to `cut` come from the tree `new` (a header tree)
-    /// and whose later commands are the tree `rest` (the previous run's command after `cut`,
-    /// with the commands after it): `new`'s nodes in `runAndReport`'s order until command `cut`,
-    /// whose next command is replaced by `rest`.
-    pub fn spliced(&mut self, new: &SnapshotTree, cut: usize, rest: &SnapshotTree) -> bool {
+    /// and whose later commands are the tree `rest` (the previous run's first command after the
+    /// edit, with the commands after it): `new`'s nodes in `runAndReport`'s order until command
+    /// `cut`, whose next command is replaced by `rest` (`None`: `rest` follows the header).
+    pub fn spliced(&mut self, new: &SnapshotTree, cut: Option<usize>, rest: &SnapshotTree) -> bool {
         // The header's node, its meta snapshot, then the processed header's.
         self.messages(new.element().diagnostics().msg_log());
         let kids = new.children();
@@ -499,6 +538,14 @@ impl<'a> Report<'a> {
             return false;
         };
         self.tree(meta.task().get());
+        let Some(cut) = cut else {
+            // No new command before the splice: the previous run's commands follow the header.
+            self.splice_at = self.out.len();
+            self.shifting = true;
+            self.tree(rest);
+            self.shifting = false;
+            return true;
+        };
         let Some(first) = kids.get(1) else {
             return false;
         };
@@ -517,7 +564,9 @@ impl<'a> Report<'a> {
             self.tree(elab.task().get());
             if k == cut {
                 self.splice_at = self.out.len();
+                self.shifting = true;
                 self.tree(rest);
+                self.shifting = false;
                 return true;
             }
             let Some(next) = kids.get(1) else {
@@ -553,4 +602,23 @@ fn name_str(n: &Name) -> String {
     lean_calls::init::meta::defs::to_string(n.clone(), false)
         .as_str()
         .to_string()
+}
+
+/// A message position `by` lines down (up, when negative).
+fn shifted(
+    p: &lean_types::lean::data::position::Position,
+    by: i64,
+) -> lean_types::lean::data::position::Position {
+    use lean_types::lean::data::position::{Position, PositionApi};
+    let line = p.line().to_u64().unwrap_or(0) as i64 + by;
+    Position::mk(Nat::from_u64(line.max(0) as u64), p.column().clone())
+}
+
+/// Whether a command logged messages while it was parsed (a parse error, an unterminated comment
+/// running to the end of the input).
+pub fn parse_logged(cmd: &CommandParsedSnapshot) -> bool {
+    use lean_types::lean::language::basic::{DiagnosticsApi, SnapshotApi};
+    use lean_types::lean::message::MessageLogApi;
+    let log = cmd.to_snapshot().diagnostics().msg_log();
+    log.reported().view().size != &Nat::small(0) || log.unreported().view().size != &Nat::small(0)
 }
