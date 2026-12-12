@@ -4614,11 +4614,20 @@ pub fn elab_term_aux(
     }
     with_fresh_macro_scope_r(m, |m| {
         with_inc_rec_depth(m, |m| {
-            let cls = crate::options::name_of(&["Elab", "step"]);
-            let tag = lean_calls::init::data::to_string::name::to_string(
-                lean_calls::init::prelude::get_kind(stx.clone()),
-                true,
-            );
+            let cls = ELAB_STEP.get();
+            // built only when a trace option is set: the node reads it only then
+            let has_trace = {
+                use slean_core::rt::core_m::CoreOps as _;
+                slean_core::rt::trace::TraceM::trace_core(m)
+                    .options()
+                    .has_trace()
+            };
+            let tag = has_trace.then(|| {
+                lean_calls::init::data::to_string::name::to_string(
+                    lean_calls::init::prelude::get_kind(stx.clone()),
+                    true,
+                )
+            });
             let (et_msg, stx_msg) = (expected_type_q.clone(), stx.clone());
             let msg = move |_: &mut TermM<'_>, _: &TermResult<Expr>| {
                 let et = match et_msg.get() {
@@ -4807,23 +4816,28 @@ pub fn elab_term_aux(
                         }
                     }
                 };
-                let rcls = crate::options::name_of(&["Elab", "step", "result"]);
-                if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), &rcls) {
-                    slean_core::rt::trace::add_trace(m, &rcls, of_expr(result.clone()))?;
+                let rcls = ELAB_STEP_RESULT.get();
+                if slean_core::rt::trace::is_tracing_enabled_for(m.inner().inner(), rcls) {
+                    slean_core::rt::trace::add_trace(m, rcls, of_expr(result.clone()))?;
                 }
                 Ok(result)
             };
             slean_core::rt::trace::with_trace_node(
                 m,
-                &cls,
+                cls,
                 slean_core::rt::trace::default_trace_result,
                 msg,
                 body,
                 true,
-                tag.as_str(),
+                tag.as_ref().map_or("", |t| t.as_str()),
             )
         })
     })
+}
+
+slean_core::static_name! {
+    ELAB_STEP = "Elab.step";
+    ELAB_STEP_RESULT = "Elab.step.result";
 }
 
 mod parent_decl_paps {

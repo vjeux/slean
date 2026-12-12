@@ -395,7 +395,10 @@ pub fn run_linters(
                 let mut produced = Produced::new();
                 for linter in linters.iter() {
                     let n = linter.name().clone();
-                    let tag = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                    // built only when a trace option is set: the node reads it only then
+                    let tag = options(m)?.has_trace().then(|| {
+                        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                    });
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
@@ -434,7 +437,7 @@ pub fn run_linters(
                             r.map(drop)
                         },
                         true,
-                        tag.as_str(),
+                        tag.as_ref().map_or("", |t| t.as_str()),
                     )?;
                 }
                 produced.resolve(m, itp.as_ref(), cqp.as_ref());
@@ -467,7 +470,10 @@ pub fn run_module_linters(
                 let mut produced = Produced::new();
                 for linter in linters.iter() {
                     let n = linter.name().clone();
-                    let tag = lean_calls::init::data::to_string::name::to_string(n.clone(), true);
+                    // built only when a trace option is set: the node reads it only then
+                    let tag = options(m)?.has_trace().then(|| {
+                        lean_calls::init::data::to_string::name::to_string(n.clone(), true)
+                    });
                     with_trace_node(
                         m,
                         ELAB_LINT.get(),
@@ -505,7 +511,7 @@ pub fn run_module_linters(
                             r.map(drop)
                         },
                         true,
-                        tag.as_str(),
+                        tag.as_ref().map_or("", |t| t.as_str()),
                     )?;
                 }
                 produced.resolve(m, None, cqp.as_ref());

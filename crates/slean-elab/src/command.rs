@@ -1328,10 +1328,14 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
     } else {
         stx.clone()
     };
-    let tag = lean_calls::init::data::to_string::name::to_string(
-        lean_calls::init::prelude::get_kind(tag_stx),
-        true,
-    );
+    // built only when a trace option is set: the node reads it only then
+    let tag =
+        lean_types::lean::data::options::OptionsApi::has_trace(get_scope(m)?.opts()).then(|| {
+            lean_calls::init::data::to_string::name::to_string(
+                lean_calls::init::prelude::get_kind(tag_stx),
+                true,
+            )
+        });
     let st = stx.clone();
     with_trace_node_cmd(
         m,
@@ -1340,7 +1344,7 @@ fn elab_command_go_core(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()>
         move |_, _| Ok(lean_calls::lean::message::of_syntax(st)),
         |m| elab_command_go_node(m, stx, &k),
         true,
-        tag.as_str(),
+        tag.as_ref().map_or("", |t| t.as_str()),
     )
 }
 
