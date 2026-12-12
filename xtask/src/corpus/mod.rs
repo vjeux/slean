@@ -837,6 +837,7 @@ fn run_bisect(a: &CorpusArgs) -> Result<(), String> {
         cwd: &work,
         scratch: &scratch,
         jobs: (a.jobs / 4).max(1),
+        last_failure: Default::default(),
     };
     let lines = bisect::bisect(&tree, &work, &modules, &b, a.fanout.max(2));
     let _ = prepare::remove(&scratch);

@@ -27,6 +27,10 @@ pub struct Compile {
     pub lean_path: String,
     /// The arguments after `lean`.
     pub args: Vec<String>,
+    /// The toolchain directory the build ran `lean` from (its `bin/lean`'s grandparent): the
+    /// runner's per-run copy, which compilations may read (plugins such as Lake's shared
+    /// library) and which is gone after the build.
+    pub toolchain: PathBuf,
 }
 
 /// The command a module's `.trace` records (`.> LEAN_PATH=… <lean> <args…>`).
@@ -57,6 +61,11 @@ pub fn compile_of_trace(module: &str, trace_text: &str) -> Result<Compile, Strin
     Ok(Compile {
         module: module.to_string(),
         lean_path,
+        toolchain: Path::new(lean)
+            .parent()
+            .and_then(Path::parent)
+            .map(Path::to_path_buf)
+            .unwrap_or_default(),
         args: words.map(str::to_string).collect(),
     })
 }
@@ -145,6 +154,8 @@ pub struct Bisect<'a> {
     pub cwd: &'a Path,
     pub scratch: &'a Path,
     pub jobs: usize,
+    /// How the last failed compilation ended (exit and output tail).
+    pub last_failure: std::sync::Mutex<Option<String>>,
 }
 
 impl Bisect<'_> {
@@ -188,13 +199,78 @@ impl Bisect<'_> {
             None,
             Duration::from_secs(3600),
         );
-        let o = process::run(&spec, &dir.join("log.txt"))?;
+        let log = dir.join("log.txt");
+        let o = process::run(&spec, &log)?;
         if o.exit == Exit::Timeout {
             return Err(format!("{}: timed out", c.module));
+        }
+        if o.exit != Exit::Code(0) {
+            // Kept for `failure`: the end of what the compiler printed.
+            let text = std::fs::read_to_string(&log).unwrap_or_default();
+            let tail: Vec<&str> = text.lines().rev().take(3).collect();
+            let tail: Vec<&str> = tail.into_iter().rev().collect();
+            *self.last_failure.lock().unwrap() = Some(format!("{} ({})", o.exit, tail.join(" ⏎ ")));
         }
         let h = hashes(&files);
         remove(&dir)?;
         Ok(h)
+    }
+
+    /// How the last compilation that failed ended, if one did (taken).
+    fn failure(&self) -> Option<String> {
+        self.last_failure.lock().unwrap().take()
+    }
+}
+
+/// The runner's per-run toolchain directories that traced compilations read from (Lake's shared
+/// library as a plugin, say), recreated for the side that compiles and removed afterwards.
+#[derive(Default)]
+struct Slots {
+    /// Each slot this bisection made, with the toolchain directory it holds now.
+    made: Vec<(PathBuf, PathBuf)>,
+}
+
+impl Slots {
+    /// Makes `slot` a copy of the toolchain of `lean` (its `bin/lean`'s grandparent), unless
+    /// the slot existed before the bisection (a toolchain installed there).
+    fn use_side(&mut self, slot: &Path, lean: &Path) -> Result<(), String> {
+        let tc = lean
+            .parent()
+            .and_then(Path::parent)
+            .ok_or("a lean without a toolchain directory")?
+            .to_path_buf();
+        if let Some(e) = self.made.iter_mut().find(|(s, _)| s == slot) {
+            if e.1 != tc {
+                remove(slot)?;
+                cow_copy(&tc, slot)?;
+                e.1 = tc;
+            }
+            return Ok(());
+        }
+        if slot.as_os_str().is_empty() || slot.exists() {
+            return Ok(());
+        }
+        if let Some(p) = slot.parent() {
+            std::fs::create_dir_all(p).map_err(|e| e.to_string())?;
+        }
+        cow_copy(&tc, slot)?;
+        self.made.push((slot.to_path_buf(), tc));
+        Ok(())
+    }
+
+    /// Every slot made holds `lean`'s toolchain.
+    fn use_side_all(&mut self, lean: &Path) -> Result<(), String> {
+        let slots: Vec<PathBuf> = self.made.iter().map(|(s, _)| s.clone()).collect();
+        for s in slots {
+            self.use_side(&s, lean)?;
+        }
+        Ok(())
+    }
+
+    fn clear(&mut self) {
+        for (s, _) in self.made.drain(..) {
+            let _ = remove(&s);
+        }
     }
 }
 
@@ -214,6 +290,7 @@ pub fn bisect(
         ));
     }
     cow_copy(tree, work)?;
+    let mut slots = Slots::default();
     let result = (|| {
         let mut lines = vec![];
         let mut items: Vec<Compile> = vec![];
@@ -227,11 +304,17 @@ pub fn bisect(
                 std::fs::read_to_string(&trace).map_err(|e| format!("{}: {e}", trace.display()))?;
             let c = compile_of_trace(m, &text)?;
             let want = hashes(&original_outputs(&c.args));
+            let _ = b.failure();
+            slots.use_side(&c.toolchain, &b.reference_lean)?;
             let again = b.run(&c, &b.reference_lean, None, "reference")?;
             if again != want {
-                lines.push(format!("{m}: the reference compiles it differently from its own build (not deterministic): skipped"));
+                lines.push(match b.failure() {
+                    Some(f) => format!("{m}: the reference's own recompile fails, {f}: skipped"),
+                    None => format!("{m}: the reference compiles it differently from its own build (not deterministic): skipped"),
+                });
                 continue;
             }
+            slots.use_side(&c.toolchain, &b.slean_lean)?;
             let all = b.run(&c, &b.slean_lean, None, "slean")?;
             if all == want {
                 lines.push(format!("{m}: slean compiles it alone as the reference does (the difference comes from its imports): skipped"));
@@ -250,6 +333,7 @@ pub fn bisect(
         if items.is_empty() {
             return Ok(lines);
         }
+        slots.use_side_all(&b.slean_lean)?;
         let ported = ported_modules(&b.slean_lean)?;
         let names: Vec<String> = items.iter().map(|c| c.module.clone()).collect();
         let by_name: BTreeMap<String, Compile> = items
@@ -320,6 +404,7 @@ pub fn bisect(
         Ok(lines)
     })();
     let _ = remove(work);
+    slots.clear();
     result
 }
 
