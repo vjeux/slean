@@ -6356,3 +6356,9 @@ pub fn mk_fresh_ident(
         canonical as u8,
     )
 }
+
+/// `Lean.throwError` specialized in `throwErrorIfErrors` (`TermElabM`; hand-written Rust in other
+/// modules calls the symbol): [`throw_error`].
+pub fn throw_error_if_errors_spec(m: &mut TermM<'_>, msg: Obj) -> TermResult<Obj> {
+    throw_error(m, MessageData::from_obj(msg))
+}
