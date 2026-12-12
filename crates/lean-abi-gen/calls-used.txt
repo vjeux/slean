@@ -5543,8 +5543,6 @@ lean::meta::tactic::intro::intro_n
 lean::meta::tactic::intro::intros
 lean::meta::tactic::intro::mk_fresh_binder_name_for_tactic
 lean::meta::tactic::library_search::ABORT_SPECULATION_ID
-lean::meta::tactic::library_search::get_star_lemmas
-lean::meta::tactic::library_search::lib_search_find_decls
 lean::meta::tactic::library_search::library_search
 lean::meta::tactic::library_search::solve_by_elim
 lean::meta::tactic::norm_cast::NORM_CAST_EXT

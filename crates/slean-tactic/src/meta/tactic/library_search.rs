@@ -26,6 +26,8 @@ use slean_meta::imports::MetaResult;
 static TRACE_LIBRARY_SEARCH: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF_MP: LeanStatic<Name> = LeanStatic::new();
 static NAME_IFF_MPR: LeanStatic<Name> = LeanStatic::new();
+static NAME_IFF: LeanStatic<Name> = LeanStatic::new();
+static NAME_TRUE: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -38,9 +40,159 @@ pub fn init() {
     TRACE_LIBRARY_SEARCH.set(dotted(&["Tactic", "librarySearch"]));
     NAME_IFF_MP.set(dotted(&["Iff", "mp"]));
     NAME_IFF_MPR.set(dotted(&["Iff", "mpr"]));
+    NAME_IFF.set(dotted(&["Iff"]));
+    NAME_TRUE.set(dotted(&["True"]));
 }
 
 pub use lean_types::lean::meta::tactic::library_search::DeclMod;
+
+lean_obj::global! {
+    /// `ext : IO.Ref (Option (LazyDiscrTree (Name × DeclMod)))` (private): the process-global tree
+    /// of imported candidates.
+    pub static LIB_SEARCH_EXT: lean_obj::Obj =
+        "l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_ext";
+    /// `starLemmasExt : IO.Ref (Option (Array (Name × DeclMod)))` (private): the star-indexed
+    /// lemmas the tree drops.
+    pub static STAR_LEMMAS_EXT: lean_obj::Obj =
+        "l___private_Lean_Meta_Tactic_LibrarySearch_0__Lean_Meta_LibrarySearch_starLemmasExt";
+}
+
+/// `Name.isMetaprogramming n`: rooted at `Lean`, or with a `Tactic`, `Linter`, `Simproc` or
+/// `Meta` component.
+fn name_is_metaprogramming(n: &Name) -> bool {
+    use lean_types::init::prelude::NameView;
+    let mut comps: Vec<String> = Vec::new();
+    let mut cur = n.clone();
+    loop {
+        let next = match cur.view() {
+            NameView::Anonymous => break,
+            NameView::Str { pre, str, .. } => {
+                comps.push(str.as_str().to_string());
+                pre.clone()
+            }
+            NameView::Num { pre, .. } => {
+                comps.push(String::new());
+                pre.clone()
+            }
+            _ => break,
+        };
+        cur = next;
+    }
+    comps.reverse();
+    comps.first().is_some_and(|c| c == "Lean")
+        || comps
+            .iter()
+            .any(|c| c == "Tactic" || c == "Linter" || c == "Simproc" || c == "Meta")
+}
+
+/// `addImport name c` (private): an imported declaration's candidate entries, none for a deprecated
+/// or metaprogramming one; its statement's conclusion keyed (`InitEntry.fromExpr`), plus the `mp`
+/// and `mpr` sub-entries of an `Iff`.
+fn add_import(
+    m: &mut MetaM<'_>,
+    name: &Name,
+    c: lean_types::lean::environment::AsyncConstantInfo,
+) -> MetaResult<LArray<Obj>> {
+    use lean_types::lean::declaration::ConstantValApi as _;
+    use lean_types::lean::meta::lazy_discr_tree::{InitEntryApi as _, KeyView};
+    use slean_core::rt::core_m::CoreOps as _;
+    // Don't report deprecated lemmas.
+    if slean_linter::deprecated::is_deprecated(&m.inner().env(), name) {
+        return Ok(LArray::new());
+    }
+    // Don't report lemmas from metaprogramming namespaces.
+    if name_is_metaprogramming(name) {
+        return Ok(LArray::new());
+    }
+    // Only the signature is needed; this avoids blocking on async theorem bodies (lean4#13705).
+    let ty = lean_calls::lean::environment::to_constant_val(c)
+        .r#type()
+        .clone();
+    let value = |d: DeclMod| {
+        Prod::<Name, lean_types::Boxed<DeclMod>>::new(name.clone(), lean_types::Boxed::new(d))
+            .into_obj()
+    };
+    m.forall_telescope(ty, true, |m, _, ty| {
+        let e = slean_meta::lazy_discr_tree::init_entry_from_expr(m, &ty, value(DeclMod::None))?;
+        let is_iff = match e.key().view() {
+            KeyView::Const { a0, a1 } => {
+                calls::name_beq(a0, NAME_IFF.get()) && *a1 == lean_obj::Nat::small(2)
+            }
+            _ => false,
+        };
+        let mut a = vec![e.clone().into_obj()];
+        if is_iff {
+            a.push(
+                slean_meta::lazy_discr_tree::init_entry_mk_sub_entry(m, &e, 0, value(DeclMod::Mp))?
+                    .into_obj(),
+            );
+            a.push(
+                slean_meta::lazy_discr_tree::init_entry_mk_sub_entry(
+                    m,
+                    &e,
+                    1,
+                    value(DeclMod::Mpr),
+                )?
+                .into_obj(),
+            );
+        }
+        Ok(LArray::from_vec(a))
+    })
+}
+
+/// `libSearchFindDecls ty`: the candidates `ty`'s discrimination-tree keys find among the module's
+/// and the imports' declarations (`.star` and `Eq * * *` dropped, the dropped entries saved in
+/// `starLemmasExt`).
+pub fn lib_search_find_decls(
+    m: &mut MetaM<'_>,
+    ty: Expr,
+) -> MetaResult<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>> {
+    let add = Closure::from_monadic_fn::<MetaFamily>(2, |m, mut args| {
+        let c = lean_types::lean::environment::AsyncConstantInfo::from_obj(
+            args.pop().expect("two arguments"),
+        );
+        let name = Name::from_obj(args.pop().expect("two arguments"));
+        add_import(m, &name, c)
+            .map(|a| a.into_obj())
+            .map_err(|e| e.into_obj())
+    })
+    .into_obj();
+    let dropped_keys = lean_types::List::<
+        lean_types::List<lean_types::lean::meta::lazy_discr_tree::Key>,
+    >::from_obj(
+        crate::gen_constants::c_l_lean_meta_librarysearch_droppedkeys()
+    );
+    let r = slean_meta::lazy_discr_tree::find_matches(
+        m,
+        LIB_SEARCH_EXT.get(),
+        &add,
+        &dropped_keys,
+        // `constantsPerImportTask`
+        &lean_obj::Nat::small(6500),
+        &lean_types::Option::some(STAR_LEMMAS_EXT.get().clone()),
+        &ty,
+    )?;
+    Ok(LArray::from_obj(r.into_obj()))
+}
+
+/// `getStarLemmas`: the star-indexed lemmas, computed with the imports' tree when not yet there
+/// (by searching for `True`).
+pub fn get_star_lemmas(
+    m: &mut MetaM<'_>,
+) -> MetaResult<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>> {
+    let r: lean_obj::monad::LeanRef<
+        lean_types::Option<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>>,
+    > = lean_obj::monad::LeanRef::new(STAR_LEMMAS_EXT.get().clone())
+        .expect("starLemmasExt: an IO.Ref");
+    if let Some(lemmas) = r.get().get().cloned() {
+        return Ok(lemmas);
+    }
+    let _ = lib_search_find_decls(
+        m,
+        Expr::r#const(NAME_TRUE.get().clone(), lean_types::List::nil()),
+    )?;
+    Ok(r.get().get().cloned().unwrap_or_else(LArray::new))
+}
 
 /// `Candidate`: `((goal, mctx), (name, mod))`.
 pub type Candidate = Prod<Prod<MVarId, MetavarContext>, Prod<Name, lean_types::Boxed<DeclMod>>>;
@@ -319,7 +471,7 @@ pub fn library_search(
             };
             let find = Closure::from_monadic_fn::<MetaFamily>(1, |m, mut args| {
                 let ty = Expr::from_obj(args.pop().expect("one argument"));
-                lean_calls::lean::meta::tactic::library_search::lib_search_find_decls(m, ty)
+                lib_search_find_decls(m, ty)
                     .map(|a| a.into_obj())
                     .map_err(|e| e.into_obj())
             })
@@ -332,7 +484,7 @@ pub fn library_search(
             if has_complete || (!collect_all && !results.is_empty()) || !include_star {
                 return Ok(Some(results));
             }
-            let star_lemmas = lean_calls::lean::meta::tactic::library_search::get_star_lemmas(m)?;
+            let star_lemmas = get_star_lemmas(m)?;
             if star_lemmas.is_empty() {
                 return Ok(Some(results));
             }
@@ -369,6 +521,21 @@ fn results_obj(
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn lib_search_find_decls(
+        m: &mut MetaM<'_>,
+        ty: Expr,
+    ) -> MetaResult<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>> {
+        crate::init_ports();
+        super::lib_search_find_decls(m, ty)
+    }
+
+    pub fn get_star_lemmas(
+        m: &mut MetaM<'_>,
+    ) -> MetaResult<LArray<Prod<Name, lean_types::Boxed<DeclMod>>>> {
+        crate::init_ports();
+        super::get_star_lemmas(m)
+    }
 
     pub fn is_abort_speculation(e: &Exception) -> bool {
         crate::init_ports();

@@ -1239,8 +1239,8 @@ Lean.Meta.FunInd.SeenCalls.uniques = meta::tactic::fun_ind_collect::exports::see
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.extractLets
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.droppedKeys
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Tactic.LibrarySearch.0.Lean.Meta.LibrarySearch.constantsPerImportTask
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.libSearchFindDecls
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.getStarLemmas
+Lean.Meta.LibrarySearch.libSearchFindDecls = meta::tactic::library_search::exports::lib_search_find_decls
+Lean.Meta.LibrarySearch.getStarLemmas = meta::tactic::library_search::exports::get_star_lemmas
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.mkHeartbeatCheck
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.interleaveWith
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.LibrarySearch.abortSpeculation

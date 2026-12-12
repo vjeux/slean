@@ -233,7 +233,8 @@ fn save_fun_ind(
 fn save_lib_search_candidates(m: &mut MetaM<'_>, st: &mut St, e: &Expr) -> MetaResult<()> {
     use lean_types::lean::meta::tactic::library_search::DeclMod;
     if get_config(st).harder() {
-        let decls = lt::library_search::lib_search_find_decls(m, e.clone())?;
+        let decls =
+            slean_tactic::meta::tactic::library_search::lib_search_find_decls(m, e.clone())?;
         for p in decls.iter() {
             let decl_name = p.fst().clone();
             if !is_e_match_theorem(m, &decl_name)? {
