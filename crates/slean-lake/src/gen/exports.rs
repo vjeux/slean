@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f4790663dd41aa28
+//! ports.txt fingerprint: 3df47253c5134a6b
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -7519,8 +7519,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lake_instInhabitedPackage, l_Lake_instInhabitedPackage_default];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lake_instInhabitedPackage_default "Lake.instInhabitedPackage.default", constant l_Lake_instInhabitedPackage "Lake.instInhabitedPackage", constant l_Lake_PackageSet_empty "Lake.PackageSet.empty", constant l_Lake_OrdPackageSet_empty "Lake.OrdPackageSet.empty"] meta [];
     port "Lake.Package.buildDir" = crate::config::package::build_dir {
         fn l_Lake_Package_buildDir(x0: lean_obj::Obj) -> lean_types::init::system::file_path::FilePath;
     }
@@ -7810,6 +7811,8 @@ lean_obj::export! {
     port "Lake.Package.instQueryText._lam_0" = crate::config::package::package_inst_query_text_lam_0 {
         fn l_Lake_Package_instQueryText___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    global l_Lake_instInhabitedPackage = crate::gen_constants::c_l_lake_instinhabitedpackage;
+    global l_Lake_instInhabitedPackage_default = crate::gen_constants::c_l_lake_instinhabitedpackage_default;
 }
 
 lean_obj::export! {
