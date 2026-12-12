@@ -953,9 +953,20 @@ impl<'a> Vk<'a> {
         }) {
             return V(id);
         }
-        let mut all: SmallVec<[V; 16]> = SmallVec::from_slice(&self.spine[lo..lo + m]);
-        all.extend_from_slice(args);
-        self.mk_spine_new(head, &all, h32, h)
+        // A new value: the joined spine is copied into the arena once.
+        let open = n.open || args.iter().any(|&a| self.open(a));
+        let start = self.spine.len() as u32;
+        assert!(
+            start.checked_add(len as u32).is_some(),
+            "the spine arena is full"
+        );
+        self.spine.extend_from_within(lo..lo + m);
+        self.spine.extend_from_slice(args);
+        self.intern_new(
+            Node::new(Tag::App, open, head.0, start, len as u32, h32),
+            h32,
+            h,
+        )
     }
 
     /// The application of `head` (not an application) to `args` (not empty), hash-consed by
