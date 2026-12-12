@@ -13,11 +13,14 @@ use lean_types::prelude::*;
 
 type Res<T> = Result<T, Exception>;
 
-lean_obj::import! {
-    /// `CombinatorAttribute.runDeclFor attr parserDecl` (`evalConst` of the combinator's
-    /// formatter or parenthesizer).
-    fn run_decl_for(m: &mut CoreM<'_>, attr: Obj, decl: Name) -> Result<Obj, Exception> =
-        "l_Lean_ParserCompiler_CombinatorAttribute_runDeclFor"(_, attr, decl, m..2);
+/// `CombinatorAttribute.runDeclFor attr parserDecl` (`evalConst` of the combinator's formatter or
+/// parenthesizer): runtime's port in `parser_compiler`.
+fn run_decl_for(m: &mut CoreM<'_>, attr: Obj, decl: Name) -> Result<Obj, Exception> {
+    crate::parser_compiler::run_decl_for(
+        m,
+        lean_types::lean::parser_compiler::attribute::CombinatorAttribute::from_obj(attr),
+        decl,
+    )
 }
 
 /// An `IO` result in `CoreM`: an error becomes `Exception.error ref (toString e)`.

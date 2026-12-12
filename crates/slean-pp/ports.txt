@@ -538,6 +538,7 @@ Lean.ParserCompiler.registerCombinatorAttribute = parser_compiler::register_comb
 Lean.PrettyPrinter.registerParserCompilers = parser_compiler::register_parser_compilers
 Lean.PrettyPrinter.Delaborator.OptionsPerPos.insertAt = delab_consts::options_per_pos_insert_at
 Lean.ParserCompiler.CombinatorAttribute.setDeclFor = parser_compiler::combinator_attribute_set_decl_for
+# pending (runtime batch 26): Lean.ParserCompiler.CombinatorAttribute.runDeclFor = parser_compiler::run_decl_for
 # TopDownAnalyze (tactic-meta, handed over by runtime Dec 10):
 Lean.PrettyPrinter.Delaborator.isSimpleHOFun = delab_analyze::entries3::is_simple_ho_fun
 _private.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.0.Lean.PrettyPrinter.Delaborator.TopDownAnalyze.valUnknown = delab_analyze::entries3::val_unknown

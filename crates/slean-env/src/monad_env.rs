@@ -788,3 +788,88 @@ pub fn match_const_non_rec_structure(
     let k2 = structure_k(monad.clone(), menv.clone(), merr, fail_k.clone(), k, true);
     match_const_induct(monad, menv, e, fail_k, k2)
 }
+
+// ---- `evalConst`, `evalConstCheck` (`unsafe`, src/Lean/MonadEnv.lean) ----
+
+/// `ofExcept r` with a string error: the value, else `throwError (toString e)`.
+fn of_except_str(c_monad: &Obj, c_merr: &Obj, r: Obj) -> Obj {
+    use lean_types::init::prelude::{Except, ExceptView};
+    match Except::<lean_obj::LString, Obj>::cast_ref(&r).view() {
+        ExceptView::Ok { a0 } => Dict::of(c_monad).pure(a0.clone()),
+        ExceptView::Error { a0 } => exc::throw_error(
+            Monad::from_obj(c_monad.clone()),
+            MonadError::from_obj(c_merr.clone()),
+            lean_calls::lean::message::string_to_message_data(a0.clone()),
+        ),
+    }
+}
+
+/// `getEnv` then `getOptions`, then `k env opts` (caps: the monad, `MonadError`, then `extra`).
+fn with_env_opts(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    mopts: lean_types::lean::data::options::MonadOptions<Obj>,
+    extra: Vec<Obj>,
+    k: fn(&[Obj], LeanEnvironment, &lean_types::lean::data::options::Options) -> Obj,
+) -> Obj {
+    use lean_types::lean::data::options::MonadOptionsApi as _;
+    let d = Dict::new(&monad);
+    let mut caps = vec![d.inst(), merr.into_obj(), mopts.into_obj()];
+    caps.extend(extra);
+    d.bind_with(menv.get_env().clone(), caps, move |c, env| {
+        let get_opts = lean_types::lean::data::options::MonadOptions::<Obj>::cast_ref(&c[2])
+            .get_options()
+            .clone();
+        let mut caps = c.to_vec();
+        caps.push(env);
+        Dict::of(&c[0]).bind_with(get_opts, caps, move |c, opts| {
+            let env = LeanEnvironment::cast_ref(&c[c.len() - 1]).clone();
+            let r = k(
+                &c[..c.len() - 1],
+                env,
+                lean_types::lean::data::options::Options::cast_ref(&opts),
+            );
+            of_except_str(&c[0], &c[1], r)
+        })
+    })
+}
+
+/// `evalConst α constName checkMeta`: `ofExcept <| (← getEnv).evalConst α (← getOptions)
+/// constName checkMeta`.
+pub fn eval_const_m(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    mopts: lean_types::lean::data::options::MonadOptions<Obj>,
+    const_name: Name,
+    check_meta: bool,
+) -> Obj {
+    let extra = vec![const_name.into_obj(), Obj::boxed(check_meta as usize)];
+    with_env_opts(monad, menv, merr, mopts, extra, |c, env, opts| {
+        let check_meta = c[4].unbox() == Some(1);
+        crate::environment::eval_const(&env, opts, &name_cap(c, 3), check_meta).into_obj()
+    })
+}
+
+/// `evalConstCheck α typeName constName`: `ofExcept <| (← getEnv).evalConstCheck α (← getOptions)
+/// typeName constName`.
+pub fn eval_const_check_m(
+    monad: Monad<Obj>,
+    menv: MonadEnv<Obj>,
+    merr: MonadError<Obj>,
+    mopts: lean_types::lean::data::options::MonadOptions<Obj>,
+    type_name: Name,
+    const_name: Name,
+) -> Obj {
+    with_env_opts(
+        monad,
+        menv,
+        merr,
+        mopts,
+        vec![type_name.into_obj(), const_name.into_obj()],
+        |c, env, opts| {
+            crate::environment::eval_const_check(env, opts, name_cap(c, 3), name_cap(c, 4))
+        },
+    )
+}
