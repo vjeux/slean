@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 16c83a98a4adaf63
+//! ports.txt fingerprint: e6aff0a75a8537fe
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -411,8 +411,9 @@ lean_obj::export! {
         l_Lean_PrettyPrinter_Delaborator_OmissionReason_string_elim___redArg(O, O) -> O; // Lean.PrettyPrinter.Delaborator.OmissionReason.string.elim._redArg def (TObject, TObject) : TObject
     ];
     aliases [];
-    globals [l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, l_Lean_PrettyPrinter_Delaborator_delabAttribute, l_Lean_PrettyPrinter_Delaborator_delabFailureId, l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM];
+    globals [l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, l_Lean_PrettyPrinter_Delaborator_delabAttribute, l_Lean_PrettyPrinter_Delaborator_delabFailureId];
     scalar_globals [];
+    init_steps runtime [init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_2007592451____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabFailureId, constant l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM "Lean.PrettyPrinter.Delaborator.instAlternativeDelabM", init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_delabAttribute, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_docString__1 "Lean.PrettyPrinter.Delaborator.delabAttribute" DocString, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_delabAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_delabAttribute_declRange__3 "Lean.PrettyPrinter.Delaborator.delabAttribute" DeclRange, init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2_ -> l_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_docString__1 "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute" DocString, builtin l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute___regBuiltin_Lean_PrettyPrinter_Delaborator_appUnexpanderAttribute_declRange__3 "Lean.PrettyPrinter.Delaborator.appUnexpanderAttribute" DeclRange, init l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_407216755____hygCtx___hyg_2_] meta [];
     port "Lean.PrettyPrinter.Delaborator.getExprKind" = crate::delab_basic::entries::get_expr_kind {
         fn l_Lean_PrettyPrinter_Delaborator_getExprKind(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: slot, x5: slot cell, x6: void) -> eio lean_types::init::prelude::Name via lean_types::monad::DelabM<'_>;
         boxed l_Lean_PrettyPrinter_Delaborator_getExprKind___boxed;
@@ -594,7 +595,36 @@ lean_obj::export! {
         fn l_Lean_PrettyPrinter_Delaborator_addDelabTermInfo___redArg___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
         boxed l_Lean_PrettyPrinter_Delaborator_addDelabTermInfo___redArg___lam__0___boxed;
     }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.2007592451._hygCtx._hyg.2" = crate::delab_basic_startup::init_fn_delab_failure_id {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_2007592451____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::internal_exception_id::InternalExceptionId;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_2007592451____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2" = crate::delab_basic_startup::init_fn_delab_attribute {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_0._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2" = crate::delab_basic_startup::delab_on_added_l {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2_(x0: u8, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__0_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.3103770728._hygCtx._hyg.2" = crate::delab_basic_startup::delab_eval_key_l {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_3103770728____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2" = crate::delab_basic_startup::init_fn_app_unexpander_attribute {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.Delaborator.initFn._lam_1._@.Lean.PrettyPrinter.Delaborator.Basic.688057830._hygCtx._hyg.2" = crate::delab_basic_startup::app_unexpander_eval_key_l {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2_(x0: u8, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_Delaborator_initFn___lam__1_00___x40_Lean_PrettyPrinter_Delaborator_Basic_688057830____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.PrettyPrinter.Delaborator.Basic.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Delaborator.Basic.407216755._hygCtx._hyg.2" = crate::delab_basic_startup::init_fn_trace_delab_407216755 {
+        fn l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_407216755____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_PrettyPrinter_Delaborator_Basic_0__Lean_PrettyPrinter_initFn_00___x40_Lean_PrettyPrinter_Delaborator_Basic_407216755____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_PrettyPrinter_Delaborator_attrApp__delab__ = crate::gen_constants::c_l_lean_prettyprinter_delaborator_attrapp_delab;
+    global l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM = crate::gen_constants::c_l_lean_prettyprinter_delaborator_instalternativedelabm;
 }
 
 lean_obj::export! {
@@ -2935,11 +2965,6 @@ lean_obj::export! {
     pending lean_parsercompiler_attribute_pending;
     global l_Lean_ParserCompiler_instInhabitedCombinatorAttribute = crate::gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute;
     global l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default = crate::gen_constants::c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default;
-}
-
-lean_obj::export! {
-    pending lean_prettyprinter_delaborator_basic_pending;
-    global l_Lean_PrettyPrinter_Delaborator_instAlternativeDelabM = crate::gen_constants::c_l_lean_prettyprinter_delaborator_instalternativedelabm;
 }
 
 lean_obj::export! {
