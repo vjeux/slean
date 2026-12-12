@@ -546,7 +546,17 @@ pub fn any_of_fn(x0: List<Parser>, x1: ParserContext, x2: ParserState) -> Parser
     b::any_of_fn(&x0, &x1, x2)
 }
 
-/// `Lean.Parser.atomic`.
+/// The `atomic(p)` parser parses `p`, returns the same result as `p` and fails iff `p` fails,
+/// but if `p` fails after consuming some tokens `atomic(p)` will fail without consuming tokens.
+/// This is important for the `p <|> q` combinator, because it is not backtracking, and will fail if
+/// `p` fails after consuming some tokens. To get backtracking behavior, use `atomic(p) <|> q` instead.
+///
+/// This parser has the same arity as `p` - it produces the same result as `p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.atomic",
+    lean_src = "Lean/Parser/Basic.lean:308",
+    doc
+)]
 pub fn atomic(x0: Parser) -> Parser {
     b::atomic(x0)
 }
@@ -664,7 +674,14 @@ pub fn eoi_fn(x0: &ParserContext, x1: ParserState) -> ParserState {
     b::eoi_fn(x0, x1)
 }
 
-/// `Lean.Parser.errorAtSavedPos`.
+/// Generate an error at the position saved with the `withPosition` combinator.
+/// If `delta == true`, then it reports at saved position+1.
+/// This useful to make sure a parser consumed at least one character.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.errorAtSavedPos",
+    lean_src = "Lean/Parser/Basic.lean:155",
+    doc
+)]
 pub fn error_at_saved_pos(x0: LString, x1: bool) -> Parser {
     b::error_at_saved_pos(x0, x1)
 }
@@ -867,7 +884,16 @@ pub fn longest_match_step(
     Prod::new(s, prio)
 }
 
-/// `Lean.Parser.lookahead`.
+/// `lookahead(p)` runs `p` and fails if `p` does, but it produces no parse nodes and rewinds the
+/// position to the original state on success. So for example `lookahead("=>")` will ensure that the
+/// next token is `"=>"`, without actually consuming this token.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.lookahead",
+    lean_src = "Lean/Parser/Basic.lean:392",
+    doc
+)]
 pub fn lookahead(x0: Parser) -> Parser {
     b::lookahead(x0)
 }
@@ -912,12 +938,24 @@ pub fn merge_or_else_errors(x0: ParserState, x1: Error, x2: &PosRaw, x3: bool) -
     b::merge_or_else_errors(x0, &x1, p(x2), x3)
 }
 
-/// `Lean.Parser.mkAntiquot`.
+/// Define parser for `$e` (if `anonymous == true`) and `$e:name`.
+/// `kind` is embedded in the antiquotation's kind, and checked at syntax `match` unless `isPseudoKind` is true.
+/// Antiquotations can be escaped as in `$$e`, which produces the syntax tree for `$e`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.mkAntiquot",
+    lean_src = "Lean/Parser/Basic.lean:1861",
+    doc
+)]
 pub fn mk_antiquot(x0: LString, x1: Name, x2: bool, x3: bool) -> Parser {
     b::mk_antiquot(&x0, &x1, x2, x3)
 }
 
-/// `Lean.Parser.mkAntiquotSplice`.
+/// Parse `$[p]suffix`, e.g. `$[p],*`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.mkAntiquotSplice",
+    lean_src = "Lean/Parser/Basic.lean:1905",
+    doc
+)]
 pub fn mk_antiquot_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
     b::mk_antiquot_splice(&x0, &x1, &x2)
 }
@@ -1020,7 +1058,15 @@ pub fn non_reserved_symbol_no_antiquot(x0: LString, x1: bool) -> Parser {
     b::non_reserved_symbol_no_antiquot(&x0, x1)
 }
 
-/// `Lean.Parser.notFollowedBy`.
+/// `notFollowedBy(p, "foo")` succeeds iff `p` fails;
+/// if `p` succeeds then it fails with the message `"unexpected foo"`.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.notFollowedBy",
+    lean_src = "Lean/Parser/Basic.lean:408",
+    doc
+)]
 pub fn not_followed_by(x0: Parser, x1: LString) -> Parser {
     b::not_followed_by(&x0, x1)
 }
@@ -1065,7 +1111,16 @@ pub fn optional_no_antiquot(x0: Parser) -> Parser {
     b::optional_no_antiquot(&x0)
 }
 
-/// `Lean.Parser.orelse`.
+/// Run `p`, falling back to `q` if `p` failed without consuming any input.
+///
+/// NOTE: In order for the pretty printer to retrace an `orelse`, `p` must be a call to `node` or some other parser
+/// producing a single node kind. Nested `orelse` calls are flattened for this, i.e. `(node k1 p1 <|> node k2 p2) <|> ...`
+/// is fine as well.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.orelse",
+    lean_src = "Lean/Parser/Basic.lean:284",
+    doc
+)]
 pub fn orelse(x0: Parser, x1: Parser) -> Parser {
     b::orelse(&x0, &x1)
 }
@@ -1197,12 +1252,35 @@ pub fn raw_str_lit_fn_aux(x0: PosRaw, x1: ParserContext, x2: ParserState) -> Par
     b::raw_str_lit_fn_aux(p(&x0), &x1, x2)
 }
 
-/// `Lean.Parser.recover`.
+/// Recover from errors in `parser` using `handler` to consume input until a known-good state has appeared.
+/// If `handler` fails itself, then no recovery is performed.
+///
+/// `handler` is run in the state immediately after the failure.
+///
+/// The interactions between <|> and `recover` are subtle, especially for syntactic
+/// categories that admit user extension. Consider avoiding it in these cases.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.recover",
+    lean_src = "Lean/Parser/Basic.lean:325",
+    doc
+)]
 pub fn recover(x0: Parser, x1: Parser) -> Parser {
     b::recover(&x0, x1)
 }
 
-/// `Lean.Parser.recover'`.
+/// Recover from errors in `parser` using `handler` to consume input until a known-good state has appeared.
+/// If `handler` fails itself, then no recovery is performed.
+///
+/// `handler` is provided with information about the failing parser's effects , and it is run in the
+/// state immediately after the failure.
+///
+/// The interactions between <|> and `recover'` are subtle, especially for syntactic
+/// categories that admit user extension. Consider avoiding it in these cases.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.recover'",
+    lean_src = "Lean/Parser/Basic.lean:349",
+    doc
+)]
 pub fn recover_prime(x0: Parser, x1: Obj) -> Parser {
     b::recover_prime(&x0, cl(x1))
 }
@@ -1498,12 +1576,25 @@ pub fn whitespace(x0: ParserContext, x1: ParserState) -> ParserState {
     b::whitespace(&x0, x1)
 }
 
-/// `Lean.Parser.withAntiquot`.
+/// Optimized version of `mkAntiquot ... <|> p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withAntiquot",
+    lean_src = "Lean/Parser/Basic.lean:1884",
+    doc
+)]
 pub fn with_antiquot(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot(&x0, &x1)
 }
 
-/// `Lean.Parser.withAntiquotAcceptLhs`.
+/// Like `withAntiquot`, but uses `OrElseOnAntiquotBehavior.acceptLhs` instead of `.takeLongest`.
+/// This means that when the antiquotation parser `antiquotP` succeeds, `p` is not tried.
+/// This is useful when `p` has side effects on the parser stack that would not be undone by
+/// backtracking.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withAntiquotAcceptLhs",
+    lean_src = "Lean/Parser/Basic.lean:1895",
+    doc
+)]
 pub fn with_antiquot_accept_lhs(x0: Parser, x1: Parser) -> Parser {
     b::with_antiquot_accept_lhs(&x0, &x1)
 }
@@ -1524,22 +1615,56 @@ pub fn with_antiquot_splice_and_suffix(x0: Name, x1: Parser, x2: Parser) -> Pars
     b::with_antiquot_splice_and_suffix(&x0, &x1, &x2)
 }
 
-/// `Lean.Parser.withAntiquotSuffixSplice`.
+/// Parse `suffix` after an antiquotation, e.g. `$x,*`, and put both into a new node.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withAntiquotSuffixSplice",
+    lean_src = "Lean/Parser/Basic.lean:1922",
+    doc
+)]
 pub fn with_antiquot_suffix_splice(x0: Name, x1: Parser, x2: Parser) -> Parser {
     b::with_antiquot_suffix_splice(&x0, &x1, &x2)
 }
 
-/// `Lean.Parser.withForbidden`.
+/// `withForbidden tk p` runs `p` with `tk` as a "forbidden token". This means that if the token
+/// appears anywhere in `p` (unless it is nested in `withoutForbidden`), parsing will immediately
+/// stop there, making `tk` effectively a lowest-precedence operator. This is used for parsers like
+/// `for x in arr do ...`: `arr` is parsed as `withForbidden "do" term` because otherwise `arr do ...`
+/// would be treated as an application.
+///
+/// This parser has the same arity as `p` - it just forwards the results of `p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withForbidden",
+    lean_src = "Lean/Parser/Basic.lean:1593",
+    doc
+)]
 pub fn with_forbidden(x0: LString, x1: Parser) -> Parser {
     b::with_forbidden(x0, x1)
 }
 
-/// `Lean.Parser.withForbiddens`.
+/// `withForbiddens(tks, p)` runs `p` with every token in `tks` treated as forbidden, i.e. the
+/// combined effect of nesting `withForbidden` for each token (see `withForbidden`). The tokens in
+/// `tks` must be distinct.
+///
+/// This parser has the same arity as `p` - it just forwards the results of `p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withForbiddens",
+    lean_src = "Lean/Parser/Basic.lean:1614",
+    doc
+)]
 pub fn with_forbiddens(x0: LArray<LString>, x1: Parser) -> Parser {
     b::with_forbiddens(x0, x1)
 }
 
-/// `Lean.Parser.withoutForbidden`.
+/// `withoutForbidden(p)` runs `p` disabling the "forbidden token" (see `withForbidden`), if any.
+/// This is usually used by bracketing constructs like `(...)` because there is no parsing ambiguity
+/// inside these nested constructs.
+///
+/// This parser has the same arity as `p` - it just forwards the results of `p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withoutForbidden",
+    lean_src = "Lean/Parser/Basic.lean:1627",
+    doc
+)]
 pub fn without_forbidden(x0: Parser) -> Parser {
     b::without_forbidden(x0)
 }
@@ -1549,12 +1674,38 @@ pub fn without_info(x0: Parser) -> Parser {
     b::without_info(&x0)
 }
 
-/// `Lean.Parser.withoutPosition`.
+/// `withoutPosition(p)` runs `p` without the saved position, meaning that position-checking
+/// parsers like `colGt` will have no effect. This is usually used by bracketing constructs like
+/// `(...)` so that the user can locally override whitespace sensitivity.
+///
+/// This parser has the same arity as `p` - it just forwards the results of `p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withoutPosition",
+    lean_src = "Lean/Parser/Basic.lean:1583",
+    doc
+)]
 pub fn without_position(x0: Parser) -> Parser {
     b::without_position(x0)
 }
 
-/// `Lean.Parser.withPosition`.
+/// `withPosition(p)` runs `p` while setting the "saved position" to the current position.
+/// This has no effect on its own, but various other parsers access this position to achieve some
+/// composite effect:
+///
+/// * `colGt`, `colGe`, `colEq` compare the column of the saved position to the current position,
+///   used to implement Python-style indentation sensitive blocks
+/// * `lineEq` ensures that the current position is still on the same line as the saved position,
+///   used to implement composite tokens
+///
+/// The saved position is only available in the read-only state, which is why this is a scoping parser:
+/// after the `withPosition(..)` block the saved position will be restored to its original value.
+///
+/// This parser has the same arity as `p` - it just forwards the results of `p`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.withPosition",
+    lean_src = "Lean/Parser/Basic.lean:1571",
+    doc
+)]
 pub fn with_position(x0: Parser) -> Parser {
     b::with_position(x0)
 }
@@ -1581,7 +1732,16 @@ pub fn with_result_of_info(x0: ParserInfo) -> ParserInfo {
 
 // The position and whitespace checks and `error` (Basic.lean), listed after the parser batch.
 
-/// `Lean.Parser.checkColEq`.
+/// The `colEq` parser ensures that the next token starts at exactly the column of the saved
+/// position (see `withPosition`). This can be used to do whitespace sensitive syntax like
+/// a `by` block or `do` block, where all the lines have to line up.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkColEq",
+    lean_src = "Lean/Parser/Basic.lean:1493",
+    doc
+)]
 pub fn check_col_eq(x0: LString) -> Parser {
     b::check_col_eq(x0)
 }
@@ -1591,7 +1751,18 @@ pub fn check_col_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
     b::check_col_eq_fn(&x0, &x1, x2)
 }
 
-/// `Lean.Parser.checkColGe`.
+/// The `colGe` parser requires that the next token starts from at least the column of the saved
+/// position (see `withPosition`), but allows it to be more indented.
+/// This can be used for whitespace sensitive syntax to ensure that a block does not go outside a
+/// certain indentation scope. For example it is used in the lean grammar for `else if`, to ensure
+/// that the `else` is not less indented than the `if` it matches with.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkColGe",
+    lean_src = "Lean/Parser/Basic.lean:1512",
+    doc
+)]
 pub fn check_col_ge(x0: LString) -> Parser {
     b::check_col_ge(x0)
 }
@@ -1601,7 +1772,23 @@ pub fn check_col_ge_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
     b::check_col_ge_fn(&x0, &x1, x2)
 }
 
-/// `Lean.Parser.checkColGt`.
+/// The `colGt` parser requires that the next token starts a strictly greater column than the saved
+/// position (see `withPosition`). This can be used for whitespace sensitive syntax for the arguments
+/// to a tactic, to ensure that the following tactic is not interpreted as an argument.
+/// ```
+/// example (x : False) : False := by
+///   revert x
+///   exact id
+/// ```
+/// Here, the `revert` tactic is followed by a list of `colGt ident`, because otherwise it would
+/// interpret `exact` as an identifier and try to revert a variable named `exact`.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkColGt",
+    lean_src = "Lean/Parser/Basic.lean:1537",
+    doc
+)]
 pub fn check_col_gt(x0: LString) -> Parser {
     b::check_col_gt(x0)
 }
@@ -1611,7 +1798,17 @@ pub fn check_col_gt_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Parse
     b::check_col_gt_fn(&x0, &x1, x2)
 }
 
-/// `Lean.Parser.checkLineEq`.
+/// The `lineEq` parser requires that the current token is on the same line as the saved position
+/// (see `withPosition`). This can be used to ensure that composite tokens are not "broken up" across
+/// different lines. For example, `else if` is parsed using `lineEq` to ensure that the two tokens
+/// are on the same line.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkLineEq",
+    lean_src = "Lean/Parser/Basic.lean:1555",
+    doc
+)]
 pub fn check_line_eq(x0: LString) -> Parser {
     b::check_line_eq(x0)
 }
@@ -1621,7 +1818,15 @@ pub fn check_line_eq_fn(x0: LString, x1: ParserContext, x2: ParserState) -> Pars
     b::check_line_eq_fn(&x0, &x1, x2)
 }
 
-/// `Lean.Parser.checkLinebreakBefore`.
+/// The `linebreak` parser requires that there is at least one line break at this location.
+/// (The line break may be inside a comment.)
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkLinebreakBefore",
+    lean_src = "Lean/Parser/Basic.lean:1201",
+    doc
+)]
 pub fn check_linebreak_before(x0: LString) -> Parser {
     b::check_linebreak_before(x0)
 }
@@ -1631,7 +1836,18 @@ pub fn check_linebreak_before_fn(x0: LString, _x1: &ParserContext, x2: ParserSta
     b::check_linebreak_before_fn(&x0, x2)
 }
 
-/// `Lean.Parser.checkNoWsBefore`.
+/// The `noWs` parser requires that there is *no* whitespace between the preceding and following
+/// parsers. For example, the parser `"foo" noWs "+"` parses `foo+` but not `foo +`.
+///
+/// This is almost the same as `"foo+"`, but using this parser will make `foo+` a token, which may cause
+/// problems for the use of `"foo"` and `"+"` as separate tokens in other parsers.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkNoWsBefore",
+    lean_src = "Lean/Parser/Basic.lean:1221",
+    doc
+)]
 pub fn check_no_ws_before(x0: LString) -> Parser {
     b::check_no_ws_before(x0)
 }
@@ -1641,7 +1857,15 @@ pub fn check_no_ws_before_fn(x0: LString, _x1: &ParserContext, x2: ParserState) 
     b::check_no_ws_before_fn(&x0, x2)
 }
 
-/// `Lean.Parser.checkWsBefore`.
+/// The `ws` parser requires that there is some whitespace at this location.
+/// For example, the parser `"foo" ws "+"` parses `foo +` or `foo/- -/+` but not `foo+`.
+///
+/// This parser has arity 0 - it does not capture anything.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkWsBefore",
+    lean_src = "Lean/Parser/Basic.lean:1184",
+    doc
+)]
 pub fn check_ws_before(x0: LString) -> Parser {
     b::check_ws_before(x0)
 }

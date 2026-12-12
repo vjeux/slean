@@ -157,7 +157,12 @@ pub fn field_idx() -> Parser {
     )
 }
 
-/// `checkNoImmediateColon`: fails on a `:` right after the previous token.
+/// Fail if previous token is immediately followed by ':'.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Parser.checkNoImmediateColon",
+    lean_src = "Lean/Parser/Basic.lean:1787",
+    doc
+)]
 pub fn check_no_immediate_colon() -> Parser {
     parser_of(check_no_immediate_colon_lam_pap())
 }
