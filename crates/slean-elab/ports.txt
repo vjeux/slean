@@ -2413,6 +2413,26 @@ _private.Lean.Elab.MutualDef.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.MutualDef.40
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.liftCommandElabM
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Command.visibility.ofBool
 # unreferenced (oracle refscan 784ffaa7: no reference in slean or Mathlib's compiled code): Lean.Parser.Command.visibility.ofAttrKind
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.ctorElim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.ctorElim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.expr.elim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.expr.elim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.stx.elim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.Term.Arg.stx.elim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.ctorElim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.ctorElim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.parameter.elim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.parameter.elim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.type.elim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintKind.type.elim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.ctorElim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.ctorElim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.name.elim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.name.elim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.parts.elim
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.InlayHintLabel.parts.elim._redArg
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.liftMacroM
+# unreferenced (oracle refscan 839533c5: no reference in slean or Mathlib's compiled code): Lean.Elab.liftMacroM._redArg
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.instToFormatAttribute = gen_constants::c_l_lean_elab_insttoformatattribute
