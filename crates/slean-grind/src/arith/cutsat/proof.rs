@@ -611,14 +611,17 @@ fn mk_div_mod_eq_proof(
     let bv = mk_var_decl(m, &b_var)?;
     let pd = mk_poly_decl(m, c.p())?;
     let hc = eq_to_expr_proof(m, c.clone())?;
-    let h = apps(lin("var_eq"), [ctx, bv, i(k), pd, refl_true(), hc]);
+    // `toExpr k` once: the compiled code's CSE shares it between `var_eq` and `div_eq`/`mod_eq`
+    // (one object in the proof term, as the stock .olean's sharing has it).
+    let ek = i(k);
+    let h = apps(lin("var_eq"), [ctx, bv, ek.clone(), pd, refl_true(), hc]);
     let (name1, name2) = if div {
         ("div_eq", "div_eq'")
     } else {
         ("mod_eq", "mod_eq'")
     };
     if let Some(y) = y.get() {
-        let h = apps(lin(name1), [a, b, i(k), h]);
+        let h = apps(lin(name1), [a, b, ek, h]);
         let ctx = get_context(m)?;
         let xv = mk_var_decl(m, &x)?;
         let yv = mk_var_decl(m, y)?;
@@ -644,14 +647,14 @@ fn mk_div_mod_eq_proof(
     } else {
         a_val.emod(&b2)
     };
-    let h = apps(lin(name2), [a, b, i(&b2), i(&kk), h, refl_true()]);
+    // `toExpr k` (the quotient or remainder) once, shared by `div_eq'`/`mod_eq'` and
+    // `of_var_eq` as in the compiled code; `toExpr b'` is a fresh one there too.
+    let ekk = i(&kk);
+    let h = apps(lin(name2), [a, b, i(&b2), ekk.clone(), h, refl_true()]);
     let ctx = get_context(m)?;
     let xv = mk_var_decl(m, &x)?;
     let pd = mk_poly_decl(m, c2.p())?;
-    Ok(apps(
-        lin("of_var_eq"),
-        [ctx, xv, i(&kk), pd, refl_true(), h],
-    ))
+    Ok(apps(lin("of_var_eq"), [ctx, xv, ekk, pd, refl_true(), h]))
 }
 
 fn int_type() -> Expr {
@@ -712,14 +715,16 @@ fn mk_pow_eq_proof(
         ),
     };
     let k = int_pow(ka, kb);
+    // `toExpr k` once, shared by `pow_eq` and `of_var_eq` as in the compiled code.
+    let ek = i(&k);
     let h = apps(
         lin("pow_eq"),
-        [a, b, i(ka), i(&kb_int), i(&k), h1, h2, refl_true()],
+        [a, b, i(ka), i(&kb_int), ek.clone(), h1, h2, refl_true()],
     );
     let ctx = get_context(m)?;
     let xv = mk_var_decl(m, &x)?;
     let pd = mk_poly_decl(m, c2.p())?;
-    Ok(apps(lin("of_var_eq"), [ctx, xv, i(&k), pd, refl_true(), h]))
+    Ok(apps(lin("of_var_eq"), [ctx, xv, ek, pd, refl_true(), h]))
 }
 
 /// `EqCnstr.toExprProof c'` (`lean_cutsat_eq_cnstr_to_proof`, private `toExprProofImpl`).
