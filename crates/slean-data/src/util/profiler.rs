@@ -560,3 +560,29 @@ pub fn inst_to_json_microseconds() -> Obj {
 pub fn inst_from_json_microseconds() -> Obj {
     from_json_float_closure()
 }
+
+/// A boxed `Float` (`lean_box_float`).
+fn boxed_float(v: f64) -> lean_obj::Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(v))
+}
+
+// The module's boxed `Float` constants (src/Lean/Util/Profiler.lean), closed constants of its
+// initializer: each `0.0` boxed.
+
+/// `addTrace.go._boxed_const_1`: `Float.ofScientific 0 true 1`.
+pub fn add_trace_go_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(0.0)
+}
+
+/// `collideSamples`' `opaqueFix₃` specialization's `_boxed_const_1`: `default : Milliseconds`
+/// (`UInt64.toFloat 0`).
+pub fn collide_samples_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(0.0)
+}
+
+/// `Profile.export`'s `qsort.sort` specialization's `_closed_0._boxed_const_1`: `Float.ofNat 0`
+/// (`getFirstStart?`'s `0`).
+pub fn export_qsort_boxed_const_1() -> lean_obj::Obj {
+    boxed_float(0.0)
+}
