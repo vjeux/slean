@@ -48,42 +48,42 @@ Lean.Kernel.Environment.resetDiag = environment::reset_diag
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.getDiagnostics = environment::get_diagnostics
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Kernel.Environment.setDiagnostics = environment::set_diagnostics
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.ConstantKind.ofConstantInfo = environment::constant_kind_of
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.toConstantVal = environment::aci_to_constant_val
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.toConstantInfo = environment::aci_to_constant_info
+Lean.AsyncConstantInfo.toConstantVal = environment::aci_to_constant_val
+Lean.AsyncConstantInfo.toConstantInfo = environment::aci_to_constant_info
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.ofConstantInfo = environment::aci_of_constant_info
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.AsyncConstantInfo.isUnsafe = environment::aci_is_unsafe
+Lean.AsyncConstantInfo.isUnsafe = environment::aci_is_unsafe
 _private.Lean.Environment.0.Lean.Environment.findAsyncCore? = environment::find_async_core_q
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclChangeLog.push = environment::decl_change_log_push
 Lean.DeclChangeLog.allSince = environment::decl_change_log_all_since
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.trackedGen = environment::tracked_gen
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.header = environment::header
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.imports = environment::imports
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.allImportedModuleNames = environment::all_imported_module_names
+Lean.Environment.header = environment::header
+Lean.Environment.imports = environment::imports
+Lean.Environment.allImportedModuleNames = environment::all_imported_module_names
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.toKernelEnv = environment::to_kernel_env
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.setExporting = environment::set_exporting
+Lean.Environment.setExporting = environment::set_exporting
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.constAddedGen = environment::const_added_gen
 Lean.Environment.logDeclChange = environment::log_decl_change
 Lean.Environment.checkDeclChangeLog = environment::check_decl_change_log
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.markRecordingStart = environment::mark_recording_start
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.raiseRecordingConstGen = environment::raise_recording_const_gen
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.setRecordingDeps = environment::set_recording_deps
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.asyncPrefix? = environment::async_prefix_q
+Lean.Environment.setRecordingDeps = environment::set_recording_deps
+Lean.Environment.asyncPrefix? = environment::async_prefix_q
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.isRealizing = environment::is_realizing
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.importEnv? = environment::import_env_q
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.unlockAsync = environment::unlock_async
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.constants = environment::constants
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.const2ModIdx = environment::const2_mod_idx
+Lean.Environment.unlockAsync = environment::unlock_async
+Lean.Environment.constants = environment::constants
+Lean.Environment.const2ModIdx = environment::const2_mod_idx
 Lean.Environment.hasExposedBody = environment::has_exposed_body
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.getModuleIdxFor? = environment::get_module_idx_for_q
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.isImportedConst = environment::is_imported_const
+Lean.Environment.getModuleIdxFor? = environment::get_module_idx_for_q
+Lean.Environment.isImportedConst = environment::is_imported_const
 Lean.Environment.areRealizationsEnabledForConst = environment::are_realizations_enabled_for_const
 # pending (net loss while callers are compiled: core/simp −0.84 G, core/grind −0.65 G with it off, Dec 9): Lean.Environment.contains = environment::contains
 Lean.Environment.containsOnBranch = environment::contains_on_branch
 Lean.Environment.realizationEnvContains = environment::realization_env_contains
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.mainModule = environment::main_module
+Lean.Environment.mainModule = environment::main_module
 Lean.Environment.isConstructor = environment::is_constructor
 Lean.Environment.isSafeDefinition = environment::is_safe_definition
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Environment.getModuleIdx? = environment::get_module_idx_q
+Lean.Environment.getModuleIdx? = environment::get_module_idx_q
 Lean.ConstantVal.instantiateTypeLevelParams = environment::constant_val_instantiate_type_level_params
 Lean.ConstantInfo.instantiateTypeLevelParams = environment::instantiate_type_level_params
 Lean.ConstantInfo.instantiateValueLevelParams! = environment::instantiate_value_level_params_bang
@@ -166,13 +166,13 @@ Lean.getPathToBaseStructure? = structure::get_path_to_base_structure_q
 Lean.isNonRecStructure = structure::is_non_rec_structure
 Lean.getNonRecStructureCtor? = structure::get_non_rec_structure_ctor_q
 Lean.getNonRecStructureNumFields = structure::get_non_rec_structure_num_fields
-# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclNameGenerator.ofPrefix = core_m::decl_name_gen_of_prefix
+Lean.DeclNameGenerator.ofPrefix = core_m::decl_name_gen_of_prefix
 # compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.DeclNameGenerator.next = core_m::decl_name_gen_next
 _private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs = core_m::decl_name_gen_idxs
 Lean.DeclNameGenerator.mkChild = core_m::decl_name_gen_mk_child
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.getMaxHeartbeats = core_m::get_max_heartbeats
+Lean.Core.getMaxHeartbeats = core_m::get_max_heartbeats
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.getDiag = core_m::get_diag
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.ofOptions = core_m::option_flags_of_options
+Lean.OptionFlags.ofOptions = core_m::option_flags_of_options
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): _private.Lean.CoreM.0.Lean.OptionFlags.flag = core_m::option_flags_flag
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparency = core_m::option_flags_respect_transparency
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.OptionFlags.respectTransparencyTypes = core_m::option_flags_respect_transparency_types
@@ -381,7 +381,7 @@ Lean.recordExtGenAccess = core_m_ops::record_ext_gen_access
 Lean.compileDecl = core_m_ops::compile_decl
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkInterrupted = core_m_ops::check_interrupted
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkMaxHeartbeats = core_m_ops::check_max_heartbeats
-# compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.Core.checkSystem = core_m_ops::check_system
+Lean.Core.checkSystem = core_m_ops::check_system
 # compiled (hot accessor: the export wrapper costs more than its body, meta2 A/B Dec 11): Lean.isDiagnosticsEnabled = core_m_ops::is_diagnostics_enabled
 Lean.Core.withFreshMacroScope = core_m_ops::with_fresh_macro_scope
 _private.Lean.CoreM.0.Lean.mapErrorImp = core_m_ops::map_error_imp
@@ -502,6 +502,7 @@ Lean.Environment.addConstAsync._lam_8 = environment::aca_lam_8
 Lean.Environment.addConstAsync = environment::add_const_async
 Lean.Environment.AddConstAsyncResult.commitSignature = environment::commit_signature
 Lean.Environment.AddConstAsyncResult.commitConst = environment::commit_const
+List.toString._at_.Lean.Environment.AddConstAsyncResult.commitConst.spec_1 = environment::list_to_string_names
 Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_0 = environment::cce_lam_0
 Lean.Environment.AddConstAsyncResult.commitCheckEnv._lam_1 = environment::cce_lam_1
 Lean.Environment.AddConstAsyncResult.commitCheckEnv = environment::commit_check_env
@@ -1142,8 +1143,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.smartUnfolding
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.throwOnStuckAfterApp
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.diag
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OptionFlags.ofOptions
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.getMaxHeartbeats
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.Context.setOptions
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadCoreM
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instInhabitedCoreM
@@ -1178,7 +1177,6 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.throwMaxHeartbeat
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkMaxHeartbeatsCore
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkMaxHeartbeats
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.checkSystem
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.Core.withCurrHeartbeatsImp
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.getAndEmptySnapshotTasks
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Core.instMonadLogCoreM
