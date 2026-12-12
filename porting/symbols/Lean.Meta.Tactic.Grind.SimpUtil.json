@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.Grind.SimpUtil", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.SimpUtil","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_SimpUtil"},
+{"boxed":"l_Lean_Meta_Grind_getNormTheorems___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.getNormTheorems","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_getNormTheorems"},
+{"boxed":"l_Lean_Meta_Grind_getSimpContext___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.getSimpContext","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_getSimpContext"},
+{"boxed":"l_Lean_Meta_Grind_getSimprocs___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.getSimprocs._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_getSimprocs___redArg"},
+{"boxed":"l_Lean_Meta_Grind_registerNormTheorems___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.registerNormTheorems","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_registerNormTheorems"}
+]}

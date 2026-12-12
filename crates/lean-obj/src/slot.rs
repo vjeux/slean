@@ -1,0 +1,142 @@
+//! Rust-to-Rust calls between ports (spec 016 FR26): a ported crate's generated exports register,
+//! per enabled and unchecked port, a function with the slot signature of its symbol when the
+//! module's `entry_points()` runs, before Lean's initializers; an `import!` of that symbol looks
+//! it up on its first call and calls it directly from then on, without the C entry, its argument
+//! marshaling and `EST.Out` result (the C path stays for everything else). The slot signature
+//! erases views to [`Obj`] (`&Obj` when borrowed) and keeps scalars and monad handles, so
+//! importer and exporter agree on it from the C signature alone; a registration whose type
+//! differs from the importer's is ignored (`SLEAN_SLOTS_LOG=1` lists it), and that import keeps
+//! the C path.
+
+use crate::obj::{Obj, Value};
+use std::any::Any;
+use std::collections::HashMap;
+use std::sync::{Mutex, OnceLock};
+
+type Registry = HashMap<&'static str, Box<dyn Any + Send + Sync>>;
+
+static REGISTRY: Mutex<Option<Registry>> = Mutex::new(None);
+
+fn log() -> bool {
+    static LOG: OnceLock<bool> = OnceLock::new();
+    *LOG.get_or_init(|| std::env::var_os("SLEAN_SLOTS_LOG").is_some_and(|v| v == "1"))
+}
+
+/// Registers `f` as `symbol`'s Rust entry (generated exports, at startup, before any import of
+/// `symbol` runs).
+pub fn register<F: Any + Send + Sync + Copy>(symbol: &'static str, f: F) {
+    let mut g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    g.get_or_insert_with(HashMap::new)
+        .insert(symbol, Box::new(f));
+}
+
+fn lookup<F: Any + Copy>(symbol: &'static str) -> Option<F> {
+    let g = REGISTRY.lock().unwrap_or_else(|e| e.into_inner());
+    let Some(entry) = g.as_ref().and_then(|r| r.get(symbol)) else {
+        if log() {
+            eprintln!("slean: slot {symbol}: no Rust entry");
+        }
+        return None;
+    };
+    let f = entry.downcast_ref::<F>().copied();
+    if log() {
+        match f {
+            Some(_) => eprintln!("slean: slot {symbol}: the Rust entry"),
+            None => eprintln!(
+                "slean: slot {symbol}: the export's signature is not the import's ({}); the import keeps the C entry",
+                std::any::type_name::<F>()
+            ),
+        }
+    }
+    f
+}
+
+/// An `import!` site's cached Rust entry of its symbol.
+pub struct Slot<F>(OnceLock<Option<F>>);
+
+impl<F: Any + Copy + Send + Sync> Slot<F> {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self {
+        Slot(OnceLock::new())
+    }
+
+    /// The registered Rust entry of `symbol`, if any: looked up on the first call, then one
+    /// atomic load.
+    #[inline]
+    pub fn get(&self, symbol: &'static str) -> Option<F> {
+        *self.0.get_or_init(|| lookup(symbol))
+    }
+}
+
+/// An owned argument or result in its slot form: a view as its [`Obj`], a scalar as itself.
+pub trait SlotOwned: Sized {
+    type S;
+    fn to_slot(self) -> Self::S;
+    fn from_slot(s: Self::S) -> Self;
+}
+
+impl<T: Value> SlotOwned for T {
+    type S = Obj;
+    #[inline]
+    fn to_slot(self) -> Obj {
+        self.into_obj()
+    }
+    #[inline]
+    fn from_slot(s: Obj) -> Self {
+        T::from_obj(s)
+    }
+}
+
+macro_rules! scalar_slot {
+    ($($t:ty),*) => {$(
+        impl SlotOwned for $t {
+            type S = $t;
+            #[inline]
+            fn to_slot(self) -> $t {
+                self
+            }
+            #[inline]
+            fn from_slot(s: $t) -> $t {
+                s
+            }
+        }
+    )*};
+}
+
+scalar_slot!(
+    u8, u16, u32, u64, usize, i8, i16, i32, i64, isize, f32, f64, bool, char
+);
+
+/// A result in its slot form: an `EIO` result's value in its slot form and its error as an [`Obj`].
+pub trait SlotRet: Sized {
+    type S;
+    fn from_slot(s: Self::S) -> Self;
+}
+
+impl<T: SlotOwned> SlotRet for T {
+    type S = T::S;
+    #[inline]
+    fn from_slot(s: T::S) -> Self {
+        T::from_slot(s)
+    }
+}
+
+impl<T: SlotOwned, E: Value> SlotRet for Result<T, E> {
+    type S = Result<T::S, Obj>;
+    #[inline]
+    fn from_slot(s: Self::S) -> Self {
+        s.map(T::from_slot).map_err(E::from_obj)
+    }
+}
+
+/// A borrowed view in its slot form.
+#[inline]
+pub fn slot_ref<T: Value>(t: &T) -> &Obj {
+    t.as_obj()
+}
+
+/// A borrowed slot argument as the view the port takes.
+#[inline]
+pub fn view_ref<T: Value>(o: &Obj) -> &T {
+    T::cast_ref(o)
+}

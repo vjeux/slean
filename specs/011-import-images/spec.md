@@ -1,0 +1,53 @@
+**ID**: `011-import-images` · **Created**: 2026-12-08 · **Status**: Active · **Decider**: vjeux · **Owner**: runtime · **Builds on**: spec 001, spec 010
+
+# Import images
+
+> The key words **MUST**, **MUST NOT**, **SHOULD**, **SHOULD NOT** and **MAY** are to be interpreted as described in RFC 2119 and RFC 8174 when, and only when, they appear in capitals.
+
+## Intent
+
+Importing a large library (`import Mathlib`) builds an `Environment` from thousands of .olean files, and that takes seconds every time. slean's heap images (`slean-image`, wired in by lean-patches/0040) save the imported environment the first time and map it back on later identical imports. A hit costs milliseconds of mapping plus the modules' initializers. An image must never change what a file does: a hit has to produce the environment a fresh import would have built. A run whose environment could differ must miss.
+
+## Terms
+
+- **Key**: the digest an import is filed under: the imports, options, trust level, import flags, imported module names, the identity of every .olean region (file identity and mapping), the slean binary and the loaded libraries.
+- **Hit, miss, reject**: a lookup that maps an image back; finds none; finds one but cannot use it.
+- **Native library**: a shared library that can hold compiled modules: an ahead-of-time library (`slean build --aot`), a `loadDynlib` library or a plugin.
+
+## Requirements
+
+- **FR1 — Hits only for identical keys.** A lookup MUST hit only an image saved under the same key. A change to any key part MUST miss. That includes an .olean file rewritten in place with the same size and modification time.
+- **FR2 — Keys ignore the loader's library order.** The key MUST NOT depend on the order in which the dynamic loader lists the loaded libraries.
+- **FR3 — A save is found by the next identical lookup.** An image MUST be filed under the key its own lookup computed, with the libraries recorded at that lookup, even when the import loads more libraries before the save. Running the same command twice MUST hit on the second run, `import Mathlib` included.
+- **FR4 — Native libraries.** When imported modules have an ahead-of-time library, it MUST be loaded before the key is computed, both at lookup and at save. That way the key names it and a later run can relocate the image's closures into it. On a hit, every imported module's native initializer MUST run, as `finalizeImport` runs them, whenever a native library was loaded. Otherwise only the modules with `[init]` work run theirs.
+- **FR5 — Rejections are explained.** An image that is found but not used (damaged, saved for another key, or not relocatable in this process) MUST be logged in `SLEAN_IMAGE_LOG` as `reject <key> <pid> <reason>`, and the import MUST proceed as a miss.
+- **FR6 — Faithful contents.** An image MUST map back the saved object graph exactly: sharing preserved, thunks left unevaluated, and relocation onto .olean regions mapped at other addresses. Objects that can't be saved (external objects) MUST make the save fail instead.
+- **FR7 — Bounded cache.** When the image directory exceeds its budget, the least recently used images MUST be evicted first.
+- **FR8 — Read-only processes.** With `SLEAN_IMAGES=load` a process MUST use images but MUST NOT write images or markers: slean's resident daemon (spec 030 FR17) runs so, since it may import one import set more than once, and a second import's snapshot also walks the first import's objects (Mathlib's Hindman.lean: 55 million objects, 1.4 GB in 36 s instead of 1.9 million, 80 MB in 1 s).
+- **FR9 — Only a process's first import saves.** A save MUST be refused (logged in `SLEAN_IMAGE_LOG` as `reimport <key>`, leaving neither an image nor a marker) when the process already started an earlier import: a later import's environment reaches the earlier imports' objects, so its snapshot would walk them all (a re-import in one process walked 1.96 GB of objects against 86 MB for the same set in a fresh process).
+- **FR10 — One saver per key.** At most one process MUST save a given key at a time: a saver takes the key's `<key>.saving` lock, created exclusively (`O_EXCL`), and the others skip saving at once (logged as `busy <key>`) without waiting; a lock older than 30 minutes (its saver died) is taken over. Concurrent `lean` processes of a parallel build importing one set would otherwise each compact and write the same image.
+
+## Verification plan
+
+| Req | Verification | Level |
+|---|---|---|
+| FR1 | `import_cache_hits_only_identical_keys`; `digests_are_the_streams_over_what_was_written` | unit |
+| FR2 | `import_keys_ignore_library_order` | unit |
+| FR3 | `import_save_reuses_the_libraries_of_its_load`; `oracle lean-bench` (its images pass fails an item that saved and then did not hit, the Mathlib programs included) | unit, integration |
+| FR4 | `xtask images-aot-check`; `native_libraries_make_hits_run_every_module_initializer` | integration, unit |
+| FR5 | `import_cache_hits_only_identical_keys` (a damaged image's reject line names its reason) | unit |
+| FR6 | `graph_round_trips_mapped_and_relocated`; `unevaluated_thunks_stay_unevaluated`; `census_counts_without_forcing`; `external_objects_cannot_be_saved` | unit |
+| FR7 | `eviction_removes_least_recently_used_images` | unit |
+| FR8 | `load_only_processes_write_no_images`; `daemons_read_images_without_writing_them` (slean-build) | unit, integration |
+| FR9 | `only_the_first_import_of_a_process_saves` | unit |
+| FR10 | `concurrent_saves_of_one_key_take_one_lock` | unit |
+
+## Decision log
+
+### DEC-1 — The key names the libraries, sorted, as recorded at lookup
+
+The key holds the loaded libraries' identities, sorted, and a save reuses the list its lookup recorded. The dynamic loader lists libraries in an order that varies between runs, and an import loads more libraries between its lookup and its save, so a key computed at save time would never be found again. Rejected: leaving the libraries out of the key, which would hit images whose closures point into code that isn't loaded. Dec 8, 2026.
+
+### DEC-2 — Ahead-of-time libraries load before the lookup; a hit then runs every initializer
+
+An import's ahead-of-time libraries are loaded before its key is computed, because a saved image's closures point into them, and a later run can relocate those closures only into libraries that are loaded. Modules compiled into a dynamically loaded library get their native initializer only from `runModInit`, so when such a library is loaded, a hit runs every module's initializers, as `finalizeImport` does. Otherwise a hit runs only the modules with `[init]` work, as `--incr-load` does: running every initializer costs 64 ms on `import Mathlib`. Rejected: rejecting images when native libraries are loaded, which would leave the fastest configuration without images. Dec 8, 2026.

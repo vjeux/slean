@@ -1,0 +1,555 @@
+//! Port of `Lean.Compiler.LCNF.ToImpureType` (`src/Lean/Compiler/LCNF/ToImpureType.lean`): the
+//! impure (IR) types of mono types, an inductive's impure type (`computeImpureType`) and the
+//! constructor layouts' lookups. Computing a constructor's layout (MetaM telescopes, run once per
+//! inductive in its module) and `compileInductives` stay Lean's.
+
+use crate::compiler::ir::to_ir_type::name1;
+use lean_calls::lean::compiler::lcnf::to_impure_type::{CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT};
+use lean_calls::lean::runtime::MAX_CTOR_NUM_OBJS;
+use lean_obj::{LArray, Nat, Obj, Value};
+use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::lean::compiler::lcnf::basic::{CtorInfo, CtorInfoApi};
+use lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfoApi;
+use lean_types::lean::compiler::lcnf::to_impure_type::{
+    CtorFieldInfo, CtorFieldInfoView, CtorLayout,
+};
+use lean_types::lean::declaration::ConstantInfoView;
+use lean_types::lean::env_extension::MapDeclarationExtension;
+use lean_types::lean::environment::{
+    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtensionApi,
+};
+use lean_types::lean::exception::Exception;
+use lean_types::lean::expr::{Expr, ExprApi, ExprView};
+use lean_types::monad::CoreM;
+use lean_types::prelude::*;
+use lean_types::{List, ListApi, OptionApi};
+use slean_core::rt::core_m::CoreOps;
+
+type Res<T> = Result<T, Exception>;
+
+slean_core::static_name! {
+    TAGGED_N = "tagged";
+    OBJ_N = "obj";
+    TOBJ_N = "tobj";
+    UINT8_N = "UInt8";
+    UINT16_N = "UInt16";
+    UINT32_N = "UInt32";
+    UINT64_N = "UInt64";
+    USIZE_N = "USize";
+    FLOAT_N = "Float";
+    FLOAT32_N = "Float32";
+    ERASED_N = "lcErased";
+    VOID_N = "lcVoid";
+    SPILL_N = "spill";
+}
+
+/// `.const n []`, an `ImpureType` value.
+fn ty(n: &Name) -> Expr {
+    Expr::r#const(n.clone(), List::nil())
+}
+
+/// `Lean.Compiler.LCNF.impureTypeForEnum`.
+pub fn impure_type_for_enum(num_ctors: &Nat) -> Expr {
+    if *num_ctors == Nat::small(1) {
+        ty(TAGGED_N.get())
+    } else if *num_ctors < Nat::from_u64(1 << 8) {
+        ty(UINT8_N.get())
+    } else if *num_ctors < Nat::from_u64(1 << 16) {
+        ty(UINT16_N.get())
+    } else if *num_ctors < Nat::from_u64(1 << 32) {
+        ty(UINT32_N.get())
+    } else {
+        ty(TAGGED_N.get())
+    }
+}
+
+/// `Lean.Compiler.LCNF.builtinImpureType?`: the fixed IR types of builtin scalars and the
+/// compiler's pseudo-constants (`Int` is represented as `Nat`).
+pub fn builtin_impure_type_q(name: &Name) -> Option<Expr> {
+    Some(match name1(name)? {
+        "UInt8" => ty(UINT8_N.get()),
+        "UInt16" => ty(UINT16_N.get()),
+        "UInt32" => ty(UINT32_N.get()),
+        "UInt64" => ty(UINT64_N.get()),
+        "USize" => ty(USIZE_N.get()),
+        "Float" => ty(FLOAT_N.get()),
+        "Float32" => ty(FLOAT32_N.get()),
+        "lcErased" => ty(ERASED_N.get()),
+        "Int" => ty(TOBJ_N.get()),
+        "lcVoid" => ty(VOID_N.get()),
+        _ => return None,
+    })
+}
+
+fn map_ext(ext: &MapDeclarationExtension<Obj>) -> &MapDeclarationExtension<Obj> {
+    ext
+}
+
+/// `ext.find? env name` on a `MapDeclarationExtension` (its default mode and level).
+fn map_find(ext: &MapDeclarationExtension<Obj>, env: LeanEnvironment, name: Name) -> Option<Obj> {
+    let mode = ext
+        .to_persistent_env_extension()
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    slean_env::env_extension::map_find(
+        Inhabited::mk(Obj::boxed(0)),
+        map_ext(ext),
+        env,
+        name,
+        &mode,
+        OLeanLevel::Exported,
+    )
+    .get()
+    .cloned()
+}
+
+fn impure_type_ext() -> &'static MapDeclarationExtension<Obj> {
+    MapDeclarationExtension::<Obj>::cast_ref(IMPURE_TYPE_EXT.get().as_obj())
+}
+
+fn ctor_layout_ext() -> &'static MapDeclarationExtension<Obj> {
+    MapDeclarationExtension::<Obj>::cast_ref(CTOR_LAYOUT_EXT.get().as_obj())
+}
+
+/// Whether `name` is an inductive type of the environment.
+fn is_induct(env: &LeanEnvironment, name: &Name) -> bool {
+    match slean_env::environment::find_q(env.clone(), name.clone(), false).get() {
+        Some(ci) => matches!(ci.view(), ConstantInfoView::InductInfo { .. }),
+        None => false,
+    }
+}
+
+/// `computeImpureType name` (private): the IR type of the inductive `name`, from how many of its
+/// constructors have a relevant field (one whose mono type is not erased).
+pub fn compute_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
+    use lean_types::lean::declaration::{
+        ConstantValApi as _, ConstructorValApi as _, InductiveValApi as _,
+    };
+    if let Some(t) = builtin_impure_type_q(&name) {
+        return Ok(t);
+    }
+    let env = m.env();
+    let found = slean_env::environment::find_q(env.clone(), name, false);
+    let Some(ConstantInfoView::InductInfo { val }) = found.get().map(|ci| ci.view()) else {
+        return Ok(ty(TOBJ_N.get()));
+    };
+    let ctor_names: Vec<Name> = val.ctors().iter().cloned().collect();
+    let num_ctors = ctor_names.len();
+    let mut num_scalar_ctors = 0usize;
+    for ctor_name in ctor_names {
+        let found = slean_env::environment::find_q(env.clone(), ctor_name, false);
+        let Some(ConstantInfoView::CtorInfo { val: ctor_info }) = found.get().map(|ci| ci.view())
+        else {
+            // `unreachable!` at ToImpureType.lean 93:61: the panic, then `CoreM`'s `default`
+            // (throwing the default exception).
+            let e = crate::panic_at(
+                lean_calls::lean::exception::INST_INHABITED_EXCEPTION
+                    .get()
+                    .default()
+                    .clone(),
+                "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.computeImpureType",
+                "Lean.Compiler.LCNF.ToImpureType",
+                93,
+                61,
+                "unreachable code has been reached",
+            );
+            return Err(e);
+        };
+        let num_params = ctor_info.num_params().to_small().unwrap_or(usize::MAX);
+        let ctor_type = ctor_info.to_constant_val().r#type().clone();
+        if !has_relevant_field(m, ctor_type, num_params)? {
+            num_scalar_ctors += 1;
+        }
+    }
+    Ok(if num_scalar_ctors == num_ctors {
+        impure_type_for_enum(&Nat::small(num_ctors))
+    } else if num_scalar_ctors == 0 {
+        ty(OBJ_N.get())
+    } else {
+        ty(TOBJ_N.get())
+    })
+}
+
+/// `computeImpureType`'s `Meta.MetaM.run' <| Meta.forallTelescope ctorInfo.type fun params _ => …`:
+/// whether a field after the constructor's parameters has a non-erased mono type.
+fn has_relevant_field(m: &mut CoreM<'_>, ctor_type: Expr, num_params: usize) -> Res<bool> {
+    use lean_obj::monad::MonadHandle as _;
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        Vec::new(),
+        2,
+        move |meta, _caps, a| {
+            (|| -> Res<Obj> {
+                let params = LArray::<Expr>::from_obj(a[0].clone());
+                for field in params.iter().skip(num_params) {
+                    let ExprView::Fvar { fvar_id } = field.view() else {
+                        unreachable!("forallTelescope: a parameter is a free variable");
+                    };
+                    let field_type =
+                        lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+                    let lcnf_field_type =
+                        lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, field_type)?;
+                    let mono_field_type =
+                        lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(
+                            meta.inner_mut(),
+                            lcnf_field_type,
+                        )?;
+                    if !is_erased(&mono_field_type) {
+                        return Ok(lean_types::Boxed::new(true).into_obj());
+                    }
+                }
+                Ok(lean_types::Boxed::new(false).into_obj())
+            })()
+            .map_err(Value::into_obj)
+        },
+    );
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        lean_calls::lean::meta::basic::forall_telescope_imp::<lean_types::Boxed<bool>>(
+            &mut m3,
+            ctor_type,
+            k.into_obj(),
+            false,
+            false,
+        )
+    });
+    Ok(r?.get())
+}
+
+/// `Expr.isErased`: `e.isAppOf ``lcErased`.
+fn is_erased(e: &Expr) -> bool {
+    let mut f = e.clone();
+    loop {
+        f = match f.view() {
+            ExprView::App { r#fn, .. } => r#fn.clone(),
+            ExprView::Const { decl_name, .. } => return decl_name == ERASED_N.get(),
+            _ => return false,
+        };
+    }
+}
+
+/// [`compute_impure_type`]'s export entry.
+pub fn compute_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
+    compute_impure_type(m, name)
+}
+
+/// `Lean.Compiler.LCNF.setImpureType`: computes and records the IR type of the inductive `name`.
+pub fn set_impure_type(m: &mut CoreM<'_>, name: Name) -> Res<Obj> {
+    if builtin_impure_type_q(&name).is_some() {
+        return Ok(Obj::boxed(0));
+    }
+    if map_find(impure_type_ext(), m.env(), name.clone()).is_none() {
+        let t = compute_impure_type(m, name.clone())?;
+        m.modify_env(|env| {
+            slean_env::env_extension::map_insert(
+                impure_type_ext().clone(),
+                env,
+                name,
+                t.into_obj(),
+                false,
+            )
+        });
+    }
+    Ok(Obj::boxed(0))
+}
+
+/// `Lean.Compiler.LCNF.nameToImpureType`: the recorded IR type of `name`.
+pub fn name_to_impure_type(m: &mut CoreM<'_>, name: &Name) -> Res<Expr> {
+    if let Some(t) = builtin_impure_type_q(name) {
+        return Ok(t);
+    }
+    let env = m.env();
+    if !is_induct(&env, name) {
+        return Ok(ty(TOBJ_N.get()));
+    }
+    match map_find(impure_type_ext(), env, name.clone()) {
+        Some(t) => Ok(Expr::from_obj(t)),
+        None => {
+            let msg = slean_core::m!(
+                "`",
+                name.clone(),
+                "` was not compiled; `compileDecls` must run on inductive types first"
+            );
+            crate::throw_error(m, msg)
+        }
+    }
+}
+
+/// `Lean.Compiler.LCNF.isAnyProducingType`.
+pub fn is_any_producing_type(t: &Expr) -> bool {
+    let mut t = t;
+    loop {
+        match t.view() {
+            ExprView::Const { decl_name, .. } => return name1(decl_name) == Some("lcAny"),
+            ExprView::ForallE { body, .. } => t = body,
+            _ => return false,
+        }
+    }
+}
+
+/// `Lean.Compiler.LCNF.toImpureType`: the IR type of a mono type (head-beta form).
+pub fn to_impure_type(m: &mut CoreM<'_>, t: &Expr) -> Res<Expr> {
+    match t.view() {
+        ExprView::Const { decl_name, .. } => to_impure_type_visit_app(m, decl_name, &LArray::new()),
+        ExprView::App { .. } => {
+            let f = lean_calls::lean::expr::get_app_fn(t);
+            match f.view() {
+                ExprView::Const { decl_name, .. } => {
+                    let args = lean_calls::lean::expr::get_app_args(t.clone());
+                    to_impure_type_visit_app(m, &decl_name.clone(), &args)
+                }
+                _ => Ok(unreachable_expr(139, 29)),
+            }
+        }
+        ExprView::ForallE { body, .. } => {
+            if is_any_producing_type(body) {
+                Ok(ty(TOBJ_N.get()))
+            } else {
+                Ok(ty(OBJ_N.get()))
+            }
+        }
+        ExprView::Mdata { expr, .. } => to_impure_type(m, &expr.clone()),
+        _ => Ok(unreachable_expr(151, 9)),
+    }
+}
+
+/// `unreachable!` at `Expr` in `toImpureType` (Expr's default, `.bvar 0`, after the panic).
+fn unreachable_expr(line: u32, col: u32) -> Expr {
+    crate::panic_at(
+        Expr::bvar(Nat::small(0)),
+        "Lean.Compiler.LCNF.toImpureType",
+        "Lean.Compiler.LCNF.ToImpureType",
+        line,
+        col,
+        "unreachable code has been reached",
+    )
+}
+
+/// `Lean.Compiler.LCNF.toImpureType.visitApp`.
+fn to_impure_type_visit_app(m: &mut CoreM<'_>, decl_name: &Name, args: &LArray<Expr>) -> Res<Expr> {
+    match has_trivial_impure_structure_q(m, decl_name.clone())?
+        .get()
+        .cloned()
+    {
+        Some(info) => {
+            let ctor_type = lean_calls::lean::compiler::lcnf::base_types::get_other_decl_base_type(
+                m,
+                info.ctor_name().clone(),
+                List::nil(),
+            )?;
+            let n = info
+                .num_params()
+                .to_u64()
+                .map_or(usize::MAX, |n| n as usize);
+            let params: LArray<Expr> = LArray::from_vec(args.iter().take(n).cloned().collect());
+            let inst =
+                lean_calls::lean::compiler::lcnf::types::instantiate_forall(m, ctor_type, &params)?;
+            let param_types = lean_calls::lean::compiler::lcnf::mono_types::get_param_types(inst);
+            let field = info
+                .field_idx()
+                .to_u64()
+                .and_then(|i| param_types.get(i as usize))
+                .cloned();
+            let field = field
+                .unwrap_or_else(|| crate::array_get_bang_out_of_bounds(Expr::bvar(Nat::small(0))));
+            let mono = lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(m, field)?;
+            to_impure_type(m, &mono)
+        }
+        None => name_to_impure_type(m, decl_name),
+    }
+}
+
+/// `Lean.Compiler.LCNF.toImpureType` (owned type).
+pub fn to_impure_type_entry(m: &mut CoreM<'_>, t: Expr) -> Res<Expr> {
+    to_impure_type(m, &t)
+}
+
+/// `Lean.Compiler.LCNF.CtorFieldInfo.spillDepth`.
+pub fn ctor_field_info_spill_depth(f: &CtorFieldInfo) -> Nat {
+    match f.view() {
+        CtorFieldInfoView::Spilled { depth, .. } => depth.clone(),
+        _ => Nat::small(0),
+    }
+}
+
+/// `Lean.Compiler.LCNF.spillLinkIdx`: `maxCtorNumObjs - 1`.
+pub fn spill_link_idx() -> Nat {
+    MAX_CTOR_NUM_OBJS.get().sub(&Nat::small(1))
+}
+
+/// `Lean.Compiler.LCNF.numSpillObjs`.
+pub fn num_spill_objs(num_objs: &Nat) -> Nat {
+    if num_objs <= MAX_CTOR_NUM_OBJS.get() {
+        Nat::small(0)
+    } else {
+        num_objs.sub(&Nat::small(1)).div(&spill_link_idx())
+    }
+}
+
+/// `Lean.Compiler.LCNF.spillCtorInfo`.
+pub fn spill_ctor_info(ctor_name: &Name, size: Nat) -> CtorInfo {
+    CtorInfo::mk(
+        lean_calls::init::prelude::name_append(ctor_name.clone(), SPILL_N.get().clone()),
+        Nat::small(0),
+        size,
+        Nat::small(0),
+        Nat::small(0),
+    )
+}
+
+/// `Lean.Compiler.LCNF.getCtorLayout`: the recorded layout of constructor `ctorName`.
+pub fn get_ctor_layout(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
+    match map_find(ctor_layout_ext(), m.env(), ctor_name.clone()) {
+        Some(l) => Ok(CtorLayout::from_obj(l)),
+        None => {
+            let msg = slean_core::m!(
+                "`",
+                ctor_name.clone(),
+                "` was not compiled; `compileDecls` must run on inductive types first"
+            );
+            crate::throw_error(m, msg)
+        }
+    }
+}
+
+/// `Lean.Compiler.LCNF.builtinImpureType?` (private).
+pub fn builtin_impure_type_q_entry(name: &Name) -> lean_types::Option<Expr> {
+    lean_types::Option::from_option(builtin_impure_type_q(name))
+}
+
+/// `Lean.Compiler.LCNF.nameToImpureType` (owned name).
+pub fn name_to_impure_type_entry(m: &mut CoreM<'_>, name: Name) -> Res<Expr> {
+    name_to_impure_type(m, &name)
+}
+
+/// `Lean.Compiler.LCNF.spillCtorInfo` (owned name).
+pub fn spill_ctor_info_entry(ctor_name: Name, size: Nat) -> CtorInfo {
+    spill_ctor_info(&ctor_name, size)
+}
+
+/// `Lean.Compiler.LCNF.getCtorLayout` (owned name).
+pub fn get_ctor_layout_entry(m: &mut CoreM<'_>, ctor_name: Name) -> Res<CtorLayout> {
+    get_ctor_layout(m, &ctor_name)
+}
+
+/// `mkMapDeclarationExtension`'s default `exportEntriesFn`, as each `initFn` below inlines it:
+/// the entries of declarations the environment has (`skipRealize := false`), the exported level
+/// only those it has when exporting. (`_capacity` is the lifted `#[]`'s initial capacity.)
+pub fn map_decl_ext_default_export(_capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    use lean_types::{Prod, ProdApi as _};
+    let env = LeanEnvironment::from_obj(env);
+    let exporting = slean_env::environment::set_exporting(env.clone(), true);
+    let pairs: Vec<(Obj, Obj)> =
+        lean_containers::tree_map::raw::foldl(s, Vec::new(), |mut acc, k, v| {
+            acc.push((k.clone(), v.clone()));
+            acc
+        });
+    let all: Vec<Obj> = pairs
+        .into_iter()
+        .filter(|(n, _)| {
+            slean_env::environment::contains(env.clone(), Name::cast_ref(n).clone(), false)
+        })
+        .map(|(n, v)| Prod::<Obj, Obj>::new(n, v).into_obj())
+        .collect();
+    let exported: Vec<Obj> = all
+        .iter()
+        .filter(|p| {
+            let n = Prod::<Obj, Obj>::cast_ref(p).fst().clone();
+            slean_env::environment::contains(exporting.clone(), Name::from_obj(n), false)
+        })
+        .cloned()
+        .collect();
+    let exported = lean_obj::LArray::from_iter(exported);
+    let all = lean_obj::LArray::from_iter(all);
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(exported.clone(), exported, all).into_obj()
+}
+
+/// The private name `_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.<n>`.
+fn private_ext_name(n: &str) -> Name {
+    let p = slean_core::rt::names::name(&["_private", "Lean", "Compiler", "LCNF", "ToImpureType"]);
+    let p = Name::num(p, lean_obj::Nat::from_u64(0));
+    let p = Name::str(p, lean_obj::LString::new("Lean"));
+    let p = Name::str(p, lean_obj::LString::new("Compiler"));
+    let p = Name::str(p, lean_obj::LString::new("LCNF"));
+    Name::str(p, lean_obj::LString::new(n))
+}
+
+fn mk_map_ext(n: &str, export: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    lean_calls::lean::env_extension::mk_map_declaration_extension::<Obj>(
+        crate::shared(private_ext_name(n)),
+        AsyncMode::sync(),
+        false,
+        crate::shared(export),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `builtin_initialize impureTypeExt : MapDeclarationExtension Expr ← mkMapDeclarationExtension
+/// (asyncMode := .sync)`: its `initFn`.
+pub fn init_fn_impure_type_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_map_ext("impureTypeExt", export_809789689(Obj::boxed(0)).into_obj())
+}
+
+/// `builtin_initialize impureTrivialStructureInfoExt : MapDeclarationExtension (Option
+/// TrivialStructureInfo) ← mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+pub fn init_fn_impure_trivial_structure_info_ext()
+-> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_map_ext(
+        "impureTrivialStructureInfoExt",
+        export_1487298532(Obj::boxed(0)).into_obj(),
+    )
+}
+
+/// `builtin_initialize ctorLayoutExt : MapDeclarationExtension CtorLayout ←
+/// mkMapDeclarationExtension (asyncMode := .sync)`: its `initFn`.
+pub fn init_fn_ctor_layout_ext() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    mk_map_ext("ctorLayoutExt", export_1917064764(Obj::boxed(0)).into_obj())
+}
+
+lean_obj::import! {
+    pap fn export_809789689(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_809789689____hygCtx___hyg_2____boxed" / 3;
+    pap fn export_1487298532(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1487298532____hygCtx___hyg_2____boxed" / 3;
+    pap fn export_1917064764(capacity: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_initFn___lam__0_00___x40_Lean_Compiler_LCNF_ToImpureType_1917064764____hygCtx___hyg_2____boxed" / 3;
+}
+
+/// `impureTypeExt`'s `initFn`'s default `exportEntriesFn` (`map_decl_ext_default_export`).
+pub fn impure_type_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    map_decl_ext_default_export(capacity, env, s)
+}
+
+/// `impureTrivialStructureInfoExt`'s `initFn`'s default `exportEntriesFn`.
+pub fn impure_trivial_structure_info_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    map_decl_ext_default_export(capacity, env, s)
+}
+
+/// `ctorLayoutExt`'s `initFn`'s default `exportEntriesFn`.
+pub fn ctor_layout_ext_export(capacity: &Obj, env: Obj, s: &Obj) -> Obj {
+    map_decl_ext_default_export(capacity, env, s)
+}
+
+/// `hasTrivialImpureStructure? declName`: `Irrelevant.hasTrivialStructure?` over
+/// `impureTrivialStructureInfoExt`.
+pub fn has_trivial_impure_structure_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    decl_name: Name,
+) -> Result<
+    lean_types::Option<lean_types::lean::compiler::lcnf::irrelevant::TrivialStructureInfo>,
+    lean_types::lean::exception::Exception,
+> {
+    use lean_types::lean::env_extension::MapDeclarationExtension;
+    let ext = MapDeclarationExtension::cast_ref(IMPURE_TRIVIAL_STRUCTURE_INFO_EXT.get());
+    lean_calls::lean::compiler::lcnf::irrelevant::has_trivial_structure_q(m, ext, decl_name)
+}
+
+lean_obj::global! {
+    /// `impureTrivialStructureInfoExt` (this module's own, its initFn ported above).
+    pub static IMPURE_TRIVIAL_STRUCTURE_INFO_EXT: lean_obj::Obj = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt";
+}

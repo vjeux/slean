@@ -1,0 +1,13 @@
+{"module": "Lean.Meta.Tactic.Intro", "symbols": [
+{"boxed":null,"by_library":{"Aesop":2,"Batteries":1,"Lean":8,"Mathlib":1},"decl":"Lean.Meta.Tactic.Intro","form":"init","modules":12,"references":12,"symbol":"initialize_Lean_Meta_Tactic_Intro"},
+{"boxed":"l_Lean_MVarId_intro___boxed","by_library":{"Lean":6,"Mathlib":15},"decl":"Lean.MVarId.intro","form":"call","modules":11,"references":21,"symbol":"l_Lean_MVarId_intro"},
+{"boxed":"l_Lean_MVarId_intro1___00__boxed","by_library":{"Lean":1},"decl":"Lean.MVarId.intro1_","form":"call","modules":1,"references":1,"symbol":"l_Lean_MVarId_intro1__"},
+{"boxed":"l_Lean_MVarId_intros___boxed","by_library":{"Aesop":1,"Lean":11,"Mathlib":9},"decl":"Lean.MVarId.intros","form":"call","modules":18,"references":21,"symbol":"l_Lean_MVarId_intros"},
+{"boxed":null,"by_library":{"Aesop":1},"decl":"Lean.MVarId.intros._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_MVarId_intros___boxed"},
+{"boxed":"l_Lean_Meta_getIntrosSize___boxed","by_library":{"Aesop":1,"Mathlib":1},"decl":"Lean.Meta.getIntrosSize","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_getIntrosSize"},
+{"boxed":"l_Lean_Meta_intro1Core___boxed","by_library":{"Aesop":2,"Batteries":3,"Lean":41,"Mathlib":33},"decl":"Lean.Meta.intro1Core","form":"call","modules":48,"references":79,"symbol":"l_Lean_Meta_intro1Core"},
+{"boxed":"l_Lean_Meta_introNCore___boxed","by_library":{"Aesop":3,"Lean":35,"Mathlib":13},"decl":"Lean.Meta.introNCore","form":"call","modules":25,"references":51,"symbol":"l_Lean_Meta_introNCore"},
+{"boxed":"l_Lean_Meta_mkFreshBinderNameForTacticCore___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkFreshBinderNameForTacticCore._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkFreshBinderNameForTacticCore___redArg"},
+{"boxed":"l_Lean_Meta_mkFreshBinderNameForTactic___redArg___boxed","by_library":{"Lean":9,"Mathlib":4},"decl":"Lean.Meta.mkFreshBinderNameForTactic._redArg","form":"call","modules":9,"references":13,"symbol":"l_Lean_Meta_mkFreshBinderNameForTactic___redArg"},
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":1,"Lean":9},"decl":"Lean.Meta.tactic.hygienic","form":"global","modules":8,"references":11,"symbol":"l_Lean_Meta_tactic_hygienic"}
+]}
