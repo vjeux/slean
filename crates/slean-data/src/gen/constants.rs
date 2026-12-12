@@ -54,6 +54,7 @@ lean_obj::import! {
     pap fn p_l_lean_name_reprprec_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Name_reprPrec___boxed" / 2;
     pap fn p_l_lean_opendecl_insttostring_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_OpenDecl_instToString___lam__0" / 3;
     pap fn p_l_lean_options_instbeq_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Options_instBEq___lam__0___boxed" / 2;
+    pap fn p_l_lean_persistenthashmap_stats_tostring_0() -> lean_obj::closure::Closure = "l_Lean_PersistentHashMap_Stats_toString" / 1;
     pap fn p_l_lean_reducibilityhints_compare_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ReducibilityHints_compare___boxed" / 2;
     pap fn p_l_lean_subexpr_instfromjsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instFromJsonFVarId___lam__0" / 1;
     pap fn p_l_lean_subexpr_insttojsonfvarid_lam_0_0() -> lean_obj::closure::Closure = "l_Lean_SubExpr_instToJsonFVarId___lam__0" / 1;
@@ -1836,6 +1837,21 @@ pub(crate) fn c_l_lean_options_instbeq_closed_0() -> lean_obj::Obj {
 pub(crate) fn c_l_lean_options_instinhabited() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| c_l_lean_options_empty());
+    V.get().clone()
+}
+
+/// `Lean.PersistentHashMap.instToStringStats`
+pub(crate) fn c_l_lean_persistenthashmap_insttostringstats() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| c_l_lean_persistenthashmap_insttostringstats_closed_0());
+    V.get().clone()
+}
+
+/// `Lean.PersistentHashMap.instToStringStats._closed_0`
+pub(crate) fn c_l_lean_persistenthashmap_insttostringstats_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_lean_persistenthashmap_stats_tostring_0())
+    });
     V.get().clone()
 }
 
