@@ -1483,6 +1483,9 @@ Lean.Widget = module
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.IR.EmitLLVM.instToStringRefcountKind = gen_constants::c_l_lean_ir_emitllvm_insttostringrefcountkind
+# pending (generated constants, off until their landing gate): Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1 = gen_constants::c_l_lean_librarysuggestions_selector_intersperse_closed_2_boxed_const_1
+Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2 = gen_constants::c_l_lean_librarysuggestions_librarysuggestions_closed_1_boxed_const_1_00_x40_lean_librarysuggestions_default_2105568102_hygctx_hyg_2
+# pending (generated constants, off until their landing gate): _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1 = gen_constants::c_l_private_lean_librarysuggestions_sinequanon_0_lean_librarysuggestions_sinequanon_sinequanontriggermap_closed_1_boxed_const_1
 Lean.Server.FileWorker.instTypeNameMemorizedInteractiveDiagnostics = gen_constants::c_l_lean_server_fileworker_insttypenamememorizedinteractivediagnostics
 Lean.Server.FileWorker.instTypeNameSemanticTokensState = gen_constants::c_l_lean_server_fileworker_insttypenamesemantictokensstate
 Lean.Widget.instRpcEncodableGetGoToLocationParams = gen_constants::c_l_lean_widget_instrpcencodablegetgotolocationparams
@@ -1490,6 +1493,7 @@ Lean.Widget.instRpcEncodableHighlightMatchesParams = gen_constants::c_l_lean_wid
 Lean.Widget.instRpcEncodableHighlightedMsgEmbed = gen_constants::c_l_lean_widget_instrpcencodablehighlightedmsgembed
 Lean.Widget.instRpcEncodableInfoPopup = gen_constants::c_l_lean_widget_instrpcencodableinfopopup
 Lean.Widget.instRpcEncodableMsgToInteractive = gen_constants::c_l_lean_widget_instrpcencodablemsgtointeractive
+# pending (generated constants, off until their landing gate): Lean.Server.rpcStoreRef._redArg._boxed_const_1 = gen_constants::c_l_lean_server_rpcstoreref_redarg_boxed_const_1
 Lean.Server.Test.Cancel.commandWait_for_cancel_once_command_ = gen_constants::c_l_lean_server_test_cancel_commandwait_for_cancel_once_command
 Lean.Server.Test.Cancel.tacticBlock_until_cancelled_ = gen_constants::c_l_lean_server_test_cancel_tacticblock_until_cancelled
 Lean.Server.Test.Cancel.tacticUnblock = gen_constants::c_l_lean_server_test_cancel_tacticunblock

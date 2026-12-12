@@ -2,6 +2,28 @@
 //! FR46); do not edit. Each function is a constant's value or a closed term one reads, computed
 //! once and kept persistent; a constant's is ported as its `global`.
 
+lean_obj::import! {
+    fn f_lean_internal_get_believer_trust_level(a0: lean_obj::Obj) -> u32 = "lean_internal_get_believer_trust_level";
+}
+
+/// `_private.Lean.Shell.0.Lean.defaultTrustLevel`
+pub fn c_l_private_lean_shell_0_lean_defaulttrustlevel() -> u32 {
+    c_l_private_lean_shell_0_lean_defaulttrustlevel_closed_1()
+}
+
+/// `_private.Lean.Shell.0.Lean.defaultTrustLevel._closed_0`
+pub fn c_l_private_lean_shell_0_lean_defaulttrustlevel_closed_0() -> u32 {
+    let x_1 = lean_obj::Obj::boxed(0);
+    f_lean_internal_get_believer_trust_level(x_1.clone())
+}
+
+/// `_private.Lean.Shell.0.Lean.defaultTrustLevel._closed_1`
+pub fn c_l_private_lean_shell_0_lean_defaulttrustlevel_closed_1() -> u32 {
+    let x_1 = 1u32;
+    let x_2 = c_l_private_lean_shell_0_lean_defaulttrustlevel_closed_0();
+    x_2.wrapping_add(x_1)
+}
+
 /// `_private.Lean.Shell.0.Lean.ShellOptions.process._boxed_const_1`
 pub fn c_l_private_lean_shell_0_lean_shelloptions_process_boxed_const_1() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {

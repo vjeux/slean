@@ -3,6 +3,7 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_float_ofscientific(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> f64 = "l_Float_ofScientific";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_html_syntax_contentwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_contentWith";
     fn f_l_lean_html_syntax_elementwith(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Html_Syntax_elementWith";
@@ -28,6 +29,7 @@ lean_obj::import! {
     fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
     fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
     fn f_l_private_lean_data_html_syntax_0_lean_html_syntax_parsefirstmany(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_parseFirstMany";
+    fn f_lean_float_of_nat(a0: lean_obj::Obj) -> f64 = "lean_float_of_nat";
     pap fn p_l_function_comp_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Function_comp" / 6;
     pap fn p_l_instordnat_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instOrdNat___lam__0___boxed" / 2;
     pap fn p_l_insttostringprod_redarg_lam_0_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_instToStringProd___redArg___lam__0" / 3;
@@ -706,6 +708,32 @@ pub fn c_l_lean_firefox_categories_closed_8() -> lean_obj::Obj {
 pub fn c_l_lean_firefox_categories_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("block")));
+    V.get().clone()
+}
+
+/// `Lean.Firefox.instInhabitedMilliseconds.default`
+pub fn c_l_lean_firefox_instinhabitedmilliseconds_default() -> f64 {
+    c_l_lean_firefox_instinhabitedmilliseconds_default_closed_0()
+}
+
+/// `Lean.Firefox.instInhabitedMilliseconds.default._closed_0`
+pub fn c_l_lean_firefox_instinhabitedmilliseconds_default_closed_0() -> f64 {
+    let x_1 = 0u64;
+    x_1 as f64
+}
+
+/// `Lean.FuzzyMatching.fuzzyMatchScore?._closed_0`
+pub fn c_l_lean_fuzzymatching_fuzzymatchscore_x3f_closed_0() -> f64 {
+    let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+    f_lean_float_of_nat(x_1.clone())
+}
+
+/// `Lean.FuzzyMatching.fuzzyMatchScore?._closed_3._boxed_const_1`
+pub fn c_l_lean_fuzzymatching_fuzzymatchscore_x3f_closed_3_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_fuzzymatching_fuzzymatchscore_x3f_closed_0();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
     V.get().clone()
 }
 
@@ -4596,6 +4624,16 @@ pub fn c_l_lean_termm_x21_00_closed_9() -> lean_obj::Obj {
     V.get().clone()
 }
 
+/// `_private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.Firefox.Profile.export.spec_6._redArg._closed_0._boxed_const_1`
+pub fn c_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_firefox_profile_export_spec_6_redarg_closed_0_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_util_profiler_0_lean_firefox_getfirststart_x3f_closed_0();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
+    V.get().clone()
+}
+
 /// `_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.attrName.isAttrNameChar._closed_0._boxed_const_1`
 pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_attrname_isattrnamechar_closed_0_boxed_const_1()
 -> lean_obj::Obj {
@@ -4716,6 +4754,39 @@ pub fn c_l_private_lean_data_html_syntax_0_lean_html_syntax_text_istextchar_clos
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = 123u32;
         lean_obj::Obj::boxed(x_1 as usize)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._boxed_const_1`
+pub fn c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_closed_0();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
+    V.get().clone()
+}
+
+/// `_private.Lean.Util.Profiler.0.Lean.Firefox.addTrace.go._closed_0`
+pub fn c_l_private_lean_util_profiler_0_lean_firefox_addtrace_go_closed_0() -> f64 {
+    let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+    let x_2 = 1u8;
+    let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+    f_l_float_ofscientific(x_3.clone(), x_2, x_1.clone())
+}
+
+/// `_private.Lean.Util.Profiler.0.Lean.Firefox.getFirstStart?._closed_0`
+pub fn c_l_private_lean_util_profiler_0_lean_firefox_getfirststart_x3f_closed_0() -> f64 {
+    let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+    f_lean_float_of_nat(x_1.clone())
+}
+
+/// `WellFounded.opaqueFix₃._at_._private.Lean.Util.Profiler.0.Lean.Firefox.collideThreads.collideSamples.spec_0._redArg._boxed_const_1`
+pub fn c_l_wellfounded_opaquefix_u2083_at_00_private_lean_util_profiler_0_lean_firefox_collidethreads_collidesamples_spec_0_redarg_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_firefox_instinhabitedmilliseconds_default();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
     });
     V.get().clone()
 }

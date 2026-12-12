@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f3e6d081a0ff4c58
+//! ports.txt fingerprint: 89bfbe551317eedd
 
 lean_obj::export! {
     module lean_compiler_ir_emitllvm = "Lean.Compiler.IR.EmitLLVM";
@@ -228,8 +228,10 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_LibrarySuggestions___librarySuggestions___closed__1___boxed__const__1_00___x40_Lean_LibrarySuggestions_Default_2105568102____hygCtx___hyg_2_];
+    globals [];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_LibrarySuggestions___librarySuggestions___closed__1___boxed__const__1_00___x40_Lean_LibrarySuggestions_Default_2105568102____hygCtx___hyg_2_ "Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2"] meta [];
+    global l_Lean_LibrarySuggestions___librarySuggestions___closed__1___boxed__const__1_00___x40_Lean_LibrarySuggestions_Default_2105568102____hygCtx___hyg_2_ = crate::gen_constants::c_l_lean_librarysuggestions_librarysuggestions_closed_1_boxed_const_1_00_x40_lean_librarysuggestions_default_2105568102_hygctx_hyg_2;
 }
 
 lean_obj::export! {
@@ -5321,10 +5323,25 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lean_librarysuggestions_basic_pending;
+    global l_Lean_LibrarySuggestions_Selector_intersperse___closed__2___boxed__const__1 = crate::gen_constants::c_l_lean_librarysuggestions_selector_intersperse_closed_2_boxed_const_1;
+}
+
+lean_obj::export! {
+    pending lean_librarysuggestions_sinequanon_pending;
+    global l___private_Lean_LibrarySuggestions_SineQuaNon_0__Lean_LibrarySuggestions_SineQuaNon_sineQuaNonTriggerMap___closed__1___boxed__const__1 = crate::gen_constants::c_l_private_lean_librarysuggestions_sinequanon_0_lean_librarysuggestions_sinequanon_sinequanontriggermap_closed_1_boxed_const_1;
+}
+
+lean_obj::export! {
     pending lean_server_fileworker_semantichighlighting_pending;
     global l_Lean_Server_FileWorker_noHighlightKinds = crate::server::file_worker::semantic_highlighting::no_highlight_kinds;
     global l_Lean_Server_FileWorker_docKinds = crate::server::file_worker::semantic_highlighting::doc_kinds;
     global l_Lean_Server_FileWorker_keywordSemanticTokenMap = crate::server::file_worker::semantic_highlighting::keyword_semantic_token_map;
+}
+
+lean_obj::export! {
+    pending lean_server_rpc_basic_pending;
+    global l_Lean_Server_rpcStoreRef___redArg___boxed__const__1 = crate::gen_constants::c_l_lean_server_rpcstoreref_redarg_boxed_const_1;
 }
 
 lean_obj::export! {
