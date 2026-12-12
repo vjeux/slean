@@ -10,9 +10,8 @@
 //!   the oracle can tell a test that ran slean from one that did not.
 //! - With `SLEAN_RUST_CHECK` and `SLEAN_RUST_CHECK_LOG` set, every process first appends
 //!   `{"check": <spec>, "ported": [<modules>], "pid": <pid>, "args": [<argv>]}` to the log (each
-//!   mismatch line carries the same `pid`, so it can be traced to its item), and with
-//!   `SLEAN_CROSSCHECK` and `SLEAN_CROSSCHECK_LOG` set, `{"crosscheck": <value>}`, so that a run
-//!   with no mismatch can be told from a run that checked nothing.
+//!   mismatch line carries the same `pid`, so it can be traced to its item), so that a run with
+//!   no mismatch can be told from a run that checked nothing.
 //!
 //! `slean check FILE.ndjson [-j THREADS] [--stats] [--only NAME]... [--slowest N]` checks a
 //! lean4export NDJSON export with slean's kernel, with the Lean Kernel Arena's exit codes:
@@ -402,12 +401,6 @@ fn announce_checks() {
                     .join(", ")
             ),
         );
-    }
-    if let (Ok(v), Some(log)) = (
-        std::env::var("SLEAN_CROSSCHECK"),
-        std::env::var_os("SLEAN_CROSSCHECK_LOG"),
-    ) {
-        append(log, format!("{{\"crosscheck\": \"{}\"}}\n", esc(&v)));
     }
 }
 

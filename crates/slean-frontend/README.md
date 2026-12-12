@@ -27,9 +27,8 @@ Without `SLEAN_LINK_ARGS` (set by `cargo xtask slean`), `cargo build` produces a
 
 ## Replacing Lean's C++ with Rust
 
-A function marked `#[unsafe(no_mangle)]` (or `export_name`) in any workspace crate that `slean-cli` depends on replaces Lean's C/C++ definition of the same symbol. `cargo xtask slean` finds these functions by scanning the crates' sources. It copies Lean's archives to `target/slean/cpp` with each replaced definition renamed to `slean_cpp_<symbol>`, and keeps those originals linked. The scan does not evaluate `cfg`, so never gate such a function behind a feature: turn a replacement on or off with the dependency edge.
+A function exported under a C symbol (export!'s native form, or `#[unsafe(no_mangle)]` in tier 1) in any workspace crate that `slean-cli` depends on replaces Lean's C/C++ definition of the same symbol. `cargo xtask slean` finds these functions by scanning the crates' sources. It copies Lean's archives to `target/slean/cpp` with each replaced definition renamed out of the way (`slean_cpp_<symbol>`). The scan does not evaluate `cfg`, so never gate such a function behind a feature: turn a replacement on or off with the dependency edge. A change is held to stock Lean's outcomes by the oracle (spec 013 FR8 for the kernel).
 
-- `SLEAN_CROSSCHECK=1` cross-checks each wrapped function against its C++ original on every call ([`slean_leanobj::crosscheck`](../slean-leanobj/src/crosscheck.rs)). The C++ runs twice (a warm-up, then the compared run), then the Rust port runs. Any difference aborts: in the result's structure, scalars and sharing, or in the number of Lean objects allocated, which `maxHeartbeats` counts. Results that update large shared objects, like a metavariable context, are compared by their differences from the input.
 - `cargo xtask cpp-usage [--symbols]` lists the C/C++ object files slean still needs and the symbols it references in each. This is the work list.
 
 The ports are faithful to Lean's allocation and reference-counting behavior, which decides what Lean caches and what it counts as heartbeats. The expression utilities live in [slean-leanobj](../slean-leanobj), shared with the kernel port. `src/cpp` holds their C exports and the frontend's own ports: `instantiateMVars`, dynamic libraries, build configuration.
@@ -37,8 +36,7 @@ The ports are faithful to Lean's allocation and reference-counting behavior, whi
 ## Validating
 
 ```
-cargo xtask oracle lean-tests --slean $PWD/target/release/slean                     # Lean's own test suite
-SLEAN_CROSSCHECK=1 cargo xtask oracle lean-tests --slean $PWD/target/release/slean  # same, cross-checked
+cargo xtask oracle lean-tests --slean $PWD/target/release/slean  # Lean's own test suite
 ```
 
 ## Regenerating EXTERNS.md

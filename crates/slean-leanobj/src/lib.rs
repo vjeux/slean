@@ -10,8 +10,7 @@
 //!   behavior of the C++: they allocate the same Lean objects in the same order, hold
 //!   references where the C++ does (reference counts decide what is cached), and count the
 //!   same heartbeats, so `maxHeartbeats` behaves identically. slean-frontend exports them under
-//!   the C symbols of the C++ functions and cross-checks them against the C++ originals call by
-//!   call (`SLEAN_CROSSCHECK=1`).
+//!   the C symbols of the C++ functions.
 //!
 //! Runtime: slean-rt's API-only mirror of `lean.h`, so this crate works with whichever Lean
 //! runtime the binary links.
