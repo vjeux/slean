@@ -46,3 +46,6 @@ theorem match_hole (n : Nat) : n * 1 = n :=
   match n with
   | 0 => sorry
   | k + 1 => by simp
+
+-- A data hole: a closed candidate is kernel-checked as a definition, not a theorem.
+def data_hole : Nat → Nat := sorry

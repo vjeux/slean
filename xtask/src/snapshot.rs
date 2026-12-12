@@ -342,6 +342,7 @@ fn e2e_candidates() -> Vec<Vec<&'static str>> {
         vec!["exact h1", "omega", "rfl", "simp [h1]"],
         vec!["simp", "rfl", "omega", "exact h"],
         vec!["rfl", "simp", "decide", "exact absurd"],
+        vec!["exact fun n => n", "exact id", "rfl", "exact 0"],
     ]
 }
 
@@ -464,17 +465,17 @@ fn run_test(
         matches!(err, Err(LspError::Rpc { code: -32602, .. })),
         || format!("{err:?}"),
     );
-    // FR2: term-mode `sorry` holes (the last seven of the file).
+    // FR2: term-mode `sorry` holes (the last eight of the file).
     let n_holes = holes.len();
-    // The file's last seven holes are terms: `:= sorry`, an argument, inside `exact`, a `have`'s
-    // value, a `calc` step, under a `fun` binder and in a `match` arm.
+    // The file's last eight holes are terms: `:= sorry`, an argument, inside `exact`, a `have`'s
+    // value, a `calc` step, under a `fun` binder, in a `match` arm and a data hole.
     c.check(
         "term-mode holes are captured as such (inside a tactic too), the others as tactic holes",
-        kinds.iter().filter(|k| **k).count() == 7 && kinds[n_holes - 7..].iter().all(|k| *k),
+        kinds.iter().filter(|k| **k).count() == 8 && kinds[n_holes - 8..].iter().all(|k| *k),
         || format!("{kinds:?}"),
     );
     let term_cap = s
-        .capture(holes[n_holes - 6].line, holes[n_holes - 6].character, None)
+        .capture(holes[n_holes - 7].line, holes[n_holes - 7].character, None)
         .map_err(|e| format!("capture: {e}"))?;
     c.check(
         "a term-mode hole's goal is its expected type, in its local context",
@@ -486,10 +487,10 @@ fn run_test(
     // Under a `fun` binder, the bound variable is in the hole's context; in a `match` arm, the
     // goal is the arm's instance.
     let fun_cap = s
-        .capture(holes[n_holes - 2].line, holes[n_holes - 2].character, None)
+        .capture(holes[n_holes - 3].line, holes[n_holes - 3].character, None)
         .map_err(|e| format!("capture (fun): {e}"))?;
     let match_cap = s
-        .capture(holes[n_holes - 1].line, holes[n_holes - 1].character, None)
+        .capture(holes[n_holes - 2].line, holes[n_holes - 2].character, None)
         .map_err(|e| format!("capture (match): {e}"))?;
     c.check(
         "term holes under a `fun` binder and in a `match` arm see their binders and instance",
@@ -500,6 +501,28 @@ fn run_test(
                 .as_str()
                 .is_some_and(|g| g.trim_end().ends_with("⊢ 0 * 1 = 0")),
         || format!("{fun_cap} {match_cap}"),
+    );
+    // A data hole's closed candidate is kernel-checked (as a definition).
+    let data_cap = s
+        .capture(holes[n_holes - 1].line, holes[n_holes - 1].character, None)
+        .map_err(|e| format!("capture (data): {e}"))?;
+    let data_id = data_cap["snapshotId"]
+        .as_str()
+        .unwrap_or_default()
+        .to_string();
+    let data_b = s
+        .branch(
+            &data_id,
+            &["exact fun n => n".to_string(), "exact 0".to_string()],
+            &BranchArgs::default(),
+        )
+        .map_err(|e| format!("branch (data): {e}"))?;
+    c.check(
+        "a data hole's closed candidate is kernel-checked, a wrong one is not closed",
+        closed(&data_b, "exact fun n => n")
+            && data_b["results"][0]["kernelChecked"] == true
+            && !closed(&data_b, "exact 0"),
+        || data_b.to_string(),
     );
     // FR2: a capture on a tactic that is not a `sorry` (the `omega` after `have h2 … := sorry`)
     // takes the goals before that tactic: a search can restart from any step of a proof.

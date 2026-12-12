@@ -645,11 +645,28 @@ fn kernel_check(
         crate::support::name(&["_slean_snapshot_check"]),
         Nat::small(n as usize),
     );
-    let decl = Declaration::thm_decl(TheoremVal::mk(
-        ConstantVal::mk(name.clone(), level_params, ty),
-        val,
-        List::from_vec(vec![name]),
-    ));
+    // A proposition is checked as a theorem; a data hole (`def f : Nat → Nat := sorry`) as an
+    // opaque definition, the kernel refusing a theorem whose type is not a proposition.
+    let is_prop = lean_calls::lean::meta::infer_type::is_prop(m, ty.clone()).unwrap_or(true);
+    let decl = if is_prop {
+        Declaration::thm_decl(TheoremVal::mk(
+            ConstantVal::mk(name.clone(), level_params, ty),
+            val,
+            List::from_vec(vec![name]),
+        ))
+    } else {
+        use lean_types::lean::declaration::{
+            DefinitionSafety, DefinitionVal, DefinitionValApi as _, ReducibilityHints,
+            ReducibilityHintsApi as _,
+        };
+        Declaration::defn_decl(DefinitionVal::mk(
+            ConstantVal::mk(name.clone(), level_params, ty),
+            val,
+            ReducibilityHints::opaque(),
+            DefinitionSafety::Safe,
+            List::from_vec(vec![name]),
+        ))
+    };
     let r = lean_calls::lean::environment::add_decl_check(
         env,
         max_heartbeats,
