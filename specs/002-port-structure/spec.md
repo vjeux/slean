@@ -50,7 +50,7 @@ Lean's implementation (about 210k lines of Lean: elaborator, Meta, tactics, comp
 |---|---|---|
 | FR1 | `xtask porting` | CI |
 | FR2 | `xtask abi-gen`; `xtask abi-selftest`; `xtask layout-fields` | unit |
-| FR3 | `xtask abi-gen`; `xtask abi-selftest`; `oracle slean-tests` (tests/lean/meta/forward_entries.lean: entries that only compiled call-site specializations in other modules reach, called through evalConst; tests/lean/meta/mk_binding_entries.lean: MkBinding's visit/elimApp/mkAuxMVarType over the state's own cache, and Simp's preprocess, through evalConst) | unit, integration |
+| FR3 | `xtask abi-gen`; `xtask abi-selftest`; `oracle slean-tests` (tests/lean/meta/forward_entries.lean: entries that only compiled call-site specializations in other modules reach, called through evalConst; tests/lean/meta/mk_binding_entries.lean: MkBinding's visit/elimApp/mkAuxMVarType over the state's own cache, and Simp's preprocess, through evalConst; tests/lean/sym/eval_ground_core_entry.lean: Sym.Simp.evalGround as a simproc value, the file's code calling evalGroundCore._redArg; tests/lean/sym/denote_ring_expr_core_entry.lean: the monad-generic denoteRingExpr calling denoteRingExprCore.go._redArg with its dictionaries) | unit, integration |
 | FR4 | `xtask slean` | integration |
 | FR5 | `xtask abi-gen`; `oracle lean-tests` | unit, integration |
 | FR6 | `oracle heartbeats`; `oracle lean-tests` | integration |
