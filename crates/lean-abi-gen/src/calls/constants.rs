@@ -711,9 +711,11 @@ impl Tr<'_> {
                         // query (`lean_internal_*`, exported by the runtime) imported by its
                         // C symbol.
                         let a = |i: usize, borrow: bool| arg(&args[i], &types, borrow);
+                        // A `Nat`'s low 64 bits (`lean_uint64_of_nat`): `IntN.ofNat`/`USize.ofNat`
+                        // are `n mod 2^N`, a literal of 2^64 or more included.
                         let nat = |i: usize| {
                             format!(
-                                "<lean_obj::Nat as lean_obj::Value>::cast_ref({}).to_u64().expect(\"a literal below 2^64\")",
+                                "({{ let n = <lean_obj::Nat as lean_obj::Value>::cast_ref({}); n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) }})",
                                 a(i, true)
                             )
                         };
@@ -1791,6 +1793,51 @@ mod tests {
             "{:?}",
             out.skipped
         );
+    }
+
+    /// spec 016 FR46: an inline `IntN.ofNat`/`USize.ofNat` takes its `Nat`'s low bits, as
+    /// `lean_uint64_of_nat` does: a literal of 2^64 or more is `n mod 2^N`, not a panic (the
+    /// big-Nat sweep: the translation expected a literal below 2^64).
+    #[test]
+    fn an_int_of_nat_of_a_big_literal_takes_its_low_bits() {
+        use slean_ir::types::ExternEntry;
+        let of_nat = Decl::Extern {
+            name: n("Int64.ofNat"),
+            params: vec![Param {
+                x: 1,
+                borrow: false,
+                ty: IrType::Object,
+            }],
+            ty: IrType::UInt64,
+            ext: vec![ExternEntry::Standard(n("all"), "lean_int64_of_nat".into())],
+        };
+        // 2^64 + 5.
+        let big = Instr::Vdecl(
+            1,
+            IrType::Object,
+            Expr::Lit(LitVal::Num(Nat::Big(vec![5, 1])), LitObj(0)),
+        );
+        let c = Decl::Fdecl {
+            name: n("M.i"),
+            params: vec![],
+            ty: IrType::UInt64,
+            body: FnBody {
+                instrs: vec![
+                    big,
+                    Instr::Vdecl(
+                        2,
+                        IrType::UInt64,
+                        Expr::Fap(n("Int64.ofNat"), vec![Arg::Var(1)]),
+                    ),
+                ],
+                term: ret(2),
+            },
+            info: Default::default(),
+        };
+        let out = run(&[c], vec![of_nat], &["M.i"]);
+        let f = &out.fns["c_l_m_i"];
+        assert!(f.contains("n.limbs().map_or(0, |l| l[0])"), "{f}");
+        assert!(!f.contains("expect("), "{f}");
     }
 
     /// spec 016 FR46: another module's straight-line scalar constant is computed in place.
