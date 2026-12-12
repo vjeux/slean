@@ -1,0 +1,10 @@
+{"module": "Lean.Parser.Do", "symbols": [
+{"boxed":null,"by_library":{"Lean":23,"Mathlib":1},"decl":"Lean.Parser.Do","form":"init","modules":23,"references":24,"symbol":"initialize_Lean_Parser_Do"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Term.doSeq","form":"global","modules":1,"references":1,"symbol":"l_Lean_Parser_Term_doSeq"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Term.doSeq.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Term_doSeq_formatter___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Term.doSeq.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Term_doSeq_parenthesizer___boxed"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Parser.Term.getDoElems","form":"call","modules":2,"references":2,"symbol":"l_Lean_Parser_Term_getDoElems"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Term.leftArrow","form":"global","modules":1,"references":1,"symbol":"l_Lean_Parser_Term_leftArrow"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Term.leftArrow.formatter._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Term_leftArrow_formatter___boxed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Term.leftArrow.parenthesizer._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Parser_Term_leftArrow_parenthesizer___boxed"}
+]}

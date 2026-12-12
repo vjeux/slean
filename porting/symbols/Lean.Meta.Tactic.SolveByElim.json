@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Tactic.SolveByElim", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.SolveByElim","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_SolveByElim"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.SolveByElim.SolveByElimConfig.requireUsingAll","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_SolveByElim_SolveByElimConfig_requireUsingAll"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Meta.SolveByElim.SolveByElimConfig.withDischarge","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_SolveByElim_SolveByElimConfig_withDischarge"},
+{"boxed":"l_Lean_Meta_SolveByElim_mkAssumptionSet___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.SolveByElim.mkAssumptionSet","form":"call","modules":3,"references":3,"symbol":"l_Lean_Meta_SolveByElim_mkAssumptionSet"},
+{"boxed":"l_Lean_Meta_SolveByElim_solveByElim___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.SolveByElim.solveByElim","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_SolveByElim_solveByElim"}
+]}

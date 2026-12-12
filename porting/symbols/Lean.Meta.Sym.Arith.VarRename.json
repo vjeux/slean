@@ -1,0 +1,9 @@
+{"module": "Lean.Meta.Sym.Arith.VarRename", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Sym.Arith.VarRename","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Sym_Arith_VarRename"},
+{"boxed":null,"by_library":{"Lean":14},"decl":"Lean.Grind.CommRing.Expr.collectVars","form":"call","modules":4,"references":14,"symbol":"l_Lean_Grind_CommRing_Expr_collectVars"},
+{"boxed":"l_Lean_Grind_CommRing_Expr_renameVars___boxed","by_library":{"Lean":22},"decl":"Lean.Grind.CommRing.Expr.renameVars","form":"call","modules":5,"references":22,"symbol":"l_Lean_Grind_CommRing_Expr_renameVars"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Mon.collectVars","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Mon_collectVars"},
+{"boxed":"l_Lean_Grind_CommRing_Mon_renameVars___boxed","by_library":{"Lean":1},"decl":"Lean.Grind.CommRing.Mon.renameVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Grind_CommRing_Mon_renameVars"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Grind.CommRing.Poly.collectVars","form":"closure","modules":3,"references":3,"symbol":"l_Lean_Grind_CommRing_Poly_collectVars"},
+{"boxed":"l_Lean_Grind_CommRing_Poly_renameVars___boxed","by_library":{"Lean":3},"decl":"Lean.Grind.CommRing.Poly.renameVars","form":"call","modules":3,"references":3,"symbol":"l_Lean_Grind_CommRing_Poly_renameVars"}
+]}

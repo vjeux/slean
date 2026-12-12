@@ -1,0 +1,17 @@
+{"module": "Lean.Elab.PreDefinition.FixedParams", "symbols": [
+{"boxed":null,"by_library":{"Lean":6},"decl":"Lean.Elab.PreDefinition.FixedParams","form":"init","modules":6,"references":6,"symbol":"initialize_Lean_Elab_PreDefinition_FixedParams"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_buildArgs___redArg___boxed","by_library":{"Lean":13},"decl":"Lean.Elab.FixedParamPerm.buildArgs._redArg","form":"call","modules":6,"references":13,"symbol":"l_Lean_Elab_FixedParamPerm_buildArgs___redArg"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_instantiateForall___boxed","by_library":{"Lean":7},"decl":"Lean.Elab.FixedParamPerm.instantiateForall","form":"call","modules":6,"references":7,"symbol":"l_Lean_Elab_FixedParamPerm_instantiateForall"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_instantiateLambda___boxed","by_library":{"Lean":13},"decl":"Lean.Elab.FixedParamPerm.instantiateLambda","form":"call","modules":6,"references":13,"symbol":"l_Lean_Elab_FixedParamPerm_instantiateLambda"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_isFixed___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.FixedParamPerm.isFixed","form":"call","modules":3,"references":3,"symbol":"l_Lean_Elab_FixedParamPerm_isFixed"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_numFixed___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.FixedParamPerm.numFixed","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_FixedParamPerm_numFixed"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_pickFixed___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.FixedParamPerm.pickFixed._redArg","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_FixedParamPerm_pickFixed___redArg"},
+{"boxed":"l_Lean_Elab_FixedParamPerm_pickVarying___redArg___boxed","by_library":{"Lean":9},"decl":"Lean.Elab.FixedParamPerm.pickVarying._redArg","form":"call","modules":5,"references":9,"symbol":"l_Lean_Elab_FixedParamPerm_pickVarying___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.FixedParamPerms.erase","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_FixedParamPerms_erase"},
+{"boxed":"l_Lean_Elab_FixedParamPerms_fixedArePrefix___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.FixedParamPerms.fixedArePrefix","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_FixedParamPerms_fixedArePrefix"},
+{"boxed":"l_Lean_Elab_getFixedParamPerms___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.getFixedParamPerms","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_getFixedParamPerms"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.getFixedParamPerms._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Elab_getFixedParamPerms___boxed"},
+{"boxed":"l_Lean_Elab_getParamRevDeps___boxed","by_library":{"Lean":1},"decl":"Lean.Elab.getParamRevDeps","form":"call","modules":1,"references":1,"symbol":"l_Lean_Elab_getParamRevDeps"},
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.instInhabitedFixedParamPerms.default","form":"global","modules":3,"references":3,"symbol":"l_Lean_Elab_instInhabitedFixedParamPerms_default"},
+{"boxed":"l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl___boxed","by_library":{"Lean":5},"decl":"_private.Lean.Elab.PreDefinition.FixedParams.0.Lean.Elab.FixedParamPerm.forallTelescopeImpl","form":"call","modules":5,"references":5,"symbol":"l___private_Lean_Elab_PreDefinition_FixedParams_0__Lean_Elab_FixedParamPerm_forallTelescopeImpl"}
+]}

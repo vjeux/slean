@@ -1,0 +1,585 @@
+//! `cargo xtask repl diff` (spec 034 FR5): the differential harness of `slean repl`. The same
+//! inputs go through the reference REPL (leanprover-community/repl built with stock Lean) and a
+//! candidate (by default `slean repl`), and their outputs (stdout and stderr together, as the
+//! REPL's own test script captures them) are compared byte for byte: the reference REPL's own
+//! test suite, generated inputs (malformed JSON, unknown fields, invalid and stale ids, empty and
+//! very large inputs, pickling round trips, every option), and recorded sessions. Any difference
+//! fails. Each run of a test goes through `corpus golden`'s runner (spec 041 FR11).
+
+use crate::corpus::golden::{Side, run_one, tests_in};
+use std::path::{Path, PathBuf};
+
+/// The environment both sides run in, on top of `HOME` and `PATH`: no backtraces after a
+/// `PANIC` message (both runtimes honor `LEAN_BACKTRACE=0`), as their addresses differ from run
+/// to run of the same binary (address-space layout randomization); everything else is compared
+/// byte for byte.
+const RUN_ENV: &[(&str, &str)] = &[("LEAN_BACKTRACE", "0")];
+
+pub const USAGE: &str = "\
+  repl diff --repl DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
+            [--candidate-toolchain TC] [--suites reference,generated,sessions] [--sessions DIR]
+            [--out DIR] [--timeout SECS]
+      spec 034 FR5: every input through the reference REPL (DIR, a leanprover-community/repl
+      checkout built by `lake build` with TC, default elan's v4.36.0, on PATH) and the
+      candidate (default `<repo>/target/slean-toolchain/bin/lean repl`, its toolchain first on
+      PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
+      the generated inputs (each in a fresh directory) and recorded sessions (DIR2/*.in, with
+      --sessions DIR2). Fails on any difference; outputs under OUT (default
+      $TMPDIR/slean-repl-diff).
+  repl inputs --out DIR
+      Writes the generated inputs (`repl diff`'s generated suite) as DIR/<name>.in.";
+
+/// The generated inputs (spec 034 FR5): one REPL session each, so that an input ending the
+/// process (the reference REPL exits on input it cannot parse) does not hide the others.
+pub fn generated_inputs() -> Vec<(String, String)> {
+    let q = |cmds: &[&str]| -> String { cmds.iter().map(|c| format!("{c}\n\n")).collect() };
+    let mut v: Vec<(String, String)> = vec![
+        ("empty".into(), String::new()),
+        ("blank-lines".into(), "\n\n\n".into()),
+        (
+            "comments-only".into(),
+            "# a comment\n\n-- another\n\n".into(),
+        ),
+        (
+            "comment-between".into(),
+            q(&[
+                r##"{"cmd": "def x := 1"}"##,
+                "# comment",
+                r##"{"cmd": "#eval x", "env": 0}"##,
+            ]),
+        ),
+        (
+            "no-trailing-newline".into(),
+            r##"{"cmd": "def x := 1"}"##.into(),
+        ),
+        (
+            "multiline-json".into(),
+            "{\n  \"cmd\":\n    \"def y := 2\"\n}\n\n{\"cmd\": \"#eval y\", \"env\": 0}\n\n".into(),
+        ),
+        (
+            "whitespace-line-ends-query".into(),
+            "{\"cmd\":\n   \n\"def x := 1\"}\n\n".into(),
+        ),
+        (
+            "crlf".into(),
+            "{\"cmd\": \"def z := 3\"}\r\n\r\n{\"cmd\": \"#eval z\", \"env\": 0}\r\n\r\n".into(),
+        ),
+        // Malformed or invalid JSON commands.
+        (
+            "malformed-unterminated".into(),
+            q(&[r##"{"cmd": "def x := 1""##]),
+        ),
+        ("malformed-not-json".into(), q(&["this is not json"])),
+        (
+            "trailing-garbage".into(),
+            q(&[r##"{"cmd": "def x := 1"} junk"##]),
+        ),
+        ("json-array".into(), q(&["[1, 2, 3]"])),
+        ("json-scalar".into(), q(&["42"])),
+        ("empty-object".into(), q(&["{}"])),
+        ("wrong-field-type".into(), q(&[r##"{"cmd": 5}"##])),
+        (
+            "env-negative".into(),
+            q(&[r##"{"cmd": "def x := 1", "env": -1}"##]),
+        ),
+        (
+            "env-fraction".into(),
+            q(&[r##"{"cmd": "def x := 1", "env": 1.5}"##]),
+        ),
+        (
+            "env-huge".into(),
+            q(&[r##"{"cmd": "def x := 1", "env": 18446744073709551616}"##]),
+        ),
+        (
+            "duplicate-keys".into(),
+            q(&[r##"{"cmd": "def x := 1", "cmd": "def y := 2"}"##]),
+        ),
+        // Fields the reference REPL does not define are ignored.
+        (
+            "unknown-fields".into(),
+            q(&[
+                r##"{"cmd": "def x := 1", "foo": 1, "bar": [true]}"##,
+                r##"{"cmd": "#eval x", "env": 0, "extra": null}"##,
+                r##"{"tactic": "rfl", "proofState": 0, "cmd": "def y := 2"}"##,
+            ]),
+        ),
+        // Invalid and stale ids.
+        (
+            "stale-env".into(),
+            q(&[r##"{"cmd": "example : 1 = 1 := rfl", "env": 3}"##]),
+        ),
+        (
+            "stale-proof-state".into(),
+            q(&[r##"{"tactic": "rfl", "proofState": 0}"##]),
+        ),
+        (
+            "ids-after-use".into(),
+            q(&[
+                r##"{"cmd": "theorem t : 1 = 1 := by sorry"}"##,
+                r##"{"tactic": "rfl", "proofState": 0}"##,
+                r##"{"tactic": "rfl", "proofState": 7}"##,
+                r##"{"cmd": "#check t", "env": 1}"##,
+                r##"{"cmd": "#check t", "env": 0}"##,
+            ]),
+        ),
+        (
+            "env-after-error".into(),
+            q(&[
+                r##"{"cmd": "def a := ("}"##,
+                r##"{"cmd": "#eval 1", "env": 0}"##,
+            ]),
+        ),
+        // Pickling.
+        (
+            "pickle-missing-env".into(),
+            q(&[r##"{"pickleTo": "p.olean", "env": 4}"##]),
+        ),
+        (
+            "unpickle-missing-file".into(),
+            q(&[r##"{"unpickleEnvFrom": "missing.olean"}"##]),
+        ),
+        (
+            "unpickle-proof-state-missing-file".into(),
+            q(&[r##"{"unpickleProofStateFrom": "missing.olean"}"##]),
+        ),
+        (
+            "pickle-roundtrip".into(),
+            q(&[
+                r##"{"cmd": "def x := 41"}"##,
+                r##"{"pickleTo": "x.olean", "env": 0}"##,
+                r##"{"unpickleEnvFrom": "x.olean"}"##,
+                r##"{"cmd": "#eval x + 1", "env": 1}"##,
+            ]),
+        ),
+        (
+            "proof-state-pickle-roundtrip".into(),
+            q(&[
+                r##"{"cmd": "theorem t (n : Nat) : n + 0 = n := by sorry"}"##,
+                r##"{"pickleTo": "ps.olean", "proofState": 0}"##,
+                r##"{"unpickleProofStateFrom": "ps.olean", "env": 0}"##,
+                r##"{"tactic": "simp", "proofState": 1}"##,
+            ]),
+        ),
+        // File mode.
+        ("file-missing".into(), q(&[r##"{"path": "missing.lean"}"##])),
+        // Messages, sorries, tactics and options.
+        (
+            "messages-and-sorries".into(),
+            q(&[
+                r##"{"cmd": "theorem a : 2 + 2 = 4 := by\n  sorry\ntheorem b : False := sorry\n#eval 1 + 1\n#check (1 : Int)\nexample : 1 = 2 := rfl"}"##,
+            ]),
+        ),
+        (
+            "options".into(),
+            q(&[
+                r##"{"cmd": "theorem t (p q : Prop) (hp : p) (hq : q) : p ∧ q := by\n  constructor\n  exact hp\n  exact hq", "allTactics": true}"##,
+                r##"{"cmd": "theorem u : 1 = 1 := by sorry", "rootGoals": true}"##,
+                r##"{"cmd": "theorem v : 2 = 2 := rfl", "infotree": "original"}"##,
+                r##"{"cmd": "theorem w : 3 = 3 := rfl", "infotree": "substantive"}"##,
+                r##"{"cmd": "theorem w2 : 3 = 3 := rfl", "infotree": "nonsense"}"##,
+            ]),
+        ),
+        (
+            "tactic-errors".into(),
+            q(&[
+                r##"{"cmd": "theorem t (n : Nat) : n = n + 0 := by sorry"}"##,
+                r##"{"tactic": "exact foo", "proofState": 0}"##,
+                r##"{"tactic": "induction n", "proofState": 0}"##,
+                r##"{"tactic": "rfl", "proofState": 2}"##,
+                r##"{"tactic": "", "proofState": 0}"##,
+            ]),
+        ),
+        (
+            "unicode".into(),
+            q(&[
+                r##"{"cmd": "def «αβ» := \"é\u00e9\" ++ \"😀\"\n#eval «αβ».length\n#eval «αβ»"}"##,
+            ]),
+        ),
+        (
+            "eval-io".into(),
+            q(&[
+                r##"{"cmd": "#eval IO.println \"hi\"\n#eval (IO.eprintln \"err\" : IO Unit)\n#eval (throw (IO.userError \"boom\") : IO Unit)"}"##,
+            ]),
+        ),
+        (
+            "import-in-command".into(),
+            q(&[r##"{"cmd": "import Lean\nopen Lean in\n#eval toString `x"}"##]),
+        ),
+    ];
+    // Very large inputs: a megabyte string literal, a long chain of environments, a deep term.
+    let big = "a".repeat(1 << 20);
+    v.push((
+        "large-command".into(),
+        q(&[&format!(
+            r##"{{"cmd": "def big := \"{big}\"\n#eval big.length"}}"##
+        )]),
+    ));
+    let mut chain = vec![r##"{"cmd": "def x0 := 0"}"##.to_string()];
+    for i in 1..300 {
+        chain.push(format!(
+            r##"{{"cmd": "def x{i} := x{} + 1", "env": {}}}"##,
+            i - 1,
+            i - 1
+        ));
+    }
+    chain.push(r##"{"cmd": "#eval x299", "env": 299}"##.to_string());
+    v.push((
+        "many-commands".into(),
+        q(&chain.iter().map(String::as_str).collect::<Vec<_>>()),
+    ));
+    let depth = 600;
+    let term = format!("{}0{}", "(1 + ".repeat(depth), ")".repeat(depth));
+    v.push((
+        "deep-term".into(),
+        q(&[&format!(r##"{{"cmd": "#eval {term}"}}"##)]),
+    ));
+    v
+}
+
+/// One input's outcome: the two outputs identical or not, and how each process ended.
+#[derive(Debug)]
+pub struct Row {
+    pub suite: String,
+    pub test: String,
+    pub identical: bool,
+    /// The reference output against the suite's expected output, when it has one.
+    pub reference_as_expected: Option<bool>,
+    pub exits: [String; 2],
+}
+
+/// The two sides: the program and arguments each runs, with its toolchain.
+pub struct Sides {
+    pub reference: (Side, Vec<String>),
+    pub candidate: (Side, Vec<String>),
+}
+
+/// Runs each input (`name`, its file, the directory to run it in, its expected output if any) on
+/// both sides; outputs go to `<out>/<suite>/{reference,candidate}/<name>.out`.
+pub fn run_suite(
+    sides: &Sides,
+    suite: &str,
+    inputs: &[(String, PathBuf, CwdFor, Option<PathBuf>)],
+    out: &Path,
+    timeout_s: u64,
+) -> Result<Vec<Row>, String> {
+    let mut rows = vec![];
+    for (name, input, cwd, expected) in inputs {
+        let mut outputs = vec![];
+        let mut exits = vec![];
+        for (label, (side, cmd)) in [
+            ("reference", &sides.reference),
+            ("candidate", &sides.candidate),
+        ] {
+            let dir = out.join(suite).join(label);
+            std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+            let o = dir.join(format!("{name}.out"));
+            let wd = match cwd {
+                CwdFor::Shared(d) => d.clone(),
+                CwdFor::Fresh => {
+                    let d = dir.join(format!("{name}.cwd"));
+                    let _ = std::fs::remove_dir_all(&d);
+                    std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
+                    d
+                }
+            };
+            exits.push(run_one(side, &wd, cmd, input, &o, timeout_s, RUN_ENV)?);
+            outputs.push(std::fs::read(&o).map_err(|e| e.to_string())?);
+        }
+        let reference_as_expected = match expected {
+            Some(e) => Some(std::fs::read(e).map_err(|e| e.to_string())? == outputs[0]),
+            None => None,
+        };
+        rows.push(Row {
+            suite: suite.to_string(),
+            test: name.clone(),
+            identical: outputs[0] == outputs[1],
+            reference_as_expected,
+            exits: [exits[0].clone(), exits[1].clone()],
+        });
+    }
+    Ok(rows)
+}
+
+/// Where an input runs: a shared directory (the reference suite runs in the REPL checkout, its
+/// inputs naming `test/…` files), or a fresh one per side and input.
+#[derive(Clone, Debug)]
+pub enum CwdFor {
+    Shared(PathBuf),
+    Fresh,
+}
+
+/// The report: one line per input whose outputs differ (or whose reference output is not the
+/// suite's expected one), then totals per suite.
+pub fn report(rows: &[Row]) -> Vec<String> {
+    let mut lines = vec![];
+    for r in rows {
+        if r.identical && r.reference_as_expected != Some(false) {
+            continue;
+        }
+        lines.push(format!(
+            "{}/{}: {}{} (reference {}, candidate {})",
+            r.suite,
+            r.test,
+            if r.identical { "identical" } else { "DIFFER" },
+            match r.reference_as_expected {
+                Some(false) => "; the reference differs from the expected output",
+                _ => "",
+            },
+            r.exits[0],
+            r.exits[1],
+        ));
+    }
+    let mut suites: Vec<&str> = rows.iter().map(|r| r.suite.as_str()).collect();
+    suites.dedup();
+    for s in suites {
+        let in_suite: Vec<&Row> = rows.iter().filter(|r| r.suite == s).collect();
+        lines.push(format!(
+            "{s}: {}/{} byte-identical",
+            in_suite.iter().filter(|r| r.identical).count(),
+            in_suite.len()
+        ));
+    }
+    lines
+}
+
+/// `a b c` as a command line (the program and its arguments, split on spaces).
+fn command_line(s: &str) -> Vec<String> {
+    s.split_whitespace().map(str::to_string).collect()
+}
+
+/// The toolchain of a program `…/bin/<program>`: the directory above `bin`.
+fn toolchain_of(program: &str) -> Option<PathBuf> {
+    let p = Path::new(program);
+    let bin = p.parent()?;
+    (bin.file_name()? == "bin").then(|| bin.parent().map(Path::to_path_buf))?
+}
+
+pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
+    let with_values = [
+        "repl",
+        "reference-toolchain",
+        "candidate",
+        "candidate-toolchain",
+        "suites",
+        "sessions",
+        "out",
+        "timeout",
+    ];
+    let a = crate::util::Args::parse(args, &with_values)?;
+    a.check(&with_values)?;
+    let out = a
+        .value("out")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| std::env::temp_dir().join("slean-repl-diff"));
+    match a.positional.first().map(String::as_str) {
+        Some("inputs") => {
+            std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+            for (name, content) in generated_inputs() {
+                std::fs::write(out.join(format!("{name}.in")), content)
+                    .map_err(|e| e.to_string())?;
+            }
+            println!("repl inputs: written to {}", out.display());
+            Ok(())
+        }
+        Some("diff") => diff(&a, &out),
+        _ => Err(format!("usage:\n{USAGE}")),
+    }
+}
+
+fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
+    let repl = PathBuf::from(
+        a.value("repl")
+            .ok_or(format!("--repl DIR is required\n{USAGE}"))?,
+    );
+    let repl = std::fs::canonicalize(&repl).map_err(|e| format!("{}: {e}", repl.display()))?;
+    let reference_tc = match a.value("reference-toolchain") {
+        Some(t) => PathBuf::from(t),
+        None => crate::gen_check::lean_sysroot()?,
+    };
+    let reference_bin = repl.join(".lake/build/bin/repl");
+    if !reference_bin.is_file() {
+        return Err(format!(
+            "{}: not built (run `lake build` in {} with the reference toolchain)",
+            reference_bin.display(),
+            repl.display()
+        ));
+    }
+    let candidate = match a.value("candidate") {
+        Some(c) => command_line(c),
+        None => vec![
+            crate::snapshot::default_slean().display().to_string(),
+            "repl".to_string(),
+        ],
+    };
+    let candidate_tc = match a.value("candidate-toolchain") {
+        Some(t) => PathBuf::from(t),
+        None => toolchain_of(&candidate[0]).unwrap_or_else(|| reference_tc.clone()),
+    };
+    let sides = Sides {
+        reference: (
+            Side {
+                tree: repl.clone(),
+                toolchain: reference_tc,
+            },
+            vec![reference_bin.display().to_string()],
+        ),
+        candidate: (
+            Side {
+                tree: repl.clone(),
+                toolchain: candidate_tc,
+            },
+            candidate,
+        ),
+    };
+    let timeout: u64 = a
+        .value("timeout")
+        .and_then(|t| t.parse().ok())
+        .unwrap_or(600);
+    let suites: Vec<String> = a
+        .value("suites")
+        .unwrap_or(if a.value("sessions").is_some() {
+            "reference,generated,sessions"
+        } else {
+            "reference,generated"
+        })
+        .split(',')
+        .map(str::to_string)
+        .collect();
+    let _ = std::fs::remove_dir_all(out);
+    std::fs::create_dir_all(out).map_err(|e| e.to_string())?;
+    let mut rows = vec![];
+    for suite in &suites {
+        let inputs: Vec<(String, PathBuf, CwdFor, Option<PathBuf>)> = match suite.as_str() {
+            "reference" => {
+                let dir = repl.join("test");
+                tests_in(&dir)?
+                    .into_iter()
+                    .map(|t| {
+                        let input = dir.join(format!("{t}.in"));
+                        let expected = dir.join(format!("{t}.expected.out"));
+                        (t, input, CwdFor::Shared(repl.clone()), Some(expected))
+                    })
+                    .collect()
+            }
+            "generated" => {
+                let dir = out.join("generated-inputs");
+                std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+                let mut v = vec![];
+                for (name, content) in generated_inputs() {
+                    let f = dir.join(format!("{name}.in"));
+                    std::fs::write(&f, content).map_err(|e| e.to_string())?;
+                    v.push((name, f, CwdFor::Fresh, None));
+                }
+                v
+            }
+            "sessions" => {
+                let dir = PathBuf::from(
+                    a.value("sessions")
+                        .ok_or("the sessions suite needs --sessions DIR")?,
+                );
+                let mut names: Vec<String> = std::fs::read_dir(&dir)
+                    .map_err(|e| format!("{}: {e}", dir.display()))?
+                    .flatten()
+                    .filter_map(|e| {
+                        let n = e.file_name().to_string_lossy().to_string();
+                        n.strip_suffix(".in").map(str::to_string)
+                    })
+                    .collect();
+                names.sort();
+                names
+                    .into_iter()
+                    .map(|n| {
+                        let input = dir.join(format!("{n}.in"));
+                        (n, input, CwdFor::Fresh, None)
+                    })
+                    .collect()
+            }
+            s => {
+                return Err(format!(
+                    "unknown suite {s} (reference, generated, sessions)"
+                ));
+            }
+        };
+        rows.extend(run_suite(&sides, suite, &inputs, out, timeout)?);
+    }
+    for l in report(&rows) {
+        println!("{l}");
+    }
+    println!("outputs: {}", out.display());
+    let differing = rows.iter().filter(|r| !r.identical).count();
+    if differing == 0 {
+        Ok(())
+    } else {
+        Err(format!(
+            "repl diff: {differing} of {} inputs differ (spec 034 FR5)",
+            rows.len()
+        ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// spec 034 FR5: the generated inputs are distinct sessions covering the protocol's edge cases
+    /// (malformed JSON, unknown fields, stale ids, empty and very large inputs, pickling).
+    #[test]
+    fn repl_diff_generated_inputs_cover_the_edge_cases() {
+        let inputs = generated_inputs();
+        let mut names: Vec<&str> = inputs.iter().map(|(n, _)| n.as_str()).collect();
+        let n = names.len();
+        names.sort();
+        names.dedup();
+        assert_eq!(names.len(), n, "input names are unique");
+        for want in [
+            "empty",
+            "malformed-not-json",
+            "unknown-fields",
+            "stale-env",
+            "stale-proof-state",
+            "pickle-roundtrip",
+            "large-command",
+            "many-commands",
+        ] {
+            assert!(names.contains(&want), "{want}");
+        }
+        let large = &inputs.iter().find(|(n, _)| n == "large-command").unwrap().1;
+        assert!(large.len() > 1 << 20);
+        // No input carries the extensions' key: every generated input is a reference input.
+        assert!(inputs.iter().all(|(_, c)| !c.contains("\"slean\"")));
+    }
+
+    /// spec 034 FR5: both sides run every input, and any difference in their outputs is
+    /// reported (here `cat` against `cat`, then against `tac`).
+    #[test]
+    fn repl_diff_reports_differing_outputs() {
+        let d = std::env::temp_dir().join(format!("slean-repl-diff-test-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let input = d.join("x.in");
+        std::fs::write(&input, "a\nb\n").unwrap();
+        let side = Side {
+            tree: d.clone(),
+            toolchain: d.clone(),
+        };
+        let mk = |prog: &str| (side.clone(), vec![prog.to_string()]);
+        let inputs = vec![("x".to_string(), input, CwdFor::Fresh, None)];
+        let same = Sides {
+            reference: mk("/bin/cat"),
+            candidate: mk("/bin/cat"),
+        };
+        let rows = run_suite(&same, "t", &inputs, &d.join("o1"), 30).unwrap();
+        assert!(rows[0].identical);
+        let tac = Path::new("/usr/bin/tac");
+        if tac.exists() {
+            let different = Sides {
+                reference: mk("/bin/cat"),
+                candidate: mk("/usr/bin/tac"),
+            };
+            let rows = run_suite(&different, "t", &inputs, &d.join("o2"), 30).unwrap();
+            assert!(!rows[0].identical);
+            assert!(report(&rows)[0].starts_with("t/x: DIFFER"));
+        }
+        let _ = std::fs::remove_dir_all(&d);
+    }
+}

@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Rename", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Rename","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Rename"},
+{"boxed":"l_Lean_MVarId_rename___boxed","by_library":{"Lean":3,"Mathlib":4},"decl":"Lean.MVarId.rename","form":"call","modules":6,"references":7,"symbol":"l_Lean_MVarId_rename"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.Level", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Level","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Level"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Level.elabLevel","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Elab_Level_elabLevel"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.Meta.Order", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Order","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Order"},
+{"boxed":"l_Lean_Meta_mkFixOfMonFun___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkFixOfMonFun","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkFixOfMonFun"},
+{"boxed":"l_Lean_Meta_mkInstPiOfInstsForall___boxed","by_library":{"Lean":3},"decl":"Lean.Meta.mkInstPiOfInstsForall","form":"call","modules":1,"references":3,"symbol":"l_Lean_Meta_mkInstPiOfInstsForall"},
+{"boxed":"l_Lean_Meta_mkPackedPPRodInstance___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.mkPackedPPRodInstance","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_mkPackedPPRodInstance"},
+{"boxed":"l_Lean_Meta_toPartialOrder___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.toPartialOrder","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_toPartialOrder"}
+]}

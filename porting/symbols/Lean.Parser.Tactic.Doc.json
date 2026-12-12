@@ -1,0 +1,12 @@
+{"module": "Lean.Parser.Tactic.Doc", "symbols": [
+{"boxed":null,"by_library":{"Lean":4,"Mathlib":1},"decl":"Lean.Parser.Tactic.Doc","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Parser_Tactic_Doc"},
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":3},"decl":"Lean.Parser.Tactic.Doc.alternativeOfTactic","form":"call","modules":3,"references":6,"symbol":"l_Lean_Parser_Tactic_Doc_alternativeOfTactic"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Tactic.Doc.customTacticName._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Parser_Tactic_Doc_customTacticName___redArg"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Tactic.Doc.getTacticExtensionString","form":"call","modules":1,"references":1,"symbol":"l_Lean_Parser_Tactic_Doc_getTacticExtensionString"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Tactic.Doc.getTacticExtensions","form":"call","modules":1,"references":1,"symbol":"l_Lean_Parser_Tactic_Doc_getTacticExtensions"},
+{"boxed":"l_Lean_Parser_Tactic_Doc_isTactic___boxed","by_library":{"Lean":1,"Mathlib":2},"decl":"Lean.Parser.Tactic.Doc.isTactic","form":"call","modules":2,"references":3,"symbol":"l_Lean_Parser_Tactic_Doc_isTactic"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Parser.Tactic.Doc.knownTacticTagExt","form":"global","modules":1,"references":2,"symbol":"l_Lean_Parser_Tactic_Doc_knownTacticTagExt"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Parser.Tactic.Doc.tacticDocExtExt","form":"global","modules":1,"references":1,"symbol":"l_Lean_Parser_Tactic_Doc_tacticDocExtExt"},
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Parser.Tactic.Doc.tacticNameExt","form":"global","modules":1,"references":5,"symbol":"l_Lean_Parser_Tactic_Doc_tacticNameExt"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"Lean.Parser.Tactic.Doc.tacticTagExt","form":"global","modules":1,"references":2,"symbol":"l_Lean_Parser_Tactic_Doc_tacticTagExt"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.DiscrTree.Util", "symbols": [
+{"boxed":null,"by_library":{"Aesop":1,"Batteries":3,"Lean":5},"decl":"Lean.Meta.DiscrTree.Util","form":"init","modules":9,"references":9,"symbol":"initialize_Lean_Meta_DiscrTree_Util"},
+{"boxed":null,"by_library":{"Aesop":3,"Mathlib":2},"decl":"Lean.Meta.DiscrTree.Trie.foldValuesM._redArg","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_DiscrTree_Trie_foldValuesM___redArg"},
+{"boxed":null,"by_library":{"Aesop":3,"Batteries":1},"decl":"Lean.Meta.DiscrTree.Trie.mapArraysM._redArg","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_DiscrTree_Trie_mapArraysM___redArg"}
+]}

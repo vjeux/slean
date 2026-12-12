@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Linear.Var", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Meta.Tactic.Grind.Arith.Linear.Var","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Linear_Var"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Linear_mkVar___boxed","by_library":{"Lean":4},"decl":"Lean.Meta.Grind.Arith.Linear.mkVar","form":"call","modules":3,"references":4,"symbol":"l_Lean_Meta_Grind_Arith_Linear_mkVar"}
+]}
