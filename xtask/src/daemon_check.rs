@@ -49,6 +49,16 @@ impl Rng {
 }
 
 /// FNV-1a, to give each file its own edits under one seed.
+/// The line between the versions of a scenario file (`tests/daemon`): a file holding it is checked
+/// version by version, in order, instead of with random edits.
+const NEXT_VERSION: &str = "-- daemon-check: next version\n";
+
+/// A scenario file's versions, if it is one.
+fn scenario_versions(text: &str) -> Option<Vec<String>> {
+    text.contains(NEXT_VERSION)
+        .then(|| text.split(NEXT_VERSION).map(str::to_string).collect())
+}
+
 fn fnv1a(b: &[u8]) -> u64 {
     b.iter().fold(0xcbf2_9ce4_8422_2325, |h, &x| {
         (h ^ u64::from(x)).wrapping_mul(0x0000_0100_0000_01b3)
@@ -287,6 +297,8 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             scratch.join("sockets").display().to_string(),
         ),
         ("SLEAN_DAEMON_IDLE".into(), "3600".into()),
+        // A daemon per import set: as many as the jobs check at once, so none stops another's.
+        ("SLEAN_DAEMON_MAX".into(), (jobs * 2).to_string()),
         (
             "SLEAN_DAEMON_LOG".into(),
             scratch.join("checks.jsonl").display().to_string(),
@@ -317,10 +329,15 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
             let arg = Path::new("tree").join(rel).display().to_string();
             // Each file gets its own edits, reproducible from the seed and its path.
             let mut rng = Rng(seed ^ fnv1a(rel.to_string_lossy().as_bytes()));
-            let mut text = original.clone();
+            let scenario = scenario_versions(&original);
+            let mut text = scenario.as_ref().map_or(original.clone(), |v| v[0].clone());
             let mut desc = "the original text".to_string();
-            for k in 0..=edits {
-                if k > 0 {
+            let count = scenario.as_ref().map_or(edits, |v| v.len() - 1);
+            for k in 0..=count {
+                if let Some(v) = &scenario {
+                    text = v[k].clone();
+                    desc = format!("scenario version {k}");
+                } else if k > 0 {
                     (text, desc) = edit(&text, &original, k, keep_lines, &mut rng);
                 }
                 std::fs::write(&dest, &text).map_err(|e| e.to_string())?;
@@ -443,6 +460,22 @@ pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 030 FR12, FR18: a scenario file (`tests/daemon`) is checked version by version, split at
+    /// its marker lines; other files get random edits.
+    #[test]
+    fn scenario_files_split_into_versions() {
+        let text = format!("def a := 1\n{NEXT_VERSION}def a := 2\n{NEXT_VERSION}");
+        assert_eq!(
+            scenario_versions(&text),
+            Some(vec![
+                "def a := 1\n".into(),
+                "def a := 2\n".into(),
+                String::new()
+            ])
+        );
+        assert_eq!(scenario_versions("def a := 1\n-- daemon-check\n"), None);
+    }
 
     /// spec 030 FR12: the edits are reproducible from the seed and stay within the text's lines.
     #[test]
