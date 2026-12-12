@@ -769,10 +769,12 @@ pub fn object(
     // A Rust closure in the port's result: every closure of the pair by arity (spec 002 FR14).
     use crate::crosscheck::PairClosures;
     crate::crosscheck::pair_closure_mode(PairClosures::Start);
+    // SAFETY: `r` is the port's owned result, released here once digested.
     let shape_r = crate::crosscheck::with_opaque_tasks(|| unsafe {
-        let mut s = shape.of(r);
+        let ro = lean_obj::ffi::borrow::<lean_obj::Obj>(&r);
+        let mut s = shape.of(ro);
         if crate::crosscheck::pair_closure_mode(PairClosures::Check) {
-            s = shape.of(r);
+            s = shape.of(ro);
         }
         lean_dec(r);
         s
@@ -783,7 +785,10 @@ pub fn object(
     let l = as_side(Side::Lean, lean);
     let h3 = heartbeats();
     crate::crosscheck::second_of_pair();
-    let shape_l = crate::crosscheck::with_opaque_tasks(|| unsafe { shape.of(l) });
+    // SAFETY: `l` is Lean's owned result, alive until it is returned below.
+    let shape_l = crate::crosscheck::with_opaque_tasks(|| unsafe {
+        shape.of(lean_obj::ffi::borrow::<lean_obj::Obj>(&l))
+    });
     crate::crosscheck::end_pair();
     crate::crosscheck::pair_closure_mode(PairClosures::End);
     if !crate::crosscheck::same_result(&shape_l, &shape_r) {

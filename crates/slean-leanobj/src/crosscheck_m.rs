@@ -71,7 +71,11 @@ macro_rules! digest_diff_path {
     ($a:expr, $b:expr, $depth:expr) => {{
         let d = |o: *mut lean_object| {
             crate::crosscheck::with_opaque_tasks(|| {
-                crate::crosscheck::structural(o, std::ptr::null_mut(), &mut FxHashMap::default())
+                crate::crosscheck_m::structural_raw(
+                    o,
+                    std::ptr::null_mut(),
+                    &mut FxHashMap::default(),
+                )
             })
         };
         let (mut a, mut b): (*mut lean_object, *mut lean_object) = ($a, $b);
@@ -117,7 +121,7 @@ macro_rules! digest_diff_path {
                 } else {
                     let dv = |o: *mut lean_object| {
                         crate::crosscheck::with_value_tasks(|| {
-                            crate::crosscheck::structural(
+                            crate::crosscheck_m::structural_raw(
                                 o,
                                 std::ptr::null_mut(),
                                 &mut FxHashMap::default(),
@@ -567,7 +571,7 @@ unsafe fn serialize_states(
                 let old = without_caches(old);
                 // The tasks a call starts finish at different times in the two runs.
                 let mut out = vec![crate::crosscheck::with_opaque_tasks(|| {
-                    crate::crosscheck::structural(new, old, &mut FxHashMap::default())
+                    structural_raw(new, old, &mut FxHashMap::default())
                 })];
                 // The serialization (sharing included) only when it is compared or logged: it
                 // costs the size of what changed, unbounded, while the digest above costs the
@@ -599,7 +603,7 @@ pub unsafe fn serialize_value(o: *mut lean_object) -> Vec<u64> {
         // `checked`, through an error message's context), finished or not by timing (spec 002
         // FR11).
         crate::crosscheck::with_opaque_tasks(|| {
-            let mut out = vec![crate::crosscheck::structural(
+            let mut out = vec![structural_raw(
                 o,
                 std::ptr::null_mut(),
                 &mut FxHashMap::default(),
@@ -1004,5 +1008,23 @@ fn size(words: usize) -> String {
         "by digest".to_string()
     } else {
         format!("{words} words")
+    }
+}
+
+/// [`crate::crosscheck::structural`] over raw pointers (`old` null: no old version).
+///
+/// # Safety
+/// `new` and `old` (unless null) are valid Lean objects or boxed scalars, alive for the call.
+pub(crate) unsafe fn structural_raw(
+    new: *mut lean_object,
+    old: *mut lean_object,
+    memo: &mut FxHashMap<(usize, usize), u64>,
+) -> u64 {
+    // SAFETY: the caller keeps both objects alive for the call; `Obj` is `repr(transparent)`
+    // over the pointer.
+    unsafe {
+        let n = lean_obj::ffi::borrow::<lean_obj::Obj>(&new);
+        let o = (!old.is_null()).then(|| lean_obj::ffi::borrow::<lean_obj::Obj>(&old));
+        crate::crosscheck::structural(n, o, memo)
     }
 }

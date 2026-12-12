@@ -19,8 +19,9 @@ use slean_rt::lean::{
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 
-/// What an object is made of, borrowed from it.
-enum Node<'a> {
+/// What an object is made of, borrowed from it ([`node`]): the safe reader of every object kind
+/// that structural comparisons walk (slean-leanobj's check mode digests results with it).
+pub enum Node<'a> {
     /// A boxed scalar: its raw word (`n << 1 | 1`).
     Scalar(usize),
     Ctor {
@@ -47,8 +48,9 @@ enum Node<'a> {
     Opaque(u8),
 }
 
-/// Reads `o`'s layout by its tag (lean.h, v4.36.0, whose names the tag constants keep).
-fn node(o: &Obj) -> Node<'_> {
+/// Reads `o`'s layout by its tag (lean.h, v4.36.0, whose names the tag constants keep). A thunk
+/// not computed yet reads as `Thunk(None)` (nothing is forced).
+pub fn node(o: &Obj) -> Node<'_> {
     node_in(o, false)
 }
 
