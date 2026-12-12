@@ -12,6 +12,7 @@
 #[path = "gen/derived.rs"]
 pub mod derived;
 pub mod grind_module_trace_startup;
+pub mod homo_startup;
 pub mod init_globals;
 pub mod solver_ext_startup;
 
