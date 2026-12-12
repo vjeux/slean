@@ -19,8 +19,7 @@ const PHASE_IMPURE: u8 = 2;
 
 /// `← mkOrderedDeclSetExt`: a replayable set of declaration names with their insertion order.
 fn ordered_decl_set_ext() -> Result<Obj, IoError> {
-    lean_calls::lean::compiler::lcnf::public_decls_ext::mk_ordered_decl_set_ext()
-        .map(|e| e.into_obj())
+    crate::lcnf::public_decls_ext::mk_ordered_decl_set_ext().map(|e| e.into_obj())
 }
 
 /// `private builtin_initialize baseTransparentDeclsExt : EnvExtension (List Name × NameSet) ←

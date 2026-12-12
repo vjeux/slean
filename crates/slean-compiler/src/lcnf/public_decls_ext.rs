@@ -31,6 +31,86 @@ fn ext() -> EnvExtension<Obj> {
     EnvExtension::<Obj>::from_obj(PUBLIC_DECLS_EXT.get().clone())
 }
 
+slean_core::static_name! {
+    MK_ORDERED_DECL_SET_EXT = "Lean.Compiler.LCNF.mkOrderedDeclSetExt";
+}
+
+/// `mkOrderedDeclSetExt`: `registerEnvExtension (mkInitial := pure ([], {})) (asyncMode := .sync)
+/// (replay? := some …)`, named by `decl_name%` after this definition (as are all five extensions
+/// it makes: publicDeclsExt, declOrderExt and PhaseExt's three transparency sets). Ported so that
+/// their `initFn`s run without the compiled module (the all-Rust binary has no original to forward
+/// to).
+pub fn mk_ordered_decl_set_ext() -> Result<
+    EnvExtension<
+        lean_types::Prod<
+            lean_types::List<Name>,
+            lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+        >,
+    >,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_containers::tree_set::TreeSetExt as _;
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    use lean_types::lean_std::data::tree_set::basic::TreeSet;
+    // `pure ([], {})`: the same closed term on every call.
+    let initial = lean_types::Prod::<lean_types::List<Name>, TreeSet<Name>>::new(
+        lean_types::List::nil(),
+        TreeSet::empty(),
+    )
+    .into_obj();
+    let mk_initial = Closure::from_fn_with(vec![initial], 1, |caps, _world| {
+        lean_obj::closure::est_out(Ok(caps[0].clone()))
+    });
+    let replay = Closure::from_fn(4, |args| {
+        let mut args = args.into_iter();
+        let (old, new, _new_consts, s) = (
+            args.next().expect("oldState"),
+            args.next().expect("newState"),
+            args.next().expect("newConsts"),
+            args.next().expect("the state"),
+        );
+        ordered_decl_set_replay(&old, &new, s)
+    });
+    slean_env::environment::register_env_extension(
+        mk_initial.into_obj(),
+        lean_types::Option::some(replay.into_obj()),
+        AsyncMode::sync(),
+        MK_ORDERED_DECL_SET_EXT.get().clone(),
+        false,
+        false,
+    )
+    .map(|e| EnvExtension::from_obj(e.into_obj()))
+}
+
+/// `mkOrderedDeclSetExt`'s `replay?`: `fun oldState newState _ s => (takeNewEntriesRev newState.1
+/// oldState.1).foldl (init := s) fun s n => if s.2.contains n then s else (n :: s.1, if
+/// newState.2.contains n then s.2.insert n else s.2)`.
+fn ordered_decl_set_replay(old: &Obj, new: &Obj, s: Obj) -> Obj {
+    let field = |o: &Obj, i: usize| o.ctor().expect("a pair").field(i).clone();
+    let new_entries = lean_types::List::<Obj>::from_obj(field(new, 0));
+    let old_entries = lean_types::List::<Obj>::from_obj(field(old, 0));
+    let new_set = field(new, 1);
+    let mut s = s;
+    for n in slean_env::environment::take_new_entries_rev(&new_entries, &old_entries).iter() {
+        let n = Name::cast_ref(n);
+        let set = field(&s, 1);
+        if name_set_contains(&set, n) {
+            continue;
+        }
+        let set = if name_set_contains(&new_set, n) {
+            name_set_insert(set, n.clone())
+        } else {
+            set
+        };
+        let names = lean_types::List::<Obj>::from_obj(field(&s, 0));
+        s = lean_types::Prod::<lean_types::List<Obj>, Obj>::new(
+            lean_types::List::cons(n.clone().into_obj(), names),
+            set,
+        )
+        .into_obj();
+    }
+    s
+}
 /// Whether the ordered declaration set `ext` (an `EnvExtension (List Name × NameSet)` of
 /// `mkOrderedDeclSetExt`: publicDeclsExt, PhaseExt's transparency sets) holds `n` in `env`:
 /// `(ext.getState env).2.contains n`, its default `([], {})`.
