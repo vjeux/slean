@@ -40,10 +40,15 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 
 /// A 128-bit digest: two independent SipHash-1-3 streams (std's `DefaultHasher` with fixed
-/// keys, so stable within one build of the binary, which the key includes).
+/// keys, so stable within one build of the binary, which the key includes), over the
+/// concatenation of what was written. Writes go to a buffer that feeds both streams in large
+/// chunks: the hash is the same as writing each piece to the streams (SipHash is a function of
+/// the concatenated input), without a hasher call per field (an import key writes ten fields for
+/// each of Mathlib's 55,625 region files).
 pub struct Digest {
     a: std::hash::DefaultHasher,
     b: std::hash::DefaultHasher,
+    buf: Vec<u8>,
 }
 
 impl Default for Digest {
@@ -52,6 +57,9 @@ impl Default for Digest {
     }
 }
 
+/// The buffer size at which a digest feeds its streams.
+const DIGEST_CHUNK: usize = 1 << 16;
+
 impl Digest {
     pub fn new() -> Digest {
         let mut b = std::hash::DefaultHasher::new();
@@ -59,20 +67,40 @@ impl Digest {
         Digest {
             a: std::hash::DefaultHasher::new(),
             b,
+            buf: Vec::with_capacity(DIGEST_CHUNK + 4096),
         }
+    }
+    fn flush(&mut self) {
+        self.a.write(&self.buf);
+        self.b.write(&self.buf);
+        self.buf.clear();
     }
     pub fn bytes(&mut self, s: &[u8]) {
         self.u64(s.len() as u64);
-        self.a.write(s);
-        self.b.write(s);
+        if s.len() > 4096 {
+            self.flush();
+            self.a.write(s);
+            self.b.write(s);
+        } else {
+            self.buf.extend_from_slice(s);
+            if self.buf.len() >= DIGEST_CHUNK {
+                self.flush();
+            }
+        }
     }
     pub fn u64(&mut self, x: u64) {
-        self.a.write_u64(x);
-        self.b.write_u64(x);
+        // `Hasher::write_u64` writes the native-endian bytes.
+        self.buf.extend_from_slice(&x.to_ne_bytes());
+        if self.buf.len() >= DIGEST_CHUNK {
+            self.flush();
+        }
     }
     /// 32 hex digits.
     pub fn finish(&self) -> String {
-        format!("{:016x}{:016x}", self.a.finish(), self.b.finish())
+        let (mut a, mut b) = (self.a.clone(), self.b.clone());
+        a.write(&self.buf);
+        b.write(&self.buf);
+        format!("{:016x}{:016x}", a.finish(), b.finish())
     }
 
     /// The structure of a Lean value: constructor tags, fields, scalar bytes, strings, arrays
@@ -264,16 +292,17 @@ pub unsafe fn import_fingerprint(
             d.u64(r.size as u64);
             d.u64(r.base_addr as u64);
         }
-        for i in 0..lean_array_size(regions) {
-            let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
-            let path =
-                std::slice::from_raw_parts(lean_string_cstr(fname), lean_string_size(fname) - 1);
-            // the identity of the bytes this process mapped (recorded when the region was read),
-            // else the file's current one
-            match std::str::from_utf8(path)
-                .ok()
-                .and_then(slean_olean_abi::reader::read_identity)
-            {
+        let paths: Vec<&[u8]> = (0..lean_array_size(regions))
+            .map(|i| {
+                let fname = lean_ctor_get(lean_array_get_core(regions, i), 0);
+                std::slice::from_raw_parts(lean_string_cstr(fname), lean_string_size(fname) - 1)
+            })
+            .collect();
+        // the identity of the bytes this process mapped (recorded when the region was read),
+        // else the file's current one
+        let ids = slean_olean_abi::reader::read_identities(paths.iter().copied());
+        for (path, id) in paths.iter().zip(ids) {
+            match id {
                 Some(id) => {
                     d.bytes(path);
                     d.u64(1);

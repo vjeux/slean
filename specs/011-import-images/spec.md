@@ -28,7 +28,7 @@ Importing a large library (`import Mathlib`) builds an `Environment` from thousa
 
 | Req | Verification | Level |
 |---|---|---|
-| FR1 | `import_cache_hits_only_identical_keys` | unit |
+| FR1 | `import_cache_hits_only_identical_keys`; `digests_are_the_streams_over_what_was_written` | unit |
 | FR2 | `import_keys_ignore_library_order` | unit |
 | FR3 | `import_save_reuses_the_libraries_of_its_load`; `oracle lean-bench` (its images pass fails an item that saved and then did not hit, the Mathlib programs included) | unit, integration |
 | FR4 | `xtask images-aot-check`; `native_libraries_make_hits_run_every_module_initializer` | integration, unit |

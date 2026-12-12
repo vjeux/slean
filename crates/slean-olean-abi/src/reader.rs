@@ -9,7 +9,6 @@ use crate::RegionView;
 use crate::archive::FileId;
 use crate::libs::loaded_libs;
 use slean_rt::lean::*;
-use std::collections::HashMap;
 use std::ffi::{CStr, CString};
 use std::sync::OnceLock;
 
@@ -126,7 +125,7 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
     identities()
         .lock()
         .unwrap()
-        .insert(path.to_owned(), FileId::of_stat(&st));
+        .insert(path.as_bytes().into(), FileId::of_stat(&st));
     let size = st.st_size as usize;
     let mut header = [0u8; HEADER_SIZE];
     let n = readn(fd.0, &mut header);
@@ -200,7 +199,10 @@ fn read_recorded(
     }
     let buffer = archive.map(&e)?;
     crate::archive::note_hit();
-    identities().lock().unwrap().insert(path.to_owned(), rec.id);
+    identities()
+        .lock()
+        .unwrap()
+        .insert(path.as_bytes().into(), rec.id);
     Some(Loaded {
         root: rec.root as *mut lean_object,
         buffer,
@@ -212,15 +214,23 @@ fn read_recorded(
 
 /// The identities of the region files read so far (from the `fstat` of the open file, or the
 /// `stat` that validated an archived region): the identity of the bytes this process mapped,
-/// which a heap image's key records.
-fn identities() -> &'static std::sync::Mutex<HashMap<String, FileId>> {
-    static I: OnceLock<std::sync::Mutex<HashMap<String, FileId>>> = OnceLock::new();
-    I.get_or_init(|| std::sync::Mutex::new(HashMap::new()))
+/// which a heap image's key records. Keyed by the path's bytes (an import key looks up every
+/// region file of the import: 55,625 for Mathlib).
+fn identities() -> &'static std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>> {
+    static I: OnceLock<std::sync::Mutex<rustc_hash::FxHashMap<Box<[u8]>, FileId>>> =
+        OnceLock::new();
+    I.get_or_init(Default::default)
 }
 
 /// The identity of the region file `path` when it was read, if it was.
 pub fn read_identity(path: &str) -> Option<FileId> {
-    identities().lock().unwrap().get(path).copied()
+    identities().lock().unwrap().get(path.as_bytes()).copied()
+}
+
+/// [`read_identity`] of each path, under one lock.
+pub fn read_identities<'a>(paths: impl Iterator<Item = &'a [u8]>) -> Vec<Option<FileId>> {
+    let ids = identities().lock().unwrap();
+    paths.map(|p| ids.get(p).copied()).collect()
 }
 
 /// A region from an archive (see [`crate::archive`]), mapped at its base address: the header
@@ -247,7 +257,7 @@ unsafe fn from_archive(
         identities()
             .lock()
             .unwrap()
-            .insert(path.to_owned(), e.source);
+            .insert(path.as_bytes().into(), e.source);
         crate::archive::note_hit();
         let version = header[5];
         Some(finish(

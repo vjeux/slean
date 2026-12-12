@@ -604,3 +604,42 @@ fn native_libraries_make_hits_run_every_module_initializer() {
         assert_eq!(io_value(slean_import_image_native_inits()), lean_box(1));
     }
 }
+
+/// spec 011 FR1: an import key is the two SipHash-1-3 streams over everything written to it, in
+/// order, however the pieces are buffered: the same key as one hasher write per field, so images
+/// saved before keep being found.
+#[test]
+fn digests_are_the_streams_over_what_was_written() {
+    use std::hash::Hasher;
+    let mut d = slean_image::Digest::new();
+    let mut expected = Vec::new();
+    for i in 0..200_000u64 {
+        d.u64(i);
+        expected.extend_from_slice(&i.to_ne_bytes());
+        if i % 7 == 0 {
+            let s = format!("region/{i}.olean");
+            d.bytes(s.as_bytes());
+            expected.extend_from_slice(&(s.len() as u64).to_ne_bytes());
+            expected.extend_from_slice(s.as_bytes());
+        }
+    }
+    let big = vec![42u8; 10_000];
+    d.bytes(&big);
+    expected.extend_from_slice(&(big.len() as u64).to_ne_bytes());
+    expected.extend_from_slice(&big);
+    let mut a = std::hash::DefaultHasher::new();
+    a.write(&expected);
+    let mut b = std::hash::DefaultHasher::new();
+    b.write(b"slean-image second stream");
+    b.write(&expected);
+    let first = d.finish();
+    assert_eq!(first, format!("{:016x}{:016x}", a.finish(), b.finish()));
+    // `finish` leaves the digest as it was: more writes extend it.
+    d.u64(7);
+    a.write_u64(7);
+    b.write_u64(7);
+    assert_eq!(
+        d.finish(),
+        format!("{:016x}{:016x}", a.finish(), b.finish())
+    );
+}
