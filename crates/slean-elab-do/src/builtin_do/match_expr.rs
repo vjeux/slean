@@ -123,11 +123,21 @@ fn expand_let_expr(
 }
 
 /// `expandDoLetExpr` (private): `let_expr pat := discr | else; then`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doLetExpr",
+    decl = "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.expandDoLetExpr",
+    lean_src = "Lean/Elab/BuiltinDo/MatchExpr.lean:20"
+)]
 pub fn expand_do_let_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     expand_let_expr(stx, ctx, st, &K_DO_LET_EXPR, true)
 }
 
 /// `expandDoLetMetaExpr` (private): `let_expr pat ← discr | else; then`.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Term.doLetMetaExpr",
+    decl = "_private.Lean.Elab.BuiltinDo.MatchExpr.0.Lean.Elab.Do.expandDoLetMetaExpr",
+    lean_src = "Lean/Elab/BuiltinDo/MatchExpr.lean:29"
+)]
 pub fn expand_do_let_meta_expr(stx: Syntax, ctx: &MacroContext, st: MacroState) -> MacroResult {
     expand_let_expr(stx, ctx, st, &K_DO_LET_META_EXPR, false)
 }
