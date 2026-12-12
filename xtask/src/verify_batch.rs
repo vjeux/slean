@@ -15,7 +15,7 @@ pub const USAGE: &str = "\
       `slean verify-batch` on a batch of small files in three header groups: every file's
       verdict (error, sorry, ok) against the reference Lean's on the file
   verify-batch bench --mathlib DIR [--copies N (default 1)] [--jobs N (default 8)]
-                     [--slean BIN] [--lean BIN] [--json OUT]
+                     [--slean BIN] [--lean BIN] [--json OUT] [--batch-only]
       the snapshot benchmark's Mathlib holes x candidates, each pair its own file
       (`import Mathlib` and one theorem), checked by one `slean verify-batch` and by cold
       `lean` processes (slean's and the reference's, N at a time): wall time, peak RSS and the
@@ -23,9 +23,11 @@ pub const USAGE: &str = "\
 ";
 
 pub fn run_cmd(args: impl Iterator<Item = String>) -> Result<(), String> {
-    let flags = ["slean", "lean", "keep", "mathlib", "copies", "jobs", "json"];
-    let a = crate::util::Args::parse(args, &flags)?;
-    a.check(&flags)?;
+    let with_values = ["slean", "lean", "keep", "mathlib", "copies", "jobs", "json"];
+    let a = crate::util::Args::parse(args, &with_values)?;
+    let mut known = with_values.to_vec();
+    known.push("batch-only");
+    a.check(&known)?;
     match a.positional.first().map(String::as_str) {
         Some("test") => test(&a),
         Some("bench") => bench(&a),
@@ -324,6 +326,14 @@ fn bench_files() -> Result<Vec<(String, String)>, String> {
     Ok(out)
 }
 
+/// Whether every copy of the base files got the first copy's verdicts (a soak's consistency).
+fn base_ok(results: &[Value], base: usize) -> bool {
+    results
+        .iter()
+        .enumerate()
+        .all(|(k, r)| Verdict::of_batch(r) == Verdict::of_batch(&results[k % base.max(1)]))
+}
+
 fn bench(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
         .value("slean")
@@ -376,6 +386,24 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     let _ = run_cold(&reference, &paths[..1], Some(&lean_path), 1, "warmref")?;
 
     let (results, batch, _) = run_batch(&slean, &dir, &files, None, Some(&lean_path))?;
+    if a.has("batch-only") {
+        // A soak: the batch alone, its throughput and peak RSS (no cold runs, no agreement).
+        let ok = results.iter().filter(|r| r["ok"] == true).count();
+        let expected = base_ok(&results, base.len());
+        println!(
+            "verify-batch: {:.2} s for {} files ({:.1} files/s), peak RSS {} MiB, {ok} ok{}",
+            batch.usage.wall_s,
+            files.len(),
+            files.len() as f64 / batch.usage.wall_s.max(1e-9),
+            batch.usage.max_rss_kb / 1024,
+            if expected { "" } else { " (copies disagree)" },
+        );
+        return if expected {
+            Ok(())
+        } else {
+            Err("the copies' verdicts differ".into())
+        };
+    }
     let (slean_wall, slean_runs) = run_cold(&slean, &paths, Some(&lean_path), jobs, "slean")?;
     let (ref_wall, ref_runs) = run_cold(&reference, &paths, Some(&lean_path), jobs, "ref")?;
     let mut disagreements = vec![];

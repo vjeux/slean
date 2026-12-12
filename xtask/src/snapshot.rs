@@ -295,6 +295,8 @@ fn e2e_candidates() -> Vec<Vec<&'static str>> {
         vec!["omega", "simp", "rfl", "exact Nat.add_zero n"],
         vec!["exact h", "omega", "rfl", "exact h.symm"],
         vec!["exact h", "omega", "rfl", "exact Nat.le_refl x"],
+        vec!["exact h", "omega", "rfl", "exact Nat.le_refl a"],
+        vec!["exact h1", "omega", "rfl", "simp [h1]"],
     ]
 }
 
@@ -419,13 +421,15 @@ fn run_test(
     );
     // FR2: term-mode `sorry` holes (the last two of the file).
     let n_holes = holes.len();
+    // The file's last five holes are terms: `:= sorry`, an argument, inside `exact`, a `have`'s
+    // value and a `calc` step.
     c.check(
         "term-mode holes are captured as such (inside a tactic too), the others as tactic holes",
-        kinds.iter().filter(|k| **k).count() == 3 && kinds[n_holes - 3..].iter().all(|k| *k),
+        kinds.iter().filter(|k| **k).count() == 5 && kinds[n_holes - 5..].iter().all(|k| *k),
         || format!("{kinds:?}"),
     );
     let term_cap = s
-        .capture(holes[n_holes - 2].line, holes[n_holes - 2].character, None)
+        .capture(holes[n_holes - 4].line, holes[n_holes - 4].character, None)
         .map_err(|e| format!("capture: {e}"))?;
     c.check(
         "a term-mode hole's goal is its expected type, in its local context",

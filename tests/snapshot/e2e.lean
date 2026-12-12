@@ -31,3 +31,11 @@ theorem term_hole_arg (a b : Nat) (h : a = b) : b = a := Eq.symm sorry
 
 theorem term_in_tactic (x : Nat) (h : x < 3) : x ≤ 3 := by
   exact Nat.le_of_lt sorry
+
+theorem have_hole (a b : Nat) (h : a ≤ b) : a < b + 1 := by
+  have h2 : a ≤ b := sorry
+  omega
+
+theorem calc_hole (a b c : Nat) (h1 : a = b) (h2 : b = c) : a = c :=
+  calc a = b := sorry
+    _ = c := h2
