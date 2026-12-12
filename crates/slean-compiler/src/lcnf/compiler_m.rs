@@ -545,12 +545,20 @@ pub(crate) fn find_param(m: &CompilerM<'_>, pu: Purity, fvar_id: &FVarId) -> Opt
 /// `Lean.mkFreshFVarId` in `CoreM` (`mkFreshId`): the name generator's current name, and the
 /// generator advanced.
 pub(crate) fn mk_fresh_fvar_id(m: &mut CompilerM<'_>) -> FVarId {
+    // `modifyGet fun s => (s.ngen.curr, { s with ngen := s.ngen.next })`: the generator moved out
+    // of the state (field 2), so that `next` updates it in place when nothing else holds it, as
+    // slean-meta's `mkFreshId` does (spec 021 FR10); a clone would make `next` copy it.
     let mut out = None;
     m.inner_mut().state().update(|s| {
-        let g = s.ngen().clone();
-        out = Some(Name::num(g.name_prefix().clone(), g.idx().clone()));
-        let next = succ(g.idx());
-        s.with_ngen(g.with_idx(next))
+        let mut o = s.into_obj();
+        {
+            let mut sm = o.make_mut().expect("Core.State: a constructor");
+            let g = lean_types::init::meta_types::NameGenerator::from_obj(sm.take(2));
+            out = Some(Name::num(g.name_prefix().clone(), g.idx().clone()));
+            let next = succ(g.idx());
+            sm.set(2, g.with_idx(next).into_obj());
+        }
+        lean_types::lean::core_m::State::from_obj(o)
     });
     FVarId::mk(out.expect("set by the update"))
 }
