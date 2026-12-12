@@ -304,25 +304,38 @@ pub fn tag(ext: Obj, environment: LeanEnvironment, decl: Name) -> LeanEnvironmen
 
 /// `TagDeclarationExtension.isTagged ext env declName asyncMode`.
 pub fn is_tagged(ext: &Obj, environment: LeanEnvironment, decl: Name, mode: &AsyncMode) -> bool {
+    is_tagged_ref(ext, &environment, &decl, mode)
+}
+
+/// [`is_tagged`] for Rust callers, the environment and the name borrowed: an imported
+/// declaration's lookup writes no reference count of the shared environment (a local one clones
+/// it for the state read).
+pub fn is_tagged_ref(
+    ext: &Obj,
+    environment: &LeanEnvironment,
+    decl: &Name,
+    mode: &AsyncMode,
+) -> bool {
     let pext = simple(ext);
-    match env::get_module_idx_for_q(&environment, &decl).get() {
+    match env::get_module_idx_for_q(environment, decl).get() {
         None => {
-            read_key(pext, &decl);
-            let s = get_state_unrecorded(tag_default(), pext, environment, mode, decl.clone());
-            TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, &decl)
+            read_key(pext, decl);
+            let s =
+                get_state_unrecorded(tag_default(), pext, environment.clone(), mode, decl.clone());
+            TreeSet::<Name>::cast_ref(s.snd()).contains(quick_cmp, decl)
         }
         Some(m) => {
             let entries = env::get_module_entries(
                 Inhabited::mk(tag_default()),
                 pext,
-                &environment,
+                environment,
                 m,
                 OLeanLevel::Exported as u8,
             );
             bin_search(
                 &entries,
-                |a| quick_lt(Name::cast_ref(a), &decl),
-                |a| quick_lt(&decl, Name::cast_ref(a)),
+                |a| quick_lt(Name::cast_ref(a), decl),
+                |a| quick_lt(decl, Name::cast_ref(a)),
             )
             .is_some()
         }
@@ -455,29 +468,41 @@ pub fn map_contains(
     mode: &AsyncMode,
 ) -> bool {
     drop(inst);
+    map_contains_ref(ext, &environment, &decl, mode)
+}
+
+/// [`map_contains`] for Rust callers, the environment and the name borrowed: an imported
+/// declaration's lookup writes no reference count of the shared environment (a local one clones
+/// it for the state read).
+pub fn map_contains_ref(
+    ext: &MapDeclarationExtension<Obj>,
+    environment: &LeanEnvironment,
+    decl: &Name,
+    mode: &AsyncMode,
+) -> bool {
     let pext = ext.to_persistent_env_extension();
-    match env::get_module_idx_for_q(&environment, &decl).get() {
+    match env::get_module_idx_for_q(environment, decl).get() {
         None => {
-            read_key(pext, &decl);
+            read_key(pext, decl);
             let s = get_state_unrecorded(
                 TreeMap::<Name, Obj>::empty().into_obj(),
                 pext,
-                environment,
+                environment.clone(),
                 mode,
                 decl.clone(),
             );
-            TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, &decl)
+            TreeMap::<Name, Obj>::cast_ref(&s).contains(quick_cmp, decl)
         }
         Some(m) => {
             let default = TreeMap::<Name, Obj>::empty().into_obj();
             let entries = env::get_module_entries(
                 Inhabited::mk(default),
                 pext,
-                &environment,
+                environment,
                 m,
                 OLeanLevel::Exported as u8,
             );
-            find_imported(&entries, &decl).is_some()
+            find_imported(&entries, decl).is_some()
         }
     }
 }
