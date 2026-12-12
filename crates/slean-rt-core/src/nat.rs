@@ -398,10 +398,23 @@ impl Big {
 
 const TEN19: u64 = 10_000_000_000_000_000_000;
 
-pub fn mag_to_decimal(a: &[u64]) -> String {
-    if a.is_empty() {
-        return "0".into();
+/// Numbers of at most this many limbs convert to and from decimal limb by limb (quadratic, but
+/// faster than the recursive split below this size).
+const DECIMAL_SPLIT_LIMBS: usize = 32;
+
+/// `10^(19·2^k)` for `k = 0, 1, ...` while the previous power has at most `limbs` limbs: the
+/// divisors and multipliers of the recursive decimal conversions.
+fn decimal_powers(limbs: usize) -> Vec<Vec<u64>> {
+    let mut p = vec![vec![TEN19]];
+    while p.last().unwrap().len() <= limbs {
+        let last = p.last().unwrap();
+        p.push(mul_mag(last, last));
     }
+    p
+}
+
+/// The decimal digits of `a`, limb by limb: repeated division by `10^19` (quadratic).
+fn mag_to_decimal_simple(a: &[u64], out: &mut String, pad: usize) {
     let mut chunks = Vec::new();
     let mut cur = a.to_vec();
     while !cur.is_empty() {
@@ -409,19 +422,100 @@ pub fn mag_to_decimal(a: &[u64]) -> String {
         chunks.push(r);
         cur = q;
     }
-    let mut s = chunks.last().unwrap().to_string();
+    let mut s = match chunks.last() {
+        Some(c) => c.to_string(),
+        None => String::new(),
+    };
     for c in chunks.iter().rev().skip(1) {
         s.push_str(&format!("{c:019}"));
     }
-    s
+    for _ in s.len()..pad {
+        out.push('0');
+    }
+    out.push_str(&s);
 }
 
-/// Parses an optionally signed decimal number (as GMP's `mpz_set_str(.., 10)` for valid input).
+/// The decimal digits of `a < 10^(19·2^k)` (`pow[k]`), padded with zeros to `19·2^k` digits when
+/// `pad`: the high half (`a / pow[k-1]`) then the low half, each recursively (subquadratic: one
+/// Burnikel-Ziegler division per level).
+fn mag_to_decimal_rec(a: &[u64], k: usize, pow: &[Vec<u64>], pad: bool, out: &mut String) {
+    let width = 19usize << k;
+    if a.len() <= DECIMAL_SPLIT_LIMBS || k == 0 {
+        mag_to_decimal_simple(a, out, if pad { width } else { 0 });
+        return;
+    }
+    let (q, r) = divrem_mag(a, &pow[k - 1]);
+    if q.is_empty() && !pad {
+        mag_to_decimal_rec(&r, k - 1, pow, false, out);
+    } else {
+        mag_to_decimal_rec(&q, k - 1, pow, pad, out);
+        mag_to_decimal_rec(&r, k - 1, pow, true, out);
+    }
+}
+
+/// `a` in decimal (as GMP's `mpz_get_str(.., 10)`), in subquadratic time for big numbers
+/// (Lean's #17071: divide-and-conquer by powers of ten).
+pub fn mag_to_decimal(a: &[u64]) -> String {
+    if a.is_empty() {
+        return "0".into();
+    }
+    let mut out = String::with_capacity(a.len() * 20);
+    if a.len() <= DECIMAL_SPLIT_LIMBS {
+        mag_to_decimal_simple(a, &mut out, 0);
+        return out;
+    }
+    let pow = decimal_powers(a.len());
+    // the smallest k with a < 10^(19·2^k)
+    let k = pow
+        .iter()
+        .position(|p| cmp_mag(a, p) == Ord::Less)
+        .unwrap_or(pow.len() - 1);
+    mag_to_decimal_rec(a, k, &pow, false, &mut out);
+    out
+}
+
+/// Parses an optionally signed decimal number (as GMP's `mpz_set_str(.., 10)` for valid input),
+/// in subquadratic time for long ones (Lean's #17071: the halves recursively, joined by one
+/// Karatsuba multiplication by a power of ten).
 pub fn parse_decimal(s: &[u8]) -> Big {
     let (neg, digits) = match s.first() {
         Some(b'-') => (true, &s[1..]),
         _ => (false, s),
     };
+    let mut mag = if digits.len() <= 19 * DECIMAL_SPLIT_LIMBS {
+        parse_decimal_simple(digits)
+    } else {
+        let pow = decimal_powers(digits.len() / 19 / 2);
+        parse_decimal_rec(digits, &pow)
+    };
+    trim(&mut mag);
+    Big::new(neg, mag)
+}
+
+/// The value of `digits`: its high part times `10^(19·2^k)` plus its low `19·2^k` digits, for
+/// the largest such split below half its length.
+fn parse_decimal_rec(digits: &[u8], pow: &[Vec<u64>]) -> Vec<u64> {
+    if digits.len() <= 19 * DECIMAL_SPLIT_LIMBS {
+        return parse_decimal_simple(digits);
+    }
+    let mut k = 0;
+    while k + 1 < pow.len() && (19usize << (k + 1)) < digits.len() {
+        k += 1;
+    }
+    let (hi, lo) = digits.split_at(digits.len() - (19usize << k));
+    let mut v = mul_mag(&parse_decimal_rec(hi, pow), &pow[k]);
+    let lo = parse_decimal_rec(lo, pow);
+    if v.len() < lo.len() {
+        v.resize(lo.len(), 0);
+    }
+    v.push(0);
+    add_into(&mut v, &lo, 0);
+    trim(&mut v);
+    v
+}
+
+/// The value of `digits`, 19 digits at a time (quadratic).
+fn parse_decimal_simple(digits: &[u8]) -> Vec<u64> {
     let mut mag: Vec<u64> = Vec::new();
     for chunk in digits.chunks(19) {
         let mut v = 0u64;
@@ -442,7 +536,7 @@ pub fn parse_decimal(s: &[u8]) -> Big {
         }
     }
     trim(&mut mag);
-    Big::new(neg, mag)
+    mag
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -736,6 +830,66 @@ mod tests {
         ] {
             assert_eq!(big(s).to_decimal(), s);
         }
+    }
+
+    /// Timing of the decimal conversions on Lean #17071's 310,000-digit number (`--ignored`).
+    #[test]
+    #[ignore]
+    fn decimal_timing() {
+        let s: String = (0..310_000).map(|i| (b'0' + ((i * 7 + 3) % 10) as u8) as char).collect();
+        let s = format!("1{s}");
+        let t = std::time::Instant::now();
+        let v = parse_decimal(s.as_bytes());
+        let parse = t.elapsed();
+        let t = std::time::Instant::now();
+        let p = mag_to_decimal(&v.mag);
+        let print = t.elapsed();
+        assert_eq!(p, s);
+        let t = std::time::Instant::now();
+        let v2 = parse_decimal_simple(s.as_bytes());
+        let parse_q = t.elapsed();
+        let t = std::time::Instant::now();
+        let mut q = String::new();
+        mag_to_decimal_simple(&v2, &mut q, 0);
+        let print_q = t.elapsed();
+        eprintln!("310k digits: parse {parse:?} (quadratic {parse_q:?}), print {print:?} (quadratic {print_q:?})");
+    }
+
+    /// spec 010 FR2 (Lean #17071): the subquadratic decimal conversions give the strings and values
+    /// of the quadratic ones, at every size and across their split points.
+    #[test]
+    fn decimal_conversions_are_exact_at_every_size() {
+        let mut x = 0x9e37_79b9_7f4a_7c15u64;
+        let mut rnd = move || {
+            x ^= x << 13;
+            x ^= x >> 7;
+            x ^= x << 17;
+            x
+        };
+        for limbs in [1, 2, 31, 32, 33, 64, 65, 100, 257, 1000, 2500] {
+            let mut a: Vec<u64> = (0..limbs).map(|_| rnd()).collect();
+            trim(&mut a);
+            let mut want = String::new();
+            mag_to_decimal_simple(&a, &mut want, 0);
+            let got = mag_to_decimal(&a);
+            assert_eq!(got, want, "{limbs} limbs");
+            assert_eq!(parse_decimal(got.as_bytes()).mag, a, "{limbs} limbs");
+            assert_eq!(parse_decimal_simple(got.as_bytes()), a, "{limbs} limbs");
+        }
+        // powers of ten, their predecessors and zero runs: every chunk boundary
+        for e in [19 * 32, 19 * 32 + 1, 19 * 64, 19 * 128 + 7, 6000] {
+            for s in [
+                format!("1{}", "0".repeat(e)),
+                "9".repeat(e),
+                format!("1{}1", "0".repeat(e)),
+                format!("12{}34{}5", "0".repeat(e / 2), "0".repeat(e / 3)),
+            ] {
+                let v = parse_decimal(s.as_bytes());
+                assert_eq!(v.mag, parse_decimal_simple(s.as_bytes()));
+                assert_eq!(mag_to_decimal(&v.mag), s);
+            }
+        }
+        assert_eq!(parse_decimal(b"-0000123").to_decimal(), "-123");
     }
 
     /// spec 010 FR2: Lean's Nat and Int results and bignum sizes.
