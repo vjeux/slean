@@ -97,3 +97,13 @@ pub fn inst_to_string_refcount_kind_lam_0(x: u8) -> lean_obj::Obj {
     use lean_obj::Value as _;
     lean_obj::LString::new(if x == 0 { "inc" } else { "dec" }).into_obj()
 }
+
+/// Rpc/Basic.lean:86, `builtin_initialize freshWithRpcRefId : IO.Ref USize ← IO.mkRef 1`: its
+/// `initFn` (the `USize` boxed in the ref).
+pub fn init_fn_fresh_with_rpc_ref_id()
+-> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::containers::BoxedApi as _;
+    mk_ref(lean_obj::Value::into_obj(lean_types::Boxed::<usize>::new(
+        1,
+    )))
+}

@@ -559,3 +559,10 @@ pub fn fuzzy_match_score_with_threshold_q(
 pub fn fuzzy_match(pattern: &LString, word: &LString, threshold: f64) -> bool {
     score(pattern, word).is_some_and(|s| s > threshold)
 }
+
+/// `fuzzyMatchScore?._closed_3._boxed_const_1` (src/Lean/Data/FuzzyMatching.lean): `Float.ofNat 1`
+/// boxed, a closed constant of the module's initializer.
+pub fn fuzzy_match_score_q_boxed_const_1() -> lean_obj::Obj {
+    use lean_types::containers::BoxedApi as _;
+    lean_obj::Value::into_obj(lean_types::Boxed::<f64>::new(1.0))
+}

@@ -10,6 +10,7 @@ pub mod derived;
 pub mod core_dicts;
 pub mod delab_analyze;
 pub mod delab_basic;
+pub mod delab_basic_startup;
 pub mod delab_builtins;
 pub mod delab_consts;
 pub mod delab_field_notation;
