@@ -746,6 +746,58 @@ fn mk_simp_theorem_keys(
     })
 }
 
+/// `mkSimpTheoremCore`'s `simp.rfl.checkTransparency` pass (SimpTheorems.lean): under the
+/// statement's binders (`forallTelescopeReducing`), an `Eq _ lhs rhs` or `Iff lhs rhs` whose sides
+/// are not defeq at `.implicit` transparency with projections unfolding (`.yesWithDelta`) gets a
+/// warning, and any other statement gets the unexpected-type warning (`match_expr`, annotations
+/// cleaned up).
+fn check_rfl_transparency(m: &mut MetaM<'_>, origin: &Origin, ty: Expr) -> R<()> {
+    use lean_types::lean::meta::basic::ConfigApi as _;
+    use slean_core::rt::message::indent_expr;
+    let key = origin_key(origin);
+    m.forall_telescope_reducing(ty, true, true, |m, _, ty| {
+        let ty = slean_data::vocab::expr2::cleanup_annotations(ty);
+        let sides = if lc::expr::is_app_of_arity(&ty, N_EQ.get(), Nat::small(3)) {
+            let args = ty.get_app_args();
+            Some((args[1].clone(), args[2].clone()))
+        } else if lc::expr::is_app_of_arity(&ty, N_IFF.get(), Nat::small(2)) {
+            let args = ty.get_app_args();
+            Some((args[0].clone(), args[1].clone()))
+        } else {
+            None
+        };
+        let Some((lhs, rhs)) = sides else {
+            let msg = m!(
+                "'",
+                key.clone(),
+                "' is a 'rfl' simp theorem, unexpected resulting type",
+                indent_expr(&ty)
+            );
+            return slean_core::rt::log::log_warning(m, msg);
+        };
+        let cfg = m
+            .config_ref()
+            .clone()
+            .with_proj(lean_types::lean::meta::basic::ProjReductionKind::YesWithDelta)
+            .with_transparency(lean_types::init::meta_types::TransparencyMode::Implicit);
+        let (l, r) = (lhs.clone(), rhs.clone());
+        let ok = slean_meta::imports::with_config(m, cfg, move |m| m.is_def_eq(l, r))?;
+        if !ok {
+            let msg = m!(
+                "`",
+                key.clone(),
+                "` is a `[defeq]` simp theorem, but its left-hand side",
+                indent_expr(&lhs),
+                "\nis not definitionally equal to the right-hand side",
+                indent_expr(&rhs),
+                "\nat `.implicit` transparency. Possible solutions:\n1- use `(rfl)` as the proof\n2- mark constants occurring in the lhs and rhs as `[implicit_reducible]`"
+            );
+            slean_core::rt::log::log_warning(m, msg)?;
+        }
+        Ok(())
+    })
+}
+
 /// `mkSimpTheoremCore origin e levelParams proof post prio noIndexAtArgs checkLhs`.
 #[allow(clippy::too_many_arguments)]
 fn mk_simp_theorem_core(
@@ -776,18 +828,7 @@ fn mk_simp_theorem_core(
         )
     };
     if rfl && check {
-        // `simp.rfl.checkTransparency`: the warning pass stays compiled.
-        lc::meta::tactic::simp::simp_theorems::mk_simp_theorem_core(
-            m,
-            origin.clone(),
-            proof.clone(),
-            level_params.clone(),
-            proof.clone(),
-            post,
-            prio.clone(),
-            no_index_at_args,
-            check_lhs,
-        )?;
+        check_rfl_transparency(m, &origin, ty.clone())?;
     }
     Ok(SimpTheorem::mk(
         keys,

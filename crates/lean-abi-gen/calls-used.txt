@@ -5636,7 +5636,6 @@ lean::meta::tactic::simp::simp_theorems::key
 lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem
 lean::meta::tactic::simp::simp_theorems::mk_d_simp_theorem
 lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold
-lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_core
 lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_const
 lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_expr
 lean::meta::tactic::simp::simp_theorems::simp_theorems_add_simp_theorem
