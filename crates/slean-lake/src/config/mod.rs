@@ -21,6 +21,7 @@ pub mod lean_config;
 pub mod lean_exe;
 pub mod lean_lib;
 pub mod lean_lib_config;
+pub mod meta;
 pub mod meta_classes;
 pub mod module;
 pub mod monad;
