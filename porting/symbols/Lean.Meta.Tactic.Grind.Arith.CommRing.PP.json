@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.CommRing.PP", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Meta.Tactic.Grind.Arith.CommRing.PP","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_CommRing_PP"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_addThresholdMessage___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.CommRing.addThresholdMessage","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_addThresholdMessage"},
+{"boxed":"l_Lean_Meta_Grind_Arith_CommRing_pp_x3f___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.Arith.CommRing.pp?","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_Arith_CommRing_pp_x3f"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.Tactic.Grind.Sym", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.Tactic.Grind.Sym","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_Tactic_Grind_Sym"}
+]}

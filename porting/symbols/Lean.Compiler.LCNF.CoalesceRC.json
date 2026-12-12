@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.CoalesceRC", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.CoalesceRC","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_CoalesceRC"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.coalesceRC","form":"global","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_coalesceRC"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Compiler.LCNF.AlphaEqv", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.AlphaEqv","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_LCNF_AlphaEqv"},
+{"boxed":"l_Lean_Compiler_LCNF_Code_alphaEqv___boxed","by_library":{"Lean":3},"decl":"Lean.Compiler.LCNF.Code.alphaEqv","form":"call","modules":2,"references":3,"symbol":"l_Lean_Compiler_LCNF_Code_alphaEqv"}
+]}

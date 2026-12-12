@@ -1,0 +1,6 @@
+{"module": "Lean.Elab.PreDefinition.Mutual", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.PreDefinition.Mutual","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_PreDefinition_Mutual"},
+{"boxed":"l_Lean_Elab_Mutual_addPreDefAttributes___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Mutual.addPreDefAttributes","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Mutual_addPreDefAttributes"},
+{"boxed":"l_Lean_Elab_Mutual_addPreDefsFromUnary___boxed","by_library":{"Lean":2},"decl":"Lean.Elab.Mutual.addPreDefsFromUnary","form":"call","modules":2,"references":2,"symbol":"l_Lean_Elab_Mutual_addPreDefsFromUnary"},
+{"boxed":"l_Lean_Elab_Mutual_cleanPreDef___boxed","by_library":{"Lean":3},"decl":"Lean.Elab.Mutual.cleanPreDef","form":"call","modules":2,"references":3,"symbol":"l_Lean_Elab_Mutual_cleanPreDef"}
+]}

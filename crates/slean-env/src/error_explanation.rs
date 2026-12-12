@@ -1,0 +1,56 @@
+//! Lean/ErrorExplanation.lean: the environment-taking getters of the error explanation table
+//! (`getErrorExplanationRaw?`, `getErrorExplanationsRaw`).
+
+use lean_containers::TreeMapExt;
+use lean_obj::{LArray, Obj, Value};
+use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::lean::environment::{
+    EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
+};
+use lean_types::lean_std::data::tree_map::basic::TreeMap;
+use lean_types::prelude::*;
+use lean_types::{Prod, ProdApi};
+
+type LOption<T> = lean_types::Option<T>;
+type Expl = lean_types::lean::error_explanation::ErrorExplanation;
+
+/// `errorExplanationExt.getState env`: the explanations by name.
+fn table(env: &LeanEnvironment) -> TreeMap<Name, Obj> {
+    let ext = lean_calls::lean::error_explanation::ERROR_EXPLANATION_EXT.get();
+    let mode = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext)
+        .to_env_extension()
+        .async_mode()
+        .clone();
+    let s = crate::env_extension::simple_state_ref(
+        Inhabited::mk(TreeMap::<Name, Obj>::empty().into_obj()),
+        ext,
+        env,
+        &mode,
+        &Name::anonymous(),
+    );
+    TreeMap::from_obj(s)
+}
+/// `getErrorExplanationRaw? env name`.
+pub fn get_error_explanation_raw_q(env: LeanEnvironment, name: &Name) -> LOption<Expl> {
+    LOption::from_option(
+        table(&env)
+            .get(lean_containers::name::quick_cmp, name)
+            .map(|x| Expl::cast_ref(x).clone()),
+    )
+}
+/// `getErrorExplanationsRaw env`: the table ordered by the names' strings.
+pub fn get_error_explanations_raw(env: LeanEnvironment) -> LArray<Prod<Name, Expl>> {
+    let mut v: Vec<(String, Name, Obj)> = table(&env).foldl(Vec::new(), |mut v, k, x| {
+        let s = lean_calls::init::data::to_string::name::to_string(k.clone(), true)
+            .as_str()
+            .to_owned();
+        v.push((s, k.clone(), x.clone()));
+        v
+    });
+    slean_data::util::misc::lean_qsort(&mut v, &mut |a, b| a.0 < b.0);
+    LArray::from_vec(
+        v.into_iter()
+            .map(|(_, k, x)| Prod::new(k, Expl::from_obj(x)))
+            .collect(),
+    )
+}

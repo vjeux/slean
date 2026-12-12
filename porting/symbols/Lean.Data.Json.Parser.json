@@ -1,0 +1,7 @@
+{"module": "Lean.Data.Json.Parser", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Data.Json.Parser","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Data_Json_Parser"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Json.Parser.natCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Json_Parser_natCore"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Json.Parser.num","form":"call","modules":1,"references":1,"symbol":"l_Lean_Json_Parser_num"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Json.Parser.strCore","form":"call","modules":1,"references":1,"symbol":"l_Lean_Json_Parser_strCore"},
+{"boxed":null,"by_library":{"ImportGraph":1,"Lake":18,"Lean":25,"LeanSearchClient":3,"Mathlib":1},"decl":"Lean.Json.parse","form":"call","modules":23,"references":48,"symbol":"l_Lean_Json_parse"}
+]}

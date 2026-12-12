@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.DeprecatedArg", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.DeprecatedArg":3},"ctor":"Lean.Elab.DeprecatedArgEntry.mk","field_reads":{"declName":{"Lean.Elab.DeprecatedArg":2},"newArg?":{"Lean.Elab.App":2,"Lean.Elab.DeprecatedArg":1},"oldArg":{"Lean.Elab.App":2,"Lean.Elab.DeprecatedArg":2},"text?":{"Lean.Elab.DeprecatedArg":1}},"fields":["declName","oldArg","newArg?","text?","since?"],"matched_by":{"Lean.Elab.App":2,"Lean.Elab.DeprecatedArg":2}}],"type":"Lean.Elab.DeprecatedArgEntry"}
+]}

@@ -1,0 +1,12 @@
+[package]
+name = "slean-cadical"
+description = "CaDiCaL in process for bv_decide (perf-sat track, spec 028): the C++ solver Lean's `cadical` binary runs, driven as that binary drives it, with the DIMACS problem and the LRAT proof in memory. Tier 1 (SAFETY.md): the SAT pipeline's only unsafe code, every block SAFETY-commented"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# The solver object comes from Lean's own CaDiCaL binding (`lean_cadical_solver_new`, an external
+# object owning the `CaDiCaL::Solver`), adopted through lean-obj's FFI door.
+lean-obj = { path = "../lean-obj" }
