@@ -735,6 +735,19 @@ pub fn throw_apply_error<T>(
 
 /// types out. Each builds the ports' closed terms first (the init hook is not wired yet).
 pub mod exports {
+    /// `reorderGoals mvars newGoals` (private; Mathlib's compiled code calls it).
+    pub fn reorder_goals(
+        m: &mut MetaM<'_>,
+        mvars: lean_obj::LArray<Expr>,
+        new_goals: ApplyNewGoals,
+    ) -> MetaResult<lean_types::List<MVarId>> {
+        crate::init_ports();
+        let mvars: Vec<Expr> = mvars.iter().cloned().collect();
+        Ok(lean_types::List::from_vec(super::reorder_goals(
+            m, &mvars, new_goals,
+        )?))
+    }
+
     use super::*;
     use lean_obj::LArray;
     use lean_types::lean::expr::BinderInfo;
