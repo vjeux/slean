@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 962d552677d6d557
+//! ports.txt fingerprint: eb5a822affb0160e
 
 lean_obj::export! {
     module lean = "Lean";
@@ -6674,6 +6674,10 @@ lean_obj::export! {
     port "Lean.Options.instBEq._lam_0" = crate::data::options::options_beq {
         fn l_Lean_Options_instBEq___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> u8;
         boxed l_Lean_Options_instBEq___lam__0___boxed;
+    }
+    port "_private.Lean.Data.Options.0.Lean.initFn._@.Lean.Data.Options.2861175937._hygCtx._hyg.2" = crate::data::options::init_fn_option_decls_ref {
+        fn l___private_Lean_Data_Options_0__Lean_initFn_00___x40_Lean_Data_Options_2861175937____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Data_Options_0__Lean_initFn_00___x40_Lean_Data_Options_2861175937____hygCtx___hyg_2____boxed;
     }
 }
 
