@@ -20,20 +20,15 @@ fn name(parts: &[&str]) -> Name {
     slean_core::rt::names::name(parts)
 }
 
-/// `deprecatedAttr.getParam? env declName`.
+/// `deprecatedAttr.getParam? env declName`, the environment borrowed (slean-env's
+/// [`slean_env::attributes::get_param_ref`]: no reference count of the shared environment
+/// written, once per imported constant in `exact?`'s tree building).
 fn get_param(
     env: &lean_types::lean::environment::LeanEnvironment,
     decl_name: &Name,
 ) -> Option<lean_types::lean::linter::deprecated::DeprecationEntry> {
     use lean_calls::lean::linter::deprecated as d;
-    lean_calls::lean::attributes::get_param_q(
-        d::INST_INHABITED_DEPRECATION_ENTRY.get().clone(),
-        d::DEPRECATED_ATTR.get(),
-        env.clone(),
-        decl_name.clone(),
-    )
-    .get()
-    .cloned()
+    slean_env::attributes::get_param_ref(d::DEPRECATED_ATTR.get(), env, decl_name)
 }
 
 /// `isDeprecated env declName`.

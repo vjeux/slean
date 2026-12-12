@@ -121,10 +121,18 @@ fn param_from_ext(
     env: &LeanEnvironment,
     decl: &Name,
 ) -> LOption<Obj> {
+    let _ = inst;
+    LOption::from_option(param_from_ext_ref(ext, preserve_order, env, decl))
+}
+fn param_from_ext_ref(
+    ext: &Ext,
+    preserve_order: bool,
+    env: &LeanEnvironment,
+    decl: &Name,
+) -> Option<Obj> {
     // The state's `Inhabited`: `([], default)`.
     let state_inst = || Inhabited::mk(PARAM_STATE_DEFAULT.get().clone());
-    let _ = inst;
-    LOption::from_option(match get_module_idx_for_q(env, decl).get() {
+    match get_module_idx_for_q(env, decl).get() {
         Some(m) => {
             let es = get_module_entries(
                 state_inst(),
@@ -145,7 +153,7 @@ fn param_from_ext(
             let map = TreeMap::<Name, Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).snd());
             map.get(quick_cmp, decl).cloned()
         }
-    })
+    }
 }
 /// `ParametricAttribute.getParam? attr env decl`.
 pub fn get_param_q(
@@ -161,6 +169,17 @@ pub fn get_param_q(
         &env,
         &decl,
     )
+}
+/// [`get_param_q`] for Rust callers, the environment and the name borrowed: an imported
+/// declaration's lookup writes no reference count of the shared environment, and no `Option`
+/// object is built (the same recorded reads and results, spec 017 FR4).
+pub fn get_param_ref<T: Value>(
+    attr: &ParametricAttribute<T>,
+    env: &LeanEnvironment,
+    decl: &Name,
+) -> Option<T> {
+    let attr = ParametricAttribute::<Obj>::cast_ref(attr.as_obj());
+    param_from_ext_ref(ext_obj(attr.ext()), attr.preserve_order(), env, decl).map(T::from_obj)
 }
 /// `EnumAttributes.getValue attr env decl`.
 pub fn get_value(
