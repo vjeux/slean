@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f70cb4913d29fed0
+//! ports.txt fingerprint: 90edfaa53fd02986
 
 lean_obj::export! {
     module lean = "Lean";
@@ -787,8 +787,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Prelude] meta [runtime_initialize_Init_Data_Sum_Basic, runtime_initialize_Lean_Meta_Hint, runtime_initialize_Lean_Data_Html_Spec, runtime_initialize_Lean_Data_Html_CharRef];
     forward [
-        l_Lean_Html_Syntax_attrName_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.attrName.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_attrName_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attrName.formatter (boxed)
         l_Lean_Html_Syntax_attrVal_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_attrVal_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.formatter (boxed)
         l_Lean_Html_Syntax_attrVal_parenthesizer(O, O, O, O) -> O; // Lean.Html.Syntax.attrVal.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -797,8 +795,6 @@ lean_obj::export! {
         l_Lean_Html_Syntax_attr_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attr.formatter (boxed)
         l_Lean_Html_Syntax_attr_parenthesizer(O, O, O, O) -> O; // Lean.Html.Syntax.attr.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_attr_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.attr.parenthesizer (boxed)
-        l_Lean_Html_Syntax_comment_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.comment.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_comment_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.comment.formatter (boxed)
         l_Lean_Html_Syntax_elementWith_formatter(O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.formatter def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_elementWith_formatter___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.formatter (boxed)
         l_Lean_Html_Syntax_elementWith_parenthesizer(O, O, O, O, O) -> O; // Lean.Html.Syntax.elementWith.parenthesizer def (Object, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
@@ -821,10 +817,6 @@ lean_obj::export! {
         l_Lean_Html_Syntax_interp_parenthesizer___boxed(O, O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer (boxed)
         l_Lean_Html_Syntax_interp_parenthesizer___redArg(O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer._redArg def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
         l_Lean_Html_Syntax_interp_parenthesizer___redArg___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.interp.parenthesizer._redArg (boxed)
-        l_Lean_Html_Syntax_tagName_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.tagName.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_tagName_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.tagName.formatter (boxed)
-        l_Lean_Html_Syntax_text_formatter(O, O, O, O) -> O; // Lean.Html.Syntax.text.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Html_Syntax_text_formatter___boxed(O, O, O, O, O) -> O; // Lean.Html.Syntax.text.formatter (boxed)
     ];
     aliases [l_Lean_Html_Syntax_instBEqAttrValView, l_Lean_Html_Syntax_instBEqAttrView, l_Lean_Html_Syntax_instBEqContentItemView, l_Lean_Html_Syntax_instReprAttrValView, l_Lean_Html_Syntax_instReprAttrView, l_Lean_Html_Syntax_instReprContentItemView];
     globals [];
@@ -1008,6 +1000,22 @@ lean_obj::export! {
     port "Lean.Html.Syntax.tagName._lam_0" = crate::data::html_syntax::tag_name_first_char {
         fn l_Lean_Html_Syntax_tagName___lam__0(x0: u32) -> u8;
         boxed l_Lean_Html_Syntax_tagName___lam__0___boxed;
+    }
+    port "Lean.Html.Syntax.tagName.formatter" = crate::data::html_syntax::formatters::tag_name_formatter {
+        fn l_Lean_Html_Syntax_tagName_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_tagName_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.attrName.formatter" = crate::data::html_syntax::formatters::attr_name_formatter {
+        fn l_Lean_Html_Syntax_attrName_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_attrName_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.text.formatter" = crate::data::html_syntax::formatters::text_formatter {
+        fn l_Lean_Html_Syntax_text_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_text_formatter___boxed;
+    }
+    port "Lean.Html.Syntax.comment.formatter" = crate::data::html_syntax::formatters::comment_formatter {
+        fn l_Lean_Html_Syntax_comment_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Html_Syntax_comment_formatter___boxed;
     }
     port "_private.Lean.Data.Html.Syntax.0.Lean.Html.Syntax.TextAcc.flushWs" = crate::data::html_syntax::flush_ws {
         fn l___private_Lean_Data_Html_Syntax_0__Lean_Html_Syntax_TextAcc_flushWs(x0: lean_types::lean::data::html::syntax::TextAcc) -> lean_types::lean::data::html::syntax::TextAcc;
@@ -6694,12 +6702,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_HashSet_Basic, runtime_initialize_Std_Data_TreeSet_Basic, runtime_initialize_Lean_Data_SSet, runtime_initialize_Lean_Data_Name] meta [];
     forward [
-        l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg(O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg def (@& TObject, @& TObject) : TObject
-        l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg___boxed(O, O) -> O; // Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg (boxed)
-        l_Std_DTreeMap_Internal_Impl_contains___at___00Lean_NameMap_contains_spec__0___redArg(O, O) -> u8; // Std.DTreeMap.Internal.Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg def (@& TObject, @& TObject) : UInt8
-        l_Std_DTreeMap_Internal_Impl_contains___at___00Lean_NameMap_contains_spec__0___redArg___boxed(O, O) -> O; // Std.DTreeMap.Internal.Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg (boxed)
-        l_Std_DTreeMap_Internal_Impl_filter___at___00Lean_NameMap_filter_spec__0___redArg(O, O) -> O; // Std.DTreeMap.Internal.Impl.filter._at_.Lean.NameMap.filter.spec_0._redArg def (Object, TObject) : TObject
-        l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg(O, O, O) -> O; // Std.DTreeMap.Internal.Impl.insert._at_.Lean.NameMap.insert.spec_0._redArg def (TObject, TObject, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -6722,6 +6724,20 @@ lean_obj::export! {
         fn l_Lean_NameMap_find_x3f(x0: _ O, x1: &lean_obj::Obj, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_obj::Obj>;
         boxed l_Lean_NameMap_find_x3f___boxed;
         red_arg l_Lean_NameMap_find_x3f___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_NameMap_find_x3f___redArg___boxed;
+    }
+    port "Std.DTreeMap.Internal.Impl.Const.get?._at_.Lean.NameMap.find?.spec_0._redArg" = crate::data::name_map::basic::specs::get_q_red_arg {
+        fn l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg___boxed;
+    }
+    port "Std.DTreeMap.Internal.Impl.contains._at_.Lean.NameMap.contains.spec_0._redArg" = crate::data::name_map::basic::specs::contains_red_arg {
+        fn l_Std_DTreeMap_Internal_Impl_contains___at___00Lean_NameMap_contains_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Std_DTreeMap_Internal_Impl_contains___at___00Lean_NameMap_contains_spec__0___redArg___boxed;
+    }
+    port "Std.DTreeMap.Internal.Impl.insert._at_.Lean.NameMap.insert.spec_0._redArg" = crate::data::name_map::basic::specs::insert_red_arg {
+        fn l_Std_DTreeMap_Internal_Impl_insert___at___00Lean_NameMap_insert_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DTreeMap.Internal.Impl.filter._at_.Lean.NameMap.filter.spec_0._redArg" = crate::data::name_map::basic::specs::filter_red_arg {
+        fn l_Std_DTreeMap_Internal_Impl_filter___at___00Lean_NameMap_filter_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.NameSet.insert" = crate::data::name_map::basic::name_set_insert {
         fn l_Lean_NameSet_insert(x0: lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>, x1: lean_types::init::prelude::Name) -> lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>;
@@ -11955,11 +11971,6 @@ lean_obj::export! {
     forward [
         l_Lean_MetavarContext_addExprMVarDecl(O, O, O, O, O, O, u8, O) -> O; // Lean.MetavarContext.addExprMVarDecl def (Object, TObject, TObject, Object, Object, Object, UInt8, TObject) : Object
         l_Lean_MetavarContext_addLevelMVarDecl(O, O) -> O; // Lean.MetavarContext.addLevelMVarDecl def (Object, TObject) : Object
-        l_Lean_PersistentHashMap_find_x3f___at___00Lean_MetavarContext_findUserName_x3f_spec__0___redArg(O, O) -> O; // Lean.PersistentHashMap.find?._at_.Lean.MetavarContext.findUserName?.spec_0._redArg def (@& Object, @& TObject) : TObject
-        l_Lean_PersistentHashMap_find_x3f___at___00Lean_MetavarContext_findUserName_x3f_spec__0___redArg___boxed(O, O) -> O; // Lean.PersistentHashMap.find?._at_.Lean.MetavarContext.findUserName?.spec_0._redArg (boxed)
-        l_Lean_PersistentHashMap_foldlMAux___at___00Lean_PersistentHashMap_foldlM___at___00Lean_PersistentHashMap_foldl___at___00Lean_MetavarContext_getExprAssignmentDomain_spec__0_spec__0_spec__1___redArg(O, O, O) -> O; // Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.MetavarContext.getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg def (TObject, @& Object, TObject) : TObject
-        l_Lean_PersistentHashMap_foldlMAux___at___00Lean_PersistentHashMap_foldlM___at___00Lean_PersistentHashMap_foldl___at___00Lean_MetavarContext_getExprAssignmentDomain_spec__0_spec__0_spec__1___redArg___boxed(O, O, O) -> O; // Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.MetavarContext.getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg (boxed)
-        l_Lean_PersistentHashMap_insert___at___00Lean_MetavarContext_addExprMVarDecl_spec__0___redArg(O, O, O) -> O; // Lean.PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg def (Object, TObject, TObject) : Object
     ];
     extern_boxed [
         l_Lean_instantiateExprMVarsImp___boxed = lean_instantiate_expr_mvars(O, O) -> O; // Lean.instantiateExprMVarsImp (boxed, over its extern symbol)
@@ -12007,6 +12018,17 @@ lean_obj::export! {
     port "Lean.MetavarContext.findUserName?" = crate::vocab::metavar_context::find_user_name_q {
         fn l_Lean_MetavarContext_findUserName_x3f(x0: &lean_types::lean::metavar_context::MetavarContext, x1: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::expr::MVarId>;
         boxed l_Lean_MetavarContext_findUserName_x3f___boxed;
+    }
+    port "Lean.PersistentHashMap.find?._at_.Lean.MetavarContext.findUserName?.spec_0._redArg" = crate::vocab::metavar_context::specs::find_q_user_name_red_arg {
+        fn l_Lean_PersistentHashMap_find_x3f___at___00Lean_MetavarContext_findUserName_x3f_spec__0___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_find_x3f___at___00Lean_MetavarContext_findUserName_x3f_spec__0___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.insert._at_.Lean.MetavarContext.addExprMVarDecl.spec_0._redArg" = crate::vocab::metavar_context::specs::insert_add_expr_mvar_decl_red_arg {
+        fn l_Lean_PersistentHashMap_insert___at___00Lean_MetavarContext_addExprMVarDecl_spec__0___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.PersistentHashMap.foldlMAux._at_.Lean.PersistentHashMap.foldlM._at_.Lean.PersistentHashMap.foldl._at_.Lean.MetavarContext.getExprAssignmentDomain.spec_0.spec_0.spec_1._redArg" = crate::vocab::metavar_context::specs::fold_aux_expr_assignment_red_arg {
+        fn l_Lean_PersistentHashMap_foldlMAux___at___00Lean_PersistentHashMap_foldlM___at___00Lean_PersistentHashMap_foldl___at___00Lean_MetavarContext_getExprAssignmentDomain_spec__0_spec__0_spec__1___redArg(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_PersistentHashMap_foldlMAux___at___00Lean_PersistentHashMap_foldlM___at___00Lean_PersistentHashMap_foldl___at___00Lean_MetavarContext_getExprAssignmentDomain_spec__0_spec__0_spec__1___redArg___boxed;
     }
     port "Lean.MetavarContext.modifyExprMVarDecl" = crate::vocab::metavar_context::modify_expr_mvar_decl {
         fn l_Lean_MetavarContext_modifyExprMVarDecl(x0: lean_types::lean::metavar_context::MetavarContext, x1: lean_types::lean::expr::MVarId, x2: lean_obj::Obj) -> lean_types::lean::metavar_context::MetavarContext;
