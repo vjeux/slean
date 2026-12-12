@@ -744,10 +744,12 @@ fn startup_gap_report(
             }
         }
         // A builtin registration blocks start-up only with neither a registry entry for
-        // (module, decl, kind) nor a port defining its function (elaborator core, Dec 12).
-        for (sym, decl, kind) in &g.builtins {
+        // (module, decl, kind) nor a port defining its function (elaborator core, Dec 12); the
+        // n-th step of a kind for one declaration (a key of a declaration registered under
+        // several) needs the entry of that ordinal (spec 002 FR19).
+        for (sym, decl, kind, ord_kind) in with_ordinals(&g.builtins) {
             if !defined.contains(sym)
-                && !registry.contains(&(g.module.clone(), decl.clone(), kind.clone()))
+                && !registry.contains(&(g.module.clone(), decl.clone(), ord_kind.clone()))
             {
                 rows.push((
                     "init-step".into(),
@@ -1231,6 +1233,28 @@ mod compiled_initializer_tests {
 /// `lean_src`'s path; every keyed attribute registers `Declare` (`builtin_doc` does not), the bare
 /// `doc` flag `DocString`, `range` with `selection` `DeclRange`; simproc-style attributes their
 /// own kinds (all of a family counted, so a step is never flagged wrongly).
+/// The glue's builtin steps with each one's registry kind: `kind` for the first step of that
+/// kind of its declaration, `kind#n` for the n-th after it (spec 002 FR19's ordinals: a
+/// declaration Lean registers under several keys has one Declare step per key).
+pub(crate) fn with_ordinals(
+    steps: &[(String, String, String)],
+) -> Vec<(&String, &String, &String, String)> {
+    let mut seen: std::collections::HashMap<(&str, &str), u32> = std::collections::HashMap::new();
+    steps
+        .iter()
+        .map(|(sym, decl, kind)| {
+            let n = seen.entry((decl.as_str(), kind.as_str())).or_insert(0);
+            let ord_kind = if *n == 0 {
+                kind.clone()
+            } else {
+                format!("{kind}#{n}")
+            };
+            *n += 1;
+            (sym, decl, kind, ord_kind)
+        })
+        .collect()
+}
+
 pub(crate) fn builtin_registry(root: &Path) -> BTreeSet<(String, String, String)> {
     let mut out = BTreeSet::new();
     let mut files = vec![];
@@ -1315,8 +1339,15 @@ fn registry_entries(text: &str) -> Vec<(String, String, String)> {
         if words.contains(&"range") && words.contains(&"selection") {
             kinds.push("DeclRange");
         }
+        // `ordinal = "N"`: the attribute's key is the declaration's N-th Declare step.
+        let ord: u32 = value("ordinal").and_then(|s| s.parse().ok()).unwrap_or(0);
         for k in kinds {
-            out.push((module.clone(), decl.clone(), k.to_string()));
+            let k = if k == "Declare" && ord > 0 {
+                format!("Declare#{ord}")
+            } else {
+                k.to_string()
+            };
+            out.push((module.clone(), decl.clone(), k));
         }
     }
     out

@@ -684,6 +684,9 @@ pub(crate) struct Fr19 {
     decl: String,
     /// `KeyedDeclsAttribute.addBuiltin attr key decl v`: the attribute and the key.
     keyed: Option<Result<(&'static str, String), String>>,
+    /// The keys of its later Declare steps (a declaration Lean registers under several keys): one
+    /// more attribute each, of ordinal 1, 2, …
+    more_keyed: Vec<Result<(&'static str, String), String>>,
     /// `addBuiltinParser cat decl leading p prio`: the category, whether leading, the priority.
     parser: Option<Result<(String, bool, u64), String>>,
     /// `addBuiltinDocString decl doc`.
@@ -899,6 +902,16 @@ pub(crate) fn fr19_attribute(
         s.push_str(&format!("{indent}    {f}{comma}\n"));
     }
     s.push_str(&format!("{indent})]\n"));
+    // The later keys of a declaration Lean registers under several: one attribute each, of its
+    // Declare step's ordinal, with no doc string or ranges (the first attribute's).
+    for (i, k) in d.more_keyed.iter().enumerate() {
+        let (a, k) = k.as_ref().map_err(|e| format!("keyed registration: {e}"))?;
+        s.push_str(&format!(
+            "{indent}#[lean_obj::{a}(\n{indent}    {k:?},\n{indent}    decl = {:?},\n{indent}    lean_src = \"{src_rel}:{line}\",\n{indent}    ordinal = \"{}\"\n{indent})]\n",
+            d.decl,
+            i + 1
+        ));
+    }
     Ok(s)
 }
 
@@ -1024,9 +1037,9 @@ fn run_fr19(
         .filter(|g| owner.is_none_or(|o| crate::porting::owner(&g.module) == o))
     {
         let mut by_decl: BTreeMap<String, Vec<(String, String, bool)>> = BTreeMap::new();
-        for (sym, decl, kind) in &g.builtins {
+        for (sym, decl, kind, ord_kind) in crate::link_check::with_ordinals(&g.builtins) {
             let missing = !defined.contains(sym)
-                && !registry.contains(&(g.module.clone(), decl.clone(), kind.clone()));
+                && !registry.contains(&(g.module.clone(), decl.clone(), ord_kind));
             by_decl
                 .entry(decl.clone())
                 .or_default()
@@ -1093,7 +1106,9 @@ fn run_fr19(
                             let g = g.as_deref()?;
                             KEYED.iter().find(|(t, _)| *t == g).map(|(_, a)| (i, *a))
                         });
-                        d.keyed = Some(match table {
+                        // One key per Declare step, in the steps' (init) order: the first is
+                        // the attribute's, each later one another attribute of that ordinal.
+                        let k = match table {
                             Some((i, attr)) => match val(i + 1) {
                                 Ok(V::Name(c)) => dotted(&c).map(|k| (attr, k)),
                                 Ok(o) => Err(format!("a key {o:?}")),
@@ -1103,7 +1118,12 @@ fn run_fr19(
                                 "an attribute table not in FR19's ({:?})",
                                 args.iter().filter_map(|a| a.0.clone()).collect::<Vec<_>>()
                             )),
-                        });
+                        };
+                        if d.keyed.is_none() {
+                            d.keyed = Some(k);
+                        } else {
+                            d.more_keyed.push(k);
+                        }
                     }
                     "Lean.Parser.addBuiltinLeadingParser"
                     | "Lean.Parser.addBuiltinTrailingParser" => {
@@ -1118,12 +1138,13 @@ fn run_fr19(
                     other => d.other.push(format!("{kind}: {other}")),
                 }
             }
-            // One attribute registers one key: a declaration Lean registers under several (its
-            // attribute applied with several keys) waits for the registry's ordinals.
+            // A declaration Lean registers under several keys gets one attribute per key, the
+            // later ones with their ordinal; every Declare step must have been read as a key.
             let declares = steps.iter().filter(|s| s.1 == "Declare").count();
-            if declares > 1 {
+            if declares > 1 && declares != 1 + d.more_keyed.len() {
                 problems.push(format!(
-                    "{decl}: {declares} keyed registrations (one attribute registers one key)"
+                    "{decl}: {declares} Declare steps, {} read as keys",
+                    usize::from(d.keyed.is_some()) + d.more_keyed.len()
                 ));
                 continue;
             }
