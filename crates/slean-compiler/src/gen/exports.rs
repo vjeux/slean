@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2babf90c06505a91
+//! ports.txt fingerprint: d2ddf6146ba18420
 
 lean_obj::export! {
     module lean_compiler_lcnf_alphaeqv = "Lean.Compiler.LCNF.AlphaEqv";
@@ -3522,6 +3522,10 @@ lean_obj::export! {
     init_steps runtime [constant l_Lean_Compiler_LCNF_instLTPhase "Lean.Compiler.LCNF.instLTPhase", constant l_Lean_Compiler_LCNF_instLEPhase "Lean.Compiler.LCNF.instLEPhase"] meta [constant l_Lean_Compiler_LCNF_Pass_phaseInv___autoParam "Lean.Compiler.LCNF.Pass.phaseInv._autoParam"];
     global l_Lean_Compiler_LCNF_instInhabitedPassManager = crate::derived::lean_compiler_lcnf_inst_inhabited_pass_manager;
     global l_Lean_Compiler_LCNF_instInhabitedPassManager_default = crate::derived::lean_compiler_lcnf_inst_inhabited_pass_manager_default;
+    port "Lean.Compiler.LCNF.instInhabitedPassInstaller.default._lam_0" = crate::derived::lean_compiler_lcnf_inst_inhabited_pass_installer_default_lam_0 {
+        fn l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_instInhabitedPassInstaller_default___lam__0___boxed;
+    }
     port "Lean.Compiler.LCNF.Phase.toNat" = crate::lcnf::pass_manager::entries::phase_to_nat {
         fn l_Lean_Compiler_LCNF_Phase_toNat(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase) -> lean_obj::Nat;
         boxed l_Lean_Compiler_LCNF_Phase_toNat___boxed;

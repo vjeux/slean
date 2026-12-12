@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 2c998463fcff596a
+//! ports.txt fingerprint: 4c1d44ee28bc3414
 
 lean_obj::export! {
     module lean_elab_coinductive = "Lean.Elab.Coinductive";
@@ -340,6 +340,30 @@ lean_obj::export! {
     global l_Lean_Elab_Command_instInhabitedInductiveView_default = crate::derived::lean_elab_command_inst_inhabited_inductive_view_default;
     global l_Lean_Elab_Command_instInhabitedPreElabHeaderResult = crate::derived::lean_elab_command_inst_inhabited_pre_elab_header_result;
     global l_Lean_Elab_Command_instInhabitedPreElabHeaderResult_default = crate::derived::lean_elab_command_inst_inhabited_pre_elab_header_result_default;
+    port "Lean.Elab.Command.instInhabitedInductiveElabDescr.default._lam_0" = crate::derived::lean_elab_command_inst_inhabited_inductive_elab_descr_default_lam_0 {
+        fn l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedInductiveElabDescr_default___lam__0___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedInductiveElabStep1.default._lam_0" = crate::derived::lean_elab_command_inst_inhabited_inductive_elab_step1_default_lam_0 {
+        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedInductiveElabStep1_default___lam__0___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_4" = crate::derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_4 {
+        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__4(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__4___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_1" = crate::derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_1 {
+        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: &lean_obj::Obj, x9: &lean_obj::Obj, x10: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__1___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_2" = crate::derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_2 {
+        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__2(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__2___boxed;
+    }
+    port "Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_0" = crate::derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_0 {
+        fn l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l_Lean_Elab_Command_instInhabitedInductiveElabStep2_default___lam__0___boxed;
+    }
     port "Lean.Elab.Command.elabParamInfoUpdates" = crate::mutual_inductive::elab_param_info_updates_entry {
         fn l_Lean_Elab_Command_elabParamInfoUpdates(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::exception::MonadError<lean_obj::Obj>, x3: lean_types::lean::local_context::MonadLCtx<lean_obj::Obj>, x4: lean_types::init::prelude::MonadLiftT<lean_obj::Obj, lean_obj::Obj>, x5: lean_obj::LArray<lean_types::lean::expr::Expr>, x6: lean_obj::LArray<lean_types::init::prelude::Syntax>, x7: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Elab_Command_elabParamInfoUpdates___redArg(x1, x2, x3, x4, x5, x6, x7);

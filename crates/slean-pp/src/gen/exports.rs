@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 09aba71428ff3b87
+//! ports.txt fingerprint: ad0410d6c98d15ff
 
 lean_obj::export! {
     module lean_parser = "Lean.Parser";
@@ -157,6 +157,22 @@ lean_obj::export! {
     aliases [];
     globals [l_Lean_ParserCompiler_instInhabitedCombinatorAttribute, l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default, l_Lean_ParserCompiler_registerCombinatorAttribute___auto__1];
     scalar_globals [];
+    port "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_2" = crate::derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_2 {
+        fn l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__2___boxed;
+    }
+    port "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_3" = crate::derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_3 {
+        fn l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__3(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__3___boxed;
+    }
+    port "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_1" = crate::derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_1 {
+        fn l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__1___boxed;
+    }
+    port "Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._lam_0" = crate::derived::lean_parser_compiler_inst_inhabited_combinator_attribute_default_lam_0 {
+        fn l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_ParserCompiler_instInhabitedCombinatorAttribute_default___lam__0___boxed;
+    }
     port "Lean.ParserCompiler.CombinatorAttribute.getDeclFor?" = crate::parser_compiler::attribute_entries::get_decl_for_q {
         fn l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f(x0: &lean_types::lean::parser_compiler::attribute::CombinatorAttribute, x1: lean_types::lean::environment::LeanEnvironment, x2: &lean_types::init::prelude::Name) -> lean_types::Option<lean_types::init::prelude::Name>;
         boxed l_Lean_ParserCompiler_CombinatorAttribute_getDeclFor_x3f___boxed;

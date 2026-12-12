@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 369bd4aa5766847d
+//! ports.txt fingerprint: 17f5ddfa4a1e6867
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -4009,6 +4009,26 @@ lean_obj::export! {
     global l_Lean_Meta_Simp_instInhabitedStep_default = crate::derived::lean_meta_simp_inst_inhabited_step_default;
     global l_Lean_Meta_Simp_instInhabitedUsedSimps = crate::derived::lean_meta_simp_inst_inhabited_used_simps;
     global l_Lean_Meta_Simp_instInhabitedUsedSimps_default = crate::derived::lean_meta_simp_inst_inhabited_used_simps_default;
+    port "Lean.Meta.Simp.instInhabitedMethods.default._lam_3" = crate::derived::lean_meta_simp_inst_inhabited_methods_default_lam_3 {
+        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedMethods_default___lam__3___boxed;
+    }
+    port "Lean.Meta.Simp.instInhabitedMethods.default._lam_0" = crate::derived::lean_meta_simp_inst_inhabited_methods_default_lam_0 {
+        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedMethods_default___lam__0___boxed;
+    }
+    port "Lean.Meta.Simp.instInhabitedMethods.default._lam_4" = crate::derived::lean_meta_simp_inst_inhabited_methods_default_lam_4 {
+        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedMethods_default___lam__4___boxed;
+    }
+    port "Lean.Meta.Simp.instInhabitedMethods.default._lam_1" = crate::derived::lean_meta_simp_inst_inhabited_methods_default_lam_1 {
+        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedMethods_default___lam__1___boxed;
+    }
+    port "Lean.Meta.Simp.instInhabitedMethods.default._lam_2" = crate::derived::lean_meta_simp_inst_inhabited_methods_default_lam_2 {
+        fn l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Simp_instInhabitedMethods_default___lam__2___boxed;
+    }
     port "Lean.Meta.Simp.congrArgs" = crate::types::exports::congr_args {
         fn l_Lean_Meta_Simp_congrArgs(x0: lean_types::lean::meta::tactic::simp::types::Result, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>, x2: slot, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: void) -> eio lean_types::lean::meta::tactic::simp::types::Result via lean_types::monad::MetaSimpM<'_>;
         boxed l_Lean_Meta_Simp_congrArgs___boxed;

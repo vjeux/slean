@@ -272,6 +272,12 @@ Lean.Elab.Term.CollectPatternVars.instInhabitedState = derived::lean_elab_term_c
 Lean.Elab.Term.CollectPatternVars.instInhabitedState.default = derived::lean_elab_term_collect_pattern_vars_inst_inhabited_state_default
 _private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.instInhabitedState = derived::_private_lean_elab_structure_0_lean_elab_command_structure_inst_inhabited_state
 Lean.Elab.Command.Structure.instInhabitedState.default = derived::lean_elab_command_structure_inst_inhabited_state_default
+Lean.Elab.Command.instInhabitedInductiveElabDescr.default._lam_0 = derived::lean_elab_command_inst_inhabited_inductive_elab_descr_default_lam_0
+Lean.Elab.Command.instInhabitedInductiveElabStep1.default._lam_0 = derived::lean_elab_command_inst_inhabited_inductive_elab_step1_default_lam_0
+Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_4 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_4
+Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_1 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_1
+Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_2 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_2
+Lean.Elab.Command.instInhabitedInductiveElabStep2.default._lam_0 = derived::lean_elab_command_inst_inhabited_inductive_elab_step2_default_lam_0
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

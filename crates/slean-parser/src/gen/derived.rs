@@ -430,3 +430,11 @@ pub fn _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind()
         _private_lean_doc_string_formatter_0_lean_doc_parser_inst_beq_list_kind_closure(),
     ))
 }
+/// `Lean.Parser.instInhabitedParserInfo.default._lam_0`: a derived default's closure (its IR, straight-line).
+pub fn lean_parser_inst_inhabited_parser_info_default_lam_0(x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    x_1.clone()
+}
+/// `Lean.Parser.instInhabitedParserInfo.default._lam_1`: a derived default's closure (its IR, straight-line).
+pub fn lean_parser_inst_inhabited_parser_info_default_lam_1(x_1: &lean_obj::Obj) -> lean_obj::Obj {
+    x_1.clone()
+}

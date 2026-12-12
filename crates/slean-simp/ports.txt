@@ -856,6 +856,11 @@ Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean.repr = derived::lean_meta_simp_a
 Lean.Meta.Simp.Arith.Nat.instReprExprCnstr_lean = derived::lean_meta_simp_arith_nat_inst_repr_expr_cnstr_lean
 Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean.repr = derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean_repr
 Lean.Meta.Simp.Arith.Nat.instReprPolyCnstr_lean = derived::lean_meta_simp_arith_nat_inst_repr_poly_cnstr_lean
+Lean.Meta.Simp.instInhabitedMethods.default._lam_3 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_3
+Lean.Meta.Simp.instInhabitedMethods.default._lam_0 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_0
+Lean.Meta.Simp.instInhabitedMethods.default._lam_4 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_4
+Lean.Meta.Simp.instInhabitedMethods.default._lam_1 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_1
+Lean.Meta.Simp.instInhabitedMethods.default._lam_2 = derived::lean_meta_simp_inst_inhabited_methods_default_lam_2
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

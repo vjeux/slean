@@ -1706,4 +1706,6 @@ _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDe
 Lean.Meta.Tactic.BVDecide.Cegar.instInhabitedFunModel.default = derived::lean_meta_tactic_bvdecide_cegar_inst_inhabited_fun_model_default
 _private.Lean.Meta.Tactic.BVDecide.Prover.Cegar.Function.0.Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry = derived::_private_lean_meta_tactic_bvdecide_prover_cegar_function_0_lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry
 Lean.Meta.Tactic.BVDecide.Cegar.FunModel.instInhabitedEntry.default = derived::lean_meta_tactic_bvdecide_cegar_fun_model_inst_inhabited_entry_default
+Lean.Meta.Sym.DSimp.instInhabitedMethods.default._lam_0 = derived::lean_meta_sym_dsimp_inst_inhabited_methods_default_lam_0
+Lean.Meta.Sym.Simp.instInhabitedMethods.default._lam_0 = derived::lean_meta_sym_simp_inst_inhabited_methods_default_lam_0
 # ---- end of derived instances ----
