@@ -486,7 +486,7 @@ fn eval_sep_tactics_closure() -> lean_obj::Obj {
 }
 
 /// `Term.withNarrowedArgTacticReuse argIdx act stx` at `TacticM`.
-pub(crate) fn with_narrowed_arg_tactic_reuse(
+pub fn with_narrowed_arg_tactic_reuse(
     t: &mut TacticM<'_>,
     arg_idx: usize,
     act: lean_obj::Obj,

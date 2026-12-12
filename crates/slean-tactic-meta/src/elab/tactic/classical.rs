@@ -1,8 +1,8 @@
 //! Port of Lean v4.36.0's `Lean.Elab.Tactic.Classical` (Lean/Elab/Tactic/Classical.lean): the
 //! `classical` tactic.
 //!
-//! `evalClassical` runs the module's compiled `TacticM` specialization of `classical` (with
-//! `withSaveInfoContext` and `withNarrowedArgTacticReuse`'s); the generic `classical` (any monad,
+//! `evalClassical` runs `classical` at `TacticM` in Rust (with slean-tactic's
+//! `withSaveInfoContext` and `withNarrowedArgTacticReuse`); the generic `classical` (any monad,
 //! through its dictionaries) is ported for compiled callers.
 
 use lean_obj::closure::Closure;
@@ -11,17 +11,13 @@ use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::{TacticFamily, TacticM};
 
-use lean_calls::lean::elab::tactic::classical as orig;
-
 type Res<T> = Result<T, Exception>;
 
 /// `evalClassical stx`: `classical <| withSaveInfoContext <| Term.withNarrowedArgTacticReuse
 /// (argIdx := 1) evalTactic stx`.
 pub fn eval_classical(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
-    let stx = stx.clone();
-    let inner = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
-        let stx = stx.clone();
-        let reuse = Closure::from_monadic_fn_local::<TacticFamily>(0, move |t, _| {
+    classical_tactic(t, |t| {
+        slean_tactic::elab::tactic::basic::with_save_info_context(t, |t| {
             let eval = Closure::from_monadic_fn::<TacticFamily>(1, |t, args| {
                 lean_calls::lean::elab::tactic::basic::eval_tactic(
                     t,
@@ -29,18 +25,42 @@ pub fn eval_classical(t: &mut TacticM<'_>, stx: &Syntax) -> Res<()> {
                 )
                 .map_err(Value::into_obj)
             });
-            orig::with_narrowed_arg_tactic_reuse_at_eval_classical(
+            slean_tactic::elab::tactic::builtin_tactic::with_narrowed_arg_tactic_reuse(
                 t,
-                Nat::small(1),
+                1,
                 eval.into_obj(),
-                stx.clone(),
+                stx,
             )
-            .map_err(Value::into_obj)
-        });
-        orig::with_save_info_context_at_eval_classical(t, reuse.into_obj()).map_err(Value::into_obj)
+        })
+    })
+}
+
+/// `classical t` at `TacticM`: the instance extension's scope pushed (`modifyEnv`, MetaM's: the
+/// Meta cache reset), `Classical.propDecidable` added as a local instance of priority 10, then
+/// `t`, the scope popped afterwards whether `t` failed or not (`try … finally`).
+fn classical_tactic<R>(t: &mut TacticM<'_>, k: impl FnOnce(&mut TacticM<'_>) -> Res<R>) -> Res<R> {
+    use lean_types::lean::scoped_env_extension::ScopedEnvExtension;
+    let ext = || {
+        ScopedEnvExtension::<Obj, Obj, Obj>::from_obj(
+            lean_calls::lean::meta::instances::INSTANCE_EXTENSION
+                .get()
+                .clone(),
+        )
+    };
+    slean_meta::imports::meta_modify_env(t.inner_mut().inner_mut(), |env| {
+        lean_calls::lean::scoped_env_extension::scoped_env_extension_push_scope(ext(), env)
     });
-    let _: Obj = orig::classical_at_eval_classical(t, inner.into_obj())?;
-    Ok(())
+    lean_calls::lean::meta::instances::add_instance(
+        t.inner_mut().inner_mut(),
+        N_PROP_DECIDABLE.get().clone(),
+        lean_types::lean::attributes::AttributeKind::Local as u8,
+        Nat::small(10),
+    )?;
+    let r = k(t);
+    slean_meta::imports::meta_modify_env(t.inner_mut().inner_mut(), |env| {
+        lean_calls::lean::scoped_env_extension::scoped_env_extension_pop_scope(ext(), env)
+    });
+    r
 }
 
 slean_sym::name! {
