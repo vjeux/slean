@@ -486,11 +486,21 @@ pub mod exports {
         super::eval_bv_trace(g, target, ctx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.bvDecide",
+        decl = "Lean.Elab.Tactic.BVDecide.evalBvDecide",
+        lean_src = "Lean/Elab/Tactic/BVDecide.lean:199"
+    )]
     pub fn eval_bv_decide(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_bv_decide(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.bvNormalize",
+        decl = "Lean.Elab.Tactic.BVDecide.evalBVNormalize",
+        lean_src = "Lean/Elab/Tactic/BVDecide.lean:260"
+    )]
     pub fn eval_bv_normalize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_bv_normalize(t, &stx)
@@ -710,6 +720,11 @@ pub fn eval_bv_check_tactic(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
 }
 
 /// `evalBvCheckTactic`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.bvCheck",
+    decl = "Lean.Elab.Tactic.BVDecide.evalBvCheckTactic",
+    lean_src = "Lean/Elab/Tactic/BVDecide.lean:245"
+)]
 pub fn entry_eval_bv_check_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     crate::init_ports();
     eval_bv_check_tactic(t, &stx)
@@ -1176,6 +1191,11 @@ fn bv_trace_run(
 }
 
 /// `evalBvTraceTactic`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.bvTrace",
+    decl = "Lean.Elab.Tactic.BVDecide.evalBvTraceTactic",
+    lean_src = "Lean/Elab/Tactic/BVDecide.lean:213"
+)]
 pub fn entry_eval_bv_trace_tactic(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
     crate::init_ports();
     eval_bv_trace_tactic(t, &stx)

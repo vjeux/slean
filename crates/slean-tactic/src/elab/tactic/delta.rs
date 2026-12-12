@@ -138,6 +138,15 @@ pub mod exports {
         super::delta_local_decl(t, &names, &fvar_id)
     }
 
+    /// "delta " ident+ (location)?
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.delta",
+        decl = "Lean.Elab.Tactic.evalDelta",
+        lean_src = "Lean/Elab/Tactic/Delta.lean:31",
+        doc,
+        range = "31:43-35:65",
+        selection = "31:47-31:56"
+    )]
     pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_delta(t, stx)

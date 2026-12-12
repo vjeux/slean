@@ -950,6 +950,13 @@ pub mod exports {
     use lean_obj::closure::Closure;
     use lean_obj::{Obj, Value};
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.constructor",
+        decl = "Lean.Elab.Tactic.evalConstructor",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:308",
+        range = "308:49-312:28",
+        selection = "308:53-308:68"
+    )]
     pub fn eval_constructor(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_constructor(t, &stx)
@@ -1043,6 +1050,13 @@ pub mod exports {
         )
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.exact",
+        decl = "Lean.Elab.Tactic.evalExact",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:71",
+        range = "71:26-78:31",
+        selection = "71:30-71:39"
+    )]
     pub fn eval_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_exact(t, &stx)
@@ -1078,16 +1092,37 @@ pub mod exports {
         super::refine_core(t, &stx, &tag_suffix, allow_natural_holes)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.refine",
+        decl = "Lean.Elab.Tactic.evalRefine",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:189",
+        range = "189:27-192:50",
+        selection = "189:31-189:41"
+    )]
     pub fn eval_refine(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_refine(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.refine'",
+        decl = "Lean.Elab.Tactic.evalRefine'",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:194",
+        range = "194:28-197:51",
+        selection = "194:32-194:43"
+    )]
     pub fn eval_refine_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_refine_prime(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.specialize",
+        decl = "Lean.Elab.Tactic.evalSpecialize",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:199",
+        range = "199:31-212:31",
+        selection = "199:35-199:49"
+    )]
     pub fn eval_specialize(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_specialize(t, &stx)
@@ -1113,26 +1148,59 @@ pub mod exports {
         Ok(LArray::from_vec(super::get_fvar_ids(t, &ids)?))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.apply",
+        decl = "Lean.Elab.Tactic.evalApply",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:303",
+        range = "303:43-306:31",
+        selection = "303:47-303:56"
+    )]
     pub fn eval_apply(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_apply(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.rename",
+        decl = "Lean.Elab.Tactic.evalRename",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:344",
+        range = "344:44-359:31",
+        selection = "344:48-344:58"
+    )]
     pub fn eval_rename(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_rename(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.withImplicit",
+        decl = "Lean.Elab.Tactic.evalWithImplicit",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:335"
+    )]
     pub fn eval_with_implicit(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_with_implicit(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.withReducible",
+        decl = "Lean.Elab.Tactic.evalWithReducible",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:314",
+        range = "314:51-315:36",
+        selection = "314:55-314:72"
+    )]
     pub fn eval_with_reducible(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_with_reducible(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.withReducibleAndInstances",
+        decl = "Lean.Elab.Tactic.evalWithReducibleAndInstances",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:317",
+        range = "317:63-318:48",
+        selection = "317:67-317:96"
+    )]
     pub fn eval_with_reducible_and_instances(
         t: &mut TacticM<'_>,
         stx: &Syntax,
@@ -1141,6 +1209,13 @@ pub mod exports {
         super::eval_with_reducible_and_instances(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.withUnfoldingAll",
+        decl = "Lean.Elab.Tactic.evalWithUnfoldingAll",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:320",
+        range = "320:54-321:60",
+        selection = "320:58-320:78"
+    )]
     pub fn eval_with_unfolding_all(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_with_unfolding_all(t, stx)
@@ -1155,6 +1230,11 @@ pub mod exports {
         super::elab_as_fvar(t, &stx, opt(&user_name))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.withUnfoldingNone",
+        decl = "Lean.Elab.Tactic.evalWithUnfoldingNone",
+        lean_src = "Lean/Elab/Tactic/ElabTerm.lean:341"
+    )]
     pub fn eval_with_unfolding_none(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_with_unfolding_none(t, stx)

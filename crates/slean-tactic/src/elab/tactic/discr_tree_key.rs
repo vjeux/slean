@@ -147,6 +147,11 @@ pub fn init() {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.discrTreeKeyCmd",
+        decl = "Lean.Elab.Tactic.DiscrTreeKey.evalDiscrTreeKeyCmd",
+        lean_src = "Lean/Elab/Tactic/DiscrTreeKey.lean:49"
+    )]
     pub fn eval_discr_tree_key_cmd(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,
@@ -155,6 +160,11 @@ pub mod exports {
         super::eval_discr_tree_key_cmd(c, &stx)
     }
 
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.discrTreeSimpKeyCmd",
+        decl = "Lean.Elab.Tactic.DiscrTreeKey.evalDiscrTreeSimpKeyCmd",
+        lean_src = "Lean/Elab/Tactic/DiscrTreeKey.lean:58"
+    )]
     pub fn eval_discr_tree_simp_key_cmd(
         c: &mut lean_types::monad::CommandM<'_>,
         stx: Syntax,

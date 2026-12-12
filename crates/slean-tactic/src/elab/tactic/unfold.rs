@@ -146,6 +146,15 @@ fn unfold_go(t: &mut TacticM<'_>, id: &Syntax, loc: &Location) -> TacticResult<(
 pub mod exports {
     use super::*;
 
+    /// "unfold " ident+ (location)?
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.unfold",
+        decl = "Lean.Elab.Tactic.evalUnfold",
+        lean_src = "Lean/Elab/Tactic/Unfold.lean:21",
+        doc,
+        range = "21:44-28:129",
+        selection = "21:48-21:58"
+    )]
     pub fn eval_unfold(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_unfold(t, stx)

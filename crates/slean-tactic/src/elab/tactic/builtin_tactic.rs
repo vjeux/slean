@@ -89,6 +89,13 @@ fn meta<'a, 'b>(t: &'a mut TacticM<'b>) -> &'a mut MetaM<'b> {
 }
 
 /// `evalDone`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.done",
+    decl = "Lean.Elab.Tactic.evalDone",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:29",
+    range = "29:44-30:6",
+    selection = "29:48-29:56"
+)]
 pub fn eval_done(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     done(t)
 }
@@ -127,6 +134,13 @@ fn rotate_right(xs: Vec<MVarId>, n: usize) -> Vec<MVarId> {
 }
 
 /// `evalRotateLeft`: `rotate_left n`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.rotateLeft",
+    decl = "Lean.Elab.Tactic.evalRotateLeft",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:217",
+    range = "217:43-219:39",
+    selection = "217:47-217:61"
+)]
 pub fn eval_rotate_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let n = get_opt_rotation(&syntax::arg(stx, 1));
     let goals = t.get_goals();
@@ -142,6 +156,13 @@ pub fn eval_rotate_left(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalRotateRight`: `rotate_right n`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.rotateRight",
+    decl = "Lean.Elab.Tactic.evalRotateRight",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:221",
+    range = "221:44-223:40",
+    selection = "221:48-221:63"
+)]
 pub fn eval_rotate_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let n = get_opt_rotation(&syntax::arg(stx, 1));
     let goals = t.get_goals();
@@ -157,6 +178,13 @@ pub fn eval_rotate_right(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> 
 }
 
 /// `evalAnyGoals`: `any_goals tac`, failing only when `tac` fails on every goal.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.anyGoals",
+    decl = "Lean.Elab.Tactic.evalAnyGoals",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:261",
+    range = "261:41-276:28",
+    selection = "261:45-261:57"
+)]
 pub fn eval_any_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let goals: Vec<MVarId> = t.get_goals().iter().cloned().collect();
     let tac = syntax::arg(stx, 1);
@@ -216,16 +244,37 @@ pub fn eval_choice_aux(t: &mut TacticM<'_>, choice_stx: &Syntax, i: usize) -> Ta
 }
 
 /// `evalChoice`.
+#[lean_obj::builtin_tactic(
+    "choice",
+    decl = "Lean.Elab.Tactic.evalChoice",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:291",
+    range = "291:25-292:29",
+    selection = "291:29-291:39"
+)]
 pub fn eval_choice(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     eval_choice_aux(t, stx, 0)
 }
 
 /// `evalSkip`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.skip",
+    decl = "Lean.Elab.Tactic.evalSkip",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:294",
+    range = "294:23-294:64",
+    selection = "294:27-294:35"
+)]
 pub fn eval_skip(_t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     Ok(())
 }
 
 /// `evalFailIfSuccess`: `fail_if_success tac`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.failIfSuccess",
+    decl = "Lean.Elab.Tactic.evalFailIfSuccess",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:299",
+    range = "299:32-303:35",
+    selection = "299:36-299:53"
+)]
 pub fn eval_fail_if_success(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use crate::runtime::TacticCtxOps;
     use lean_types::lean::elab::term::term_elab_m::ContextApi as TermContextApi;
@@ -253,6 +302,13 @@ pub fn eval_fail_if_success(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<(
 }
 
 /// `evalAssumption` (synthetic opaque metavariables assignable, as after `refine`).
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.assumption",
+    decl = "Lean.Elab.Tactic.evalAssumption",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:314",
+    range = "314:48-318:90",
+    selection = "314:52-314:66"
+)]
 pub fn eval_assumption(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
         calls::with_assignable_synthetic_opaque(m, |m| {
@@ -263,6 +319,13 @@ pub fn eval_assumption(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalContradiction`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.contradiction",
+    decl = "Lean.Elab.Tactic.evalContradiction",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:320",
+    range = "320:51-321:63",
+    selection = "320:55-320:72"
+)]
 pub fn eval_contradiction(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
         calls::contradiction(m, g)?;
@@ -271,6 +334,13 @@ pub fn eval_contradiction(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()
 }
 
 /// `evalRefl` (`eq_refl`; synthetic opaque metavariables assignable, as `exact rfl`).
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.eqRefl",
+    decl = "Lean.Elab.Tactic.evalRefl",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:323",
+    range = "323:44-324:54",
+    selection = "323:48-323:56"
+)]
 pub fn eval_refl(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
         calls::with_assignable_synthetic_opaque(m, |m| calls::refl(m, g))?;
@@ -279,6 +349,13 @@ pub fn eval_refl(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalIntros`: `intros` or `intros x y ...`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.intros",
+    decl = "Lean.Elab.Tactic.evalIntros",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:359",
+    range = "359:27-371:31",
+    selection = "359:31-359:41"
+)]
 pub fn eval_intros(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_of_kind(stx, KIND_INTROS.get()) || syntax::num_args(stx) != 2 {
         return throw_unsupported_syntax();
@@ -305,6 +382,13 @@ pub fn eval_intros(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalRevert`: `revert h₁ ... hₙ`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.revert",
+    decl = "Lean.Elab.Tactic.evalRevert",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:373",
+    range = "373:44-378:51",
+    selection = "373:48-373:58"
+)]
 pub fn eval_revert(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_node_of(stx, KIND_REVERT.get(), 2) {
         return throw_unsupported_syntax();
@@ -317,6 +401,13 @@ pub fn eval_revert(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalClear`: `clear h₁ ... hₙ`, the latest declaration first.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.clear",
+    decl = "Lean.Elab.Tactic.evalClear",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:380",
+    range = "380:43-389:31",
+    selection = "380:47-380:56"
+)]
 pub fn eval_clear(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_node_of(stx, KIND_CLEAR.get(), 2) {
         return throw_unsupported_syntax();
@@ -352,6 +443,13 @@ pub fn for_each_var(
 }
 
 /// `evalSubst`: `subst h₁ ... hₙ`; a `let` variable is zeta-delta-reduced away instead.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.subst",
+    decl = "Lean.Elab.Tactic.evalSubst",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:398",
+    range = "398:43-401:51",
+    selection = "398:47-398:56"
+)]
 pub fn eval_subst(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_node_of(stx, KIND_SUBST.get(), 2) {
         return throw_unsupported_syntax();
@@ -387,6 +485,13 @@ pub fn eval_subst(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalSubstVars`: `subst_vars`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.substVars",
+    decl = "Lean.Elab.Tactic.evalSubstVars",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:403",
+    range = "403:47-404:58",
+    selection = "403:51-403:64"
+)]
 pub fn eval_subst_vars(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
         Ok(List::cons(calls::subst_vars(m, g)?, List::nil()))
@@ -394,6 +499,13 @@ pub fn eval_subst_vars(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalFirst`: `first | tac | ...`, each alternative without recovery but the last.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.first",
+    decl = "Lean.Elab.Tactic.evalFirst",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:534",
+    range = "534:34-543:48",
+    selection = "534:38-534:47"
+)]
 pub fn eval_first(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let tacs: Vec<Syntax> = syntax::args(&syntax::arg(stx, 1)).iter().cloned().collect();
     if tacs.is_empty() {
@@ -411,6 +523,13 @@ fn first_loop(t: &mut TacticM<'_>, tacs: &[Syntax], i: usize) -> TacticResult<()
 }
 
 /// `evalFail`: `fail` or `fail "msg"`, with the goals.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.fail",
+    decl = "Lean.Elab.Tactic.evalFail",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:545",
+    range = "545:25-551:31",
+    selection = "545:29-545:37"
+)]
 pub fn eval_fail(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let goals = t.get_goals();
     let goals_msg = lean_calls::lean::elab::tactic::basic::goals_to_message_data(goals);
@@ -433,6 +552,13 @@ pub fn eval_fail(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalLeft`: `left`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.left",
+    decl = "Lean.Elab.Tactic.evalLeft",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:563",
+    range = "563:23-564:61",
+    selection = "563:27-563:35"
+)]
 pub fn eval_left(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
         crate::meta::tactic::apply::nth_constructor(
@@ -446,6 +572,13 @@ pub fn eval_left(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalRight`: `right`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.right",
+    decl = "Lean.Elab.Tactic.evalRight",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:566",
+    range = "566:24-567:62",
+    selection = "566:28-566:37"
+)]
 pub fn eval_right(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     lift_meta_tactic(t, |m, g| {
         crate::meta::tactic::apply::nth_constructor(
@@ -741,6 +874,13 @@ pub fn init_intro() {
 
 /// `evalIntro`: `intro` (one anonymous hypothesis) or `intro t₁ … tₙ`, each a name, `_`, a
 /// type ascription or a pattern.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.intro",
+    decl = "Lean.Elab.Tactic.evalIntro",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:326",
+    range = "326:43-352:48",
+    selection = "326:47-326:56"
+)]
 pub fn eval_intro(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     if !syntax::is_node_of(stx, KIND_INTRO.get(), 2) {
         return throw_unsupported_syntax();
@@ -979,6 +1119,13 @@ fn with_mvar_context_term<R>(
 
 /// `evalAllGoals`: runs the tactic on every unassigned goal; with recovery, a failure is logged and
 /// its goal admitted, and the whole tactic aborts at the end.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.allGoals",
+    decl = "Lean.Elab.Tactic.evalAllGoals",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:244",
+    range = "244:41-259:28",
+    selection = "244:45-244:57"
+)]
 pub fn eval_all_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::core_m::StateApi;
     let mvar_ids = t.get_goals();
@@ -1021,6 +1168,13 @@ pub fn eval_all_goals(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalUnknown`: completion info for the unknown tactic.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.unknown",
+    decl = "Lean.Elab.Tactic.evalUnknown",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:296",
+    range = "296:26-297:61",
+    selection = "296:30-296:41"
+)]
 pub fn eval_unknown(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     let info = CompletionInfo::tactic(stx.clone());
@@ -1029,12 +1183,26 @@ pub fn eval_unknown(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalTraceState`: the unsolved goals as a raw trace.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.traceState",
+    decl = "Lean.Elab.Tactic.evalTraceState",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:305",
+    range = "305:29-307:37",
+    selection = "305:33-305:47"
+)]
 pub fn eval_trace_state(t: &mut TacticM<'_>, _stx: &Syntax) -> TacticResult<()> {
     let gs = get_unsolved_goals(t);
     slean_core::rt::trace::add_raw_trace(t, crate::elab::tactic::basic::goals_to_message_data(&gs))
 }
 
 /// `evalTraceMessage`: `trace "msg"` as a raw trace at the tactic token.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.traceMessage",
+    decl = "Lean.Elab.Tactic.evalTraceMessage",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:309",
+    range = "309:31-312:49",
+    selection = "309:35-309:51"
+)]
 pub fn eval_trace_message(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     match lean_calls::init::meta::defs::is_str_lit_q(&syntax::arg(stx, 1)).get() {
         None => throw_ill_formed_syntax(t),
@@ -1049,6 +1217,13 @@ pub fn eval_trace_message(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()>
 }
 
 /// `evalDbgTrace`: `dbg_trace "msg"`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.dbgTrace",
+    decl = "Lean.Elab.Tactic.evalDbgTrace",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:553",
+    range = "553:41-556:29",
+    selection = "553:45-553:57"
+)]
 pub fn eval_dbg_trace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
     match lean_calls::init::meta::defs::is_str_lit_q(&syntax::arg(stx, 1)).get() {
@@ -1091,6 +1266,13 @@ fn intro_match_expand(
 }
 
 /// `evalSleep`: `sleep ms`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.sleep",
+    decl = "Lean.Elab.Tactic.evalSleep",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:558",
+    range = "558:24-561:35",
+    selection = "558:28-558:37"
+)]
 pub fn eval_sleep(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     match lean_calls::init::meta::defs::is_nat_lit_q(&syntax::arg(stx, 1)).get() {
         None => throw_ill_formed_syntax(t),
@@ -1107,6 +1289,13 @@ pub fn eval_sleep(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalIntroMatch`: `intro | alts` as `intro h; match h with alts`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.introMatch",
+    decl = "Lean.Elab.Tactic.evalIntroMatch",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:354",
+    range = "354:48-357:52",
+    selection = "354:52-354:66"
+)]
 pub fn eval_intro_match(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     let match_alts = syntax::arg(stx, 1);
     let stx_new = intro_match_expand(t, stx, &match_alts)?;
@@ -1913,6 +2102,13 @@ pub fn elab_set_option(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalOpen`: `open decl in tac`, in a new scope with the declaration's namespaces open.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.open",
+    decl = "Lean.Elab.Tactic.evalOpen",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:225",
+    range = "225:37-233:12",
+    selection = "225:41-225:49"
+)]
 pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
     if !syntax::is_node_of(stx, KIND_TACTIC_OPEN.get(), 4) {
@@ -1936,6 +2132,13 @@ pub fn eval_open(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalRunTac`: `run_tac e`, `e` evaluated as a `TacticM Unit` (`discard do e`) and run.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.runTac",
+    decl = "Lean.Elab.Tactic.evalRunTac",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:583",
+    range = "583:25-588:31",
+    selection = "583:29-583:39"
+)]
 pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_obj::Value;
     use lean_obj::closure::Closure;
@@ -1973,6 +2176,13 @@ pub fn eval_run_tac(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 }
 
 /// `evalReplace`: `replace decl`, `have decl` then the hypotheses it shadows cleared.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.replace",
+    decl = "Lean.Elab.Tactic.evalReplace",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:569",
+    range = "569:26-581:31",
+    selection = "569:30-569:41"
+)]
 pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use slean_meta::basic::LocalDeclExt;
     if !syntax::is_node_of(stx, KIND_REPLACE.get(), 2) {
@@ -2009,6 +2219,11 @@ pub fn eval_replace(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 
 /// `evalClearValue`: `clear_value (h : x = v)* x* *`, the values of the named local definitions
 /// cleared, each `(h : x = v)` first recorded as a hypothesis `h : x = v`.
+#[lean_obj::builtin_tactic(
+    "Lean.Parser.Tactic.clearValue",
+    decl = "Lean.Elab.Tactic.evalClearValue",
+    lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:430"
+)]
 pub fn eval_clear_value(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
     use lean_types::lean::expr::FVarId;
     use lean_types::lean::local_context::LocalDeclView;
@@ -2274,16 +2489,37 @@ pub mod exports {
         super::eval_case(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.case'",
+        decl = "Lean.Elab.Tactic.evalCase'",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:513",
+        range = "513:26-528:31",
+        selection = "513:30-513:39"
+    )]
     pub fn eval_case_prime(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_case_prime(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.renameI",
+        decl = "Lean.Elab.Tactic.evalRenameInaccessibles",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:530",
+        range = "530:28-532:31",
+        selection = "530:32-530:55"
+    )]
     pub fn eval_rename_inaccessibles(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_rename_inaccessibles(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.substEqs",
+        decl = "Lean.Elab.Tactic.evalSubstEqs",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:406",
+        range = "406:46-407:42",
+        selection = "406:50-406:62"
+    )]
     pub fn eval_subst_eqs(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_subst_eqs(t, stx)
@@ -2311,6 +2547,13 @@ pub mod exports {
         super::eval_with_annotate_state(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.seq1",
+        decl = "Lean.Elab.Tactic.evalSeq1",
+        lean_src = "Lean/Elab/Tactic/BuiltinTactic.lean:113",
+        range = "113:23-114:23",
+        selection = "113:27-113:35"
+    )]
     pub fn eval_seq1(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_seq1(t, stx)

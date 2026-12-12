@@ -46,6 +46,13 @@ pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.Conv.delta",
+        decl = "Lean.Elab.Tactic.Conv.evalDelta",
+        lean_src = "Lean/Elab/Tactic/Conv/Delta.lean:13",
+        range = "13:48-16:18",
+        selection = "13:52-13:61"
+    )]
     pub fn eval_delta(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_delta(t, stx)

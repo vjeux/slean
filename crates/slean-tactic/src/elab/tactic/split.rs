@@ -459,6 +459,13 @@ pub mod exports {
         super::throw_multiple_locations_at(m, stx, simplify_target, &hyps)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.split",
+        decl = "Lean.Elab.Tactic.evalSplit",
+        lean_src = "Lean/Elab/Tactic/Split.lean:14",
+        range = "14:43-38:20",
+        selection = "14:47-14:56"
+    )]
     pub fn eval_split(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_split(t, &stx)

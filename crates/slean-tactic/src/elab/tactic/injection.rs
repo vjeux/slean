@@ -130,11 +130,25 @@ pub fn eval_injections(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.injection",
+        decl = "Lean.Elab.Tactic.evalInjection",
+        lean_src = "Lean/Elab/Tactic/Injection.lean:30",
+        range = "30:30-37:103",
+        selection = "30:34-30:47"
+    )]
     pub fn eval_injection(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_injection(t, stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.injections",
+        decl = "Lean.Elab.Tactic.evalInjections",
+        lean_src = "Lean/Elab/Tactic/Injection.lean:39",
+        range = "39:31-44:102",
+        selection = "39:35-39:49"
+    )]
     pub fn eval_injections(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         crate::init_ports();
         super::eval_injections(t, stx)
