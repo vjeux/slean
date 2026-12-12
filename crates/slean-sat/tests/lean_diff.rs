@@ -140,3 +140,128 @@ fn lrat_parser_matches_lean() {
     eprintln!("{n} inputs: both accept {accepted}, both reject {rejected}");
     assert!(accepted > n / 10 && rejected > n / 10);
 }
+
+/// Runs a framed-input driver (`tests/<driver>`) on `inputs` and returns its output blocks, one
+/// per input (each ends before its `=` line).
+fn lean_blocks(lean: &std::ffi::OsStr, driver: &str, inputs: &[Vec<u8>]) -> Vec<String> {
+    let dir = std::env::temp_dir().join(format!("slean-sat-{driver}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let file = dir.join("inputs.bin");
+    let mut framed = Vec::new();
+    for i in inputs {
+        framed.extend_from_slice(&(i.len() as u32).to_le_bytes());
+        framed.extend_from_slice(i);
+    }
+    std::fs::write(&file, framed).unwrap();
+    let driver = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(driver);
+    let out = std::process::Command::new(lean)
+        .arg("--run")
+        .arg(&driver)
+        .arg(&file)
+        .output()
+        .expect("run lean");
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(
+        out.status.success(),
+        "lean failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let text = String::from_utf8(out.stdout).unwrap();
+    let mut blocks: Vec<String> = text.split("=\n").map(String::from).collect();
+    assert_eq!(blocks.pop().as_deref(), Some(""), "output ends with `=`");
+    assert_eq!(blocks.len(), inputs.len(), "one block per input");
+    blocks
+}
+
+/// spec 028 FR4: on every proof `IdProof::trim` takes (consecutive ids, hints naming earlier
+/// clauses), parse + trim + print gives exactly the text of Lean's `lratProofToString (trim
+/// proof)`; random solver-like proofs, mutated, in both formats, and the real proofs in
+/// `SLEAN_SAT_PROOFS` (a directory of `.lrat` files, optional).
+#[test]
+#[ignore = "needs a Lean toolchain in SLEAN_SAT_LEAN"]
+fn lrat_trim_matches_lean() {
+    use slean_sat::lrat::format::{to_binary, to_text};
+    use slean_sat::lrat::random::dense;
+    use slean_sat::lrat::{IdProof, parse};
+    let lean = std::env::var_os("SLEAN_SAT_LEAN").expect("SLEAN_SAT_LEAN=<lean binary>");
+    let n: usize = std::env::var("SLEAN_SAT_CASES")
+        .ok()
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(100_000);
+    let mut rng = Rng::new(0x7417_d1ff);
+    let mut inputs: Vec<Vec<u8>> = Vec::new();
+    let mut real = 0;
+    if let Some(dir) = std::env::var_os("SLEAN_SAT_PROOFS") {
+        let mut files: Vec<_> = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.extension().is_some_and(|e| e == "lrat"))
+            .collect();
+        files.sort();
+        for f in files {
+            inputs.push(std::fs::read(f).unwrap());
+            real += 1;
+        }
+    }
+    for _ in 0..n {
+        let proof = dense(&random_case(&mut rng));
+        let small = proof.iter().all(|a| {
+            format!("{a:?}")
+                .split(|c: char| !c.is_ascii_digit())
+                .filter(|d| !d.is_empty())
+                .all(|d| d.parse::<u128>().is_ok_and(|v| v < 1 << 31))
+        });
+        inputs.push(if small && rng.chance(1, 2) {
+            to_binary(&proof)
+        } else {
+            to_text(&proof).into_bytes()
+        });
+    }
+    let blocks = lean_blocks(&lean, "LratTrimDiff.lean", &inputs);
+    let (mut fast, mut fallback, mut untrimmed) = (0, 0, 0);
+    for (k, (input, lean_says)) in inputs.iter().zip(&blocks).enumerate() {
+        let (lean_plain, lean_trimmed) = lean_says
+            .split_once("~\n")
+            .unwrap_or((lean_says.as_str(), lean_says.as_str()));
+        // Without trimming, the certificate is the parsed proof printed back.
+        if let Some(c) = slean_sat::lrat::cert_of_lrat(input, false) {
+            assert_eq!(
+                c.text,
+                lean_plain,
+                "print differs on {:?}",
+                String::from_utf8_lossy(input)
+            );
+            untrimmed += 1;
+        }
+        let mut p = IdProof::default();
+        let trimmed = parse(input, &mut p).ok().and_then(|()| p.trim());
+        match trimmed {
+            Some(t) => {
+                assert_eq!(
+                    t.to_text(),
+                    lean_trimmed,
+                    "trim differs on {:?}",
+                    String::from_utf8_lossy(input)
+                );
+                fast += 1;
+            }
+            None => {
+                // A real proof is a solver's: it falls back only where Lean's `trim` fails too
+                // (a satisfiable problem's file has no empty clause).
+                assert!(
+                    k >= real || lean_trimmed == "T\n" || lean_trimmed == "P\n",
+                    "a real proof fell back: {}",
+                    String::from_utf8_lossy(&input[..input.len().min(200)])
+                );
+                fallback += 1;
+            }
+        }
+    }
+    eprintln!(
+        "{} proofs ({real} real): printed like Lean {untrimmed}; trimmed like Lean {fast}, left to Lean {fallback}",
+        inputs.len()
+    );
+    assert!(fast > inputs.len() / 2);
+}

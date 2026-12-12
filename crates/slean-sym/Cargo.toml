@@ -21,3 +21,5 @@ slean-meta = { path = "../slean-meta" }
 # matchMatcherApp? (slean-meta-match's port, instead of a compiled call-site specialization).
 slean-meta-match = { path = "../slean-meta-match" }
 slean-rt = { path = "../slean-rt" }
+# perf-sat: bv_decide's certificate loading over flat buffers (spec 028 FR4).
+slean-sat = { path = "../slean-sat" }

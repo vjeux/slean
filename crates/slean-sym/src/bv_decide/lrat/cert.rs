@@ -53,6 +53,15 @@ fn trace_steps(m: &mut CoreM<'_>, n: usize, when: &str) -> Res<()> {
 pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LArray<IntAction>> {
     let input = lean_calls::init::system::io::read_bin_file(lrat_path);
     let proof_input = lift_io(m, input)?;
+    load_input(m, proof_input, trim_proofs)
+}
+
+/// `LratCert.load`'s body after reading the file.
+fn load_input(
+    m: &mut CoreM<'_>,
+    proof_input: lean_types::ByteArray,
+    trim_proofs: bool,
+) -> Res<LArray<IntAction>> {
     let proof = with_trace_node(
         m,
         META_TACTIC_SAT.get(),
@@ -101,8 +110,47 @@ pub fn load(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<L
 }
 
 /// `LratCert.ofFile lratPath trimProofs`: the loaded certificate, printed.
+///
+/// perf-sat (spec 028 FR4; an edit in kernel-perf's port, agreed with kernel-perf): slean-sat
+/// parses, trims and prints solvers' proofs over flat buffers (`cert_of_lrat`, the same text as
+/// Lean's `trim` and `lratProofToString`), computed before any trace so that `load`'s trace
+/// nodes and messages then follow in their order around the work already done. Anything it does
+/// not take (a proof Lean's `trim` would panic or fail on, numbers beyond 32 bits, a parse error)
+/// goes through `load` and Lean's printer, which also give Lean's errors.
 pub fn of_file(m: &mut CoreM<'_>, lrat_path: &FilePath, trim_proofs: bool) -> Res<LString> {
-    let proof = load(m, lrat_path, trim_proofs)?;
+    let input = lean_calls::init::system::io::read_bin_file(lrat_path);
+    let proof_input = lift_io(m, input)?;
+    let bytes =
+        <lean_obj::LByteArray as lean_obj::Value>::cast_ref(lean_obj::Value::as_obj(&proof_input));
+    if let Some(cert) = slean_sat::lrat::cert_of_lrat(bytes.as_slice(), trim_proofs) {
+        // Heartbeats for the Rust loops (spec 001 FR5): one per action.
+        lean_obj::charge(cert.before as u64);
+        let done = |_: &mut CoreM<'_>| -> Res<()> { Ok(()) };
+        with_trace_node(
+            m,
+            META_TACTIC_SAT.get(),
+            default_trace_result,
+            |_, _| Ok(of_text("Parsing LRAT file")),
+            done,
+            true,
+            "",
+        )?;
+        trace_steps(m, cert.before, "before trimming")?;
+        if trim_proofs {
+            with_trace_node(
+                m,
+                META_TACTIC_SAT.get(),
+                default_trace_result,
+                |_, _| Ok(of_text("Trimming LRAT proof")),
+                done,
+                true,
+                "",
+            )?;
+        }
+        trace_steps(m, cert.after, "after trimming")?;
+        return Ok(LString::new(&cert.text));
+    }
+    let proof = load_input(m, proof_input, trim_proofs)?;
     Ok(lrat_parser::lrat_proof_to_string(&proof))
 }
 

@@ -150,7 +150,7 @@ These change the generated IR and C, which must stay byte-identical to Lean's (s
 | Opportunity | Evidence | Constraint | Owner, when |
 |---|---|---|---|
 | In-process CaDiCaL FFI with in-memory CNF and LRAT buffers instead of spawning a `cadical` subprocess, writing temporary DIMACS/LRAT files to disk, and parsing text on every `bv_decide` call | design (Dec 11 analysis): removes per-goal `fork`/`exec`, temp-file I/O, and text serialization/parsing | identical LRAT proof certificates checked by the kernel (spec 001) | tactics / runtime, any time |
-| Native Rust bit-blasting, AIG simplification, and LRAT trimming over flat `Vec`s instead of boxed, reference-counted Lean objects | design (Dec 11 analysis): avoids RC/alloc churn during CNF generation and proof trimming | identical LRAT certificates; after Lean's C object layout is dropped | tactics / kernel-perf, after the port |
+| Native Rust bit-blasting and AIG simplification over flat `Vec`s instead of boxed, reference-counted Lean objects (LRAT trimming already flat: spec 028 FR4) | design (Dec 11 analysis): avoids RC/alloc churn during CNF generation | identical AIGs and CNFs; after Lean's C object layout is dropped | tactics / kernel-perf, after the port |
 | Optional Kissat SAT backend and multi-seed parallel solver portfolio (race CaDiCaL + Kissat configs across cores, verify the first valid LRAT certificate and cancel the rest) | design (Dec 11 analysis): Kissat is often 1.3–2× faster than CaDiCaL on hard UNSAT problems, and parallel seeds cut long-tail variance with zero soundness risk | opt-in (`SLEAN_*` flag) until verified across tests; LRAT proof always kernel-checked (spec 001 FR8) | tactics / runtime, after the port |
 
 ## Idiomatic Rust (after the port)

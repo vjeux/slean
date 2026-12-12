@@ -19,6 +19,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 - **FR1 — Lean's verdicts.** The flat checker MUST return the verdict of Lean v4.36.0's `Std.Tactic.BVDecide.LRAT.check proof cnf` on every input it accepts, malformed proofs included (ids in steps ignored, id `0` naming clause `1`, deletions of missing ids ignored, literals read in order during unit propagation, RAT exhaustiveness by raw ids, steps after the first empty clause unread, no empty clause meaning invalid). An input with a number it cannot hold (an atom beyond 2^31 - 2, an input literal beyond 64 bits, 2^32 clauses or words) MUST be refused (`Unsupported`), and the caller then uses Lean's checker.
 - **FR2 — Lean's parsers.** `slean_sat::lrat::parse` MUST accept exactly the inputs Lean's `Std.Tactic.BVDecide.LRAT.parseLRATProof` accepts, in both the text and the binary format, and report the same actions with the same fields in the same order.
 - **FR3 — Compiled `Std` code replaced, verdicts kept.** `Std.Tactic.BVDecide.LRAT.Internal.check` (behind `LRAT.check`) and `Std.Tactic.BVDecide.Reflect.verifyCert` (behind `bv_decide`'s proof term, via `verifyBVExpr`) MUST run the flat checker, `verifyCert` parsing the certificate with FR2's parser, and MUST give Lean's verdict on every input: what the flat encoding refuses or the parser rejects goes to the compiled original (kept as `slean_lean_<symbol>`). The replacements MUST be switchable and cross-checkable like any port (`SLEAN_RUST`, `SLEAN_RUST_CHECK`).
+- **FR4 — Certificate loading.** `Lean.Meta.Tactic.BVDecide.LratCert.ofFile` MUST return exactly the text of Lean's `LRAT.lratProofToString` of the parsed proof (trimmed by `LRAT.trim` when `trimProofs`), with the same trace nodes and messages in the same order, step counts included. `slean_sat::lrat::cert_of_lrat` parses, trims and prints solvers' proofs over flat buffers: steps with consecutive ids from the first, hints naming earlier clauses, numbers within 32 bits. It MUST refuse every other input (`None`), which then goes through the ported code with Lean's own errors.
 
 ## Verification plan
 
@@ -27,6 +28,7 @@ The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects
 | FR1 | `lrat_random_cases_match_the_model`; `lrat_random_cases_match_lean`; `lrat_unit_propagation_reads_literals_in_order`; `lrat_id_zero_names_clause_one`; `lrat_rat_groups`; `lrat_numbers_beyond_the_buffer` | unit, integration |
 | FR2 | `lrat_text_format_cases`; `lrat_binary_format_cases`; `lrat_formats_round_trip`; `lrat_random_bytes_parse_or_reject`; `lrat_parser_matches_lean` | unit, integration |
 | FR3 | `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Std.Tactic.BVDecide.LRAT.Internal.Checker,Std.Tactic.BVDecide.Reflect`) | integration |
+| FR4 | `lrat_trim_cases`; `lrat_trim_refuses`; `lrat_trim_matches_lean`; `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Lean.Meta.Tactic.BVDecide.LRAT.Cert`) | unit, integration |
 
 ## Decision log
 
