@@ -572,14 +572,12 @@ pub fn core_env_get_env(_ctx: &Obj, st: &Obj) -> Obj {
 pub fn core_env_modify_env(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
-        // the environment taken out of the state, so `f` updates it in place when nothing else
-        // holds it
-        let env = s.env().clone();
-        let s = s.with_env(lean_obj::Lean::from_obj(Obj::boxed(0)));
-        let env = Closure::cast_ref(&f).apply1(env.into_obj());
-        s.with_env(lean_types::lean::environment::LeanEnvironment::from_obj(
-            env,
-        ))
+        // in place (spec 016 FR49): `f` updates the environment when nothing else holds it
+        s.update_env(|env| {
+            lean_types::lean::environment::LeanEnvironment::from_obj(
+                Closure::cast_ref(&f).apply1(env.into_obj()),
+            )
+        })
         .with_cache(slean_core::rt::imports::core_cache_default())
     });
     core_ok(Obj::boxed(0))
@@ -663,10 +661,9 @@ pub fn core_info_get_info_state_l(_ctx: &Obj, st: &Obj) -> Obj {
 pub fn core_info_modify_info_state_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
-        let i = s.info_state().clone();
-        let s = s.with_info_state(lean_obj::Lean::from_obj(Obj::boxed(0)));
-        let i = Closure::cast_ref(&f).apply1(i.into_obj());
-        s.with_info_state(lean_obj::Lean::from_obj(i))
+        s.update_info_state(|i| {
+            lean_obj::Lean::from_obj(Closure::cast_ref(&f).apply1(i.into_obj()))
+        })
     });
     core_ok(Obj::boxed(0))
 }
@@ -674,10 +671,9 @@ pub fn core_info_modify_info_state_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
 pub fn core_trace_modify_l(f: Obj, _ctx: &Obj, st: &Obj) -> Obj {
     use lean_types::lean::core_m::StateApi;
     core_state(st).modify(|s| {
-        let t = s.trace_state().clone();
-        let s = s.with_trace_state(lean_obj::Lean::from_obj(Obj::boxed(0)));
-        let t = Closure::cast_ref(&f).apply1(t.into_obj());
-        s.with_trace_state(lean_obj::Lean::from_obj(t))
+        s.update_trace_state(|t| {
+            lean_obj::Lean::from_obj(Closure::cast_ref(&f).apply1(t.into_obj()))
+        })
     });
     core_ok(Obj::boxed(0))
 }
@@ -735,10 +731,7 @@ pub(crate) fn with_options_unrestricted_raw(f: &Obj, x: &Obj, ctx: &Obj, st: &Ob
     let state = core_state(st);
     if crate::environment::kernel_is_diagnostics_enabled(state.get().env()) != diag {
         state.modify(|s| {
-            let env = s.env().clone();
-            let s = s.with_env(lean_obj::Lean::from_obj(Obj::boxed(0)));
-            let env = crate::environment::kernel_enable_diag(env, diag);
-            s.with_env(env)
+            s.update_env(|env| crate::environment::kernel_enable_diag(env, diag))
                 .with_cache(slean_core::rt::imports::core_cache_default())
         });
     }

@@ -437,6 +437,52 @@ pub fn get_num_builtin_attributes_impl()
     Ok(lean_obj::Nat::small(map.size()))
 }
 
+/// `updateEnvAttributesImpl env` (`@[export lean_update_env_attributes]`): every builtin
+/// attribute of `attributeMapRef` the environment's table lacks, added in the ref's fold order.
+pub fn update_env_attributes_impl(
+    env: LeanEnvironment,
+) -> Result<LeanEnvironment, lean_types::init::system::io_error::Error> {
+    use lean_containers::HashMapExt;
+    use lean_types::lean::attributes::{AttributeExtensionState, AttributeExtensionStateApi};
+    let r = lean_obj::monad::LeanRef::new(
+        lean_calls::lean::attributes::ATTRIBUTE_MAP_REF
+            .get()
+            .clone(),
+    )
+    .expect("attributeMapRef: an IO.Ref");
+    let map = AttrMap::from_obj(r.get());
+    let ext = lean_calls::lean::attributes::ATTRIBUTE_EXTENSION.get();
+    let ext = Ext::cast_ref(ext.as_obj());
+    let mode = ext.to_env_extension().async_mode().clone();
+    let s = AttributeExtensionState::from_obj(crate::environment::persistent_state_ref(
+        || {
+            lean_calls::lean::attributes::INST_INHABITED_ATTRIBUTE_EXTENSION_STATE_DEFAULT
+                .get()
+                .clone()
+                .into_obj()
+        },
+        ext,
+        &env,
+        &mode,
+        &Name::anonymous(),
+        false,
+    ));
+    let s = map.fold(s, |s, name, imp| {
+        if s.map().contains(name) {
+            s
+        } else {
+            // spec 016 FR49: the table updated in place
+            s.update_map(|m| m.insert(name.clone(), imp.clone()))
+        }
+    });
+    Ok(crate::environment::persistent_set_state(
+        ext.clone(),
+        env,
+        s.into_obj(),
+        lean_types::lean::environment::WriteLog::missing(),
+    ))
+}
+
 fn orig_io<T, E: Value>(r: Result<T, E>) -> Result<T, lean_types::init::system::io_error::Error> {
     r.map_err(|e| lean_types::init::system::io_error::Error::from_obj(e.into_obj()))
 }

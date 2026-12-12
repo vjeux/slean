@@ -996,6 +996,15 @@ pub trait LeanEnvironmentApi: Sized {
         self,
         v: crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
     ) -> Self;
+    /// `{ self with asyncConstsMap := f self.asyncConstsMap }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_async_consts_map(
+        self,
+        f: impl FnOnce(
+            crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
+        )
+            -> crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
+    ) -> Self;
     /// `asyncCtx?`
     fn async_ctx_q(&self) -> &crate::Option<crate::lean::environment::AsyncContext>;
     /// `{ self with asyncCtx? := v }`
@@ -1180,6 +1189,19 @@ impl LeanEnvironmentApi for LeanEnvironment {
             let mut m = o.make_mut().expect("a constructor");
             m.set(3, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_async_consts_map(
+        self,
+        f: impl FnOnce(
+            crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
+        )
+            -> crate::lean::environment::VisibilityMap<crate::lean::environment::AsyncConsts>,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(3);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(3, v);
         lean_obj::Lean::from_obj(o)
     }
     fn async_ctx_q(&self) -> &crate::Option<crate::lean::environment::AsyncContext> {
@@ -2797,10 +2819,19 @@ pub trait KernelEnvironmentApi: Sized {
     fn ext_gens(&self) -> &lean_obj::LArray<lean_obj::Nat>;
     /// `{ self with extGens := v }`
     fn with_ext_gens(self, v: lean_obj::LArray<lean_obj::Nat>) -> Self;
+    /// `{ self with extGens := f self.extGens }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_ext_gens(
+        self,
+        f: impl FnOnce(lean_obj::LArray<lean_obj::Nat>) -> lean_obj::LArray<lean_obj::Nat>,
+    ) -> Self;
     /// `trackedGen`
     fn tracked_gen(&self) -> &lean_obj::Nat;
     /// `{ self with trackedGen := v }`
     fn with_tracked_gen(self, v: lean_obj::Nat) -> Self;
+    /// `{ self with trackedGen := f self.trackedGen }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_tracked_gen(self, f: impl FnOnce(lean_obj::Nat) -> lean_obj::Nat) -> Self;
     /// `header`
     fn header(&self) -> &crate::lean::environment::EnvironmentHeader;
     /// `{ self with header := v }`
@@ -3024,6 +3055,16 @@ impl KernelEnvironmentApi for KernelEnvironment {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_ext_gens(
+        self,
+        f: impl FnOnce(lean_obj::LArray<lean_obj::Nat>) -> lean_obj::LArray<lean_obj::Nat>,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(5);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(5, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn tracked_gen(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -3043,6 +3084,13 @@ impl KernelEnvironmentApi for KernelEnvironment {
             let mut m = o.make_mut().expect("a constructor");
             m.set(6, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_tracked_gen(self, f: impl FnOnce(lean_obj::Nat) -> lean_obj::Nat) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(6);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(6, v);
         lean_obj::Lean::from_obj(o)
     }
     fn header(&self) -> &crate::lean::environment::EnvironmentHeader {
@@ -6204,6 +6252,9 @@ pub trait VisibilityMapApi<T0>: Sized {
     fn public(&self) -> &T0;
     /// `{ self with public := v }`
     fn with_public(self, v: T0) -> Self;
+    /// `{ self with public := f self.public }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_public(self, f: impl FnOnce(T0) -> T0) -> Self;
 }
 
 impl<T0: lean_obj::Value> VisibilityMapApi<T0> for VisibilityMap<T0> {
@@ -6257,6 +6308,13 @@ impl<T0: lean_obj::Value> VisibilityMapApi<T0> for VisibilityMap<T0> {
             let mut m = o.make_mut().expect("a constructor");
             m.set(1, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_public(self, f: impl FnOnce(T0) -> T0) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(1);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(1, v);
         lean_obj::Lean::from_obj(o)
     }
 }

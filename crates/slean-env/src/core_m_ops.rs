@@ -17,8 +17,8 @@ use lean_containers::{PersistentHashMapExt, TreeSetExt};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::core_m::{
-    Cache, CacheApi, Cold, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi,
-    SavedState, SavedStateApi, State, StateApi,
+    CacheApi, Cold, ColdApi, Context, ContextApi, DeclNameGenerator, DeclNameGeneratorApi,
+    SavedState, SavedStateApi, StateApi,
 };
 use lean_types::lean::declaration::{ConstantInfo, ConstantVal, ConstantValApi};
 use lean_types::lean::environment::{EnvironmentHeaderApi, LeanEnvironment, LeanEnvironmentApi};
@@ -26,7 +26,6 @@ use lean_types::lean::exception::Exception;
 use lean_types::lean::expr::{BinderInfo, Expr, ExprApi};
 use lean_types::lean::level::Level;
 use lean_types::lean::message::{MessageLog, MessageLogApi};
-use lean_types::lean_std::data::tree_set::basic::TreeSet;
 use lean_types::monad::CoreM;
 use lean_types::prelude::*;
 use lean_types::{List, Prod, ProdApi};
@@ -198,25 +197,12 @@ pub fn instantiate_type_level_params(
     }
     let r = instantiate_level_params(c.r#type(), c.level_params().clone(), us.clone());
     let entry = Prod::new(us, r.clone());
+    // spec 016 FR49: the cache and its map updated in place
     m.state().update(|s| {
-        let mut o = s.into_obj();
-        {
-            let mut sm = o.make_mut().expect("Core.State: a constructor");
-            let cache = Cache::from_obj(sm.take(CACHE));
-            let mut co = cache.into_obj();
-            {
-                let mut cm = co.make_mut().expect("Core.Cache: a constructor");
-                let t = LevelCache::from_obj(cm.take(0)).insert(c.name().clone(), entry);
-                cm.set(0, t.into_obj());
-            }
-            sm.set(CACHE, co);
-        }
-        State::from_obj(o)
+        s.update_cache(|cache| cache.update_inst_level_type(|t| t.insert(c.name().clone(), entry)))
     });
     Ok(r)
 }
-/// `Core.State.cache`'s field index.
-const CACHE: usize = 5;
 /// `Core.instantiateValueLevelParams c us allowOpaque`, cached by name; a constant without a value
 /// is reported by the original.
 pub fn instantiate_value_level_params(
@@ -241,18 +227,7 @@ pub fn instantiate_value_level_params(
     let r = instantiate_level_params(&v, lps, us.clone());
     let entry = Prod::new(us, r.clone());
     m.state().update(|s| {
-        let mut o = s.into_obj();
-        {
-            let mut sm = o.make_mut().expect("Core.State: a constructor");
-            let mut co = sm.take(CACHE);
-            {
-                let mut cm = co.make_mut().expect("Core.Cache: a constructor");
-                let t = LevelCache::from_obj(cm.take(1)).insert(name.clone(), entry);
-                cm.set(1, t.into_obj());
-            }
-            sm.set(CACHE, co);
-        }
-        State::from_obj(o)
+        s.update_cache(|cache| cache.update_inst_level_value(|t| t.insert(name.clone(), entry)))
     });
     Ok(r)
 }
@@ -262,48 +237,22 @@ pub fn log_message_kind(m: &mut CoreM<'_>, kind: Name) -> CoreResult<bool> {
     if m.with_state(|s| s.messages().logged_kinds().contains(quick_cmp, kind)) {
         return Ok(false);
     }
-    // `modify fun s => { s with messages.loggedKinds := s.messages.loggedKinds.insert kind }`, the
-    // log and its kinds taken out of the state so that the insert updates them in place.
+    // `modify fun s => { s with messages.loggedKinds := s.messages.loggedKinds.insert kind }`, in
+    // place (spec 016 FR49)
     m.state().update(|s| {
-        let mut o = s.into_obj();
-        {
-            let mut sm = o.make_mut().expect("Core.State: a constructor");
-            let mut lo = sm.take(MESSAGES);
-            {
-                let mut lm = lo.make_mut().expect("MessageLog: a constructor");
-                let kinds = TreeSet::<Name>::from_obj(lm.take(LOGGED_KINDS))
-                    .insert(quick_cmp, kind.clone());
-                lm.set(LOGGED_KINDS, kinds.into_obj());
-            }
-            sm.set(MESSAGES, lo);
-        }
-        State::from_obj(o)
+        s.update_messages(|log| log.update_logged_kinds(|k| k.insert(quick_cmp, kind.clone())))
     });
     Ok(true)
 }
-/// `Core.State.messages`' and `MessageLog.loggedKinds`' field indices.
-const MESSAGES: usize = 7;
-const LOGGED_KINDS: usize = 2;
 
 // ----- Heartbeats, recorded dependencies, compilation and `ImportM` -----
 
-/// `Core.State.recordedDeps`'s field index.
-const RECORDED_DEPS: usize = 6;
-
-/// `Core.modifyRecordedDeps f`.
+/// `Core.modifyRecordedDeps f`, in place (spec 016 FR49).
 fn modify_recorded_deps(
     m: &mut CoreM<'_>,
     f: impl FnOnce(lean_types::lean::core_m::RecordedDeps) -> lean_types::lean::core_m::RecordedDeps,
 ) {
-    m.state().update(|s| {
-        let mut o = s.into_obj();
-        {
-            let mut sm = o.make_mut().expect("Core.State: a constructor");
-            let d = lean_types::lean::core_m::RecordedDeps::from_obj(sm.take(RECORDED_DEPS));
-            sm.set(RECORDED_DEPS, f(d).into_obj());
-        }
-        State::from_obj(o)
-    });
+    m.state().update(|s| s.update_recorded_deps(f));
 }
 
 /// `Core.checkMaxHeartbeatsCore moduleName optionName max`.
@@ -1564,18 +1513,12 @@ pub fn map_error_imp(m: &mut CoreM<'_>, x: Obj, f: Obj) -> CoreResult<Obj> {
     )
 }
 
-/// `{ s with cache := f s.cache }`, the cache taken out of the state first so `f` may update it
-/// in place.
+/// `{ s with cache := f s.cache }`, in place (spec 016 FR49).
 fn update_cache(
     m: &mut CoreM<'_>,
     f: impl FnOnce(lean_types::lean::core_m::Cache) -> lean_types::lean::core_m::Cache,
 ) {
-    use lean_types::lean::core_m::StateApi;
-    m.state().update(|s| {
-        let c = s.cache().clone();
-        let s = s.with_cache(lean_obj::Lean::from_obj(Obj::boxed(0)));
-        s.with_cache(f(c))
-    });
+    m.state().update(|s| s.update_cache(f));
 }
 
 /// `modifyCache f`.
@@ -1588,38 +1531,30 @@ pub fn modify_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
     Ok(())
 }
 
-/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }` (taken out first).
+/// `modifyRecordedDeps f`: `{ s with recordedDeps := f s.recordedDeps }`, in place.
 pub fn core_modify_recorded_deps(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    use lean_types::lean::core_m::StateApi;
-    m.state().update(|s| {
-        let d = s.recorded_deps().clone();
-        let s = s.with_recorded_deps(lean_obj::Lean::from_obj(Obj::boxed(0)));
-        let d = lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj());
-        s.with_recorded_deps(lean_obj::Lean::from_obj(d))
+    modify_recorded_deps(m, |d| {
+        lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(d.into_obj()))
     });
     Ok(())
 }
 
-/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`.
+/// `modifyInstLevelTypeCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨f c₁, c₂⟩`, in place.
 pub fn modify_inst_level_type_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    use lean_types::lean::core_m::{Cache, CacheApi};
     update_cache(m, |c| {
-        let (c1, c2) = (c.inst_level_type().clone(), c.inst_level_value().clone());
-        drop(c);
-        let c1 = lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj());
-        Cache::mk(lean_obj::Lean::from_obj(c1), c2)
+        c.update_inst_level_type(|c1| {
+            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c1.into_obj()))
+        })
     });
     Ok(())
 }
 
-/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`.
+/// `modifyInstLevelValueCache f`: `modifyCache fun ⟨c₁, c₂⟩ => ⟨c₁, f c₂⟩`, in place.
 pub fn modify_inst_level_value_cache(m: &mut CoreM<'_>, f: Obj) -> CoreResult<()> {
-    use lean_types::lean::core_m::{Cache, CacheApi};
     update_cache(m, |c| {
-        let (c1, c2) = (c.inst_level_type().clone(), c.inst_level_value().clone());
-        drop(c);
-        let c2 = lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj());
-        Cache::mk(c1, lean_obj::Lean::from_obj(c2))
+        c.update_inst_level_value(|c2| {
+            lean_obj::Lean::from_obj(lean_obj::closure::Closure::cast_ref(&f).apply1(c2.into_obj()))
+        })
     });
     Ok(())
 }

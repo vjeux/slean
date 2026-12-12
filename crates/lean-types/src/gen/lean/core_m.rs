@@ -997,6 +997,14 @@ pub trait StateApi: Sized {
     fn env(&self) -> &crate::lean::environment::LeanEnvironment;
     /// `{ self with env := v }`
     fn with_env(self, v: crate::lean::environment::LeanEnvironment) -> Self;
+    /// `{ self with env := f self.env }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_env(
+        self,
+        f: impl FnOnce(
+            crate::lean::environment::LeanEnvironment,
+        ) -> crate::lean::environment::LeanEnvironment,
+    ) -> Self;
     /// `nextMacroScope`
     fn next_macro_scope(&self) -> &lean_obj::Nat;
     /// `{ self with nextMacroScope := v }`
@@ -1013,6 +1021,12 @@ pub trait StateApi: Sized {
     fn trace_state(&self) -> &crate::lean::util::trace::TraceState;
     /// `{ self with traceState := v }`
     fn with_trace_state(self, v: crate::lean::util::trace::TraceState) -> Self;
+    /// `{ self with traceState := f self.traceState }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_trace_state(
+        self,
+        f: impl FnOnce(crate::lean::util::trace::TraceState) -> crate::lean::util::trace::TraceState,
+    ) -> Self;
     /// `cache`
     fn cache(&self) -> &crate::lean::core_m::Cache;
     /// `{ self with cache := v }`
@@ -1047,6 +1061,14 @@ pub trait StateApi: Sized {
     fn info_state(&self) -> &crate::lean::elab::info_tree::types::InfoState;
     /// `{ self with infoState := v }`
     fn with_info_state(self, v: crate::lean::elab::info_tree::types::InfoState) -> Self;
+    /// `{ self with infoState := f self.infoState }`, in place: the field is taken out of the object
+    /// (copied first only when shared), so `f` gets it exclusive when nothing else holds it.
+    fn update_info_state(
+        self,
+        f: impl FnOnce(
+            crate::lean::elab::info_tree::types::InfoState,
+        ) -> crate::lean::elab::info_tree::types::InfoState,
+    ) -> Self;
     /// `snapshotTasks`
     fn snapshot_tasks(
         &self,
@@ -1113,6 +1135,18 @@ impl StateApi for State {
         }
         lean_obj::Lean::from_obj(o)
     }
+    fn update_env(
+        self,
+        f: impl FnOnce(
+            crate::lean::environment::LeanEnvironment,
+        ) -> crate::lean::environment::LeanEnvironment,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(0);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(0, v);
+        lean_obj::Lean::from_obj(o)
+    }
     fn next_macro_scope(&self) -> &lean_obj::Nat {
         let c = self
             .obj()
@@ -1175,6 +1209,16 @@ impl StateApi for State {
             let mut m = o.make_mut().expect("a constructor");
             m.set(4, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_trace_state(
+        self,
+        f: impl FnOnce(crate::lean::util::trace::TraceState) -> crate::lean::util::trace::TraceState,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(4);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(4, v);
         lean_obj::Lean::from_obj(o)
     }
     fn cache(&self) -> &crate::lean::core_m::Cache {
@@ -1269,6 +1313,18 @@ impl StateApi for State {
             let mut m = o.make_mut().expect("a constructor");
             m.set(8, lean_obj::Value::into_obj(v));
         }
+        lean_obj::Lean::from_obj(o)
+    }
+    fn update_info_state(
+        self,
+        f: impl FnOnce(
+            crate::lean::elab::info_tree::types::InfoState,
+        ) -> crate::lean::elab::info_tree::types::InfoState,
+    ) -> Self {
+        let mut o = self.into_obj();
+        let v = o.make_mut().expect("a constructor").take(8);
+        let v = lean_obj::Value::into_obj(f(lean_obj::Value::from_obj(v)));
+        o.make_mut().expect("a constructor").set(8, v);
         lean_obj::Lean::from_obj(o)
     }
     fn snapshot_tasks(

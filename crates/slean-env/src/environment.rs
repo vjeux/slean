@@ -312,40 +312,34 @@ pub fn modify_state_core(
     let (idx, gen_idx) = (idx.unwrap_or_default(), gen_idx.flatten());
     let f = Closure::from_obj(f);
     // `{ env with base.private.extensions := ext.modifyStateImpl .. f }` (and the generation bump
-    // before it), each field taken out so that `f` updates a state nothing else holds in place.
-    let mut o = env.into_obj();
-    {
-        let mut e = o.make_mut().expect("Environment: a constructor");
-        let mut base = e.take(0);
-        {
-            let mut b = base.make_mut().expect("VisibilityMap: a constructor");
-            let mut kenv = b.take(0);
-            {
-                let mut k = kenv.make_mut().expect("Kernel.Environment: a constructor");
-                if let Some(g) = gen_idx {
-                    let mut gens = LArray::<Nat>::from_obj(k.take(5));
-                    {
-                        let mut gm = gens.make_mut();
-                        let v = gm.take(g);
-                        gm.set(g, v.add(&Nat::small(1)));
-                    }
-                    k.set(5, gens.into_obj());
-                    let tracked = Nat::from_obj(k.take(6));
-                    k.set(6, tracked.add(&Nat::small(1)).into_obj());
-                }
-                let mut exts = LArray::<Obj>::from_obj(k.take(3));
+    // before it), each field updated in place (spec 016 FR49) so that `f` updates a state nothing
+    // else holds in place.
+    use lean_types::lean::environment::{KernelEnvironmentApi as _, VisibilityMapApi as _};
+    env.update_base(|base| {
+        base.update_private(|k| {
+            let k = match gen_idx {
+                Some(g) => k
+                    .update_ext_gens(|mut gens| {
+                        {
+                            let mut gm = gens.make_mut();
+                            let v = gm.take(g);
+                            gm.set(g, v.add(&Nat::small(1)));
+                        }
+                        gens
+                    })
+                    .update_tracked_gen(|t| t.add(&Nat::small(1))),
+                None => k,
+            };
+            k.update_extensions(|mut exts| {
                 {
                     let mut a = exts.make_mut();
                     let s = a.take(idx);
                     a.set(idx, f.apply1(s));
                 }
-                k.set(3, exts.into_obj());
-            }
-            b.set(0, kenv);
-        }
-        e.set(0, base);
-    }
-    LeanEnvironment::from_obj(o)
+                exts
+            })
+        })
+    })
 }
 
 /// `PersistentEnvExtension.addEntry`: records the entry, by content, as the extension's write.
@@ -1569,9 +1563,7 @@ pub fn add_decl_core(
     do_check: bool,
 ) -> lean_types::init::prelude::Except<lean_types::lean::environment::Exception, LeanEnvironment> {
     use lean_types::init::prelude::{Except, ExceptApi, ExceptView};
-    use lean_types::lean::environment::{
-        AsyncConstApi, AsyncContextApi, Exception, ExceptionApi, VisibilityMap, VisibilityMapApi,
-    };
+    use lean_types::lean::environment::{AsyncContextApi, Exception, ExceptionApi};
     if let Some(ctx) = env.async_ctx_q().get() {
         let names = slean_data::vocab::declaration::get_top_level_names(decl.clone());
         if let Some(n) = names.iter().find(|n| !async_context_may_contain(ctx, n)) {
@@ -1607,32 +1599,47 @@ pub fn add_decl_core(
         else {
             continue;
         };
-        let dyn_ = lean_types::Prod::<Name, Obj>::new(
-            Name::cast_ref(
-                lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
-                    .get()
-                    .as_obj(),
-            )
-            .clone(),
-            lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
-                .get()
-                .clone()
-                .into_obj(),
-        )
-        .into_obj();
-        let aconst = AsyncConst::mk(
-            aci_of_constant_info(info),
-            LOption::none(),
-            Task::pure(dyn_),
-            false,
-        );
-        let m = env.async_consts_map().clone();
-        let private = async_consts_add(m.private().clone(), aconst.clone());
-        let public = async_consts_add(m.public().clone(), aconst);
-        drop(m);
-        env = env.with_async_consts_map(VisibilityMap::mk(private, public));
+        env = add_sync_async_const(env, info);
     }
     Except::ok(env)
+}
+
+/// `env.asyncConstsMap.map (·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
+/// := .pure <| .mk (α := AsyncConsts) default })`: a synchronously added constant, at both
+/// visibility levels, each map updated in place (spec 016 FR49).
+fn add_sync_async_const(env: LeanEnvironment, info: ConstantInfo) -> LeanEnvironment {
+    use lean_types::lean::environment::{AsyncConstApi as _, VisibilityMapApi as _};
+    let dyn_ = lean_types::Prod::<Name, Obj>::new(
+        Name::cast_ref(
+            lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
+                .get()
+                .as_obj(),
+        )
+        .clone(),
+        lean_calls::lean::environment::INST_INHABITED_ASYNC_CONSTS_DEFAULT
+            .get()
+            .clone()
+            .into_obj(),
+    )
+    .into_obj();
+    let aconst = AsyncConst::mk(
+        aci_of_constant_info(info),
+        LOption::none(),
+        Task::pure(dyn_),
+        false,
+    );
+    env.update_async_consts_map(|m| {
+        m.update_private(|p| async_consts_add(p, aconst.clone()))
+            .update_public(|p| async_consts_add(p, aconst))
+    })
+}
+
+/// `lakeAdd env cinfo` (private, `@[export lake_environment_add]`; only for the lakefile.lean
+/// cache): the constant added to the checked environment, synchronously, and to the async
+/// constants.
+pub fn lake_add(env: LeanEnvironment, cinfo: ConstantInfo) -> LeanEnvironment {
+    let kenv = kernel_add(env.checked().get().clone(), cinfo.clone());
+    add_sync_async_const(set_checked_sync(env, kenv), cinfo)
 }
 
 // ---- Environment extension registration (`registerEnvExtension`, the initial states). ----
@@ -1924,18 +1931,16 @@ lean_obj::import! {
 /// `modifyCheckedAsync env f` (private): `f` over the checked environment (a synchronous task
 /// map) and over the private base.
 pub fn modify_checked_async(env: LeanEnvironment, f: Obj) -> LeanEnvironment {
-    // Each field is taken out of its (exclusive) parent before it is updated, as the compiled
-    // structure update does, so `f` updates the private base in place instead of copying it.
-    let placeholder = || Obj::boxed(0);
+    // The base and its private kernel environment updated in place (spec 016 FR49), as the
+    // compiled structure update does, so `f` updates the private base instead of copying it.
+    use lean_types::lean::environment::VisibilityMapApi as _;
     let checked = task_map_core_e(f.clone(), env.checked().clone().into_obj(), 0, 1, 0);
-    let base = env.base().clone();
-    let env = env.with_base(lean_obj::Lean::from_obj(placeholder()));
-    let private = base.private().clone();
-    let base = base.with_private(KernelEnvironment::from_obj(placeholder()));
-    let private = Closure::cast_ref(&f).apply1(private.into_obj());
-    let base = base.with_private(KernelEnvironment::from_obj(private));
-    env.with_checked(lean_types::Task::from_obj(checked))
-        .with_base(base)
+    env.update_base(|base| {
+        base.update_private(|private| {
+            KernelEnvironment::from_obj(Closure::cast_ref(&f).apply1(private.into_obj()))
+        })
+    })
+    .with_checked(lean_types::Task::from_obj(checked))
 }
 
 /// `Kernel.resetDiag env`: the unfold counters cleared, in both kernel environments.
@@ -3718,13 +3723,11 @@ pub fn use_default_if_other_field_given(default: &Obj, _other: &Obj) -> Obj {
 }
 
 /// `setCheckedSync env newChecked` (private): `{ env with checked := .pure newChecked,
-/// base.private := newChecked }` (the private base taken out before it is replaced).
+/// base.private := newChecked }` (the base updated in place, spec 016 FR49).
 pub fn set_checked_sync(env: LeanEnvironment, new_checked: KernelEnvironment) -> LeanEnvironment {
-    let base = env.base().clone();
-    let env = env.with_base(lean_obj::Lean::from_obj(Obj::boxed(0)));
-    let base = base.with_private(new_checked.clone());
-    env.with_checked(lean_types::Task::pure(new_checked))
-        .with_base(base)
+    use lean_types::lean::environment::VisibilityMapApi as _;
+    env.update_base(|base| base.with_private(new_checked.clone()))
+        .with_checked(lean_types::Task::pure(new_checked))
 }
 
 /// `getMainModule`: `return (← getEnv).header.mainModule`.

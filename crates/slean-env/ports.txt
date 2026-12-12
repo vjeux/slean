@@ -582,6 +582,7 @@ _private.Lean.ReducibilityAttrs.0.Lean.setReducibilityStatusCore = reducibility_
 Lean.Attribute.Builtin.ensureNoArgs = attributes::ensure_no_args
 Lean.getAttrParamOptPrio = attributes::get_attr_param_opt_prio
 Lean.getNumBuiltinAttributesImpl = attributes::get_num_builtin_attributes_impl
+Lean.updateEnvAttributesImpl = attributes::update_env_attributes_impl
 Lean.mkAttributeImplOfEntry = attributes::mk_attribute_impl_of_entry
 _private.Lean.Attributes.0.Lean.AttributeExtension.addImported = attributes::attribute_extension_add_imported
 _private.Lean.Attributes.0.Lean.addAttrEntry = attributes::add_attr_entry
@@ -687,6 +688,7 @@ Lean.instLEOLeanLevel = globals::inst_le_olean_level
 Lean.instLTOLeanLevel = globals::inst_lt_olean_level
 Lean.TagDeclarationExtension.instInhabited = globals::tag_declaration_extension_inst_inhabited
 Lean.instInhabitedException = globals::inst_inhabited_exception
+_private.Lean.Environment.0.Lean.Environment.lakeAdd = environment::lake_add
 Lean.Core.instMonadCoreM = globals::core_inst_monad_core_m
 Lean.Core.instAddMessageContextCoreM = globals::core_inst_add_message_context_core_m
 Lean.Core.instMonadCoreM._lam_0 = globals::core_monad_pure_l
@@ -870,7 +872,6 @@ Lean.labelled = label_attribute::labelled
 # runtime's remaining declarations with no live reference (refscan --module --all --mathlib, Dec 11)
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.TagAttribute.setTag
 # unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.mkAttributeImplOfConstantUnsafe
-# unreferenced (runtime refscan a88357fd --mathlib: no live reference in Lean's or Mathlib's compiled code or slean's Rust): Lean.updateEnvAttributesImpl
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.ctorElim
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.ctorElim._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Exception.error.elim
@@ -989,7 +990,6 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.toKernelEnv
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.ImportStateM.run._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.Diagnostics.isEnabled
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.Diagnostics.recordUnfold
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.getDiagnostics
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Kernel.Environment.setDiagnostics
@@ -1051,8 +1051,6 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedOLeanEntries.default._redArg
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedVisibilityMap.default
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.instInhabitedVisibilityMap.default._redArg
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Environment.lakeAdd
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.Kernel.Environment.isQuotInit
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.useDiagnosticMsg
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.CoreM.0.Lean.DeclNameGenerator.idxs
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.DeclNameGenerator.mkUniqueName
@@ -1227,7 +1225,6 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.readModuleDataParts
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.saveModuleData
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.readModuleData
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.Environment.freeRegions
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.OLeanLevel.adjustFileName
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.computeExtEntries
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkModuleData
