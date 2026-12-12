@@ -101,6 +101,7 @@ unsafe fn free_task_imp(imp: *mut lean_task_imp) {
 }
 
 unsafe fn free_task(t: *mut lean_task_object) {
+    crate::task_context::finished(t as usize);
     unsafe {
         let imp = (*t).m_imp.load(Ordering::Relaxed);
         if !imp.is_null() {
@@ -268,7 +269,9 @@ impl TaskManager {
             let c = (*imp).m_closure;
             (*imp).m_closure = null_mut();
             lock.unlock();
+            let ctx = crate::task_context::enter(t as usize);
             let v = lean_apply_1(c, lean_box(0));
+            crate::task_context::exit(ctx);
             // If deactivation was delayed by `m_keep_alive`, deactivate after the final execution.
             if !v.is_null() && (*imp).m_keep_alive != 0 {
                 lean_dec_ref(t as *mut lean_object);
@@ -304,6 +307,7 @@ impl TaskManager {
             lean_mark_mt(v);
             (*t).m_value.store(v, Ordering::Release);
             let imp = (*t).m_imp.swap(null_mut(), Ordering::Relaxed);
+            crate::task_context::finished(t as usize);
             self.handle_finished(lock, imp);
             free_task_imp(imp);
             self.task_finished_cv.notify_all();
@@ -599,6 +603,7 @@ unsafe fn alloc_task(c: lean_obj_arg, prio: u32, keep_alive: bool) -> *mut lean_
         if keep_alive {
             lean_inc_ref(o);
         }
+        crate::task_context::created(t as usize);
         t
     }
 }

@@ -49,6 +49,10 @@ fn main() {
     let version = env!("CARGO_PKG_VERSION");
     // lean-patches/0070's command hooks, which Lean's compiled code (later on the link line) calls.
     std::hint::black_box(slean_build::record::entry_points());
+    // spec 030 FR2: while recording, a task records into the frame of the query that spawned it.
+    if std::env::var_os("SLEAN_RECORD_LOG").is_some() {
+        carry_frames_to_tasks();
+    }
     announce_checks();
     if let Some(trace) = std::env::var_os("SLEAN_TRACE") {
         if let Ok(mut f) = std::fs::OpenOptions::new()
@@ -428,4 +432,22 @@ mod lean_alloc {
     }
     #[global_allocator]
     static GLOBAL: LeanAlloc = LeanAlloc;
+}
+
+/// Makes recording frames follow tasks (slean-record's hooks on slean-rt's task manager); with
+/// Lean's C++ runtime linked, tasks do not carry frames.
+pub fn carry_frames_to_tasks() -> bool {
+    #[cfg(feature = "slean-runtime")]
+    {
+        let (capture, enter, exit, release) = slean_build::record::task_context_hooks();
+        slean_rt::task_context::set_task_context_hooks(slean_rt::task_context::TaskContextHooks {
+            capture,
+            enter,
+            exit,
+            release,
+        });
+        true
+    }
+    #[cfg(not(feature = "slean-runtime"))]
+    false
 }
