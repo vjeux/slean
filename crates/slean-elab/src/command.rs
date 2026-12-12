@@ -495,15 +495,9 @@ pub fn run_term_elab_m(m: &mut CommandM<'_>, elab_fn: Obj) -> CommandResult<Obj>
             .map_err(|e| e.into_obj())
         },
     );
-    let x = Closure::from_monadic_fn_with::<TermFamily>(
-        vec![with_binders.into_obj()],
-        0,
-        |m, caps, _args| {
-            crate::term::term_elab_m::with_auto_bound_implicit(m, caps[0].clone())
-                .map_err(|e| e.into_obj())
-        },
-    );
-    lean_calls::lean::elab::command::lift_term_elab_m::<Obj>(m, x.into_obj())
+    lift_term_elab_m_with(m, |t| {
+        crate::term::term_elab_m::with_auto_bound_implicit(t, with_binders.into_obj())
+    })
 }
 
 /// The body of `runTermElabM` under the scope's binders `xs`.
@@ -2238,21 +2232,25 @@ pub fn lift_term_elab_m_run(
     r.map(|p| lean_types::Prod::new(p.into_obj(), ms.into_obj()).into_obj())
 }
 
-mod lift_term_elab_m_paps {
-    lean_obj::import! {
-        pub pap fn body(x: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftTermElabM___redArg___lam__0___boxed" / 8;
-        pub pap fn run(meta_state: lean_obj::Obj, f: lean_obj::Obj, term_ctx: lean_obj::Obj, term_state: lean_obj::Obj, meta_ctx: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Command_liftTermElabM___redArg___lam__1___boxed" / 8;
-    }
-}
-
 /// `liftTermElabM x` without its erased type (its `_redArg`): `x` run as `TermElabM` from the
 /// command's term context and the scope's universe names (with an empty message log), under
 /// `mkMetaContext`, through `runCore`; its exception rethrown.
 pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<Obj> {
-    use lean_types::init::prelude::ExceptView;
+    lift_term_elab_m_with(m, |t| crate::command::run(t, &x))
+}
+
+/// [`lift_term_elab_m_red_arg`] of a Rust `TermElabM` action: the same contexts and states,
+/// `observing (try withSaveInfoContext x finally Meta.reportDiag)`, `runCore`'s merge and the
+/// rethrow, with direct calls instead of the compiled lambdas' closures and `runCore`'s entry
+/// (about 45 µs per call that way, e.g. a linter's `liftTermElabM <| isProp ty` per command).
+pub fn lift_term_elab_m_with<A>(
+    m: &mut CommandM<'_>,
+    x: impl FnOnce(&mut lean_types::monad::TermM<'_>) -> core::result::Result<A, Exception>,
+) -> CommandResult<A> {
+    use lean_obj::monad::MonadHandle as _;
+    use lean_types::ListApi as _;
     use lean_types::lean::elab::command::scope::ScopeApi as _;
     use lean_types::lean::elab::term::term_elab_m::{TermState, TermStateApi as _};
-    use lean_types::{ListApi as _, ProdApi as _};
     let ctx = m.ctx().clone();
     let s = m.with_state(|s| s.clone());
     let scope = s
@@ -2262,6 +2260,7 @@ pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<O
         .cloned()
         .expect("the scope stack is never empty");
     let term_ctx = mk_term_context(m, &ctx, &s)?;
+    drop(s);
     // `{ levelNames := scope.levelNames }`: empty maps (the `leaf` scalar) and lists.
     let term_state = TermState::mk(
         scope.level_names().clone(),
@@ -2280,22 +2279,25 @@ pub fn lift_term_elab_m_red_arg(m: &mut CommandM<'_>, x: Obj) -> CommandResult<O
                 .into_obj(),
         ),
     );
-    let f0 = lift_term_elab_m_paps::body(x);
-    let f1 = lift_term_elab_m_paps::run(
-        meta_state.into_obj(),
-        f0.into_obj(),
-        term_ctx.into_obj(),
-        term_state.into_obj(),
-        mk_meta_context().into_obj(),
-    );
-    let r: lean_types::Prod<
-        lean_types::Prod<lean_types::init::prelude::Except<Exception, Obj>, Obj>,
-        Obj,
-    > = lean_calls::lean::elab::command::run_core(m, f1.into_obj())?;
-    match r.fst().fst().view() {
-        ExceptView::Ok { a0 } => Ok(a0.clone()),
-        ExceptView::Error { a0 } => Err(a0.clone()),
-    }
+    let meta_ctx = mk_meta_context();
+    let ea = crate::command_core::run_core_with(m, |core| {
+        let (r, _ms) = lean_obj::monad::Layer::run(&meta_ctx, meta_state, core.reborrow(), |mm| {
+            let mut m3 = mm.reborrow();
+            let meta: &mut lean_types::monad::MetaM<'_> = &mut m3;
+            crate::term::term_elab_m::term_elab_m_run_with(meta, term_ctx, term_state, |t| {
+                // `observing (try withSaveInfoContext x finally Meta.reportDiag)`
+                let r =
+                    crate::info_tree::main::with_save_info_context_meta(t, |t| t.inner_mut(), x);
+                let d = lean_calls::lean::meta::diagnostics::report_diag(t.inner_mut());
+                Ok(match (r, d) {
+                    (_, Err(e)) | (Err(e), Ok(_)) => Err(e),
+                    (Ok(a), Ok(_)) => Ok(a),
+                })
+            })
+        });
+        r.map(|(ea, _ts)| ea)
+    })?;
+    ea
 }
 
 static SHOW_PARTIAL_SYNTAX_ERRORS: lean_obj::LeanLazy<Name> =
