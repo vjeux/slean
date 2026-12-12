@@ -75,14 +75,13 @@ fn dynamic_message(dyn_: &Obj) -> Option<MessageData> {
     (p.fst() == Name::cast_ref(tn.as_obj())).then(|| MessageData::from_obj(p.snd().clone()))
 }
 
-/// `formatAux nCtx ctx? msg`. `None` where the original panics (an `ofLazy` whose value is not a
-/// `MessageData`): the caller runs the original instead.
+/// `formatAux nCtx ctx? msg`.
 fn format_aux_u(
     n_ctx: &NamingContext,
     ctx: Option<&MessageDataContext>,
     msg: &MessageData,
-) -> Option<Format> {
-    Some(match msg.view() {
+) -> Format {
+    match msg.view() {
         MessageDataView::OfFormatWithInfos { a0 } => {
             use lean_types::lean::util::pp_ext::FormatWithInfosApi;
             a0.fmt_().clone()
@@ -91,43 +90,43 @@ fn format_aux_u(
             None => lean_calls::lean::util::pp_ext::format_raw_goal(a0.clone()),
             Some(c) => lean_calls::lean::util::pp_ext::pp_goal(mk_pp_context(n_ctx, c), a0.clone()),
         },
-        MessageDataView::OfWidget { a1, .. } => format_aux_u(n_ctx, ctx, a1)?,
-        MessageDataView::WithContext { a0, a1 } => format_aux_u(n_ctx, Some(a0), a1)?,
-        MessageDataView::WithNamingContext { a0, a1 } => format_aux_u(a0, ctx, a1)?,
+        MessageDataView::OfWidget { a1, .. } => format_aux_u(n_ctx, ctx, a1),
+        MessageDataView::WithContext { a0, a1 } => format_aux_u(n_ctx, Some(a0), a1),
+        MessageDataView::WithNamingContext { a0, a1 } => format_aux_u(a0, ctx, a1),
         MessageDataView::Tagged { a1, .. } | MessageDataView::OfOriginatingSyntax { a1, .. } => {
-            format_aux_u(n_ctx, ctx, a1)?
+            format_aux_u(n_ctx, ctx, a1)
         }
         MessageDataView::Nest { a0, a1 } => {
             let n = Int::of_nat(a0);
-            Format::nest(n, format_aux_u(n_ctx, ctx, a1)?)
+            Format::nest(n, format_aux_u(n_ctx, ctx, a1))
         }
         MessageDataView::Compose { a0, a1 } => {
-            let a = format_aux_u(n_ctx, ctx, a0)?;
-            let b = format_aux_u(n_ctx, ctx, a1)?;
+            let a = format_aux_u(n_ctx, ctx, a0);
+            let b = format_aux_u(n_ctx, ctx, a1);
             app(a, b)
         }
         MessageDataView::Group { a0 } => {
-            Format::group(format_aux_u(n_ctx, ctx, a0)?, FlattenBehavior::AllOrNone)
+            Format::group(format_aux_u(n_ctx, ctx, a0), FlattenBehavior::AllOrNone)
         }
         MessageDataView::Trace {
             data,
             msg: header,
             children,
         } => {
-            let mut child_fmts = Vec::with_capacity(children.len());
-            for c in children.iter() {
-                child_fmts.push(format_aux_u(n_ctx, ctx, c)?);
-            }
+            let child_fmts: Vec<Format> = children
+                .iter()
+                .map(|c| format_aux_u(n_ctx, ctx, c))
+                .collect();
             if matches!(data.cls().view(), NameView::Anonymous) {
                 // Top-level traces collected by `addTraceAsMessages`: not indented.
-                return Some(join_sep(child_fmts, &text("\n")));
+                return join_sep(child_fmts, &text("\n"));
             }
             let mut m = app(app(text("["), name_text(data.cls())), text("]"));
             if data.start_time() != 0.0 {
                 let d = float_text(data.stop_time() - data.start_time());
                 m = app(app(app(m, text(" [")), text(&d)), text("]"));
             }
-            let header_fmt = format_aux_u(n_ctx, ctx, header)?;
+            let header_fmt = format_aux_u(n_ctx, ctx, header);
             let header_fmt = match data.result_q().get() {
                 Some(r) => {
                     let e = to_emoji(r.get() as u8);
@@ -152,11 +151,25 @@ fn format_aux_u(
             };
             // `BaseIO` returns its value directly (no `EST.Out`: it cannot fail).
             let dyn_ = Closure::cast_ref(f).apply2(arg, Obj::boxed(0));
-            let m = dynamic_message(&dyn_)?;
-            format_aux_u(n_ctx, ctx, &m)?
+            match dynamic_message(&dyn_) {
+                Some(m) => format_aux_u(n_ctx, ctx, &m),
+                // The source's `panic!` (Lean/Message.lean:409) at `BaseIO Format`, whose
+                // `default` (`instInhabitedOfMonad`) runs to `Format.nil`.
+                None => crate::panic::panic_with_pos(
+                    Format::nil(),
+                    "Lean.Message",
+                    "Lean.MessageData.formatAux",
+                    409,
+                    8,
+                    &format!(
+                        "MessageData.ofLazy: expected MessageData in Dynamic, got {}",
+                        crate::panic::name_str(Prod::<Name, Obj>::cast_ref(&dyn_).fst())
+                    ),
+                ),
+            }
         }
-        _ => return None,
-    })
+        MessageDataView::_Phantom(never, _) => match never {},
+    }
 }
 /// `MessageData.formatAux nCtx ctx? msg`.
 pub fn format_aux(
@@ -164,10 +177,7 @@ pub fn format_aux(
     ctx: LOption<MessageDataContext>,
     msg: MessageData,
 ) -> Format {
-    match format_aux_u(&n_ctx, ctx.get(), &msg) {
-        Some(f) => f,
-        None => crate::exports::lean_message::originals::format_aux(n_ctx, ctx, msg),
-    }
+    format_aux_u(&n_ctx, ctx.get(), &msg)
 }
 fn empty_naming_context() -> NamingContext {
     NamingContext::mk(Name::anonymous(), lean_types::List::nil())

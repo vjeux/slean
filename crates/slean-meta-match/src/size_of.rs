@@ -211,56 +211,67 @@ fn mk_size_of_minors<T>(
     minor_fvars2: &[Expr],
     k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
 ) -> R<T> {
-    mk_size_of_minors_loop(m, motive_fvars, minor_fvars, minor_fvars2, 0, Vec::new(), k)
+    mk_size_of_minors_loop(
+        m,
+        motive_fvars,
+        minor_fvars,
+        minor_fvars2,
+        0,
+        Vec::new(),
+        Box::new(k),
+    )
 }
 
-/// `mkSizeOfMinors.loop motiveFVars minorFVars minorFVars' k i minors`.
-fn mk_size_of_minors_loop<T>(
+/// `mkSizeOfMinors.loop motiveFVars minorFVars minorFVars' k i minors`. As in the source, the next
+/// minor (and finally `k`) runs inside this minor's two telescopes, so their free variables and
+/// local instances stay in scope: type class queries of later minors are keyed by those local
+/// instances (a constructor field whose type is a class), as the original's.
+fn mk_size_of_minors_loop<'k, T>(
     m: &mut MetaM<'_>,
     motive_fvars: &[Expr],
     minor_fvars: &[Expr],
     minor_fvars2: &[Expr],
-    start: usize,
+    i: usize,
     minors: Vec<Expr>,
-    k: impl FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T>,
+    k: Box<dyn FnOnce(&mut MetaM<'_>, Vec<Expr>) -> R<T> + 'k>,
 ) -> R<T> {
-    let mut minors = minors;
-    for i in start..minor_fvars.len() {
-        let t = infer(m, &minor_fvars[i])?;
-        let minor = m.forall_telescope_reducing(t, false, false, |m, xs, _| {
-            let xs = xs.to_vec();
-            let t2 = infer(m, &minor_fvars2[i])?;
-            m.forall_telescope_reducing_aux(t2, Some(xs.len()), false, false, |m, xs2, _| {
-                let mut minor = ab::mk_numeral(m, mk_const0(NAT.get()), Nat::small(1))?;
-                for (x, x2) in xs.iter().zip(xs2.iter()) {
-                    if is_inductive_hypothesis(m, motive_fvars, x)? {
-                        continue;
+    if i >= minor_fvars.len() {
+        return k(m, minors);
+    }
+    let t = infer(m, &minor_fvars[i])?;
+    m.forall_telescope_reducing(t, false, false, |m, xs, _| {
+        let xs = xs.to_vec();
+        let t2 = infer(m, &minor_fvars2[i])?;
+        m.forall_telescope_reducing_aux(t2, Some(xs.len()), false, false, |m, xs2, _| {
+            let mut minor = ab::mk_numeral(m, mk_const0(NAT.get()), Nat::small(1))?;
+            for (x, x2) in xs.iter().zip(xs2.iter()) {
+                if is_inductive_hypothesis(m, motive_fvars, x)? {
+                    continue;
+                }
+                if ignore_field(m, x)? {
+                    continue;
+                }
+                match is_rec_field_q(m, motive_fvars, &xs, x)? {
+                    Some(idx) => {
+                        let f = mk_size_of_rec_field_form_ih(
+                            m,
+                            xs2.get(idx).cloned().unwrap_or_else(default_expr),
+                        )?;
+                        minor = ab::mk_add(m, minor, f)?;
                     }
-                    if ignore_field(m, x)? {
-                        continue;
-                    }
-                    match is_rec_field_q(m, motive_fvars, &xs, x)? {
-                        Some(idx) => {
-                            let f = mk_size_of_rec_field_form_ih(
-                                m,
-                                xs2.get(idx).cloned().unwrap_or_else(default_expr),
-                            )?;
-                            minor = ab::mk_add(m, minor, f)?;
-                        }
-                        None => {
-                            let s = mk_app_m(m, SIZE_OF_SIZE_OF.get(), &[x2.clone()])?;
-                            minor = ab::mk_add(m, minor, s)?;
-                        }
+                    None => {
+                        let s = mk_app_m(m, SIZE_OF_SIZE_OF.get(), &[x2.clone()])?;
+                        minor = ab::mk_add(m, minor, s)?;
                     }
                 }
-                let minor = mk_lambda_fvars(m, xs2, minor)?;
-                trace(m, TR.get(), || m!("minor: ", minor))?;
-                Ok(minor)
-            })
-        })?;
-        minors.push(minor);
-    }
-    k(m, minors)
+            }
+            let minor = mk_lambda_fvars(m, xs2, minor)?;
+            trace(m, TR.get(), || m!("minor: ", minor))?;
+            let mut minors = minors;
+            minors.push(minor);
+            mk_size_of_minors_loop(m, motive_fvars, minor_fvars, minor_fvars2, i + 1, minors, k)
+        })
+    })
 }
 
 /// `withInstImplicitAsImplicit xs k`.
@@ -1336,9 +1347,15 @@ pub mod private_entries {
         let b: Vec<Expr> = minor_fvars.iter().cloned().collect();
         let c: Vec<Expr> = minor_fvars2.iter().cloned().collect();
         let acc: Vec<Expr> = minors.iter().cloned().collect();
-        super::mk_size_of_minors_loop(m, &a, &b, &c, nat_usize(&i), acc, move |m, xs| {
-            call_k(m, &k, xs)
-        })
+        super::mk_size_of_minors_loop(
+            m,
+            &a,
+            &b,
+            &c,
+            nat_usize(&i),
+            acc,
+            Box::new(move |m, xs| call_k(m, &k, xs)),
+        )
     }
     use lean_obj::{LArray, Nat, Obj, Value};
     use lean_types::monad::SizeOfSpecNestedM;

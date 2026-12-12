@@ -150,17 +150,28 @@ pub fn collect(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
     let ((), s) = run(ext_find, env, s, |m| m.collect(&c));
     Prod::new(Obj::boxed(0), s).into_obj()
 }
-/// `CollectAxioms.collectAndGet extFind? c`; a name missing from `seen` afterwards panics as the
-/// original does.
+/// `CollectAxioms.collectAndGet extFind? c`; a name missing from `seen` afterwards is the source's
+/// `panic!` (Lean/Util/CollectAxioms.lean:81), whose `default` at `M (Array Name)` is `pure #[]`.
 pub fn collect_and_get(ext_find: Obj, c: Name, env: &LeanEnvironment, s: State) -> Obj {
-    let (axs, s) = run(ext_find.clone(), env, s, |m| {
+    let (axs, s) = run(ext_find, env, s, |m| {
         m.collect(&c);
         m.seen.get(quick_cmp, &c).cloned()
     });
     match axs {
         Some(axs) => Prod::new(axs, s).into_obj(),
         None => {
-            crate::exports::lean_util_collectaxioms::originals::collect_and_get(ext_find, c, env, s)
+            let axs = slean_data::panic::panic_with_pos(
+                LArray::<Name>::new(),
+                "Lean.Util.CollectAxioms",
+                "_private.Lean.Util.CollectAxioms.0.Lean.CollectAxioms.collectAndGet",
+                81,
+                41,
+                &format!(
+                    "collectAndGet: '{}' not in seen after collect",
+                    slean_data::panic::name_str(&c)
+                ),
+            );
+            Prod::new(axs, s).into_obj()
         }
     }
 }

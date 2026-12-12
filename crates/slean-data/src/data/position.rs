@@ -1,7 +1,7 @@
 //! Lean/Data/Position.lean: positions and file maps (`FileMap.positions` holds the byte position
 //! of each line's start, then the end of the file).
 
-use lean_obj::{LArray, LString, Nat, Value};
+use lean_obj::{LArray, LString, Nat, Obj, Value};
 use lean_types::init::prelude::PosRaw;
 use lean_types::lean::data::position::{FileMap, FileMapApi, Position, PositionApi};
 
@@ -122,21 +122,49 @@ pub fn line_start(map: &FileMap, line: &Nat) -> PosRaw {
 }
 
 /// `FileMap.ofPosition text pos`: the start of line `pos.line` (the last line start when past
-/// the end, 0 for an empty map), advanced by `pos.column` characters, stopping at the end (an
-/// invalid line start panics through the original's `String.pos!`).
+/// the end, 0 for an empty map), advanced by `pos.column` characters, stopping at the end. A line
+/// start that is not a character boundary of the source goes through Init's own
+/// `String.Slice.pos!` (its panic) and `String.Slice.Pos.nextn`, as the compiled original does.
 pub fn of_position(text: &FileMap, p: Position) -> PosRaw {
     let positions = text.positions();
     let line = p.line().to_u64().map_or(usize::MAX, |n| n as usize);
-    let col_pos = if line.saturating_sub(1) < positions.len() {
-        byte(positions.get(line.saturating_sub(1)).expect("in range"))
+    let col_pos_raw = if line.saturating_sub(1) < positions.len() {
+        positions
+            .get(line.saturating_sub(1))
+            .expect("in range")
+            .clone()
     } else if positions.len() == 0 {
-        0
+        pos(0)
     } else {
-        byte(positions.get(positions.len() - 1).expect("nonempty"))
+        positions
+            .get(positions.len() - 1)
+            .expect("nonempty")
+            .clone()
     };
+    let col_pos = byte(&col_pos_raw);
     let src = text.source().as_str();
     if !src.is_char_boundary(col_pos.min(src.len())) || col_pos > src.len() {
-        return crate::exports::lean_data_position::originals::of_position(text, p);
+        lean_obj::import! {
+            fn slice_pos_bang(s: &Obj, off: &Obj) -> Obj = "l_String_Slice_pos_x21";
+            fn slice_pos_nextn(s: &Obj, p: Obj, n: Obj) -> Obj = "l_String_Slice_Pos_nextn";
+        }
+        // `text.source.toSlice`: the whole string, `⟨source, 0, source.utf8ByteSize⟩`.
+        let slice = Obj::new_ctor(
+            0,
+            [
+                text.source().clone().into_obj(),
+                Nat::small(0).into_obj(),
+                Nat::small(src.len()).into_obj(),
+            ],
+            0,
+        )
+        .finish();
+        let start = slice_pos_bang(&slice, col_pos_raw.as_obj());
+        return PosRaw::from_obj(slice_pos_nextn(
+            &slice,
+            start,
+            p.column().clone().into_obj(),
+        ));
     }
     let mut i = col_pos;
     let mut n = p.column().to_u64().unwrap_or(u64::MAX);

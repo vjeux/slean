@@ -131,11 +131,20 @@ pub fn is_param(u: &Level) -> bool {
 pub fn is_mvar(u: &Level) -> bool {
     matches!(u.view(), LevelView::Mvar { .. })
 }
-/// `Level.mvarId! u`; not a metavariable panics as the original does.
+/// `Level.mvarId! u`; not a metavariable is the source's `panic!` (Lean/Level.lean:195), returning
+/// `default` (the anonymous id). The entry is held compiled: the fallback must not call the
+/// compiled `mvarId!`, which is this function once held entries are on.
 pub fn mvar_id_bang(u: &Level) -> LevelMVarId {
     match u.view() {
         LevelView::Mvar { a0 } => a0.clone(),
-        _ => lean_calls::lean::level::mvar_id_bang(u),
+        _ => crate::panic::panic_with_pos(
+            LevelMVarId::from_obj(lean_obj::Obj::boxed(0)),
+            "Lean.Level",
+            "Lean.Level.mvarId!",
+            195,
+            19,
+            "metavariable expected",
+        ),
     }
 }
 /// `Level.isNeverZero`: nonzero for every instantiation.
