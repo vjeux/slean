@@ -443,6 +443,13 @@ impl LeanEngine {
         // The report waits for everything the new commands elaborate; their frames settle then.
         let mut report = daemon_fast::Report::new(&run.opts, run.json, &run.severity_overrides);
         report.shift = shift;
+        let line_of = |at: usize| {
+            1 + old.text.as_bytes()[..at]
+                .iter()
+                .filter(|&&c| c == b'\n')
+                .count() as u64
+        };
+        report.edit_lines = (line_of(e.start), line_of(e.old_end));
         let rest = daemon_fast::command_tree(&oc.cmds[j]);
         if !report.spliced(
             &daemon_fast::header_tree(&tsnap),
@@ -450,6 +457,9 @@ impl LeanEngine {
             &rest,
         ) {
             return Err("unexpected snapshot tree".into());
+        }
+        if report.ambiguous {
+            return Err("a later message points into the edited lines".into());
         }
         let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
         let mut collected = settled_recordings(Duration::from_millis(200));
