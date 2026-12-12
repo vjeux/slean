@@ -38,8 +38,14 @@ pub fn classify(line: &str) -> Option<(Off, &str)> {
     if head.starts_with("draft") {
         return Some((Off::Draft, entry));
     }
-    if head.starts_with("compiled (hot accessor") {
+    // Kept compiled because it is hot (an accessor, start-up): off for performance. Any other
+    // `compiled (…)` reason is held like a pending entry (elaborator core, Dec 11: Parser.Basic's
+    // `# compiled (hot at start-up: …)` lambdas were never switched on by --all-held).
+    if head.starts_with("compiled (hot") {
         return Some((Off::Perf, entry));
+    }
+    if head.starts_with("compiled (") {
+        return Some((Off::Pending, entry));
     }
     if let Some(why) = head.strip_prefix("pending (") {
         // A measured cost, not a correctness reason (a Mathlib regression stays off).
@@ -302,5 +308,24 @@ mod all_held_tests {
             "{out}"
         );
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+mod compiled_tests {
+    use super::{Off, classify};
+
+    /// spec 040 FR30: every `compiled (hot …)` reason is off for performance, and any other
+    /// `compiled (…)` reason is held (both switched on by `--on --all-held`); a plain comment is
+    /// no entry (positive control).
+    #[test]
+    fn compiled_markers_are_classified() {
+        let hot = "# compiled (hot at start-up: 0.02 G): Lean.Parser.nodeInfo._lam_0 = basic::node_info_lam_0";
+        assert_eq!(classify(hot).map(|c| c.0), Some(Off::Perf));
+        let acc = "# compiled (hot accessor: the export wrapper costs more than its body, oracle Dec 9): Lean.Level.data = level::data";
+        assert_eq!(classify(acc).map(|c| c.0), Some(Off::Perf));
+        let other = "# compiled (kept for now): Lean.X.f = x::f";
+        assert_eq!(classify(other).map(|c| c.0), Some(Off::Pending));
+        assert_eq!(classify("# a comment: no entry"), None);
     }
 }

@@ -98,7 +98,7 @@ Every compatibility claim about slean goes through the oracle (`cargo xtask orac
 | FR37 | `paps_are_checked_against_compiled_arities`; `xtask refscan --paps` | unit, run |
 | FR38 | `xtask refscan --owners` | run |
 | FR39 | `review: the slean-tests corpus item timeout is 300 s (crates/slean-oracle/src/corpora/derived.rs)` | review |
-| FR30 | `all_held_switches_entries_of_marked_declarations`; `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
+| FR30 | `all_held_switches_entries_of_marked_declarations`; `compiled_markers_are_classified`; `performance_offs_are_told_apart`; `xtask perf-ports` | unit |
 | FR36 | `modules_without_init_steps_are_found`; `shared_globals_skip_a_missing_original` (slean-leanobj); `startup_gap_reads_aliases_and_shared_globals`; `xtask link-check --startup-gap` | unit |
 
 ## Decision log
