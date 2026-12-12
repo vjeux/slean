@@ -139,6 +139,11 @@ fn partial_build_key(q: &Quot, key: Syntax) -> Syntax {
 /// `_private.Lake.DSL.Key.0.Lake.DSL.expandModuleTargetKeyLit` (`@[builtin_macro
 /// moduleTargetKeyLit]`): `` `+Mod:facet… `` as `PartialBuildKey.mk` of the module's key with its
 /// facets.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.moduleTargetKeyLit",
+    decl = "_private.Lake.DSL.Key.0.Lake.DSL.expandModuleTargetKeyLit",
+    lean_src = "lake/Lake/DSL/Key.lean:37"
+)]
 pub fn expand_module_target_key_lit(
     stx: Syntax,
     ctx: &MacroContext,
@@ -173,6 +178,11 @@ pub fn expand_module_target_key_lit(
 /// `_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetKeyLit` (`@[builtin_macro
 /// packageTargetKeyLit]`): `` `@pkg/tgt:facet… `` as `PartialBuildKey.mk` of the package's (or
 /// target's) key with its facets.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.packageTargetKeyLit",
+    decl = "_private.Lake.DSL.Key.0.Lake.DSL.expandPackageTargetKeyLit",
+    lean_src = "lake/Lake/DSL/Key.lean:47"
+)]
 pub fn expand_package_target_key_lit(
     stx: Syntax,
     ctx: &MacroContext,

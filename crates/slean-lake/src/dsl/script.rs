@@ -147,6 +147,11 @@ fn script_fn_ident(q: &Quot) -> Syntax {
 /// `_private.Lake.DSL.Script.0.Lake.DSL.expandScriptDecl` (`@[builtin_macro scriptDecl]`): a
 /// `do` script as a `:= do` one; a `:=` script as `def $id : ScriptFn := fun $args => $defn`
 /// with the `script` attribute.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.scriptDecl",
+    decl = "_private.Lake.DSL.Script.0.Lake.DSL.expandScriptDecl",
+    lean_src = "lake/Lake/DSL/Script.lean:22"
+)]
 pub fn expand_script_decl(stx: Syntax, ctx: &MacroContext, state: MacroState) -> MacroResult {
     MacroResult::from_obj(expand_script_decl_s(stx, ctx.as_obj(), state.into_obj()))
 }

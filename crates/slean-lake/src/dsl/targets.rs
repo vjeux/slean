@@ -326,6 +326,11 @@ fn elab_target_command(
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanLibCommand` (`@[builtin_command_elab
 /// leanLibCommand]`).
+#[lean_obj::builtin_command_elab(
+    "Lake.DSL.leanLibCommand",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanLibCommand",
+    lean_src = "lake/Lake/DSL/Targets.lean:175"
+)]
 pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -341,6 +346,11 @@ pub fn elab_lean_lib_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanExeCommand` (`@[builtin_command_elab
 /// leanExeCommand]`).
+#[lean_obj::builtin_command_elab(
+    "Lake.DSL.leanExeCommand",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabLeanExeCommand",
+    lean_src = "lake/Lake/DSL/Targets.lean:183"
+)]
 pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -356,6 +366,11 @@ pub fn elab_lean_exe_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.elabInputfileCommand` (`@[builtin_command_elab
 /// inputFileCommand]`).
+#[lean_obj::builtin_command_elab(
+    "Lake.DSL.inputFileCommand",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputfileCommand",
+    lean_src = "lake/Lake/DSL/Targets.lean:191"
+)]
 pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -371,6 +386,11 @@ pub fn elab_inputfile_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.elabInputDirCommand` (`@[builtin_command_elab
 /// inputDirCommand]`).
+#[lean_obj::builtin_command_elab(
+    "Lake.DSL.inputDirCommand",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.elabInputDirCommand",
+    lean_src = "lake/Lake/DSL/Targets.lean:199"
+)]
 pub fn elab_input_dir_command(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
     elab_target_command(
         m,
@@ -550,6 +570,11 @@ fn expand_facet_decl(stx: Syntax, ctx: &Obj, state: Obj, spec: &FacetSpec) -> Ob
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.expandModuleFacetDecl` (`@[builtin_macro
 /// moduleFacetDecl]`).
+#[lean_obj::builtin_macro(
+    "Lake.DSL.moduleFacetDecl",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandModuleFacetDecl",
+    lean_src = "lake/Lake/DSL/Targets.lean:38"
+)]
 pub fn expand_module_facet_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -576,6 +601,11 @@ pub fn expand_module_facet_decl(
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.expandPackageFacetDecl` (`@[builtin_macro
 /// packageFacetDecl]`).
+#[lean_obj::builtin_macro(
+    "Lake.DSL.packageFacetDecl",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandPackageFacetDecl",
+    lean_src = "lake/Lake/DSL/Targets.lean:64"
+)]
 pub fn expand_package_facet_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -602,6 +632,11 @@ pub fn expand_package_facet_decl(
 
 /// `_private.Lake.DSL.Targets.0.Lake.DSL.expandLibraryFacetDecl` (`@[builtin_macro
 /// libraryFacetDecl]`).
+#[lean_obj::builtin_macro(
+    "Lake.DSL.libraryFacetDecl",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandLibraryFacetDecl",
+    lean_src = "lake/Lake/DSL/Targets.lean:90"
+)]
 pub fn expand_library_facet_decl(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -631,6 +666,11 @@ pub fn expand_library_facet_decl(
 /// `family_def $id : CustomOut (__name__, $name) := $ty`,
 /// `$[$doc?]? abbrev $id := Lake.DSL.mkTargetDecl $ty __name__ $name (fun $pkg => $defn)` and
 /// `@[target, $attrs,*] def configDecl : ConfigDecl := $(id).toConfigDecl`.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.targetCommand",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandTargetCommand",
+    lean_src = "lake/Lake/DSL/Targets.lean:123"
+)]
 pub fn expand_target_command(
     stx: Syntax,
     ctx: &super::script::MacroContext,
@@ -833,6 +873,11 @@ lean_obj::global! {
 /// `family_def $id : CustomOut (__name__, $name) := ConfigTarget $kind`,
 /// `$[$doc?]? def $id : ExternLibDecl := Lake.DSL.mkExternLibDecl __name__ $name` and
 /// `@[target, extern_lib, $attrs,*] def configDecl : ConfigDecl := $(id).toConfigDecl`.
+#[lean_obj::builtin_macro(
+    "Lake.DSL.externLibCommand",
+    decl = "_private.Lake.DSL.Targets.0.Lake.DSL.expandExternLibCommand",
+    lean_src = "lake/Lake/DSL/Targets.lean:218"
+)]
 pub fn expand_extern_lib_command(
     stx: Syntax,
     ctx: &super::script::MacroContext,

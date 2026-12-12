@@ -77,6 +77,11 @@ fn mk_str_lit(s: LString, info: lean_types::init::prelude::SourceInfo) -> Syntax
 /// `_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst` (`@[builtin_term_elab nameConst]`):
 /// `__name__` as `Name.num` of the package's name (or the `origName` of the package declaration
 /// when it has none) and its workspace index.
+#[lean_obj::builtin_term_elab(
+    "Lake.DSL.nameConst",
+    decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabNameConst",
+    lean_src = "lake/Lake/DSL/Config.lean:18"
+)]
 pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     let env = term_env(m);
@@ -101,6 +106,11 @@ pub fn elab_name_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R
 /// `_private.Lake.DSL.Config.0.Lake.DSL.elabDirConst` (`@[builtin_term_elab dirConst]`):
 /// `__dir__` as the package directory (`System.FilePath.mk "…"`), or `id dummyDir` outside a
 /// Lakefile elaboration.
+#[lean_obj::builtin_term_elab(
+    "Lake.DSL.dirConst",
+    decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabDirConst",
+    lean_src = "lake/Lake/DSL/Config.lean:36"
+)]
 pub fn elab_dir_const(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     let env = term_env(m);
@@ -167,6 +177,11 @@ pub(crate) fn quote_name(n: Name) -> Syntax {
 /// `_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig` (`@[builtin_term_elab getConfig]`):
 /// `get_config? key` as `some "value"` of the Lakefile's option `key`, `(none : Option String)`
 /// when it is unset, or `dummyGetConfig? key` outside a Lakefile elaboration.
+#[lean_obj::builtin_term_elab(
+    "Lake.DSL.getConfig",
+    decl = "_private.Lake.DSL.Config.0.Lake.DSL.elabGetConfig",
+    lean_src = "lake/Lake/DSL/Config.lean:53"
+)]
 pub fn elab_get_config(m: &mut TermM<'_>, stx: Syntax, expected: Opt<Expr>) -> R<Expr> {
     let expected = expected.into_obj();
     try_postpone_if_none_or_mvar(m, expected.clone())?;
