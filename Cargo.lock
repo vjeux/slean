@@ -1315,6 +1315,7 @@ dependencies = [
  "lean-calls",
  "lean-obj",
  "lean-types",
+ "object 0.40.0",
  "slean-olean",
  "slean-panic",
  "toml 0.9.12+spec-1.1.0",
