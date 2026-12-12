@@ -1490,6 +1490,12 @@ _private.Lean.Meta.Sym.Intro.0.Lean.Meta.Sym.hugeNat = init_globals::huge_nat
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim
 # unreferenced (oracle refscan e2508e08: no reference in slean or Mathlib's compiled code): Lean.Meta.Tactic.BVDecide.External.TimedOut.timeout.elim._redArg
 
+# Whole-module swaps (kernel perf, the all-Rust finish line's unported modules; spec 016 FR31)
+Lean.Meta.Sym.ReplaceS = module
+Lean.Meta.Sym.Simp = module
+Lean.Meta.Tactic.BVDecide.LRAT = module
+Lean.Meta.Tactic.BVDecide.Prover = module
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Meta.Sym.Arith.instMonadCanonNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadcanonnormm
 Lean.Meta.Sym.Arith.instMonadMkVarNormM = gen_constants::c_l_lean_meta_sym_arith_instmonadmkvarnormm
