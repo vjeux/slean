@@ -361,6 +361,33 @@ const TRIM_CACHE: usize = 1 << 13;
 /// The longest run of environment nodes over a frame: a longer one becomes a frame.
 const ENV_RUN: usize = 8;
 
+/// The hash a value is indexed by: an application's spine hash (kept in its `d`), or its
+/// fields' hash.
+#[inline(always)]
+fn val_hash32(n: &Node) -> u32 {
+    if n.tag == Tag::App { n.d } else { n.hash32() }
+}
+
+/// The hash of a frame's values (slot 0 first).
+#[inline(always)]
+fn frame_hash(vals: &[V]) -> u32 {
+    const K: u64 = 0xf135_7aea_2e62_a9c5;
+    let mut x = (0x9e37_79b9_0000_0000 | vals.len() as u64).wrapping_mul(K);
+    for &v in vals {
+        x = (x.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(K);
+    }
+    (x >> 32) as u32
+}
+
+/// The hash an environment is indexed by: a frame's values', or a node's value and tail's.
+fn env_hash32(n: &EnvNode, fv: &[V]) -> u32 {
+    if n.frame {
+        frame_hash(&fv[n.head.0 as usize..(n.head.0 + n.len) as usize])
+    } else {
+        (mix2(u64::from(n.head.0), u64::from(n.tail.0)) >> 32) as u32
+    }
+}
+
 /// The table hash of a 32-bit hash (hashbrown takes its bucket from the low bits and its
 /// tag from the high ones, so both must depend on all 32).
 #[inline(always)]
@@ -416,13 +443,13 @@ pub(crate) struct Vk<'a> {
     big_nats: Vec<num_bigint::BigUint>,
     big_index: HashTable<u32>,
     /// Value ids with the high half of their hash.
-    val_index: HashTable<(u32, u32)>,
+    val_index: HashTable<u32>,
     envs: Vec<EnvNode>,
     /// The values of frame environments.
     frame_vals: Vec<V>,
     /// Pushes that collapsed a run of nodes into a frame, by value and environment.
     collapsed: FxHashMap<(u32, u32), EnvId>,
-    env_index: HashTable<(u32, u32)>,
+    env_index: HashTable<u32>,
     sub_index: FxHashMap<SubEntry, u32>,
     /// Each substitution's parameter names and values, so that instantiating a level reads
     /// neither list back from the store.
@@ -671,8 +698,12 @@ impl<'a> Vk<'a> {
         // Tables grown by a large session go back to the size of a normal one: a probe
         // into a sparse table of many megabytes misses the caches however few its entries.
         let keep = session_values();
-        self.val_index.shrink_to(keep, |&(_, k)| spread(k));
-        self.env_index.shrink_to(keep / 2, |&(_, k)| spread(k));
+        let vals = &self.vals;
+        self.val_index
+            .shrink_to(keep, |&id| spread(val_hash32(&vals[id as usize])));
+        let (envs, fv) = (&self.envs, &self.frame_vals);
+        self.env_index
+            .shrink_to(keep / 2, |&id| spread(env_hash32(&envs[id as usize], fv)));
         self.eval_memo.shrink_to(keep / 2);
         self.deq_memo.shrink_to(keep / 2);
         self.infer_memo[0].shrink_to(keep / 2);
@@ -805,10 +836,7 @@ impl<'a> Vk<'a> {
         let h32 = n.hash32();
         let h = spread(h32);
         let vals = &self.vals;
-        if let Some(&(id, _)) = self
-            .val_index
-            .find(h, |&(id, k)| k == h32 && vals[id as usize] == n)
-        {
+        if let Some(&id) = self.val_index.find(h, |&id| vals[id as usize] == n) {
             return V(id);
         }
         self.intern_new(n, h32, h)
@@ -822,8 +850,10 @@ impl<'a> Vk<'a> {
         assert!(id < u32::MAX - 2, "the worker's value arena is full");
         self.vals.push(n);
         self.memo.push(Memo::EMPTY);
+        debug_assert_eq!(val_hash32(&n), h32);
+        let vals = &self.vals;
         self.val_index
-            .insert_unique(h, (id, h32), |&(_, k)| spread(k));
+            .insert_unique(h, id, |&i| spread(val_hash32(&vals[i as usize])));
         V(id)
     }
 
@@ -941,12 +971,10 @@ impl<'a> Vk<'a> {
         let h32 = spine_hash(head, len, self.spine[lo..lo + m].iter().chain(args));
         let h = spread(h32);
         let (vals, spine) = (&self.vals, &self.spine);
-        if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
-            if k != h32 {
-                return false;
-            }
+        if let Some(&id) = self.val_index.find(h, |&id| {
+            // An application keeps its spine's hash in `d`.
             let c = vals[id as usize];
-            c.tag == Tag::App && c.a == head.0 && c.c as usize == len && {
+            c.tag == Tag::App && c.d == h32 && c.a == head.0 && c.c as usize == len && {
                 let s = &spine[c.b as usize..(c.b + c.c) as usize];
                 s[..m] == spine[lo..lo + m] && s[m..] == *args
             }
@@ -976,12 +1004,10 @@ impl<'a> Vk<'a> {
         let h32 = spine_hash(head, args.len(), args.iter());
         let h = spread(h32);
         let (vals, spine) = (&self.vals, &self.spine);
-        if let Some(&(id, _)) = self.val_index.find(h, |&(id, k)| {
-            if k != h32 {
-                return false;
-            }
+        if let Some(&id) = self.val_index.find(h, |&id| {
             let n = vals[id as usize];
             n.tag == Tag::App
+                && n.d == h32
                 && n.a == head.0
                 && n.c as usize == args.len()
                 && spine[n.b as usize..(n.b + n.c) as usize] == *args
@@ -1064,17 +1090,17 @@ impl<'a> Vk<'a> {
         let h32 = (mix2(u64::from(v.0), u64::from(env.0)) >> 32) as u32;
         let h = spread(h32);
         let envs = &self.envs;
-        if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
+        if let Some(&id) = self.env_index.find(h, |&id| {
             let n = &envs[id as usize];
-            k == h32 && n.head == v && n.tail == env && !n.frame
+            n.head == v && n.tail == env && !n.frame
         }) {
             return EnvId(id);
         }
-        self.push_new(env, v, h32, h)
+        self.push_new(env, v, h)
     }
 
     #[inline(never)]
-    fn push_new(&mut self, env: EnvId, v: V, h32: u32, h: u64) -> EnvId {
+    fn push_new(&mut self, env: EnvId, v: V, h: u64) -> EnvId {
         let t = self.envs[env.0 as usize];
         let (base, depth) = if t.frame || t.len == 0 {
             (env, 1)
@@ -1103,8 +1129,9 @@ impl<'a> Vk<'a> {
             open: t.open || self.open(v),
             frame: false,
         });
+        let (envs, fv) = (&self.envs, &self.frame_vals);
         self.env_index
-            .insert_unique(h, (id, h32), |&(_, k)| spread(k));
+            .insert_unique(h, id, |&i| spread(env_hash32(&envs[i as usize], fv)));
         EnvId(id)
     }
 
@@ -1124,19 +1151,12 @@ impl<'a> Vk<'a> {
             return EnvId::EMPTY;
         }
         stat!(self.frames);
-        const K: u64 = 0xf135_7aea_2e62_a9c5;
-        let vals = &self.frame_vals[start..];
-        let mut x = (0x9e37_79b9_0000_0000 | len as u64).wrapping_mul(K);
-        for &v in vals {
-            x = (x.rotate_left(26) ^ u64::from(v.0)).wrapping_mul(K);
-        }
-        let h32 = (x >> 32) as u32;
+        let h32 = frame_hash(&self.frame_vals[start..]);
         let h = spread(h32);
         let (envs, fv) = (&self.envs, &self.frame_vals);
-        if let Some(&(id, _)) = self.env_index.find(h, |&(id, k)| {
+        if let Some(&id) = self.env_index.find(h, |&id| {
             let n = &envs[id as usize];
-            k == h32
-                && n.frame
+            n.frame
                 && n.len as usize == len
                 && fv[n.head.0 as usize..(n.head.0 + n.len) as usize] == fv[start..]
         }) {
@@ -1155,8 +1175,9 @@ impl<'a> Vk<'a> {
             open,
             frame: true,
         });
+        let (envs, fv) = (&self.envs, &self.frame_vals);
         self.env_index
-            .insert_unique(h, (id, h32), |&(_, k)| spread(k));
+            .insert_unique(h, id, |&i| spread(env_hash32(&envs[i as usize], fv)));
         EnvId(id)
     }
 
