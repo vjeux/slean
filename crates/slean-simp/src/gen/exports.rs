@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: b1c1fd3766e35168
+//! ports.txt fingerprint: e726c18cbfc1e4b8
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -4092,6 +4092,14 @@ lean_obj::export! {
     port "_private.Lean.Meta.Tactic.Simp.Main.0.Lean.Meta.Simp.initFn._@.Lean.Meta.Tactic.Simp.Main.3634004939._hygCtx._hyg.4" = crate::options_startup::init_fn_debug_simp_check_have {
         fn l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Main_3634004939____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Meta_Tactic_Simp_Main_0__Lean_Meta_Simp_initFn_00___x40_Lean_Meta_Tactic_Simp_Main_3634004939____hygCtx___hyg_4____boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_tactic_simp_rewrite_pending;
+    port "_private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.inErasedSet" = crate::rewrite::exports::in_erased_set {
+        fn l___private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_rewrite_x3f_inErasedSet(x0: &lean_obj::Obj, x1: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> bool;
+        boxed l___private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_rewrite_x3f_inErasedSet___boxed;
     }
 }
 

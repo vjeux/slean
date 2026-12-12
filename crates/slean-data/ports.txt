@@ -3167,6 +3167,7 @@ Lean.Option.registerBuiltinOption = gen_constants::c_l_lean_option_registerbuilt
 Lean.Option.registerOption = gen_constants::c_l_lean_option_registeroption
 Lean.Options.instBEq = gen_constants::c_l_lean_options_instbeq
 Lean.Options.instInhabited = gen_constants::c_l_lean_options_instinhabited
+# pending (generated constants, off until their landing gate): Lean.PersistentHashMap.instToStringStats = gen_constants::c_l_lean_persistenthashmap_insttostringstats
 Lean.ReducibilityHints.instOrd = gen_constants::c_l_lean_reducibilityhints_instord
 Lean.Expr.instHashable = gen_constants::c_l_lean_expr_insthashable
 Lean.instCoeExprExprStructEq = gen_constants::c_l_lean_instcoeexprexprstructeq
