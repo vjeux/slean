@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: e2d935b311073833
+//! ports.txt fingerprint: bdc1520c10d21388
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -551,6 +551,28 @@ lean_obj::export! {
     port "Lean.Linter.EnvLinter.formatLinterResults" = crate::env_linter_frontend::entries::format_linter_results {
         fn l_Lean_Linter_EnvLinter_formatLinterResults(x0: lean_obj::LArray<lean_types::Prod<lean_types::lean::linter::env_linter::basic::NamedEnvLinter, lean_types::lean_std::data::hash_map::basic::HashMap<lean_types::init::prelude::Name, lean_types::lean::message::MessageData>>>, x1: &lean_obj::LArray<lean_types::init::prelude::Name>, x2: bool, x3: lean_obj::LString, x4: lean_obj::Nat, x5: bool, x6: slot, x7: slot cell, x8: void) -> eio lean_types::lean::message::MessageData via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Linter_EnvLinter_formatLinterResults___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_linter_extra = "Lean.Linter.Extra";
+    initializers runtime_initialize_Lean_Linter_Extra, meta_initialize_Lean_Linter_Extra, initialize_Lean_Linter_Extra;
+    imports [
+        Lean_Linter_Extra_DupNamespace: runtime_initialize_Lean_Linter_Extra_DupNamespace, initialize_Lean_Linter_Extra_DupNamespace;
+        Lean_Linter_Extra_UnnecessarySeqFocus: runtime_initialize_Lean_Linter_Extra_UnnecessarySeqFocus, initialize_Lean_Linter_Extra_UnnecessarySeqFocus;
+        Lean_Linter_Extra_UnreachableTactic: runtime_initialize_Lean_Linter_Extra_UnreachableTactic, initialize_Lean_Linter_Extra_UnreachableTactic;
+        Lean_Linter_Extra_UnusedDecidableInType: runtime_initialize_Lean_Linter_Extra_UnusedDecidableInType, initialize_Lean_Linter_Extra_UnusedDecidableInType;
+    ];
+    phases runtime [runtime_initialize_Lean_Linter_Extra_DupNamespace, runtime_initialize_Lean_Linter_Extra_UnnecessarySeqFocus, runtime_initialize_Lean_Linter_Extra_UnreachableTactic, runtime_initialize_Lean_Linter_Extra_UnusedDecidableInType] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Linter_Extra_0__Lean_Linter_initFn_00___x40_Lean_Linter_Extra_4111276407____hygCtx___hyg_2_] meta [];
+    port "_private.Lean.Linter.Extra.0.Lean.Linter.initFn._@.Lean.Linter.Extra.4111276407._hygCtx._hyg.2" = crate::linter_init::init_fn_linter_extra_set {
+        fn l___private_Lean_Linter_Extra_0__Lean_Linter_initFn_00___x40_Lean_Linter_Extra_4111276407____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Linter_Extra_0__Lean_Linter_initFn_00___x40_Lean_Linter_Extra_4111276407____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -1466,5 +1488,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_linter, lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_basic, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
+    entry_points [lean_linter, lean_linter_ambiguousopen, lean_linter_basic, lean_linter_builtin, lean_linter_checkunivs, lean_linter_codequality_basic, lean_linter_codequality_frontend, lean_linter_coe, lean_linter_constructorasvariable, lean_linter_defprop, lean_linter_deprecated, lean_linter_docsonalt, lean_linter_envlinter_basic, lean_linter_envlinter_frontend, lean_linter_extra, lean_linter_extra_dupnamespace, lean_linter_extra_unnecessaryseqfocus, lean_linter_extra_unreachabletactic, lean_linter_extra_unuseddecidableintype, lean_linter_globalattributein, lean_linter_init, lean_linter_internalmodule, lean_linter_list, lean_linter_missingdocs, lean_linter_omit, lean_linter_persistentlintlog, lean_linter_sets, lean_linter_tactictypecheck, lean_linter_unusedsimpargs, lean_linter_unusedvariables, lean_linter_util];
 }
