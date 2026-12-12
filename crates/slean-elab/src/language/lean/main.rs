@@ -1983,14 +1983,3 @@ pub fn inst_monad_lift_lean_processing_m_lean_processing_t_io()
 pub(crate) fn string_to_nat_q_pub(s: &str) -> Option<Nat> {
     string_to_nat_q(s)
 }
-
-/// `register_builtin_option experimental.module : Bool` (no-op, deprecated): its `initFn`.
-pub fn init_fn_experimental_module() -> Result<lean_types::lean::data::options::Option<Obj>, IoError>
-{
-    slean_data::data::options::register_builtin_bool_option(
-        slean_core::rt::names::name(&["experimental", "module"]),
-        false,
-        "no-op, deprecated",
-        slean_core::rt::names::name(&["Lean", "Language", "Lean", "experimental", "module"]),
-    )
-}

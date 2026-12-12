@@ -117,3 +117,9 @@ slean_data::builtin_options! {
     init_fn_check_binder_annotations = "checkBinderAnnotations": Bool = true,
         "check whether type is a class instance whenever the binder annotation `[...]` is used";
 }
+
+// src/Lean/Language/Lean.lean
+slean_data::builtin_options! {
+    namespace "Lean.Language.Lean";
+    init_fn_experimental_module = "experimental.module": Bool = false, "no-op, deprecated";
+}

@@ -125,3 +125,10 @@ slean_data::builtin_options! {
     init_fn_linter_missing_docs = "linter.missingDocs": Bool = false,
         "enable the 'missing documentation' linter";
 }
+
+// src/Lean/Linter/AmbiguousOpen.lean
+slean_data::builtin_options! {
+    namespace "Lean.Linter";
+    init_fn_linter_ambiguous_open = "linter.ambiguousOpen": Bool = true,
+        "if true, warn when the namespace of an `open` declaration could also refer to a namespace that is silently not opened, e.g. `open B` inside `namespace A` only opens `A.B` even if the namespace `B` exists as well";
+}

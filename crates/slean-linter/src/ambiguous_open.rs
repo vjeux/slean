@@ -56,17 +56,3 @@ pub mod entries {
         lean_types::List::from_vec(super::scope_candidates(&env, &id, &ns))
     }
 }
-
-/// `register_builtin_option linter.ambiguousOpen : Bool` (src/Lean/Linter/AmbiguousOpen.lean):
-/// its `initFn`.
-pub fn init_fn_linter_ambiguous_open() -> Result<
-    lean_types::lean::data::options::Option<lean_obj::Obj>,
-    lean_types::init::system::io_error::Error,
-> {
-    slean_data::data::options::register_builtin_bool_option(
-        slean_core::rt::names::name(&["linter", "ambiguousOpen"]),
-        true,
-        "if true, warn when the namespace of an `open` declaration could also refer to a namespace that is silently not opened, e.g. `open B` inside `namespace A` only opens `A.B` even if the namespace `B` exists as well",
-        slean_core::rt::names::name(&["Lean", "Linter", "linter", "ambiguousOpen"]),
-    )
-}

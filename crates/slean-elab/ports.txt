@@ -1788,7 +1788,7 @@ Lean.Elab.InfoTree.collectTermInfoM = info_tree::util::collect_term_info_m
 Lean.Elab.InfoTree.hoverableInfoAtM? = info_tree::util::hoverable_info_at_m_q
 # Lean.Language.Lean (grind-elab, from elab-do's handover): src/language/lean/main.rs.
 Lean.Language.Lean.LeanProcessingM.run = language::lean::main::lean_processing_m_run
-_private.Lean.Language.Lean.0.Lean.Language.Lean.initFn._@.Lean.Language.Lean.3734918084._hygCtx._hyg.4 = language::lean::main::init_fn_experimental_module
+_private.Lean.Language.Lean.0.Lean.Language.Lean.initFn._@.Lean.Language.Lean.3734918084._hygCtx._hyg.4 = options_startup::init_fn_experimental_module
 Lean.Language.Lean.isBeforeEditPos = language::lean::main::is_before_edit_pos
 _private.Lean.Language.Lean.0.Lean.Language.Lean.withHeaderExceptions = language::lean::main::with_header_exceptions
 Lean.Language.Lean.setOption = language::lean::main::set_option

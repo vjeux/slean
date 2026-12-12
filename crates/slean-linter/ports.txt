@@ -243,7 +243,7 @@ Lean.Linter.Extra.DupNamespaceLinter.dupNamespace = constants::dup_namespace_lin
 # unreferenced (oracle refscan 05dac8f3: no reference in slean or Mathlib's compiled code): _private.Lean.Linter.GlobalAttributeIn.0.Lean.Linter.instForInTopDownSkipQuotSyntaxOfMonad
 Lean.Linter.linter.ambiguousOpen = ambiguous_open::linter_ambiguous_open
 _private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.scopeCandidates = ambiguous_open::entries::scope_candidates
-_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.initFn._@.Lean.Linter.AmbiguousOpen.603296505._hygCtx._hyg.4 = ambiguous_open::init_fn_linter_ambiguous_open
+_private.Lean.Linter.AmbiguousOpen.0.Lean.Linter.initFn._@.Lean.Linter.AmbiguousOpen.603296505._hygCtx._hyg.4 = options_startup::init_fn_linter_ambiguous_open
 # Lean.Linter.CodeQuality.Frontend (tactic-meta):
 Lean.Linter.CodeQuality.getPackageCheck = code_quality_frontend::entries::get_package_check
 Lean.Linter.CodeQuality.getPackageChecks = code_quality_frontend::entries::get_package_checks
