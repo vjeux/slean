@@ -687,16 +687,37 @@ fn with_simp_diagnostics(
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpTrace",
+        decl = "Lean.Elab.Tactic.evalSimpTrace",
+        lean_src = "Lean/Elab/Tactic/SimpTrace.lean:25",
+        range = "25:28-40:31",
+        selection = "25:32-25:45"
+    )]
     pub fn eval_simp_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::init_ports();
         super::eval_simp_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.simpAllTrace",
+        decl = "Lean.Elab.Tactic.evalSimpAllTrace",
+        lean_src = "Lean/Elab/Tactic/SimpTrace.lean:42",
+        range = "42:31-58:31",
+        selection = "42:35-42:51"
+    )]
     pub fn eval_simp_all_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::init_ports();
         super::eval_simp_all_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.dsimpTrace",
+        decl = "Lean.Elab.Tactic.evalDSimpTrace",
+        lean_src = "Lean/Elab/Tactic/SimpTrace.lean:82",
+        range = "82:29-95:31",
+        selection = "82:33-82:47"
+    )]
     pub fn eval_dsimp_trace(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<lean_obj::Obj> {
         crate::init_ports();
         super::eval_dsimp_trace(t, &stx).map(|()| lean_obj::Obj::boxed(0))
