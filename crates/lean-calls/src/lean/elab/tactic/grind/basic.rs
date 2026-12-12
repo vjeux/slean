@@ -24,8 +24,3 @@ lean_obj::global! {
     /// `Lean.Elab.Tactic.Grind.grindTacElabAttribute`
     pub static GRIND_TAC_ELAB_ATTRIBUTE: lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj> = "l_Lean_Elab_Tactic_Grind_grindTacElabAttribute";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Elab.liftMacroM._at_._private.Lean.Elab.Tactic.Grind.Basic.0.Lean.Elab.Tactic.Grind.evalGrindTactic.expandEval.spec_0` (calls-aux.txt)
-    pub fn grind_lift_macro_m(m: &mut lean_types::monad::GrindTacticM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Tactic_Grind_Basic_0__Lean_Elab_Tactic_Grind_evalGrindTactic_expandEval_spec__0"(_, x, m..8);
-}

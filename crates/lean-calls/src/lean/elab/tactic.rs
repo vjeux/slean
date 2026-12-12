@@ -2,8 +2,6 @@
 pub mod basic;
 pub mod builtin_tactic;
 pub mod bv_decide;
-pub mod cbv_simproc;
-pub mod classical;
 pub mod r#do;
 pub mod doc;
 pub mod elab_term;
@@ -18,7 +16,6 @@ pub mod rename_inaccessibles;
 pub mod rewrite;
 pub mod rwa;
 pub mod simp;
-pub mod simp_trace;
 pub mod simpa;
 pub mod solve_by_elim;
 pub mod r#try;

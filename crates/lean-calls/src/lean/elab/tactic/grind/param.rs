@@ -5,8 +5,3 @@ lean_obj::import! {
     #[slot]
     pub fn warn_redundant_e_match_arg(m: &mut lean_types::monad::MetaM<'_>, s0: &lean_obj::LArray<lean_types::lean::meta::tactic::grind::extension::ExtensionState>, decl_name1: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Grind_Param_0__Lean_Elab_Tactic_warnRedundantEMatchArg"(s0, decl_name1, m..4);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.resolveLocalName._at_._private.Lean.Elab.Tactic.Grind.Param.0.Lean.Elab.Tactic.processParam.spec_5` (calls-aux.txt)
-    pub fn term_resolve_local_name(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::Option<lean_obj::Obj>, lean_types::lean::exception::Exception> = "l_Lean_resolveLocalName___at___00__private_Lean_Elab_Tactic_Grind_Param_0__Lean_Elab_Tactic_processParam_spec__5"(n, m..6);
-}

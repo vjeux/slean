@@ -115,14 +115,3 @@ lean_obj::global! {
     /// `Lean.Elab.Tactic.linter.unusedSimpArgs`
     pub static UNUSED_SIMP_ARGS: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Tactic_linter_unusedSimpArgs";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.getConstVal._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDeclToUnfoldOrTheorem.spec_1` (calls-aux.txt)
-    pub fn get_const_val_at_elab_decl_to_unfold_or_theorem(m: &mut lean_types::monad::MetaM<'_>, decl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstantVal, lean_types::lean::exception::Exception> = "l_Lean_getConstVal___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabDeclToUnfoldOrTheorem_spec__1"(decl_name, m..4);
-    /// `_private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.withLoopChecking.go._at_.Lean.Elab.Tactic.evalSimp.spec_0` (calls-aux.txt)
-    pub fn with_loop_checking_go_at_eval_simp(m: &mut lean_types::monad::TacticM<'_>, r: lean_types::lean::elab::tactic::simp::MkSimpContextResult, force: bool) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l___private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_withLoopChecking_go___at___00Lean_Elab_Tactic_evalSimp_spec__0"(r, force, m..8);
-    /// `Lean.Elab.Tactic.pushUnusedSimpArgsInfo._at_.Lean.Elab.Tactic.warnUnusedSimpArgs.spec_0` (calls-aux.txt)
-    pub fn push_unused_simp_args_info_at_warn_unused_simp_args(m: &mut lean_types::monad::MetaM<'_>, simp_stx: lean_types::init::prelude::Syntax, mask: lean_obj::LArray<lean_types::Boxed<bool>>) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_pushUnusedSimpArgsInfo___at___00Lean_Elab_Tactic_warnUnusedSimpArgs_spec__0"(simp_stx, mask, m..4);
-    /// `Lean.unresolveNameGlobalAvoidingLocals._at_.Lean.Elab.Tactic.mkSimpOnly.spec_0` (calls-aux.txt)
-    pub fn unresolve_name_global_avoiding_locals_at_mk_simp_only(m: &mut lean_types::monad::MetaM<'_>, n: lean_types::init::prelude::Name, full_names: bool) -> core::result::Result<lean_types::init::prelude::Name, lean_types::lean::exception::Exception> = "l_Lean_unresolveNameGlobalAvoidingLocals___at___00Lean_Elab_Tactic_mkSimpOnly_spec__0"(n, full_names, m..4);
-}

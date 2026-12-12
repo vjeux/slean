@@ -5,6 +5,4 @@ pub mod basic;
 lean_obj::import! {
     /// `Lean.Elab.Tactic.Do.SplitInfo.splitWith._at_._private.Lean.Elab.Tactic.Do.VCGen.0.Lean.Elab.Tactic.Do.VCGen.genVCs.onSplit.spec_20` (calls-aux.txt)
     pub fn split_with_at_gen_vcs(m: &mut lean_types::monad::DoVCGenM<'_>, info: lean_types::lean::elab::tactic::r#do::vc_gen::split::SplitInfo, res_ty: lean_types::lean::expr::Expr, on_alt: lean_obj::Obj, use_splitter: bool) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_Lean_Elab_Tactic_Do_SplitInfo_splitWith___at___00__private_Lean_Elab_Tactic_Do_VCGen_0__Lean_Elab_Tactic_Do_VCGen_genVCs_onSplit_spec__20"(info, res_ty, on_alt, use_splitter, m..6);
-    /// `Lean.throwError._at_.Lean.Elab.Tactic.Do.elabMVCGen.spec_0._redArg` (calls-aux.txt)
-    pub fn throw_error_term<T0: lean_obj::Value>(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<T0, lean_types::lean::exception::Exception> = "l_Lean_throwError___at___00Lean_Elab_Tactic_Do_elabMVCGen_spec__0___redArg"(msg, m..6);
 }

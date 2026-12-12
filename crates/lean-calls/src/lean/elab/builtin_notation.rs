@@ -14,14 +14,3 @@ lean_obj::import! {
     /// the handle's (spec 016 FR33).
     pub fn expand_c_dot_q_m(m: &mut lean_types::monad::MacroM<'_>, stx0: lean_types::init::prelude::TSyntax, hygiene_info_q1: &lean_types::Option<lean_types::init::prelude::Name>) -> core::result::Result<lean_types::Option<lean_types::init::prelude::TSyntax>, lean_types::init::prelude::Exception> = "l_Lean_Elab_Term_expandCDot_x3f"(stx0, hygiene_info_q1, m..2 value);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.isInaccessiblePrivateName._at_.Lean.Elab.Term.elabAnonymousCtor.spec_9` (calls-aux.txt)
-    pub fn is_inaccessible_private_name_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<bool, lean_types::lean::exception::Exception> = "l_Lean_isInaccessiblePrivateName___at___00Lean_Elab_Term_elabAnonymousCtor_spec__9"(n, m..6);
-    /// `Lean.getConstInfoCtor._at_.Lean.Elab.Term.elabAnonymousCtor.spec_2` (calls-aux.txt)
-    pub fn get_const_info_ctor_at_elab_anonymous_ctor(m: &mut lean_types::monad::TermM<'_>, n: lean_types::init::prelude::Name) -> core::result::Result<lean_types::lean::declaration::ConstructorVal, lean_types::lean::exception::Exception> = "l_Lean_getConstInfoCtor___at___00Lean_Elab_Term_elabAnonymousCtor_spec__2"(n, m..6);
-    /// `panic._at_.Lean.Elab.Term.elabUnsafe.spec_2` (calls-aux.txt)
-    pub fn panic_at_elab_unsafe(m: &mut lean_types::monad::TermM<'_>, msg: lean_obj::LString) -> core::result::Result<lean_types::lean::expr::Expr, lean_types::lean::exception::Exception> = "l_panic___at___00Lean_Elab_Term_elabUnsafe_spec__2"(msg, m..6);
-    /// `Lean.setImplementedBy._at_.Lean.Elab.Term.elabUnsafe.spec_1` (calls-aux.txt)
-    pub fn set_implemented_by_at_elab_unsafe(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, impl_name: lean_types::init::prelude::Name) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_setImplementedBy___at___00Lean_Elab_Term_elabUnsafe_spec__1"(decl_name, impl_name, m..6);
-}
