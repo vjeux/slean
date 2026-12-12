@@ -339,16 +339,9 @@ pub fn stubs_source(syms: &[(String, char)]) -> String {
     s
 }
 
-/// The stubs' staticlib for `syms` (log mode: a stub records its symbol once per process in the
-/// file `SLEAN_STUB_LOG` names, or on stderr, and returns), linked in their place into a copy of
-/// the toolchain: the all-Rust binary.
-fn build_stubbed(
-    root: &Path,
-    tmp: &Path,
-    link: &NoImplLink,
-    syms: &[(String, char)],
-    log: bool,
-) -> Result<PathBuf, String> {
+/// The stubs of `syms` as one object file (log mode: a stub records its symbol once per process in
+/// the file `SLEAN_STUB_LOG` names, or on stderr, and returns), only the stubs global.
+fn stub_object(tmp: &Path, syms: &[(String, char)], log: bool) -> Result<PathBuf, String> {
     let tag = if log { "log" } else { "abort" };
     let src = tmp.join(format!("stubs-{tag}.rs"));
     let text = if log {
@@ -398,6 +391,48 @@ fn build_stubbed(
     if !st.success() {
         return Err("link-check: localizing the stubs' other symbols failed".into());
     }
+    Ok(stubs)
+}
+
+/// spec 040 FR43: the symbols the all-Rust link keeps out of the binary's dynamic symbol table:
+/// the stubs of `syms` but the originals'. They still resolve the static link's references, but a
+/// run-time lookup (`dlsym`: slean-ir's interpreter and JIT) misses them, as it misses a native
+/// the final all-Rust binary does not provide, and runs the declaration's IR instead, logging the
+/// miss to the probe log (spec 015 FR17). The originals' stubs (`slean_lean_*`, log mode), which
+/// only the port machinery's `dlsym` reaches, stay visible.
+fn all_rust_hidden(syms: &[(String, char)]) -> BTreeSet<String> {
+    syms.iter()
+        .map(|(s, _)| s.clone())
+        .filter(|s| !s.starts_with("slean_lean_"))
+        .collect()
+}
+
+/// A linker version script keeping every symbol the binary exports (it is linked `-rdynamic`)
+/// but `hidden`, which become local: an exact name takes precedence over the `*` pattern.
+fn version_script(hidden: &BTreeSet<String>) -> String {
+    let mut s = String::from("{\n  global: *;\n");
+    if !hidden.is_empty() {
+        s.push_str("  local:\n");
+        for h in hidden {
+            let _ = writeln!(s, "    {h};");
+        }
+    }
+    s.push_str("};\n");
+    s
+}
+
+/// The stubs' staticlib for `syms` (log mode: a stub records its symbol once per process in the
+/// file `SLEAN_STUB_LOG` names, or on stderr, and returns), linked in their place into a copy of
+/// the toolchain: the all-Rust binary.
+fn build_stubbed(
+    root: &Path,
+    tmp: &Path,
+    link: &NoImplLink,
+    syms: &[(String, char)],
+    log: bool,
+) -> Result<PathBuf, String> {
+    let tag = if log { "log" } else { "abort" };
+    let stubs = stub_object(tmp, syms, log)?;
     let toolchain = tmp.join(format!("toolchain-{tag}"));
     let _ = std::fs::remove_dir_all(&toolchain);
     let st = Command::new("cp")
@@ -411,7 +446,17 @@ fn build_stubbed(
     }
     let bin = toolchain.join("bin/lean");
     let _ = std::fs::remove_file(&bin);
-    let (ok, err) = link.link(&bin, &[stubs.to_string_lossy().to_string()])?;
+    // spec 040 FR43: the stubs resolve the link's references only.
+    let script = tmp.join(format!("all-rust-{tag}.ver"));
+    std::fs::write(&script, version_script(&all_rust_hidden(syms)))
+        .map_err(|e| format!("{}: {e}", script.display()))?;
+    let (ok, err) = link.link(
+        &bin,
+        &[
+            stubs.to_string_lossy().to_string(),
+            format!("-Wl,--version-script={}", script.display()),
+        ],
+    )?;
     if !ok {
         return Err(format!(
             "link-check: the all-Rust link with stubs failed:\n{}",
@@ -568,6 +613,9 @@ fn discover_tests(
                         .arg(f)
                         .current_dir(tests.join("elab"))
                         .env(log_var, logs.join(format!("{f}.log")))
+                        // spec 015 FR17: the natives slean-ir's lookups miss (the hidden stubs,
+                        // spec 040 FR43), in the same log.
+                        .env("SLEAN_PROBE_LOG", logs.join(format!("{f}.log")))
                         .stdout(std::process::Stdio::null())
                         .stderr(std::process::Stdio::null())
                         .status();
@@ -583,10 +631,16 @@ fn discover_tests(
             continue;
         };
         with_log += 1;
-        // Originals (`slean_lean_*`) and, with stubs, the unresolved symbols; not the other
-        // run-time lookups.
+        // Originals (`slean_lean_*`) and, with stubs, the unresolved symbols (a stub's own line,
+        // or the probe log's `native-miss` line of a lookup the hidden stub left unresolved); not
+        // the other run-time lookups.
         let seen: BTreeSet<&str> = text
             .lines()
+            .map(|l| {
+                l.strip_prefix("native-miss\t")
+                    .and_then(|r| r.split('\t').next())
+                    .unwrap_or(l)
+            })
             .filter(|l| l.starts_with("slean_lean_") || undefined.contains(*l))
             .collect();
         for s in seen {
@@ -2054,5 +2108,97 @@ mod delegation_tests {
             [("lean_monadenv".to_string(), "$f".to_string())]
         );
         assert!(super::delegation_calls("other::originals::f()").is_empty());
+    }
+}
+
+#[cfg(test)]
+mod stub_visibility_tests {
+    use super::*;
+
+    /// The names of the dynamic symbols an ELF executable defines.
+    fn dynamic_symbols(path: &Path) -> BTreeSet<String> {
+        use object::read::{Object, ObjectSymbol};
+        let data = std::fs::read(path).unwrap();
+        let file = object::read::elf::ElfFile64::<object::Endianness>::parse(&*data).unwrap();
+        file.dynamic_symbols()
+            .filter(|s| s.is_definition())
+            .filter_map(|s| s.name().ok().map(str::to_string))
+            .collect()
+    }
+
+    /// spec 040 FR43: the all-Rust stubs resolve link-time references only. An executable linked
+    /// `-rdynamic` with the stub object, as the all-Rust binary is, exports every stub (the
+    /// control); under link-check's version script, none but the originals' (`slean_lean_*`,
+    /// which only the port machinery's `dlsym` reaches) is in its dynamic symbol table, so
+    /// `dlsym` misses them, while everything else stays exported. Both stub modes.
+    #[test]
+    fn stubs_resolve_link_time_references_only() {
+        let tmp =
+            std::env::temp_dir().join(format!("slean-stub-visibility-{}", std::process::id()));
+        std::fs::create_dir_all(&tmp).unwrap();
+        let syms: Vec<(String, char)> = [
+            ("l_Lean_Foo_bar", 'T'),
+            ("initialize_Lean_Foo", 'T'),
+            ("l_Lean_Foo_datum", 'D'),
+            ("slean_lean_l_Lean_Foo_baz", 'T'),
+        ]
+        .iter()
+        .map(|(s, t)| (s.to_string(), *t))
+        .collect();
+        let main = tmp.join("main.rs");
+        std::fs::write(&main, "fn main() {}\n").unwrap();
+        let script = tmp.join("all-rust.ver");
+        std::fs::write(&script, version_script(&all_rust_hidden(&syms))).unwrap();
+        for log in [false, true] {
+            let stubs = stub_object(&tmp, &syms, log).expect("the stub object");
+            let link = |out: &str, with_script: bool| {
+                let out = tmp.join(out);
+                let mut c = Command::new("rustc");
+                c.args(["--edition", "2024", "-C", "link-arg=-rdynamic"])
+                    .arg("-C")
+                    .arg(format!("link-arg={}", stubs.display()));
+                if with_script {
+                    c.arg("-C").arg(format!(
+                        "link-arg=-Wl,--version-script={}",
+                        script.display()
+                    ));
+                }
+                let st = c.arg(&main).arg("-o").arg(&out).status().expect("rustc");
+                assert!(st.success(), "linking {} (log={log})", out.display());
+                dynamic_symbols(&out)
+            };
+            let control = link("control", false);
+            let linked = link("linked", true);
+            for (s, _) in &syms {
+                assert!(
+                    control.contains(s),
+                    "{s}: the control exports it (log={log})"
+                );
+                assert_eq!(
+                    linked.contains(s),
+                    s.starts_with("slean_lean_"),
+                    "{s} (log={log})"
+                );
+            }
+            assert!(
+                linked.contains("main"),
+                "the rest stays exported (log={log})"
+            );
+        }
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    /// spec 040 FR43: the version script hides exactly the stubs but the originals'.
+    #[test]
+    fn version_script_lists_the_hidden_stubs() {
+        let syms: Vec<(String, char)> = [("l_b", 'T'), ("slean_lean_l_c", 'T'), ("l_a", 'D')]
+            .iter()
+            .map(|(s, t)| (s.to_string(), *t))
+            .collect();
+        assert_eq!(
+            version_script(&all_rust_hidden(&syms)),
+            "{\n  global: *;\n  local:\n    l_a;\n    l_b;\n};\n"
+        );
+        assert_eq!(version_script(&BTreeSet::new()), "{\n  global: *;\n};\n");
     }
 }

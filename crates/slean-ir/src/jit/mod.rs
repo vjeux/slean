@@ -50,6 +50,54 @@ pub trait JitEnv: Env {
 /// The most functions compiled in one batch ([`compile_hot`]).
 const HOT_BATCH_MAX: usize = 4096;
 
+/// spec 015 FR15: the C functions just-in-time and ahead-of-time code imports by name — resolved
+/// with `dlsym` when a batch is compiled (Cranelift's symbol lookup), and dynamic relocations of
+/// an ahead-of-time library — besides the declarations its IR calls (their own symbols, looked up
+/// as the IR names them): the runtime's slow paths and allocators, the inline primitives'
+/// big-number fallbacks, the module-initialization entry points, and slean-ir's own exports. Every
+/// binary running compiled code must export each one; `cargo xtask byname-check` lists them (spec
+/// 040 FR37).
+pub const JIT_RUNTIME_IMPORTS: &[&str] = &[
+    "lean_alloc_object",
+    "lean_alloc_small_object_core",
+    "lean_apply_n",
+    "lean_array_get_panic",
+    "lean_array_set_panic",
+    "lean_big_usize_to_nat",
+    "lean_copy_expand_array_nonlinear",
+    "lean_cstr_to_nat",
+    "lean_dec_ref_cold",
+    "lean_float32_once_cold",
+    "lean_float_once_cold",
+    "lean_free_object",
+    "lean_inc_heartbeat",
+    "lean_initialize",
+    "lean_initialize_runtime_module",
+    "lean_mark_persistent",
+    "lean_mk_string_unchecked",
+    "lean_nat_big_add",
+    "lean_nat_big_div",
+    "lean_nat_big_eq",
+    "lean_nat_big_le",
+    "lean_nat_big_lt",
+    "lean_nat_big_mod",
+    "lean_nat_big_mul",
+    "lean_nat_big_sub",
+    "lean_nat_overflow_mul",
+    "lean_obj_once_cold",
+    "lean_uint16_of_big_nat",
+    "lean_uint16_once_cold",
+    "lean_uint32_of_big_nat",
+    "lean_uint32_once_cold",
+    "lean_uint64_of_big_nat",
+    "lean_uint64_once_cold",
+    "lean_uint8_of_big_nat",
+    "lean_uint8_once_cold",
+    "lean_usize_once_cold",
+    "slean_aot_resolve",
+    "slean_ir_throw",
+];
+
 /// The functions that batches of hot code compile now, on any thread: a batch leaves out those
 /// another batch holds (calling them through their entry slots, patched once they are compiled),
 /// so that threads running the same code never compile a function twice (spec 015 FR10).
@@ -882,7 +930,9 @@ impl Jit {
     }
 
     /// How to call `f`, declaring it in the module if needed.
-    fn callee(&mut self, f: &Name) -> Result<Callee, String> {
+    /// How compiled code calls `f`, from the function `caller` (whose misses the probe log names,
+    /// spec 015 FR17).
+    fn callee(&mut self, f: &Name, caller: FnId) -> Result<Callee, String> {
         let Some(decl) = self.env.decl(f) else {
             // Just in time, a declaration the environment does not give now (spec 015 FR10) is
             // called through the interpreter, which raises the error when it is unknown.
@@ -944,6 +994,7 @@ impl Jit {
                 let func = self.declare_import(&bsym, &sig)?;
                 return Ok(Callee::Boxed { func, decl });
             }
+            self.probe_miss(f, &bsym, caller);
             return Ok(Callee::Interp(decl));
         }
         let sym = self.c_name(&decl);
@@ -956,10 +1007,24 @@ impl Jit {
                 extern_c: false,
             });
         }
+        self.probe_miss(f, &sym, caller);
         if let Some(addr) = self.env.jitted(f) {
             return Ok(Callee::Absolute { addr, decl });
         }
         Ok(Callee::Interp(decl))
+    }
+
+    /// Logs that this process has no native `sym` for `f`, which `caller` calls (spec 015 FR17).
+    fn probe_miss(&self, f: &Name, sym: &str, caller: FnId) {
+        if crate::probe::enabled() {
+            crate::probe::native_miss(
+                f,
+                sym,
+                self.env.native_module(f).as_ref(),
+                Some(&name_of(caller)),
+                "jit",
+            );
+        }
     }
 
     fn declare_import(&mut self, sym: &str, sig: &ir::Signature) -> Result<FuncId, String> {
@@ -1614,7 +1679,7 @@ impl Translator<'_, '_> {
         if let Some(c) = self.callees.get(f) {
             return Ok(c.clone());
         }
-        let c = self.jit.callee(f)?;
+        let c = self.jit.callee(f, self.self_id)?;
         self.callees.insert(f.clone(), c.clone());
         Ok(c)
     }
@@ -2148,6 +2213,102 @@ impl Translator<'_, '_> {
 /// The boxed symbol of `stem` (`mkMangledBoxedName`), re-exported for callers of [`Jit`].
 pub fn boxed_symbol(stem: &str) -> String {
     mangled_boxed_name(stem)
+}
+
+#[cfg(test)]
+mod runtime_import_tests {
+    use super::*;
+
+    /// The C names the JIT and AOT sources spell out that are not imported: lean.h's static inline
+    /// functions lowered inline (matched against an extern's C name, [`ops::has_inline`]) and
+    /// the name fragments those matches use, the JIT's own runtime (registered with the module,
+    /// [`rt::symbols`]) and its reference-counting helpers (defined in their module).
+    const NOT_IMPORTED: &[&str] = &[
+        "lean_",
+        "slean_",
+        "lean_array_fget",
+        "lean_array_fget_borrowed",
+        "lean_array_fset",
+        "lean_array_fswap",
+        "lean_array_get",
+        "lean_array_get_borrowed",
+        "lean_array_get_size",
+        "lean_array_set",
+        "lean_array_size",
+        "lean_array_swap",
+        "lean_array_uget",
+        "lean_array_uget_borrowed",
+        "lean_array_uset",
+        "lean_array_uswap",
+        "lean_nat_add",
+        "lean_nat_dec_eq",
+        "lean_nat_dec_le",
+        "lean_nat_dec_lt",
+        "lean_nat_div",
+        "lean_nat_mod",
+        "lean_nat_mul",
+        "lean_nat_sub",
+        "lean_uint16_",
+        "lean_uint32_",
+        "lean_uint64_",
+        "lean_uint8_",
+        "lean_usize_",
+        "slean_aot_charge_heartbeats",
+        "slean_ir_rt_call",
+        "slean_ir_rt_incomplete_case",
+        "slean_ir_rt_load",
+        "slean_ir_rt_pap",
+        "slean_ir_rt_throw",
+        "slean_ir_rt_unreachable",
+        "slean_jit_rc_dec_slow",
+    ];
+
+    /// spec 015 FR15: every C name the JIT and AOT sources spell out is either in
+    /// [`JIT_RUNTIME_IMPORTS`] (what byname-check lists) or one they do not import, so a new import
+    /// cannot go unlisted; and the list holds nothing the sources do not name.
+    #[test]
+    fn every_runtime_import_is_listed() {
+        let mut named = std::collections::BTreeSet::new();
+        for src in [
+            include_str!("mod.rs"),
+            include_str!("ops.rs"),
+            include_str!("aot.rs"),
+        ] {
+            for (i, _) in src.match_indices('"') {
+                let rest = &src[i + 1..];
+                let end = rest
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(rest.len());
+                let word = &rest[..end];
+                if rest[end..].starts_with('"')
+                    && (word.starts_with("lean_") || word.starts_with("slean_"))
+                {
+                    named.insert(word.to_string());
+                }
+            }
+        }
+        // Test-only spellings: this module's own lists.
+        let unlisted: Vec<&String> = named
+            .iter()
+            .filter(|n| {
+                !JIT_RUNTIME_IMPORTS.contains(&n.as_str()) && !NOT_IMPORTED.contains(&n.as_str())
+            })
+            .collect();
+        assert!(
+            unlisted.is_empty(),
+            "C names in the JIT/AOT sources in neither JIT_RUNTIME_IMPORTS nor NOT_IMPORTED: {unlisted:?}"
+        );
+        for n in JIT_RUNTIME_IMPORTS {
+            assert!(named.contains(*n), "{n}: listed but named nowhere");
+        }
+        let mut sorted = JIT_RUNTIME_IMPORTS.to_vec();
+        sorted.sort_unstable();
+        sorted.dedup();
+        assert_eq!(
+            sorted, JIT_RUNTIME_IMPORTS,
+            "JIT_RUNTIME_IMPORTS sorted, once each"
+        );
+    }
 }
 
 #[cfg(test)]
