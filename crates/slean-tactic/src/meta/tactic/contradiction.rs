@@ -535,3 +535,15 @@ pub mod exports {
         super::contradiction(m, &mvar_id, &config)
     }
 }
+
+/// `ElimEmptyInductive.instMonadBacktrackSavedStateM`'s `restoreState s` (`_lam_0`: `s.restore`
+/// at `M := StateRefT Nat MetaM`, its `Nat` reference unused).
+pub fn restore_state_lam(
+    m: &mut lean_types::monad::MetaM<'_>,
+    s: lean_obj::Obj,
+    _counter: &lean_obj::Obj,
+) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+    let s = lean_types::lean::meta::basic::SavedState::from_obj(s);
+    slean_meta::basic_state::saved_state_restore(m, &s)?;
+    Ok(lean_obj::Obj::boxed(0))
+}

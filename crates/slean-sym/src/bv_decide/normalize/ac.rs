@@ -473,3 +473,45 @@ pub fn inst_to_message_data_op() -> lean_obj::Obj {
     use lean_obj::Value as _;
     op_to_message_data_pap().into_obj()
 }
+
+/// `bvAcNormalizePass.run'` (`_lam_1`; src/Lean/Meta/Tactic/BVDecide/Normalize/AC.lean): in the
+/// goal's context, `PreProcessM.simpHyps .ac { post := bvAcNfpost } { maxSteps := cfg.maxSteps }`
+/// (the methods' `pre` the default `.rfl`), whether some hypothesis changed.
+pub fn entry_bv_ac_normalize_run(
+    m: &mut lean_types::monad::PreProcessM<'_>,
+) -> Result<lean_obj::Obj, Exception> {
+    use crate::bv_decide::normalize::basic::{
+        map_hyps, simp_hyp, target_mvar_id, with_mvar_context,
+    };
+    use lean_obj::closure::Closure;
+    use lean_types::lean::meta::sym::simp::simp_m::{
+        Config, ConfigApi as _, Methods, MethodsApi as _,
+    };
+    use lean_types::lean::meta::tactic::bv_decide::normalize::basic::{
+        PreProcessContextApi as _, PreProcessStateApi as _, SimpCacheId,
+    };
+    use lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfigApi as _;
+    use lean_types::monad::SimpFamily;
+    let cfg = m.ctx().config().clone();
+    let config = Config::mk(cfg.max_steps().clone(), Nat::small(2));
+    let pre = Closure::from_monadic_fn::<SimpFamily>(1, |_, _| {
+        Ok(lean_obj::Value::into_obj(R::rfl(false, false)))
+    });
+    let post = Closure::from_monadic_fn::<SimpFamily>(1, |d, mut args| {
+        let e = Expr::from_obj(args.pop().expect("one argument"));
+        bv_ac_nfpost(d, &e)
+            .map(lean_obj::Value::into_obj)
+            .map_err(lean_obj::Value::into_obj)
+    });
+    let methods = Methods::mk(
+        lean_obj::Value::into_obj(pre),
+        lean_obj::Value::into_obj(post),
+    );
+    let g = m.with_state(|s| target_mvar_id(s.target()));
+    let changed = with_mvar_context(m, &g, |m| {
+        map_hyps(m, |m, hyp| {
+            simp_hyp(m, SimpCacheId::Ac, &methods, &config, hyp)
+        })
+    })?;
+    Ok(lean_obj::Obj::boxed(changed as usize))
+}

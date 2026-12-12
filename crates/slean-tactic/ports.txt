@@ -1195,6 +1195,8 @@ _private.Lean.Meta.Tactic.NormCast.0.Lean.Meta.NormCast.initFn._@.Lean.Meta.Tact
 
 # instance lambdas the generated constants reference
 Lean.Elab.Tactic.instAlternativeTacticM._lam_0 = elab::tactic::basic::alternative_failure (via Lean.Elab.Tactic.TacticM)
+# The lambda of the generated ElimEmptyInductive.instMonadBacktrackSavedStateM (all-Rust finish line)
+Lean.Meta.ElimEmptyInductive.instMonadBacktrackSavedStateM._lam_0 = meta::tactic::contradiction::restore_state_lam (via Lean.Meta.MetaM)
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Elab.Tactic.instAlternativeTacticM = gen_constants::c_l_lean_elab_tactic_instalternativetacticm
 _private.Lean.Elab.Tactic.Decide.0.Lean.Elab.Tactic.instEvalExprDecideConfig = gen_constants::c_l_private_lean_elab_tactic_decide_0_lean_elab_tactic_instevalexprdecideconfig
@@ -1311,6 +1313,7 @@ _private.Lean.Meta.Tactic.Rewrites.0.Lean.Meta.Rewrites.constantsPerImportTask =
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FindSplitImpl.checkVisited
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Meta.FindSplitImpl.visit
 # unreferenced (refscan 01663261 with Mathlib v4.36.0's C, the first round's lines marked dead: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.extractLetsAddVarInfo
+
 
 
 
