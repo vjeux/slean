@@ -1,9 +1,8 @@
 //! `Lean.Elab.Tactic.NormCast` (`Lean/Elab/Tactic/NormCast.lean`): the `norm_cast` heuristics
 //! that run in `MetaM` (`mkCoe`, `isCoeOf?`, `isNumeral?`, `splittingProcedure`, `numeralToCoe`).
-//!
-//! Not ported (the compiled originals run): the `SimpM` steps (`prove`, `upwardAndElim`), `derive`,
-//! `proveEqUsing(Down)`, the tactics, the `mod_cast` elaborator and the `norm_cast_add_elim`
-//! command.
+//! The `SimpM` steps of the squash phase (`prove`, `upwardAndElim`), `derive` (numerals, then
+//! casts moved upwards and eliminated, then squashed), and the tactics over it (`norm_cast0` at a
+//! location, `norm_cast` in `conv`, `push_cast`).
 
 use crate::calls;
 use crate::meta::tactic::util::throw_error;
@@ -28,6 +27,9 @@ static NAME_NAT_ZERO: LeanStatic<Name> = LeanStatic::new();
 static NAME_OF_NAT: LeanStatic<Name> = LeanStatic::new();
 static NAME_NAT_CAST: LeanStatic<Name> = LeanStatic::new();
 static TRACE_NORM_CAST: LeanStatic<Name> = LeanStatic::new();
+static K_NORM_CAST0: LeanStatic<Name> = LeanStatic::new();
+static K_MOD_CAST: LeanStatic<Name> = LeanStatic::new();
+static K_NORM_CAST_ADD_ELIM: LeanStatic<Name> = LeanStatic::new();
 
 fn dotted(parts: &[&str]) -> Name {
     parts.iter().fold(names::anonymous(), |n, s| {
@@ -42,6 +44,9 @@ pub fn init() {
     NAME_OF_NAT.set(dotted(&["OfNat", "ofNat"]));
     NAME_NAT_CAST.set(dotted(&["Nat", "cast"]));
     TRACE_NORM_CAST.set(dotted(&["Tactic", "norm_cast"]));
+    K_NORM_CAST0.set(dotted(&["Lean", "Parser", "Tactic", "normCast0"]));
+    K_MOD_CAST.set(dotted(&["Lean", "modCast"]));
+    K_NORM_CAST_ADD_ELIM.set(dotted(&["Lean", "Parser", "Tactic", "normCastAddElim"]));
 }
 
 fn failed<T>(m: &mut MetaM<'_>) -> MetaResult<T> {
@@ -363,9 +368,545 @@ pub fn numeral_to_coe(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SimpResult> {
     Ok(pr)
 }
 
+type SimpM<'a> = lean_types::monad::MetaSimpM<'a>;
+type Step = lean_types::lean::meta::tactic::simp::types::Step;
+
+/// `bombEmoji` (Lean/Util/Trace.lean).
+const BOMB_EMOJI: &str = "\u{1F4A5}\u{FE0F}";
+
+/// `prove e` (the squash step's discharger): a local hypothesis of type `e`.
+fn prove(sm: &mut SimpM<'_>, e: &Expr) -> MetaResult<Option<Expr>> {
+    let e2 = e.clone();
+    let m = sm.inner_mut().inner_mut();
+    with_trace_node(
+        m,
+        TRACE_NORM_CAST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _r: &MetaResult<Option<Expr>>| Ok(m!("discharging: ", e2)),
+        |m| Ok(crate::meta::tactic::assumption::find_local_decl_with_type(m, e)?.map(Expr::fvar)),
+        true,
+        "",
+    )
+}
+
+/// `upwardAndElim up e`: `e` rewritten by the elim and move lemmas (with `prove` as the
+/// discharger, `wellBehavedDischarge := false`), then the splitting procedure.
+fn upward_and_elim(
+    sm: &mut SimpM<'_>,
+    up: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    e: &Expr,
+) -> MetaResult<Step> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheoremsApi as _;
+    use lean_types::lean::meta::tactic::simp::types::{MethodsApi as _, StepApi as _};
+    use slean_simp::runtime::SimpOps as _;
+    let prove_closure =
+        Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(1, |sm, mut args| {
+            let e = Expr::from_obj(args.pop().expect("one argument"));
+            prove(sm, &e)
+                .map(|r| lean_types::Option::from_option(r).into_obj())
+                .map_err(Value::into_obj)
+        });
+    let (post, erased) = (up.post().clone(), up.erased().clone());
+    let r = slean_simp::main::with_fresh_cache(sm, |sm| {
+        let methods = sm
+            .methods()
+            .clone()
+            // `Methods.discharge?` is the discharger itself (`Expr → SimpM (Option Expr)`).
+            .with_discharge_q(prove_closure.into_obj())
+            .with_well_behaved_discharge(false);
+        sm.with_methods(&methods, |sm| {
+            slean_simp::rewrite::rewrite_q(sm, e, &post, &erased, "squash", false)
+        })
+    })?;
+    let r = r.unwrap_or_else(|| result_of(e.clone()));
+    let m = sm.inner_mut().inner_mut();
+    let split = splitting_procedure(m, r.expr())?;
+    let r = slean_simp::types::result_mk_eq_trans(m, &r, split)?;
+    if calls::expr_eqv(r.expr(), e) {
+        return Ok(Step::done(result_of(e.clone())));
+    }
+    Ok(Step::visit(r))
+}
+
+/// `NormCastConfig`'s defaults: `Simp.Config`'s with `zeta`, `beta`, `eta`, `proj` and `iota`
+/// off.
+pub fn default_norm_cast_config() -> lean_types::init::meta_types::NormCastConfig {
+    use lean_types::init::meta_types::{NormCastConfigApi as _, SimpConfigApi as _};
+    let c = lean_calls::init::meta_types::INST_INHABITED_CONFIG_DEFAULT
+        .get()
+        .clone()
+        .with_zeta(false)
+        .with_beta(false)
+        .with_eta(false)
+        .with_proj(false)
+        .with_iota(false);
+    lean_types::init::meta_types::NormCastConfig::mk(c)
+}
+
+/// `withTrace phase k` (in `derive`): `k`'s result in a node naming the phase.
+fn with_phase(
+    m: &mut MetaM<'_>,
+    phase: &'static str,
+    k: impl FnOnce(&mut MetaM<'_>) -> MetaResult<SimpResult>,
+) -> MetaResult<SimpResult> {
+    with_trace_node(
+        m,
+        TRACE_NORM_CAST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, r: &MetaResult<SimpResult>| {
+            Ok(match r {
+                Ok(r) => m!(r.expr().clone(), " (after ", phase, ")"),
+                Err(_) => m!(BOMB_EMOJI, " ", phase),
+            })
+        },
+        k,
+        true,
+        "",
+    )
+}
+
+/// `Simp.main e ctx (methods := { post })`'s result.
+fn simp_main_post(
+    m: &mut MetaM<'_>,
+    e: Expr,
+    ctx: lean_types::lean::meta::tactic::simp::types::Context,
+    post: lean_obj::closure::Closure,
+) -> MetaResult<SimpResult> {
+    use lean_obj::Value;
+    let methods = calls::simp_methods(None, Some(post.into_obj()));
+    let stats = lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+        .get()
+        .clone();
+    let r = lean_calls::lean::meta::tactic::simp::main::main(m, e, ctx, stats, methods)?;
+    Ok(r.fst().clone())
+}
+
+/// `derive e config`: `norm_cast`'s simplification of `e`, in three traced phases.
+pub fn derive(
+    m: &mut MetaM<'_>,
+    e: &Expr,
+    config: &lean_types::init::meta_types::NormCastConfig,
+) -> MetaResult<SimpResult> {
+    use lean_obj::Value;
+    use lean_obj::closure::Closure;
+    use lean_types::init::meta_types::NormCastConfigApi as _;
+    use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
+    use lean_types::lean::meta::tactic::simp::types::StepApi as _;
+    let e0 = e.clone();
+    with_trace_node(
+        m,
+        TRACE_NORM_CAST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |_, _r: &MetaResult<SimpResult>| Ok(m!(e0)),
+        |m| {
+            let e = m.instantiate_mvars(e.clone());
+            let config = config.to_config().clone();
+            let congr =
+                lean_calls::lean::meta::tactic::simp::simp_congr_theorems::get_simp_congr_theorems(
+                    m.inner_mut(),
+                )?;
+            let r = result_of(e);
+            let no_opts = lean_calls::lean::data::options::EMPTY.get().clone();
+            // step 1: pre-processing of numerals
+            let (c1, g1, o1) = (config.clone(), congr.clone(), no_opts.clone());
+            let r = with_phase(m, "pre-processing numerals", move |m| {
+                let post = Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(
+                    1,
+                    |sm, mut args| {
+                        let e = Expr::from_obj(args.pop().expect("one argument"));
+                        let m = sm.inner_mut().inner_mut();
+                        let r = lean_obj::except::try_catch(
+                            m,
+                            |m| numeral_to_coe(m, &e),
+                            |_, _| Ok(result_of(e.clone())),
+                        )
+                        .map_err(Value::into_obj)?;
+                        Ok(Step::done(r).into_obj())
+                    },
+                );
+                let ctx = slean_simp::types::mk_context(m, c1, lean_obj::LArray::new(), g1, o1);
+                let r2 = simp_main_post(m, r.expr().clone(), ctx, post)?;
+                slean_simp::types::result_mk_eq_trans(m, &r, r2)
+            })?;
+            // step 2: casts are moved upwards and eliminated
+            let (c2, g2, o2) = (config.clone(), congr.clone(), no_opts.clone());
+            let r = with_phase(m, "moving upward, splitting and eliminating", move |m| {
+                let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+                let up = slean_simp::simp_theorems::simp_extension_state(ext.up(), {
+                    use slean_core::rt::core_m::CoreOps as _;
+                    m.inner().env()
+                });
+                let post = Closure::from_monadic_fn_local::<lean_types::monad::MetaSimpFamily>(
+                    1,
+                    move |sm, mut args| {
+                        let e = Expr::from_obj(args.pop().expect("one argument"));
+                        upward_and_elim(sm, &up, &e)
+                            .map(Value::into_obj)
+                            .map_err(Value::into_obj)
+                    },
+                );
+                let ctx = slean_simp::types::mk_context(m, c2, lean_obj::LArray::new(), g2, o2);
+                let r2 = simp_main_post(m, r.expr().clone(), ctx, post)?;
+                slean_simp::types::result_mk_eq_trans(m, &r, r2)
+            })?;
+            let simprocs = slean_simp::simproc::simprocs_array_add(
+                m.inner_mut(),
+                lean_obj::LArray::new(),
+                crate::names::simple("reduceCtorEq"),
+                false,
+            )?;
+            // step 3: casts are squashed
+            let r = with_phase(m, "squashing", move |m| {
+                let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+                let squash = slean_simp::simp_theorems::simp_extension_state(ext.squash(), {
+                    use slean_core::rt::core_m::CoreOps as _;
+                    m.inner().env()
+                });
+                let ctx = slean_simp::types::mk_context(
+                    m,
+                    config,
+                    lean_obj::LArray::from_vec(vec![squash]),
+                    congr,
+                    no_opts,
+                );
+                let stats =
+                    lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT
+                        .get()
+                        .clone();
+                let p = slean_simp::main::exports::meta_simp(
+                    m,
+                    r.expr().clone(),
+                    ctx,
+                    simprocs,
+                    lean_types::Option::none(),
+                    &stats,
+                )?;
+                slean_simp::types::result_mk_eq_trans(m, &r, p.fst().clone())
+            })?;
+            Ok(r)
+        },
+        true,
+        "",
+    )
+}
+
+/// `normCastTarget cfg`: `derive` on the main goal's target.
+pub fn norm_cast_target(
+    t: &mut lean_types::monad::TacticM<'_>,
+    cfg: &lean_types::init::meta_types::NormCastConfig,
+) -> crate::runtime::TacticResult<()> {
+    crate::elab::tactic::basic::lift_meta_tactic1(t, |m, goal| {
+        let ty = crate::meta::tactic::util::get_type(m, &goal)?;
+        let tgt = m.instantiate_mvars(ty);
+        let prf = derive(m, &tgt, cfg)?;
+        slean_simp::main::apply_simp_result_to_target(m, goal, &tgt, &prf).map(Some)
+    })
+}
+
+/// `normCastHyp cfg fvarId`: `derive` on a hypothesis.
+pub fn norm_cast_hyp(
+    t: &mut lean_types::monad::TacticM<'_>,
+    cfg: &lean_types::init::meta_types::NormCastConfig,
+    fvar_id: &lean_types::lean::expr::FVarId,
+) -> crate::runtime::TacticResult<()> {
+    use slean_meta::basic::LocalDeclExt as _;
+    crate::elab::tactic::basic::lift_meta_tactic1(t, |m, goal| {
+        let decl = m.get_fvar_local_decl(&Expr::fvar(fvar_id.clone()))?;
+        let hyp = m.instantiate_mvars(decl.type_().clone());
+        let prf = derive(m, &hyp, cfg)?;
+        Ok(slean_simp::main::apply_simp_result_to_local_decl(
+            m,
+            goal,
+            fvar_id.clone(),
+            &prf,
+            false,
+        )?
+        .map(|(_, g)| g))
+    })
+}
+
+/// `evalNormCast0`: `norm_cast0 cfg (at loc)?`.
+pub fn eval_norm_cast0(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> crate::runtime::TacticResult<()> {
+    use crate::syntax;
+    use lean_types::lean::elab::tactic::location::LocationView;
+    if !syntax::is_of_kind(stx, K_NORM_CAST0.get()) || syntax::num_args(stx) != 3 {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let loc_opt = syntax::arg(stx, 2);
+    let loc = if syntax::num_args(&loc_opt) == 1 {
+        crate::elab::tactic::location::expand_location(&syntax::arg(&loc_opt, 0))
+    } else {
+        lean_types::lean::elab::tactic::location::Location::targets(LArray::new(), true)
+    };
+    let cfg = crate::elab::tactic::config_elabs::elab_norm_cast_config(
+        t,
+        syntax::arg(stx, 1),
+        default_norm_cast_config(),
+        true,
+    )?;
+    crate::elab::tactic::basic::with_main_context(t, |t| match loc.view() {
+        LocationView::Targets {
+            hypotheses: hyps,
+            r#type,
+        } => {
+            if r#type {
+                norm_cast_target(t, &cfg)?;
+            }
+            let hyps: Vec<lean_types::init::prelude::Syntax> = hyps.iter().cloned().collect();
+            for f in crate::elab::tactic::elab_term::get_fvar_ids(t, &hyps)? {
+                norm_cast_hyp(t, &cfg, &f)?;
+            }
+            Ok(())
+        }
+        LocationView::Wildcard => {
+            norm_cast_target(t, &cfg)?;
+            let g = crate::elab::tactic::basic::get_main_goal(t)?;
+            let hyps =
+                crate::meta::tactic::util::get_nondep_prop_hyps(t.inner_mut().inner_mut(), &g)?;
+            for f in hyps {
+                norm_cast_hyp(t, &cfg, &f)?;
+            }
+            Ok(())
+        }
+    })
+}
+
+/// `evalConvNormCast`: `norm_cast` on the conv goal's left-hand side.
+pub fn eval_conv_norm_cast(
+    t: &mut lean_types::monad::TacticM<'_>,
+    _stx: &lean_types::init::prelude::Syntax,
+) -> crate::runtime::TacticResult<()> {
+    crate::elab::tactic::basic::with_main_context(t, |t| {
+        let lhs = crate::elab::tactic::conv::basic::get_lhs(t)?;
+        let r = derive(t.inner_mut().inner_mut(), &lhs, &default_norm_cast_config())?;
+        crate::elab::tactic::conv::simp::apply_simp_result(t, &r)
+    })
+}
+
+/// `evalPushCast`: `simp` with the push_cast lemmas (`failIfUnchanged := false`) at a location.
+pub fn eval_push_cast(
+    t: &mut lean_types::monad::TacticM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> crate::runtime::TacticResult<()> {
+    use lean_obj::Value;
+    use lean_types::lean::elab::tactic::simp::MkSimpContextResultApi as _;
+    let get_thms =
+        lean_obj::closure::Closure::from_monadic_fn::<lean_types::monad::CoreFamily>(0, |c, _| {
+            // `pushCastExt.getTheorems`: the extension's state in the environment.
+            use slean_core::rt::core_m::CoreOps as _;
+            let ext = lean_calls::lean::meta::tactic::norm_cast::PUSH_CAST_EXT.get();
+            Ok::<_, lean_obj::Obj>(
+                slean_simp::simp_theorems::simp_extension_state(ext, c.env()).into_obj(),
+            )
+        });
+    let stx2 = stx.clone();
+    let r = crate::elab::tactic::basic::with_main_context(t, move |t| {
+        crate::elab::tactic::simp::exports::mk_simp_context(
+            t,
+            &stx2,
+            false,
+            lean_types::lean::elab::tactic::simp::SimpKind::Simp,
+            false,
+            get_thms.into_obj(),
+        )
+    })?;
+    let ctx =
+        lean_calls::lean::meta::tactic::simp::types::set_fail_if_unchanged(r.ctx().clone(), false);
+    let simprocs = r.simprocs().clone();
+    let loc = crate::elab::tactic::location::expand_opt_location(&crate::syntax::arg(stx, 5));
+    crate::elab::tactic::simp::discharge_wrapper_with(t, r.discharge_wrapper(), move |t, d| {
+        crate::elab::tactic::simp::simp_location(t, &ctx, &simprocs, d, &loc).map(drop)
+    })
+}
+
+/// `elabModCast`: `mod_cast e`: `e` elaborated against the normalized expected type, its type
+/// normalized too, and the two casts composed.
+pub fn elab_mod_cast(
+    t: &mut lean_types::monad::TermM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+    expected: lean_types::Option<Expr>,
+) -> MetaResult<Expr> {
+    use crate::syntax;
+    use slean_elab::term::term_elab_m::{try_postpone, try_postpone_if_none_or_mvar};
+    if !syntax::is_node_of(stx, K_MOD_CAST.get(), 2) {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let e_stx = syntax::arg(stx, 1);
+    // `withExpectedType expectedType? fun expectedType => …`
+    try_postpone_if_none_or_mvar(t, expected.clone())?;
+    let Some(expected_type) = expected.get().cloned() else {
+        let msg = calls::string_to_message_data("expected type must be known");
+        return throw_error(t.inner_mut(), msg);
+    };
+    let m = t.inner_mut();
+    if m.instantiate_mvars(expected_type.clone()).has_expr_mvar() {
+        try_postpone(t)?;
+    }
+    let cfg = default_norm_cast_config();
+    let expected2 = derive(t.inner_mut(), &expected_type, &cfg)?;
+    let e = slean_elab::term::term_elab_m::elab_term(
+        t,
+        e_stx,
+        lean_types::Option::some(expected2.expr().clone()),
+        true,
+        true,
+    )?;
+    slean_elab::synthetic_m_vars::synthesize_synthetic_mvars(
+        t,
+        lean_types::lean::elab::synthetic_m_vars::PostponeBehavior::Yes,
+        false,
+    )?;
+    let m = t.inner_mut();
+    let ty = m.infer_type(e.clone())?;
+    let e_ty = m.instantiate_mvars(ty);
+    if e_ty.has_expr_mvar() {
+        try_postpone(t)?;
+    }
+    let e_ty2 = derive(t.inner_mut(), &e_ty, &cfg)?;
+    let m = t.inner_mut();
+    if !m.is_def_eq(e_ty2.expr().clone(), expected2.expr().clone())? {
+        let header = lean_types::Option::some(calls::string_to_message_data("mod_cast"));
+        slean_elab::term::term_elab_m::throw_type_mismatch_error(
+            m,
+            &header,
+            expected2.expr().clone(),
+            e_ty2.expr().clone(),
+            e.clone(),
+            lean_types::Option::none(),
+            &lean_types::Option::none(),
+        )?;
+        unreachable!("throwTypeMismatchError returns no value");
+    }
+    let symm = slean_simp::types::result_mk_eq_symm(m, expected_type, expected2)?;
+    let r = slean_simp::types::result_mk_eq_trans(m, &e_ty2, symm)?;
+    slean_simp::types::result_mk_cast(m, &r, e)
+}
+
+/// `elabAddElim`: `norm_cast_add_elim id`: the constant added as an elim lemma (`liftCoreM` of
+/// `MetaM.run'`).
+pub fn elab_add_elim(
+    c: &mut lean_types::monad::CommandM<'_>,
+    stx: &lean_types::init::prelude::Syntax,
+) -> MetaResult<()> {
+    use crate::syntax;
+    use lean_obj::Value;
+    if !syntax::is_node_of(stx, K_NORM_CAST_ADD_ELIM.get(), 2)
+        || !syntax::is_ident(&syntax::arg(stx, 1))
+    {
+        return crate::elab::tactic::elab_term::throw_unsupported_syntax();
+    }
+    let id = syntax::arg(stx, 1);
+    let action = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::CoreFamily>(
+        vec![id.into_obj()],
+        0,
+        |core, caps, _| {
+            use lean_obj::monad::MonadHandle as _;
+            let id = lean_types::init::prelude::Syntax::cast_ref(&caps[0]).clone();
+            let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+                .get()
+                .clone();
+            let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+                .get()
+                .clone();
+            let (r, _) = lean_obj::monad::Layer::run(&ctx, st, core.reborrow(), |m2| {
+                let mut m = m2.reborrow();
+                let decl =
+                    lean_calls::lean::reserved_name_action::realize_global_const_no_overload(
+                        m.inner_mut(),
+                        id,
+                    )?;
+                crate::meta::tactic::norm_cast::add_elim(&mut m, &decl, 0, &Nat::small(1000))
+            });
+            r.map(|()| lean_obj::Obj::boxed(0)).map_err(Value::into_obj)
+        },
+    );
+    slean_elab::command::lift_core_m(c, action.into_obj()).map(drop)
+}
+
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn elab_mod_cast(
+        t: &mut lean_types::monad::TermM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+        expected: lean_types::Option<Expr>,
+    ) -> MetaResult<Expr> {
+        crate::init_ports();
+        super::elab_mod_cast(t, &stx, expected)
+    }
+    pub fn elab_add_elim(
+        c: &mut lean_types::monad::CommandM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> MetaResult<()> {
+        crate::init_ports();
+        super::elab_add_elim(c, &stx)
+    }
+
+    pub fn prove(
+        sm: &mut lean_types::monad::MetaSimpM<'_>,
+        e: Expr,
+    ) -> MetaResult<lean_types::Option<Expr>> {
+        crate::init_ports();
+        Ok(lean_types::Option::from_option(super::prove(sm, &e)?))
+    }
+    pub fn upward_and_elim(
+        sm: &mut lean_types::monad::MetaSimpM<'_>,
+        up: &lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+        e: Expr,
+    ) -> MetaResult<lean_types::lean::meta::tactic::simp::types::Step> {
+        crate::init_ports();
+        super::upward_and_elim(sm, up, &e)
+    }
+    pub fn derive(
+        m: &mut MetaM<'_>,
+        e: Expr,
+        config: lean_types::init::meta_types::NormCastConfig,
+    ) -> MetaResult<SimpResult> {
+        crate::init_ports();
+        super::derive(m, &e, &config)
+    }
+    pub fn norm_cast_target(
+        t: &mut lean_types::monad::TacticM<'_>,
+        cfg: lean_types::init::meta_types::NormCastConfig,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::norm_cast_target(t, &cfg)
+    }
+    pub fn norm_cast_hyp(
+        t: &mut lean_types::monad::TacticM<'_>,
+        cfg: lean_types::init::meta_types::NormCastConfig,
+        fvar_id: lean_types::lean::expr::FVarId,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::norm_cast_hyp(t, &cfg, &fvar_id)
+    }
+    pub fn eval_norm_cast0(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::eval_norm_cast0(t, &stx)
+    }
+    pub fn eval_conv_norm_cast(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: &lean_types::init::prelude::Syntax,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::eval_conv_norm_cast(t, stx)
+    }
+    pub fn eval_push_cast(
+        t: &mut lean_types::monad::TacticM<'_>,
+        stx: lean_types::init::prelude::Syntax,
+    ) -> crate::runtime::TacticResult<()> {
+        crate::init_ports();
+        super::eval_push_cast(t, &stx)
+    }
 
     pub fn prove_eq_using(
         m: &mut MetaM<'_>,

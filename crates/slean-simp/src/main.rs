@@ -538,10 +538,7 @@ pub(crate) fn forall_telescope_reducing<T>(
 }
 
 /// `withFreshCache x`: `x` with an empty cache, the old one put back afterwards.
-pub(crate) fn with_fresh_cache<T>(
-    m: &mut SimpM<'_>,
-    f: impl FnOnce(&mut SimpM<'_>) -> R<T>,
-) -> R<T> {
+pub fn with_fresh_cache<T>(m: &mut SimpM<'_>, f: impl FnOnce(&mut SimpM<'_>) -> R<T>) -> R<T> {
     use lean_containers::SMapExt;
     let saved = m.with_simp_state(|s| s.cache().clone());
     m.modify_simp_state(|s| set_state_cache(s, Cache::empty().into_obj()));

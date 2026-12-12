@@ -268,6 +268,16 @@ Lean.Elab.Tactic.NormCast.mkCoe = elab::tactic::norm_cast::exports::mk_coe
 Lean.Elab.Tactic.NormCast.isCoeOf? = elab::tactic::norm_cast::exports::is_coe_of_q
 Lean.Elab.Tactic.NormCast.splittingProcedure = elab::tactic::norm_cast::exports::splitting_procedure
 Lean.Elab.Tactic.NormCast.numeralToCoe = elab::tactic::norm_cast::exports::numeral_to_coe
+Lean.Elab.Tactic.NormCast.prove = elab::tactic::norm_cast::exports::prove
+Lean.Elab.Tactic.NormCast.upwardAndElim = elab::tactic::norm_cast::exports::upward_and_elim
+Lean.Elab.Tactic.NormCast.derive = elab::tactic::norm_cast::exports::derive
+Lean.Elab.Tactic.NormCast.normCastTarget = elab::tactic::norm_cast::exports::norm_cast_target
+Lean.Elab.Tactic.NormCast.normCastHyp = elab::tactic::norm_cast::exports::norm_cast_hyp
+Lean.Elab.Tactic.NormCast.evalNormCast0 = elab::tactic::norm_cast::exports::eval_norm_cast0
+Lean.Elab.Tactic.NormCast.evalConvNormCast = elab::tactic::norm_cast::exports::eval_conv_norm_cast
+Lean.Elab.Tactic.NormCast.evalPushCast = elab::tactic::norm_cast::exports::eval_push_cast
+Lean.Elab.Tactic.NormCast.elabModCast = elab::tactic::norm_cast::exports::elab_mod_cast
+Lean.Elab.Tactic.NormCast.elabAddElim = elab::tactic::norm_cast::exports::elab_add_elim
 Lean.Elab.Tactic.Conv.evalPattern = elab::tactic::conv::pattern::exports::eval_pattern
 _private.Lean.Elab.Tactic.Conv.Pattern.0.Lean.Elab.Tactic.Conv.getContext = elab::tactic::conv::pattern::exports::get_context
 Lean.Meta.AC.getInstance = meta::tactic::ac::exports::get_instance
@@ -1365,16 +1375,6 @@ Lean.Meta.Rewrites.droppedKeys = gen_constants::c_l_lean_meta_rewrites_droppedke
 Lean.Elab.Tactic.NormCast.proveEqUsing = elab::tactic::norm_cast::exports::prove_eq_using
 Lean.Elab.Tactic.NormCast.proveEqUsingDown = elab::tactic::norm_cast::exports::prove_eq_using_down
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.isNumeral?
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.prove
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.upwardAndElim
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.derive
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.elabModCast
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.normCastTarget
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.normCastHyp
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.evalNormCast0
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.evalConvNormCast
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.evalPushCast
-# unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.NormCast.elabAddElim
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.tuple₁Core
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): _private.Lean.Elab.Tactic.RCases.0.Lean.Elab.Tactic.RCases.RCasesPatt.alts₁Core
 # unreferenced (refscan c4c3aa6d with Mathlib v4.36.0's C: no reference in slean or Mathlib's compiled code): Lean.Elab.Tactic.elabShow
