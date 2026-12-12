@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 842d877081884f5c
+//! ports.txt fingerprint: 447e39c78bed4b9d
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -3802,6 +3802,13 @@ lean_obj::export! {
     }
     port "Lean.Elab.formatDeprecatedArgMsg" = crate::deprecated_arg::format_deprecated_arg_msg {
         fn l_Lean_Elab_formatDeprecatedArgMsg(x0: lean_types::lean::elab::deprecated_arg::DeprecatedArgEntry) -> lean_types::lean::message::MessageData;
+    }
+    port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._@.Lean.Elab.DeprecatedArg.2070725456._hygCtx._hyg.2" = crate::trace_startup::init_fn_deprecated_arg_ext {
+        fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.DeprecatedArg.0.Lean.Elab.initFn._lam_0._@.Lean.Elab.DeprecatedArg.2070725456._hygCtx._hyg.2" = crate::trace_startup::deprecated_arg_to_array {
+        fn l___private_Lean_Elab_DeprecatedArg_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_DeprecatedArg_2070725456____hygCtx___hyg_2_(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
 }
 
@@ -9715,6 +9722,10 @@ lean_obj::export! {
         fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_1888513512____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
         boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_1888513512____hygCtx___hyg_2____boxed;
     }
+    port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.4065920628._hygCtx._hyg.2" = crate::trace_startup::init_fn_term_elab_attribute {
+        fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_4065920628____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_4065920628____hygCtx___hyg_2____boxed;
+    }
     global l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot = crate::gen_constants::c_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot;
     global l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_2377040249____hygCtx___hyg_9_ = crate::gen_constants::c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9;
     global l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_4118479936____hygCtx___hyg_9_ = crate::gen_constants::c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_4118479936_hygctx_hyg_9;
@@ -9929,6 +9940,10 @@ lean_obj::export! {
     port "_private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.2034298159._hygCtx._hyg.2" = crate::trace_startup::init_fn_trace_util_2034298159 {
         fn l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_2034298159____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_2034298159____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Elab.Util.0.Lean.Elab.initFn._@.Lean.Elab.Util.1238572749._hygCtx._hyg.2" = crate::trace_startup::init_fn_macro_attribute {
+        fn l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1238572749____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
+        boxed l___private_Lean_Elab_Util_0__Lean_Elab_initFn_00___x40_Lean_Elab_Util_1238572749____hygCtx___hyg_2____boxed;
     }
 }
 
