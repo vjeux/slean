@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 0e72c33afa85f513
+//! ports.txt fingerprint: 8d60b4705bcbc6d0
 
 lean_obj::export! {
     module lean = "Lean";
@@ -817,6 +817,11 @@ lean_obj::export! {
         fn l_Lean_Html_Syntax_instBEqInterpView_beq(x0: bool, x1: &lean_types::lean::data::html::syntax::InterpView, x2: &lean_types::lean::data::html::syntax::InterpView) -> bool;
         boxed l_Lean_Html_Syntax_instBEqInterpView_beq___boxed;
         red_arg l_Lean_Html_Syntax_instBEqInterpView_beq___redArg(x1 borrowed, x2 borrowed) boxed l_Lean_Html_Syntax_instBEqInterpView_beq___redArg___boxed;
+    }
+    port "Lean.Html.Syntax.instInhabitedInterpView.default" = crate::derived::lean_html_syntax_inst_inhabited_interp_view_default {
+        fn l_Lean_Html_Syntax_instInhabitedInterpView_default(x0: bool) -> lean_types::lean::data::html::syntax::InterpView;
+        boxed l_Lean_Html_Syntax_instInhabitedInterpView_default___boxed;
+        red_arg l_Lean_Html_Syntax_instInhabitedInterpView_default___redArg(void) boxed l_Lean_Html_Syntax_instInhabitedInterpView_default___redArg___boxed;
     }
     port "Lean.Html.Syntax.instReprInterpView.repr" = crate::derived::lean_html_syntax_inst_repr_interp_view_repr {
         fn l_Lean_Html_Syntax_instReprInterpView_repr(x0: bool, x1: lean_types::lean::data::html::syntax::InterpView, x2: &lean_obj::Nat) -> lean_types::init::data::format::basic::Format;
