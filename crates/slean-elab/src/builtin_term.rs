@@ -1602,7 +1602,6 @@ pub fn elab_private_decl(
 ) -> core::result::Result<Expr, Exception> {
     use lean_types::lean::core_m::StateApi as _;
     use lean_types::lean::environment::LeanEnvironmentApi as _;
-    use slean_core::rt::core_m::CoreOps as _;
     if !lean_calls::init::prelude::is_of_kind(
         stx.clone(),
         &name_of(&["Lean", "Parser", "Term", "privateDecl"]),
@@ -1653,9 +1652,9 @@ pub fn elab_private_decl(
                     lean_calls::lean::compiler::meta_attr::is_marked_meta(env.clone(), d.clone())
                 }) {
                     let n = name.clone();
-                    m.inner_mut()
-                        .inner_mut()
-                        .modify_env(|env| lean_calls::lean::compiler::meta_attr::mark_meta(env, n));
+                    crate::port_util::meta_modify_env(m.inner_mut(), |env| {
+                        lean_calls::lean::compiler::meta_attr::mark_meta(env, n)
+                    });
                 }
                 let env = m.inner().inner().with_state(|s| s.env().clone());
                 let log = !m.ctx().is_noncomputable_section()

@@ -426,12 +426,11 @@ pub fn with_class_inst_deps(
                         m!("failure deriving instance for `", ty2, "`: ", msg)
                     })?;
                     {
-                        use slean_core::rt::core_m::CoreOps as _;
                         let env =
                             lean_types::lean::environment::LeanEnvironment::cast_ref(&caps[2])
                                 .clone();
                         // `setEnv env` (`modifyEnv fun _ => env`).
-                        t.inner_mut().inner_mut().modify_env(|_| env);
+                        crate::port_util::meta_modify_env(t.inner_mut(), |_| env);
                     }
                     Err(ex)
                 },
