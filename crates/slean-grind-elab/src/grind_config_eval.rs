@@ -6,7 +6,6 @@
 //! kernel perf (the all-Rust finish line's unresolved symbols, tactics' share).
 
 use lean_obj::Obj;
-use lean_obj::Value as _;
 use lean_types::init::prelude::Syntax;
 use lean_types::lean::exception::Exception;
 use lean_types::monad::TermM;
