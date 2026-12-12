@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cb5e0d9848fba3d4
+//! ports.txt fingerprint: 6b8ce2898429e15d
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -12770,6 +12770,13 @@ lean_obj::export! {
     }
     global l_Lean_Meta_Grind_instAndThenVarCollector = crate::gen_constants::c_l_lean_meta_grind_instandthenvarcollector;
     global l_Lean_Meta_Grind_instCoeFunVarRenameForallVar = crate::gen_constants::c_l_lean_meta_grind_instcoefunvarrenameforallvar;
+    port "Lean.Meta.Grind.instAndThenVarCollector._lam_0" = crate::var_rename_insts::inst_and_then_var_collector_lam_0 {
+        fn l_Lean_Meta_Grind_instAndThenVarCollector___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Meta.Grind.instCoeFunVarRenameForallVar._lam_0" = crate::var_rename_insts::inst_coe_fun_var_rename_lam_0 {
+        fn l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Meta_Grind_instCoeFunVarRenameForallVar___lam__0___boxed;
+    }
 }
 
 lean_obj::export! {
