@@ -885,3 +885,13 @@ fn options_beq_bool(o1: Obj, o2: Obj) -> bool {
                 )
         })
 }
+
+/// `private builtin_initialize optionDeclsRef : IO.Ref OptionDecls ← IO.mkRef (mkNameMap
+/// OptionDecl)` (Options.lean:115): its `initFn`, a new reference to the empty map (a tree map's
+/// leaf, `box(1)`). It is the first init step the all-Rust binary runs, and an unported one stops
+/// every run there ("… is not linked").
+pub fn init_fn_option_decls_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    Ok(lean_obj::monad::LeanRef::<Obj>::alloc(Obj::boxed(1))
+        .as_obj()
+        .clone())
+}
