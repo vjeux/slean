@@ -853,6 +853,10 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
     // spec 016 FR53: the Lean-core symbols compiled code downstream calls, by module.
     let downstream = downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?;
+    // spec 016 FR53: source declarations their owners chose to have translated from their IR.
+    let translate = downstream_refs(std::path::Path::new("porting/translate.tsv"))?;
+    // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
+    let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
     stamp("referenced_symbols", t1);
     if !monads.is_empty() {
         // spec 016 FR41/FR42: a port is in a changed monad's crate when its type mentions every
@@ -1146,7 +1150,30 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                 // and its packages': `porting/downstream-refs.tsv`) that nothing else of the
                 // module provides (a port with its boxed and `_redArg` forms, an extern's boxed
                 // form, a generated constant) are translated from their IR and ported, always on.
-                if let Some(syms) = downstream.get(module.as_str()) {
+                // ... and the compiler-made functions of the module that slean's Rust (hand-written or
+                // generated glue) imports by symbol, which the all-Rust binary has no other provider
+                // for.
+                let mut syms: Vec<String> =
+                    downstream.get(module.as_str()).cloned().unwrap_or_default();
+                // ... and the source declarations their owners chose to translate
+                // (`porting/translate.tsv`).
+                let chosen: Vec<String> =
+                    translate.get(module.as_str()).cloned().unwrap_or_default();
+                syms.extend(chosen.iter().cloned());
+                {
+                    use lean_abi_gen::calls::constants::Callees as _;
+                    for d in &ir.decls {
+                        let s = env.symbol(d.name());
+                        if lean_abi_gen::calls::constants::compiler_made(&s)
+                            && (rust_refs.contains(&s)
+                                || rust_refs.contains(&format!("{s}___boxed")))
+                        {
+                            syms.push(s);
+                        }
+                    }
+                }
+                if !syms.is_empty() {
+                    let syms = &syms;
                     let mut provided: BTreeSet<String> = skip.clone();
                     provided.extend(parts.extern_boxed.iter().map(|e| e.0.clone()));
                     provided.extend(generated.port_symbols.iter().cloned());
@@ -1161,7 +1188,9 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                         }
                         // The compiler-made functions (specializations, lambdas, `_redArg` forms);
                         // a declaration of the source is its owner's port.
-                        if !lean_abi_gen::calls::constants::compiler_made(base) {
+                        if !lean_abi_gen::calls::constants::compiler_made(base)
+                            && !chosen.iter().any(|c| c == base)
+                        {
                             continue;
                         }
                         if !fn_targets.iter().any(|t| t == base) {
@@ -4600,4 +4629,33 @@ fn downstream_refs(
             .push(s.trim().to_string());
     }
     Ok(out)
+}
+
+/// spec 016 FR53: the Lean C symbols (`l_…`) slean's Rust names as string literals under `crates`
+/// (the symbols of `import!`, `global!` and `pap` declarations, hand-written and generated): what
+/// the all-Rust binary must provide besides Lean's runtime.
+fn rust_referenced_symbols(crates: &std::path::Path) -> std::collections::BTreeSet<String> {
+    let mut files = Vec::new();
+    crate::util::walk(crates, &mut files);
+    let mut out = std::collections::BTreeSet::new();
+    // Hand-written code only: not generated files (`src/gen/`): this generator's own output
+    // (gen/constants.rs, whose callees it closes over in the same run), lean-derive's (gen/derived.rs,
+    // whose compiler-made callees its derived pass translates) and the export blocks.
+    for f in files.iter().filter(|f| {
+        f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
+    }) {
+        let Ok(text) = std::fs::read_to_string(f) else {
+            continue;
+        };
+        for piece in text.split("\"l_").skip(1) {
+            let sym: String = piece
+                .chars()
+                .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                .collect();
+            if piece[sym.len()..].starts_with('"') {
+                out.insert(format!("l_{sym}"));
+            }
+        }
+    }
+    out
 }
