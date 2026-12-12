@@ -489,6 +489,12 @@ _private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMes
 _private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.varNames = elab::tactic::omega::frontend::exports::var_names
 _private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyConstraint = elab::tactic::omega::frontend::exports::pretty_constraint
 _private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyCoeffs = elab::tactic::omega::frontend::exports::pretty_coeffs
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyConstraints = elab::tactic::omega::frontend::exports::pretty_constraints
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.prettyAtoms = elab::tactic::omega::frontend::exports::pretty_atoms
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.formatErrorMessage.mentioned = elab::tactic::omega::frontend::exports::mentioned
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.rewrite = elab::tactic::omega::frontend::exports::rewrite
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.handleNatCast = elab::tactic::omega::frontend::exports::handle_nat_cast
+_private.Lean.Elab.Tactic.Omega.Frontend.0.Lean.Elab.Tactic.Omega.asLinearComboImpl.handleFinVal = elab::tactic::omega::frontend::exports::handle_fin_val
 Lean.Elab.Tactic.Omega.formatErrorMessage = elab::tactic::omega::frontend::exports::format_error_message
 Lean.Elab.Tactic.Omega.omega = elab::tactic::omega::frontend::exports::omega
 Lean.Elab.Tactic.isSimpOnly = elab::tactic::simp::exports::is_simp_only

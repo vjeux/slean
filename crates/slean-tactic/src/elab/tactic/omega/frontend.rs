@@ -2232,6 +2232,82 @@ pub mod exports {
         Ok(lc_result(super::as_linear_combo_impl(m, &e)?))
     }
 
+    /// `asLinearComboImpl.rewrite lhs rw` (private).
+    pub fn rewrite(
+        m: &mut OmegaM<'_>,
+        lhs: Expr,
+        rw: Expr,
+    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
+        crate::init_ports();
+        Ok(lc_result(super::rewrite(m, &lhs, rw)?))
+    }
+
+    /// `asLinearComboImpl.handleNatCast e i n` (private).
+    pub fn handle_nat_cast(
+        m: &mut OmegaM<'_>,
+        e: Expr,
+        i: Expr,
+        n: Expr,
+    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
+        crate::init_ports();
+        Ok(lc_result(super::handle_nat_cast(m, &e, &i, &n)?))
+    }
+
+    /// `asLinearComboImpl.handleFinVal e i n x` (private).
+    pub fn handle_fin_val(
+        m: &mut OmegaM<'_>,
+        e: Expr,
+        i: Expr,
+        n: Expr,
+        x: Expr,
+    ) -> MetaResult<Prod<Lc, Prod<Obj, List<Expr>>>> {
+        crate::init_ports();
+        Ok(lc_result(super::handle_fin_val(m, &e, &i, &n, &x)?))
+    }
+
+    fn strings(a: &lean_obj::LArray<lean_obj::LString>) -> Vec<String> {
+        a.iter().map(|s| s.as_str().to_owned()).collect()
+    }
+
+    /// `formatErrorMessage.prettyConstraints names constraints` (private).
+    pub fn pretty_constraints(
+        names: &lean_obj::LArray<lean_obj::LString>,
+        constraints: &lean_types::lean_std::data::hash_map::basic::HashMap<
+            List<Int>,
+            lean_types::lean::elab::tactic::omega::core::Fact,
+        >,
+    ) -> lean_obj::LString {
+        lean_obj::LString::new(&super::pretty_constraints(&strings(names), constraints))
+    }
+
+    /// `formatErrorMessage.prettyAtoms names atoms mask` (private).
+    pub fn pretty_atoms(
+        names: &lean_obj::LArray<lean_obj::LString>,
+        atoms: &lean_obj::LArray<Expr>,
+        mask: &lean_obj::LArray<lean_types::Boxed<bool>>,
+    ) -> lean_types::lean::message::MessageData {
+        let atoms: Vec<Expr> = atoms.iter().cloned().collect();
+        let mask: Vec<bool> = mask.iter().map(|b| b.get()).collect();
+        super::pretty_atoms(&strings(names), &atoms, &mask)
+    }
+
+    /// `formatErrorMessage.mentioned atoms constraints` (private, at `MetaM`).
+    pub fn mentioned(
+        _m: &mut MetaM<'_>,
+        atoms: &lean_obj::LArray<Expr>,
+        constraints: &lean_types::lean_std::data::hash_map::basic::HashMap<
+            List<Int>,
+            lean_types::lean::elab::tactic::omega::core::Fact,
+        >,
+    ) -> MetaResult<lean_obj::LArray<lean_types::Boxed<bool>>> {
+        Ok(lean_obj::LArray::from_vec(
+            super::mentioned(atoms.len(), constraints)
+                .into_iter()
+                .map(lean_types::Boxed::new)
+                .collect(),
+        ))
+    }
+
     pub fn mk_atom_linear_combo(
         m: &mut OmegaM<'_>,
         e: Expr,
