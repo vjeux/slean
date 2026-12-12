@@ -102,3 +102,78 @@ pub fn from_options_q(o: Options) -> LOption<LeanOptions> {
     });
     LOption::from_option(r.map(|m| LeanOptions::mk(m.into_obj())))
 }
+
+/// The compiled lambdas behind the instances FR46 generates as closed constants (paps of these),
+/// LeanOptions.lean's `Coe`, `FromJson` and `ToJson` instances. Their glue passes objects (and the
+/// Boolean as a byte), as the compiled lambdas take them.
+pub mod instance_lambdas {
+    use super::*;
+    use lean_obj::Obj;
+    use lean_types::init::prelude::Except;
+    use lean_types::lean::data::json::basic::{Json, JsonView};
+
+    /// `Coe Bool LeanOptionValue`: `.ofBool`.
+    pub fn coe_bool(b: u8) -> Obj {
+        LeanOptionValue::of_bool(b != 0).into_obj()
+    }
+    /// `Coe Nat LeanOptionValue`: `.ofNat`.
+    pub fn coe_nat(n: Obj) -> Obj {
+        LeanOptionValue::of_nat(lean_obj::Nat::from_obj(n)).into_obj()
+    }
+    /// `Coe String LeanOptionValue`: `.ofString`.
+    pub fn coe_string(s: Obj) -> Obj {
+        LeanOptionValue::of_string(LString::from_obj(s)).into_obj()
+    }
+
+    /// `FromJson LeanOptionValue`: a string, a Boolean, or a number that is a natural (mantissa
+    /// not negative, exponent 0); anything else is `"invalid LeanOptionValue type"`.
+    pub fn from_json_value(j: Obj) -> Obj {
+        let j = Json::from_obj(j);
+        let v = match j.view() {
+            JsonView::Str { s } => Some(LeanOptionValue::of_string(s.clone())),
+            JsonView::Bool { b } => Some(LeanOptionValue::of_bool(b)),
+            JsonView::Num { n } => {
+                if *n.mantissa() < lean_obj::Int::from_i64(0)
+                    || *n.exponent() != lean_obj::Nat::small(0)
+                {
+                    None
+                } else {
+                    Some(LeanOptionValue::of_nat(n.mantissa().nat_abs()))
+                }
+            }
+            _ => None,
+        };
+        match v {
+            Some(v) => Except::<LString, LeanOptionValue>::ok(v).into_obj(),
+            None => Except::<LString, LeanOptionValue>::error(LString::new(
+                "invalid LeanOptionValue type",
+            ))
+            .into_obj(),
+        }
+    }
+
+    /// `ToJson LeanOptionValue`: the string, the Boolean, or the natural as a number
+    /// (`JsonNumber.fromNat`).
+    pub fn to_json_value(v: Obj) -> Obj {
+        let v = LeanOptionValue::from_obj(v);
+        match v.view() {
+            LeanOptionValueView::OfString { s } => Json::str(s.clone()),
+            LeanOptionValueView::OfBool { b } => Json::bool(b),
+            LeanOptionValueView::OfNat { n } => Json::num(crate::data::json::from_nat(n.clone())),
+        }
+        .into_obj()
+    }
+
+    /// `FromJson LeanOptions`: `LeanOptions.mk <$> fromJson? j` at the captured
+    /// `FromJson LeanOptionValue` (`NameMap.fromJson?`). `LeanOptions` is a one-field structure.
+    pub fn from_json_options(inst: Obj, j: Obj) -> Obj {
+        crate::data::json_from_to::name_map_from_json_q(Value::from_obj(inst), Json::from_obj(j))
+            .into_obj()
+    }
+
+    /// `ToJson LeanOptions`: `toJson options.values` (`NameMap.toJson` at the captured
+    /// `ToJson LeanOptionValue`).
+    pub fn to_json_options(inst: Obj, o: Obj) -> Obj {
+        crate::data::json_from_to::name_map_to_json(Value::from_obj(inst), o).into_obj()
+    }
+}
