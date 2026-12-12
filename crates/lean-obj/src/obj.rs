@@ -20,6 +20,7 @@ impl Obj {
     ///
     /// # Safety
     /// `ptr` is a valid Lean object or boxed scalar whose reference the caller gives up.
+    #[inline]
     pub(crate) unsafe fn from_raw(ptr: *mut lean_object) -> Obj {
         Obj {
             ptr,
@@ -27,10 +28,12 @@ impl Obj {
         }
     }
 
+    #[inline]
     pub(crate) fn as_raw(&self) -> *mut lean_object {
         self.ptr
     }
 
+    #[inline]
     pub(crate) fn into_raw(self) -> *mut lean_object {
         let p = self.ptr;
         std::mem::forget(self);
@@ -90,34 +93,42 @@ impl Obj {
     }
 
     /// Whether `self` and `other` are the same object (or equal scalars).
+    #[inline]
     pub fn ptr_eq(&self, other: &Obj) -> bool {
         self.ptr == other.ptr
     }
 
     /// The object's address (for pointer-identity caches, which must keep the object alive to
     /// keep the address meaningful).
+    #[inline]
     pub fn addr(&self) -> usize {
         self.ptr as usize
     }
 
-    /// The reference count: negative once multi-threaded, 0 for a persistent object. Callers
-    /// check the object is not a scalar.
-    fn rc(&self) -> i32 {
-        // SAFETY: `ptr` is a valid object (the callers check it is not scalar).
+    /// The reference count of an object: positive while single-threaded, negative once
+    /// multi-threaded, 0 when persistent; 0 for a scalar.
+    #[inline]
+    pub fn rc(&self) -> i32 {
+        if self.is_scalar() {
+            return 0;
+        }
+        // SAFETY: `ptr` is a valid object (checked not scalar).
         unsafe { lean_internal_get_rc(self.ptr) }
     }
 
     /// Whether this is the only reference (an update may then happen in place).
+    #[inline]
     pub fn is_exclusive(&self) -> bool {
         // `lean_is_exclusive`: a single-threaded count of one
-        !self.is_scalar() && self.rc() == 1
+        self.rc() == 1
     }
 
     /// Lean's `is_likely_unshared` (src/kernel/expr.h): the only reference, single- or
     /// multi-threaded. Identity-keyed caches of term walks skip such a node: it has one parent in
     /// the term at hand, so the walk never reaches it twice.
+    #[inline]
     pub fn is_likely_unshared(&self) -> bool {
-        !self.is_scalar() && matches!(self.rc(), 1 | -1)
+        matches!(self.rc(), 1 | -1)
     }
 
     /// A new constructor object with owned fields and `scalar_size` bytes of scalars (zeroed),
@@ -198,17 +209,20 @@ impl Obj {
     }
 
     /// Whether this is a runtime array object.
+    #[inline]
     pub fn is_array(&self) -> bool {
         self.tag() == Some(LeanArray)
     }
 
     /// Whether this is a runtime string object.
+    #[inline]
     pub fn is_string(&self) -> bool {
         self.tag() == Some(LeanString)
     }
 }
 
 impl Clone for Obj {
+    #[inline]
     fn clone(&self) -> Obj {
         // SAFETY: `ptr` is valid; lean_inc ignores scalars and persistent objects.
         unsafe {
@@ -219,6 +233,7 @@ impl Clone for Obj {
 }
 
 impl Drop for Obj {
+    #[inline]
     fn drop(&mut self) {
         // SAFETY: this handle owns one reference.
         unsafe { lean_dec(self.ptr) }
@@ -549,12 +564,15 @@ pub(crate) mod sealed {
 
 impl sealed::Sealed for Obj {}
 impl Value for Obj {
+    #[inline]
     fn from_obj(o: Obj) -> Self {
         o
     }
+    #[inline]
     fn as_obj(&self) -> &Obj {
         self
     }
+    #[inline]
     fn into_obj(self) -> Obj {
         self
     }

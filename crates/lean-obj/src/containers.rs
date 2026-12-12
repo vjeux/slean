@@ -79,14 +79,27 @@ impl<T: Value> LArray<T> {
         self
     }
 
+    #[inline]
     fn check(&self) {
         assert!(self.obj.is_array(), "not an array");
     }
 
-    pub fn len(&self) -> usize {
+    /// The elements, borrowed (one shape check for the whole array).
+    #[inline]
+    pub fn as_slice(&self) -> &[T] {
         self.check();
-        // SAFETY: checked to be an array object.
-        unsafe { lean_array_size(self.obj.as_raw()) }
+        // SAFETY: an array object, whose first `size` slots hold valid elements owned by the
+        // array, which `&self` keeps alive; `T` and `Obj` are `repr(transparent)` over the slot's
+        // pointer.
+        unsafe {
+            let o = self.obj.as_raw();
+            std::slice::from_raw_parts(lean_array_cptr(o) as *const T, lean_array_size(o))
+        }
+    }
+
+    #[inline]
+    pub fn len(&self) -> usize {
+        self.as_slice().len()
     }
 
     pub fn is_empty(&self) -> bool {
@@ -94,17 +107,14 @@ impl<T: Value> LArray<T> {
     }
 
     /// Element `i` (borrowed), `None` out of bounds.
+    #[inline]
     pub fn get(&self, i: usize) -> Option<&T> {
-        (i < self.len()).then(|| {
-            // SAFETY: an array object with `i` in bounds; its slot holds a valid element owned by
-            // the array, which `&self` keeps alive; `T` and `Obj` are `repr(transparent)` over
-            // the pointer.
-            unsafe { T::cast_ref(&*(lean_array_cptr(self.obj.as_raw()).add(i) as *const Obj)) }
-        })
+        self.as_slice().get(i)
     }
 
+    #[inline]
     pub fn iter(&self) -> impl Iterator<Item = &T> + '_ {
-        (0..self.len()).map(|i| self.get(i).expect("in bounds"))
+        self.as_slice().iter()
     }
 
     /// `a.push v` (in place when exclusive).

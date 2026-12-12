@@ -163,11 +163,7 @@ mod tests {
         // the only reference left is ours: a multi-threaded object is never exclusive, but it
         // is not shared either
         assert!(!o.is_exclusive());
-        // SAFETY: reading the count of a valid object.
-        assert_eq!(
-            unsafe { slean_rt::lean::lean_internal_get_rc(o.as_raw()) },
-            -1
-        );
+        assert_eq!(o.rc(), -1);
     }
 
     /// spec 003 FR13: a closure's captured Lean values are its own fixed arguments, so marking the
@@ -265,8 +261,7 @@ mod tests {
 
     /// The reference count of a live object (negative once multi-threaded).
     fn rc(o: &Obj) -> i32 {
-        // SAFETY: reading the count of a valid object `o` keeps alive.
-        unsafe { slean_rt::lean::lean_internal_get_rc(o.as_raw()) }
+        o.rc()
     }
 
     /// spec 003 FR8: updating a shared value copies it, so other threads never see the update.
