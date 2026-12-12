@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: dfcacf0833602c29
+//! ports.txt fingerprint: fcc1831f204781be
 
 lean_obj::export! {
     module lean = "Lean";
@@ -7667,6 +7667,8 @@ lean_obj::export! {
         l_Lean_PersistentHashMap_isUnaryNode___redArg(O) -> O; // Lean.PersistentHashMap.isUnaryNode._redArg def (Object) : TObject
         l_Lean_PersistentHashMap_map(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.map def (Erased, Erased, Erased, @& Object, @& Object, Object, TObject) : Object
         l_Lean_PersistentHashMap_mapM(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapM def (Erased, Erased, Erased, Erased, Object, @& Object, @& Object, Object, TObject) : TObject
+        l_Lean_PersistentHashMap_mapMAux(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapMAux def (Erased, Erased, Erased, Erased, Object, TObject, Object) : TObject
+        l_Lean_PersistentHashMap_mapMAux___redArg(O, O, O) -> O; // Lean.PersistentHashMap.mapMAux._redArg def (Object, TObject, Object) : TObject
         l_Lean_PersistentHashMap_mapM___boxed(O, O, O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.mapM (boxed)
         l_Lean_PersistentHashMap_mapM___redArg(O, O, O) -> O; // Lean.PersistentHashMap.mapM._redArg def (Object, Object, TObject) : TObject
         l_Lean_PersistentHashMap_map___boxed(O, O, O, O, O, O, O) -> O; // Lean.PersistentHashMap.map (boxed)
@@ -12009,6 +12011,7 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Init_ShareCommon, runtime_initialize_Lean_Util_MonadCache, runtime_initialize_Lean_LocalContext, runtime_initialize_Init_Data_Slice, runtime_initialize_Init_Data_ToString_Macro, runtime_initialize_Init_Omega] meta [];
     forward [
         l_Lean_MetavarContext_addExprMVarDecl(O, O, O, O, O, O, u8, O) -> O; // Lean.MetavarContext.addExprMVarDecl def (Object, TObject, TObject, Object, Object, Object, UInt8, TObject) : Object
+        l_Lean_MetavarContext_addExprMVarDecl___boxed(O, O, O, O, O, O, O, O) -> O; // Lean.MetavarContext.addExprMVarDecl (boxed)
         l_Lean_MetavarContext_addLevelMVarDecl(O, O) -> O; // Lean.MetavarContext.addLevelMVarDecl def (Object, TObject) : Object
     ];
     extern_boxed [
@@ -12718,6 +12721,18 @@ lean_obj::export! {
     port "Lean.MetavarContext.isWellFormed._redArg._lam_9" = crate::vocab::metavar_context::is_well_formed::lambdas::iwf_lam_9 {
         fn l_Lean_MetavarContext_isWellFormed___redArg___lam__9(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj, x5: lean_obj::Obj, x6: lean_obj::Obj, x7: u8) -> lean_obj::Obj;
         boxed l_Lean_MetavarContext_isWellFormed___redArg___lam__9___boxed;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkFreshBinderName" = crate::vocab::mk_binding::helpers::mk_fresh_binder_name_entry {
+        fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkFreshBinderName(x0: lean_types::init::prelude::Name, x1: &lean_types::lean::metavar_context::MkBindingContext, x2: lean_types::lean::metavar_context::MkBindingState) -> lean_types::init::prelude::Result<lean_types::lean::metavar_context::Exception, lean_types::lean::metavar_context::MkBindingState, lean_types::init::prelude::Name>;
+        boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkFreshBinderName___boxed;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.getInScope" = crate::vocab::mk_binding::helpers::get_in_scope_entry {
+        fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getInScope(x0: &lean_types::lean::local_context::LocalContext, x1: &lean_obj::LArray<lean_types::lean::expr::Expr>) -> lean_obj::LArray<lean_types::lean::expr::Expr>;
+        boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_getInScope___boxed;
+    }
+    port "_private.Lean.MetavarContext.0.Lean.MetavarContext.MkBinding.mkMVarApp" = crate::vocab::mk_binding::helpers::mk_mvar_app_entry {
+        fn l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp(x0: lean_types::lean::local_context::LocalContext, x1: lean_types::lean::expr::Expr, x2: &lean_obj::LArray<lean_types::lean::expr::Expr>, x3: u8 as lean_types::lean::metavar_context::MetavarKind) -> lean_types::lean::expr::Expr;
+        boxed l___private_Lean_MetavarContext_0__Lean_MetavarContext_MkBinding_mkMVarApp___boxed;
     }
     global l_Lean_instBEqLocalInstance = crate::gen_constants::c_l_lean_instbeqlocalinstance;
     global l_Lean_instHashableLocalInstance = crate::gen_constants::c_l_lean_insthashablelocalinstance;
@@ -16187,6 +16202,10 @@ lean_obj::export! {
         fn l_Lean_PersistentHashMap_forIn(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: &lean_types::init::prelude::BEq<lean_obj::Obj>, x5: &lean_types::init::prelude::Hashable<lean_obj::Obj>, x6: lean_types::init::prelude::Monad<lean_obj::Obj>, x7: &lean_types::lean::data::persistent_hash_map::PersistentHashMap<lean_obj::Obj, lean_obj::Obj>, x8: lean_obj::Obj, x9: lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashMap_forIn___boxed;
         red_arg l_Lean_PersistentHashMap_forIn___redArg(x6, x7 borrowed, x8, x9) boxed l_Lean_PersistentHashMap_forIn___redArg___boxed;
+    }
+    port "Lean.PersistentHashMap.mapMAux" = crate::data::persistent_hash_map::map_m_aux {
+        fn l_Lean_PersistentHashMap_mapMAux(x0: _ O, x1: _ O, x2: _ O, x3: _ O, x4: lean_types::init::prelude::Monad<lean_obj::Obj>, x5: lean_obj::Obj, x6: lean_types::lean::data::persistent_hash_map::Node<lean_obj::Obj, lean_obj::Obj>) -> lean_obj::Obj;
+        red_arg l_Lean_PersistentHashMap_mapMAux___redArg(x4, x5, x6);
     }
 }
 
