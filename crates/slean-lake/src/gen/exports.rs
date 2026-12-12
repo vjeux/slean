@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f06b5798a55da232
+//! ports.txt fingerprint: 918843cca5829199
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -7883,6 +7883,7 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    global l___private_Lake_Config_Meta_0__Lake_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil__lake = crate::config::meta::inst_coe_ident_struct_inst_lval;
     port "_private.Lake.Config.Meta.0.Lake.instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil_lake._lam_0" = crate::config::meta::inst_coe_ident_struct_inst_lval_lam_0 {
         fn l___private_Lake_Config_Meta_0__Lake_instCoeIdentTSyntaxConsSyntaxNodeKindMkStr4Nil__lake___lam__0(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
