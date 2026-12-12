@@ -237,11 +237,14 @@ fn get_origin(g: &mut GoalM<'_>, proof: &Expr) -> Res<Origin> {
         .next_thm_idx()
         .clone();
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let em = gs.ematch().clone();
-            let n = em.next_thm_idx().add(&Nat::small(1));
-            gs.with_ematch(em.with_next_thm_idx(n))
-        })
+        gsm.modify_struct(
+            crate::goal_types::gs_field::EMATCH,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.ematch(),
+            |em| {
+                let n = em.next_thm_idx().add(&Nat::small(1));
+                em.with_next_thm_idx(n)
+            },
+        )
     });
     Ok(Origin::local(append_index_after(LOCAL.get().clone(), idx)))
 }

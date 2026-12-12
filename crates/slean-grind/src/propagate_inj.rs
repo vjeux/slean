@@ -61,11 +61,19 @@ fn inj_fns(g: &mut GoalM<'_>) -> PersistentHashMap<ExprPtr, InjectiveInfo> {
     PersistentHashMap::<ExprPtr, InjectiveInfo>::cast_ref(goal.to_goal_state().inj().fns()).clone()
 }
 
-fn set_inj_fns(g: &mut GoalM<'_>, fns: PersistentHashMap<ExprPtr, InjectiveInfo>) {
-    g.state().update(move |s| {
-        let gs = s.to_goal_state().clone();
-        let inj = gs.inj().clone().with_fns(fns.into_obj());
-        s.with_to_goal_state(gs.with_inj(inj))
+/// `modify fun s => { s with inj.fns := s.inj.fns.insert key info }`, the map taken out of the
+/// injectivity state, itself taken out of the goal state, so the insertion is in place.
+fn insert_inj_fn(g: &mut GoalM<'_>, key: ExprPtr, info: InjectiveInfo) {
+    crate::goal_types::modify_goal_state(g, move |gsm| {
+        gsm.modify_struct(
+            crate::goal_types::gs_field::INJ,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.inj(),
+            |inj| {
+                let fns = PersistentHashMap::<ExprPtr, InjectiveInfo>::cast_ref(inj.fns()).clone();
+                let inj = inj.with_fns(lean_obj::Obj::boxed(0));
+                inj.with_fns(fns.insert(key, info).into_obj())
+            },
+        )
     });
 }
 
@@ -114,8 +122,7 @@ fn get_inv_for_q(g: &mut GoalM<'_>, f: &Expr, a: &Expr) -> Res<Option<(Expr, Exp
     );
     let inv_q = Prod::new(inv.clone(), heq.clone());
     let info = info.with_inv_q(LOption::some(inv_q));
-    let fns = inj_fns(g).insert(key, info);
-    set_inj_fns(g, fns);
+    insert_inj_fn(g, key, info);
     Ok(Some((inv, heq)))
 }
 
@@ -160,8 +167,7 @@ pub fn init_inj_fn(
     h: Expr,
 ) -> Res<()> {
     let info = InjectiveInfo::mk(us, alpha, beta, h, LOption::none());
-    let fns = inj_fns(g).insert(ExprPtr::mk(f.clone()), info);
-    set_inj_fns(g, fns);
+    insert_inj_fn(g, ExprPtr::mk(f.clone()), info);
     let hidx = to_head_index(f.clone());
     let goal = get_goal(g);
     let app_map = goal.to_goal_state().app_map().clone();

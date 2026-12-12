@@ -348,10 +348,11 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
     {
         let s = s.clone();
         crate::goal_types::modify_goal_state(g, |gsm| {
-            gsm.update(|gs| {
-                let inj = gs.inj().clone().with_thms(s);
-                gs.with_inj(inj)
-            })
+            gsm.modify_struct(
+                crate::goal_types::gs_field::INJ,
+                |st: &lean_types::lean::meta::tactic::grind::types::GoalState| st.inj(),
+                |inj| inj.with_thms(s),
+            )
         });
     }
     for thm in thms.iter() {
@@ -386,20 +387,23 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
                 Ok(m!("reinsert `", k.clone(), "`"))
             })?;
             crate::goal_types::modify_goal_state(g, |gsm| {
-                gsm.update(|gs| {
-                    let inj = gs.inj().clone();
-                    let map = inj.thms().clone();
-                    let inj = inj.with_thms(Obj::boxed(0));
-                    let inst = INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
-                    let map = array_insert(
-                        lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
-                            inst,
-                        ),
-                        map,
-                        thm.into_obj(),
-                    );
-                    gs.with_inj(inj.with_thms(map))
-                })
+                gsm.modify_struct(
+                    crate::goal_types::gs_field::INJ,
+                    |st: &lean_types::lean::meta::tactic::grind::types::GoalState| st.inj(),
+                    |inj| {
+                        let map = inj.thms().clone();
+                        let inj = inj.with_thms(Obj::boxed(0));
+                        let inst = INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
+                        let map = array_insert(
+                            lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
+                                inst,
+                            ),
+                            map,
+                            thm.into_obj(),
+                        );
+                        inj.with_thms(map)
+                    },
+                )
             });
         }
     }

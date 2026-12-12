@@ -26,10 +26,16 @@ name! {
 
 fn push_to_process(g: &mut GoalM<'_>, el: ToProcessElement) {
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let tp = gs.to_process().clone().push(el);
-            gs.with_to_process(tp)
-        })
+        gsm.modify_field(
+            crate::goal_types::gs_field::TO_PROCESS,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| {
+                lean_obj::Value::as_obj(s.to_process())
+            },
+            |tp| {
+                let tp = <lean_obj::LArray<ToProcessElement> as lean_obj::Value>::from_obj(tp);
+                lean_obj::Value::into_obj(tp.push(el))
+            },
+        )
     });
 }
 

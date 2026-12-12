@@ -91,11 +91,13 @@ pub fn mark_theorem_instance(
     if found {
         return Ok(false);
     }
-    crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let em = gs.ematch().clone();
-            let set = em.pre_instances().clone();
-            let em = em.with_pre_instances(Obj::boxed(0));
+    // The set taken out of the E-matching state, itself taken out of the goal state, so the
+    // insertion updates it in place.
+    crate::goal_types::modify_ematch_field(
+        g,
+        crate::goal_types::em_field::PRE_INSTANCES,
+        |em| em.pre_instances(),
+        |set| {
             let set = lean_containers::phash_map::raw::insert_aux(
                 &PreInstanceOps,
                 set,
@@ -104,9 +106,9 @@ pub fn mark_theorem_instance(
                 k.into_obj(),
                 Obj::boxed(0),
             );
-            gs.with_ematch(em.with_pre_instances(set))
-        })
-    });
+            (set, ())
+        },
+    );
     Ok(true)
 }
 
@@ -190,12 +192,9 @@ pub fn add_theorem_instance(
                 SplitSource::ematch(thm.origin().clone()),
                 source,
             )?;
-            crate::goal_types::modify_goal_state(g, |gsm| {
-                gsm.update(|gs| {
-                    let em = gs.ematch().clone();
-                    let n = em.num_instances().add(&Nat::small(1));
-                    gs.with_ematch(em.with_num_instances(n))
-                })
+            crate::goal_types::modify_ematch(g, |em| {
+                let n = em.num_instances().add(&Nat::small(1));
+                em.with_num_instances(n)
             });
             Ok(())
         }
@@ -212,23 +211,18 @@ pub fn add_theorem_instance(
                     Ok(m!("`", o.clone(), "` waiting", indent_expr(&gd)))
                 })?;
             }
-            crate::goal_types::modify_goal_state(g, |gsm| {
-                gsm.update(|gs| {
-                    let em = gs.ematch().clone();
-                    let map = PersistentHashMap::<ExprPtr, List<DelayedTheoremInstance>>::cast_ref(
-                        em.delayed_thm_insts(),
-                    )
-                    .clone();
-                    let em = em.with_delayed_thm_insts(Obj::boxed(0));
-                    let map = map.insert(key, thms);
-                    let nd = em.num_delayed_instances().add(&Nat::small(1));
-                    let ni = em.num_instances().add(&Nat::small(1));
-                    let em = em
-                        .with_delayed_thm_insts(map.into_obj())
-                        .with_num_delayed_instances(nd)
-                        .with_num_instances(ni);
-                    gs.with_ematch(em)
-                })
+            crate::goal_types::modify_ematch(g, |em| {
+                let map = PersistentHashMap::<ExprPtr, List<DelayedTheoremInstance>>::cast_ref(
+                    em.delayed_thm_insts(),
+                )
+                .clone();
+                let em = em.with_delayed_thm_insts(Obj::boxed(0));
+                let map = map.insert(key, thms);
+                let nd = em.num_delayed_instances().add(&Nat::small(1));
+                let ni = em.num_instances().add(&Nat::small(1));
+                em.with_delayed_thm_insts(map.into_obj())
+                    .with_num_delayed_instances(nd)
+                    .with_num_instances(ni)
             });
             Ok(())
         }

@@ -50,8 +50,13 @@ pub(crate) mod gs_field {
     pub const APP_MAP: usize = 5;
     pub const INDICES_FOUND: usize = 6;
     pub const TO_PROCESS: usize = 7;
+    pub const INTERNALIZING: usize = 8;
+    pub const NEW_RAW_FACTS: usize = 10;
     pub const FACTS: usize = 11;
     pub const EMATCH: usize = 13;
+    pub const INJ: usize = 14;
+    pub const SPLIT: usize = 15;
+    pub const CLEAN: usize = 16;
     pub const SSTATES: usize = 17;
 }
 
@@ -85,6 +90,27 @@ impl GoalStateMut {
         self.o.make_mut().expect("GoalState").set(i, v);
     }
 
+    /// `f` over the structure-valued field `i` (`accessor` reads it), taken out of the state: the
+    /// field is then exclusive when the goal holds the only reference, so `f`'s own `with_*`
+    /// setters update it in place, and a map taken out of it the same way (`clone`, then
+    /// `with_*(Obj::boxed(0))`) updates in place too, instead of being path-copied.
+    pub(crate) fn modify_struct<T: lean_obj::Value>(
+        &mut self,
+        i: usize,
+        accessor: fn(&GoalState) -> &T,
+        f: impl FnOnce(T) -> T,
+    ) {
+        debug_assert!(
+            accessor(self.get())
+                .as_obj()
+                .ptr_eq(self.o.ctor().expect("GoalState").field(i)),
+            "GoalState field {i}"
+        );
+        let v = self.o.make_mut().expect("GoalState").take(i);
+        let v = f(T::from_obj(v)).into_obj();
+        self.o.make_mut().expect("GoalState").set(i, v);
+    }
+
     /// `f` over the whole state (its other fields, scalars included), in place when exclusive.
     pub(crate) fn update(&mut self, f: impl FnOnce(GoalState) -> GoalState) {
         let o = std::mem::replace(&mut self.o, lean_obj::Obj::boxed(0));
@@ -113,6 +139,20 @@ pub(crate) fn modify_goal_state<R>(g: &mut GoalM<'_>, f: impl FnOnce(&mut GoalSt
 pub(crate) mod em_field {
     pub const THM_MAP: usize = 0;
     pub const NEW_THMS: usize = 3;
+    pub const PRE_INSTANCES: usize = 7;
+}
+
+/// `f` over the goal's E-matching state taken out of the goal state (in place when exclusive; see
+/// [`GoalStateMut::modify_struct`]).
+pub(crate) fn modify_ematch(
+    g: &mut GoalM<'_>,
+    f: impl FnOnce(
+        lean_types::lean::meta::tactic::grind::types::EMatchState,
+    ) -> lean_types::lean::meta::tactic::grind::types::EMatchState,
+) {
+    modify_goal_state(g, |gs| {
+        gs.modify_struct(gs_field::EMATCH, |s: &GoalState| s.ematch(), f)
+    })
 }
 
 /// `f` over field `i` of the goal's E-matching state (`accessor` reads the same field), the state

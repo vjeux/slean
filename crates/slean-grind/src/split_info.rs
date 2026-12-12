@@ -125,12 +125,15 @@ fn split_state(g: &mut GoalM<'_>) -> SplitState {
     g.with_state(|goal| goal.to_goal_state().split().clone())
 }
 
+/// `f` over the split state taken out of the goal state (in place when exclusive): a field `f`
+/// takes out (`clone`, then `with_*` of a placeholder) is then exclusive too.
 fn modify_split(g: &mut GoalM<'_>, f: impl FnOnce(SplitState) -> SplitState) {
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let s = gs.split().clone();
-            gs.with_split(f(s))
-        })
+        gsm.modify_struct(
+            crate::goal_types::gs_field::SPLIT,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.split(),
+            f,
+        )
     });
 }
 
@@ -157,10 +160,9 @@ pub fn mark_case_split_as_resolved(g: &mut GoalM<'_>, e: Expr) -> Res<()> {
     let e2 = e.clone();
     trace_goal(g, CLS_SPLIT_RESOLVED.get(), |_| Ok(m!(e2.clone())))?;
     modify_split(g, move |s| {
-        let r = PersistentHashSet::<ExprPtr>::cast_ref(s.resolved())
-            .clone()
-            .insert(ExprPtr::mk(e));
-        s.with_resolved(r.into_obj())
+        let r = PersistentHashSet::<ExprPtr>::cast_ref(s.resolved()).clone();
+        let s = s.with_resolved(Obj::boxed(0));
+        s.with_resolved(r.insert(ExprPtr::mk(e)).into_obj())
     });
     Ok(())
 }
@@ -175,7 +177,7 @@ pub fn update_split_arg_pos_map(g: &mut GoalM<'_>, sinfo: &SplitInfo) -> Res<()>
     modify_split(g, move |s| {
         let map: HashMap<Prod<Expr, Expr>, List<Nat>> = s.arg_pos_map().clone();
         let is = map.get(&key).cloned().unwrap_or_else(List::nil);
-        let s = s.with_arg_pos_map(HashMapExt::empty());
+        let s = s.with_arg_pos_map(Value::from_obj(Obj::boxed(0)));
         s.with_arg_pos_map(map.insert(key, List::cons(i, is)))
     });
     Ok(())
@@ -190,10 +192,13 @@ pub fn add_split_candidate(g: &mut GoalM<'_>, sinfo: SplitInfo) -> Res<()> {
     trace_goal(g, CLS_SPLIT_CANDIDATE.get(), |_| Ok(m!(ex.clone())))?;
     let s2 = sinfo.clone();
     modify_split(g, move |s| {
-        // `Std.HashSet.insert`: an equal element already present stays.
+        // `Std.HashSet.insert`: an equal element already present stays. The set is taken out of
+        // the state first, so the insertion updates it in place.
+        let added = s.added().obj().clone();
+        let s = s.with_added(Value::from_obj(Obj::boxed(0)));
         let added = lean_containers::hash_map::raw::insert(
             &SplitInfoOps,
-            s.added().obj().clone(),
+            added,
             s2.clone().into_obj(),
             Obj::boxed(0),
             false,

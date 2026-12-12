@@ -150,12 +150,16 @@ pub fn add_new_raw_fact(
     }
     let fact = NewRawFact::mk(proof, prop, generation, split_source, ematch_diag_source);
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            // `Std.Queue.enqueue v q`: `{ q with eList := v :: q.eList }`.
-            let q = gs.new_raw_facts().clone();
-            let q = q.clone().with_e_list(List::cons(fact, q.e_list().clone()));
-            gs.with_new_raw_facts(q)
-        })
+        // `Std.Queue.enqueue v q`: `{ q with eList := v :: q.eList }`, the queue taken out of the
+        // state so its update is in place.
+        gsm.modify_struct(
+            crate::goal_types::gs_field::NEW_RAW_FACTS,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.new_raw_facts(),
+            |q| {
+                let l = List::cons(fact, q.e_list().clone());
+                q.with_e_list(l)
+            },
+        )
     });
     Ok(())
 }

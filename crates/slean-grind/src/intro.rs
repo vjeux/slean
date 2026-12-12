@@ -100,10 +100,11 @@ fn clean_used(g: &GoalM<'_>) -> PersistentHashSet<Name> {
 
 fn update_clean(g: &mut GoalM<'_>, f: impl FnOnce(CleanState) -> CleanState) {
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let c = gs.clean().clone();
-            gs.with_clean(f(c))
-        })
+        gsm.modify_struct(
+            crate::goal_types::gs_field::CLEAN,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.clean(),
+            f,
+        )
     });
 }
 
@@ -817,8 +818,10 @@ pub fn assert_next(
     let Some((fact, rest)) = dequeue(goal.to_goal_state().new_raw_facts()) else {
         return call_k(m, kna, goal);
     };
-    let gs = goal.to_goal_state().clone().with_new_raw_facts(rest);
-    let goal = goal.with_to_goal_state(gs);
+    // The state taken out of the goal first, so the update is in place when the goal is exclusive.
+    let gs = goal.to_goal_state().clone();
+    let goal = goal.with_to_goal_state(lean_obj::Value::from_obj(lean_obj::Obj::boxed(0)));
+    let goal = goal.with_to_goal_state(gs.with_new_raw_facts(rest));
     let ctx = m.inner().ctx().clone();
     let ctx = ctx
         .with_split_source(fact.split_source().clone())

@@ -423,15 +423,19 @@ pub fn select_next_split_q(g: &mut GoalM<'_>) -> Res<SplitCandidate> {
     // `go` builds `cs'` by consing, then stores `cs'.reverse`: the kept candidates in order.
     let kept_list = List::from_vec(kept);
     let found = best.is_some();
-    g.state().update(move |s| {
-        let gs = s.to_goal_state().clone();
-        let sp = gs.split().clone().with_candidates(kept_list);
-        let mut gs = gs.with_split(sp);
+    crate::goal_types::modify_goal_state(g, move |gsm| {
+        gsm.modify_struct(
+            crate::goal_types::gs_field::SPLIT,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.split(),
+            |sp| sp.with_candidates(kept_list),
+        );
         if found {
-            let em = gs.ematch().clone().with_num(Nat::small(0));
-            gs = gs.with_ematch(em);
+            gsm.modify_struct(
+                crate::goal_types::gs_field::EMATCH,
+                |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.ematch(),
+                |em| em.with_num(Nat::small(0)),
+            );
         }
-        s.with_to_goal_state(gs)
     });
     Ok(match best {
         None => SplitCandidate::none(),

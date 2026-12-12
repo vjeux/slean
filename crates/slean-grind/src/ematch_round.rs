@@ -115,30 +115,28 @@ fn ematch_core_body(g: &mut GoalM<'_>, extra: &LArray<EMatchTheorem>) -> Res<Ins
     });
     r?;
     // Ground theorems are instantiated once: only the new theorems with parameters stay active.
-    crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let em = gs.ematch().clone();
-            let mut thms = pa(em.thms()).clone();
-            let news = pa(em.new_thms());
-            for i in 0..PersistentArrayExt::size(news) {
-                if let Some(t) = news.get(i) {
-                    if *t.num_params() > Nat::small(0) {
-                        thms = thms.push(t.clone());
-                    }
+    // The E-matching state taken out of the goal state and its theorem array out of it, so the
+    // pushes update the array in place.
+    crate::goal_types::modify_ematch(g, |em| {
+        let mut thms = pa(em.thms()).clone();
+        let em = em.with_thms(Obj::boxed(0));
+        let news = pa(em.new_thms());
+        for i in 0..PersistentArrayExt::size(news) {
+            if let Some(t) = news.get(i) {
+                if *t.num_params() > Nat::small(0) {
+                    thms = thms.push(t.clone());
                 }
             }
-            let gmt = em.gmt().add(&Nat::small(1));
-            let num = em.num().add(&Nat::small(1));
-            let em = em
-                .with_thms(thms.into_obj())
-                .with_new_thms(
-                    <PersistentArray<EMatchTheorem> as PersistentArrayExt<EMatchTheorem>>::empty()
-                        .into_obj(),
-                )
-                .with_gmt(gmt)
-                .with_num(num);
-            gs.with_ematch(em)
-        })
+        }
+        let gmt = em.gmt().add(&Nat::small(1));
+        let num = em.num().add(&Nat::small(1));
+        em.with_thms(thms.into_obj())
+            .with_new_thms(
+                <PersistentArray<EMatchTheorem> as PersistentArrayExt<EMatchTheorem>>::empty()
+                    .into_obj(),
+            )
+            .with_gmt(gmt)
+            .with_num(num)
     });
     Ok(s.instance_map().clone())
 }

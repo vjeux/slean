@@ -689,17 +689,23 @@ fn add_split_candidates_for_ext_found(
     }
     let entry = SplitArg::mk(arg.clone(), ty.clone(), parent.clone());
     let new_list = List::cons(entry, List::from_vec(others));
+    // The split state taken out of the goal state and its map out of it, so the insertion
+    // updates the map in place.
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let sp = gs.split().clone();
-            let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
-                Prod<Expr, Nat>,
-                List<SplitArg>,
-            >::cast_ref(sp.args_at())
-            .clone();
-            let map = lean_containers::PersistentHashMapExt::insert(map, key, new_list);
-            gs.with_split(sp.with_args_at(map.into_obj()))
-        })
+        gsm.modify_struct(
+            crate::goal_types::gs_field::SPLIT,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.split(),
+            |sp| {
+                let map = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<
+                    Prod<Expr, Nat>,
+                    List<SplitArg>,
+                >::cast_ref(sp.args_at())
+                .clone();
+                let sp = sp.with_args_at(Obj::boxed(0));
+                let map = lean_containers::PersistentHashMapExt::insert(map, key, new_list);
+                sp.with_args_at(map.into_obj())
+            },
+        )
     });
     Ok(())
 }
@@ -908,10 +914,11 @@ fn internalize_go(
 
 fn modify_internalizing(g: &mut GoalM<'_>, f: impl FnOnce(LArray<Expr>) -> LArray<Expr>) {
     crate::goal_types::modify_goal_state(g, |gsm| {
-        gsm.update(|gs| {
-            let a = gs.internalizing().clone();
-            gs.with_internalizing(f(a))
-        })
+        gsm.modify_struct(
+            crate::goal_types::gs_field::INTERNALIZING,
+            |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.internalizing(),
+            f,
+        )
     });
 }
 
@@ -1165,12 +1172,15 @@ pub fn add_match_eqns(g: &mut GoalM<'_>, f: Expr, generation: Nat) -> Res<()> {
     {
         let decl_name = decl_name.clone();
         crate::goal_types::modify_goal_state(g, |gsm| {
-            gsm.update(|gs| {
-                let em = gs.ematch().clone();
-                let set = PersistentHashSet::<Name>::from_obj(em.match_eq_names().clone())
-                    .insert(decl_name);
-                gs.with_ematch(em.with_match_eq_names(set.into_obj()))
-            })
+            gsm.modify_struct(
+                crate::goal_types::gs_field::EMATCH,
+                |s: &lean_types::lean::meta::tactic::grind::types::GoalState| s.ematch(),
+                |em| {
+                    let set = PersistentHashSet::<Name>::from_obj(em.match_eq_names().clone());
+                    let em = em.with_match_eq_names(Obj::boxed(0));
+                    em.with_match_eq_names(set.insert(decl_name).into_obj())
+                },
+            )
         });
     }
     let eqns =
