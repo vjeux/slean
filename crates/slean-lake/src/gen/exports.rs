@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 613c4918cf7c1b7f
+//! ports.txt fingerprint: f1ab7bf14fd9b992
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -8855,76 +8855,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Dynamic, runtime_initialize_Lake_Util_Version, runtime_initialize_Lake_Config_Pattern, runtime_initialize_Lake_Config_LeanConfig, runtime_initialize_Lake_Config_WorkspaceConfig, runtime_initialize_Init_System_Platform, runtime_initialize_Lake_Config_Meta] meta [runtime_initialize_Lake_Config_Meta];
     forward [
-        l_Lake_PackageConfig_allowImportAll___proj___redArg() -> O; // Lake.PackageConfig.allowImportAll._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_allowImportAll___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.allowImportAll._proj._redArg (boxed)
-        l_Lake_PackageConfig_binDir___proj___redArg() -> O; // Lake.PackageConfig.binDir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_binDir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.binDir._proj._redArg (boxed)
-        l_Lake_PackageConfig_bootstrap___proj___redArg() -> O; // Lake.PackageConfig.bootstrap._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_bootstrap___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.bootstrap._proj._redArg (boxed)
-        l_Lake_PackageConfig_buildArchive___proj___redArg() -> O; // Lake.PackageConfig.buildArchive._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_buildArchive___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.buildArchive._proj._redArg (boxed)
-        l_Lake_PackageConfig_buildDir___proj___redArg() -> O; // Lake.PackageConfig.buildDir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_buildDir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.buildDir._proj._redArg (boxed)
-        l_Lake_PackageConfig_builtinLint_x3f___proj___redArg() -> O; // Lake.PackageConfig.builtinLint?._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.builtinLint?._proj._redArg (boxed)
-        l_Lake_PackageConfig_checks___proj___redArg() -> O; // Lake.PackageConfig.checks._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_checks___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.checks._proj._redArg (boxed)
-        l_Lake_PackageConfig_description___proj___redArg() -> O; // Lake.PackageConfig.description._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_description___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.description._proj._redArg (boxed)
-        l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg() -> O; // Lake.PackageConfig.enableArtifactCache?._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.enableArtifactCache?._proj._redArg (boxed)
-        l_Lake_PackageConfig_extraDepTargets___proj___redArg() -> O; // Lake.PackageConfig.extraDepTargets._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_extraDepTargets___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.extraDepTargets._proj._redArg (boxed)
-        l_Lake_PackageConfig_fixedToolchain___proj___redArg() -> O; // Lake.PackageConfig.fixedToolchain._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_fixedToolchain___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.fixedToolchain._proj._redArg (boxed)
-        l_Lake_PackageConfig_homepage___proj___redArg() -> O; // Lake.PackageConfig.homepage._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_homepage___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.homepage._proj._redArg (boxed)
-        l_Lake_PackageConfig_irDir___proj___redArg() -> O; // Lake.PackageConfig.irDir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_irDir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.irDir._proj._redArg (boxed)
-        l_Lake_PackageConfig_keywords___proj___redArg() -> O; // Lake.PackageConfig.keywords._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_keywords___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.keywords._proj._redArg (boxed)
-        l_Lake_PackageConfig_leanLibDir___proj___redArg() -> O; // Lake.PackageConfig.leanLibDir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_leanLibDir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.leanLibDir._proj._redArg (boxed)
-        l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg() -> O; // Lake.PackageConfig.libPrefixOnWindows._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.libPrefixOnWindows._proj._redArg (boxed)
-        l_Lake_PackageConfig_licenseFiles___proj___redArg() -> O; // Lake.PackageConfig.licenseFiles._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_licenseFiles___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.licenseFiles._proj._redArg (boxed)
-        l_Lake_PackageConfig_license___proj___redArg() -> O; // Lake.PackageConfig.license._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_license___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.license._proj._redArg (boxed)
-        l_Lake_PackageConfig_lintDriverArgs___proj___redArg() -> O; // Lake.PackageConfig.lintDriverArgs._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_lintDriverArgs___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.lintDriverArgs._proj._redArg (boxed)
-        l_Lake_PackageConfig_lintDriver___proj___redArg() -> O; // Lake.PackageConfig.lintDriver._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_lintDriver___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.lintDriver._proj._redArg (boxed)
-        l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg() -> O; // Lake.PackageConfig.moreGlobalServerArgs._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.moreGlobalServerArgs._proj._redArg (boxed)
-        l_Lake_PackageConfig_nativeLibDir___proj___redArg() -> O; // Lake.PackageConfig.nativeLibDir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_nativeLibDir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.nativeLibDir._proj._redArg (boxed)
-        l_Lake_PackageConfig_precompileModules___proj___redArg() -> O; // Lake.PackageConfig.precompileModules._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_precompileModules___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.precompileModules._proj._redArg (boxed)
-        l_Lake_PackageConfig_preferReleaseBuild___proj___redArg() -> O; // Lake.PackageConfig.preferReleaseBuild._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.preferReleaseBuild._proj._redArg (boxed)
-        l_Lake_PackageConfig_readmeFile___proj___redArg() -> O; // Lake.PackageConfig.readmeFile._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_readmeFile___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.readmeFile._proj._redArg (boxed)
-        l_Lake_PackageConfig_releaseRepo___proj___redArg() -> O; // Lake.PackageConfig.releaseRepo._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_releaseRepo___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.releaseRepo._proj._redArg (boxed)
-        l_Lake_PackageConfig_reservoir___proj___redArg() -> O; // Lake.PackageConfig.reservoir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_reservoir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.reservoir._proj._redArg (boxed)
-        l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg() -> O; // Lake.PackageConfig.restoreAllArtifacts?._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.restoreAllArtifacts?._proj._redArg (boxed)
-        l_Lake_PackageConfig_srcDir___proj___redArg() -> O; // Lake.PackageConfig.srcDir._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_srcDir___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.srcDir._proj._redArg (boxed)
-        l_Lake_PackageConfig_testDriverArgs___proj___redArg() -> O; // Lake.PackageConfig.testDriverArgs._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_testDriverArgs___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.testDriverArgs._proj._redArg (boxed)
-        l_Lake_PackageConfig_testDriver___proj___redArg() -> O; // Lake.PackageConfig.testDriver._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_testDriver___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.testDriver._proj._redArg (boxed)
-        l_Lake_PackageConfig_toLeanConfig___proj___redArg() -> O; // Lake.PackageConfig.toLeanConfig._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_toLeanConfig___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.toLeanConfig._proj._redArg (boxed)
-        l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg() -> O; // Lake.PackageConfig.toWorkspaceConfig._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.toWorkspaceConfig._proj._redArg (boxed)
-        l_Lake_PackageConfig_versionTags___proj___redArg() -> O; // Lake.PackageConfig.versionTags._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_versionTags___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.versionTags._proj._redArg (boxed)
-        l_Lake_PackageConfig_version___proj___redArg() -> O; // Lake.PackageConfig.version._proj._redArg def (Void) : Object
-        l_Lake_PackageConfig_version___proj___redArg___boxed(O) -> O; // Lake.PackageConfig.version._proj._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -8963,6 +8893,146 @@ lean_obj::export! {
     }
     global l_Lake_PackageConfig___fields = crate::config::package_config::package_config_fields;
     global l_Lake_PackageConfig_instConfigInfo = crate::config::package_config::package_config_inst_config_info;
+    port "Lake.PackageConfig.allowImportAll._proj._redArg" = crate::config::package_config::allow_import_all_proj_red_arg {
+        fn l_Lake_PackageConfig_allowImportAll___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_allowImportAll___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.binDir._proj._redArg" = crate::config::package_config::bin_dir_proj_red_arg {
+        fn l_Lake_PackageConfig_binDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_binDir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.bootstrap._proj._redArg" = crate::config::package_config::bootstrap_proj_red_arg {
+        fn l_Lake_PackageConfig_bootstrap___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_bootstrap___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.buildArchive._proj._redArg" = crate::config::package_config::build_archive_proj_red_arg {
+        fn l_Lake_PackageConfig_buildArchive___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_buildArchive___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.buildDir._proj._redArg" = crate::config::package_config::build_dir_proj_red_arg {
+        fn l_Lake_PackageConfig_buildDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_buildDir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.builtinLint?._proj._redArg" = crate::config::package_config::builtin_lint_q_proj_red_arg {
+        fn l_Lake_PackageConfig_builtinLint_x3f___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_builtinLint_x3f___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.checks._proj._redArg" = crate::config::package_config::checks_proj_red_arg {
+        fn l_Lake_PackageConfig_checks___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_checks___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.description._proj._redArg" = crate::config::package_config::description_proj_red_arg {
+        fn l_Lake_PackageConfig_description___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_description___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.enableArtifactCache?._proj._redArg" = crate::config::package_config::enable_artifact_cache_q_proj_red_arg {
+        fn l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_enableArtifactCache_x3f___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.extraDepTargets._proj._redArg" = crate::config::package_config::extra_dep_targets_proj_red_arg {
+        fn l_Lake_PackageConfig_extraDepTargets___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_extraDepTargets___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.fixedToolchain._proj._redArg" = crate::config::package_config::fixed_toolchain_proj_red_arg {
+        fn l_Lake_PackageConfig_fixedToolchain___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_fixedToolchain___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.homepage._proj._redArg" = crate::config::package_config::homepage_proj_red_arg {
+        fn l_Lake_PackageConfig_homepage___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_homepage___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.irDir._proj._redArg" = crate::config::package_config::ir_dir_proj_red_arg {
+        fn l_Lake_PackageConfig_irDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_irDir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.keywords._proj._redArg" = crate::config::package_config::keywords_proj_red_arg {
+        fn l_Lake_PackageConfig_keywords___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_keywords___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.leanLibDir._proj._redArg" = crate::config::package_config::lean_lib_dir_proj_red_arg {
+        fn l_Lake_PackageConfig_leanLibDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_leanLibDir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.libPrefixOnWindows._proj._redArg" = crate::config::package_config::lib_prefix_on_windows_proj_red_arg {
+        fn l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_libPrefixOnWindows___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.license._proj._redArg" = crate::config::package_config::license_proj_red_arg {
+        fn l_Lake_PackageConfig_license___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_license___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.licenseFiles._proj._redArg" = crate::config::package_config::license_files_proj_red_arg {
+        fn l_Lake_PackageConfig_licenseFiles___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_licenseFiles___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.lintDriver._proj._redArg" = crate::config::package_config::lint_driver_proj_red_arg {
+        fn l_Lake_PackageConfig_lintDriver___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_lintDriver___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.lintDriverArgs._proj._redArg" = crate::config::package_config::lint_driver_args_proj_red_arg {
+        fn l_Lake_PackageConfig_lintDriverArgs___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_lintDriverArgs___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.moreGlobalServerArgs._proj._redArg" = crate::config::package_config::more_global_server_args_proj_red_arg {
+        fn l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_moreGlobalServerArgs___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.nativeLibDir._proj._redArg" = crate::config::package_config::native_lib_dir_proj_red_arg {
+        fn l_Lake_PackageConfig_nativeLibDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_nativeLibDir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.precompileModules._proj._redArg" = crate::config::package_config::precompile_modules_proj_red_arg {
+        fn l_Lake_PackageConfig_precompileModules___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_precompileModules___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.preferReleaseBuild._proj._redArg" = crate::config::package_config::prefer_release_build_proj_red_arg {
+        fn l_Lake_PackageConfig_preferReleaseBuild___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_preferReleaseBuild___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.readmeFile._proj._redArg" = crate::config::package_config::readme_file_proj_red_arg {
+        fn l_Lake_PackageConfig_readmeFile___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_readmeFile___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.releaseRepo._proj._redArg" = crate::config::package_config::release_repo_proj_red_arg {
+        fn l_Lake_PackageConfig_releaseRepo___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_releaseRepo___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.reservoir._proj._redArg" = crate::config::package_config::reservoir_proj_red_arg {
+        fn l_Lake_PackageConfig_reservoir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_reservoir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.restoreAllArtifacts?._proj._redArg" = crate::config::package_config::restore_all_artifacts_q_proj_red_arg {
+        fn l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_restoreAllArtifacts_x3f___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.srcDir._proj._redArg" = crate::config::package_config::src_dir_proj_red_arg {
+        fn l_Lake_PackageConfig_srcDir___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_srcDir___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.testDriver._proj._redArg" = crate::config::package_config::test_driver_proj_red_arg {
+        fn l_Lake_PackageConfig_testDriver___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_testDriver___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.testDriverArgs._proj._redArg" = crate::config::package_config::test_driver_args_proj_red_arg {
+        fn l_Lake_PackageConfig_testDriverArgs___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_testDriverArgs___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.toLeanConfig._proj._redArg" = crate::config::package_config::to_lean_config_proj_red_arg {
+        fn l_Lake_PackageConfig_toLeanConfig___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_toLeanConfig___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.toWorkspaceConfig._proj._redArg" = crate::config::package_config::to_workspace_config_proj_red_arg {
+        fn l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_toWorkspaceConfig___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.version._proj._redArg" = crate::config::package_config::version_proj_red_arg {
+        fn l_Lake_PackageConfig_version___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_version___proj___redArg___boxed;
+    }
+    port "Lake.PackageConfig.versionTags._proj._redArg" = crate::config::package_config::version_tags_proj_red_arg {
+        fn l_Lake_PackageConfig_versionTags___proj___redArg(x0: void) -> lean_obj::Obj;
+        boxed l_Lake_PackageConfig_versionTags___proj___redArg___boxed;
+    }
     global l_Lake_instTypeNamePackageDecl = crate::config::package_config::inst_type_name_package_decl;
     global l_Lake_instImpl_00___x40_Lake_Config_PackageConfig_1370621153____hygCtx___hyg_18_ = crate::config::package_config::inst_type_name_package_decl;
 }

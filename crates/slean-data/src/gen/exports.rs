@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 546971a5d96381fd
+//! ports.txt fingerprint: a17c8acfebd6dc06
 
 lean_obj::export! {
     module lean = "Lean";
@@ -567,7 +567,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_Array_Mem, runtime_initialize_Init_Dynamic, runtime_initialize_Lean_Data_Json_Elab, runtime_initialize_Lean_ToExpr] meta [];
     forward [
-        l_Lean_instToExprHtml_toExpr(O) -> O; // Lean.instToExprHtml.toExpr def (Object) : Object
     ];
     aliases [];
     globals [];
@@ -664,6 +663,9 @@ lean_obj::export! {
     global l_Lean_Html_instToJson = crate::data::html::inst_to_json;
     global l_Lean_Html_instFromJson = crate::data::html::inst_from_json;
     global l_Lean_Html_instQuoteMkStr1 = crate::data::html::inst_quote_mk_str1;
+    port "Lean.instToExprHtml.toExpr" = crate::data::html::inst_to_expr_html_to_expr {
+        fn l_Lean_instToExprHtml_toExpr(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::expr::Expr;
+    }
     global l_Lean_instTypeNameHtml = crate::gen_constants::c_l_lean_insttypenamehtml;
     global l_Lean_instToExprHtml = crate::gen_constants::c_l_lean_insttoexprhtml;
 }
@@ -16681,13 +16683,6 @@ lean_obj::export! {
     port "Lean.Expr.hasUnusedForallBindersWhere" = crate::util::misc::has_unused_forall_binders_where {
         fn l_Lean_Expr_hasUnusedForallBindersWhere(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr) -> bool;
         boxed l_Lean_Expr_hasUnusedForallBindersWhere___boxed;
-    }
-}
-
-lean_obj::export! {
-    pending lean_data_html_basic_pending;
-    port "Lean.instToExprHtml.toExpr" = crate::data::html::inst_to_expr_html_to_expr {
-        fn l_Lean_instToExprHtml_toExpr(x0: lean_types::lean::data::html::basic::Html) -> lean_types::lean::expr::Expr;
     }
 }
 
