@@ -105,11 +105,9 @@ fn env(m: &mut CoreM<'_>) -> LeanEnvironment {
     m.with_state(|s| s.env().clone())
 }
 
+/// `modifyEnv f` in `CoreM` (its cache reset too).
 fn modify_env(m: &mut CoreM<'_>, f: impl FnOnce(LeanEnvironment) -> LeanEnvironment) {
-    m.state().update(|s| {
-        let e = f(s.env().clone());
-        s.with_env(e)
-    });
+    slean_core::rt::CoreOps::modify_env(m, f);
 }
 
 /// `withoutExporting x` in `CoreM`: `x` with the environment's exporting flag cleared, restored
