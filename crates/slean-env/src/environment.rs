@@ -721,14 +721,14 @@ struct IdMemoWay<V> {
     map: Obj,
     entries: Vec<Option<(Obj, V)>>,
 }
-struct IdMemo<V> {
+pub(crate) struct IdMemo<V> {
     ways: [Option<IdMemoWay<V>>; 2],
     last: usize,
 }
 const ID_MEMO_SLOTS: usize = 256;
 
 impl<V> IdMemo<V> {
-    const fn new() -> Self {
+    pub(crate) const fn new() -> Self {
         IdMemo {
             ways: [None, None],
             last: 0,
@@ -753,7 +753,7 @@ thread_local! {
 
 /// `lookup()`, the pure lookup of `key` in `map`, through the per-thread memo `memo` (see
 /// [`IdMemo`]).
-fn id_memoized<V: Clone + 'static>(
+pub(crate) fn id_memoized<V: Clone + 'static>(
     memo: &'static std::thread::LocalKey<std::cell::RefCell<IdMemo<V>>>,
     map: &Obj,
     key: &Obj,

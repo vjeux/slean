@@ -96,8 +96,21 @@ fn bin_search<'a>(es: &'a LArray<Obj>, k: &Name) -> Option<&'a Obj> {
     }
 }
 
-/// `getReducibilityStatusCore env declName`.
+/// `getReducibilityStatusCore env declName`: a pure function of the environment object and the
+/// name, memoized per thread by their identities (slean-env's `IdMemo`, which holds both; the
+/// environment is never updated in place while held). Every unfolding attempt
+/// (`getUnfoldableConst?`'s `canUnfold`) and discrimination-tree key under `isDefEqStuckEx` reads
+/// it: an extension-state lookup, the module index, then a binary search of the module's entries.
 pub fn get_reducibility_status_core(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
+    thread_local! {
+        static STATUS_MEMO: std::cell::RefCell<crate::environment::IdMemo<ReducibilityStatus>> =
+            const { std::cell::RefCell::new(crate::environment::IdMemo::new()) };
+    }
+    crate::environment::id_memoized(&STATUS_MEMO, env.obj(), n.obj(), || {
+        get_reducibility_status_core_uncached(env, n)
+    })
+}
+fn get_reducibility_status_core_uncached(env: &LeanEnvironment, n: &Name) -> ReducibilityStatus {
     let extra = extra_ext();
     let mode = extra.ext().to_env_extension().async_mode().clone();
     let inst = Inhabited::mk(EXTRA_DEFAULT.get().clone());

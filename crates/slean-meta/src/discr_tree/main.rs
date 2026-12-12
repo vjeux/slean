@@ -108,12 +108,13 @@ pub(crate) fn is_numeral(e: &Expr) -> bool {
         return false;
     };
     let n = e.get_app_num_args();
-    if f_name == N_NAT_SUCC.get() && n == 1 {
+    // Arity tests first (pure; they skip most name comparisons).
+    if n == 1 && f_name == N_NAT_SUCC.get() {
         is_numeral(app_arg(e))
-    } else if f_name == N_OF_NAT_OF_NAT.get() && n == 3 {
+    } else if n == 3 && f_name == N_OF_NAT_OF_NAT.get() {
         is_numeral(&get_arg(e, 1))
     } else {
-        f_name == N_NAT_ZERO.get() && n == 0
+        n == 0 && f_name == N_NAT_ZERO.get()
     }
 }
 

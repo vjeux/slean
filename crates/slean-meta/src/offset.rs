@@ -208,7 +208,9 @@ fn eval_nat_visit(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<Nat>> {
         return Ok(None);
     };
     let n = args.len();
-    let is = |name: &'static LeanLazyName, k: usize| *name.get() == c && n == k;
+    // The arity first: a pure test, so the order changes nothing but skips most name comparisons
+    // (`name_beq` under `eval_nat` was half of its samples on lean-bench core/simp).
+    let is = |name: &'static LeanLazyName, k: usize| n == k && *name.get() == c;
     let add = |a: &Nat, b: &Nat| a.add(b);
     let sub = |a: &Nat, b: &Nat| a.sub(b);
     let mul = |a: &Nat, b: &Nat| a.mul(b);
@@ -367,20 +369,21 @@ pub fn is_offset_q(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<Option<(Expr, Nat)
         return Ok(None);
     };
     let n = args.len();
-    if c == *N_NAT_SUCC.get() && n == 1 {
+    // Arity tests first (pure; they skip most name comparisons, as in `eval_nat_visit`).
+    if n == 1 && c == *N_NAT_SUCC.get() {
         let (s, k) = get_offset(m, &args[0])?;
         return Ok(Some((s, k.add(&Nat::small(1)))));
     }
-    if c == *N_NAT_ADD.get() && n == 2 {
+    if n == 2 && c == *N_NAT_ADD.get() {
         return add(m, &args[0], &args[1]);
     }
-    if c == *N_ADD.get() && n == 4 {
+    if n == 4 && c == *N_ADD.get() {
         if !matches_instance(m, &args[1], lc::expr::NAT_MK_INST_ADD.get())? {
             return Ok(None);
         }
         return add(m, &args[2], &args[3]);
     }
-    if c == *N_HADD.get() && n == 6 {
+    if n == 6 && c == *N_HADD.get() {
         if !matches_instance(m, &args[3], lc::expr::NAT_MK_INST_H_ADD.get())? {
             return Ok(None);
         }
