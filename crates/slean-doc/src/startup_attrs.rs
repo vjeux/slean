@@ -143,28 +143,16 @@ fn persistent_add(
     Ok(())
 }
 
-/// `addDeclarationRangesFromSyntax decl stx` at `CoreM` (the generic declaration on `CoreM`'s
-/// dictionaries).
+/// `addDeclarationRangesFromSyntax decl stx` at `CoreM` (slean-meta's port over CoreM's
+/// `MonadEnv` and `MonadFileMap`).
 fn add_declaration_ranges_from_syntax(core: &mut CoreM<'_>, decl: Name, stx: &Syntax) -> R<()> {
-    use lean_types::lean::log::MonadLogApi as _;
-    let fm = lean_calls::lean::core_m::INST_MONAD_LOG_CORE_M
-        .get()
-        .to_monad_file_map()
-        .clone();
-    let action = lean_calls::lean::elab::declaration_range::add_declaration_ranges_from_syntax::<Obj>(
-        lean_calls::lean::core_m::INST_MONAD_CORE_M.get().clone(),
-        lean_calls::lean::core_m::INST_MONAD_ENV_CORE_M
-            .get()
-            .clone(),
-        fm,
+    slean_meta::dicts::add_declaration_ranges_from_syntax(
+        core,
         decl,
         stx,
-        lean_types::init::prelude::Syntax::missing(),
+        &lean_types::init::prelude::Syntax::missing(),
     );
-    Closure::cast_ref(&action)
-        .call(core, Vec::new())
-        .map(|_| ())
-        .map_err(Exception::from_obj)
+    Ok(())
 }
 
 /// The builtin form's tail: `addDeclarationRangesFromSyntax wrapper stx; declareBuiltin target

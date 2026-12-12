@@ -1135,20 +1135,13 @@ pub fn elab_fun_values(
                 }
             }
         }
-        let (h, vars, sc) = (header.clone(), vars.clone(), sc.clone());
-        let (act, _scope_act) =
-            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                elab_fun_value_body(m, &h, &vars, &sc)
-                    .map(Value::into_obj)
-                    .map_err(|e| e.into_obj())
-            });
-        let r = lean_calls::lean::elab::term::term_elab_m::with_restore_or_save_full::<Expr>(
+        let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
+        let (val, state) = crate::term::term_elab_m::with_restore_or_save_full(
             m,
             reusable,
             header.tac_snap_q().clone(),
-            act.into_obj(),
+            |m| elab_fun_value_body(m, &header, vars, sc),
         )?;
-        let (val, state) = (r.fst().clone(), r.snd().clone());
         if let Some(snap) = header.body_snap_q().get() {
             use lean_types::lean::language::basic::{Snapshot, SnapshotApi};
             use lean_types::lean::util::trace::{TraceState, TraceStateApi};
@@ -1793,12 +1786,6 @@ fn elab_headers_core(
             level_names.clone(),
             views.clone(),
         );
-        let (act, _scope_act) =
-            crate::scoped::scoped_monadic_fn::<lean_types::monad::TermFamily>(0, move |m, _| {
-                elab_header_act(m, &v2, &dn2, &sdn2, &ln2, &views2, &prev_headers)
-                    .map(Value::into_obj)
-                    .map_err(|e| e.into_obj())
-            });
         let dn = decl_name.clone();
         let r = slean_core::rt::trace::with_trace_node(
             m,
@@ -1806,9 +1793,14 @@ fn elab_headers_core(
             slean_core::rt::trace::default_trace_result,
             move |_m, _r| Ok(lean_calls::lean::message::of_name(dn.clone())),
             move |m| {
-                lean_calls::lean::elab::term::term_elab_m::with_restore_or_save_full::<
-                    DefViewElabHeader,
-                >(m, reusable, LOption::none(), act.into_obj())
+                let reusable = reusable.get().map(|p| (p.fst().clone(), p.snd().clone()));
+                let (a, s) = crate::term::term_elab_m::with_restore_or_save_full(
+                    m,
+                    reusable,
+                    LOption::none(),
+                    |m| elab_header_act(m, &v2, &dn2, &sdn2, &ln2, &views2, &prev_headers),
+                )?;
+                Ok(Prod::new(a, s))
             },
             true,
             "",
