@@ -320,6 +320,11 @@ pub struct ExprNode {
     pub(crate) a: u32,
     pub(crate) b: u32,
     pub(crate) c: u32,
+    /// A `let`'s body; for every other kind, the loose bound variables the term reads
+    /// (bit `i`: variable `i` occurs): 0 for a closed term, and otherwise kept when its
+    /// range is at most [`SUPPORT_MAX_RANGE`] and no open `let` or term of a larger range
+    /// is inside, [`SUPPORT_NONE`] if not ([`ExprNode::support_mask`]). Derived from the
+    /// children, like the range and the flags.
     pub(crate) d: u32,
     /// The structural hash (the low [`HASH_BITS`] bits; [`ExprNode::hash`] spreads them to
     /// 64) and the `HAS_*` flags (the 4 high bits).
@@ -328,6 +333,42 @@ pub struct ExprNode {
 
 /// The saturated loose bound variable range of an [`ExprNode`].
 pub(crate) const LBR_MANY: u16 = u16::MAX;
+
+/// The largest loose bound variable range whose support an [`ExprNode`] keeps.
+pub const SUPPORT_MAX_RANGE: u32 = 31;
+
+/// An [`ExprNode`]'s `d` when it keeps no support (range above [`SUPPORT_MAX_RANGE`], or a
+/// `let` inside): no support of a range up to 31 has bit 31 set.
+pub(crate) const SUPPORT_NONE: u32 = u32::MAX;
+
+/// The support of a child, for its parent: empty for a closed term, none for an open
+/// `let` (its `d` is its body).
+#[inline(always)]
+fn support_of(n: &ExprNode) -> u32 {
+    if n.lbr == 0 {
+        0
+    } else if n.kind == ExprKind::Let {
+        SUPPORT_NONE
+    } else {
+        n.d
+    }
+}
+
+/// The union of two supports (none if either is none).
+#[inline(always)]
+fn support_or(x: u32, y: u32) -> u32 {
+    if x == SUPPORT_NONE || y == SUPPORT_NONE {
+        SUPPORT_NONE
+    } else {
+        x | y
+    }
+}
+
+/// The support of a binder's body seen from outside the binder.
+#[inline(always)]
+fn support_under(x: u32) -> u32 {
+    if x == SUPPORT_NONE { x } else { x >> 1 }
+}
 
 /// The bits of an [`ExprNode`]'s `hf` that hold its hash.
 const HASH_BITS: u32 = 28;
@@ -478,6 +519,15 @@ impl ExprNode {
         } else {
             u32::from(self.lbr)
         }
+    }
+
+    /// The loose bound variables the term reads (bit `i`: variable `i` occurs), when the
+    /// node keeps them: 0 for a closed term (but a `let`), and for an open one of range at
+    /// most [`SUPPORT_MAX_RANGE`] with no open `let` or term of a larger range inside;
+    /// `None` otherwise (spec 014 FR10).
+    #[inline(always)]
+    pub fn support_mask(&self) -> Option<u32> {
+        (self.kind != ExprKind::Let && self.d != SUPPORT_NONE).then_some(self.d)
     }
 
     /// The `HAS_*` flags.
@@ -671,12 +721,19 @@ impl ExprNode {
     pub(crate) fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
         let mut n = ExprNode::default();
         let mut flags: u8 = 0;
+        // The support kept in `d` (every kind but `let`).
+        let mut sup: u32 = 0;
         let hh: u64;
         match v {
             ExprView::BVar(i) => {
                 n.kind = ExprKind::BVar;
                 n.a = i;
                 n.lbr = lbr_of(i.saturating_add(1));
+                sup = if i < SUPPORT_MAX_RANGE {
+                    1 << i
+                } else {
+                    SUPPORT_NONE
+                };
                 hh = hash::hash1(SEED_BVAR, u64::from(i));
             }
             ExprView::FVar(f) => {
@@ -713,6 +770,7 @@ impl ExprNode {
                 n.b = a.0;
                 flags = nf.flags() | na.flags();
                 n.lbr = nf.lbr.max(na.lbr);
+                sup = support_or(support_of(nf), support_of(na));
                 hh = hash::hash2(SEED_APP, nf.hash(), na.hash());
             }
             ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
@@ -725,6 +783,7 @@ impl ExprNode {
                 n.c = b.0;
                 flags = nt.flags() | nb.flags();
                 n.lbr = nt.lbr.max(lbr_under(nb.lbr));
+                sup = support_or(support_of(nt), support_under(support_of(nb)));
                 // Like Lean's `Expr.hash`, the hash ignores binder names and binder
                 // infos, so alpha-equivalent terms hash alike (identity still compares
                 // them).
@@ -766,6 +825,7 @@ impl ExprNode {
                 n.b = e.0;
                 flags = ne.flags();
                 n.lbr = ne.lbr;
+                sup = support_of(ne);
                 hh = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash());
             }
             ExprView::Proj(s, i, e) => {
@@ -776,10 +836,20 @@ impl ExprNode {
                 n.c = e.0;
                 flags = ne.flags();
                 n.lbr = ne.lbr;
+                sup = support_of(ne);
                 hh = hash::hash3(SEED_PROJ, env.name_hash(s), u64::from(i), ne.hash());
             }
         }
         n.hf = pack_hf(hh, flags);
+        if n.kind != ExprKind::Let {
+            n.d = if n.lbr == 0 {
+                0
+            } else if u32::from(n.lbr) <= SUPPORT_MAX_RANGE {
+                sup
+            } else {
+                SUPPORT_NONE
+            };
+        }
         n
     }
 }

@@ -34,6 +34,7 @@ pub fn store_digest(store: &slean_term::Frozen) -> u64 {
         mix(u64::from(kids[0]) | (u64::from(kids[1]) << 32));
         mix(u64::from(kids[2]));
         mix(n.hash());
+        mix(u64::from(n.support_mask().unwrap_or(u32::MAX)));
     });
     h
 }

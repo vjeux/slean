@@ -1226,6 +1226,10 @@ impl<'a> Vk<'a> {
             // The only loose variable is the innermost one.
             return 1;
         }
+        // A term of range at most 31 without a `let` keeps its support in its node.
+        if let Some(m) = n.support_mask() {
+            return u64::from(m);
+        }
         if k > 63 {
             return UNKNOWN;
         }
