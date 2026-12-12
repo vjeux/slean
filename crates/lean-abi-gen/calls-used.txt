@@ -3218,7 +3218,6 @@ lean::elab::tactic::library_search::elab_library_search_config
 lean::elab::tactic::location::expand_location
 lean::elab::tactic::monotonicity::MONOTONE_EXT
 lean::elab::tactic::monotonicity::solve_mono
-lean::elab::tactic::norm_cast::prove_eq_using_down
 lean::elab::tactic::omega::core::INST_INHABITED_FOURIER_MOTZKIN_DATA
 lean::elab::tactic::omega::frontend::add_fact
 lean::elab::tactic::omega::frontend::add_int_equality

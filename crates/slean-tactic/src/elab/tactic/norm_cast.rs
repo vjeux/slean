@@ -120,11 +120,72 @@ pub fn is_numeral(e: &Expr) -> Option<(Expr, Nat)> {
     }
 }
 
+/// `proveEqUsing s a b`: `a = b` when `simp` with the theorems `s` (reducible transparency, the
+/// default methods) brings both sides to definitionally equal terms. The `SimpM` action runs on
+/// fresh methods, context and state, without `SimpM.run`'s `withSimpContext`.
+fn prove_eq_using(
+    m: &mut MetaM<'_>,
+    s: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+    a: &Expr,
+    b: &Expr,
+) -> MetaResult<Option<SimpResult>> {
+    use lean_obj::monad::MonadHandle as _;
+    m.with_reducible(|m| {
+        let congr =
+            slean_simp::simp_congr_theorems::exports::get_simp_congr_theorems_core(m.inner_mut())?;
+        let ctx = slean_simp::types::mk_context(
+            m,
+            super::simp::default_simp_config(false),
+            lean_obj::LArray::from_vec(vec![s]),
+            congr,
+            slean_data::data::options::empty(),
+        );
+        let methods = slean_simp::rewrite::mk_default_methods(m.inner_mut())?;
+        // `{}`: empty caches, no used theorems, no steps.
+        let state = slean_simp::main::state_of_stats(
+            lean_calls::lean::meta::tactic::simp::types::INST_INHABITED_STATS_DEFAULT.get(),
+        );
+        let (r, _) = lean_obj::monad::Layer::run(&ctx, state, m.reborrow(), |layer| {
+            let mut sm = lean_obj::monad::ReaderLayer::new(&methods, layer.reborrow());
+            let sm = &mut sm;
+            let a2 = slean_simp::types::simp(sm, a.clone())?;
+            let b2 = slean_simp::types::simp(sm, b.clone())?;
+            let mm = sm.inner_mut().inner_mut();
+            if !mm.is_def_eq(a2.expr().clone(), b2.expr().clone())? {
+                return Ok(None);
+            }
+            let b_symm = slean_simp::types::result_mk_eq_symm(mm, b.clone(), b2)?;
+            Ok(Some(slean_simp::types::result_mk_eq_trans(
+                mm, &a2, b_symm,
+            )?))
+        });
+        r
+    })
+}
+
+/// `proveEqUsingDown a b`: `proveEqUsing` with the `down` lemmas (move and squash), in a
+/// `Tactic.norm_cast` trace node.
 fn prove_eq_using_down(m: &mut MetaM<'_>, a: &Expr, b: &Expr) -> MetaResult<Option<SimpResult>> {
-    Ok(
-        lean_calls::lean::elab::tactic::norm_cast::prove_eq_using_down(m, a.clone(), b.clone())?
-            .get()
-            .cloned(),
+    use lean_types::lean::meta::tactic::norm_cast::NormCastExtensionApi as _;
+    let (a2, b2) = (a.clone(), b.clone());
+    with_trace_node(
+        m,
+        TRACE_NORM_CAST.get(),
+        slean_core::rt::trace::default_trace_result,
+        move |m, _r: &MetaResult<Option<SimpResult>>| {
+            let eq = slean_meta::app_builder::mk_eq(m, a2, b2)?;
+            Ok(m!("proving: ", eq))
+        },
+        |m| {
+            let ext = lean_calls::lean::meta::tactic::norm_cast::NORM_CAST_EXT.get();
+            let s = slean_simp::simp_theorems::simp_extension_state(ext.down(), {
+                use slean_core::rt::core_m::CoreOps as _;
+                m.inner().env()
+            });
+            prove_eq_using(m, s, a, b)
+        },
+        true,
+        "",
     )
 }
 
@@ -305,6 +366,29 @@ pub fn numeral_to_coe(m: &mut MetaM<'_>, e: &Expr) -> MetaResult<SimpResult> {
 /// Entries for the generated exports (`ports.txt`): Lean's ABI shapes over the functions above.
 pub mod exports {
     use super::*;
+
+    pub fn prove_eq_using(
+        m: &mut MetaM<'_>,
+        s: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorems,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Option<SimpResult>> {
+        crate::init_ports();
+        Ok(lean_types::Option::from_option(super::prove_eq_using(
+            m, s, &a, &b,
+        )?))
+    }
+
+    pub fn prove_eq_using_down(
+        m: &mut MetaM<'_>,
+        a: Expr,
+        b: Expr,
+    ) -> MetaResult<lean_types::Option<SimpResult>> {
+        crate::init_ports();
+        Ok(lean_types::Option::from_option(super::prove_eq_using_down(
+            m, &a, &b,
+        )?))
+    }
 
     pub fn mk_coe(m: &mut MetaM<'_>, e: Expr, ty: Expr) -> MetaResult<Expr> {
         crate::init_ports();

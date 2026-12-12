@@ -509,7 +509,7 @@ fn mk_discharge_wrapper(
 
 /// `({} : Simp.Config)`, and `({} : Simp.ConfigCtx)` with `contextual := true` (the closed terms
 /// `elabSimpConfig` passes as the initial configurations).
-fn default_simp_config(contextual: bool) -> lean_types::init::meta_types::SimpConfig {
+pub(crate) fn default_simp_config(contextual: bool) -> lean_types::init::meta_types::SimpConfig {
     use lean_types::init::meta_types::{EtaStructMode, SimpConfig, SimpConfigApi as _};
     SimpConfig::mk(
         lean_obj::Nat::small(100000),
