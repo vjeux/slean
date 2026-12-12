@@ -739,3 +739,22 @@ pub fn update_imax_bang_impl(lvl: &Level, new_lhs: Level, new_rhs: Level) -> Lev
         ),
     }
 }
+
+/// `Level.find?.visit p u` (Level.find?'s `let rec`): [`find`], the first subterm in pre-order
+/// satisfying `p`.
+pub fn find_q_visit(p: Obj, u: Level) -> LOption<Level> {
+    LOption::from_option(find(&u, &Closure::from_obj(p)))
+}
+
+/// `Level.data._override u`: the computed field's accessor. `zero`, a scalar, has
+/// `mkData 2221 0 false false` (Level.lean:99); every other constructor stores its data word at
+/// scalar offset 0, after its fields. lean-types' `Level::data` calls this symbol for `zero`, so
+/// this must not call it.
+pub fn data_override(u: &Level) -> u64 {
+    static ZERO: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
+    match u.as_obj().ctor() {
+        Some(c) => c.u64(0),
+        None => *ZERO
+            .get_or_init(|| lean_calls::lean::level::mk_data(2221, Nat::small(0), false, false)),
+    }
+}
