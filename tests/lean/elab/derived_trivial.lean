@@ -35,3 +35,14 @@ structures extending them, whose flattened fields are read through the parent's 
 #eval (⟨3⟩ : IR.VarId) == ⟨5⟩
 #eval hash (⟨3⟩ : IR.VarId)
 #eval (default : IR.VarId).idx
+#eval (default : OptionFlags) == default
+#eval hash (default : OptionFlags)
+#eval ({ p := 5 } : Lsp.RpcRef) == ⟨5⟩
+#eval ({ p := 5 } : Lsp.RpcRef) == ⟨6⟩
+#eval hash ({ p := 5 } : Lsp.RpcRef)
+#eval toJson ({ includeDeclaration := true } : Lsp.ReferenceContext)
+#eval (fromJson? (Json.mkObj [("includeDeclaration", false)]) : Except String Lsp.ReferenceContext).map toJson
+#eval (fromJson? (Json.mkObj [("includeDeclaration", 1)]) : Except String Lsp.ReferenceContext).map toJson
+#eval toJson ({ sessionId := 12345678901234567890 } : Lsp.RpcConnected)
+#eval (fromJson? (toJson ({ sessionId := 7 } : Lsp.RpcConnected)) : Except String Lsp.RpcConnected).map (·.sessionId)
+#eval toJson ({ prepareProvider := false } : Lsp.RenameOptions)

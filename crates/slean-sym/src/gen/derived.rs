@@ -51,6 +51,19 @@ pub fn lean_cadical_internal_inst_repr_status() -> lean_types::init::data::repr:
         lean_cadical_internal_inst_repr_status_closure(),
     ))
 }
+/// `Lean.Cadical.instHashableState.hash`: its one field's hash mixed into 0.
+pub fn lean_cadical_inst_hashable_state_hash(x: u16) -> u64 {
+    lean_types::derive::mix_hash(0, Hashable::hash(&x))
+}
+lean_obj::import! {
+    /// The closure compiled code builds over `Lean.Cadical.instHashableState.hash`.
+    pap fn lean_cadical_inst_hashable_state_closure() -> lean_obj::closure::Closure = "l_Lean_Cadical_instHashableState_hash___boxed" / 1;
+}
+/// `Lean.Cadical.instHashableState`: the closure over its one method.
+pub fn lean_cadical_inst_hashable_state()
+-> lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> {
+    <lean_types::init::prelude::Hashable<lean_types::Boxed<u16>> as lean_types::init::prelude::HashableApi<lean_types::Boxed<u16>>>::mk(lean_obj::Value::into_obj(lean_cadical_inst_hashable_state_closure()))
+}
 /// `Lean.Cadical.instHashableStatus.hash`.
 pub fn lean_cadical_inst_hashable_status_hash(x: lean_types::lean::cadical::basic::Status) -> u64 {
     Hashable::hash(&x)

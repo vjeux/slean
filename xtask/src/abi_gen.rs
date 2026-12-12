@@ -2363,6 +2363,14 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
         };
         let hand = text.split(BEGIN).next().unwrap_or_default();
         for line in hand.lines() {
+            // `# owns: <module>`: a module with no hand-written entry (only derived instances) is
+            // this crate's (spec 002 FR17).
+            if let Some(m) = line.strip_prefix("# owns: ") {
+                owners
+                    .entry(m.trim().to_string())
+                    .or_insert_with(|| crate_name.clone());
+                continue;
+            }
             let line = match line.strip_prefix('#') {
                 Some(rest) => match rest.split_once("): ") {
                     Some((head, entry)) if head.trim_start().starts_with("pending") => entry,
@@ -2511,9 +2519,19 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
         };
         let f = snake_decl(&decl);
         // A one-field structure's row names its field's Rust type (compiled code holds the field).
-        let trivial = path
+        // `trivial:<field type>|<view>|<field name>` (the name for a scalar field's JSON).
+        let trivial_parts = path
             .strip_prefix(lean_abi_gen::derive_attrs::TRIVIAL_PATH)
-            .map(|t| t.split_once('|').unwrap_or((t, "")));
+            .map(|t| {
+                let mut it = t.splitn(3, '|');
+                (
+                    it.next().unwrap_or(""),
+                    it.next().unwrap_or(""),
+                    it.next().unwrap_or(""),
+                )
+            });
+        let trivial = trivial_parts.map(|(f, v, _)| (f, v));
+        let tfield = trivial_parts.map_or("", |(_, _, n)| n);
         let ty = match trivial {
             Some((_, view)) if !view.is_empty() => format!("lean_types::{view}"),
             Some((field, _)) => field.to_string(),
@@ -2526,6 +2544,8 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             }
             _ => x.to_string(),
         };
+        // A structure over a scalar (OptionFlags): its values are the scalar, boxed inside objects.
+        let scalar = matches!(trivial, Some((f, v)) if v.is_empty() && !f.contains("::"));
         let json = "lean_types::lean::data::json::basic::Json";
         let enumeration = tdb
             .impure
@@ -2652,6 +2672,22 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(x: {param}, prec: {pparam}) -> lean_types::init::data::format::basic::Format {{\n    Repr::repr_prec::<Rt>({arg}, lean_types::derive::prec_of({parg}))\n}}\n"
             ));
+        } else if *class == "ToJson" && scalar {
+            // A structure over a scalar: the object with its one field, as the structure's derive.
+            s.push_str(&format!(
+                "/// `{decl}`: its one field\x27s property.\npub fn {f}(x: {param}) -> {json} {{\n    <Rt as lean_types::derive::JsonRt>::mk_obj(vec![(lean_obj::LString::new(\"{key}\"), ToJson::to_json::<Rt>(&x))])\n}}\n",
+                key = tfield.trim_end_matches('?')
+            ));
+        } else if *class == "FromJson" && scalar {
+            let (jparam, jarg) = if b0 {
+                (format!("&{json}"), "x")
+            } else {
+                (json.to_string(), "&x")
+            };
+            s.push_str(&format!(
+                "/// `{decl}`: its one field\x27s property.\npub fn {f}(x: {jparam}) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<{ty}>> {{\n    except(lean_types::derive::field_error(lean_types::derive::get_obj_val_as::<Rt, {ty}>({jarg}, \"{key}\"), \"{name}\", \"{tfield}\").map(<lean_types::Boxed<{ty}> as lean_types::BoxedApi<{ty}>>::new))\n}}\n",
+                key = tfield.trim_end_matches('?')
+            ));
         } else if *class == "ToJson" {
             s.push_str(&format!(
                 "/// `{decl}`.\npub fn {f}(x: {param}) -> {json} {{\n    ToJson::to_json::<Rt>({arg})\n}}\n"
@@ -2705,7 +2741,7 @@ fn derived_exports(tdb: &TypeDb) -> Result<(), String> {
             };
             if let Some(cp) = tdb.view_path(class_name) {
                 let fi = snake_decl(&inst);
-                let ity = if enumeration {
+                let ity = if enumeration || scalar {
                     format!("lean_types::Boxed<{ty}>")
                 } else {
                     ty.clone()

@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a14c02016c7ece8e
+//! ports.txt fingerprint: 0c13882fae504e20
 
 lean_obj::export! {
     module lean = "Lean";
@@ -2787,18 +2787,15 @@ lean_obj::export! {
         l_Lean_Lsp_instDecidableEqMarkupKind(u8, u8) -> u8; // Lean.Lsp.instDecidableEqMarkupKind def (UInt8, UInt8) : UInt8
         l_Lean_Lsp_instDecidableEqMarkupKind___boxed(O, O) -> O; // Lean.Lsp.instDecidableEqMarkupKind (boxed)
         l_Lean_Lsp_instFromJsonApplyWorkspaceEditParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonApplyWorkspaceEditParams.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonWorkDoneProgressOptions_fromJson(O) -> O; // Lean.Lsp.instFromJsonWorkDoneProgressOptions.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonWorkspaceEdit_fromJson(O) -> O; // Lean.Lsp.instFromJsonWorkspaceEdit.fromJson def (TObject) : Object
         l_Lean_Lsp_instToJsonApplyWorkspaceEditParams_toJson(O) -> O; // Lean.Lsp.instToJsonApplyWorkspaceEditParams.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonProgressParams(O, O) -> O; // Lean.Lsp.instToJsonProgressParams def (Erased, Object) : Object
         l_Lean_Lsp_instToJsonProgressParams___redArg(O) -> O; // Lean.Lsp.instToJsonProgressParams._redArg def (Object) : Object
         l_Lean_Lsp_instToJsonProgressParams_toJson(O, O, O) -> O; // Lean.Lsp.instToJsonProgressParams.toJson def (Erased, Object, Object) : TObject
         l_Lean_Lsp_instToJsonProgressParams_toJson___redArg(O, O) -> O; // Lean.Lsp.instToJsonProgressParams.toJson._redArg def (Object, Object) : TObject
-        l_Lean_Lsp_instToJsonWorkDoneProgressOptions_toJson(u8) -> O; // Lean.Lsp.instToJsonWorkDoneProgressOptions.toJson def (UInt8) : TObject
-        l_Lean_Lsp_instToJsonWorkDoneProgressOptions_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonWorkDoneProgressOptions.toJson (boxed)
         l_Lean_Lsp_instToJsonWorkspaceEdit_toJson(O) -> O; // Lean.Lsp.instToJsonWorkspaceEdit.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instFromJsonApplyWorkspaceEditParams, l_Lean_Lsp_instFromJsonWorkDoneProgressOptions, l_Lean_Lsp_instFromJsonWorkspaceEdit, l_Lean_Lsp_instToJsonApplyWorkspaceEditParams, l_Lean_Lsp_instToJsonWorkDoneProgressOptions, l_Lean_Lsp_instToJsonWorkspaceEdit];
+    aliases [l_Lean_Lsp_instFromJsonApplyWorkspaceEditParams, l_Lean_Lsp_instFromJsonWorkspaceEdit, l_Lean_Lsp_instToJsonApplyWorkspaceEditParams, l_Lean_Lsp_instToJsonWorkspaceEdit];
     globals [];
     scalar_globals [];
     init_steps runtime [constant l_Lean_Lsp_instInhabitedLocation_default "Lean.Lsp.instInhabitedLocation.default", constant l_Lean_Lsp_instInhabitedLocation "Lean.Lsp.instInhabitedLocation"] meta [];
@@ -3011,6 +3008,15 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonWorkDoneProgressEnd_toJson(x0: lean_types::lean::data::lsp::basic::WorkDoneProgressEnd) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonWorkDoneProgressEnd = crate::derived::lean_lsp_inst_to_json_work_done_progress_end;
+    port "Lean.Lsp.instFromJsonWorkDoneProgressOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_work_done_progress_options_from_json {
+        fn l_Lean_Lsp_instFromJsonWorkDoneProgressOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>>;
+    }
+    global l_Lean_Lsp_instFromJsonWorkDoneProgressOptions = crate::derived::lean_lsp_inst_from_json_work_done_progress_options;
+    port "Lean.Lsp.instToJsonWorkDoneProgressOptions.toJson" = crate::derived::lean_lsp_inst_to_json_work_done_progress_options_to_json {
+        fn l_Lean_Lsp_instToJsonWorkDoneProgressOptions_toJson(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonWorkDoneProgressOptions_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonWorkDoneProgressOptions = crate::derived::lean_lsp_inst_to_json_work_done_progress_options;
     port "Lean.Lsp.instFromJsonWorkDoneProgressParams.fromJson" = crate::derived::lean_lsp_inst_from_json_work_done_progress_params_from_json {
         fn l_Lean_Lsp_instFromJsonWorkDoneProgressParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::basic::WorkDoneProgressParams>;
     }
@@ -3185,16 +3191,13 @@ lean_obj::export! {
     forward [
         l_Lean_Lsp_instFromJsonClientCapabilities_fromJson(O) -> O; // Lean.Lsp.instFromJsonClientCapabilities.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonServerCapabilities_fromJson(O) -> O; // Lean.Lsp.instFromJsonServerCapabilities.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities_fromJson(O) -> O; // Lean.Lsp.instFromJsonShowDocumentClientCapabilities.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonWindowClientCapabilities_fromJson(O) -> O; // Lean.Lsp.instFromJsonWindowClientCapabilities.fromJson def (TObject) : Object
         l_Lean_Lsp_instToJsonClientCapabilities_toJson(O) -> O; // Lean.Lsp.instToJsonClientCapabilities.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonServerCapabilities_toJson(O) -> O; // Lean.Lsp.instToJsonServerCapabilities.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonShowDocumentClientCapabilities_toJson(u8) -> O; // Lean.Lsp.instToJsonShowDocumentClientCapabilities.toJson def (UInt8) : TObject
-        l_Lean_Lsp_instToJsonShowDocumentClientCapabilities_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonShowDocumentClientCapabilities.toJson (boxed)
         l_Lean_Lsp_instToJsonWindowClientCapabilities_toJson(O) -> O; // Lean.Lsp.instToJsonWindowClientCapabilities.toJson def (@& TObject) : TObject
         l_Lean_Lsp_instToJsonWindowClientCapabilities_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonWindowClientCapabilities.toJson (boxed)
     ];
-    aliases [l_Lean_Lsp_instFromJsonClientCapabilities, l_Lean_Lsp_instFromJsonServerCapabilities, l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities, l_Lean_Lsp_instFromJsonWindowClientCapabilities, l_Lean_Lsp_instToJsonClientCapabilities, l_Lean_Lsp_instToJsonServerCapabilities, l_Lean_Lsp_instToJsonShowDocumentClientCapabilities, l_Lean_Lsp_instToJsonWindowClientCapabilities];
+    aliases [l_Lean_Lsp_instFromJsonClientCapabilities, l_Lean_Lsp_instFromJsonServerCapabilities, l_Lean_Lsp_instFromJsonWindowClientCapabilities, l_Lean_Lsp_instToJsonClientCapabilities, l_Lean_Lsp_instToJsonServerCapabilities, l_Lean_Lsp_instToJsonWindowClientCapabilities];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -3242,6 +3245,15 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonLeanServerCapabilities_toJson(x0: lean_types::lean::data::lsp::capabilities::LeanServerCapabilities) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonLeanServerCapabilities = crate::derived::lean_lsp_inst_to_json_lean_server_capabilities;
+    port "Lean.Lsp.instFromJsonShowDocumentClientCapabilities.fromJson" = crate::derived::lean_lsp_inst_from_json_show_document_client_capabilities_from_json {
+        fn l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>>;
+    }
+    global l_Lean_Lsp_instFromJsonShowDocumentClientCapabilities = crate::derived::lean_lsp_inst_from_json_show_document_client_capabilities;
+    port "Lean.Lsp.instToJsonShowDocumentClientCapabilities.toJson" = crate::derived::lean_lsp_inst_to_json_show_document_client_capabilities_to_json {
+        fn l_Lean_Lsp_instToJsonShowDocumentClientCapabilities_toJson(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonShowDocumentClientCapabilities_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonShowDocumentClientCapabilities = crate::derived::lean_lsp_inst_to_json_show_document_client_capabilities;
     port "Lean.Lsp.instFromJsonTextDocumentClientCapabilities.fromJson" = crate::derived::lean_lsp_inst_from_json_text_document_client_capabilities_from_json {
         fn l_Lean_Lsp_instFromJsonTextDocumentClientCapabilities_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::capabilities::TextDocumentClientCapabilities>;
     }
@@ -3723,11 +3735,8 @@ lean_obj::export! {
         l_Lean_Lsp_LeanImportMetaKind_nonMeta_elim___boxed(O, O, O, O) -> O; // Lean.Lsp.LeanImportMetaKind.nonMeta.elim (boxed)
         l_Lean_Lsp_LeanImportMetaKind_nonMeta_elim___redArg(O) -> O; // Lean.Lsp.LeanImportMetaKind.nonMeta.elim._redArg def (@& TObject) : TObject
         l_Lean_Lsp_LeanImportMetaKind_nonMeta_elim___redArg___boxed(O) -> O; // Lean.Lsp.LeanImportMetaKind.nonMeta.elim._redArg (boxed)
-        l_Lean_Lsp_instFromJsonRpcConnected_fromJson(O) -> O; // Lean.Lsp.instFromJsonRpcConnected.fromJson def (TObject) : Object
-        l_Lean_Lsp_instToJsonRpcConnected_toJson(u64) -> O; // Lean.Lsp.instToJsonRpcConnected.toJson def (UInt64) : TObject
-        l_Lean_Lsp_instToJsonRpcConnected_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonRpcConnected.toJson (boxed)
     ];
-    aliases [l_Lean_Lsp_instFromJsonRpcConnected, l_Lean_Lsp_instToJsonRpcConnected];
+    aliases [];
     globals [];
     scalar_globals [l_Lean_Lsp_instInhabitedDependencyBuildMode: u8, l_Lean_Lsp_instInhabitedDependencyBuildMode_default: u8, l_Lean_Lsp_instInhabitedLeanFileProgressKind: u8, l_Lean_Lsp_instInhabitedLeanFileProgressKind_default: u8, l_Lean_Lsp_instInhabitedLeanImportMetaKind: u8, l_Lean_Lsp_instInhabitedLeanImportMetaKind_default: u8];
     port "Lean.Lsp.instFromJsonDependencyBuildMode.fromJson" = crate::derived::lean_lsp_inst_from_json_dependency_build_mode_from_json {
@@ -3915,6 +3924,15 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonRpcConnectParams_toJson(x0: lean_types::lean::data::lsp::extra::RpcConnectParams) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonRpcConnectParams = crate::derived::lean_lsp_inst_to_json_rpc_connect_params;
+    port "Lean.Lsp.instFromJsonRpcConnected.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_connected_from_json {
+        fn l_Lean_Lsp_instFromJsonRpcConnected_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<u64>>;
+    }
+    global l_Lean_Lsp_instFromJsonRpcConnected = crate::derived::lean_lsp_inst_from_json_rpc_connected;
+    port "Lean.Lsp.instToJsonRpcConnected.toJson" = crate::derived::lean_lsp_inst_to_json_rpc_connected_to_json {
+        fn l_Lean_Lsp_instToJsonRpcConnected_toJson(x0: u64) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonRpcConnected_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonRpcConnected = crate::derived::lean_lsp_inst_to_json_rpc_connected;
     port "Lean.Lsp.instFromJsonRpcKeepAliveParams.fromJson" = crate::derived::lean_lsp_inst_from_json_rpc_keep_alive_params_from_json {
         fn l_Lean_Lsp_instFromJsonRpcKeepAliveParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::extra::RpcKeepAliveParams>;
     }
@@ -4903,9 +4921,7 @@ lean_obj::export! {
         l_Lean_Lsp_instFromJsonInlayHintLabelPart_fromJson(O) -> O; // Lean.Lsp.instFromJsonInlayHintLabelPart.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonInlayHint_fromJson(O) -> O; // Lean.Lsp.instFromJsonInlayHint.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonParameterInformation_fromJson(O) -> O; // Lean.Lsp.instFromJsonParameterInformation.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonReferenceContext_fromJson(O) -> O; // Lean.Lsp.instFromJsonReferenceContext.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonReferenceParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonReferenceParams.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonRenameOptions_fromJson(O) -> O; // Lean.Lsp.instFromJsonRenameOptions.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonResolvableCompletionItem_fromJson(O) -> O; // Lean.Lsp.instFromJsonResolvableCompletionItem.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonResolvableCompletionList_fromJson(O) -> O; // Lean.Lsp.instFromJsonResolvableCompletionList.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonSignatureHelpContext_fromJson(O) -> O; // Lean.Lsp.instFromJsonSignatureHelpContext.fromJson def (TObject) : Object
@@ -4925,11 +4941,7 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonInlayHintLabelPart_toJson(O) -> O; // Lean.Lsp.instToJsonInlayHintLabelPart.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonInlayHint_toJson(O) -> O; // Lean.Lsp.instToJsonInlayHint.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonParameterInformation_toJson(O) -> O; // Lean.Lsp.instToJsonParameterInformation.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonReferenceContext_toJson(u8) -> O; // Lean.Lsp.instToJsonReferenceContext.toJson def (UInt8) : TObject
-        l_Lean_Lsp_instToJsonReferenceContext_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonReferenceContext.toJson (boxed)
         l_Lean_Lsp_instToJsonReferenceParams_toJson(O) -> O; // Lean.Lsp.instToJsonReferenceParams.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonRenameOptions_toJson(u8) -> O; // Lean.Lsp.instToJsonRenameOptions.toJson def (UInt8) : TObject
-        l_Lean_Lsp_instToJsonRenameOptions_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonRenameOptions.toJson (boxed)
         l_Lean_Lsp_instToJsonResolvableCompletionItem_toJson(O) -> O; // Lean.Lsp.instToJsonResolvableCompletionItem.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonResolvableCompletionList_toJson(O) -> O; // Lean.Lsp.instToJsonResolvableCompletionList.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonSignatureHelpContext_toJson(O) -> O; // Lean.Lsp.instToJsonSignatureHelpContext.toJson def (Object) : TObject
@@ -4937,7 +4949,7 @@ lean_obj::export! {
         l_Lean_Lsp_instToJsonSignatureHelp_toJson(O) -> O; // Lean.Lsp.instToJsonSignatureHelp.toJson def (Object) : TObject
         l_Lean_Lsp_instToJsonSignatureInformation_toJson(O) -> O; // Lean.Lsp.instToJsonSignatureInformation.toJson def (Object) : TObject
     ];
-    aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonReferenceContext, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonRenameOptions, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonReferenceContext, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonRenameOptions, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation];
+    aliases [l_Lean_Lsp_instBEqCallHierarchyItem, l_Lean_Lsp_instBEqCompletionItem, l_Lean_Lsp_instBEqResolvableCompletionItem, l_Lean_Lsp_instFromJsonColor, l_Lean_Lsp_instFromJsonColorInformation, l_Lean_Lsp_instFromJsonDocumentColorOptions, l_Lean_Lsp_instFromJsonInlayHint, l_Lean_Lsp_instFromJsonInlayHintLabelPart, l_Lean_Lsp_instFromJsonParameterInformation, l_Lean_Lsp_instFromJsonReferenceParams, l_Lean_Lsp_instFromJsonResolvableCompletionItem, l_Lean_Lsp_instFromJsonResolvableCompletionList, l_Lean_Lsp_instFromJsonSignatureHelp, l_Lean_Lsp_instFromJsonSignatureHelpContext, l_Lean_Lsp_instFromJsonSignatureHelpParams, l_Lean_Lsp_instFromJsonSignatureInformation, l_Lean_Lsp_instHashableCallHierarchyItem, l_Lean_Lsp_instHashableCompletionItem, l_Lean_Lsp_instToJsonDocumentColorOptions, l_Lean_Lsp_instToJsonInlayHint, l_Lean_Lsp_instToJsonInlayHintLabelPart, l_Lean_Lsp_instToJsonParameterInformation, l_Lean_Lsp_instToJsonReferenceParams, l_Lean_Lsp_instToJsonResolvableCompletionItem, l_Lean_Lsp_instToJsonResolvableCompletionList, l_Lean_Lsp_instToJsonSignatureHelp, l_Lean_Lsp_instToJsonSignatureHelpContext, l_Lean_Lsp_instToJsonSignatureHelpParams, l_Lean_Lsp_instToJsonSignatureInformation];
     globals [];
     scalar_globals [l_Lean_Lsp_instInhabitedCompletionItemKind: u8, l_Lean_Lsp_instInhabitedCompletionItemKind_default: u8, l_Lean_Lsp_instInhabitedSymbolKind: u8, l_Lean_Lsp_instInhabitedSymbolKind_default: u8];
     port "Lean.Lsp.instFromJsonCallHierarchyIncomingCall.fromJson" = crate::derived::lean_lsp_inst_from_json_call_hierarchy_incoming_call_from_json {
@@ -5194,6 +5206,24 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonPrepareRenameParams_toJson(x0: lean_types::lean::data::lsp::language_features::PrepareRenameParams) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonPrepareRenameParams = crate::derived::lean_lsp_inst_to_json_prepare_rename_params;
+    port "Lean.Lsp.instFromJsonReferenceContext.fromJson" = crate::derived::lean_lsp_inst_from_json_reference_context_from_json {
+        fn l_Lean_Lsp_instFromJsonReferenceContext_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>>;
+    }
+    global l_Lean_Lsp_instFromJsonReferenceContext = crate::derived::lean_lsp_inst_from_json_reference_context;
+    port "Lean.Lsp.instToJsonReferenceContext.toJson" = crate::derived::lean_lsp_inst_to_json_reference_context_to_json {
+        fn l_Lean_Lsp_instToJsonReferenceContext_toJson(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonReferenceContext_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonReferenceContext = crate::derived::lean_lsp_inst_to_json_reference_context;
+    port "Lean.Lsp.instFromJsonRenameOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_rename_options_from_json {
+        fn l_Lean_Lsp_instFromJsonRenameOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>>;
+    }
+    global l_Lean_Lsp_instFromJsonRenameOptions = crate::derived::lean_lsp_inst_from_json_rename_options;
+    port "Lean.Lsp.instToJsonRenameOptions.toJson" = crate::derived::lean_lsp_inst_to_json_rename_options_to_json {
+        fn l_Lean_Lsp_instToJsonRenameOptions_toJson(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonRenameOptions_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonRenameOptions = crate::derived::lean_lsp_inst_to_json_rename_options;
     port "Lean.Lsp.instFromJsonRenameParams.fromJson" = crate::derived::lean_lsp_inst_from_json_rename_params_from_json {
         fn l_Lean_Lsp_instFromJsonRenameParams_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::language_features::RenameParams>;
     }
@@ -5499,15 +5529,12 @@ lean_obj::export! {
         l_Lean_Lsp_TextDocumentSyncKind_none_elim___redArg(O) -> O; // Lean.Lsp.TextDocumentSyncKind.none.elim._redArg def (@& TObject) : TObject
         l_Lean_Lsp_TextDocumentSyncKind_none_elim___redArg___boxed(O) -> O; // Lean.Lsp.TextDocumentSyncKind.none.elim._redArg (boxed)
         l_Lean_Lsp_instFromJsonDidChangeTextDocumentParams_fromJson(O) -> O; // Lean.Lsp.instFromJsonDidChangeTextDocumentParams.fromJson def (TObject) : Object
-        l_Lean_Lsp_instFromJsonSaveOptions_fromJson(O) -> O; // Lean.Lsp.instFromJsonSaveOptions.fromJson def (TObject) : Object
         l_Lean_Lsp_instFromJsonTextDocumentSyncOptions_fromJson(O) -> O; // Lean.Lsp.instFromJsonTextDocumentSyncOptions.fromJson def (TObject) : Object
         l_Lean_Lsp_instToJsonDidChangeTextDocumentParams_toJson(O) -> O; // Lean.Lsp.instToJsonDidChangeTextDocumentParams.toJson def (Object) : TObject
-        l_Lean_Lsp_instToJsonSaveOptions_toJson(u8) -> O; // Lean.Lsp.instToJsonSaveOptions.toJson def (UInt8) : TObject
-        l_Lean_Lsp_instToJsonSaveOptions_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonSaveOptions.toJson (boxed)
         l_Lean_Lsp_instToJsonTextDocumentSyncOptions_toJson(O) -> O; // Lean.Lsp.instToJsonTextDocumentSyncOptions.toJson def (@& Object) : TObject
         l_Lean_Lsp_instToJsonTextDocumentSyncOptions_toJson___boxed(O) -> O; // Lean.Lsp.instToJsonTextDocumentSyncOptions.toJson (boxed)
     ];
-    aliases [l_Lean_Lsp_instFromJsonDidChangeTextDocumentParams, l_Lean_Lsp_instFromJsonSaveOptions, l_Lean_Lsp_instFromJsonTextDocumentSyncOptions, l_Lean_Lsp_instToJsonDidChangeTextDocumentParams, l_Lean_Lsp_instToJsonSaveOptions, l_Lean_Lsp_instToJsonTextDocumentSyncOptions];
+    aliases [l_Lean_Lsp_instFromJsonDidChangeTextDocumentParams, l_Lean_Lsp_instFromJsonTextDocumentSyncOptions, l_Lean_Lsp_instToJsonDidChangeTextDocumentParams, l_Lean_Lsp_instToJsonTextDocumentSyncOptions];
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
@@ -5535,6 +5562,15 @@ lean_obj::export! {
         fn l_Lean_Lsp_instToJsonDidSaveTextDocumentParams_toJson(x0: lean_types::lean::data::lsp::text_sync::DidSaveTextDocumentParams) -> lean_types::lean::data::json::basic::Json;
     }
     global l_Lean_Lsp_instToJsonDidSaveTextDocumentParams = crate::derived::lean_lsp_inst_to_json_did_save_text_document_params;
+    port "Lean.Lsp.instFromJsonSaveOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_save_options_from_json {
+        fn l_Lean_Lsp_instFromJsonSaveOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::Boxed<bool>>;
+    }
+    global l_Lean_Lsp_instFromJsonSaveOptions = crate::derived::lean_lsp_inst_from_json_save_options;
+    port "Lean.Lsp.instToJsonSaveOptions.toJson" = crate::derived::lean_lsp_inst_to_json_save_options_to_json {
+        fn l_Lean_Lsp_instToJsonSaveOptions_toJson(x0: bool) -> lean_types::lean::data::json::basic::Json;
+        boxed l_Lean_Lsp_instToJsonSaveOptions_toJson___boxed;
+    }
+    global l_Lean_Lsp_instToJsonSaveOptions = crate::derived::lean_lsp_inst_to_json_save_options;
     port "Lean.Lsp.instFromJsonTextDocumentChangeRegistrationOptions.fromJson" = crate::derived::lean_lsp_inst_from_json_text_document_change_registration_options_from_json {
         fn l_Lean_Lsp_instFromJsonTextDocumentChangeRegistrationOptions_fromJson(x0: lean_types::lean::data::json::basic::Json) -> lean_types::init::prelude::Except<lean_obj::LString, lean_types::lean::data::lsp::text_sync::TextDocumentChangeRegistrationOptions>;
     }
