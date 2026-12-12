@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 96a6c74e9659daaf
+//! ports.txt fingerprint: 8444cffd1f2ec80a
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1272,6 +1272,105 @@ lean_obj::export! {
         fn l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2_spec__5___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
         boxed l_Lean_PersistentHashMap_findAtAux___at___00Lean_PersistentHashMap_findAux___at___00Lean_PersistentHashMap_find_x3f___at___00Lean_Core_instantiateTypeLevelParams_spec__1_spec__2_spec__5___redArg___boxed;
     }
+    port "Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0" = crate::gen_constants::d_l_lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0 {
+        fn l_Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: void) -> lean_obj::Obj;
+        boxed l_Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0___boxed;
+    }
+    port "_private.Lean.Util.Trace.0.Lean.getResetTraces._at_.Lean.Core.wrapAsyncAsSnapshot.spec_2._redArg" = crate::gen_constants::d_l_private_lean_util_trace_0_lean_getresettraces_at_00lean_core_wrapasyncassnapshot_spec_2_redarg {
+        fn l___private_Lean_Util_Trace_0__Lean_getResetTraces___at___00Lean_Core_wrapAsyncAsSnapshot_spec__2___redArg(x0: &lean_obj::Obj, x1: void) -> lean_obj::Obj;
+        boxed l___private_Lean_Util_Trace_0__Lean_getResetTraces___at___00Lean_Core_wrapAsyncAsSnapshot_spec__2___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_5._redArg" = crate::gen_constants::d_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_5_redarg {
+        fn l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__5___redArg(x0: &lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__5___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_5._redArg._lam_0" = crate::gen_constants::d_l_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_5_redarg_lam_0 {
+        fn l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__5___redArg___lam__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l___private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__5___redArg___lam__0___boxed;
+    }
+    port "_private.Init.Data.Array.QSort.Basic.0.Array.qpartition.loop._at_._private.Init.Data.Array.QSort.Basic.0.Array.qsort.sort._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_5.spec_14._redArg" = crate::gen_constants::d_l_private_init_data_array_qsort_basic_0_array_qpartition_loop_at_00_private_init_data_array_qsort_basic_0_array_qsort_sort_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_5_spec_14_redarg {
+        fn l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__5_spec__14___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: lean_obj::Obj, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_QSort_Basic_0__Array_qpartition_loop___at___00__private_Init_Data_Array_QSort_Basic_0__Array_qsort_sort___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__5_spec__14___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_4" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_4 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__4(x0: u8, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__4___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_4._lam_0" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_4_lam_0 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__4___lam__0(x0: u8, x1: u8, x2: &lean_obj::Obj, x3: &lean_obj::Obj) -> u8;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__4___lam__0___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_7" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_7 {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__7(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldlMUnsafe_fold___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__7___boxed;
+    }
+    port "Std.DHashMap.Internal.AssocList.foldlM._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_6" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_foldlm_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_6 {
+        fn l_Std_DHashMap_Internal_AssocList_foldlM___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__6(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_AssocList_foldlM___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__6___boxed;
+    }
+    port "Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3" = crate::gen_constants::d_l_lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3 {
+        fn l_Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3(x0: u8, x1: &lean_obj::Obj, x2: lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_obj::Obj, x5: void) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3.spec_11" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3_spec_11 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__11(x0: u8, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__11___boxed;
+    }
+    port "Std.DHashMap.Internal.Raw₀.insert._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_2._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_insert_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_2_redarg {
+        fn l_Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insert._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_2.spec_7._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_expand_at_00std_dhashmap_internal_raw_u2080_insert_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_2_spec_7_redarg {
+        fn l_Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2_spec__7___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go._at_.Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insert._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_2.spec_7.spec_17._redArg" = crate::gen_constants::d_l_private_std_data_dhashmap_internal_defs_0_std_dhashmap_internal_raw_u2080_expand_go_at_00std_dhashmap_internal_raw_u2080_expand_at_00std_dhashmap_internal_raw_u2080_insert_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_2_spec_7_spec_17_redarg {
+        fn l___private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2_spec__7_spec__17___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DHashMap.Internal.AssocList.foldlM._at_._private.Std.Data.DHashMap.Internal.Defs.0.Std.DHashMap.Internal.Raw₀.expand.go._at_.Std.DHashMap.Internal.Raw₀.expand._at_.Std.DHashMap.Internal.Raw₀.insert._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_2.spec_7.spec_17.spec_25._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_foldlm_at_00_private_std_data_dhashmap_internal_defs_0_std_dhashmap_internal_raw_u2080_expand_go_at_00std_dhashmap_internal_raw_u2080_expand_at_00std_dhashmap_internal_raw_u2080_insert_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_2_spec_7_spec_17_spec_25_redarg {
+        fn l_Std_DHashMap_Internal_AssocList_foldlM___at___00__private_Std_Data_DHashMap_Internal_Defs_0__Std_DHashMap_Internal_Raw_u2080_expand_go___at___00Std_DHashMap_Internal_Raw_u2080_expand___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2_spec__7_spec__17_spec__25___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DHashMap.Internal.AssocList.replace._at_.Std.DHashMap.Internal.Raw₀.insert._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_2.spec_8._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_replace_at_00std_dhashmap_internal_raw_u2080_insert_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_2_spec_8_redarg {
+        fn l_Std_DHashMap_Internal_AssocList_replace___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2_spec__8___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DHashMap.Internal.AssocList.contains._at_.Std.DHashMap.Internal.Raw₀.insert._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_2.spec_6._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_contains_at_00std_dhashmap_internal_raw_u2080_insert_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_2_spec_6_redarg {
+        fn l_Std_DHashMap_Internal_AssocList_contains___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2_spec__6___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Std_DHashMap_Internal_AssocList_contains___at___00Std_DHashMap_Internal_Raw_u2080_insert___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__2_spec__6___redArg___boxed;
+    }
+    port "Std.DHashMap.Internal.Raw₀.Const.getD._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_1._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_raw_u2080_const_getd_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_1_redarg {
+        fn l_Std_DHashMap_Internal_Raw_u2080_Const_getD___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__1___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_Raw_u2080_Const_getD___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__1___redArg___boxed;
+    }
+    port "Std.DHashMap.Internal.AssocList.getD._at_.Std.DHashMap.Internal.Raw₀.Const.getD._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_1.spec_4._redArg" = crate::gen_constants::d_l_std_dhashmap_internal_assoclist_getd_at_00std_dhashmap_internal_raw_u2080_const_getd_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_1_spec_4_redarg {
+        fn l_Std_DHashMap_Internal_AssocList_getD___at___00Std_DHashMap_Internal_Raw_u2080_Const_getD___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__1_spec__4___redArg(x0: &lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_AssocList_getD___at___00Std_DHashMap_Internal_Raw_u2080_Const_getD___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__1_spec__4___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3.spec_11.spec_24._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3_spec_11_spec_24_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__11_spec__24___redArg(x0: u8, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__11_spec__24___redArg___boxed;
+    }
+    port "Lean.PersistentArray.forInAux._at_.Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3.spec_10" = crate::gen_constants::d_l_lean_persistentarray_forinaux_at_00lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3_spec_10 {
+        fn l_Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: lean_obj::Obj, x4: &lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l_Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.PersistentArray.forInAux._at_.Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3.spec_10.spec_22" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_persistentarray_forinaux_at_00lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3_spec_10_spec_22 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10_spec__22(x0: u8, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: &lean_obj::Obj, x7: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10_spec__22___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.PersistentArray.forInAux._at_.Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3.spec_10.spec_22.spec_30._redArg" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_persistentarray_forinaux_at_00lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3_spec_10_spec_22_spec_30_redarg {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10_spec__22_spec__30___redArg(x0: u8, x1: &lean_obj::Obj, x2: usize, x3: usize, x4: lean_obj::Obj, x5: &lean_obj::Obj, x6: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00__private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10_spec__22_spec__30___redArg___boxed;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_.Lean.PersistentArray.forInAux._at_.Lean.PersistentArray.forIn._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_3.spec_10.spec_21" = crate::gen_constants::d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_persistentarray_forinaux_at_00lean_persistentarray_forin_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_3_spec_10_spec_21 {
+        fn l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10_spec__21(x0: &lean_obj::Obj, x1: u8, x2: &lean_obj::Obj, x3: usize, x4: usize, x5: lean_obj::Obj, x6: &lean_obj::Obj, x7: &lean_obj::Obj, x8: void) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_forIn_x27Unsafe_loop___at___00Lean_PersistentArray_forInAux___at___00Lean_PersistentArray_forIn___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__3_spec__10_spec__21___boxed;
+    }
+    port "Lean.Option.get?._at_.Lean.addTraceAsMessages._at_.Lean.Core.wrapAsyncAsSnapshot.spec_0.spec_0" = crate::gen_constants::d_l_lean_option_get_x3f_at_00lean_addtraceasmessages_at_00lean_core_wrapasyncassnapshot_spec_0_spec_0 {
+        fn l_Lean_Option_get_x3f___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Option_get_x3f___at___00Lean_addTraceAsMessages___at___00Lean_Core_wrapAsyncAsSnapshot_spec__0_spec__0___boxed;
+    }
+    port "Lean.Option.get._at_.Lean.useDiagnosticMsg.spec_0" = crate::gen_constants::d_l_lean_option_get_at_00lean_usediagnosticmsg_spec_0 {
+        fn l_Lean_Option_get___at___00Lean_useDiagnosticMsg_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
+        boxed l_Lean_Option_get___at___00Lean_useDiagnosticMsg_spec__0___boxed;
+    }
     port "Lean.logError._at_.Lean.Core.wrapAsyncAsSnapshot.spec_1" = crate::gen_constants::d_l_lean_logerror_at_00lean_core_wrapasyncassnapshot_spec_1 {
         fn l_Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;
         boxed l_Lean_logError___at___00Lean_Core_wrapAsyncAsSnapshot_spec__1___boxed;
@@ -1287,10 +1386,6 @@ lean_obj::export! {
     port "Lean.Core.instMonadLogCoreM._lam_3" = crate::gen_constants::d_l_lean_core_instmonadlogcorem_lam_3 {
         fn l_Lean_Core_instMonadLogCoreM___lam__3(x0: u8, x1: &lean_obj::Obj) -> u8;
         boxed l_Lean_Core_instMonadLogCoreM___lam__3___boxed;
-    }
-    port "Lean.Option.get._at_.Lean.useDiagnosticMsg.spec_0" = crate::gen_constants::d_l_lean_option_get_at_00lean_usediagnosticmsg_spec_0 {
-        fn l_Lean_Option_get___at___00Lean_useDiagnosticMsg_spec__0(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> u8;
-        boxed l_Lean_Option_get___at___00Lean_useDiagnosticMsg_spec__0___boxed;
     }
     port "Lean.addMessageContextPartial._at_.Lean.throwError._at_.Lean.Core.instantiateValueLevelParams.spec_0.spec_0" = crate::gen_constants::d_l_lean_addmessagecontextpartial_at_00lean_throwerror_at_00lean_core_instantiatevaluelevelparams_spec_0_spec_0 {
         fn l_Lean_addMessageContextPartial___at___00Lean_throwError___at___00Lean_Core_instantiateValueLevelParams_spec__0_spec__0(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: &lean_obj::Obj, x3: void) -> lean_obj::Obj;

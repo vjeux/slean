@@ -4865,12 +4865,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg(
         x_16.clone(),
         x_19.clone(),
     ));
-    let x_25 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_14).apply(vec![
+    let x_25 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_14).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_15.clone(),
         x_24.clone(),
-    ]);
+    );
     return x_25;
 }
 
@@ -4894,7 +4894,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_0(
         0 => {
             let x_6 = lean_obj::Obj::boxed(x_5 as usize);
             let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                .apply(vec![lean_obj::Obj::boxed(0), x_6.clone()]);
+                .apply2(lean_obj::Obj::boxed(0), x_6.clone());
             return x_7;
         }
         1 => {
@@ -4903,7 +4903,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_0(
             let x_10 = f_l_private_lean_util_trace_0_lean_checktraceoption_go(&x_3, &x_4, &x_9);
             let x_11 = lean_obj::Obj::boxed(x_10 as usize);
             let x_12 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                .apply(vec![lean_obj::Obj::boxed(0), x_11.clone()]);
+                .apply2(lean_obj::Obj::boxed(0), x_11.clone());
             return x_12;
         }
         _ => unreachable!("a case with no alternative for its value"),
@@ -4930,12 +4930,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_1(
         x_3.clone(),
         x_5.clone(),
     ));
-    let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+    let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_6.clone(),
         x_7.clone(),
-    ]);
+    );
     return x_8;
 }
 
@@ -4953,14 +4953,13 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_10(
     let mut x_3 = p_3;
     let mut x_4 = p_4;
     let mut _x_5 = p_5;
-    let x_6 =
-        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_2.clone()]);
-    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_3).apply(vec![
+    let x_6 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply1(x_2.clone());
+    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_3).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_6.clone(),
         x_4.clone(),
-    ]);
+    );
     return x_7;
 }
 
@@ -4976,7 +4975,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_11(
     let mut _x_3 = p_3;
     let mut x_4 = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
     let x_5 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2)
-        .apply(vec![lean_obj::Obj::boxed(0), x_4.clone()]);
+        .apply2(lean_obj::Obj::boxed(0), x_4.clone());
     return x_5;
 }
 
@@ -5016,12 +5015,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_12(
         x_9.clone(),
         x_12,
     );
-    let x_14 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7).apply(vec![
+    let x_14 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_13.clone(),
         x_8.clone(),
-    ]);
+    );
     return x_14;
 }
 
@@ -5086,7 +5085,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_13(
     let mut x_23 =
         lean_obj::Obj::new_ctor(0, [x_20.clone(), x_22.clone(), x_22.clone()], 0).finish();
     let x_24 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7)
-        .apply(vec![x_21.clone(), x_23.clone()]);
+        .apply2(x_21.clone(), x_23.clone());
     match x_24
         .unbox()
         .unwrap_or_else(|| usize::from(x_24.tag().expect("an object")))
@@ -5131,13 +5130,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_13(
             ));
             let x_36 =
                 f_l_list_forin_x27_loop_redarg(x_9.clone(), x_35.clone(), &x_29, x_33.clone());
-            let x_37 =
-                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_11).apply(vec![
-                    lean_obj::Obj::boxed(0),
-                    lean_obj::Obj::boxed(0),
-                    x_36.clone(),
-                    x_32.clone(),
-                ]);
+            let x_37 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_11).apply4(
+                lean_obj::Obj::boxed(0),
+                lean_obj::Obj::boxed(0),
+                x_36.clone(),
+                x_32.clone(),
+            );
             return x_37;
         }
         1 => {
@@ -5249,12 +5247,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_14(
         x_17.clone(),
         x_18.clone(),
     ));
-    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_10).apply(vec![
+    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_10).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_19.clone(),
         x_21.clone(),
-    ]);
+    );
     return x_22;
 }
 
@@ -5323,12 +5321,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_15(
         x_17.clone(),
         x_18.clone(),
     ));
-    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_9).apply(vec![
+    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_9).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_19.clone(),
         x_21.clone(),
-    ]);
+    );
     return x_22;
 }
 
@@ -5397,12 +5395,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_16(
         x_18.clone(),
         x_21.clone(),
     ));
-    let x_23 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_9).apply(vec![
+    let x_23 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_9).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_20.clone(),
         x_22.clone(),
-    ]);
+    );
     return x_23;
 }
 
@@ -5468,12 +5466,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_17(
         x_16.clone(),
         x_17.clone(),
     ));
-    let x_21 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8).apply(vec![
+    let x_21 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_18.clone(),
         x_20.clone(),
-    ]);
+    );
     return x_21;
 }
 
@@ -5539,12 +5537,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_18(
         x_17.clone(),
         x_20.clone(),
     ));
-    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8).apply(vec![
+    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_19.clone(),
         x_21.clone(),
-    ]);
+    );
     return x_22;
 }
 
@@ -5648,12 +5646,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_19(
         x_21.clone(),
         x_22.clone(),
     ));
-    let x_30 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_14).apply(vec![
+    let x_30 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_14).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_24.clone(),
         x_29.clone(),
-    ]);
+    );
     return x_30;
 }
 
@@ -5681,7 +5679,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_2(
         0 => {
             let mut x_9 = lean_obj::Obj::boxed(0);
             let x_10 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-                .apply(vec![lean_obj::Obj::boxed(0), x_9.clone()]);
+                .apply2(lean_obj::Obj::boxed(0), x_9.clone());
             return x_10;
         }
         1 => {
@@ -5775,12 +5773,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_20(
         x_20.clone(),
         x_21.clone(),
     ));
-    let x_25 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply(vec![
+    let x_25 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_22.clone(),
         x_24.clone(),
-    ]);
+    );
     return x_25;
 }
 
@@ -5858,12 +5856,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_21(
         x_21.clone(),
         x_24.clone(),
     ));
-    let x_26 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply(vec![
+    let x_26 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_23.clone(),
         x_25.clone(),
-    ]);
+    );
     return x_26;
 }
 
@@ -5944,12 +5942,12 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_22(
         x_19.clone(),
         x_20.clone(),
     ));
-    let x_26 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply(vec![
+    let x_26 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_22.clone(),
         x_25.clone(),
-    ]);
+    );
     return x_26;
 }
 
@@ -5991,18 +5989,18 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_3(
         x_7.clone(),
         x_9.clone(),
     ));
-    let x_14 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+    let x_14 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_11.clone(),
         x_12.clone(),
-    ]);
-    let x_15 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+    );
+    let x_15 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_14.clone(),
         x_13.clone(),
-    ]);
+    );
     return x_15;
 }
 
@@ -6060,7 +6058,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_4(
                                 f_l_liftexcept_redarg(x_2.clone(), x_3.clone(), x_25.clone());
                             let x_27 =
                                 <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_26)
-                                    .apply(vec![x_5.clone(), x_21.clone()]);
+                                    .apply2(x_5.clone(), x_21.clone());
                             return x_27;
                         }
                         1 => {
@@ -6075,7 +6073,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_4(
                                 f_l_liftexcept_redarg(x_2.clone(), x_3.clone(), x_35.clone());
                             let x_37 =
                                 <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_36)
-                                    .apply(vec![x_5.clone(), x_30.clone()]);
+                                    .apply2(x_5.clone(), x_30.clone());
                             return x_37;
                         }
                         _ => unreachable!("a case with no alternative for its value"),
@@ -6192,7 +6190,7 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_8(
     let mut x_2 = p_2;
     let mut _x_3 = p_3;
     let x_4 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
-        .apply(vec![lean_obj::Obj::boxed(0), x_2.clone()]);
+        .apply2(lean_obj::Obj::boxed(0), x_2.clone());
     return x_4;
 }
 
@@ -6214,11 +6212,11 @@ pub fn d_l_lean_elab_liftmacrom_redarg_lam_9(
     let mut _x_6 = p_6;
     let x_7 = f_l_list_reverse_redarg(x_1.clone());
     let x_8 = f_l_list_form_redarg(x_2.clone(), x_7.clone(), x_3.clone());
-    let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+    let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply4(
         lean_obj::Obj::boxed(0),
         lean_obj::Obj::boxed(0),
         x_8.clone(),
         x_5.clone(),
-    ]);
+    );
     return x_9;
 }
