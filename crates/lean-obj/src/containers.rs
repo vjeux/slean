@@ -3,11 +3,28 @@
 use crate::obj::{Obj, Value, sealed};
 use slean_rt::lean::{
     lean_alloc_array, lean_alloc_string, lean_array_capacity, lean_array_cptr, lean_array_pop,
-    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_string_capacity,
-    lean_string_cstr, lean_string_is_marked_linear, lean_string_len, lean_string_mark_linear_core,
-    lean_string_size, lean_string_wcstr, lean_to_string,
+    lean_array_push, lean_array_size, lean_box, lean_dec, lean_inc, lean_is_marked_linear_core,
+    lean_mark_linear_core, lean_string_capacity, lean_string_cstr, lean_string_is_marked_linear,
+    lean_string_len, lean_string_mark_linear_core, lean_string_size, lean_string_wcstr,
+    lean_to_string,
 };
 use std::marker::PhantomData;
+
+/// Whether `o` carries Lean's linear mark (`lean_is_marked_linear_core`: its header's linear bit),
+/// for [`LString`] and [`LArray`] alike.
+fn marked_linear(o: &Obj) -> bool {
+    // SAFETY: a live object's header bit.
+    unsafe { lean_is_marked_linear_core(o.as_raw()) }
+}
+
+/// Sets Lean's linear mark on `o`, which must be exclusive (`lean_mark_linear_core`'s precondition,
+/// checked), for [`LString`] and [`LArray`] alike.
+fn mark_linear_exclusive(o: &Obj) {
+    assert!(o.is_exclusive(), "marking a shared object linear");
+    // SAFETY: the only reference; the linear bit is header state no reader depends on for memory
+    // safety.
+    unsafe { lean_mark_linear_core(o.as_raw()) }
+}
 
 /// A Lean `Array T` (a runtime array object of `T`s).
 #[repr(transparent)]
@@ -45,6 +62,21 @@ impl<T: Value> LArray<T> {
     pub fn new() -> Self {
         // `lean_mk_empty_array` is `lean_alloc_array(0, 0)`.
         Self::with_capacity(0)
+    }
+
+    /// Whether the array carries Lean's linear mark (`lean_array_is_marked_linear`).
+    pub fn is_marked_linear(&self) -> bool {
+        self.check();
+        marked_linear(&self.obj)
+    }
+
+    /// `lean_array_mark_linear`: the array with the linear mark set, in place when exclusive, else
+    /// on a copy (lean.h's `lean_ensure_exclusive_array`, as [`LArray::make_mut`] copies).
+    pub fn mark_linear(mut self) -> Self {
+        self.check();
+        let _ = self.make_mut();
+        mark_linear_exclusive(&self.obj);
+        self
     }
 
     fn check(&self) {
@@ -351,17 +383,14 @@ impl LString {
             let cap = unsafe { lean_string_capacity(self.obj.as_raw()) };
             self.copy_nonlinear_unchecked(cap)
         };
-        // SAFETY: the only reference; the linear bit is header state no reader depends on for
-        // memory safety.
-        unsafe { lean_string_mark_linear_core(s.obj.as_raw()) };
+        mark_linear_exclusive(&s.obj);
         s
     }
 
     /// Whether `String.markLinear` marked the string (its header's linear bit).
     pub fn is_marked_linear(&self) -> bool {
         self.check();
-        // SAFETY: a string object's header bit.
-        unsafe { lean_string_is_marked_linear(self.obj.as_raw()) }
+        marked_linear(&self.obj)
     }
 
     /// A copy with capacity `cap` (bytes, NUL included) that keeps the linear mark; a marked
