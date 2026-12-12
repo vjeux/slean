@@ -1,0 +1,6 @@
+{"module": "Lean.Compiler.LCNF.PropagateBorrow", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.PropagateBorrow","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Compiler_LCNF_PropagateBorrow"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_analyzePropagatedBorrows___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Decl.analyzePropagatedBorrows","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Decl_analyzePropagatedBorrows"},
+{"boxed":"l_Lean_Compiler_LCNF_Decl_applyOwnedness___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.Decl.applyOwnedness","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_Decl_applyOwnedness"},
+{"boxed":"l_Lean_Compiler_LCNF_instBEqOwnedness_beq___boxed","by_library":{"Lean":1},"decl":"Lean.Compiler.LCNF.instBEqOwnedness.beq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Compiler_LCNF_instBEqOwnedness_beq"}
+]}

@@ -1,0 +1,3 @@
+{"module": "Lean.Elab.DocString.Builtin.Keywords", "types": [
+{"ctors":[{"built_by":{"Lean.Elab.DocString.Builtin.Keywords":1},"ctor":"Lean.Doc.Data.Atom.mk","field_reads":{},"fields":["name","category"],"matched_by":{}}],"type":"Lean.Doc.Data.Atom"}
+]}

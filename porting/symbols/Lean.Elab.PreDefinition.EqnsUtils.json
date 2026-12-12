@@ -1,0 +1,9 @@
+{"module": "Lean.Elab.PreDefinition.EqnsUtils", "symbols": [
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.PreDefinition.EqnsUtils","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Elab_PreDefinition_EqnsUtils"},
+{"boxed":"l_Lean_Elab_Eqns_deltaLHS___boxed","by_library":{"Lean":4},"decl":"Lean.Elab.Eqns.deltaLHS","form":"call","modules":3,"references":4,"symbol":"l_Lean_Elab_Eqns_deltaLHS"},
+{"boxed":"l_Lean_Elab_Eqns_simpIf_x3f___boxed","by_library":{"Lean":8},"decl":"Lean.Elab.Eqns.simpIf?","form":"call","modules":2,"references":8,"symbol":"l_Lean_Elab_Eqns_simpIf_x3f"},
+{"boxed":"l_Lean_Elab_Eqns_simpMatch_x3f___boxed","by_library":{"Lean":9},"decl":"Lean.Elab.Eqns.simpMatch?","form":"call","modules":2,"references":9,"symbol":"l_Lean_Elab_Eqns_simpMatch_x3f"},
+{"boxed":"l_Lean_Elab_Eqns_tryContradiction___boxed","by_library":{"Lean":8},"decl":"Lean.Elab.Eqns.tryContradiction","form":"call","modules":2,"references":8,"symbol":"l_Lean_Elab_Eqns_tryContradiction"},
+{"boxed":"l_Lean_Elab_Eqns_tryURefl___boxed","by_library":{"Lean":10},"decl":"Lean.Elab.Eqns.tryURefl","form":"call","modules":2,"references":10,"symbol":"l_Lean_Elab_Eqns_tryURefl"},
+{"boxed":"l_Lean_Elab_Eqns_whnfReducibleLHS_x3f___boxed","by_library":{"Lean":8},"decl":"Lean.Elab.Eqns.whnfReducibleLHS?","form":"call","modules":2,"references":8,"symbol":"l_Lean_Elab_Eqns_whnfReducibleLHS_x3f"}
+]}

@@ -1,0 +1,5 @@
+{"module": "Lake.Util.RBArray", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Util.RBArray","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Util_RBArray"},
+{"boxed":"l_Lake_RBArray_empty___redArg___boxed","by_library":{"Lake":1},"decl":"Lake.RBArray.empty._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_RBArray_empty___redArg"},
+{"boxed":null,"by_library":{"Lake":2},"decl":"Lake.RBArray.insert._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lake_RBArray_insert___redArg"}
+]}

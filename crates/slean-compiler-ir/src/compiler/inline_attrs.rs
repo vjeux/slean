@@ -1,0 +1,87 @@
+//! Port of `Lean.Compiler.InlineAttrs` (`src/Lean/Compiler/InlineAttrs.lean`): the inlining
+//! attributes' queries. The attributes' registration and its validation (`isValidMacroInline`,
+//! in `CoreM` with `Meta.isRecursiveDefinition`) stay Lean's.
+
+use lean_calls::lean::compiler::inline_attrs::INLINE_ATTRS;
+use lean_obj::{LString, Obj, Value};
+use lean_types::init::prelude::{Except, Name};
+use lean_types::lean::attributes::EnumAttributes;
+use lean_types::lean::compiler::inline_attrs::InlineAttributeKind;
+use lean_types::lean::environment::LeanEnvironment;
+use lean_types::{Boxed, BoxedApi, Option as LOption, OptionApi};
+
+/// `Lean.Compiler.InlineAttributeKind.toAttrString` (private).
+pub fn inline_attribute_kind_to_attr_string(k: InlineAttributeKind) -> &'static str {
+    match k {
+        InlineAttributeKind::Inline => "inline",
+        InlineAttributeKind::Noinline => "noinline",
+        InlineAttributeKind::MacroInline => "macro_inline",
+        InlineAttributeKind::InlineIfReduce => "inline_if_reduce",
+        InlineAttributeKind::AlwaysInline => "always_inline",
+    }
+}
+
+/// `Lean.Compiler.setInlineAttribute`: `inlineAttrs.setValue env declName kind`.
+pub fn set_inline_attribute(
+    env: LeanEnvironment,
+    decl_name: Name,
+    kind: InlineAttributeKind,
+) -> Except<LString, LeanEnvironment> {
+    lean_calls::lean::attributes::set_value(
+        INLINE_ATTRS.get().clone(),
+        env,
+        decl_name,
+        Boxed::new(kind),
+    )
+}
+
+/// The attribute's value, unboxed.
+fn inline_value(env: LeanEnvironment, decl_name: Name) -> Option<InlineAttributeKind> {
+    let attr = EnumAttributes::<Obj>::from_obj(INLINE_ATTRS.get().as_obj().clone());
+    let r = slean_env::attributes::get_value(crate::unused_inhabited(), attr, env, decl_name);
+    r.get()
+        .and_then(|v| v.unbox())
+        .map(|v| InlineAttributeKind::from_repr(v as u8))
+}
+
+/// `Lean.Compiler.getInlineAttribute?`: `inlineAttrs.getValue env declName`.
+pub fn get_inline_attribute_q(
+    env: LeanEnvironment,
+    decl_name: Name,
+) -> LOption<Boxed<InlineAttributeKind>> {
+    LOption::from_option(inline_value(env, decl_name).map(Boxed::new))
+}
+
+/// `Lean.Compiler.hasInlineAttrCore` (private).
+pub fn has_inline_attr_core(
+    env: LeanEnvironment,
+    kind: InlineAttributeKind,
+    decl_name: Name,
+) -> bool {
+    inline_value(env, decl_name) == Some(kind)
+}
+
+/// `Lean.Compiler.hasInlineAttribute`.
+pub fn has_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
+    has_inline_attr_core(env, InlineAttributeKind::Inline, decl_name)
+}
+
+/// `Lean.Compiler.hasInlineIfReduceAttribute`.
+pub fn has_inline_if_reduce_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
+    has_inline_attr_core(env, InlineAttributeKind::InlineIfReduce, decl_name)
+}
+
+/// `Lean.Compiler.hasNoInlineAttribute`.
+pub fn has_no_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
+    has_inline_attr_core(env, InlineAttributeKind::Noinline, decl_name)
+}
+
+/// `Lean.Compiler.hasMacroInlineAttribute`.
+pub fn has_macro_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
+    has_inline_attr_core(env, InlineAttributeKind::MacroInline, decl_name)
+}
+
+/// `Lean.Compiler.hasAlwaysInlineAttribute`.
+pub fn has_always_inline_attribute(env: LeanEnvironment, decl_name: Name) -> bool {
+    has_inline_attr_core(env, InlineAttributeKind::AlwaysInline, decl_name)
+}

@@ -1,0 +1,6 @@
+{"module": "Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.Tactic.Grind.Arith.Cutsat.Proof","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_Tactic_Grind_Arith_Cutsat_Proof"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.UnsatProof.collectDecVars","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_collectDecVars"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_toExprProof___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.Grind.Arith.Cutsat.UnsatProof.toExprProof","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_UnsatProof_toExprProof"},
+{"boxed":"l_Lean_Meta_Grind_Arith_Cutsat_setInconsistent___boxed","by_library":{"Lean":6},"decl":"Lean.Meta.Grind.Arith.Cutsat.setInconsistent","form":"call","modules":4,"references":6,"symbol":"l_Lean_Meta_Grind_Arith_Cutsat_setInconsistent"}
+]}

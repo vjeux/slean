@@ -1,0 +1,10 @@
+{"module": "Lean.Meta.CollectMVars", "symbols": [
+{"boxed":null,"by_library":{"Aesop":2,"Lean":2},"decl":"Lean.Meta.CollectMVars","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_CollectMVars"},
+{"boxed":"l_Lean_MVarId_getMVarDependencies___boxed","by_library":{"Aesop":10,"Lean":1},"decl":"Lean.MVarId.getMVarDependencies","form":"call","modules":10,"references":11,"symbol":"l_Lean_MVarId_getMVarDependencies"},
+{"boxed":null,"by_library":{"Aesop":3},"decl":"Lean.MVarId.getMVarDependencies._boxed","form":"closure","modules":3,"references":3,"symbol":"l_Lean_MVarId_getMVarDependencies___boxed"},
+{"boxed":"l_Lean_Meta_collectMVars___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.collectMVars","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_collectMVars"},
+{"boxed":"l_Lean_Meta_getMVars___boxed","by_library":{"Aesop":3,"Batteries":4,"Lake":1,"Lean":74,"Mathlib":39,"Plausible":3,"Qq":4},"decl":"Lean.Meta.getMVars","form":"call","modules":59,"references":128,"symbol":"l_Lean_Meta_getMVars"},
+{"boxed":"l_Lean_Meta_getMVarsAtDecl___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.getMVarsAtDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_getMVarsAtDecl"},
+{"boxed":"l_Lean_Meta_getMVarsNoDelayed___boxed","by_library":{"Aesop":1,"Lean":10,"Mathlib":4},"decl":"Lean.Meta.getMVarsNoDelayed","form":"call","modules":15,"references":15,"symbol":"l_Lean_Meta_getMVarsNoDelayed"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.getMVarsNoDelayed._boxed","form":"closure","modules":1,"references":1,"symbol":"l_Lean_Meta_getMVarsNoDelayed___boxed"}
+]}

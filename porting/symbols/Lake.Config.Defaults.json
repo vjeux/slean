@@ -1,0 +1,10 @@
+{"module": "Lake.Config.Defaults", "symbols": [
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.Config.Defaults","form":"init","modules":3,"references":3,"symbol":"initialize_Lake_Config_Defaults"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.defaultBinDir","form":"global","modules":2,"references":6,"symbol":"l_Lake_defaultBinDir"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.defaultBuildDir","form":"global","modules":2,"references":6,"symbol":"l_Lake_defaultBuildDir"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.defaultIrDir","form":"global","modules":1,"references":3,"symbol":"l_Lake_defaultIrDir"},
+{"boxed":null,"by_library":{"Lake":14},"decl":"Lake.defaultLakeDir","form":"global","modules":4,"references":14,"symbol":"l_Lake_defaultLakeDir"},
+{"boxed":null,"by_library":{"Lake":6},"decl":"Lake.defaultLeanLibDir","form":"global","modules":2,"references":6,"symbol":"l_Lake_defaultLeanLibDir"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.defaultNativeLibDir","form":"global","modules":1,"references":3,"symbol":"l_Lake_defaultNativeLibDir"},
+{"boxed":null,"by_library":{"Lake":7},"decl":"Lake.defaultPackagesDir","form":"global","modules":2,"references":7,"symbol":"l_Lake_defaultPackagesDir"}
+]}
