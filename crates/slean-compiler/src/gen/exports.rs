@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: beedfbc748ac86c3
+//! ports.txt fingerprint: d2ad727f9f382785
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -214,10 +214,6 @@ lean_obj::export! {
         l_Lean_Compiler_LCNF_instHashableArg_hash___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instHashableArg.hash._redArg (boxed)
         l_Lean_Compiler_LCNF_instHashableLetValue_hash(u8, O) -> u64; // Lean.Compiler.LCNF.instHashableLetValue.hash def (UInt8, @& TObject) : UInt64
         l_Lean_Compiler_LCNF_instHashableLetValue_hash___boxed(O, O) -> O; // Lean.Compiler.LCNF.instHashableLetValue.hash (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDecl_default(u8) -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default def (UInt8) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDecl_default___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default (boxed)
-        l_Lean_Compiler_LCNF_instInhabitedDecl_default___redArg() -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default._redArg def (Void) : Object
-        l_Lean_Compiler_LCNF_instInhabitedDecl_default___redArg___boxed(O) -> O; // Lean.Compiler.LCNF.instInhabitedDecl.default._redArg (boxed)
     ];
     aliases [];
     globals [];
@@ -266,6 +262,11 @@ lean_obj::export! {
         red_arg l_Lean_Compiler_LCNF_instReprCtorInfo_repr___redArg(x0);
     }
     global l_Lean_Compiler_LCNF_instReprCtorInfo = crate::derived::lean_compiler_lcnf_inst_repr_ctor_info;
+    port "Lean.Compiler.LCNF.instInhabitedDecl.default" = crate::derived::lean_compiler_lcnf_inst_inhabited_decl_default {
+        fn l_Lean_Compiler_LCNF_instInhabitedDecl_default(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::lean::compiler::lcnf::basic::Decl;
+        boxed l_Lean_Compiler_LCNF_instInhabitedDecl_default___boxed;
+        red_arg l_Lean_Compiler_LCNF_instInhabitedDecl_default___redArg(void) boxed l_Lean_Compiler_LCNF_instInhabitedDecl_default___redArg___boxed;
+    }
     port "Lean.Compiler.LCNF.instInhabitedDeclValue.default" = crate::derived::lean_compiler_lcnf_inst_inhabited_decl_value_default {
         fn l_Lean_Compiler_LCNF_instInhabitedDeclValue_default(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity) -> lean_types::lean::compiler::lcnf::basic::DeclValue;
         boxed l_Lean_Compiler_LCNF_instInhabitedDeclValue_default___boxed;
