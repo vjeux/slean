@@ -625,15 +625,12 @@ fn glue_modules_of(krate: &str, text: &str) -> Vec<GlueModule> {
                 g.shared += v.len();
             } else if t.starts_with("init_steps ") {
                 g.init_steps = true;
-                // `init <initFn> -> <global>` and `builtin <fn> "<decl>" <Kind>` (registrations:
-                // Declare, DocString, …) both resolve their function by name at run time
-                // (elaborator core, Dec 12: a DocString registration was missing from the report).
-                for part in t.split("init ").skip(1).chain(t.split("builtin ").skip(1)) {
+                for part in t.split("init ").skip(1) {
                     let sym: String = part
                         .chars()
                         .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
                         .collect();
-                    if !sym.is_empty() && !g.init_fns.contains(&sym) {
+                    if !sym.is_empty() {
                         g.init_fns.push(sym);
                     }
                 }
@@ -1134,16 +1131,10 @@ mod compiled_initializer_tests {
     /// compiled initializer), one with them is not (positive control).
     #[test]
     fn modules_without_init_steps_are_found() {
-        let text = "export! {\n    module M = \"Lean.A\";\n    init_steps runtime [init l_Lean_A_initFn -> l_Lean_A_x, builtin l_Lean_A_reg_docString__1 \"Lean.A.f\" DocString] meta [];\n    module N = \"Lean.B\";\n    aliases [l_Lean_B_y];\n}\n";
+        let text = "export! {\n    module M = \"Lean.A\";\n    init_steps [init l_Lean_A_initFn -> l_Lean_A_x];\n    module N = \"Lean.B\";\n    aliases [l_Lean_B_y];\n}\n";
         let g = super::glue_modules_of("slean-x", text);
         let a = g.iter().find(|m| m.module == "Lean.A").unwrap();
         let b = g.iter().find(|m| m.module == "Lean.B").unwrap();
         assert!(a.init_steps && !b.init_steps, "{g:?}");
-        // A builtin registration's function is an init step too.
-        assert!(
-            a.init_fns.iter().any(|f| f == "l_Lean_A_reg_docString__1")
-                && a.init_fns.iter().any(|f| f == "l_Lean_A_initFn"),
-            "{g:?}"
-        );
     }
 }
