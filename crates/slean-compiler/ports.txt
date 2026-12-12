@@ -988,6 +988,13 @@ Lean.Compiler.LCNF.FloatLetIn.Decision.ofAlt = lcnf::float_let_in::entries::deci
 Lean.Compiler.LCNF.Decl.floatLetIn = lcnf::float_let_in::entries::decl_float_let_in_entry
 Lean.Compiler.LCNF.floatLetIn = lcnf::float_let_in::entries::float_let_in_pass
 Lean.Compiler.LCNF.floatLetIn._lam_0 = lcnf::float_let_in::entries::float_lam_0
+# The pass constructors of CSE, Simp and ElimDead (lcnf/pass_ctors.rs).
+Lean.Compiler.LCNF.cse = lcnf::pass_ctors::cse_pass
+Lean.Compiler.LCNF.cse._lam_0 = lcnf::pass_ctors::cse_lam_0
+Lean.Compiler.LCNF.simp = lcnf::pass_ctors::simp_pass
+Lean.Compiler.LCNF.simp._lam_1 = lcnf::pass_ctors::simp_lam_1
+Lean.Compiler.LCNF.simp._lam_0 = lcnf::pass_ctors::simp_lam_0 (via Lean.Compiler.LCNF.CompilerM)
+Lean.Compiler.LCNF.elimDeadVars = lcnf::pass_ctors::elim_dead_vars_pass
 Lean.Compiler.LCNF.reduceJpArity = lcnf::reduce_jp_arity::entries::reduce_jp_arity
 Lean.Compiler.LCNF.reduceJpArity._lam_0 = lcnf::reduce_jp_arity::entries::reduce_lam_0
 Lean.Compiler.LCNF.FloatLetIn.initialNewArms = lcnf::float_let_in::entries::initial_new_arms
