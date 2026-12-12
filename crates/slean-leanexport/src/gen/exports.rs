@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5d27411ea54780ed
+//! ports.txt fingerprint: c00c291dd2700f00
 
 lean_obj::export! {
     module leanexport_basic = "LeanExport.Basic";
@@ -126,9 +126,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_HashMap, runtime_initialize_Lean_Declaration, runtime_initialize_Init_Data_Array_GetLit, runtime_initialize_Init_Data_String_Search, runtime_initialize_Init_System_IO, runtime_initialize_Std_Internal_Parsec_String, runtime_initialize_Lean_Data_Json_Parser] meta [];
     forward [
-        l_List_toString___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseItem_spec__1(O) -> O; // List.toString._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseItem.spec_1 def (@& TObject) : Object
-        l_List_toString___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseItem_spec__1___boxed(O) -> O; // List.toString._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseItem.spec_1 (boxed)
-        l_Std_DHashMap_Internal_Raw_u2080_insert___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseAxiomInfo_spec__1___redArg(O, O, O) -> O; // Std.DHashMap.Internal.Raw₀.insert._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseAxiomInfo.spec_1._redArg def (Object, TObject, TObject) : Object
     ];
     aliases [];
     globals [];
@@ -148,6 +145,13 @@ lean_obj::export! {
     port "_private.LeanExport.Parse.0.LeanExport.Parse.addName" = crate::parse::add_name {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_addName(x0: lean_obj::Nat, x1: lean_types::init::prelude::Name, x2: lean_types::lean_export::parse::State, x3: void) -> eio lean_types::Prod<lean_obj::Obj, lean_types::lean_export::parse::State>;
         boxed l___private_LeanExport_Parse_0__LeanExport_Parse_addName___boxed;
+    }
+    port "List.toString._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseItem.spec_1" = crate::parse::list_string_to_string {
+        fn l_List_toString___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseItem_spec__1(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_List_toString___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseItem_spec__1___boxed;
+    }
+    port "Std.DHashMap.Internal.Raw₀.insert._at_._private.LeanExport.Parse.0.LeanExport.Parse.parseAxiomInfo.spec_1._redArg" = crate::parse::const_map_insert_red_arg {
+        fn l_Std_DHashMap_Internal_Raw_u2080_insert___at___00__private_LeanExport_Parse_0__LeanExport_Parse_parseAxiomInfo_spec__1___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.LeanExport.Parse.0.LeanExport.Parse.getLevel" = crate::parse::get_level {
         fn l___private_LeanExport_Parse_0__LeanExport_Parse_getLevel(x0: lean_obj::Nat, x1: lean_types::lean_export::parse::State, x2: void) -> eio lean_types::Prod<lean_types::lean::level::Level, lean_types::lean_export::parse::State>;
