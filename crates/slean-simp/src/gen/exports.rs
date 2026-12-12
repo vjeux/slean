@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 647b8598726bec40
+//! ports.txt fingerprint: 35b334ea681422df
 
 lean_obj::export! {
     module lean_meta_tactic_simp = "Lean.Meta.Tactic.Simp";
@@ -3987,8 +3987,10 @@ lean_obj::export! {
         l_Lean_Meta_Simp_simp___boxed = lean_simp(O, O, O, O, O, O, O, O, void) -> O; // Lean.Meta.Simp.simp (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_Simp_instInhabitedMethods, l_Lean_Meta_Simp_instInhabitedMethods_default];
-    globals [l_Lean_Meta_Simp_backward_dsimp_instances, l_Lean_Meta_Simp_instInhabitedContext, l_Lean_Meta_Simp_instInhabitedContext_default, l___private_Lean_Meta_Tactic_Simp_Types_0__Lean_Meta_Simp_MethodsRefPointed];
+    globals [l_Lean_Meta_Simp_backward_dsimp_instances, l___private_Lean_Meta_Tactic_Simp_Types_0__Lean_Meta_Simp_MethodsRefPointed];
     scalar_globals [];
+    global l_Lean_Meta_Simp_instInhabitedContext = crate::derived::lean_meta_simp_inst_inhabited_context;
+    global l_Lean_Meta_Simp_instInhabitedContext_default = crate::derived::lean_meta_simp_inst_inhabited_context_default;
     global l_Lean_Meta_Simp_instInhabitedDiagnostics = crate::derived::lean_meta_simp_inst_inhabited_diagnostics;
     global l_Lean_Meta_Simp_instInhabitedDiagnostics_default = crate::derived::lean_meta_simp_inst_inhabited_diagnostics_default;
     global l_Lean_Meta_Simp_instInhabitedResult = crate::derived::lean_meta_simp_inst_inhabited_result;

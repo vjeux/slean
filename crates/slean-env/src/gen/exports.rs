@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 9453a3661b3518e0
+//! ports.txt fingerprint: 2cef92309777cdcd
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1348,13 +1348,15 @@ lean_obj::export! {
         l_Lean_updateEnvAttributes___boxed = lean_update_env_attributes(O, void) -> O; // Lean.updateEnvAttributes (boxed, over its extern symbol)
     ];
     aliases [];
-    globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_instInhabitedAsyncConstantInfo, l_Lean_instInhabitedAsyncConstantInfo_default, l_Lean_persistentEnvExtensionsRef, l_Lean_Kernel_Environment___private__1, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
+    globals [l_Lean_debug_skipKernelTC, l_Lean_defHeightOverrideExt, l_Lean_persistentEnvExtensionsRef, l_Lean_Kernel_Environment___private__1, l___private_Lean_Environment_0__Lean_EnvExtension_envExtensionsRef, l___private_Lean_Environment_0__Lean_EnvExtension_numTrackedExtsRef];
     scalar_globals [];
     port "Lean.instBEqAsyncBranch.beq" = crate::derived::lean_inst_beq_async_branch_beq {
         fn l_Lean_instBEqAsyncBranch_beq(x0: u8 as lean_types::lean::environment::AsyncBranch, x1: u8 as lean_types::lean::environment::AsyncBranch) -> bool;
         boxed l_Lean_instBEqAsyncBranch_beq___boxed;
     }
     global l_Lean_instBEqAsyncBranch = crate::derived::lean_inst_beq_async_branch;
+    global l_Lean_instInhabitedAsyncConstantInfo = crate::derived::lean_inst_inhabited_async_constant_info;
+    global l_Lean_instInhabitedAsyncConstantInfo_default = crate::derived::lean_inst_inhabited_async_constant_info_default;
     port "Lean.instBEqConstantKind.beq" = crate::derived::lean_inst_beq_constant_kind_beq {
         fn l_Lean_instBEqConstantKind_beq(x0: u8 as lean_types::lean::environment::ConstantKind, x1: u8 as lean_types::lean::environment::ConstantKind) -> bool;
         boxed l_Lean_instBEqConstantKind_beq___boxed;

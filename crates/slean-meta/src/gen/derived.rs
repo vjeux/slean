@@ -199,6 +199,15 @@ pub fn lean_meta_inst_repr_congr_arg_kind() -> lean_types::init::data::repr::Rep
         lean_meta_inst_repr_congr_arg_kind_closure(),
     ))
 }
+/// `Lean.Meta.instInhabitedContext.default`.
+pub fn lean_meta_inst_inhabited_context_default() -> lean_types::lean::meta::basic::Context {
+    <lean_types::lean::meta::basic::Context as Inhabited>::default_value()
+}
+/// `Lean.Meta.instInhabitedContext`: its default (a one-field class is its field).
+pub fn lean_meta_inst_inhabited_context()
+-> lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Context> {
+    <lean_types::init::prelude::Inhabited<lean_types::lean::meta::basic::Context> as lean_types::init::prelude::InhabitedApi<lean_types::lean::meta::basic::Context>>::mk(<lean_types::lean::meta::basic::Context as Inhabited>::default_value())
+}
 /// `Lean.Meta.instBEqDefEqCacheKey.beq`.
 pub fn lean_meta_inst_beq_def_eq_cache_key_beq(
     a: &lean_types::lean::meta::basic::DefEqCacheKey,
