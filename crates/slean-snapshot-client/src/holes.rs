@@ -112,9 +112,37 @@ pub fn splice(text: &str, hole: &Hole, replacement: &str) -> String {
     )
 }
 
+/// The text a candidate tactic takes at a hole (spec 032 FR11): the tactic itself at a tactic
+/// hole, `(by …)` at a term-mode `sorry` (a capture's `holeKind` is `term`).
+pub fn hole_text(candidate: &str, term: bool) -> String {
+    if !term {
+        return candidate.to_string();
+    }
+    let lines: Vec<&str> = candidate.lines().collect();
+    if lines.len() <= 1 {
+        return format!("(by {candidate})");
+    }
+    let body: Vec<String> = lines.iter().map(|l| format!("  {l}")).collect();
+    format!("(by\n{})", body.join("\n"))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// spec 032 FR11: a candidate at a term-mode hole is spliced as `(by …)`.
+    #[test]
+    fn snapshot_client_term_hole_text() {
+        assert_eq!(hole_text("omega", false), "omega");
+        assert_eq!(hole_text("omega", true), "(by omega)");
+        assert_eq!(hole_text("intro x\nsimp", true), "(by\n  intro x\n  simp)");
+        let text = "theorem t : 0 + 1 = 1 := sorry\n";
+        let h = find_sorries(text)[0];
+        assert_eq!(
+            splice(text, &h, &hole_text("simp", true)),
+            "theorem t : 0 + 1 = 1 := (by simp)\n"
+        );
+    }
 
     /// spec 032 FR11: `sorry` tokens are found outside comments and strings, with LSP positions.
     #[test]

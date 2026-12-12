@@ -23,3 +23,8 @@ def double (n : Nat) : Nat := 2 * n
 
 theorem double_eq (n : Nat) : double n = n + n := by
   sorry
+
+-- Term-mode holes: a candidate goes back into the file as `(by …)`.
+theorem term_hole (n : Nat) : 0 + n = n := sorry
+
+theorem term_hole_arg (a b : Nat) (h : a = b) : b = a := Eq.symm sorry

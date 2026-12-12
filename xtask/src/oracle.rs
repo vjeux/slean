@@ -747,6 +747,9 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         // gate, which checks pass/fail only). About a second; first, so it fails fast.
         if let Some(b) = &bin {
             println!("{}", crate::startup::check(b, &crate::util::repo_root())?);
+            // spec 032: the proof-state snapshot RPC end to end (`cargo xtask snapshot test`,
+            // about 15 s): the server's hooks and the splice-back agreement with the reference.
+            println!("{}", crate::snapshot::gate(b)?);
         }
         let checked: Option<Vec<String>> = match &a.gate_check {
             Some(g) => Some(slean_oracle::gate::gate_modules(Some(g), &patterns)?),

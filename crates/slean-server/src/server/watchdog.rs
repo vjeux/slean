@@ -3338,12 +3338,16 @@ pub fn init_and_run_watchdog(
             LOption::some(LString::new("0.3.0")),
         )),
     );
+    // spec 032 FR1: the proof-state snapshot methods advertised in `capabilities.experimental`.
     lean_calls::lean::data::lsp::communication::write_lsp_response(
-        lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT
+        lean_calls::lean::data::json::from_to_json::basic::INST_TO_JSON_JSON
             .get()
             .clone(),
         o.clone(),
-        lean_types::lean::data::json_rpc::Response::mk(init_request.id().clone(), result),
+        lean_types::lean::data::json_rpc::Response::mk(
+            init_request.id().clone(),
+            crate::snapshot_rpc::initialize_result_json(result),
+        ),
     )?;
     let params = init_request.param().clone();
     let log_cfg_q = params

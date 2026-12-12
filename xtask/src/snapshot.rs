@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 use slean_oracle::process::{Spec, run};
-use slean_snapshot_client::holes::{Hole, find_sorries, splice};
+use slean_snapshot_client::holes::{Hole, find_sorries, hole_text, splice};
 use slean_snapshot_client::lsp::LspError;
 use slean_snapshot_client::session::{BranchArgs, SnapshotSession, rss_kib};
 use std::path::{Path, PathBuf};
@@ -219,13 +219,17 @@ fn run_lean(
 struct Checks {
     passed: usize,
     failed: Vec<String>,
+    /// Print every check, not only the failed ones.
+    verbose: bool,
 }
 
 impl Checks {
     fn check(&mut self, what: &str, ok: bool, detail: impl FnOnce() -> String) {
         if ok {
             self.passed += 1;
-            println!("  ok   {what}");
+            if self.verbose {
+                println!("  ok   {what}");
+            }
         } else {
             let d = detail();
             println!("  FAIL {what}: {d}");
@@ -279,6 +283,8 @@ fn e2e_candidates() -> Vec<Vec<&'static str>> {
             "rfl",
             "omega",
         ],
+        vec!["omega", "simp", "rfl", "exact Nat.add_zero n"],
+        vec!["exact h", "omega", "rfl", "exact h.symm"],
     ]
 }
 
@@ -288,9 +294,28 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         .map(PathBuf::from)
         .unwrap_or_else(default_slean);
     let reference = reference_lean(a)?;
+    run_test(&slean, &reference, a.value("keep").map(PathBuf::from), true).map(|_| ())
+}
+
+/// The landing gate's step (spec 004 FR2; spec 032): the end-to-end test against `slean`, its
+/// checks quiet unless one fails; the verdict line.
+pub fn gate(slean: &Path) -> Result<String, String> {
+    let reference = crate::gen_check::lean_sysroot()?.join("bin/lean");
+    run_test(slean, &reference, None, false)
+}
+
+/// `cargo xtask snapshot test`: the end-to-end checks; the verdict line, or an error naming the
+/// failed checks.
+fn run_test(
+    slean: &Path,
+    reference: &Path,
+    keep: Option<PathBuf>,
+    verbose: bool,
+) -> Result<String, String> {
+    let (slean, reference) = (slean.to_path_buf(), reference.to_path_buf());
     let src = crate::util::repo_root().join("tests/snapshot/e2e.lean");
-    let dir = match a.value("keep") {
-        Some(d) => PathBuf::from(d),
+    let dir = match &keep {
+        Some(d) => d.clone(),
         None => std::env::temp_dir().join(format!("slean-snapshot-test-{}", std::process::id())),
     };
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -310,12 +335,24 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     let mut c = Checks {
         passed: 0,
         failed: vec![],
+        verbose,
     };
-    println!("snapshot test: {} on {}", slean.display(), file.display());
+    if verbose {
+        println!("snapshot test: {} on {}", slean.display(), file.display());
+    }
     let mut s = SnapshotSession::open(&slean, &file, &[], Some(&dir.join("server.stderr")))?;
 
     // FR1, FR6: capability ping, answered by the watchdog without a document and by the worker
-    // with one.
+    // with one; the methods advertised in `initialize`, beside Lean's own capabilities.
+    let exp = &s.init["capabilities"]["experimental"];
+    c.check(
+        "initialize advertises sleanSnapshotRpc beside Lean's capabilities",
+        exp["sleanSnapshotRpc"] == true
+            && exp.get("rpcProvider").is_some()
+            && exp.get("moduleHierarchyProvider").is_some()
+            && s.init["capabilities"]["hoverProvider"] == true,
+        || s.init.to_string(),
+    );
     let ping = s
         .client
         .request("$/slean/snapshotPing", json!({}), Duration::from_secs(60))
@@ -336,11 +373,13 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
 
     // FR2: captures.
     let mut ids = vec![];
+    let mut kinds = vec![];
     for (i, h) in holes.iter().enumerate() {
         let cap = s
             .capture(h.line, h.character, Some(600_000))
             .map_err(|e| format!("capture hole {i}: {e}"))?;
         let goals = cap["goals"].as_array().cloned().unwrap_or_default();
+        kinds.push(cap["holeKind"] == "term");
         c.check(
             &format!("capture hole {i} has goals"),
             !goals.is_empty(),
@@ -367,6 +406,23 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         "capture outside a proof is an invalid-params error",
         matches!(err, Err(LspError::Rpc { code: -32602, .. })),
         || format!("{err:?}"),
+    );
+    // FR2: term-mode `sorry` holes (the last two of the file).
+    let n_holes = holes.len();
+    c.check(
+        "term-mode holes are captured as such, the others as tactic holes",
+        kinds.iter().filter(|k| **k).count() == 2 && kinds[n_holes - 2] && kinds[n_holes - 1],
+        || format!("{kinds:?}"),
+    );
+    let term_cap = s
+        .capture(holes[n_holes - 1].line, holes[n_holes - 1].character, None)
+        .map_err(|e| format!("capture: {e}"))?;
+    c.check(
+        "a term-mode hole's goal is its expected type, in its local context",
+        term_cap["goals"][0]
+            .as_str()
+            .is_some_and(|g| g.contains("h : a = b") && g.trim_end().ends_with("⊢ a = b")),
+        || term_cap.to_string(),
     );
 
     // FR3: branches, parallel and sequential, identical verdicts.
@@ -742,7 +798,8 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
             > 0;
         for (j, cand) in cands[i].iter().enumerate() {
             let f = dir.join(format!("Splice_{i}_{j}.lean"));
-            std::fs::write(&f, splice(&text, h, cand)).map_err(|e| e.to_string())?;
+            std::fs::write(&f, splice(&text, h, &hole_text(cand, kinds[i])))
+                .map_err(|e| e.to_string())?;
             let (out, _) = run_lean(
                 &reference,
                 &f,
@@ -766,21 +823,24 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
         || disagreements.join("; "),
     );
 
-    println!(
+    let verdict = format!(
         "snapshot test: {} passed, {} failed",
         c.passed,
         c.failed.len()
     );
+    if verbose {
+        println!("{verdict}");
+    }
     if c.failed.is_empty() {
-        if a.value("keep").is_none() {
+        if keep.is_none() {
             let _ = std::fs::remove_dir_all(&dir);
         }
-        Ok(())
+        Ok(verdict)
     } else {
         Err(format!(
-            "{} checks failed (outputs in {})",
-            c.failed.len(),
-            dir.display()
+            "{verdict} (outputs in {}): {}",
+            dir.display(),
+            c.failed.join("; ")
         ))
     }
 }
@@ -862,11 +922,13 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     let rss_before = worker.and_then(rss_kib);
     let t_cap = Instant::now();
     let mut ids = vec![];
+    let mut kinds = vec![];
     for h in &holes {
         let cap = s
             .capture(h.line, h.character, None)
             .map_err(|e| format!("capture {}:{}: {e}", h.line, h.character))?;
         ids.push(cap["snapshotId"].as_str().unwrap_or_default().to_string());
+        kinds.push(cap["holeKind"] == "term");
     }
     let capture_s = t_cap.elapsed().as_secs_f64();
     let rss_captured = worker.and_then(rss_kib);
@@ -940,7 +1002,8 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     for (i, h) in holes.iter().enumerate() {
         for (j, cand) in candidates.iter().enumerate() {
             let f = dir.join(format!("Cold_{i}_{j}.lean"));
-            std::fs::write(&f, splice(&text, h, cand)).map_err(|e| e.to_string())?;
+            std::fs::write(&f, splice(&text, h, &hole_text(cand, kinds[i])))
+                .map_err(|e| e.to_string())?;
             pairs.push((i, j, f));
         }
     }
@@ -1018,7 +1081,7 @@ fn bench(a: &crate::util::Args) -> Result<(), String> {
     let mut winners = vec![];
     for (i, h) in holes.iter().enumerate().rev() {
         if let Some(j) = snap_verdicts[i].iter().position(|&v| v) {
-            spliced = splice(&spliced, h, &candidates[j]);
+            spliced = splice(&spliced, h, &hole_text(&candidates[j], kinds[i]));
             winners.push((i, candidates[j].clone()));
         }
     }

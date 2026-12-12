@@ -13,16 +13,18 @@ use super::protocol::{CandidateOut, MessageOut, ms};
 use crate::server::file_worker::request_handling::handlers::{find_goals_at_q, format_to_string};
 use lean_calls::lean::data::lsp::utf16;
 use lean_obj::{LArray, LString, Nat, Obj, Shared, Value};
+use lean_types::init::prelude::PosRaw;
 use lean_types::init::prelude::{Except, ExceptView, Name};
 use lean_types::init::system::cancel_token::CancelToken;
 use lean_types::lean::core_m::{Context as CoreContext, State as CoreState};
 use lean_types::lean::data::lsp::basic_aux::Position as LspPosition;
 use lean_types::lean::declaration::{ConstantVal, Declaration, TheoremVal};
-use lean_types::lean::elab::info_tree::types::ContextInfo;
+use lean_types::lean::elab::info_tree::types::{ContextInfo, Info};
 use lean_types::lean::elab::info_tree::util::GoalsAtResult;
 use lean_types::lean::elab::term::term_elab_m::{Context as TermContext, TacticState, TermState};
 use lean_types::lean::environment::LeanEnvironment;
 use lean_types::lean::expr::{Expr, MVarId};
+use lean_types::lean::local_context::LocalContext;
 use lean_types::lean::meta::basic::{Context as MetaContext, State as MetaState};
 use lean_types::lean::server::file_worker::utils::EditableDocument;
 use lean_types::lean::server::server_task::ServerTask;
@@ -52,6 +54,9 @@ pub struct ProofState {
     pub depth: u32,
     /// The document version the root was captured from.
     pub version: i64,
+    /// What the root was captured on: `tactic` (a tactic's goals) or `term` (a term-mode
+    /// `sorry`, whose candidates are spliced back as `by …`).
+    pub hole_kind: &'static str,
 }
 
 /// Why a capture failed.
@@ -169,6 +174,7 @@ struct Captured {
     core_state: Shared<CoreState>,
     meta_ctx: Shared<MetaContext>,
     meta_state: Shared<MetaState>,
+    goals: Shared<List<MVarId>>,
     goals_pp: Vec<String>,
     /// The constants the goals' types and local contexts mention.
     constants: Vec<Shared<Name>>,
@@ -221,24 +227,42 @@ pub fn capture(
     wait_task(task.task(), deadline, cancelled)?;
     let found: LOption<List<GoalsAtResult>> = Value::from_obj(task.task().get().clone());
     let at = format!("{}:{}", line, character);
-    let Some(first) = found.get().and_then(|rs| rs.iter().next().cloned()) else {
-        return Err(CaptureError::NoState(format!(
-            "no tactic proof state at {at} (put the position on a tactic such as `sorry`)"
-        )));
+    // The tactic goals at the position, else a term-mode `sorry` there (spec 032 FR2).
+    let (ci, lctx, target) = match found.get().and_then(|rs| rs.iter().next().cloned()) {
+        Some(first) => {
+            let (ci, ti) = (first.ctx_info().clone(), first.tactic_info().clone());
+            let (goals, mctx) = if first.use_after() {
+                (ti.goals_after().clone(), ti.mctx_after().clone())
+            } else {
+                (ti.goals_before().clone(), ti.mctx_before().clone())
+            };
+            if goals.is_nil() {
+                return Err(CaptureError::NoState(format!("no goals at {at}")));
+            }
+            let cci = ci.to_command_context_info().clone().with_mctx(mctx);
+            let ci: ContextInfo = ci.with_to_command_context_info(cci);
+            (
+                ci,
+                lean_calls::lean::local_context::EMPTY.get().clone(),
+                Target::Goals(Shared::new(goals)),
+            )
+        }
+        None => match term_sorry_at(&core, &text, &pos, deadline, cancelled)? {
+            Some(found) => found,
+            None => {
+                return Err(CaptureError::NoState(format!(
+                    "no proof state at {at} (put the position on a tactic or on a `sorry`)"
+                )));
+            }
+        },
     };
-    let (ci, ti) = (first.ctx_info().clone(), first.tactic_info().clone());
-    let (goals, mctx) = if first.use_after() {
-        (ti.goals_after().clone(), ti.mctx_after().clone())
-    } else {
-        (ti.goals_before().clone(), ti.mctx_before().clone())
+    let hole_kind = match target {
+        Target::Goals(_) => "tactic",
+        Target::TermSorry { .. } => "term",
     };
-    if goals.is_nil() {
-        return Err(CaptureError::NoState(format!("no goals at {at}")));
-    }
-    let cci = ci.to_command_context_info().clone().with_mctx(mctx);
+    let cci = ci.to_command_context_info().clone();
     let options = cci.options().clone();
     let ctx_env = cci.env().clone();
-    let ci: ContextInfo = ci.with_to_command_context_info(cci);
     let parent_decl = ci.parent_decl_q().get().cloned();
 
     // The environment the command started from, to elaborate candidates without the
@@ -255,12 +279,36 @@ pub fn capture(
         .and_then(|c| env_before_command(core.init_snap(), c));
 
     let out: Arc<Mutex<Option<Captured>>> = Arc::new(Mutex::new(None));
-    let (out2, goals2) = (out.clone(), Shared::new(goals.clone()));
+    let (out2, target2) = (out.clone(), Arc::new(target));
     let act =
         crate::support::closure_monadic_fn::<lean_types::monad::MetaFamily>(0, move |m, _| {
+            let goals = match &*target2 {
+                Target::Goals(g) => g.get().clone(),
+                // A goal for the `sorry`: a fresh synthetic opaque metavariable of its expected
+                // type (the `sorry`'s own type without one), in its local context.
+                Target::TermSorry { ty, expr } => {
+                    let t = match ty {
+                        Some(t) => m.instantiate_mvars(t.get().clone()),
+                        None => m.infer_type(expr.get().clone()).map_err(Value::into_obj)?,
+                    };
+                    let g = lean_calls::lean::meta::basic::mk_fresh_expr_m_var(
+                        m,
+                        LOption::some(t),
+                        SYNTHETIC_OPAQUE,
+                        Name::anonymous(),
+                    )
+                    .map_err(Value::into_obj)?;
+                    match g.view() {
+                        lean_types::lean::expr::ExprView::Mvar { mvar_id } => {
+                            List::from_vec(vec![mvar_id.clone()])
+                        }
+                        _ => unreachable!("mkFreshExprMVar makes a metavariable"),
+                    }
+                }
+            };
             let mut goals_pp = Vec::new();
             let mut constants = Vec::new();
-            for g in goals2.get().iter() {
+            for g in goals.iter() {
                 goals_pp.push(pp_goal(m, g));
                 let decl = m.get_mvar_decl(g).map_err(Value::into_obj)?;
                 constants_of(m, decl.r#type().clone(), &mut constants);
@@ -278,6 +326,7 @@ pub fn capture(
                 core_state: Shared::new(m.inner().get_state()),
                 meta_ctx: Shared::new(m.ctx().clone()),
                 meta_state: Shared::new(m.get_state()),
+                goals: Shared::new(goals),
                 goals_pp,
                 constants: constants.into_iter().map(Shared::new).collect(),
             };
@@ -286,7 +335,7 @@ pub fn capture(
         });
     lean_calls::lean::elab::info_tree::main::context_info_run_meta_m::<Obj>(
         ci,
-        lean_calls::lean::local_context::EMPTY.get().clone(),
+        lctx,
         act.into_obj(),
     )
     .map_err(|e| {
@@ -315,7 +364,7 @@ pub fn capture(
                 core_state.with_env(lean_calls::lean::environment::set_exporting(e, false));
         }
         None => {
-            if let Some(d) = parent_decl
+            if let Some(d) = parent_decl.clone()
                 && lean_calls::lean::environment::contains(ctx_env, d.clone(), false)
             {
                 guard = Some(Shared::new(d));
@@ -332,7 +381,7 @@ pub fn capture(
         .with_file_name(LString::new("<snapshot>"))
         .with_max_heartbeats(max_heartbeats_of(&options, None));
     let core_ctx = c.core_ctx.get().clone().with_to_cold(cold);
-    let term_ctx = default_term_context().with_decl_name_q(match ci_parent(&first) {
+    let term_ctx = default_term_context().with_decl_name_q(match parent_decl {
         Some(n) => LOption::some(n),
         None => LOption::none(),
     });
@@ -347,17 +396,97 @@ pub fn capture(
                 .get()
                 .clone(),
         ),
-        goals: Shared::new(goals),
+        goals: c.goals,
         guard,
         goals_pp: c.goals_pp,
         depth: 0,
         version,
+        hole_kind,
     })
 }
 
-/// The declaration the goals belong to (`ContextInfo.parentDecl?`).
-fn ci_parent(r: &GoalsAtResult) -> Option<Name> {
-    r.ctx_info().parent_decl_q().get().cloned()
+/// What a capture found at its position.
+enum Target {
+    /// The goals of the tactic there.
+    Goals(Shared<List<MVarId>>),
+    /// A term-mode `sorry`: its expected type, and the elaborated `sorry` for its type when it
+    /// has none.
+    TermSorry {
+        ty: Option<Shared<Expr>>,
+        expr: Shared<Expr>,
+    },
+}
+
+/// `MetavarKind.syntheticOpaque`, the kind of the goals a tactic block works on.
+const SYNTHETIC_OPAQUE: u8 = 2;
+
+/// The smallest term-mode `sorry` whose syntax covers `pos`, with its context: `findCmdDataAtPos`
+/// for the command's info tree, then `InfoTree.smallestInfo?` over the `sorry` terms
+/// (Lean/Server/InfoUtils.lean).
+fn term_sorry_at(
+    core: &lean_types::lean::server::file_worker::utils::EditableDocumentCore,
+    text: &lean_types::lean::data::position::FileMap,
+    pos: &PosRaw,
+    deadline: Option<Instant>,
+    cancelled: &dyn Fn() -> bool,
+) -> Result<Option<(ContextInfo, LocalContext, Target)>, CaptureError> {
+    let data = lean_calls::lean::language::lean::util::find_cmd_data_at_pos(
+        core.init_snap().clone(),
+        text.clone(),
+        pos.clone(),
+        true,
+    );
+    wait_task(&data, deadline, cancelled)?;
+    let Some(pair) = data.get().get().cloned() else {
+        return Ok(None);
+    };
+    let at = pos.byte_idx().to_small().unwrap_or(usize::MAX);
+    // `Lean.Parser.Term.sorry`, the kind of a `sorry` term.
+    let sorry_kind = Shared::new(crate::support::name(&["Lean", "Parser", "Term", "sorry"]));
+    let p = crate::support::closure_fn(1, move |args| {
+        let info = Info::from_obj(crate::support::arg1(args));
+        let hit = match info.view() {
+            lean_types::lean::elab::info_tree::types::InfoView::OfTermInfo { i } => {
+                let stx = i.to_elab_info().stx();
+                let kind = lean_calls::init::prelude::get_kind(stx.clone());
+                kind == *sorry_kind.get()
+                    && covers(
+                        lean_calls::init::prelude::syntax_get_pos_q(stx, true)
+                            .get()
+                            .cloned(),
+                        lean_calls::init::prelude::syntax_get_tail_pos_q(stx, true)
+                            .get()
+                            .cloned(),
+                        at,
+                    )
+            }
+            _ => false,
+        };
+        Obj::boxed(usize::from(hit))
+    });
+    let found =
+        lean_calls::lean::elab::info_tree::util::smallest_info_q(p.into_obj(), pair.snd().clone());
+    let Some(found) = found.get() else {
+        return Ok(None);
+    };
+    let (ci, info) = (found.fst().clone(), found.snd().clone());
+    let lean_types::lean::elab::info_tree::types::InfoView::OfTermInfo { i } = info.view() else {
+        return Ok(None);
+    };
+    Ok(Some((
+        ci,
+        i.lctx().clone(),
+        Target::TermSorry {
+            ty: i.expected_type_q().get().cloned().map(Shared::new),
+            expr: Shared::new(i.expr().clone()),
+        },
+    )))
+}
+
+/// Whether the byte range `[start, stop]` covers `at`.
+fn covers(start: Option<PosRaw>, stop: Option<PosRaw>, at: usize) -> bool {
+    let idx = |p: Option<PosRaw>| p.and_then(|p| p.byte_idx().to_small());
+    matches!((idx(start), idx(stop)), (Some(a), Some(b)) if a <= at && at <= b)
 }
 
 /// How a candidate runs.
@@ -744,6 +873,7 @@ pub fn run_candidate(
                 goals_pp: s.remaining_pp,
                 depth: parent.depth + 1,
                 version: parent.version,
+                hole_kind: parent.hole_kind,
             });
         }
     }

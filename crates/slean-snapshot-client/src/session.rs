@@ -33,6 +33,8 @@ pub struct SnapshotSession {
     pub text: String,
     /// The document version last sent.
     pub version: u64,
+    /// The server's `initialize` result.
+    pub init: Value,
 }
 
 impl SnapshotSession {
@@ -50,7 +52,7 @@ impl SnapshotSession {
         let dir = path.parent().unwrap_or(Path::new("/")).to_path_buf();
         let mut client = LspClient::spawn(lean, &["--server"], &dir, envs, stderr_to)
             .map_err(|e| format!("{}: {e}", lean.display()))?;
-        client
+        let init = client
             .initialize(Duration::from_secs(120))
             .map_err(|e| format!("initialize: {e}"))?;
         let uri = file_uri(&path);
@@ -69,6 +71,7 @@ impl SnapshotSession {
             path,
             text,
             version: 1,
+            init,
         })
     }
 

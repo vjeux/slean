@@ -143,6 +143,29 @@ fn ping_json(table: Option<&SnapshotStore<Arc<ProofState>>>) -> JsonValue {
     v
 }
 
+/// The watchdog's `initialize` result as JSON, the snapshot methods advertised beside Lean's
+/// own experimental capabilities (spec 032 FR1): `capabilities.experimental.sleanSnapshotRpc`.
+pub fn initialize_result_json(
+    result: lean_types::lean::data::lsp::init_shutdown::InitializeResult,
+) -> Json {
+    let inst = lean_calls::lean::data::lsp::init_shutdown::INST_TO_JSON_INITIALIZE_RESULT.get();
+    let j = Json::from_obj(
+        lean_obj::closure::Closure::cast_ref(inst.as_obj()).apply1(result.into_obj()),
+    );
+    let Ok(mut v) = to_serde(j.clone()) else {
+        return j;
+    };
+    let Some(caps) = v.get_mut("capabilities").and_then(JsonValue::as_object_mut) else {
+        return j;
+    };
+    let exp = caps.entry("experimental").or_insert_with(|| json!({}));
+    let Some(exp) = exp.as_object_mut() else {
+        return j;
+    };
+    exp.insert("sleanSnapshotRpc".into(), json!(true));
+    to_lean_json(&v)
+}
+
 // ---------------------------------------------------------------------------------------------
 // The file worker's handlers.
 
@@ -235,10 +258,12 @@ fn capture(rc: &RequestContext, p: &protocol::CaptureParams) -> Result<JsonValue
             }
         })?;
     let (goals, version, guarded) = (state.goals_pp.clone(), state.version, state.guard.is_some());
+    let hole_kind = state.hole_kind;
     let id = store().insert(Arc::new(state));
     Ok(json!({
         "snapshotId": id,
         "goals": goals,
+        "holeKind": hole_kind,
         "version": version,
         "line": p.line,
         "character": p.character,
