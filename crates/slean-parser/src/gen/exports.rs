@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f9e9700b19b4c2ab
+//! ports.txt fingerprint: 2c20c12a2d42e14b
 
 lean_obj::export! {
     module lean_docstring_extension = "Lean.DocString.Extension";
@@ -2340,6 +2340,10 @@ lean_obj::export! {
         boxed l_Lean_Parser_indexed___boxed;
         red_arg l_Lean_Parser_indexed___redArg(x1 borrowed, x2, x3, x4) boxed l_Lean_Parser_indexed___redArg___boxed;
     }
+    port "_private.Lean.Parser.Basic.0.Lean.Parser.isHexDigit" = crate::safe::entries::is_hex_digit {
+        fn l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit(x0: char) -> bool;
+        boxed l___private_Lean_Parser_Basic_0__Lean_Parser_isHexDigit___boxed;
+    }
     port "Lean.Parser.invalidLongestMatchParser" = crate::safe::entries::invalid_longest_match_parser {
         fn l_Lean_Parser_invalidLongestMatchParser(x0: lean_types::lean::parser::types::ParserState) -> lean_types::lean::parser::types::ParserState;
     }
@@ -3661,6 +3665,10 @@ lean_obj::export! {
     port "Lean.Parser.instBEqCacheableParserContext.unsafe_2" = crate::safe::entries::inst_b_eq_cacheable_parser_context_unsafe_2 {
         fn l_Lean_Parser_instBEqCacheableParserContext_unsafe__2(x0: &lean_types::lean::parser::types::CacheableParserContext, x1: &lean_types::lean::parser::types::CacheableParserContext) -> bool;
         boxed l_Lean_Parser_instBEqCacheableParserContext_unsafe__2___boxed;
+    }
+    port "Lean.Parser.instBEqCacheableParserContext._lam_0" = crate::safe::entries::inst_b_eq_cacheable_parser_context_lam_0 {
+        fn l_Lean_Parser_instBEqCacheableParserContext___lam__0(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> u8;
+        boxed l_Lean_Parser_instBEqCacheableParserContext___lam__0___boxed;
     }
     port "Lean.Parser.mkAtom" = crate::safe::entries::mk_atom {
         fn l_Lean_Parser_mkAtom(x0: lean_types::init::prelude::SourceInfo, x1: lean_obj::LString) -> lean_types::init::prelude::Syntax;
