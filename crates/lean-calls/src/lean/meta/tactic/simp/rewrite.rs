@@ -35,8 +35,3 @@ lean_obj::import! {
     #[slot]
     pub fn try_theorem_q(m: &mut lean_types::monad::MetaSimpM<'_>, e0: lean_types::lean::expr::Expr, thm1: lean_types::lean::meta::tactic::simp::simp_theorems::SimpTheorem) -> core::result::Result<lean_types::Option<lean_types::lean::meta::tactic::simp::types::Result>, lean_types::lean::exception::Exception> = "l_Lean_Meta_Simp_tryTheorem_x3f"(e0, thm1, m..7);
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logWarning._at_._private.Lean.Meta.Tactic.Simp.Rewrite.0.Lean.Meta.Simp.rewrite?.rewriteUsingIndex?.spec_1` (calls-aux.txt)
-    pub fn log_warning_at_rewrite_using_index(m: &mut lean_types::monad::MetaSimpM<'_>, msg_data: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logWarning___at___00__private_Lean_Meta_Tactic_Simp_Rewrite_0__Lean_Meta_Simp_rewrite_x3f_rewriteUsingIndex_x3f_spec__1"(msg_data, m..7);
-}

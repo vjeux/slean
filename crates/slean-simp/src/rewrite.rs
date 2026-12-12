@@ -602,7 +602,7 @@ fn check_def_eq_attr(m: &mut SimpM<'_>, thm: &SimpTheorem) -> R<()> {
         &|m| crate::simp_theorems::is_rfl_proof(m, &proof),
     )?;
     if is_rfl_old {
-        lc::meta::tactic::simp::rewrite::log_warning_at_rewrite_using_index(
+        slean_core::rt::log::log_warning(
             m,
             m!("theorem ", thm.proof().clone(), " is no longer rfl"),
         )?;
