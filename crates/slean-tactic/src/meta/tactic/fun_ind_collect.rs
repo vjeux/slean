@@ -228,3 +228,17 @@ pub mod exports {
         o
     }
 }
+
+/// `instEmptyCollectionSeenCalls`: `⟨#[], {}⟩` (no calls, an empty seen set; the empty set's
+/// layout does not depend on its key type).
+pub fn inst_empty_collection_seen_calls()
+-> lean_types::lean::meta::tactic::fun_ind_collect::SeenCalls {
+    use lean_types::lean::meta::tactic::fun_ind_collect::{SeenCalls, SeenCallsApi as _};
+    let empty: lean_types::lean_std::data::hash_set::basic::HashSet<
+        lean_types::init::prelude::Name,
+    > = lean_containers::hash_set::HashSetExt::empty();
+    SeenCalls::mk(
+        lean_obj::LArray::new(),
+        lean_obj::Value::from_obj(empty.into_obj()),
+    )
+}
