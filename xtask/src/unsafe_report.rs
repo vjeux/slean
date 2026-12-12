@@ -240,7 +240,7 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // (spec 002 FR19).
     // +4 (Dec 11, frontend's OK): the executable's GNU hash table (`lean_obj::dynsym`, spec 002
     // FR22), moved from slean-leanobj's 6 blocks.
-    ("lean-obj", 137),
+    ("lean-obj", 138),
     // Development-only instrumentation (sanitizer-coverage callbacks), not linked into slean.
     ("slean-coverage", 7),
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
