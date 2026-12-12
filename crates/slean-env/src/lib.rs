@@ -8,6 +8,7 @@
 pub mod add_decl;
 pub mod attributes;
 pub mod auto_decl;
+pub mod builtin_doc_attr;
 pub mod class;
 pub mod collect_axioms;
 pub mod compacted_region;

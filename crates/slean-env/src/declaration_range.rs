@@ -202,3 +202,25 @@ pub fn find_declaration_ranges_q(
         })
     })
 }
+
+/// `findDeclarationRanges? declName` at the environment `env`, for direct-style `CoreM` callers
+/// (`declareBuiltinDocStringAndRanges`): the steps of [`find_declaration_ranges_q`], the builtin
+/// table read directly (added by kernel perf for `Lean.BuiltinDocAttr`).
+pub fn find_declaration_ranges_env(env: LeanEnvironment, decl: &Name) -> Option<Obj> {
+    let parent = lean_calls::lean::aux_recursor::is_aux_recursor(env.clone(), decl.clone())
+        || lean_calls::lean::aux_recursor::is_no_confusion(env.clone(), decl.clone())
+        || crate::monad_env::is_rec_core(env.clone(), decl.clone());
+    let key = if parent {
+        slean_data::data::name::get_prefix(decl)
+    } else {
+        decl.clone()
+    };
+    if let Some(r) = find_core(env, key).get() {
+        return Some(r.clone());
+    }
+    let table = LeanRef::<Obj>::new(BUILTIN_DECL_RANGES.get().clone())
+        .expect("builtinDeclRanges: an IO.Ref")
+        .get();
+    lean_containers::tree_map::raw::get_entry(&name_cmp, &table, decl.as_obj())
+        .map(|(_, v)| v.clone())
+}

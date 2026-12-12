@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: f342c067dbc23f20
+//! ports.txt fingerprint: 523afa43cd0a2eb8
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -449,6 +449,42 @@ lean_obj::export! {
         fn l_Lean_isAutoDeclOrPrivate__Internal(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_isAutoDeclOrPrivate__Internal___boxed;
         red_arg l_Lean_isAutoDeclOrPrivate__Internal___redArg(x0, x2 borrowed, void) boxed l_Lean_isAutoDeclOrPrivate__Internal___redArg___boxed;
+    }
+}
+
+lean_obj::export! {
+    module lean_builtindocattr = "Lean.BuiltinDocAttr";
+    initializers runtime_initialize_Lean_BuiltinDocAttr, meta_initialize_Lean_BuiltinDocAttr, initialize_Lean_BuiltinDocAttr;
+    imports [
+        Lean_Compiler_InitAttr: runtime_initialize_Lean_Compiler_InitAttr, initialize_Lean_Compiler_InitAttr;
+        Lean_DocString_Markdown: runtime_initialize_Lean_DocString_Markdown, initialize_Lean_DocString_Markdown;
+    ];
+    phases runtime [runtime_initialize_Lean_Compiler_InitAttr, runtime_initialize_Lean_DocString_Markdown] meta [];
+    forward [
+    ];
+    aliases [];
+    globals [];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_BuiltinDocAttr_0__Lean_initFn_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2_, init l___private_Lean_BuiltinDocAttr_0__Lean_initFn___regBuiltin___private_Lean_BuiltinDocAttr_0__Lean_initFn_docString__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2_] meta [];
+    port "Lean.declareBuiltinDocStringAndRanges" = crate::builtin_doc_attr::declare_builtin_doc_string_and_ranges {
+        fn l_Lean_declareBuiltinDocStringAndRanges(x0: lean_types::init::prelude::Name, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
+        boxed l_Lean_declareBuiltinDocStringAndRanges___boxed;
+    }
+    port "_private.Lean.BuiltinDocAttr.0.Lean.initFn._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2" = crate::builtin_doc_attr::init_fn {
+        fn l___private_Lean_BuiltinDocAttr_0__Lean_initFn_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_BuiltinDocAttr_0__Lean_initFn_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_0._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2" = crate::builtin_doc_attr::add {
+        fn l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__0_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: u8, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__0_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.BuiltinDocAttr.0.Lean.initFn._lam_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2" = crate::builtin_doc_attr::erase {
+        fn l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2_(x0: lean_obj::Obj, x1: &lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
+        boxed l___private_Lean_BuiltinDocAttr_0__Lean_initFn___lam__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocAttr.0.Lean.initFn.docString_1._@.Lean.BuiltinDocAttr.939411776._hygCtx._hyg.2" = crate::builtin_doc_attr::init_fn_doc_string {
+        fn l___private_Lean_BuiltinDocAttr_0__Lean_initFn___regBuiltin___private_Lean_BuiltinDocAttr_0__Lean_initFn_docString__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_BuiltinDocAttr_0__Lean_initFn___regBuiltin___private_Lean_BuiltinDocAttr_0__Lean_initFn_docString__1_00___x40_Lean_BuiltinDocAttr_939411776____hygCtx___hyg_2____boxed;
     }
 }
 
@@ -4474,5 +4510,5 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
-    entry_points [lean_adddecl, lean_attributes, lean_autodecl, lean_class, lean_compactedregion, lean_corem, lean_declarationrange, lean_deprecatedmodule, lean_envextension, lean_environment, lean_errorexplanation, lean_exception, lean_extramoduses, lean_hygiene, lean_internalexceptionid, lean_keyeddeclsattribute, lean_labelattribute, lean_loaddynlib, lean_log, lean_monadenv, lean_namespace, lean_prettyprinter_delaborator_attributes, lean_reducibilityattrs, lean_replay, lean_resolvename, lean_scopedenvextension, lean_setup, lean_structure, lean_util_collectaxioms, lean_util_ppext, lean_util_safeexponentiation];
+    entry_points [lean_adddecl, lean_attributes, lean_autodecl, lean_builtindocattr, lean_class, lean_compactedregion, lean_corem, lean_declarationrange, lean_deprecatedmodule, lean_envextension, lean_environment, lean_errorexplanation, lean_exception, lean_extramoduses, lean_hygiene, lean_internalexceptionid, lean_keyeddeclsattribute, lean_labelattribute, lean_loaddynlib, lean_log, lean_monadenv, lean_namespace, lean_prettyprinter_delaborator_attributes, lean_reducibilityattrs, lean_replay, lean_resolvename, lean_scopedenvextension, lean_setup, lean_structure, lean_util_collectaxioms, lean_util_ppext, lean_util_safeexponentiation];
 }
