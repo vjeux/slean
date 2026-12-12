@@ -252,6 +252,13 @@ pub(crate) const TIER1_BUDGETS: &[(&str, usize)] = &[
     // perf-sat (Dec 12, coordinator's OK): CaDiCaL in process for bv_decide (spec 028 FR5): the
     // solver's C++ API and libc's memory streams.
     ("slean-cadical", 19),
+    // spec 003 DEC-4 (Dec 12, coordinator's decision): the pthread stack-bounds read of the
+    // kernel's stack check (`interrupt::stack_threshold`), C FFI.
+    ("slean-kernel-lean", 1),
+    // spec 003 DEC-4 (Dec 12, coordinator's decision): `Lean.Dynlib`'s dlopen/dlsym/dlclose
+    // and module-initializer call (`cpp::dynlib`, 8) and the call of Lean's C++ shell main
+    // (`lean_main`, 1), C FFI.
+    ("slean-frontend", 9),
 ];
 
 /// Crates with `unsafe` not yet audited to the tier-1 standard (no SAFETY comment required yet),
@@ -262,7 +269,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     // `os::zeroed`, `pipe2` behind `os::pipe_cloexec`.
     ("slean-rt-core", 938),
     ("slean-ir", 87),
-    ("slean-kernel-lean", 1),
     // +1 (Dec 12, coordinator's OK: AlreadyImported for Rust callers).
     ("slean-olean-abi", 59),
     ("slean-leanobj", 82),
@@ -271,7 +277,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-olean", 16),
     ("slean-image", 12),
     ("slean-db", 5),
-    ("slean-frontend", 9),
     ("slean-cli", 4),
     // `leanchecker`'s main (moved from slean-leanchecker, which no budget listed): its C `main`'s
     // entry and `lean_run_main` call.
