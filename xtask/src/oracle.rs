@@ -348,6 +348,14 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
     };
     process::install_signal_handlers();
+    // spec 040 FR42: the canary is Mathlib modules, items of mathlib-modules only (`oracle mathlib
+    // --canary` once checked 0 items and reported success).
+    if a.canary && a.corpus != "mathlib-modules" {
+        return Err(format!(
+            "--canary selects the Mathlib canary's modules, items of the mathlib-modules corpus, not of {}: run `cargo xtask oracle mathlib-modules --canary` (spec 040 FR42)",
+            a.corpus
+        ));
+    }
     if a.canary {
         a.filter.extend(canary_modules(
             &std::fs::read_to_string(repo_root().join(CANARY_FILE))
