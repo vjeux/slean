@@ -690,6 +690,13 @@ Lean.instLTOLeanLevel = globals::inst_lt_olean_level
 Lean.TagDeclarationExtension.instInhabited = globals::tag_declaration_extension_inst_inhabited
 Lean.instInhabitedException = globals::inst_inhabited_exception
 _private.Lean.Environment.0.Lean.Environment.lakeAdd = environment::lake_add
+_private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg = globals::invalid_ext_msg
+_private.Lean.Environment.0.Lean.ensureExtensionsArraySize = environment::ensure_extensions_array_size
+_private.Lean.Environment.0.Lean.ensureExtensionsArraySize._lam_0 = environment::ensure_extensions_array_size_lam_0
+_private.Lean.AddDecl.0.Lean.initFn._@.Lean.AddDecl.337188874._hygCtx._hyg.2 = env_startup::init_fn_trace_add_decl
+_private.Lean.DeprecatedModule.0.Lean.initFn._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2 = env_startup::init_fn_deprecated_module_ext
+_private.Lean.DeprecatedModule.0.Lean.initFn._lam_0._@.Lean.DeprecatedModule.3390955509._hygCtx._hyg.2 = env_startup::deprecated_module_ext_mk_initial_l
+_private.Lean.Exception.0.Lean.initFn._@.Lean.Exception.2633972168._hygCtx._hyg.2 = env_startup::init_fn_interrupt_exception_id
 Lean.Core.instMonadCoreM = globals::core_inst_monad_core_m
 Lean.Core.instAddMessageContextCoreM = globals::core_inst_add_message_context_core_m
 Lean.Core.instMonadCoreM._lam_0 = globals::core_monad_pure_l
@@ -1190,8 +1197,6 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.takeNewEntries
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.isGenTracked
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.ensureGensArraySize
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.EnvExtension.ensureExtensionsArraySize
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.invalidExtMsg
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.setStateImpl
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.modifyStateImpl
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.EnvExtension.getStateImpl
@@ -1234,7 +1239,6 @@ Lean.labelled = label_attribute::labelled
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): Lean.mkExtNameMap
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.setImportedEntries
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.setImportedIREntries
-# unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ensureExtensionsArraySize
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.finalizePersistentExtensions
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.publicModule?
 # unreferenced (oracle refscan 31e69206: no reference in slean or Mathlib's compiled code): _private.Lean.Environment.0.Lean.ImportedModule.getData?

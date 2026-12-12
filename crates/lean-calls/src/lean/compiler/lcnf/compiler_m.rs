@@ -164,6 +164,8 @@ lean_obj::import! {
 lean_obj::global! {
     /// `Lean.Compiler.LCNF.CompilerM.instInhabitedState.default`
     pub static INST_INHABITED_STATE_DEFAULT: lean_types::lean::compiler::lcnf::compiler_m::State = "l_Lean_Compiler_LCNF_CompilerM_instInhabitedState_default";
+    /// `Lean.Compiler.LCNF.instMonadCompilerM`
+    pub static INST_MONAD_COMPILER_M: lean_types::init::prelude::Monad<lean_obj::Obj> = "l_Lean_Compiler_LCNF_instMonadCompilerM";
     /// `Lean.Compiler.LCNF.CompilerM.instInhabitedContext.default`
     pub static INST_INHABITED_CONTEXT_DEFAULT: lean_types::lean::compiler::lcnf::compiler_m::Context = "l_Lean_Compiler_LCNF_CompilerM_instInhabitedContext_default";
 }
