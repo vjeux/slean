@@ -642,3 +642,81 @@ lean_obj::import! {
     pap fn no_expose_add() -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__0_00___x40_Lean_Elab_MutualDef_4023349454____hygCtx___hyg_2____boxed" / 6;
     pap fn cannot_be_erased(attr: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Elab_MutualDef_0__Lean_Elab_initFn___lam__1_00___x40_Lean_Elab_MutualDef_2791506682____hygCtx___hyg_2____boxed" / 5;
 }
+
+/// `src/Lean/Elab/AssertExists.lean`'s `builtin_initialize assertExistsExt :
+/// SimplePersistentEnvExtension AssertExists (Std.HashSet AssertExists) ←
+/// registerSimplePersistentEnvExtension { addImportedFn := fun as => as.foldl
+/// Std.HashSet.insertMany {}, addEntryFn := .insert }`: its `initFn`, the callbacks the paps of
+/// the exported lambdas (spec 002 FR26).
+pub fn init_fn_assert_exists_ext() -> Result<Obj, IoError> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::env_extension::{
+        SimplePersistentEnvExtensionDescr, SimplePersistentEnvExtensionDescrApi as _,
+    };
+    use lean_types::lean::environment::{AsyncMode, AsyncModeApi as _};
+    let shared = |o: Obj| lean_obj::Shared::new(o).into_inner();
+    let descr = SimplePersistentEnvExtensionDescr::<Obj, Obj>::mk(
+        lean_obj::Shared::new(slean_core::rt::names::name(&[
+            "Lean",
+            "Elab",
+            "Command",
+            "assertExistsExt",
+        ]))
+        .into_inner(),
+        shared(lean_obj::Value::into_obj(assert_exists_add_entry())),
+        shared(lean_obj::Value::into_obj(assert_exists_add_imported())),
+        shared(lean_obj::Value::into_obj(assert_exists_to_array())),
+        lean_types::Option::none(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+    );
+    let empty: AssertExistsSet = lean_containers::HashSetExt::empty();
+    let inhabited =
+        lean_types::init::prelude::Inhabited::<Obj>::from_obj(lean_obj::Value::into_obj(empty));
+    lean_calls::lean::env_extension::register_simple_persistent_env_extension(
+        &inhabited,
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+type AssertExistsSet = lean_types::lean_std::data::hash_set::basic::HashSet<
+    lean_types::lean::elab::assert_exists::AssertExists,
+>;
+
+/// `assertExistsExt`'s `toArrayFn es := es.toArray` (`initFn._lam_0`).
+pub fn assert_exists_ext_lam_0(es: Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    lean_obj::Value::into_obj(lean_obj::LArray::from_iter(
+        lean_types::List::<Obj>::from_obj(es).iter().cloned(),
+    ))
+}
+
+/// `assertExistsExt`'s `addImportedFn := fun as => as.foldl Std.HashSet.insertMany {}`
+/// (`initFn._lam_1`).
+pub fn assert_exists_ext_lam_1(entries: &Obj) -> Obj {
+    use lean_containers::HashSetExt as _;
+    use lean_obj::Value as _;
+    let mods = lean_obj::LArray::<
+        lean_obj::LArray<lean_types::lean::elab::assert_exists::AssertExists>,
+    >::cast_ref(entries);
+    let empty: AssertExistsSet = lean_containers::HashSetExt::empty();
+    mods.iter()
+        .fold(empty, |s, es| es.iter().fold(s, |s, e| s.insert(e.clone())))
+        .into_obj()
+}
+
+/// `assertExistsExt`'s `addEntryFn := .insert` (`initFn._lam_2`).
+pub fn assert_exists_ext_lam_2(s: Obj, e: Obj) -> Obj {
+    use lean_containers::HashSetExt as _;
+    AssertExistsSet::from_obj(s)
+        .insert(lean_types::lean::elab::assert_exists::AssertExists::from_obj(e))
+        .into_obj()
+}
+
+lean_obj::import! {
+    pap fn assert_exists_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__2_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2_" / 2;
+    pap fn assert_exists_add_imported() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__1_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2____boxed" / 1;
+    pap fn assert_exists_to_array() -> lean_obj::closure::Closure = "l___private_Lean_Elab_AssertExists_0__Lean_Elab_Command_initFn___lam__0_00___x40_Lean_Elab_AssertExists_2003177635____hygCtx___hyg_2_" / 1;
+}
