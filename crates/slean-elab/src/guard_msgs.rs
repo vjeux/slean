@@ -389,6 +389,13 @@ fn trim_ascii(s: &str) -> String {
 
 /// `elabGuardMsgs` (`@[builtin_command_elab guardMsgsCmd]`): `/-- expected -/ #guard_msgs (spec)? in
 /// cmd` checks the messages of `cmd` against the docstring.
+#[lean_obj::builtin_command_elab(
+    "Lean.guardMsgsCmd",
+    decl = "Lean.Elab.Tactic.GuardMsgs.elabGuardMsgs",
+    lean_src = "Lean/Elab/GuardMsgs.lean:137",
+    range = "137:42-168:31",
+    selection = "137:46-137:59"
+)]
 pub fn elab_guard_msgs(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,
@@ -525,6 +532,11 @@ pub fn elab_guard_msgs(
 
 /// `elabGuardPanic` (`@[builtin_command_elab guardPanicCmd]`): `#guard_panic in cmd` expects a
 /// `PANIC` message from `cmd`.
+#[lean_obj::builtin_command_elab(
+    "Lean.guardPanicCmd",
+    decl = "Lean.Elab.Tactic.GuardMsgs.elabGuardPanic",
+    lean_src = "Lean/Elab/GuardMsgs.lean:287"
+)]
 pub fn elab_guard_panic(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,

@@ -67,6 +67,11 @@ fn set_curr_namespace(m: &mut lean_types::monad::CommandM<'_>, ns: Name) {
 
 /// `elabWithWeakNamespace` (the `with_weak_namespace $ns:ident $cmd` command elaborator):
 /// `cmd` elaborated under the weak namespace `ns`; other syntax is unsupported.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.withWeakNamespace",
+    decl = "_private.Lean.Elab.Command.WithWeakNamespace.0.Lean.Elab.Command.elabWithWeakNamespace",
+    lean_src = "Lean/Elab/Command/WithWeakNamespace.lean:34"
+)]
 pub fn elab_with_weak_namespace(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: lean_types::init::prelude::Syntax,

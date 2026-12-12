@@ -519,11 +519,25 @@ pub fn elab_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
 }
 
 /// `elabBinOp` (`elabOp`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.binop",
+    decl = "Lean.Elab.Term.Op.elabBinOp",
+    lean_src = "Lean/Elab/Extra.lean:475",
+    range = "475:27-475:61",
+    selection = "475:31-475:40"
+)]
 pub fn elab_bin_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_op(m, stx, expected_type_q)
 }
 
 /// `elabBinOpLazy` (`elabOp`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.binop_lazy",
+    decl = "Lean.Elab.Term.Op.elabBinOpLazy",
+    lean_src = "Lean/Elab/Extra.lean:476",
+    range = "476:32-476:70",
+    selection = "476:36-476:49"
+)]
 pub fn elab_bin_op_lazy(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -533,6 +547,13 @@ pub fn elab_bin_op_lazy(
 }
 
 /// `elabLeftact` (`elabOp`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.leftact",
+    decl = "Lean.Elab.Term.Op.elabLeftact",
+    lean_src = "Lean/Elab/Extra.lean:477",
+    range = "477:29-477:65",
+    selection = "477:33-477:44"
+)]
 pub fn elab_leftact(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -542,6 +563,13 @@ pub fn elab_leftact(
 }
 
 /// `elabRightact` (`elabOp`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.rightact",
+    decl = "Lean.Elab.Term.Op.elabRightact",
+    lean_src = "Lean/Elab/Extra.lean:478",
+    range = "478:30-478:67",
+    selection = "478:34-478:46"
+)]
 pub fn elab_rightact(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -551,12 +579,26 @@ pub fn elab_rightact(
 }
 
 /// `elabUnOp` (`elabOp`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.unop",
+    decl = "Lean.Elab.Term.Op.elabUnOp",
+    lean_src = "Lean/Elab/Extra.lean:479",
+    range = "479:26-479:59",
+    selection = "479:30-479:38"
+)]
 pub fn elab_un_op(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     elab_op(m, stx, expected_type_q)
 }
 
 /// `elabDefaultOrNonempty`: `default_or_ofNonempty%`: `default`, else `Classical.ofNonempty`,
 /// else an error (or a labeled `sorry` with `unsafe`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.defaultOrOfNonempty",
+    decl = "Lean.Elab.Term.Op.elabDefaultOrNonempty",
+    lean_src = "Lean/Elab/Extra.lean:566",
+    range = "566:0-581:34",
+    selection = "566:4-566:25"
+)]
 pub fn elab_default_or_nonempty(
     m: &mut TermM<'_>,
     stx: &Syntax,
@@ -731,6 +773,13 @@ pub fn elab_bin_rel_core(
 }
 
 /// `elabBinRel` (`elabBinRelCore false`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.binrel",
+    decl = "Lean.Elab.Term.Op.elabBinRel",
+    lean_src = "Lean/Elab/Extra.lean:561",
+    range = "561:28-561:77",
+    selection = "561:32-561:42"
+)]
 pub fn elab_bin_rel(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -740,6 +789,13 @@ pub fn elab_bin_rel(
 }
 
 /// `elabBinRelNoProp` (`elabBinRelCore true`).
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.binrel_no_prop",
+    decl = "Lean.Elab.Term.Op.elabBinRelNoProp",
+    lean_src = "Lean/Elab/Extra.lean:563",
+    range = "563:36-563:90",
+    selection = "563:40-563:56"
+)]
 pub fn elab_bin_rel_no_prop(
     m: &mut TermM<'_>,
     stx: Syntax,
@@ -1232,6 +1288,13 @@ fn elab_for_in_core(
 }
 
 /// `elabForIn` (`@[builtin_term_elab forInMacro]`): `for_in% col init body`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.forInMacro",
+    decl = "Lean.Elab.Term.elabForIn",
+    lean_src = "Lean/Elab/Extra.lean:26",
+    range = "26:32-50:31",
+    selection = "26:36-26:45"
+)]
 pub fn elab_for_in(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> Result<Expr> {
     if !crate::port_util::is_of_kind(&stx, &name_of(&["Lean", "Parser", "Term", "forInMacro"])) {
         return Err(crate::exception::unsupported_syntax_exception());
@@ -1240,6 +1303,13 @@ pub fn elab_for_in(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr
 }
 
 /// `elabForIn'` (`@[builtin_term_elab forInMacro']`): `for_in'% col init body`.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.forInMacro'",
+    decl = "Lean.Elab.Term.elabForIn'",
+    lean_src = "Lean/Elab/Extra.lean:52",
+    range = "52:33-78:31",
+    selection = "52:37-52:47"
+)]
 pub fn elab_for_in_prime(
     m: &mut TermM<'_>,
     stx: Syntax,

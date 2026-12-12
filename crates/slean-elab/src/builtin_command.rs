@@ -302,6 +302,13 @@ fn find_suffix_match(base: &Name, seg: &Name, allow_offset: bool) -> Option<Name
 }
 
 /// `elabNamespace`: `namespace n`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.namespace",
+    decl = "Lean.Elab.Command.elabNamespace",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:70",
+    range = "70:36-73:45",
+    selection = "70:40-70:53"
+)]
 pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), NAMESPACE.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
@@ -311,6 +318,13 @@ pub fn elab_namespace(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 }
 
 /// `elabUniverse`: `universe u v ...`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.universe",
+    decl = "Lean.Elab.Command.elabUniverse",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:122",
+    range = "122:35-123:28",
+    selection = "122:39-122:51"
+)]
 pub fn elab_universe(m: &mut CommandM<'_>, n: &Syntax) -> CommandResult<()> {
     for id in lean_calls::init::prelude::get_args(&arg(n, 1)).iter() {
         lean_calls::lean::elab::command::add_univ_level(m, id)?;
@@ -323,6 +337,13 @@ static COMMAND_END: LeanLazy<Name> =
 
 /// `elabEnd`: `end [Header[.]]`: the innermost scopes (as many as the header has components)
 /// closed after the header is checked against their names.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.end",
+    decl = "Lean.Elab.Command.elabEnd",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:87",
+    range = "87:30-108:99",
+    selection = "87:34-87:41"
+)]
 pub fn elab_end(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::info_tree::types::{CompletionInfo, CompletionInfoApi};
     let n = |i: u64| Nat::from_u64(i);
@@ -437,6 +458,13 @@ pub(crate) fn with_ref_cmd<R>(
 
 /// `elabOpen`: `open decls`: the current scope's open declarations replaced by the elaborated
 /// ones.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.open",
+    decl = "Lean.Elab.Command.elabOpen",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:144",
+    range = "144:31-148:31",
+    selection = "144:35-144:43"
+)]
 pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), COMMAND_OPEN.get()) {
         return Err(crate::exception::unsupported_syntax_exception());
@@ -449,6 +477,13 @@ pub fn elab_open(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 
 /// `elabSetOption`: `set_option name value`: the scope's options (and the recursion depth
 /// limit) updated, after the deprecation check.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.set_option",
+    decl = "Lean.Elab.Command.elabSetOption",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:464",
+    range = "464:37-467:57",
+    selection = "464:41-464:54"
+)]
 pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let (a1, a3) = (
         get_arg(stx, &Nat::from_u64(1)),
@@ -477,6 +512,11 @@ pub fn elab_set_option(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> 
 
 /// `elabUnlockLimits`: `unlock_limits`: the heartbeat, recursion depth and instance heartbeat
 /// limits off.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.unlock_limits",
+    decl = "Lean.Elab.Command.elabUnlockLimits",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:524"
+)]
 pub fn elab_unlock_limits(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let opts = crate::command::get_scope(m)?.opts().clone();
     let zero = || Nat::from_u64(0);
@@ -507,6 +547,11 @@ pub fn has_no_error_messages(m: &mut CommandM<'_>) -> CommandResult<bool> {
 }
 
 /// `elabEndLocalScope`: the internal `end_local_scope n` (of `cmd in cmd`).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.InternalSyntax.end_local_scope",
+    decl = "Lean.Elab.Command.elabEndLocalScope",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:120"
+)]
 pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let depth = lean_calls::init::meta::defs::to_nat(&get_arg(stx, &Nat::from_u64(1)));
     crate::log::set_delimits_local(m, &depth);
@@ -514,11 +559,25 @@ pub fn elab_end_local_scope(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult
 }
 
 /// `elabEoi`: end of input.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.eoi",
+    decl = "Lean.Elab.Command.elabEoi",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:494",
+    range = "494:43-495:8",
+    selection = "494:47-494:54"
+)]
 pub fn elab_eoi(_m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     Ok(())
 }
 
 /// `elabExit`: `exit`, a warning.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.exit",
+    decl = "Lean.Elab.Command.elabExit",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:488",
+    range = "488:44-489:45",
+    selection = "488:48-488:56"
+)]
 pub fn elab_exit(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let msg = lean_calls::lean::message::string_to_message_data(LString::new(
         "using 'exit' to interrupt Lean",
@@ -562,6 +621,13 @@ pub fn elab_choice_aux(m: &mut CommandM<'_>, choice_stx: Syntax, i: Nat) -> Comm
 }
 
 /// `elabChoice`: a command choice node: its alternatives tried in order.
+#[lean_obj::builtin_command_elab(
+    "choice",
+    decl = "Lean.Elab.Command.elabChoice",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:119",
+    range = "119:31-120:29",
+    selection = "119:35-119:45"
+)]
 pub fn elab_choice(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     elab_choice_aux(m, stx, Nat::from_u64(0))
 }
@@ -594,6 +660,13 @@ pub fn contains_id(ids: &lean_obj::LArray<TSyntax>, id: &TSyntax) -> bool {
 }
 
 /// `elabInitQuot`: `init_quot`: the quotient primitives added to the environment.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.init_quot",
+    decl = "Lean.Elab.Command.elabInitQuot",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:125",
+    range = "125:36-128:67",
+    selection = "125:40-125:52"
+)]
 pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::declaration::{Declaration, DeclarationApi};
     let k = crate::port_util::closure_monadic_fn::<lean_types::monad::CoreFamily>(0, |m, _args| {
@@ -607,6 +680,11 @@ pub fn elab_init_quot(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> 
 
 /// `elabInclude`: `include x y`: the named section variables always included from now on (and no
 /// longer omitted).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.include",
+    decl = "Lean.Elab.Command.elabInclude",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:554"
+)]
 pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::message::{MessageData, MessageDataApi};
     if !lean_calls::init::prelude::is_of_kind(
@@ -670,6 +748,11 @@ pub fn elab_include(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 }
 
 /// `elabWithExporting`: `#with_exporting cmd`: `cmd` elaborated in the exporting context.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.withExporting",
+    decl = "Lean.Elab.Command.elabWithExporting",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:726"
+)]
 pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !lean_calls::init::prelude::is_of_kind(
         stx.clone(),
@@ -690,6 +773,13 @@ pub fn elab_with_exporting(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<(
 }
 
 /// `elabExport`: `export ns (x y)`: aliases `currNamespace.x` for the resolved `ns.x`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.export",
+    decl = "Lean.Elab.Command.elabExport",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:130",
+    range = "130:33-142:99",
+    selection = "130:37-130:47"
+)]
 pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use crate::info_tree::main::InfoTreeM;
     use lean_types::lean::elab::info_tree::types::InfoStateApi;
@@ -737,12 +827,26 @@ pub fn elab_export(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
 }
 
 /// `elabCheck`: `#check e` (stuck instance problems ignored).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.check",
+    decl = "Lean.Elab.Command.elabCheck",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:263",
+    range = "263:50-263:118",
+    selection = "263:54-263:63"
+)]
 pub fn elab_check(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     elab_check_core(m, true, stx)?;
     Ok(())
 }
 
 /// `elabSynth`: `#synth C`: the instance found for `C`, logged (the environment left unchanged).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.synth",
+    decl = "Lean.Elab.Command.elabSynth",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:454",
+    range = "454:32-462:11",
+    selection = "454:36-454:45"
+)]
 pub fn elab_synth(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let term = lean_obj::Shared::new(get_arg(stx, &Nat::from_u64(1)));
     let body = crate::port_util::closure_monadic_fn::<lean_types::monad::TermFamily>(
@@ -958,6 +1062,13 @@ fn throw_error_at<T>(
 
 /// `elabModuleDoc stx`: a Markdown module doc added to the main module's docs (unless Verso
 /// content is present), a Verso one elaborated (or its parse failure reported).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.moduleDoc",
+    decl = "Lean.Elab.Command.elabModuleDoc",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:18",
+    range = "18:34-24:73",
+    selection = "18:38-18:51"
+)]
 pub fn elab_module_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxView;
     use lean_types::lean::doc_string::add::{VersoDocstringMarkupView, VersoDocstringViewApi as _};
@@ -1088,6 +1199,13 @@ fn throw_unsupported<T>() -> CommandResult<T> {
 
 /// `elabSection stx`: `section` (optionally named, `@[expose]`, `public`, `noncomputable`,
 /// `meta`) opens its scopes.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.section",
+    decl = "Lean.Elab.Command.elabSection",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:75",
+    range = "75:34-79:54",
+    selection = "75:38-75:49"
+)]
 pub fn elab_section(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::SyntaxApi as _;
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), SECTION.get()) {
@@ -1504,6 +1622,11 @@ pub fn throw_unnecessary_scope_name(m: &mut CommandM<'_>, header: Name) -> Comma
 
 /// `elabDocsToVerso stx`: each named declaration's docstring converted to Verso, then the
 /// constant's info added (so the hover shows the new docstring).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.docs_to_verso",
+    decl = "Lean.Elab.Command.elabDocsToVerso",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:291"
+)]
 pub fn elab_docs_to_verso(m: &mut CommandM<'_>, stx: &Syntax) -> CommandResult<()> {
     let xs = lean_calls::init::prelude::get_args(&arg(stx, 1));
     for x in xs.iter() {
@@ -1589,6 +1712,11 @@ pub fn fail_if_succeeds(m: &mut CommandM<'_>, x: Obj) -> CommandResult<()> {
 }
 
 /// `elabVersion`: `#version` logs Lean's version, the target and the platform.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.version",
+    decl = "Lean.Elab.Command.elabVersion",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:612"
+)]
 pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_calls::init::system::platform as p;
     let mut target = p::TARGET.get().clone();
@@ -1630,6 +1758,13 @@ pub fn elab_version(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
 }
 
 /// `elabImport`: `import` after the header.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.import",
+    decl = "Lean.Elab.Command.elabImport",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:491",
+    range = "491:46-492:85",
+    selection = "491:50-491:60"
+)]
 pub fn elab_import(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     throw(
         m,
@@ -1644,6 +1779,13 @@ static DOC_COMMENT: LeanLazy<Name> =
 
 /// `elabAddDeclDoc stx`: `/-- doc -/ add_decl_doc id` adds a docstring to a declaration of this
 /// module that has none.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.addDocString",
+    decl = "Lean.Elab.Command.elabAddDeclDoc",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:475",
+    range = "475:52-486:31",
+    selection = "475:56-475:70"
+)]
 pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), ADD_DOC_STRING.get()) {
         return throw_unsupported();
@@ -1689,6 +1831,11 @@ pub fn elab_add_decl_doc(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()>
 
 /// `elabDeprecatedSyntax stx`: `deprecated_syntax kind "text"? (since := "...")?` records the
 /// kind's deprecation (warning when `since` is missing).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.deprecatedSyntax",
+    decl = "Lean.Elab.Command.elabDeprecatedSyntax",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:777"
+)]
 pub fn elab_deprecated_syntax(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::elab::deprecated_syntax::{
         SyntaxDeprecationEntry, SyntaxDeprecationEntryApi as _,
@@ -1768,6 +1915,11 @@ pub(crate) fn io_error_exception(
 }
 
 /// `elabDumpAsyncEnvState`: the environment's asynchronous state printed to stderr.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.dumpAsyncEnvState",
+    decl = "Lean.Elab.Command.elabDumpAsyncEnvState",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:732"
+)]
 pub fn elab_dump_async_env_state(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     let env = m.with_state(|s| s.env().clone());
     let s = lean_calls::lean::environment::dbg_format_async_state(env);
@@ -1815,8 +1967,13 @@ fn deprecated_module_line(
     )
 }
 
-/// `elabShowDeprecatedModules`: `#show_deprecated_modules` lists the deprecated modules (the
-/// imported ones, then the current one) with their replacements and messages.
+/// Elaborate `#show_deprecated_modules`, displaying all deprecated modules.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.showDeprecatedModules",
+    decl = "Lean.Elab.Command.elabShowDeprecatedModules",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:754",
+    doc
+)]
 pub fn elab_show_deprecated_modules(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::lean::deprecated_module::DeprecatedModuleEntryApi as _;
     use lean_types::lean::environment::{
@@ -1885,8 +2042,13 @@ fn str_coe(s: &str) -> lean_types::lean::message::MessageData {
     ))
 }
 
-/// `elabDeprecatedModule stx`: `deprecated_module "msg"? (since := "...")?` marks the current
-/// module as deprecated (warning when it already is or when `since` is missing).
+/// Elaborate `deprecated_module`, marking the current module as deprecated.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.deprecated_module",
+    decl = "Lean.Elab.Command.elabDeprecatedModule",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:739",
+    doc
+)]
 pub fn elab_deprecated_module(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::lean::deprecated_module::{
         DeprecatedModuleEntry, DeprecatedModuleEntryApi as _,
@@ -1951,6 +2113,13 @@ static CHECK_FAILURE: LeanLazy<Name> =
 static CHECK: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Command", "check"]));
 
 /// `elabCheckFailure stx`: `#check_failure term` must fail as `#check term`.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.check_failure",
+    decl = "Lean.Elab.Command.elabCheckFailure",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:305",
+    range = "305:40-308:31",
+    selection = "305:44-305:60"
+)]
 pub fn elab_check_failure(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::Value as _;
     use lean_types::init::prelude::SyntaxApi as _;
@@ -1984,6 +2153,13 @@ static IN_CMD: LeanLazy<Name> = LeanLazy::new(|| name_of(&["Lean", "Parser", "Co
 
 /// `expandInCmd stx`: `cmd₁ in cmd₂` is `section cmd₁ end_local_scope 1 cmd₂ end`, at the `in`
 /// token.
+#[lean_obj::builtin_macro(
+    "Lean.Parser.Command.in",
+    decl = "Lean.Elab.Command.expandInCmd",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:469",
+    range = "469:42-473:47",
+    selection = "469:46-469:57"
+)]
 pub fn expand_in_cmd(
     stx: Syntax,
     ctx: &lean_types::init::prelude::Context,
@@ -2144,6 +2320,13 @@ static VARIABLE: LeanLazy<Name> =
 /// `elabVariable stx`: `$[$_:visibility]? variable%$tk $binders*` — the binders (annotation
 /// updates of earlier variables replaced) elaborated as a check, then added to the scope with
 /// fresh hygienic names.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.variable",
+    decl = "Lean.Elab.Command.elabVariable",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:229",
+    range = "229:35-240:31",
+    selection = "229:39-229:51"
+)]
 pub fn elab_variable(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
@@ -2578,6 +2761,11 @@ fn run_term_elab_m_vars(
 
 /// `elabOmit stx`: `omit $omits*` — each omit (an identifier, `[x : _]` or an instance type
 /// `[ty]`) matched against the section variables, which leave the scope's included variables.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.omit",
+    decl = "Lean.Elab.Command.elabOmit",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:569"
+)]
 pub fn elab_omit(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_obj::closure::Closure;
     use lean_obj::{LArray, Value as _};
@@ -2838,6 +3026,11 @@ fn fmt_msg_owned(s: LString) -> lean_types::lean::message::MessageData {
 
 /// `elabWhere`: logs the commands that recreate the current scope (its section header, namespace,
 /// open declarations, universes, variables, included and omitted variables and set options).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.where",
+    decl = "Lean.Elab.Command.elabWhere",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:632"
+)]
 pub fn elab_where(m: &mut CommandM<'_>, _stx: &Syntax) -> CommandResult<()> {
     use lean_types::init::prelude::TSyntaxApi as _;
     let scope = get_scope(m)?;
@@ -3159,6 +3352,13 @@ static SMART_UNFOLDING: LeanLazy<Name> = LeanLazy::new(|| name_of(&["smartUnfold
 
 /// `elabReduce stx`: `#reduce%$tk $cfg $term` — the term elaborated, checked (with `check`) and
 /// reduced with the configuration's transparency and `smartUnfolding`, then logged at `#reduce`.
+#[lean_obj::builtin_command_elab(
+    "Lean.reduceCmd",
+    decl = "Lean.Elab.Command.elabReduce",
+    lean_src = "Lean/Elab/BuiltinCommand.lean:265",
+    range = "265:39-280:22",
+    selection = "265:43-265:53"
+)]
 pub fn elab_reduce(m: &mut CommandM<'_>, stx: Syntax) -> CommandResult<()> {
     use lean_types::init::meta_types::{ReduceConfig, ReduceConfigApi as _, TransparencyMode};
     if !lean_calls::init::prelude::is_of_kind(stx.clone(), REDUCE_CMD.get()) {

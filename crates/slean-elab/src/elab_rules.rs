@@ -524,6 +524,13 @@ pub mod entries {
     }
 
     /// `elabElabRules stx`: `adaptExpander` over the expander.
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.elab_rules",
+        decl = "Lean.Elab.Command.elabElabRules",
+        lean_src = "Lean/Elab/ElabRules.lean:74",
+        range = "74:37-81:32",
+        selection = "74:41-74:54"
+    )]
     pub fn elab_elab_rules(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         let exp = expander_pap(default_pap().into_obj()).into_obj();
         crate::command::adapt_expander(m, exp, stx)
@@ -679,6 +686,13 @@ pub mod elab_entries {
     use super::*;
 
     /// `elabElab` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.elab",
+        decl = "Lean.Elab.Command.elabElab",
+        lean_src = "Lean/Elab/ElabRules.lean:84",
+        range = "84:0-100:31",
+        selection = "84:4-84:12"
+    )]
     pub fn elab_elab(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         super::elab_elab(m, &stx)
     }

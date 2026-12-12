@@ -86,16 +86,35 @@ pub mod entries {
     use super::*;
 
     /// `elabEval` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.eval",
+        decl = "Lean.Elab.Command.elabEval",
+        lean_src = "Lean/Elab/BuiltinEvalCommand.lean:419",
+        range = "419:0-419:29",
+        selection = "419:7-419:15"
+    )]
     pub fn elab_eval(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_eval_cmd(m, &stx, "eval", false)
     }
 
     /// `elabEvalBang` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.Parser.Command.evalBang",
+        decl = "Lean.Elab.Command.elabEvalBang",
+        lean_src = "Lean/Elab/BuiltinEvalCommand.lean:270"
+    )]
     pub fn elab_eval_bang(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_eval_cmd(m, &stx, "evalBang", true)
     }
 
     /// `elabRunCmd` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.runCmd",
+        decl = "Lean.Elab.Command.elabRunCmd",
+        lean_src = "Lean/Elab/BuiltinEvalCommand.lean:426",
+        range = "426:0-433:31",
+        selection = "426:4-426:14"
+    )]
     pub fn elab_run_cmd(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_run(
             m,
@@ -107,6 +126,13 @@ pub mod entries {
     }
 
     /// `elabRunElab` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.runElab",
+        decl = "Lean.Elab.Command.elabRunElab",
+        lean_src = "Lean/Elab/BuiltinEvalCommand.lean:436",
+        range = "436:0-443:31",
+        selection = "436:4-436:15"
+    )]
     pub fn elab_run_elab(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_run(
             m,
@@ -118,6 +144,13 @@ pub mod entries {
     }
 
     /// `elabRunMeta` (a `CommandElab`).
+    #[lean_obj::builtin_command_elab(
+        "Lean.runMeta",
+        decl = "Lean.Elab.Command.elabRunMeta",
+        lean_src = "Lean/Elab/BuiltinEvalCommand.lean:446",
+        range = "446:0-452:31",
+        selection = "446:4-446:15"
+    )]
     pub fn elab_run_meta(m: &mut CommandM<'_>, stx: Syntax) -> R<()> {
         elab_run(
             m,
