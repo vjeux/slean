@@ -674,3 +674,14 @@ pub fn state_next_prime_red_arg(
     )
     .into_obj()
 }
+
+/// `instAndThenParser`'s `andThen p q := andthen p (q ())` (its `_lam_0`): `q ()` after `p`
+/// unless `p` failed.
+pub fn inst_and_then_parser_lam_0(p: Obj, q: Obj, input: Obj, s: Obj) -> Obj {
+    let input = LString::from_obj(input);
+    let s = apply_parser(&p, &input, State::from_obj(s));
+    if has_error(&s) {
+        return s.into_obj();
+    }
+    lean_obj::closure::Closure::cast_ref(&q).apply3(Obj::boxed(0), input.into_obj(), s.into_obj())
+}

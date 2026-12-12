@@ -41,6 +41,7 @@ Lean.Elab.expandDeclSig = decl_util::expand_decl_sig
 Lean.Elab.sortDeclLevelParams = decl_util::sort_decl_level_params
 Lean.Elab.getDeclarationSelectionRef = declaration_range::get_declaration_selection_ref
 Lean.ParseImports.skip = parse_imports_fast::skip
+Lean.ParseImports.instAndThenParser._lam_0 = parse_imports_fast::inst_and_then_parser_lam_0
 Lean.ParseImports.State.setPos = parse_imports_fast::set_pos
 Lean.ParseImports.State.mkError = parse_imports_fast::mk_error
 Lean.ParseImports.State.mkEOIError = parse_imports_fast::mk_eoi_error
