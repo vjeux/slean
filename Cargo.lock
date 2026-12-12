@@ -1195,6 +1195,7 @@ dependencies = [
  "slean-parser",
  "slean-pp",
  "slean-rt",
+ "slean-sat-lean",
  "slean-server",
  "slean-simp",
  "slean-sym",
@@ -1610,6 +1611,17 @@ dependencies = [
 [[package]]
 name = "slean-sat"
 version = "0.0.0"
+
+[[package]]
+name = "slean-sat-lean"
+version = "0.0.0"
+dependencies = [
+ "lean-obj",
+ "lean-types",
+ "slean-leanobj",
+ "slean-rt",
+ "slean-sat",
+]
 
 [[package]]
 name = "slean-server"

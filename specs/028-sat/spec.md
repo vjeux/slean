@@ -6,9 +6,9 @@
 
 ## Intent
 
-`bv_decide` bit-blasts a goal to CNF, asks CaDiCaL for an LRAT proof of unsatisfiability, loads and trims the proof, and proves the goal by native evaluation of `Std.Tactic.BVDecide.Reflect.verifyBVExpr`, whose `LRAT.check` replays the proof. On Lean's `bv_decide` benchmarks the solver takes about half the time and loading and checking the proof most of the rest. The perf-sat track (spec 002 DEC-9) makes the Lean-side work fast without changing any outcome: the same goals succeed and fail with the same messages, and the same `.olean` files come out (spec 001 FR1–FR4). A faster solver that changes proofs is an opt-in mode (spec 001 FR8).
+`bv_decide` bit-blasts a goal to CNF, asks CaDiCaL for an LRAT proof of unsatisfiability, loads and trims the proof, and proves the goal by native evaluation of `Std.Tactic.BVDecide.Reflect.verifyBVExpr`, whose `verifyCert` parses the certificate and replays it with `LRAT.check`. On Lean's `bv_decide` benchmarks the solver takes about half the time and loading and checking the proof most of the rest. The perf-sat track (spec 002 DEC-9) makes the Lean-side work fast without changing any outcome: the same goals succeed and fail with the same messages, and the same `.olean` files come out (spec 001 FR1–FR4). A faster solver that changes proofs is an opt-in mode (spec 001 FR8).
 
-The checker lives in `slean-sat`, plain Rust with no Lean objects and no `unsafe` (spec 003 tier 3), so it is tested directly.
+The checker and the parsers live in `slean-sat`, plain Rust with no Lean objects and no `unsafe` (spec 003 tier 3), so they are tested directly; `slean-sat-lean` replaces the compiled `Std` symbols with them (spec 002 DEC-5).
 
 ## Terms
 
@@ -17,15 +17,23 @@ The checker lives in `slean-sat`, plain Rust with no Lean objects and no `unsafe
 ## Requirements
 
 - **FR1 — Lean's verdicts.** The flat checker MUST return the verdict of Lean v4.36.0's `Std.Tactic.BVDecide.LRAT.check proof cnf` on every input it accepts, malformed proofs included (ids in steps ignored, id `0` naming clause `1`, deletions of missing ids ignored, literals read in order during unit propagation, RAT exhaustiveness by raw ids, steps after the first empty clause unread, no empty clause meaning invalid). An input with a number it cannot hold (an atom beyond 2^31 - 2, an input literal beyond 64 bits, 2^32 clauses or words) MUST be refused (`Unsupported`), and the caller then uses Lean's checker.
+- **FR2 — Lean's parsers.** `slean_sat::lrat::parse` MUST accept exactly the inputs Lean's `Std.Tactic.BVDecide.LRAT.parseLRATProof` accepts, in both the text and the binary format, and report the same actions with the same fields in the same order.
+- **FR3 — Compiled `Std` code replaced, verdicts kept.** `Std.Tactic.BVDecide.LRAT.Internal.check` (behind `LRAT.check`) and `Std.Tactic.BVDecide.Reflect.verifyCert` (behind `bv_decide`'s proof term, via `verifyBVExpr`) MUST run the flat checker, `verifyCert` parsing the certificate with FR2's parser, and MUST give Lean's verdict on every input: what the flat encoding refuses or the parser rejects goes to the compiled original (kept as `slean_lean_<symbol>`). The replacements MUST be switchable and cross-checkable like any port (`SLEAN_RUST`, `SLEAN_RUST_CHECK`).
 
 ## Verification plan
 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `lrat_random_cases_match_the_model`; `lrat_random_cases_match_lean`; `lrat_unit_propagation_reads_literals_in_order`; `lrat_id_zero_names_clause_one`; `lrat_rat_groups`; `lrat_numbers_beyond_the_buffer` | unit, integration |
+| FR2 | `lrat_text_format_cases`; `lrat_binary_format_cases`; `lrat_formats_round_trip`; `lrat_random_bytes_parse_or_reject`; `lrat_parser_matches_lean` | unit, integration |
+| FR3 | `oracle lean-tests` (the `bv_decide` tests, with `--rust-check Std.Tactic.BVDecide.LRAT.Internal.Checker,Std.Tactic.BVDecide.Reflect`) | integration |
 
 ## Decision log
 
 ### DEC-1 — A model, then Lean itself, as the checker's oracle
 
-The flat checker is compared with a reference model written line by line from Lean's source (`slean_sat::lrat::model`) on 30,000 random inputs in every `cargo test`, and with Lean's own compiled `LRAT.check` (a `lean --run` driver, `tests/LratDiff.lean`) on 200,000 random inputs on demand: valid refutations, near misses and malformed proofs. Lean's checker is the authority; the model makes the comparison cheap enough to run always. Dec 11, 2026.
+The flat checker is compared with a reference model written line by line from Lean's source (`slean_sat::lrat::model`) on 30,000 random inputs in every `cargo test`, and with Lean's own compiled `LRAT.check` (a `lean --run` driver, `tests/LratDiff.lean`) on 200,000 random inputs on demand: valid refutations, near misses and malformed proofs. The parser is compared with Lean's `parseLRATProof` the same way (`tests/LratParseDiff.lean`) on 200,000 random byte strings near both formats. Lean's code is the authority; the model makes the comparison cheap enough to run always. Dec 11, 2026.
+
+### DEC-2 — `Std` modules swap like ported ones
+
+`cargo xtask slean` swaps a `Std` module listed in `STD_REPLACED` (xtask/src/stdlib.rs) exactly as it swaps a ported module of Lean's: the symbols Rust defines bind for every caller, the originals stay linked as `slean_lean_<symbol>`, and the generated exports forward the module's other public functions to them (`verifyBVExpr` stays compiled and calls the replaced `verifyCert`). Only the executable code moves; the declarations stay Lean (spec 002 DEC-5). Dec 11, 2026.

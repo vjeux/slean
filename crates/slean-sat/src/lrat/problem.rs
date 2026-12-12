@@ -30,11 +30,11 @@ pub enum Nat {
     Big,
 }
 
-/// A Lean `Int`: by value when it fits an `i64`, otherwise only known to be big.
+/// A Lean `Int`: by value when it fits an `i64`, otherwise only known to be big (with its sign).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Int {
     Small(i64),
-    Big,
+    Big { positive: bool },
 }
 
 /// Why a problem cannot be encoded: some number does not fit the buffer. The caller then checks
@@ -111,7 +111,7 @@ impl Problem {
         match i {
             Int::Small(0) => Ok(None),
             Int::Small(v) => self.lit(v.unsigned_abs() - 1, v > 0).map(Some),
-            Int::Big => Err(Unsupported("a literal beyond 64 bits")),
+            Int::Big { .. } => Err(Unsupported("a literal beyond 64 bits")),
         }
     }
 

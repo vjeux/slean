@@ -50,7 +50,7 @@ fn nat(n: u128) -> Nat {
 }
 
 fn int(i: i128) -> Int {
-    i64::try_from(i).map_or(Int::Big, Int::Small)
+    i64::try_from(i).map_or(Int::Big { positive: i > 0 }, Int::Small)
 }
 
 impl Case {

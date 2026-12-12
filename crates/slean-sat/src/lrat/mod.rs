@@ -31,11 +31,14 @@
 //! formula has 2^32 clauses.
 
 mod check;
+pub mod format;
 pub mod model;
+mod parse;
 mod problem;
 pub mod random;
 #[cfg(test)]
 mod tests;
 
 pub use check::{Verdict, check};
+pub use parse::{Reject, Sink, parse};
 pub use problem::{Int, MAX_ATOM, Nat, Problem, Unsupported};

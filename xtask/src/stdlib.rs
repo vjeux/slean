@@ -32,6 +32,14 @@ const LAKE_PACKAGES: &[&str] = &["Lake", "LeanExport", "Lean", "Std", "Init"];
 /// whose C `main` is renamed `slean_leanexport_main`.
 const LEANEXPORT_PACKAGES: &[&str] = &["LeanExport", "Lean", "Std", "Init"];
 
+/// `Std` modules whose compiled code Rust replaces (spec 002 DEC-5: their declarations stay Lean,
+/// the executable code of hot functions moves to Rust by symbol replacement), swapped like a ported
+/// module of Lean's: `Std.Tactic.BVDecide.LRAT.Internal.Checker` by slean-sat-lean (spec 028).
+const STD_REPLACED: &[&str] = &[
+    "Std.Tactic.BVDecide.LRAT.Internal.Checker",
+    "Std.Tactic.BVDecide.Reflect",
+];
+
 /// Flags Lean's build uses for the generated C of its own libraries (see `leanc --print-cflags`
 /// and Lake's `-O3 -DNDEBUG` for release builds); `LEAN_EXPORTING` gives `LEAN_EXPORT` symbols
 /// default visibility, so the IR interpreter can find them with `dlsym`.
@@ -1233,7 +1241,9 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         if covered.is_empty() {
             continue;
         }
-        if !matches!(u.package, "Lean" | "Lake" | "LeanExport") {
+        if !matches!(u.package, "Lean" | "Lake" | "LeanExport")
+            && !STD_REPLACED.contains(&u.module.as_str())
+        {
             return Err(format!(
                 "{} is defined in Rust, but {} stays Lean: {}",
                 u.module,
