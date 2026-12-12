@@ -1723,6 +1723,12 @@ pub mod entries10 {
         super::delab_name_mk_str(m)
     }
     /// `delabNameMkNum`: `delabNameMkStr`.
+    #[lean_obj::builtin_delab(
+        "app.Lean.Name.num",
+        value = "Lean.PrettyPrinter.Delaborator.delabNameMkStr",
+        decl = "Lean.PrettyPrinter.Delaborator.delabNameMkNum",
+        lean_src = "Lean/PrettyPrinter/Delaborator/Builtins.lean:1513"
+    )]
     pub fn delab_name_mk_num(m: &mut DelabM<'_>) -> RS {
         super::delab_name_mk_str(m)
     }
