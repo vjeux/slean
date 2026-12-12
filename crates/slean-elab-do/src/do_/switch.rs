@@ -19,6 +19,11 @@ fn legacy(m: &TermM<'_>) -> bool {
 }
 
 /// `elabDo`: the `do` term elaborator.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.do",
+    decl = "Lean.Elab.Term.elabDo",
+    lean_src = "Lean/Elab/Do/Switch.lean:39"
+)]
 pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -> R<Expr> {
     if legacy(m) {
         lean_calls::lean::elab::r#do::legacy::elab_do(m, stx, expected_type_q)
@@ -28,6 +33,11 @@ pub fn elab_do(m: &mut TermM<'_>, stx: Syntax, expected_type_q: LOption<Expr>) -
 }
 
 /// `elabTermNestedAction`: the nested action `(← e)` elaborator.
+#[lean_obj::builtin_term_elab(
+    "Lean.Parser.Term.nestedAction",
+    decl = "Lean.Elab.Term.elabTermNestedAction",
+    lean_src = "Lean/Elab/Do/Switch.lean:45"
+)]
 pub fn elab_term_nested_action(m: &mut TermM<'_>, stx: Syntax, ty: &LOption<Expr>) -> R<Expr> {
     if legacy(m) {
         lean_calls::lean::elab::r#do::legacy::elab_nested_action(m, &stx, ty)
@@ -88,11 +98,39 @@ macro_rules! to_do_elem_macro {
 
 to_do_elem_macro! {
     /// `expandTermFor`: a term-level `for` is the `doFor` element of a `do` block.
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Term.termFor",
+        decl = "Lean.Elab.Term.expandTermFor",
+        lean_src = "Lean/Elab/Do/Switch.lean:1805",
+        range = "1805:0-1805:57",
+        selection = "1805:4-1805:17"
+    )]
     expand_term_for = "doFor";
     /// `expandTermTry`: a term-level `try` is the `doTry` element of a `do` block.
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Term.termTry",
+        decl = "Lean.Elab.Term.expandTermTry",
+        lean_src = "Lean/Elab/Do/Switch.lean:1808",
+        range = "1808:0-1808:57",
+        selection = "1808:4-1808:17"
+    )]
     expand_term_try = "doTry";
     /// `expandTermUnless`: a term-level `unless` is the `doUnless` element of a `do` block.
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Term.termUnless",
+        decl = "Lean.Elab.Term.expandTermUnless",
+        lean_src = "Lean/Elab/Do/Switch.lean:1811",
+        range = "1811:0-1811:63",
+        selection = "1811:4-1811:20"
+    )]
     expand_term_unless = "doUnless";
     /// `expandTermReturn`: a term-level `return` is the `doReturn` element of a `do` block.
+    #[lean_obj::builtin_macro(
+        "Lean.Parser.Term.termReturn",
+        decl = "Lean.Elab.Term.expandTermReturn",
+        lean_src = "Lean/Elab/Do/Switch.lean:1814",
+        range = "1814:0-1814:63",
+        selection = "1814:4-1814:20"
+    )]
     expand_term_return = "doReturn";
 }
