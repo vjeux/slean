@@ -266,7 +266,17 @@ pub fn find(
             .collect()
     });
     let decl = decl.split_once("._@.").map_or(decl, |(base, _)| base);
-    let &i = index.get(&(module, decl, kind, ordinal))?;
+    if let Some(&i) = index.get(&(module, decl, kind, ordinal)) {
+        return Some(&entries()[i]);
+    }
+    // A declaration's later doc string or ranges step registers them again (Lean's
+    // `builtin_doc` on a declaration whose other builtin attribute already registers them: one
+    // `addBuiltinDocString`/`addBuiltinDeclarationRanges` each, of the same values): its
+    // entry is the ordinal-0 one.
+    let again = matches!(kind, BuiltinKind::DocString | BuiltinKind::DeclRange) && ordinal > 0;
+    let &i = again
+        .then(|| index.get(&(module, decl, kind, 0)))
+        .flatten()?;
     Some(&entries()[i])
 }
 
@@ -383,8 +393,13 @@ mod tests {
             )
             .is_some()
         );
-        // Another ordinal of the same kind is another step.
-        assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString, 1).is_none());
+        // A later doc string step registers the declaration's doc string again: its entry.
+        assert!(
+            find("Slean.Test", "Slean.Test.elab", BuiltinKind::DocString, 1)
+                .is_some_and(|again| std::ptr::eq(again, e))
+        );
+        // Another Declare ordinal is another step.
+        assert!(find("Slean.Test", "Slean.Test.elab", BuiltinKind::Declare, 1).is_none());
         assert!(find("", "", BuiltinKind::DocString, 0).is_none());
     }
 }

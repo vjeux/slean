@@ -1267,7 +1267,9 @@ pub(crate) fn with_ordinals(
         .iter()
         .map(|(sym, decl, kind)| {
             let n = seen.entry((decl.as_str(), kind.as_str())).or_insert(0);
-            let ord_kind = if *n == 0 {
+            // A later doc string or ranges step re-registers the declaration's (lean-obj's
+            // `builtin::find`): its ordinal-0 entry covers it.
+            let ord_kind = if *n == 0 || matches!(kind.as_str(), "DocString" | "DeclRange") {
                 kind.clone()
             } else {
                 format!("{kind}#{n}")
@@ -1283,7 +1285,11 @@ pub(crate) fn builtin_registry(root: &Path) -> BTreeSet<(String, String, String)
     let mut files = vec![];
     crate::util::walk(&root.join("crates"), &mut files);
     for f in files.iter().filter(|f| {
-        f.extension().is_some_and(|e| e == "rs") && !f.components().any(|c| c.as_os_str() == "gen")
+        // Generated sources are skipped but the generated constants, which carry the
+        // attributes of the constants Lean registers (`abi-gen --constants`).
+        f.extension().is_some_and(|e| e == "rs")
+            && (!f.components().any(|c| c.as_os_str() == "gen")
+                || f.file_name().is_some_and(|n| n == "constants.rs"))
     }) {
         let Ok(text) = std::fs::read_to_string(f) else {
             continue;
@@ -1395,6 +1401,8 @@ mod registry_tests {
             s("a3", "D", "Declare"),
             s("b1", "E", "Declare"),
             s("a4", "D", "Declare"),
+            // `builtin_doc` re-registering D's ranges: the same entry.
+            s("a5", "D", "DeclRange"),
         ];
         let kinds: Vec<String> = super::with_ordinals(&steps)
             .into_iter()
@@ -1402,7 +1410,14 @@ mod registry_tests {
             .collect();
         assert_eq!(
             kinds,
-            ["Declare", "DeclRange", "Declare#1", "Declare", "Declare#2"]
+            [
+                "Declare",
+                "DeclRange",
+                "Declare#1",
+                "Declare",
+                "Declare#2",
+                "DeclRange"
+            ]
         );
         let text = "#[lean_obj::builtin_term_elab(\"k1\", decl = \"M.d\", lean_src = \"M.lean:1\")]\nfn d() {}\n#[lean_obj::builtin_term_elab(\"k2\", decl = \"M.d\", lean_src = \"M.lean:1\", ordinal = \"1\")]\nfn e() {}\n";
         let e = super::registry_entries(text);
