@@ -259,6 +259,14 @@ impl<T> Cache<T> {
     }
 
     /// The kept snapshots, most recently used first: (file, module).
+    /// The value kept for `key`, to update in place.
+    pub fn get_mut(&mut self, key: &FileKey) -> Option<&mut T> {
+        self.entries
+            .iter_mut()
+            .find(|e| &e.key == key)
+            .map(|e| &mut e.value)
+    }
+
     pub fn summary(&self) -> Vec<(String, String)> {
         let mut v: Vec<&Entry<T>> = self.entries.iter().collect();
         v.sort_by_key(|e| std::cmp::Reverse(e.last_used));

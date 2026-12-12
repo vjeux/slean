@@ -181,6 +181,7 @@ fn serve_main(_args: Obj) -> Result<Obj, Obj> {
         fast_off: None,
         pending: None,
         fast_stats: FastStats::default(),
+        collect_after_reply: None,
     };
     let code = server::serve(cfg, &mut engine);
     Ok(Obj::boxed(code as usize))
@@ -281,6 +282,9 @@ struct LeanEngine {
     fast_off: Option<String>,
     pending: Option<Pending>,
     fast_stats: FastStats,
+    /// The file whose new commands' recordings are collected after the reply (spec 030 FR18:
+    /// a frame settles when its command's tasks are done, which the client need not wait for).
+    collect_after_reply: Option<FileKey>,
 }
 
 /// Runs a compiled `IO` action (its closure applied to the world), as `shell::run_io` does.
@@ -404,7 +408,7 @@ impl LeanEngine {
         }
         let elab_ms = started.elapsed().as_secs_f64() * 1000.0;
         let start = spans[i].0 as u64;
-        let new_rec = settled_recordings(Duration::from_secs(2)).remove(&start);
+        let new_rec = settled_recordings(Duration::from_millis(200)).remove(&start);
         if old.recs.get(&start).is_none() {
             return Err("the edited command was not recorded".into());
         }
@@ -488,9 +492,9 @@ impl LeanEngine {
         })
     }
 
-    /// The recordings of a run's commands: the collected ones, and the previous run's for the
-    /// commands before the first change, which Lean reused.
-    fn recordings(&self, text: &str, prev: Option<&FileSnap>) -> HashMap<u64, Recording> {
+    /// The previous run's recordings of the commands before the first change, which Lean reused;
+    /// the run's own are collected after the reply.
+    fn reused_recordings(&self, text: &str, prev: Option<&FileSnap>) -> HashMap<u64, Recording> {
         let mut recs = HashMap::new();
         if let Some(p) = prev {
             let keep_below = fast::edit(&p.text, text).map_or(u64::MAX, |e| e.start as u64);
@@ -501,7 +505,6 @@ impl LeanEngine {
                     .map(|(pos, r)| (*pos, r.clone())),
             );
         }
-        recs.extend(settled_recordings(Duration::from_secs(2)));
         recs
     }
 }
@@ -727,7 +730,8 @@ impl Engine for LeanEngine {
                 self.reported.push(regions);
             }
             let recs = if self.fast {
-                self.recordings(&contents, prev.as_ref())
+                self.collect_after_reply = Some(file_key.clone());
+                self.reused_recordings(&contents, prev.as_ref())
             } else {
                 HashMap::new()
             };
@@ -772,6 +776,12 @@ impl Engine for LeanEngine {
 
     fn after_reply(&mut self) {
         self.to_free.clear();
+        if let Some(key) = self.collect_after_reply.take() {
+            let recs = settled_recordings(Duration::from_secs(2));
+            if let Some(f) = self.cache.get_mut(&key) {
+                f.recs.extend(recs);
+            }
+        }
     }
 
     /// Lean marks an imported environment persistent (it is never freed), so every import a
