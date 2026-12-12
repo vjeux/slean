@@ -1170,3 +1170,9 @@ pub fn lctx_mk_binding(
 pub fn lctx_empty() -> LocalContext {
     mk_empty(Obj::boxed(0))
 }
+
+/// `Std.HashMap.erase` on `findFromUserNames`' user names (`Raw₀.erase` specialized there, its
+/// `_redArg` form, which compiled code calls): `m` without `k`.
+pub fn user_names_erase(m: Obj, k: &Obj) -> Obj {
+    lean_containers::hash_map::raw::erase(&lean_containers::key::Static::<Name>::OPS, m, k)
+}

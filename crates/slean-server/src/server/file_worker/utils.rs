@@ -354,3 +354,13 @@ fn _unused(_: List<Obj>) -> Cmds {
 pub fn rpc_session_keep_alive_time_ms() -> Nat {
     Nat::small(30000)
 }
+
+/// An empty `RpcObjectStore` (`{}`), for decoders that never read their store.
+pub(crate) fn empty_rpc_object_store() -> RpcObjectStore {
+    RpcObjectStore::mk(
+        phm::empty(&rpc_ref_beq(), &rpc_ref_hash()),
+        phm::empty(&usize_beq(), &usize_hash()),
+        0,
+        RpcWireFormat::from_repr(0),
+    )
+}

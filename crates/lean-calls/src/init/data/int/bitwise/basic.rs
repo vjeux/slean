@@ -8,3 +8,11 @@ lean_obj::import! {
     /// `Int.shiftRight`
     pub fn shift_right(a0: &lean_obj::Int, a1: &lean_obj::Nat) -> lean_obj::Int = "l_Int_shiftRight";
 }
+lean_obj::global! {
+    /// `Int.instHShiftRightNat`
+    pub static INST_H_SHIFT_RIGHT_NAT: lean_types::init::prelude::HShiftRight<lean_obj::Int, lean_obj::Nat> = "l_Int_instHShiftRightNat";
+    /// `Int.instHShiftLeftNat`
+    pub static INST_H_SHIFT_LEFT_NAT: lean_types::init::prelude::HShiftLeft<lean_obj::Int, lean_obj::Nat> = "l_Int_instHShiftLeftNat";
+    /// `Int.instComplement`
+    pub static INST_COMPLEMENT: lean_types::init::prelude::Complement<lean_obj::Int> = "l_Int_instComplement";
+}

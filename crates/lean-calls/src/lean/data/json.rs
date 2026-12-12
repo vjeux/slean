@@ -3,3 +3,4 @@ pub mod basic;
 pub mod from_to_json;
 pub mod parser;
 pub mod printer;
+pub mod stream;

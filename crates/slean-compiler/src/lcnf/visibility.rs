@@ -553,3 +553,36 @@ pub fn check_template_visibility_lam_entry(
     use lean_obj::Value as _;
     check_template_visibility_run(m, LArray::from_obj(decls)).map(|d| d.into_obj())
 }
+
+/// `collectUsedDecls code s` (Lean/Compiler/LCNF/Visibility.lean), as compiled code calls it:
+/// `s` with each constant `code` references inserted, in Lean's traversal order (a `let`'s
+/// value before its continuation, a join point's or local function's continuation before its
+/// body, the alternatives in order).
+pub fn collect_used_decls_export(
+    _pu: Purity,
+    code: Code,
+    s: lean_types::lean_std::data::tree_set::basic::TreeSet<Name>,
+) -> lean_types::lean_std::data::tree_set::basic::TreeSet<Name> {
+    type NameSet = lean_types::lean_std::data::tree_set::basic::TreeSet<Name>;
+    fn go(code: &Code, s: NameSet) -> NameSet {
+        match code.view() {
+            CodeView::Let { decl, k } => {
+                let s = match decl.value().view() {
+                    LetValueView::Const { decl_name, .. }
+                    | LetValueView::Fap {
+                        r#fn: decl_name, ..
+                    }
+                    | LetValueView::Pap {
+                        r#fn: decl_name, ..
+                    } => slean_data::data::name_map::basic::name_set_insert(s, decl_name.clone()),
+                    _ => s,
+                };
+                go(k, s)
+            }
+            CodeView::Jp { decl, k } | CodeView::Fun { decl, k, .. } => go(decl.value(), go(k, s)),
+            CodeView::Cases { cases } => cases.alts().iter().fold(s, |s, alt| go(alt_code(alt), s)),
+            _ => s,
+        }
+    }
+    go(&code, s)
+}

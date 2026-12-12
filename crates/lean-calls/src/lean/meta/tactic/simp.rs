@@ -4,6 +4,7 @@ pub mod attr;
 pub mod diagnostics;
 pub mod loop_protection;
 pub mod main;
+pub mod register_command;
 pub mod rewrite;
 pub mod simp_congr_theorems;
 pub mod simp_theorems;

@@ -13,7 +13,6 @@ use lean_types::lean::message::{MessageData, MessageDataApi as _};
 use lean_types::monad::{CommandM, TermM};
 use lean_types::prelude::*;
 use lean_types::{List, Option as LOption};
-use slean_core::rt::core_m::CoreOps as _;
 use slean_elab::quot::{Quot, name as qn};
 use slean_meta::basic::MetaOps as _;
 
@@ -196,9 +195,10 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
         let module = uw_calls::eval_module_unsafe(m.inner_mut(), e)?;
         use lean_types::lean::widget::types::ModuleApi as _;
         let h = module.javascript_hash();
-        m.inner_mut()
-            .inner_mut()
-            .modify_env(|env| uw::modify_panel_widgets_state(env, uw::erase_fn(h).into_obj()));
+        // TermElabM's `modifyEnv` is MetaM's: it also clears the Meta cache.
+        slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+            uw::modify_panel_widgets_state(env, uw::erase_fn(h).into_obj())
+        });
         return Ok(());
     }
     if !kind_is(&s, &widget("addWidgetSpec")) {
@@ -219,9 +219,9 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
     use lean_types::lean::widget::types::WidgetInstanceApi as _;
     // `AttributeKind`: global 0, local 1, scoped 2.
     if kind == 1 {
-        m.inner_mut()
-            .inner_mut()
-            .modify_env(|env| uw::modify_panel_widgets_state(env, uw::add_local_fn(wi).into_obj()));
+        slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+            uw::modify_panel_widgets_state(env, uw::add_local_fn(wi).into_obj())
+        });
         return Ok(());
     }
     let h = wi.javascript_hash();
@@ -266,9 +266,9 @@ fn show_widget_spec(m: &mut TermM<'_>, w: &Syntax) -> R<()> {
         use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
         m.inner().inner().ctx().to_cold().curr_namespace().clone()
     };
-    m.inner_mut()
-        .inner_mut()
-        .modify_env(|env| uw::add_panel_widget_env(env, h, name, kind, ns));
+    slean_meta::imports::meta_modify_env(m.inner_mut(), |env| {
+        uw::add_panel_widget_env(env, h, name, kind, ns)
+    });
     Ok(())
 }
 

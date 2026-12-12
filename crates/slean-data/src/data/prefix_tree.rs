@@ -285,3 +285,57 @@ pub fn for_m(p: Obj, inst: Monad<Obj>, t: Obj, f: Obj) -> Obj {
         &ignore_acc(f),
     )
 }
+
+/// `findLongestPrefix?.loop cmp acc? t k` (the `let rec` of `PrefixTreeNode.findLongestPrefix?`,
+/// which compiled code calls directly): at the end of the keys the node's value or `acc?`; a
+/// missing child gives the node's own value only; otherwise the child with `val <|> acc?`.
+pub fn node_find_longest_prefix_loop(
+    cmp: Obj,
+    acc: lean_types::Option<Obj>,
+    t: PNode,
+    k: List<Obj>,
+) -> lean_types::Option<Obj> {
+    let cmp = closure_cmp(Closure::from_obj(cmp));
+    let mut acc = acc.into_obj();
+    let ks = keys(&k);
+    let mut t = t.as_obj();
+    for k in &ks {
+        let (v, m) = fields(t);
+        match tmap::get_entry(&&*cmp, m, k) {
+            None => return lean_types::Option::from_obj(v.clone()),
+            Some((_, c)) => {
+                if is_some(v) {
+                    acc = v.clone();
+                }
+                t = c;
+            }
+        }
+    }
+    let v = fields(t).0;
+    lean_types::Option::from_obj(if is_some(v) { v.clone() } else { acc })
+}
+
+/// `foldMatchingM.find k t d` (the `let rec` of `PrefixTreeNode.foldMatchingM`, closing over
+/// the monad, `cmp`, `init` and `f`): `fold` of the node the keys reach, from `d`; `pure init` (the
+/// fold's initial value, not `d`) when a key has no child.
+pub fn node_fold_matching_find(
+    inst: Monad<Obj>,
+    cmp: Obj,
+    init: Obj,
+    f: Obj,
+    k: List<Obj>,
+    t: PNode,
+    d: Obj,
+) -> Obj {
+    let cmp = closure_cmp(Closure::from_obj(cmp));
+    let dict = Dict::new(&inst);
+    let ks = keys(&k);
+    let mut t = t.as_obj();
+    for k in &ks {
+        match tmap::get_entry(&&*cmp, fields(t).1, k) {
+            None => return dict.pure(init),
+            Some((_, c)) => t = c,
+        }
+    }
+    fold_node(&dict, &f, t, d)
+}

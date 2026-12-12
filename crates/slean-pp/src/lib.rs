@@ -8,6 +8,7 @@
 pub mod derived;
 
 pub mod core_dicts;
+pub mod decl_with_sig_pp;
 pub mod delab_analyze;
 pub mod delab_basic;
 pub mod delab_basic_startup;

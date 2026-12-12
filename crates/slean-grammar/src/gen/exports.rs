@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5c3c71f8cc7f284e
+//! ports.txt fingerprint: 4bc117c7282c861e
 
 lean_obj::export! {
     module lean_parser_attr = "Lean.Parser.Attr";
@@ -5342,6 +5342,26 @@ lean_obj::export! {
     port "_private.Lean.Parser.Term.Basic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Term.Basic.1911936479._hygCtx._hyg.2" = crate::gen_init::term_basic::init_fn_1911936479_2 {
         fn l___private_Lean_Parser_Term_Basic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Term_Basic_1911936479____hygCtx___hyg_2_(x0: void) -> eio ();
         boxed l___private_Lean_Parser_Term_Basic_0__Lean_Parser_Tactic_initFn_00___x40_Lean_Parser_Term_Basic_1911936479____hygCtx___hyg_2____boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_parser_extra_pending;
+    port "Lean.Parser.decQuotDepth.formatter" = crate::pp_hand::dec_quot_depth_formatter {
+        fn l_Lean_Parser_decQuotDepth_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_decQuotDepth_formatter___boxed;
+    }
+    port "Lean.Parser.incQuotDepth.formatter" = crate::pp_hand::inc_quot_depth_formatter {
+        fn l_Lean_Parser_incQuotDepth_formatter(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_incQuotDepth_formatter___boxed;
+    }
+    port "Lean.Parser.decQuotDepth.parenthesizer" = crate::pp_hand::dec_quot_depth_parenthesizer {
+        fn l_Lean_Parser_decQuotDepth_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_decQuotDepth_parenthesizer___boxed;
+    }
+    port "Lean.Parser.incQuotDepth.parenthesizer" = crate::pp_hand::inc_quot_depth_parenthesizer {
+        fn l_Lean_Parser_incQuotDepth_parenthesizer(x0: lean_obj::Obj, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_incQuotDepth_parenthesizer___boxed;
     }
 }
 

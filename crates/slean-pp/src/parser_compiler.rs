@@ -316,13 +316,11 @@ pub fn compile_parser_expr(
     ));
     let mark_meta = is_marked_meta(env_of(m), c.clone());
     lean_calls::lean::add_decl::add_and_compile(m.inner_mut(), decl, true, mark_meta)?;
-    // `modifyEnv (ctx.combinatorAttr.setDeclFor · c c')`
+    // `modifyEnv (ctx.combinatorAttr.setDeclFor · c c')` at MetaM: it also clears the Meta cache.
     {
-        use slean_core::rt::core_m::CoreOps as _;
         let attr = ctx.combinator_attr().clone().into_obj();
         let (c, c2) = (c.clone(), c2.clone());
-        m.inner_mut()
-            .modify_env(move |env| set_decl_for(attr, env, c, c2));
+        slean_meta::imports::meta_modify_env(m, move |env| set_decl_for(attr, env, c, c2));
     }
     if matches!(cty.view(), ExprView::Const { .. }) {
         if let Some(kind) =
