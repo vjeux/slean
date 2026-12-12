@@ -108,6 +108,22 @@ pub mod lams {
         Ok(crate::rewrite::exports::and_then_e(m, s1, s2, Expr::from_obj(e))?.into_obj())
     }
 
+    /// `Simp.instMonadSimpSimpM._lam_0 e` (Simp/Main.lean:290, `MonadSimp SimpM`'s `simp`):
+    /// `.rfl` when simp leaves the expression unchanged (`Expr.eqv`), else `.step r.expr (←
+    /// r.getProof)`. `MonadSimp.Result.rfl` is the scalar constructor 0, `.step` constructor 1.
+    pub fn monad_simp_simp(m: &mut SimpM<'_>, e: Obj) -> R {
+        use crate::runtime::SimpOps as _;
+        use lean_types::lean::meta::tactic::simp::types::ResultApi as _;
+        let e = Expr::from_obj(e);
+        let r = crate::types::simp(m, e.clone())?;
+        if *r.expr() == e {
+            return Ok(Obj::boxed(0));
+        }
+        let expr = r.expr().clone();
+        let proof = crate::types::result_get_proof(m.meta_m(), &r)?;
+        Ok(Obj::new_ctor(1, [expr.into_obj(), proof.into_obj()], 0).finish())
+    }
+
     /// `Simp.instAndThenDSimproc._lam_0`: `dandThen s₁ (s₂ ()) e`.
     pub fn and_then_dsimproc(m: &mut SimpM<'_>, s1: Obj, s2: Obj, e: Obj) -> R {
         let s2 = Closure::from_obj(s2).apply(vec![Obj::boxed(0)]);
