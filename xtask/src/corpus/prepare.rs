@@ -396,7 +396,15 @@ pub fn build_side(
     remove(&work)?;
     cow_copy(&prepared.base, &work)?;
     let ws = work.join(&prepared.workspace_rel);
-    let cache_home = b.cache.join("cache-home").join(b.side);
+    // DEC-1: each side's toolchain is copied to the same path (per runner, so that concurrent
+    // runs do not share it), so what a build embeds of the toolchain's path is the same on both
+    // sides: lean.h's assertion strings in C objects, response files, traces.
+    let run = std::process::id().to_string();
+    let tc = b.cache.join("toolchain").join(&run);
+    remove(&tc)?;
+    std::fs::create_dir_all(b.cache.join("toolchain")).map_err(|e| e.to_string())?;
+    cow_copy(b.toolchain, &tc)?;
+    let cache_home = b.cache.join("cache-home").join(format!("{run}-{}", b.side));
     remove(&cache_home)?;
     std::fs::create_dir_all(&cache_home).map_err(|e| e.to_string())?;
     std::fs::create_dir_all(b.logs).map_err(|e| e.to_string())?;
@@ -412,10 +420,10 @@ pub fn build_side(
     let mut args = vec!["build".to_string()];
     args.extend(pkg.targets.iter().cloned());
     let spec = build_spec(
-        &b.toolchain.join("bin").join("lake"),
+        &tc.join("bin").join("lake"),
         &args,
         &ws,
-        &b.toolchain.join("bin"),
+        &tc.join("bin"),
         b.jobs,
         &cache_home,
         &pkg.env_pairs()?,
@@ -430,7 +438,7 @@ pub fn build_side(
         .map(|d| d.as_secs())
         .unwrap_or(0);
     let o = process::run_split(&spec, &stdout, &stderr)?;
-    let reps = replacements(b.toolchain, &work);
+    let reps = replacements(&tc, &work);
     let outputs = compare::outputs(base_listing, &work, &reps)?;
     let text = format!(
         "{}\n{}",
@@ -483,6 +491,7 @@ pub fn build_side(
     std::fs::create_dir_all(tree.parent().unwrap()).map_err(|e| e.to_string())?;
     std::fs::rename(&work, &tree).map_err(|e| format!("{}: {e}", tree.display()))?;
     remove(&cache_home)?;
+    remove(&tc)?;
     Ok(SideRun {
         exit: o.exit,
         usage: o.usage,
