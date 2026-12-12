@@ -1,0 +1,3 @@
+{"module": "Lean.Compiler.LCNF.CSE", "types": [
+{"ctors":[{"built_by":{"Lean.Compiler.LCNF.CSE":12},"ctor":"Lean.Compiler.LCNF.CSE.State.mk","field_reads":{"map":{"Lean.Compiler.LCNF.CSE":14},"subst":{"Lean.Compiler.LCNF.CSE":22}},"fields":["map","subst"],"matched_by":{"Lean.Compiler.LCNF.CSE":29}}],"type":"Lean.Compiler.LCNF.CSE.State"}
+]}

@@ -1,0 +1,7 @@
+{"module": "Lean.Compiler.IR.Format", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Compiler.IR.Format","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Compiler_IR_Format"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.IR.declToString","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_declToString"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.IR.formatDecl","form":"call","modules":1,"references":1,"symbol":"l_Lean_IR_formatDecl"},
+{"boxed":null,"by_library":{"Lean":2},"decl":"_private.Lean.Compiler.IR.Format.0.Lean.IR.formatExpr","form":"call","modules":1,"references":2,"symbol":"l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatExpr"},
+{"boxed":null,"by_library":{"Lean":13},"decl":"_private.Lean.Compiler.IR.Format.0.Lean.IR.formatIRType","form":"call","modules":2,"references":13,"symbol":"l___private_Lean_Compiler_IR_Format_0__Lean_IR_formatIRType"}
+]}

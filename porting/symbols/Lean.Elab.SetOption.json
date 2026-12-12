@@ -1,0 +1,5 @@
+{"module": "Lean.Elab.SetOption", "symbols": [
+{"boxed":null,"by_library":{"Lean":3},"decl":"Lean.Elab.SetOption","form":"init","modules":3,"references":3,"symbol":"initialize_Lean_Elab_SetOption"},
+{"boxed":null,"by_library":{"Lean":4},"decl":"Lean.Elab.linter.deprecated.options","form":"global","modules":4,"references":4,"symbol":"l_Lean_Elab_linter_deprecated_options"},
+{"boxed":"l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f___boxed","by_library":{"Lean":20,"Mathlib":3},"decl":"_private.Lean.Elab.SetOption.0.Lean.Elab.ctorType?","form":"call","modules":8,"references":23,"symbol":"l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f"}
+]}

@@ -1,0 +1,10 @@
+{"module": "Lake.Build.Job.Basic", "symbols": [
+{"boxed":null,"by_library":{"Lake":5},"decl":"Lake.Build.Job.Basic","form":"init","modules":5,"references":5,"symbol":"initialize_Lake_Build_Job_Basic"},
+{"boxed":"l_Lake_JobAction_merge___boxed","by_library":{"Lake":23},"decl":"Lake.JobAction.merge","form":"call","modules":4,"references":23,"symbol":"l_Lake_JobAction_merge"},
+{"boxed":"l_Lake_JobAction_verb___boxed","by_library":{"Lake":1},"decl":"Lake.JobAction.verb","form":"call","modules":1,"references":1,"symbol":"l_Lake_JobAction_verb"},
+{"boxed":null,"by_library":{"Lake":1},"decl":"Lake.JobResult.prependLog._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lake_JobResult_prependLog___redArg"},
+{"boxed":null,"by_library":{"Lake":18},"decl":"Lake.JobState.merge","form":"call","modules":2,"references":18,"symbol":"l_Lake_JobState_merge"},
+{"boxed":null,"by_library":{"Lake":46},"decl":"Lake.Job.toOpaque._redArg","form":"call","modules":11,"references":46,"symbol":"l_Lake_Job_toOpaque___redArg"},
+{"boxed":null,"by_library":{"Lake":3},"decl":"Lake.instInhabitedJobState.default","form":"global","modules":3,"references":3,"symbol":"l_Lake_instInhabitedJobState_default"},
+{"boxed":"l_Lake_instOrdJobAction_ord___boxed","by_library":{"Lake":1},"decl":"Lake.instOrdJobAction.ord","form":"call","modules":1,"references":1,"symbol":"l_Lake_instOrdJobAction_ord"}
+]}

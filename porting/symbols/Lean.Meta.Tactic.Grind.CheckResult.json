@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.Tactic.Grind.CheckResult", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.Tactic.Grind.CheckResult","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_Tactic_Grind_CheckResult"},
+{"boxed":"l_Lean_Meta_Grind_CheckResult_join___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.CheckResult.join","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_CheckResult_join"},
+{"boxed":"l_Lean_Meta_Grind_instBEqCheckResult_beq___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.Grind.instBEqCheckResult.beq","form":"call","modules":2,"references":2,"symbol":"l_Lean_Meta_Grind_instBEqCheckResult_beq"}
+]}

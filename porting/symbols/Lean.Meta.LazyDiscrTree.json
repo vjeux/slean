@@ -1,0 +1,11 @@
+{"module": "Lean.Meta.LazyDiscrTree", "symbols": [
+{"boxed":null,"by_library":{"Lean":3,"Mathlib":1},"decl":"Lean.Meta.LazyDiscrTree","form":"init","modules":4,"references":4,"symbol":"initialize_Lean_Meta_LazyDiscrTree"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_InitEntry_fromExpr___redArg___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.LazyDiscrTree.InitEntry.fromExpr._redArg","form":"call","modules":2,"references":5,"symbol":"l_Lean_Meta_LazyDiscrTree_InitEntry_fromExpr___redArg"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_InitEntry_mkSubEntry___redArg___boxed","by_library":{"Lean":2},"decl":"Lean.Meta.LazyDiscrTree.InitEntry.mkSubEntry._redArg","form":"call","modules":1,"references":2,"symbol":"l_Lean_Meta_LazyDiscrTree_InitEntry_mkSubEntry___redArg"},
+{"boxed":null,"by_library":{"Mathlib":1},"decl":"Lean.Meta.LazyDiscrTree.MatchClone.toNatLit?","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LazyDiscrTree_MatchClone_toNatLit_x3f"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_blacklistInsertion___boxed","by_library":{"Mathlib":1},"decl":"Lean.Meta.LazyDiscrTree.blacklistInsertion","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LazyDiscrTree_blacklistInsertion"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.LazyDiscrTree.createModuleTreeRef._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LazyDiscrTree_createModuleTreeRef___redArg"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_findMatchesExt___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.LazyDiscrTree.findMatchesExt._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LazyDiscrTree_findMatchesExt___redArg"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_findMatches___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.LazyDiscrTree.findMatches._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LazyDiscrTree_findMatches___redArg"},
+{"boxed":"l_Lean_Meta_LazyDiscrTree_instBEqKey_beq___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.LazyDiscrTree.instBEqKey.beq","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_LazyDiscrTree_instBEqKey_beq"}
+]}

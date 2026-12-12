@@ -1,0 +1,491 @@
+//! lean-types' base impls of the derive traits for types whose Lean instances are hand-written
+//! (spec 002 FR17): derived instances of other types call them for their fields. Each follows its
+//! Lean instance, named in its comment; lean-abi-gen's `HAND_BASE` lists them for the derives.
+
+use crate::derive::{BEq, FromJson, Hashable, JsonRt, Repr, ReprRt, ToJson, app, text};
+use crate::init::data::format::basic::Format;
+use crate::init::prelude::{Name, PosRaw, PosRawApi};
+use crate::lean::data::json::basic::{Json, JsonApi, JsonNumber, JsonNumberApi, JsonView};
+use crate::lean::expr::{Expr, ExprApi, FVarId, FVarIdApi};
+use crate::lean::level::{Level, LevelApi};
+use lean_obj::{Int, LString, Nat};
+
+/// `instance : BEq Expr where beq := Expr.eqv` (Lean/Expr.lean): the extern structural equality.
+impl BEq for Expr {
+    fn beq(&self, other: &Self) -> bool {
+        lean_glue::instances::lean_expr_eqv(self.obj(), other.obj())
+    }
+}
+/// `instance : Hashable Expr := ⟨Expr.hash⟩` (Lean/Expr.lean): `e.data.hash`, the low 32 bits of
+/// the cached data.
+impl Hashable for Expr {
+    fn hash(&self) -> u64 {
+        self.data() as u32 as u64
+    }
+}
+/// `instance : BEq Level := ⟨Level.beq⟩` (Lean/Level.lean): the extern `lean_level_eq`.
+impl BEq for Level {
+    fn beq(&self, other: &Self) -> bool {
+        lean_glue::instances::lean_level_eq(self.obj(), other.obj())
+    }
+}
+/// `instance : Hashable Level := ⟨Level.hash⟩` (Lean/Level.lean): `u.data.hash`.
+impl Hashable for Level {
+    fn hash(&self) -> u64 {
+        self.data() as u32 as u64
+    }
+}
+/// `instance : Repr FVarId where reprPrec n p := reprPrec n.name p` (Lean/Expr.lean).
+impl Repr for FVarId {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        <Name as Repr>::repr_prec::<R>(self.name(), prec)
+    }
+}
+/// `instance : DecidableEq String.Pos.Raw` (Init/Prelude.lean) as `BEq`: equal byte indices.
+impl BEq for PosRaw {
+    fn beq(&self, other: &Self) -> bool {
+        self.byte_idx() == other.byte_idx()
+    }
+}
+/// `instance : Repr String.Pos.Raw where reprPrec p _ := "{ byteIdx := " ++ repr p.byteIdx ++ " }"`
+/// (Init/Data/Repr.lean).
+impl Repr for PosRaw {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        app(
+            app(text("{ byteIdx := "), self.byte_idx().repr_prec::<R>(0)),
+            text(" }"),
+        )
+    }
+}
+
+/// `(n : Nat)` as a pattern on `Json` (`Json.num ⟨Int.ofNat n, 0⟩`), and `Json.getNat?`.
+fn json_nat(j: &Json) -> Option<u64> {
+    let m = crate::derive::integral(j)?;
+    (m.cmp(&Int::from_i64(0)) != std::cmp::Ordering::Less)
+        .then(|| m.to_nat().to_u64().unwrap_or(u64::MAX))
+}
+/// `toJson (n : Nat)`, the literal `(n : Json)`.
+fn nat_json(n: u64) -> Json {
+    Json::num(JsonNumber::mk(Int::from_i64(n as i64), Nat::small(0)))
+}
+fn err<T>(s: String) -> Result<T, LString> {
+    Err(LString::new(&s))
+}
+
+/// An enumeration whose `ToJson` is its constructor index plus `base` as a number, and whose
+/// `FromJson` (when Lean has one) reads that number back: `$from` is the error for anything else.
+macro_rules! lsp_enum_json {
+    ($t:ty, $n:expr, $base:expr) => {
+        impl ToJson for $t {
+            fn to_json<R: JsonRt>(&self) -> Json {
+                nat_json(*self as u64 + $base)
+            }
+        }
+    };
+    ($t:ty, $n:expr, $base:expr, |$j:ident| $from:expr) => {
+        lsp_enum_json!($t, $n, $base);
+        impl FromJson for $t {
+            fn from_json<R: JsonRt>($j: &Json) -> Result<Self, LString> {
+                match json_nat($j) {
+                    Some(k) if ($base..$base + $n).contains(&k) => {
+                        Ok(<$t>::from_repr((k - $base) as u8))
+                    }
+                    _ => err($from),
+                }
+            }
+        }
+    };
+}
+use crate::lean::data::lsp::window::MessageType;
+// Lean/Data/Lsp/Window.lean: `| (1 : Nat) => .ok .error` … `| _ => .error "Unknown MessageType ID"`.
+lsp_enum_json!(MessageType, 4, 1, |_j| "Unknown MessageType ID".to_owned());
+use crate::lean::data::lsp::language_features::SymbolKind;
+// Lean/Data/Lsp/LanguageFeatures.lean: `| 1 => .ok .file` … `| j => .error s!"invalid symbol kind {j}"`.
+lsp_enum_json!(SymbolKind, 26, 1, |j| format!(
+    "invalid symbol kind {}",
+    R::to_string(j)
+));
+use crate::lean::data::lsp::language_features::{SymbolTag, SymbolTagApi};
+/// `| .deprecated => 1` (a one-constructor enumeration is the boxed unit).
+impl ToJson for SymbolTag {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        nat_json(1)
+    }
+}
+/// `| 1 => .ok .deprecated` `| j => .error s!"unknown symbol tag {j}"`.
+impl FromJson for SymbolTag {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match json_nat(j) {
+            Some(1) => Ok(SymbolTag::deprecated()),
+            _ => err(format!("unknown symbol tag {}", R::to_string(j))),
+        }
+    }
+}
+use crate::lean::data::lsp::text_sync::TextDocumentSyncKind;
+// Lean/Data/Lsp/TextSync.lean: `match j.getNat? with | Except.ok 0 => …` `| _ => throw "unknown TextDocumentSyncKind"`.
+lsp_enum_json!(TextDocumentSyncKind, 3, 0, |_j| {
+    "unknown TextDocumentSyncKind".to_owned()
+});
+use crate::lean::data::lsp::language_features::SignatureHelpTriggerKind;
+// `| (1 : Nat) => .ok .invoked` … `| _ => .error "Unexpected JSON in `SignatureHelpTriggerKind`"`.
+lsp_enum_json!(SignatureHelpTriggerKind, 3, 1, |_j| {
+    "Unexpected JSON in `SignatureHelpTriggerKind`".to_owned()
+});
+use crate::lean::data::lsp::extra::LeanFileProgressKind;
+// Lean/Data/Lsp/Extra.lean: `match j.getNat? with | Except.ok 1 => …` `| _ => throw s!"unknown LeanFileProgressKind '{j}'"`.
+lsp_enum_json!(LeanFileProgressKind, 2, 1, |j| format!(
+    "unknown LeanFileProgressKind '{}'",
+    R::to_string(j)
+));
+use crate::lean::data::lsp::diagnostics::DiagnosticSeverity;
+// Lean/Data/Lsp/Diagnostics.lean: `match j.getNat? with | Except.ok 1 => …` `| _ => throw s!"unknown DiagnosticSeverity '{j}'"`.
+lsp_enum_json!(DiagnosticSeverity, 4, 1, |j| format!(
+    "unknown DiagnosticSeverity '{}'",
+    R::to_string(j)
+));
+use crate::lean::data::lsp::diagnostics::DiagnosticTag;
+// `match j.getNat? with | Except.ok 1 => …` `| _ => throw "unknown DiagnosticTag"`.
+lsp_enum_json!(DiagnosticTag, 2, 1, |_j| "unknown DiagnosticTag".to_owned());
+use crate::lean::data::lsp::language_features::DocumentHighlightKind;
+// `| DocumentHighlightKind.text => 1` … (no `FromJson`).
+lsp_enum_json!(DocumentHighlightKind, 3, 1);
+
+use crate::lean::data::lsp::workspace::FileChangeType;
+/// Lean/Data/Lsp/Workspace.lean: `toJson 1` … for `Created`, `Changed`, `Deleted`.
+impl ToJson for FileChangeType {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        nat_json(*self as u64 + 1)
+    }
+}
+/// `match (← fromJson? j : Nat) with | 1 => … | _ => throw s!"expected 1, 2, or 3, got {j}"`.
+impl FromJson for FileChangeType {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match json_nat(j) {
+            None => err("Natural number expected".to_owned()),
+            Some(k @ 1..=3) => Ok(FileChangeType::from_repr((k - 1) as u8)),
+            Some(_) => err(format!("expected 1, 2, or 3, got {}", R::to_string(j))),
+        }
+    }
+}
+
+use crate::lean::data::lsp::code_actions::CodeActionTriggerKind;
+/// Lean/Data/Lsp/CodeActions.lean: `| .invoked => 1 | .automatic => 2`.
+impl ToJson for CodeActionTriggerKind {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        nat_json(*self as u64 + 1)
+    }
+}
+/// `let n ← j.getNat?; match n with | 1 => … | n => throw s!"Unexpected CodeActionTriggerKind {n}"`.
+impl FromJson for CodeActionTriggerKind {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Num { n }
+                if n.exponent().to_u64() == Some(0)
+                    && n.mantissa().cmp(&Int::from_i64(0)) != std::cmp::Ordering::Less =>
+            {
+                let k = n.mantissa().to_nat();
+                match k.to_u64() {
+                    Some(k @ 1..=2) => Ok(CodeActionTriggerKind::from_repr((k - 1) as u8)),
+                    _ => err(format!("Unexpected CodeActionTriggerKind {k}")),
+                }
+            }
+            _ => err("Natural number expected".to_owned()),
+        }
+    }
+}
+
+/// `toJson (a.ctorIdx + 1)` and `do let i : Nat ← fromJson? v; return T.ofNat (i-1)`
+/// (Lean/Data/Lsp/LanguageFeatures.lean): `ofNat` gives the last constructor past the end.
+macro_rules! ctor_idx_json {
+    ($t:ty, $n:expr) => {
+        impl ToJson for $t {
+            fn to_json<R: JsonRt>(&self) -> Json {
+                nat_json(*self as u64 + 1)
+            }
+        }
+        impl FromJson for $t {
+            fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+                let i = <Nat as FromJson>::from_json::<R>(j)?;
+                let k = i.to_u64().unwrap_or(u64::MAX).saturating_sub(1);
+                Ok(<$t>::from_repr(k.min($n - 1) as u8))
+            }
+        }
+    };
+}
+use crate::lean::data::lsp::language_features::{
+    CompletionItemKind, CompletionItemTag, CompletionItemTagApi,
+};
+ctor_idx_json!(CompletionItemKind, 25);
+/// `toJson (t.ctorIdx + 1)`: always 1 (one constructor, the boxed unit).
+impl ToJson for CompletionItemTag {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        nat_json(1)
+    }
+}
+/// `do let i : Nat ← fromJson? v; return CompletionItemTag.ofNat (i-1)`: `.deprecated` for any
+/// natural number.
+impl FromJson for CompletionItemTag {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        <Nat as FromJson>::from_json::<R>(j)?;
+        Ok(CompletionItemTag::deprecated())
+    }
+}
+
+/// Lean/Data/Lsp/Basic.lean: `| MarkupKind.plaintext => str "plaintext" | MarkupKind.markdown => str "markdown"`.
+use crate::lean::data::lsp::basic::MarkupKind;
+impl ToJson for MarkupKind {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::str(LString::new(match self {
+            MarkupKind::Plaintext => "plaintext",
+            MarkupKind::Markdown => "markdown",
+        }))
+    }
+}
+/// `| str "plaintext" => … | str "markdown" => … | _ => throw "unknown MarkupKind"`.
+impl FromJson for MarkupKind {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } if s.as_str() == "plaintext" => Ok(MarkupKind::Plaintext),
+            JsonView::Str { s } if s.as_str() == "markdown" => Ok(MarkupKind::Markdown),
+            _ => err("unknown MarkupKind".to_owned()),
+        }
+    }
+}
+/// Lean/Data/Lsp/LanguageFeatures.lean: `"comment"`, `"imports"`, `"region"` (no `FromJson`).
+use crate::lean::data::lsp::language_features::FoldingRangeKind;
+impl ToJson for FoldingRangeKind {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        Json::str(LString::new(match self {
+            FoldingRangeKind::Comment => "comment",
+            FoldingRangeKind::Imports => "imports",
+            FoldingRangeKind::Region => "region",
+        }))
+    }
+}
+
+use crate::init::prelude::{
+    Preresolved, SubstringRaw, SubstringRawApi, Syntax, SyntaxView, TSyntax, TSyntaxApi,
+};
+
+/// A `String.Pos.Raw`'s byte index, saturated (an index past any string is invalid anyway).
+fn byte_idx(p: &PosRaw) -> usize {
+    p.byte_idx().to_u64().map_or(usize::MAX, |n| n as usize)
+}
+/// `Substring.Raw.repair` (Init/Data/String/Substring.lean): an endpoint that is not a valid
+/// position of the string (`Pos.Raw.isValid`) becomes its end.
+fn repaired(ss: &SubstringRaw) -> (&str, usize, usize) {
+    let s = ss.str().as_str();
+    let fix = |p: usize| {
+        if p <= s.len() && s.is_char_boundary(p) {
+            p
+        } else {
+            s.len()
+        }
+    };
+    (
+        s,
+        fix(byte_idx(ss.start_pos())),
+        fix(byte_idx(ss.stop_pos())),
+    )
+}
+/// `instance hasBeq : BEq Substring.Raw := ⟨beq⟩` (Init/Data/String/Substring.lean): both repaired,
+/// then equal byte sizes and `Pos.Raw.substrEq`, which from valid positions compares the bytes.
+impl BEq for SubstringRaw {
+    fn beq(&self, other: &Self) -> bool {
+        let (s1, b1, e1) = repaired(self);
+        let (s2, b2, e2) = repaired(other);
+        let n = e1.saturating_sub(b1);
+        n == e2.saturating_sub(b2)
+            && b1 + n <= s1.len()
+            && b2 + n <= s2.len()
+            && s1.as_bytes()[b1..b1 + n] == s2.as_bytes()[b2..b2 + n]
+    }
+}
+/// `String.Pos.Raw.extract s b e` (Init/Data/String/Basic.lean, C's `lean_string_utf8_extract`):
+/// empty unless `b < e` and `b` starts a character; an `e` that is not a position is the end.
+fn raw_extract(s: &str, b: usize, e: usize) -> &str {
+    if b >= e || b >= s.len() || !s.is_char_boundary(b) {
+        return "";
+    }
+    if e <= s.len() && s.is_char_boundary(e) {
+        &s[b..e]
+    } else {
+        &s[b..]
+    }
+}
+/// `instance : Repr Substring.Raw where reprPrec s _ := Format.text <| String.quote
+/// (Substring.Raw.Internal.toString s) ++ ".toRawSubstring"` (Init/Data/Repr.lean).
+impl Repr for SubstringRaw {
+    fn repr_prec<R: ReprRt>(&self, _: u64) -> Format {
+        let s = raw_extract(
+            self.str().as_str(),
+            byte_idx(self.start_pos()),
+            byte_idx(self.stop_pos()),
+        );
+        text(&format!(
+            "{}.toRawSubstring",
+            crate::derive::string_quote(s)
+        ))
+    }
+}
+/// `Syntax.structEq` (Init/Meta/Defs.lean), `instance : BEq Lean.Syntax := ⟨structEq⟩`: syntax
+/// trees equal modulo source info.
+fn struct_eq(a: &Syntax, b: &Syntax) -> bool {
+    match (a.view(), b.view()) {
+        (SyntaxView::Missing, SyntaxView::Missing) => true,
+        (
+            SyntaxView::Node {
+                kind: k1, args: a1, ..
+            },
+            SyntaxView::Node {
+                kind: k2, args: a2, ..
+            },
+        ) => {
+            <Name as BEq>::beq(k1, k2)
+                && a1.len() == a2.len()
+                && a1.iter().zip(a2.iter()).all(|(x, y)| struct_eq(x, y))
+        }
+        (SyntaxView::Atom { val: v1, .. }, SyntaxView::Atom { val: v2, .. }) => {
+            v1.as_str() == v2.as_str()
+        }
+        (
+            SyntaxView::Ident {
+                raw_val: r1,
+                val: n1,
+                preresolved: p1,
+                ..
+            },
+            SyntaxView::Ident {
+                raw_val: r2,
+                val: n2,
+                preresolved: p2,
+                ..
+            },
+        ) => {
+            r1.beq(r2)
+                && <Name as BEq>::beq(n1, n2)
+                && <crate::List<Preresolved> as BEq>::beq(p1, p2)
+        }
+        _ => false,
+    }
+}
+impl BEq for Syntax {
+    fn beq(&self, other: &Self) -> bool {
+        struct_eq(self, other)
+    }
+}
+/// `instance : BEq (Lean.TSyntax k) := ⟨(·.raw == ·.raw)⟩` (Init/Meta/Defs.lean).
+impl BEq for TSyntax {
+    fn beq(&self, other: &Self) -> bool {
+        struct_eq(self.raw(), other.raw())
+    }
+}
+
+use crate::lean::expr::{MVarId, MVarIdApi};
+/// `instance : Repr MVarId where reprPrec n p := reprPrec n.name p` (Lean/Expr.lean).
+impl Repr for MVarId {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        <Name as Repr>::repr_prec::<R>(self.name(), prec)
+    }
+}
+
+/// A natural number from its decimal digits.
+fn nat_of_decimal(digits: &str) -> Nat {
+    let mut n = Nat::small(0);
+    for chunk in digits.as_bytes().chunks(18) {
+        let s = std::str::from_utf8(chunk).unwrap_or("0");
+        let v: u64 = s.parse().unwrap_or(0);
+        n = n
+            .mul(&Nat::from_u64(10u64.pow(chunk.len() as u32)))
+            .add(&Nat::from_u64(v));
+    }
+    n
+}
+/// `Float.toJson` (Lean/Data/Json/FromToJson/Basic.lean) through `JsonNumber.fromFloat?`
+/// (Lean/Data/Json/Basic.lean): NaN and the infinities are strings, zero is `0` (never `-0`),
+/// and any other number is what `toString x` spells (`lean_float_to_string`, C's `std::to_string`:
+/// six decimals) read back by `decodeScientificLitVal?`: its digits as the mantissa, 6 as the
+/// exponent, negated for a negative number.
+impl ToJson for f64 {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        let x = *self;
+        if x.is_nan() {
+            return Json::str(LString::new("NaN"));
+        }
+        if x.is_infinite() {
+            return Json::str(LString::new(if x > 0.0 { "Infinity" } else { "-Infinity" }));
+        }
+        if x == 0.0 {
+            return nat_json(0);
+        }
+        let s = format!("{:.6}", x.abs());
+        let digits: String = s.chars().filter(|c| *c != '.').collect();
+        let m = Int::of_nat(&nat_of_decimal(&digits));
+        let m = if x < 0.0 { m.neg() } else { m };
+        Json::num(JsonNumber::mk(m, Nat::small(6)))
+    }
+}
+
+use crate::lean_std::data::d_tree_map::basic::DTreeMapApi;
+use crate::lean_std::data::d_tree_map::internal::def::{Impl, ImplApi, ImplView};
+use crate::lean_std::data::tree_map::basic::{TreeMap, TreeMapApi};
+/// `Impl.map (fun _ => toJson)` (Std/Data/DTreeMap/Internal/Operations.lean): the same tree, its
+/// values converted.
+fn map_to_json<R: JsonRt, T: ToJson + lean_obj::Value>(
+    t: &Impl<LString, lean_obj::Obj>,
+) -> Impl<LString, lean_obj::Obj> {
+    match t.view() {
+        ImplView::Inner { size, k, v, l, r } => Impl::inner(
+            size.clone(),
+            k.clone(),
+            lean_obj::Value::into_obj(<T as lean_obj::Value>::cast_ref(v).to_json::<R>()),
+            map_to_json::<R, T>(l),
+            map_to_json::<R, T>(r),
+        ),
+        _ => Impl::leaf(),
+    }
+}
+/// `instance [ToJson α] : ToJson (Std.TreeMap String α compare)` (Lean/Data/Json/FromToJson/
+/// Extra.lean): `Json.obj` over the map's own tree with its values converted (`TreeMap.map`).
+impl<T: ToJson + lean_obj::Value> ToJson for TreeMap<LString, T> {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        let tree = map_to_json::<R, T>(self.inner().inner());
+        <Json as JsonApi>::obj_(lean_obj::Value::from_obj(lean_obj::Value::into_obj(tree)))
+    }
+}
+
+use crate::init::system::file_path::{FilePath, FilePathApi};
+/// `instance : Repr FilePath where reprPrec p := Repr.addAppParen ("FilePath.mk " ++ repr
+/// p.toString)` (Init/System/FilePath.lean).
+impl Repr for FilePath {
+    fn repr_prec<R: ReprRt>(&self, prec: u64) -> Format {
+        crate::derive::add_app_paren(
+            app(text("FilePath.mk "), self.to_string().repr_prec::<R>(0)),
+            prec,
+        )
+    }
+}
+
+use crate::lean::data::json_rpc::{RequestID, RequestIDApi, RequestIDView};
+/// `instance : ToJson RequestID` (Lean/Data/JsonRpc.lean): a string, a number or `null`.
+impl ToJson for RequestID {
+    fn to_json<R: JsonRt>(&self) -> Json {
+        match self.view() {
+            RequestIDView::Str { s } => <Json as JsonApi>::str(s.clone()),
+            RequestIDView::Num { n } => <Json as JsonApi>::num(n.clone()),
+            RequestIDView::Null => <Json as JsonApi>::null(),
+        }
+    }
+}
+/// `instance : FromJson RequestID` (Lean/Data/JsonRpc.lean).
+impl FromJson for RequestID {
+    fn from_json<R: JsonRt>(j: &Json) -> Result<Self, LString> {
+        match j.view() {
+            JsonView::Str { s } => Ok(<RequestID as RequestIDApi>::str(s.clone())),
+            JsonView::Num { n } => Ok(<RequestID as RequestIDApi>::num(n.clone())),
+            _ => Err(LString::new(
+                "a request id needs to be a number or a string",
+            )),
+        }
+    }
+}

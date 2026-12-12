@@ -1,0 +1,5 @@
+{"module": "Lean.Meta.SameCtorUtils", "symbols": [
+{"boxed":null,"by_library":{"Lean":5},"decl":"Lean.Meta.SameCtorUtils","form":"init","modules":5,"references":5,"symbol":"initialize_Lean_Meta_SameCtorUtils"},
+{"boxed":"l_Lean_Meta_occursOrInType___boxed","by_library":{"Lean":5},"decl":"Lean.Meta.occursOrInType","form":"call","modules":4,"references":5,"symbol":"l_Lean_Meta_occursOrInType"},
+{"boxed":"l_Lean_Meta_withSharedCtorIndices___redArg___boxed","by_library":{"Lean":1},"decl":"Lean.Meta.withSharedCtorIndices._redArg","form":"call","modules":1,"references":1,"symbol":"l_Lean_Meta_withSharedCtorIndices___redArg"}
+]}

@@ -1,0 +1,4 @@
+{"module": "Lean.Elab.PreDefinition.PartialFixpoint.Main", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Elab.PreDefinition.PartialFixpoint.Main","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Elab_PreDefinition_PartialFixpoint_Main"},
+{"boxed":"l_Lean_Elab_partialFixpoint___boxed","by_library":{"Lean":7},"decl":"Lean.Elab.partialFixpoint","form":"call","modules":2,"references":7,"symbol":"l_Lean_Elab_partialFixpoint"}
+]}

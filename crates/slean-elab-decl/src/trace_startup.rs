@@ -1,0 +1,91 @@
+//! Startup code of this crate's modules (spec 002 FR24): their `registerTraceClass` `initFn`s
+//! (`ref := decl_name%`, the initFn's own name). Ported by compiler-ir (the coordinator's startup
+//! assignment of Dec 11).
+
+use lean_obj::Obj;
+use lean_types::init::system::io_error::Error as IoError;
+use slean_core::rt::names::hygienic_private_name;
+use slean_core::rt::trace::register_trace_classes;
+
+/// `src/Lean/Elab/Coinductive.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_coinductive_793488904() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Elab.coinductive", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "Coinductive"],
+            &["Lean", "Elab", "Command", "initFn"],
+            793488904,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/MutualInductive.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_mutual_inductive_3220189436() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[("Elab.inductive", false)],
+        hygienic_private_name(
+            &["Lean", "Elab", "MutualInductive"],
+            &["Lean", "Elab", "Command", "initFn"],
+            3220189436,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/Structure.lean`'s `builtin_initialize registerTraceClass …`: its `initFn`.
+pub fn init_fn_trace_structure_771155504() -> Result<Obj, IoError> {
+    register_trace_classes(
+        &[
+            ("Elab.structure", false),
+            ("Elab.structure.resolutionOrder", false),
+        ],
+        hygienic_private_name(
+            &["Lean", "Elab", "Structure"],
+            &["Lean", "Elab", "Command", "initFn"],
+            771155504,
+            2,
+        ),
+    )
+}
+
+/// `src/Lean/Elab/ComputedFields.lean`'s `builtin_initialize computedFieldAttr : TagAttribute ←
+/// registerTagAttribute `computed_field "…" fun _ => …`: its `initFn`.
+pub fn init_fn_computed_field_attr() -> Result<Obj, IoError> {
+    slean_elab::trace_startup::register_tag_attribute(
+        "computed_field",
+        "Marks a function as a computed field of an inductive",
+        computed_field_validate(),
+        "Lean.Elab.ComputedFields.computedFieldAttr",
+    )
+}
+
+/// `computedFieldAttr`'s `validate` (`initFn._lam_0`): ``unless (← getOptions).getBool
+/// `elaboratingComputedFields do throwError "…"``.
+pub fn init_fn_computed_field_attr_lam_0(
+    m: &mut lean_types::monad::CoreM<'_>,
+    _decl: &Obj,
+) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use slean_core::rt::core_m::CoreOps as _;
+    // `getOptions` at `CoreM`: `checkedOptions` (the original's panic inside a computation
+    // recording its dependencies).
+    let opts = slean_env::core_m_ops::checked_options(m.context());
+    let on = slean_data::data::options::get_bool_q(
+        &opts,
+        &slean_core::rt::names::name(&["elaboratingComputedFields"]),
+    )
+    .unwrap_or(false);
+    if !on {
+        return slean_core::rt::monad_env::throw_error(
+            m,
+            slean_core::rt::message::of_str(
+                "The `[computed_field]` attribute can only be used in the with-block of an inductive",
+            ),
+        );
+    }
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::import! {
+    pap fn computed_field_validate() -> lean_obj::closure::Closure = "l___private_Lean_Elab_ComputedFields_0__Lean_Elab_ComputedFields_initFn___lam__0_00___x40_Lean_Elab_ComputedFields_4242877025____hygCtx___hyg_2____boxed" / 4;
+}

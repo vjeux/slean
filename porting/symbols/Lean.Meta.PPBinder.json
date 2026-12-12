@@ -1,0 +1,4 @@
+{"module": "Lean.Meta.PPBinder", "symbols": [
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.Meta.PPBinder","form":"init","modules":1,"references":1,"symbol":"initialize_Lean_Meta_PPBinder"},
+{"boxed":null,"by_library":{"Lean":1},"decl":"Lean.LocalDecl.ppAsBinder","form":"call","modules":1,"references":1,"symbol":"l_Lean_LocalDecl_ppAsBinder"}
+]}

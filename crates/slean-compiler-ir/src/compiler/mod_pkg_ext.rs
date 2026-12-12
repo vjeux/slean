@@ -1,0 +1,196 @@
+//! Port of `Lean.Compiler.ModPkgExt` (`src/Lean/Compiler/ModPkgExt.lean`): the package of each
+//! module, and the symbol stem of a compiled constant. The monad-generic extension
+//! (`registerModuleEnvExtension`, `ModuleEnvExtension.getStateByIdx?`), the extension's
+//! registration and `Environment.setModulePackage` stay Lean's.
+
+use lean_calls::lean::compiler::mod_pkg_ext::MOD_PKG_EXT;
+use lean_obj::{LString, Nat, Obj, Value};
+use lean_types::init::prelude::{Inhabited, InhabitedApi, Name};
+use lean_types::lean::environment::{
+    EnvExtensionApi, LeanEnvironment, OLeanLevel, PersistentEnvExtension, PersistentEnvExtensionApi,
+};
+use lean_types::prelude::*;
+use lean_types::{Option as LOption, OptionApi};
+
+type Ext = PersistentEnvExtension<Obj, Obj, Obj>;
+
+fn ext() -> &'static Ext {
+    Ext::cast_ref(MOD_PKG_EXT.get())
+}
+
+/// `Option PkgId`'s `Inhabited` default, `none`.
+fn none_inhabited() -> Inhabited<Obj> {
+    Inhabited::mk(LOption::<LString>::none().into_obj())
+}
+
+/// `Lean.Environment.getModulePackageByIdx?`: `modPkgExt.getStateByIdx? env idx |>.join`.
+pub fn environment_get_module_package_by_idx_q(
+    env: &LeanEnvironment,
+    idx: &Nat,
+) -> LOption<LString> {
+    let es = slean_env::environment::get_module_entries(
+        none_inhabited(),
+        ext(),
+        env,
+        idx,
+        OLeanLevel::Exported,
+    );
+    match es.get(0) {
+        Some(s) => LOption::<LString>::cast_ref(s).clone(),
+        None => LOption::none(),
+    }
+}
+
+/// `Lean.Environment.getModulePackage?`: `modPkgExt.getState env`.
+pub fn environment_get_module_package_q(env: LeanEnvironment) -> LOption<LString> {
+    let e = ext();
+    let mode = e.to_env_extension().async_mode().clone();
+    let s = slean_env::environment::persistent_get_state(
+        none_inhabited(),
+        e,
+        env,
+        &mode,
+        Name::anonymous(),
+        false,
+    );
+    LOption::from_obj(s)
+}
+
+/// `Lean.getSymbolStem` on a borrowed environment, as a Rust string.
+pub fn symbol_stem(env: &LeanEnvironment, decl_name: &Name) -> String {
+    let pkg_q = match slean_env::environment::get_module_idx_for_q(env, decl_name).get() {
+        Some(idx) => environment_get_module_package_by_idx_q(env, idx),
+        None => environment_get_module_package_q(env.clone()),
+    };
+    crate::compiler::name_mangling::name_mangle_str(
+        decl_name,
+        &crate::compiler::name_mangling::package_symbol_prefix(&pkg_q),
+    )
+}
+
+/// `Lean.getSymbolStem`: the base of the native symbol of `declName` (`l_` or its package's
+/// `lp_<pkg>_` prefix and the mangled name).
+pub fn get_symbol_stem(env: LeanEnvironment, decl_name: Name) -> LString {
+    LString::new(&symbol_stem(&env, &decl_name))
+}
+
+// Startup code: `registerModuleEnvExtension` and the module's `initialize` block.
+
+/// `registerModuleEnvExtension mkInitial name` (its `_redArg`, as compiled callers call it: the
+/// `Inhabited σ` instance is unused): a persistent extension storing one value per module,
+/// `addImportedFn := fun _ _ => mkInitial`, `addEntryFn := fun s _ => s`, `exportEntriesFn := fun s
+/// => #[s]`, the other fields defaulted.
+pub fn register_module_env_extension_red_arg(
+    mk_initial: Obj,
+    name: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
+        PersistentEnvExtensionDescrCoreApi as _,
+    };
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        name,
+        mk_initial.clone(),
+        module_ext_add_imported(mk_initial).into_obj(),
+        module_ext_add_entry().into_obj(),
+        module_ext_export_entries_ex().into_obj(),
+        module_ext_stats().into_obj(),
+        AsyncMode::main_only(),
+        LOption::none(),
+        false,
+        false,
+    );
+    let descr = PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(
+        core,
+        module_ext_export_entries().into_obj(),
+    );
+    register_persistent_env_extension_red_arg(crate::shared(descr).into_obj())
+}
+
+/// `registerModuleEnvExtension`'s `addImportedFn := fun _ _ => mkInitial`: `mkInitial` run (an
+/// `IO` action applied to the world).
+pub fn register_module_env_extension_lam_0(mk_initial: Obj, _env: &Obj, _entries: &Obj) -> Obj {
+    lean_obj::closure::Closure::from_obj(mk_initial).apply1(Obj::boxed(0))
+}
+
+/// `registerModuleEnvExtension`'s `addEntryFn := fun s _ => s`.
+pub fn register_module_env_extension_lam_1(s: &Obj, _entry: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `registerModuleEnvExtension`'s `exportEntriesFnEx`, the default from `exportEntriesFn := fun s =>
+/// #[s]`: the same entries at every level.
+pub fn register_module_env_extension_lam_2(_env: &Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let a = lean_obj::LArray::<Obj>::from_vec(vec![s]);
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(a.clone(), a.clone(), a).into_obj()
+}
+
+/// `registerModuleEnvExtension`'s `statsFn`, the default `fun _ => .nil`.
+pub fn register_module_env_extension_lam_3(_s: &Obj) -> Obj {
+    Obj::boxed(0)
+}
+
+/// `registerModuleEnvExtension`'s `exportEntriesFn := fun s => #[s]`.
+pub fn register_module_env_extension_lam_4(s: Obj) -> Obj {
+    lean_obj::LArray::<Obj>::from_vec(vec![s]).into_obj()
+}
+
+/// The private name `_private.Lean.Compiler.ModPkgExt.0.Lean.modPkgExt`.
+fn mod_pkg_ext_name() -> Name {
+    use lean_types::init::prelude::NameApi as _;
+    let n = slean_core::rt::names::name(&["_private", "Lean", "Compiler", "ModPkgExt"]);
+    let n = Name::num(n, Nat::from_u64(0));
+    let n = Name::str(n, LString::new("Lean"));
+    Name::str(n, LString::new("modPkgExt"))
+}
+
+/// `initialize modPkgExt : ModuleEnvExtension (Option PkgId) ← registerModuleEnvExtension (pure
+/// none)` (`name := decl_name%`): its `initFn`.
+pub fn init_fn() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    register_module_env_extension_red_arg(
+        crate::shared(mod_pkg_ext_mk_initial(LOption::<LString>::none().into_obj()).into_obj()),
+        crate::shared(mod_pkg_ext_name()),
+    )
+}
+
+/// `initFn`'s `pure none`, the value passed in.
+pub fn init_fn_lam_0(v: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(v))
+}
+
+/// `registerModuleEnvExtension`'s `name := by exact decl_name%`: the auto-parameter's tactic
+/// block, a compiled constant (own constant, spec 002 FR16).
+pub fn register_module_env_extension_auto_1() -> lean_types::init::prelude::Syntax {
+    crate::decl_name_auto_param()
+}
+
+lean_obj::import! {
+    fn register_persistent_env_extension_red_arg(descr: Obj) -> Result<Obj, lean_types::init::system::io_error::Error> =
+        "l_Lean_registerPersistentEnvExtensionUnsafe___redArg"(descr);
+    pap fn module_ext_add_imported(mk_initial: Obj) -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__0___boxed" / 4;
+    pap fn module_ext_add_entry() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__1___boxed" / 2;
+    pap fn module_ext_export_entries_ex() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__2___boxed" / 2;
+    pap fn module_ext_stats() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__3___boxed" / 1;
+    pap fn module_ext_export_entries() -> lean_obj::closure::Closure = "l_Lean_registerModuleEnvExtension___redArg___lam__4" / 1;
+    pap fn mod_pkg_ext_mk_initial(v: Obj) -> lean_obj::closure::Closure = "l___private_Lean_Compiler_ModPkgExt_0__Lean_initFn___lam__0_00___x40_Lean_Compiler_ModPkgExt_2096304058____hygCtx___hyg_2____boxed" / 2;
+}
+
+/// [`register_module_env_extension_red_arg`] at the untyped `IO` ABI of its export (`EST.Out`).
+pub fn register_module_env_extension_red_arg_entry(mk_initial: Obj, name: Obj) -> Obj {
+    lean_obj::closure::est_out(
+        register_module_env_extension_red_arg(mk_initial, Name::from_obj(name))
+            .map_err(Value::into_obj),
+    )
+}
+
+/// `registerModuleEnvExtension mkInitial name`: its `_redArg` (the `Inhabited σ` instance is
+/// unused).
+pub fn register_module_env_extension(
+    _inst: &lean_types::init::prelude::Inhabited<Obj>,
+    mk_initial: Obj,
+    name: Name,
+) -> Result<Obj, lean_types::init::system::io_error::Error> {
+    register_module_env_extension_red_arg(mk_initial, name).map(Value::into_obj)
+}
