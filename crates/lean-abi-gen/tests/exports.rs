@@ -50,11 +50,13 @@ fn extern_declarations_become_native_entries() {
     let n = &only_externs.natives;
     assert!(
         n.contains("native fn lean_add_decl_without_checking(x0: lean_types::lean::environment::KernelEnvironment, x1: &")
-            && n.contains("= crate::kernel::add_decl_without_checking;"),
+            && n.contains(
+                "= crate::kernel::add_decl_without_checking boxed l_Lean_Kernel_Environment_addDeclWithoutChecking___boxed;"
+            ),
         "{n}"
     );
     assert!(
-        n.contains("native fn lean_update_env_attributes(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio lean_types::lean::environment::LeanEnvironment = crate::env::update_env_attributes;"),
+        n.contains("native fn lean_update_env_attributes(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio lean_types::lean::environment::LeanEnvironment = crate::env::update_env_attributes boxed l_Lean_updateEnvAttributes___boxed;"),
         "{n}"
     );
     let exported = port_items(

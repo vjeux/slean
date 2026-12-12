@@ -853,8 +853,20 @@ fn write_exports(args: &[String]) -> Result<(), String> {
     let referenced = crate::lean_patches::referenced_symbols(&obj, &lean_build)?;
     // spec 016 FR53: the Lean-core symbols compiled code downstream calls, by module.
     let downstream = downstream_refs(std::path::Path::new("porting/downstream-refs.tsv"))?;
-    // spec 016 FR53: source declarations their owners chose to have translated from their IR.
+    // spec 016 FR53: compiler-made functions an all-Rust run or a test reaches that no automatic
+    // target covers.
     let translate = downstream_refs(std::path::Path::new("porting/translate.tsv"))?;
+    // Compiler-made symbols only (spec 002 DEC-1, the coordinator's freeze of Dec 12): a source
+    // declaration is hand-ported, never translated.
+    if let Some(s) = translate
+        .values()
+        .flatten()
+        .find(|s| !lean_abi_gen::calls::constants::compiler_made(s))
+    {
+        return Err(format!(
+            "porting/translate.tsv: {s} is a source declaration, not a compiler-made function: hand-port it (spec 002 DEC-1)"
+        ));
+    }
     // spec 016 FR53: the C symbols slean's Rust imports (`import!`, `global!`, `pap`).
     let rust_refs = rust_referenced_symbols(std::path::Path::new("crates"));
     stamp("referenced_symbols", t1);

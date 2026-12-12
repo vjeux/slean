@@ -982,6 +982,7 @@ lean::compiler::lcnf::internalize::code_internalize
 lean::compiler::lcnf::internalize::decl_internalize
 lean::compiler::lcnf::internalize::normalize_f_var_ids
 lean::compiler::lcnf::irrelevant::has_trivial_structure_q
+lean::compiler::lcnf::irrelevant::set_has_trivial_structure_q
 lean::compiler::lcnf::l_ctx::DEFAULT
 lean::compiler::lcnf::l_ctx::add_fun_decl
 lean::compiler::lcnf::l_ctx::add_let_decl
@@ -994,6 +995,8 @@ lean::compiler::lcnf::main::resume_compilation
 lean::compiler::lcnf::main::run
 lean::compiler::lcnf::mono_types::get_param_types
 lean::compiler::lcnf::mono_types::has_trivial_structure_q
+lean::compiler::lcnf::mono_types::set_has_trivial_structure_q
+lean::compiler::lcnf::mono_types::set_other_decl_mono_type
 lean::compiler::lcnf::mono_types::to_mono_type
 lean::compiler::lcnf::pass_manager::INST_INHABITED_PASS
 lean::compiler::lcnf::pass_manager::mk_per_declaration

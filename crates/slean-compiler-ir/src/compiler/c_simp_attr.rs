@@ -1,8 +1,6 @@
 //! Port of `Lean.Compiler.CSimpAttr` (`src/Lean/Compiler/CSimpAttr.lean`): the `@[csimp]` queries,
-//! the attribute (its `@[builtin_init]` `initFn` and lambdas, `add`, `isConstantReplacement?`). The
-//! extension's registration and the `CoreM` replacements (`replaceConstant?`, which records the
-//! theorem's module through the monad-generic `recordExtraModUseFromDecl` under
-//! `withoutExporting`) stay Lean's.
+//! the attribute (its `@[builtin_init]` `initFn` and lambdas, `add`, `isConstantReplacement?`) and
+//! the replacement lookup (`replaceConstant?`).
 
 use lean_calls::lean::compiler::c_simp_attr::{EXT, INST_INHABITED_STATE_DEFAULT};
 use lean_containers::SMapExt;
@@ -256,4 +254,31 @@ lean_obj::import! {
     pap fn ext_add_entry() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__1_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2_" / 2;
     pap fn ext_finalize_import() -> lean_obj::closure::Closure = "l_Lean_Compiler_CSimp_State_switch" / 1;
     pap fn ext_export_entry() -> lean_obj::closure::Closure = "l___private_Lean_Compiler_CSimpAttr_0__Lean_Compiler_CSimp_initFn___lam__0_00___x40_Lean_Compiler_CSimpAttr_309491121____hygCtx___hyg_2____boxed" / 2;
+}
+
+/// `Lean.Compiler.CSimp.replaceConstant? env e`: when `e` is a constant some `@[csimp]` theorem
+/// replaces, the replacement at `e`'s universe levels, the theorem's module recorded as used
+/// (outside the exported part, `withoutExporting`).
+pub fn replace_constant_q(
+    m: &mut lean_types::monad::CoreM<'_>,
+    env: LeanEnvironment,
+    e: &lean_types::lean::expr::Expr,
+) -> Res<lean_types::Option<lean_types::lean::expr::Expr>> {
+    use lean_types::OptionApi as _;
+    use lean_types::lean::compiler::c_simp_attr::EntryApi as _;
+    use lean_types::lean::expr::{ExprApi as _, ExprView};
+    let s = state(env);
+    let ExprView::Const { decl_name, us } = e.view() else {
+        return Ok(lean_types::Option::none());
+    };
+    let Some(ent) = s.map().find(decl_name) else {
+        return Ok(lean_types::Option::none());
+    };
+    let (thm, to) = (ent.thm_name().clone(), ent.to_decl_name().clone());
+    crate::compiler::implemented_by_attr::without_exporting(m, |m| {
+        slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &thm, false)
+    })?;
+    Ok(lean_types::Option::some(
+        lean_types::lean::expr::Expr::r#const(to, us.clone()),
+    ))
 }

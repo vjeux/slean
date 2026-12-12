@@ -1,7 +1,7 @@
 //! Port of `Lean.Compiler.LCNF.ToImpureType` (`src/Lean/Compiler/LCNF/ToImpureType.lean`): the
 //! impure (IR) types of mono types, an inductive's impure type (`computeImpureType`) and the
-//! constructor layouts' lookups. Computing a constructor's layout (MetaM telescopes, run once per
-//! inductive in its module) and `compileInductives` stay Lean's.
+//! constructor layouts (`setCtorLayout`) and `compileDecls`' caches for inductive types
+//! (`compileInductives`).
 
 use crate::compiler::ir::to_ir_type::name1;
 use lean_calls::lean::compiler::lcnf::to_impure_type::{CTOR_LAYOUT_EXT, IMPURE_TYPE_EXT};
@@ -552,4 +552,315 @@ pub fn has_trivial_impure_structure_q(
 lean_obj::global! {
     /// `impureTrivialStructureInfoExt` (this module's own, its initFn ported above).
     pub static IMPURE_TRIVIAL_STRUCTURE_INFO_EXT: lean_obj::Obj = "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureTrivialStructureInfoExt";
+}
+
+// `compileDecls`' caches for inductive types (`compileInductives` and the setters it runs).
+
+slean_core::static_name! {
+    SUBTYPE_N = "Subtype";
+    VOID_NONEMPTY_TYPE_N = "Void.nonemptyType";
+}
+
+/// This module's name and `setCtorLayout.fillCache`'s, for its `unreachable!` panics.
+const MODULE: &str = "Lean.Compiler.LCNF.ToImpureType";
+const FILL_CACHE: &str =
+    "_private.Lean.Compiler.LCNF.ToImpureType.0.Lean.Compiler.LCNF.setCtorLayout.fillCache";
+
+/// `unreachable!` at `line:col` of `decl` in `CoreM` or `MetaM`: Lean's panic report, then the
+/// monad's `Inhabited` default (`throw default`).
+fn unreachable_at<T>(decl: &str, line: usize, col: usize) -> Res<T> {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &lean_obj::LString::new(MODULE),
+        &lean_obj::LString::new(decl),
+        Nat::small(line),
+        Nat::small(col),
+        &lean_obj::LString::new("unreachable code has been reached"),
+    );
+    slean_core::rt::monad_env::panic_throw_default(msg)
+}
+
+/// `Meta.MetaM.run' x` from `CoreM`, on Meta.Context/State `{}`.
+fn run_meta<T>(
+    m: &mut CoreM<'_>,
+    f: impl FnOnce(&mut lean_types::monad::MetaM<'_>) -> Res<T>,
+) -> Res<T> {
+    use lean_obj::monad::MonadHandle as _;
+    let ctx = lean_calls::lean::meta::basic::INST_INHABITED_CONTEXT_DEFAULT
+        .get()
+        .clone();
+    let st = lean_calls::lean::meta::basic::INST_INHABITED_STATE_DEFAULT
+        .get()
+        .clone();
+    let (r, _) = lean_obj::monad::Layer::run(&ctx, st, m.reborrow(), |m2| {
+        let mut m3 = m2.reborrow();
+        f(&mut m3)
+    });
+    r
+}
+
+/// `impureIrrelevantType type` (private): a proposition, a type former type, or `Void`'s carrier
+/// (`isVoidType`), tried in that order (`<||>`). `void` is erased only from the impure phase on, so
+/// the notion is wider than ToMono's.
+pub fn impure_irrelevant_type(m: &mut lean_types::monad::MetaM<'_>, ty: Expr) -> Res<bool> {
+    Ok(lean_calls::lean::meta::infer_type::is_prop(m, ty.clone())?
+        || lean_calls::lean::meta::infer_type::is_type_former_type(m, ty.clone())?
+        || is_void_type(&lean_calls::lean::meta::basic::whnf_d(m, ty)?))
+}
+
+/// `impureIrrelevantType`'s `isVoidType` on the type's `whnfD`: `Subtype`'s first projection of
+/// `Void.nonemptyType _` (`.proj ``Subtype 0 (.app (.const ``Void.nonemptyType []) _)`).
+fn is_void_type(t: &Expr) -> bool {
+    let ExprView::Proj {
+        type_name,
+        idx,
+        r#struct,
+    } = t.view()
+    else {
+        return false;
+    };
+    if type_name != SUBTYPE_N.get() || idx.to_small() != Some(0) {
+        return false;
+    }
+    let ExprView::App { r#fn, .. } = r#struct.view() else {
+        return false;
+    };
+    matches!(r#fn.view(), ExprView::Const { decl_name, us } if decl_name == VOID_NONEMPTY_TYPE_N.get() && us.is_nil())
+}
+
+/// `setHasTrivialImpureStructure? declName`: `Irrelevant.setHasTrivialStructure?` over
+/// `impureTrivialStructureInfoExt` with `impureIrrelevantType` (its boxed form's closure, as the
+/// compiled code passes it).
+pub fn set_has_trivial_impure_structure_q(m: &mut CoreM<'_>, decl_name: Name) -> Res<()> {
+    lean_obj::import! {
+        pap fn impure_irrelevant() -> lean_obj::closure::Closure =
+            "l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureIrrelevantType___boxed" / 6;
+    }
+    let ext = MapDeclarationExtension::cast_ref(IMPURE_TRIVIAL_STRUCTURE_INFO_EXT.get());
+    lean_calls::lean::compiler::lcnf::irrelevant::set_has_trivial_structure_q(
+        m,
+        ext.clone(),
+        impure_irrelevant().into_obj(),
+        decl_name,
+    )
+    .map(drop)
+}
+
+/// `.const n []`, the impure type `n`.
+fn is_ty(e: &Expr, n: &Name) -> bool {
+    matches!(e.view(), ExprView::Const { decl_name, us } if decl_name == n && us.is_nil())
+}
+
+/// `setCtorLayout ctorName`: computes, checks and records constructor `ctorName`'s layout, unless
+/// the environment has it already.
+pub fn set_ctor_layout(m: &mut CoreM<'_>, ctor_name: Name) -> Res<()> {
+    if map_find(ctor_layout_ext(), m.env(), ctor_name.clone()).is_some() {
+        return Ok(());
+    }
+    let layout = set_ctor_layout_fill_cache(m, &ctor_name)?;
+    set_ctor_layout_check_ctor_layout(m, &layout)?;
+    m.modify_env(|env| {
+        slean_env::env_extension::map_insert(
+            ctor_layout_ext().clone(),
+            env,
+            ctor_name,
+            layout.into_obj(),
+            false,
+        )
+    });
+    Ok(())
+}
+
+/// `setCtorLayout.checkCtorLayout layout`: `layout.ctorInfo.checkValid` (the runtime's tag, object
+/// and scalar limits).
+pub fn set_ctor_layout_check_ctor_layout(m: &mut CoreM<'_>, layout: &CtorLayout) -> Res<()> {
+    use lean_types::lean::compiler::lcnf::to_impure_type::CtorLayoutApi as _;
+    lean_obj::import! {
+        fn ctor_info_check_valid(m: &mut CoreM<'_>, info: CtorInfo) -> Result<Obj, Exception> =
+            "l_Lean_Compiler_LCNF_CtorInfo_checkValid"(info, m..2);
+    }
+    ctor_info_check_valid(m, layout.ctor_info().clone()).map(drop)
+}
+
+/// `setCtorLayout.fillCache`: the layout of constructor `ctorName` from its fields' impure types
+/// (in a telescope of its type): object fields in order (past `maxCtorNumObjs`, spilled into a
+/// chain of spill objects), then the `USize` fields, then the scalars by decreasing size.
+pub fn set_ctor_layout_fill_cache(m: &mut CoreM<'_>, ctor_name: &Name) -> Res<CtorLayout> {
+    use lean_types::lean::declaration::{ConstantValApi as _, ConstructorValApi as _};
+    let found = slean_env::environment::find_q(m.env(), ctor_name.clone(), false);
+    let Some(ConstantInfoView::CtorInfo { val }) = found.get().map(|ci| ci.view()) else {
+        return unreachable_at(FILL_CACHE, 227, 66);
+    };
+    let cidx = val.cidx().clone();
+    let num_params = val.num_params().to_small().unwrap_or(usize::MAX);
+    let num_fields = val.num_fields().to_small().unwrap_or(usize::MAX);
+    let ctor_type = val.to_constant_val().r#type().clone();
+    let name = ctor_name.clone();
+    // The constructor's name and index travel as the closure's captured objects.
+    let k = lean_obj::closure::Closure::from_monadic_fn_with::<lean_types::monad::MetaFamily>(
+        vec![name.into_obj(), cidx.into_obj()],
+        2,
+        move |meta, caps, a| {
+            let params = LArray::<Expr>::from_obj(a[0].clone());
+            let (name, cidx) = (Name::cast_ref(&caps[0]), Nat::cast_ref(&caps[1]));
+            fill_cache_layout(meta, name, cidx, &params, num_params, num_fields)
+                .map(Value::into_obj)
+                .map_err(Value::into_obj)
+        },
+    );
+    run_meta(m, |mm| {
+        lean_calls::lean::meta::basic::forall_telescope_reducing_imp::<CtorLayout>(
+            mm,
+            ctor_type,
+            k.into_obj(),
+            false,
+            false,
+        )
+    })
+}
+
+/// `fillCache`'s telescope body over the constructor's parameters and fields `params`.
+fn fill_cache_layout(
+    meta: &mut lean_types::monad::MetaM<'_>,
+    ctor_name: &Name,
+    cidx: &Nat,
+    params: &LArray<Expr>,
+    num_params: usize,
+    num_fields: usize,
+) -> Res<CtorLayout> {
+    use lean_types::lean::compiler::lcnf::to_impure_type::{
+        CtorFieldInfoApi as _, CtorLayoutApi as _,
+    };
+    let mut fields: Vec<CtorFieldInfo> = Vec::with_capacity(num_fields);
+    let mut next_idx = 0usize;
+    let (mut has1, mut has2, mut has4, mut has8) = (false, false, false, false);
+    // `params[numParams...(numParams + numFields)]`
+    for field in params.iter().skip(num_params).take(num_fields) {
+        let ExprView::Fvar { fvar_id } = field.view() else {
+            unreachable!("forallTelescopeReducing: a parameter is a free variable");
+        };
+        let field_type = lean_calls::lean::meta::basic::get_type(meta, fvar_id.clone())?;
+        let lcnf_field_type =
+            lean_calls::lean::compiler::lcnf::types::to_lcnf_type(meta, field_type)?;
+        let mono_field_type = lean_calls::lean::compiler::lcnf::mono_types::to_mono_type(
+            meta.inner_mut(),
+            lcnf_field_type,
+        )?;
+        let ir_field_type = to_impure_type(meta.inner_mut(), &mono_field_type)?;
+        let t = &ir_field_type;
+        let scalar = |sz: usize| CtorFieldInfo::scalar(Nat::small(sz), Nat::small(0), t.clone());
+        let f = if is_ty(t, OBJ_N.get()) || is_ty(t, TAGGED_N.get()) || is_ty(t, TOBJ_N.get()) {
+            next_idx += 1;
+            CtorFieldInfo::object(Nat::small(next_idx - 1), t.clone())
+        } else if is_ty(t, USIZE_N.get()) {
+            CtorFieldInfo::usize(Nat::small(0))
+        } else if is_ty(t, ERASED_N.get()) {
+            CtorFieldInfo::erased()
+        } else if is_ty(t, VOID_N.get()) {
+            CtorFieldInfo::void()
+        } else if is_ty(t, UINT8_N.get()) {
+            has1 = true;
+            scalar(1)
+        } else if is_ty(t, UINT16_N.get()) {
+            has2 = true;
+            scalar(2)
+        } else if is_ty(t, UINT32_N.get()) || is_ty(t, FLOAT32_N.get()) {
+            has4 = true;
+            scalar(4)
+        } else if is_ty(t, UINT64_N.get()) || is_ty(t, FLOAT_N.get()) {
+            has8 = true;
+            scalar(8)
+        } else {
+            return unreachable_at(FILL_CACHE, 266, 15);
+        };
+        fields.push(f);
+    }
+    if num_spill_objs(&Nat::small(next_idx)).to_small() != Some(0) {
+        let link = spill_link_idx()
+            .to_small()
+            .expect("maxCtorNumObjs - 1 is small");
+        for f in fields.iter_mut() {
+            if let CtorFieldInfoView::Object { i, r#type } = f.view() {
+                let i = i.to_small().expect("an object field's index is small");
+                if i / link != 0 {
+                    *f = CtorFieldInfo::spilled(
+                        Nat::small(i / link),
+                        Nat::small(i % link),
+                        r#type.clone(),
+                    );
+                }
+            }
+        }
+        next_idx = link + 1;
+    }
+    let num_objs = next_idx;
+    for f in fields.iter_mut() {
+        if let CtorFieldInfoView::Usize { .. } = f.view() {
+            *f = CtorFieldInfo::usize(Nat::small(next_idx));
+            next_idx += 1;
+        }
+    }
+    let num_usize = next_idx - num_objs;
+    // `adjustScalarsForSize` for 8, 4, 2 and 1 bytes, each only when such a scalar is present.
+    let mut next_offset = 0usize;
+    for (present, size) in [(has8, 8usize), (has4, 4), (has2, 2), (has1, 1)] {
+        if !present {
+            continue;
+        }
+        for f in fields.iter_mut() {
+            if let CtorFieldInfoView::Scalar { sz, r#type, .. } = f.view() {
+                if sz.to_small() == Some(size) {
+                    *f = CtorFieldInfo::scalar(sz.clone(), Nat::small(next_offset), r#type.clone());
+                    next_offset += size;
+                }
+            }
+        }
+    }
+    Ok(CtorLayout::mk(
+        CtorInfo::mk(
+            ctor_name.clone(),
+            cidx.clone(),
+            Nat::small(num_objs),
+            Nat::small(num_usize),
+            Nat::small(next_offset),
+        ),
+        LArray::from_vec(fields),
+    ))
+}
+
+/// `compileInductives typeNames`: computes and records every cross-module compiler cache of the
+/// inductive types among `typeNames` and their constructors, phase by phase across the (possibly
+/// mutual) block, each phase reading only caches an earlier one filled.
+pub fn compile_inductives(m: &mut CoreM<'_>, type_names: &LArray<Name>) -> Res<()> {
+    use lean_types::lean::declaration::{ConstantValApi as _, InductiveValApi as _};
+    let names: Vec<Name> = type_names
+        .iter()
+        .filter(|n| is_induct(&m.env(), n))
+        .cloned()
+        .collect();
+    for n in &names {
+        lean_calls::lean::compiler::lcnf::mono_types::set_has_trivial_structure_q(m, n.clone())?;
+        set_has_trivial_impure_structure_q(m, n.clone())?;
+    }
+    for n in &names {
+        lean_calls::lean::compiler::lcnf::mono_types::set_other_decl_mono_type(m, n.clone())?;
+        set_impure_type(m, n.clone())?;
+    }
+    for n in &names {
+        let ci = slean_core::rt::monad_env::get_const_info(m, n.clone())?;
+        let ConstantInfoView::InductInfo { val } = ci.view() else {
+            return unreachable_at("Lean.Compiler.LCNF.compileInductives", 338, 49);
+        };
+        let ty = val.to_constant_val().r#type().clone();
+        let ctors: Vec<Name> = val.ctors().iter().cloned().collect();
+        let is_pred = run_meta(m, |mm| {
+            lean_calls::lean::meta::infer_type::is_prop_former_type(mm, ty)
+        })?;
+        for c in ctors {
+            lean_calls::lean::compiler::lcnf::mono_types::set_other_decl_mono_type(m, c.clone())?;
+            if !is_pred {
+                set_ctor_layout(m, c)?;
+            }
+        }
+    }
+    Ok(())
 }
