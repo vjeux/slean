@@ -234,14 +234,14 @@ fn p_line_is_zero(p: &Position) -> bool {
     p.line().to_small() == Some(0)
 }
 
-/// `sorries trees env? rootGoals?` (REPL/Main.lean): each `sorry` with an expected type or a
-/// goal, its goals printed, its proof state recorded.
-pub fn sorries_json(
-    state: &mut State,
+/// The `sorry`s of `sorries trees env? rootGoals?` (REPL/Main.lean): each with an expected type or
+/// a goal, its goals printed, its proof state pushed on `rec`.
+pub fn compute_sorries(
+    rec: &mut Vec<super::snapshots::ProofSnapshot>,
     trees: &[InfoTree],
     env: Option<lean_types::lean::environment::LeanEnvironment>,
     root_goals: Option<Vec<lean_types::lean::expr::MVarId>>,
-) -> Result<Vec<Json>, Uncaught> {
+) -> Result<Vec<PendingSorry>, Uncaught> {
     use super::infotree::SorryType;
     use lean_types::lean::elab::info_tree::types::{
         CommandContextInfoApi as _, ContextInfoApi as _,
@@ -291,12 +291,43 @@ pub fn sorries_json(
                 )
             })?;
             let goal = snapshot.pp_goals().map_err(Uncaught)?.join("\n");
-            let id = state.proof_states.len();
-            state.proof_states.push(snapshot);
-            out.push(sorry_json(&goal, &s.pos, &s.end_pos, Some(id)));
+            rec.push(snapshot);
+            out.push(PendingSorry {
+                goal,
+                pos: s.pos,
+                end_pos: s.end_pos,
+                local: rec.len() - 1,
+            });
         }
     }
     Ok(out)
+}
+
+/// A `sorry` with its goal, range and the index of its proof state among those a computation
+/// made (`compute_sorries`), before the state gets its id.
+pub struct PendingSorry {
+    pub goal: String,
+    pub pos: Position,
+    pub end_pos: Position,
+    pub local: usize,
+}
+
+/// `sorries trees env? rootGoals?` (REPL/Main.lean): the `sorry`s' JSON, their proof states
+/// recorded in order (those made before an error too, as in the reference).
+pub fn sorries_json(
+    state: &mut State,
+    trees: &[InfoTree],
+    env: Option<lean_types::lean::environment::LeanEnvironment>,
+    root_goals: Option<Vec<lean_types::lean::expr::MVarId>>,
+) -> Result<Vec<Json>, Uncaught> {
+    let mut rec = vec![];
+    let r = compute_sorries(&mut rec, trees, env, root_goals);
+    let base = state.proof_states.len();
+    state.proof_states.extend(rec);
+    Ok(r?
+        .into_iter()
+        .map(|s| sorry_json(&s.goal, &s.pos, &s.end_pos, Some(base + s.local)))
+        .collect())
 }
 
 fn io_uncaught(e: IoError) -> Uncaught {

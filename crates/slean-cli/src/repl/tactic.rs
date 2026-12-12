@@ -3,7 +3,7 @@
 //! `newTraces` and `newInfoTrees` (REPL/Snapshots.lean). Port of the reference REPL's code
 //! (Copyright (c) 2023 Scott Morrison, Apache 2.0).
 
-use super::command::{message_json, sorries_json};
+use super::command::{compute_sorries, message_json};
 use super::snapshots::ProofSnapshot;
 use super::{State, Uncaught, jnat, jstr, mk_obj};
 use lean_obj::monad::{Layer, MonadHandle as _};
@@ -334,13 +334,39 @@ pub fn proof_status(p: &ProofSnapshot) -> Result<String, String> {
     r.map_err(|e| core_to_io_message(&e))
 }
 
-/// `createProofStepReponse proofState old?` (REPL/Main.lean): the new messages, traces and
-/// `sorry`s (in the old snapshot's command context), the snapshot recorded, its goals and status.
-pub fn create_proof_step_response(
-    state: &mut State,
+/// What `createProofStepReponse` computes before ids are assigned: the new messages and traces,
+/// the `sorry`s (their proof states by index among the computation's), the snapshot's own index,
+/// its goals and status.
+pub struct StepData {
+    pub messages: Vec<Json>,
+    pub traces: Vec<String>,
+    pub sorries: Vec<super::command::PendingSorry>,
+    pub main: usize,
+    pub goals: Vec<String>,
+    pub status: String,
+}
+
+/// A proof step's outcome: the proof states it made, in the order the reference records them
+/// (those made before an error too), and its data or the error.
+pub struct Step {
+    pub rec: Vec<ProofSnapshot>,
+    pub result: Result<StepData, Uncaught>,
+}
+
+/// `createProofStepReponse proofState old?` (REPL/Main.lean), up to the ids: the new messages,
+/// traces and `sorry`s (in the old snapshot's command context), the snapshot itself, its goals
+/// and status.
+pub fn compute_step(p: ProofSnapshot, old: Option<&ProofSnapshot>) -> Step {
+    let mut rec = vec![];
+    let result = compute_step_data(&mut rec, p, old);
+    Step { rec, result }
+}
+
+fn compute_step_data(
+    rec: &mut Vec<ProofSnapshot>,
     p: ProofSnapshot,
     old: Option<&ProofSnapshot>,
-) -> Result<Json, Uncaught> {
+) -> Result<StepData, Uncaught> {
     let messages: Vec<Json> = p.new_messages(old).iter().map(message_json).collect();
     let traces = p.new_traces(old);
     let mut trees = p.new_info_trees(old);
@@ -353,32 +379,62 @@ pub fn create_proof_step_response(
             .map(|t| InfoTree::context(ctx.clone(), t))
             .collect();
     }
-    let sorries = sorries_json(state, &trees, None, Some(p.root_goals.clone()))?;
-    let id = state.proof_states.len();
-    state.proof_states.push(p.clone());
+    let sorries = compute_sorries(rec, &trees, None, Some(p.root_goals.clone()))?;
+    rec.push(p.clone());
+    let main = rec.len() - 1;
     let goals = p.pp_goals().map_err(Uncaught)?;
     let status = proof_status(&p).map_err(Uncaught)?;
+    Ok(StepData {
+        messages,
+        traces,
+        sorries,
+        main,
+        goals,
+        status,
+    })
+}
+
+/// A computed step's proof states recorded, ids from the next free one in order, and its
+/// response (`ProofStepResponse`'s instance).
+pub fn emit_step(state: &mut State, step: Step) -> Result<Json, Uncaught> {
+    let base = state.proof_states.len();
+    state.proof_states.extend(step.rec);
+    let d = step.result?;
+    let sorries: Vec<Json> = d
+        .sorries
+        .iter()
+        .map(|s| super::command::sorry_json(&s.goal, &s.pos, &s.end_pos, Some(base + s.local)))
+        .collect();
     let mut fields = vec![
-        ("proofState", jnat(&Nat::small(id))),
+        ("proofState", jnat(&Nat::small(base + d.main))),
         (
             "goals",
-            Json::arr(LArray::from_vec(goals.iter().map(|g| jstr(g)).collect())),
+            Json::arr(LArray::from_vec(d.goals.iter().map(|g| jstr(g)).collect())),
         ),
     ];
-    if !messages.is_empty() {
-        fields.push(("messages", Json::arr(LArray::from_vec(messages))));
+    if !d.messages.is_empty() {
+        fields.push(("messages", Json::arr(LArray::from_vec(d.messages))));
     }
     if !sorries.is_empty() {
         fields.push(("sorries", Json::arr(LArray::from_vec(sorries))));
     }
-    if !traces.is_empty() {
+    if !d.traces.is_empty() {
         fields.push((
             "traces",
-            Json::arr(LArray::from_vec(traces.iter().map(|t| jstr(t)).collect())),
+            Json::arr(LArray::from_vec(d.traces.iter().map(|t| jstr(t)).collect())),
         ));
     }
-    fields.push(("proofStatus", jstr(&status)));
+    fields.push(("proofStatus", jstr(&d.status)));
     Ok(mk_obj(fields))
+}
+
+/// `createProofStepReponse proofState old?` (REPL/Main.lean).
+pub fn create_proof_step_response(
+    state: &mut State,
+    p: ProofSnapshot,
+    old: Option<&ProofSnapshot>,
+) -> Result<Json, Uncaught> {
+    emit_step(state, compute_step(p, old))
 }
 
 /// `runProofStep s` once its proof state is known to exist: the tactic run, or `Lean error:`

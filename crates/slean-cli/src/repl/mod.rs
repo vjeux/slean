@@ -10,6 +10,7 @@
 #![forbid(unsafe_code)]
 
 mod command;
+mod ext;
 mod infotree;
 mod infotree_json;
 mod pickle;
@@ -62,6 +63,13 @@ pub enum Input {
         env: Option<Nat>,
         path: String,
     },
+    /// spec 034 FR7: tactics run from one proof state (`slean.tactics`).
+    TacticBatch {
+        proof_state: Nat,
+        tactics: Vec<String>,
+    },
+    /// A request whose `slean` object is not one `slean repl` understands.
+    ExtError(String),
 }
 
 /// An error ending the session the way the reference REPL's does: `uncaught exception: <msg>`
@@ -153,6 +161,29 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
             ))));
         }
     };
+    // The extensions first (spec 034 FR4): a request with a `slean` object is not a reference
+    // request.
+    match ext::parse_ext(&j) {
+        Err(e) => return Ok(Input::ExtError(e)),
+        Ok(Some(e)) => {
+            if let Some(tactics) = e.tactics {
+                let s = Fields {
+                    j: &j,
+                    structure: "slean tactic batch",
+                };
+                return Ok(match s.nat("proofState") {
+                    Ok(proof_state) => Input::TacticBatch {
+                        proof_state,
+                        tactics,
+                    },
+                    Err(_) => Input::ExtError(
+                        "slean: a tactic batch needs `proofState`, a natural number".into(),
+                    ),
+                });
+            }
+        }
+        Ok(None) => {}
+    }
     let f = |structure| Fields { j: &j, structure };
     let proof_step = || -> Result<Input, String> {
         let s = f("REPL.ProofStep");
@@ -305,6 +336,14 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             .is_some_and(|e| index(e, state.cmd_states.len()).is_none())
     };
     match input {
+        Input::TacticBatch {
+            proof_state,
+            tactics,
+        } => match index(&proof_state, state.proof_states.len()) {
+            None => Ok(error_value("Unknown proof state.")),
+            Some(i) => Ok(ext::run_tactic_batch(state, i, &tactics)),
+        },
+        Input::ExtError(e) => Ok(error_value(&e)),
         Input::Command { opts, env, cmd } => {
             if unknown_env(state, &env) {
                 return Ok(error_value("Unknown environment."));

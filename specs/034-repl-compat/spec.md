@@ -26,6 +26,10 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 - **FR10 — Cheat checks.** When asked, a response MUST add, for the declarations the request added: the axioms they depend on beyond `propext`, `Classical.choice` and `Quot.sound` (spec 033 FR8), the result of replaying them through the kernel (spec 033 FR9), and whether they depend on a `sorry` that drew no warning (spec 033 FR10).
 - **FR11 — Crash isolation.** When enabled, a command or tactic that crashes the checker or goes over a memory limit MUST be answered with an error response for that request instead of ending the process, and the session's other environments and proof states MUST stay usable.
 
+**Extension API.** The extensions' fields (FR4). A request's `slean` object holds them; a request without one, or with an empty one, is a reference request and gets the reference response. A field `slean repl` does not know, or one of the wrong type, gets `{"message": "slean: …"}`.
+
+*Tactic batch (FR7):* `{"proofState": n, "slean": {"tactics": ["t₁", …, "tₖ"]}}` is answered with `{"slean": {"results": [r₁, …, rₖ]}}`, each `rᵢ` the response `{"tactic": "tᵢ", "proofState": n}` would get (an error response included), the new proof states numbered as if the k requests had come one after the other in list order. An unknown `n` gets the reference's `{"message": "Unknown proof state."}`.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -33,10 +37,10 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR1 | `repl_get_lines_reads_queries_as_the_reference`; `xtask repl diff --candidate "<slean>/bin/lean repl"` | unit, integration |
 | FR2 | `xtask repl diff` (every reference test and generated session chains ids) | integration |
 | FR3 | `xtask repl diff --suites pickles` (each side reads both sides' pickles) | integration |
-| FR4 | TODO | integration |
+| FR4 | `xtask repl diff` (no reference input carries `slean`; the extension requests in `--suites extensions`) | integration |
 | FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
 | FR6 | TODO | integration |
-| FR7 | TODO | integration |
+| FR7 | `xtask repl diff --suites extensions` (each batch result against its tactic sent alone to the reference, and the ids after the batch) | integration |
 | FR8 | TODO | integration |
 | FR9 | TODO | integration |
 | FR10 | TODO | integration |

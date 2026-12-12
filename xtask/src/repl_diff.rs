@@ -17,14 +17,16 @@ const RUN_ENV: &[(&str, &str)] = &[("LEAN_BACKTRACE", "0")];
 
 pub const USAGE: &str = "\
   repl diff --repl DIR [--reference-toolchain TC] [--candidate 'PROGRAM ARGS…']
-            [--candidate-toolchain TC] [--suites reference,generated,sessions] [--sessions DIR]
+            [--candidate-toolchain TC] [--suites reference,generated,pickles,extensions,sessions]
+            [--sessions DIR]
             [--out DIR] [--timeout SECS]
       spec 034 FR5: every input through the reference REPL (DIR, a leanprover-community/repl
       checkout built by `lake build` with TC, default elan's v4.36.0, on PATH) and the
       candidate (default `<repo>/target/slean-toolchain/bin/lean repl`, its toolchain first on
       PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
       the generated inputs (each in a fresh directory), pickles written by each side and read by
-      each (FR3), and recorded sessions (DIR2/*.in, with
+      each (FR3), slean's extensions against the requests they stand for (`--suites extensions`;
+      FR7: a tactic batch against its tactics one by one), and recorded sessions (DIR2/*.in, with
       --sessions DIR2). Fails on any difference; outputs under OUT (default
       $TMPDIR/slean-repl-diff).
   repl inputs --out DIR
@@ -454,6 +456,10 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             rows.extend(pickle_suite(&sides, out, timeout)?);
             continue;
         }
+        if suite == "extensions" {
+            rows.extend(extension_suite(&sides, out, timeout)?);
+            continue;
+        }
         let inputs: Vec<(String, PathBuf, CwdFor, Option<PathBuf>)> = match suite.as_str() {
             "reference" => {
                 let dir = repl.join("test");
@@ -501,7 +507,7 @@ fn diff(a: &crate::util::Args, out: &Path) -> Result<(), String> {
             }
             s => {
                 return Err(format!(
-                    "unknown suite {s} (reference, generated, sessions, pickles)"
+                    "unknown suite {s} (reference, generated, sessions, pickles, extensions)"
                 ));
             }
         };
@@ -675,5 +681,98 @@ fn pickle_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, S
             }
         );
     }
+    Ok(rows)
+}
+
+/// The proof state the `extensions` suite's tactics run from, and the tactics (spec 034 FR7):
+/// ones that close it, open goals, fail to parse or to elaborate, leave a `sorry` or trace.
+const BATCH_SETUP: &str =
+    "{\"cmd\": \"theorem t (n : Nat) (h : n > 0) : n ≠ 0 ∧ n + 0 = n := by sorry\"}\n\n";
+const BATCH_TACTICS: &[&str] = &[
+    "constructor",
+    "exact ⟨by omega, by simp⟩",
+    "simp",
+    "exact foo",
+    "",
+    "constructor\n  · omega\n  · sorry",
+    "trace \"hi\"\n  constructor <;> omega",
+    "omega",
+];
+
+/// The responses of a REPL session's output (blank-line separated JSON).
+fn responses(out: &[u8]) -> Vec<serde_json::Value> {
+    String::from_utf8_lossy(out)
+        .split("\n\n")
+        .filter(|b| !b.trim().is_empty())
+        .map(|b| serde_json::from_str(b).unwrap_or(serde_json::Value::String(b.to_string())))
+        .collect()
+}
+
+/// spec 034 FR7: a tactic batch from the candidate against the same tactics sent one by one
+/// to the reference: each result must be the reference's response to its tactic (as JSON
+/// values), and a request after the batch must see the same proof-state ids.
+fn extension_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let dir = out.join("extensions");
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let json_str = |s: &str| serde_json::Value::String(s.to_string()).to_string();
+    let follow_up = format!(
+        "{{\"tactic\": \"omega\", \"proofState\": {}}}\n\n",
+        // The first tactic's proof state: its sorries come first, then the state itself.
+        1
+    );
+    let mut single = BATCH_SETUP.to_string();
+    for t in BATCH_TACTICS {
+        single.push_str(&format!(
+            "{{\"tactic\": {}, \"proofState\": 0}}\n\n",
+            json_str(t)
+        ));
+    }
+    single.push_str(&follow_up);
+    let list: Vec<String> = BATCH_TACTICS.iter().map(|t| json_str(t)).collect();
+    let batch = format!(
+        "{BATCH_SETUP}{{\"proofState\": 0, \"slean\": {{\"tactics\": [{}]}}}}\n\n{follow_up}",
+        list.join(", ")
+    );
+    let (rs, rc) = &sides.reference;
+    let (cs, cc) = &sides.candidate;
+    let fi = dir.join("single.in");
+    let fb = dir.join("batch.in");
+    std::fs::write(&fi, &single).map_err(|e| e.to_string())?;
+    std::fs::write(&fb, &batch).map_err(|e| e.to_string())?;
+    let (ri, ci) = (dir.join("reference.out"), dir.join("candidate.out"));
+    let rexit = run_one(rs, &dir, rc, &fi, &ri, timeout_s, RUN_ENV)?;
+    let cexit = run_one(cs, &dir, cc, &fb, &ci, timeout_s, RUN_ENV)?;
+    let r = responses(&std::fs::read(&ri).map_err(|e| e.to_string())?);
+    let c = responses(&std::fs::read(&ci).map_err(|e| e.to_string())?);
+    let n = BATCH_TACTICS.len();
+    let results = c
+        .get(1)
+        .and_then(|b| b.get("slean"))
+        .and_then(|s| s.get("results"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut rows = vec![];
+    let mut row = |test: String, identical: bool| {
+        rows.push(Row {
+            suite: "extensions".into(),
+            test,
+            identical,
+            reference_as_expected: None,
+            exits: [rexit.clone(), cexit.clone()],
+        })
+    };
+    row("setup".into(), r.first() == c.first());
+    for k in 0..n {
+        row(
+            format!("batch-result-{k}"),
+            results.get(k).is_some() && results.get(k) == r.get(1 + k),
+        );
+    }
+    row(
+        "after-batch".into(),
+        r.get(1 + n).is_some() && r.get(1 + n) == c.get(2),
+    );
     Ok(rows)
 }
