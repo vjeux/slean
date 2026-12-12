@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 52bce77e9ab0febc
+//! ports.txt fingerprint: ba08a93d32879b98
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -9236,74 +9236,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Parser_Command] meta [];
     forward [
-        l_Lean_Parser_Command_GrindCnstr_check_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.check.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_check_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.check.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_check_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.check.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_check_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.check.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_defEq_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.defEq.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_defEq_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.defEq.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_defEq_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.defEq.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_defEq_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.defEq.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_depthLt_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.depthLt.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_depthLt_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.depthLt.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_depthLt_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.depthLt.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_depthLt_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.depthLt.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_genLt_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.genLt.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_genLt_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.genLt.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_genLt_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.genLt.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_genLt_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.genLt.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_guard_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.guard.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_guard_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.guard.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_guard_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.guard.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_guard_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.guard.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_isGround_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isGround.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_isGround_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isGround.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_isGround_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isGround.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_isGround_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isGround.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_isStrictValue_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isStrictValue.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_isStrictValue_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isStrictValue.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_isStrictValue_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isStrictValue.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_isStrictValue_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isStrictValue.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_isValue_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isValue.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_isValue_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isValue.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_isValue_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isValue.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_isValue_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.isValue.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_maxInsts_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.maxInsts.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_maxInsts_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.maxInsts.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_maxInsts_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.maxInsts.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_maxInsts_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.maxInsts.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_notDefEq_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notDefEq.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_notDefEq_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notDefEq.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_notDefEq_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notDefEq.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_notDefEq_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notDefEq.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_notStrictValue_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notStrictValue.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_notStrictValue_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notStrictValue.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_notStrictValue_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notStrictValue.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_notStrictValue_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notStrictValue.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_notValue_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notValue.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_notValue_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notValue.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_notValue_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notValue.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_notValue_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.notValue.parenthesizer (boxed)
-        l_Lean_Parser_Command_GrindCnstr_sizeLt_formatter(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.sizeLt.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_sizeLt_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.sizeLt.formatter (boxed)
-        l_Lean_Parser_Command_GrindCnstr_sizeLt_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_GrindCnstr_sizeLt_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer (boxed)
-        l_Lean_Parser_Command_grindPatternCnstr_formatter(O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstr.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_grindPatternCnstr_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstr.formatter (boxed)
-        l_Lean_Parser_Command_grindPatternCnstr_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstr.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_grindPatternCnstr_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstr.parenthesizer (boxed)
-        l_Lean_Parser_Command_grindPatternCnstrs_formatter(O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstrs.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_grindPatternCnstrs_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstrs.formatter (boxed)
-        l_Lean_Parser_Command_grindPatternCnstrs_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstrs.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_grindPatternCnstrs_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.grindPatternCnstrs.parenthesizer (boxed)
-        l_Lean_Parser_Command_grindPattern_formatter(O, O, O, O) -> O; // Lean.Parser.Command.grindPattern.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_grindPattern_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.grindPattern.formatter (boxed)
-        l_Lean_Parser_Command_grindPattern_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.grindPattern.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_grindPattern_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.grindPattern.parenthesizer (boxed)
-        l_Lean_Parser_Command_initGrindNorm_formatter(O, O, O, O) -> O; // Lean.Parser.Command.initGrindNorm.formatter def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_initGrindNorm_formatter___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.initGrindNorm.formatter (boxed)
-        l_Lean_Parser_Command_initGrindNorm_parenthesizer(O, O, O, O) -> O; // Lean.Parser.Command.initGrindNorm.parenthesizer def (@& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Parser_Command_initGrindNorm_parenthesizer___boxed(O, O, O, O, O) -> O; // Lean.Parser.Command.initGrindNorm.parenthesizer (boxed)
     ];
     aliases [];
     globals [];
@@ -9326,6 +9258,142 @@ lean_obj::export! {
     global l_Lean_Parser_Command_grindPatternCnstrs = crate::parser::command_grind_pattern_cnstrs;
     global l_Lean_Parser_Command_grindPattern = crate::parser::command_grind_pattern;
     global l_Lean_Parser_Command_initGrindNorm = crate::parser::command_init_grind_norm;
+    port "Lean.Parser.Command.grindPattern.formatter" = crate::gen_pp_grind_parser::command_grind_pattern_formatter {
+        fn l_Lean_Parser_Command_grindPattern_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_grindPattern_formatter___boxed;
+    }
+    port "Lean.Parser.Command.grindPatternCnstrs.formatter" = crate::gen_pp_grind_parser::command_grind_pattern_cnstrs_formatter {
+        fn l_Lean_Parser_Command_grindPatternCnstrs_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_grindPatternCnstrs_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.notValue.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_not_value_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_notValue_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_notValue_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.grindPatternCnstr.parenthesizer" = crate::gen_pp_grind_parser::command_grind_pattern_cnstr_parenthesizer {
+        fn l_Lean_Parser_Command_grindPatternCnstr_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_grindPatternCnstr_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.genLt.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_gen_lt_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_genLt_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_genLt_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.depthLt.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_depth_lt_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_depthLt_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_depthLt_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.maxInsts.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_max_insts_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_maxInsts_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_maxInsts_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.grindPatternCnstr.formatter" = crate::gen_pp_grind_parser::command_grind_pattern_cnstr_formatter {
+        fn l_Lean_Parser_Command_grindPatternCnstr_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_grindPatternCnstr_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.isValue.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_is_value_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_isValue_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_isValue_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.check.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_check_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_check_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_check_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.isGround.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_is_ground_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_isGround_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_isGround_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.notStrictValue.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_not_strict_value_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_notStrictValue_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_notStrictValue_formatter___boxed;
+    }
+    port "Lean.Parser.Command.grindPattern.parenthesizer" = crate::gen_pp_grind_parser::command_grind_pattern_parenthesizer {
+        fn l_Lean_Parser_Command_grindPattern_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_grindPattern_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.isValue.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_is_value_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_isValue_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_isValue_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.check.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_check_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_check_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_check_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.isGround.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_is_ground_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_isGround_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_isGround_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.isStrictValue.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_is_strict_value_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_isStrictValue_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_isStrictValue_formatter___boxed;
+    }
+    port "Lean.Parser.Command.initGrindNorm.parenthesizer" = crate::gen_pp_grind_parser::command_init_grind_norm_parenthesizer {
+        fn l_Lean_Parser_Command_initGrindNorm_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_initGrindNorm_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.notDefEq.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_not_def_eq_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_notDefEq_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_notDefEq_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.isStrictValue.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_is_strict_value_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_isStrictValue_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_isStrictValue_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.initGrindNorm.formatter" = crate::gen_pp_grind_parser::command_init_grind_norm_formatter {
+        fn l_Lean_Parser_Command_initGrindNorm_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_initGrindNorm_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.guard.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_guard_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_guard_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_guard_formatter___boxed;
+    }
+    port "Lean.Parser.Command.grindPatternCnstrs.parenthesizer" = crate::gen_pp_grind_parser::command_grind_pattern_cnstrs_parenthesizer {
+        fn l_Lean_Parser_Command_grindPatternCnstrs_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_grindPatternCnstrs_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.notValue.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_not_value_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_notValue_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_notValue_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.notStrictValue.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_not_strict_value_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_notStrictValue_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_notStrictValue_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.guard.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_guard_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_guard_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_guard_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.sizeLt.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_size_lt_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_sizeLt_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_sizeLt_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.defEq.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_def_eq_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_defEq_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_defEq_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.maxInsts.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_max_insts_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_maxInsts_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_maxInsts_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.depthLt.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_depth_lt_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_depthLt_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_depthLt_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.genLt.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_gen_lt_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_genLt_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_genLt_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.notDefEq.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_not_def_eq_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_notDefEq_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_notDefEq_parenthesizer___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.defEq.formatter" = crate::gen_pp_grind_parser::command_grind_cnstr_def_eq_formatter {
+        fn l_Lean_Parser_Command_GrindCnstr_defEq_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_defEq_formatter___boxed;
+    }
+    port "Lean.Parser.Command.GrindCnstr.sizeLt.parenthesizer" = crate::gen_pp_grind_parser::command_grind_cnstr_size_lt_parenthesizer {
+        fn l_Lean_Parser_Command_GrindCnstr_sizeLt_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Command_GrindCnstr_sizeLt_parenthesizer___boxed;
+    }
 }
 
 lean_obj::export! {
