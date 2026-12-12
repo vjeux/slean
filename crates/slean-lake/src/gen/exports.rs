@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a8ad2ee1142ffd81
+//! ports.txt fingerprint: 6e86d5fffb6f8709
 
 lean_obj::export! {
     module lake_build_actions = "Lake.Build.Actions";
@@ -4379,6 +4379,22 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [];
+    port "Lake.instToTomlBackend._lam_0" = crate::cli::translate_toml::lams::inst_to_toml_backend {
+        fn l_Lake_instToTomlBackend___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lake_instToTomlBackend___lam__0___boxed;
+    }
+    port "Lake.instToTomlBuildType._lam_0" = crate::cli::translate_toml::lams::inst_to_toml_build_type {
+        fn l_Lake_instToTomlBuildType___lam__0(x0: u8) -> lean_obj::Obj;
+        boxed l_Lake_instToTomlBuildType___lam__0___boxed;
+    }
+    port "Lake.instToTomlArrayLeanOption._lam_0" = crate::cli::translate_toml::lams::inst_to_toml_array_lean_option {
+        fn l_Lake_instToTomlArrayLeanOption___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instToTomlArrayLeanOption___lam__0___boxed;
+    }
+    port "Lake.instSmartInsertBackend._lam_0" = crate::cli::translate_toml::lams::inst_smart_insert_backend {
+        fn l_Lake_instSmartInsertBackend___lam__0(x0: lean_obj::Obj, x1: u8, x2: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_instSmartInsertBackend___lam__0___boxed;
+    }
     port "Lake.Toml.encodeLeanOptionValue" = crate::cli::translate_toml::encode_lean_option_value {
         fn l_Lake_Toml_encodeLeanOptionValue(x0: lean_types::lean::util::lean_options::LeanOptionValue) -> lean_obj::Obj;
     }
@@ -8807,6 +8823,10 @@ lean_obj::export! {
     globals [];
     scalar_globals [];
     init_steps runtime [] meta [constant l_Lake_DSL_packageCommand "Lake.DSL.packageCommand", constant l_Lake_DSL_postUpdateDecl "Lake.DSL.postUpdateDecl", constant l_Lake_DSL_depName "Lake.DSL.depName", constant l_Lake_DSL_depSpec "Lake.DSL.depSpec", constant l_Lake_DSL_requireDecl "Lake.DSL.requireDecl", constant l_Lake_DSL_buildDeclSig "Lake.DSL.buildDeclSig", constant l_Lake_DSL_moduleFacetDecl "Lake.DSL.moduleFacetDecl", constant l_Lake_DSL_packageFacetDecl "Lake.DSL.packageFacetDecl", constant l_Lake_DSL_libraryFacetDecl "Lake.DSL.libraryFacetDecl", constant l_Lake_DSL_targetCommand "Lake.DSL.targetCommand", constant l_Lake_DSL_leanLibCommand "Lake.DSL.leanLibCommand", constant l_Lake_DSL_leanExeCommand "Lake.DSL.leanExeCommand", constant l_Lake_DSL_inputFileCommand "Lake.DSL.inputFileCommand", constant l_Lake_DSL_inputDirCommand "Lake.DSL.inputDirCommand", constant l_Lake_DSL_externLibDeclSpec "Lake.DSL.externLibDeclSpec", constant l_Lake_DSL_externLibCommand "Lake.DSL.externLibCommand", constant l_Lake_DSL_scriptDeclSpec "Lake.DSL.scriptDeclSpec", constant l_Lake_DSL_scriptDecl "Lake.DSL.scriptDecl"];
+    port "Lake.DSL.instCoePackageCommandCommand._lam_0" = crate::dsl::decl_util::inst_coe_package_command_command_lam_0 {
+        fn l_Lake_DSL_instCoePackageCommandCommand___lam__0(x0: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lake_DSL_instCoePackageCommandCommand___lam__0___boxed;
+    }
     global l_Lake_DSL_depSpec = crate::dsl::syntax::dep_spec;
     global l_Lake_DSL_fromClause = crate::dsl::syntax::from_clause;
     global l_Lake_DSL_runIO = crate::dsl::syntax::run_io;
@@ -14745,6 +14765,11 @@ lean_obj::export! {
 }
 
 lean_obj::export! {
+    pending lake_build_common_pending;
+    global l_Lake_buildO___lam__2___boxed__const__1 = crate::gen_constants::c_l_lake_buildo_lam_2_boxed_const_1;
+}
+
+lean_obj::export! {
     pending lake_cli_shake_pending;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_priv = crate::cli::shake::needs_kind_priv;
     global l___private_Lake_CLI_Shake_0__Lake_Shake_NeedsKind_pub = crate::cli::shake::needs_kind_pub;
@@ -14764,6 +14789,12 @@ lean_obj::export! {
     global l_Lake_instInhabitedLakeInstall_default = crate::gen_constants::c_l_lake_instinhabitedlakeinstall_default;
     global l_Lake_instInhabitedLeanInstall = crate::gen_constants::c_l_lake_instinhabitedleaninstall;
     global l_Lake_instInhabitedLeanInstall_default = crate::gen_constants::c_l_lake_instinhabitedleaninstall_default;
+}
+
+lean_obj::export! {
+    pending lake_config_package_pending;
+    global l_Lake_instInhabitedPackage = crate::gen_constants::c_l_lake_instinhabitedpackage;
+    global l_Lake_instInhabitedPackage_default = crate::gen_constants::c_l_lake_instinhabitedpackage_default;
 }
 
 lean_obj::export! {
