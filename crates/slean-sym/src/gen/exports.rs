@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ac6f11b47a3c262d
+//! ports.txt fingerprint: 94c4c436f1eade1c
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -6456,6 +6456,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__0(x0: slot, x1: slot restored, x2: slot, x3: slot, x4: slot restored, x5: slot, x6: slot restored, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__0___boxed;
     }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.embeddedConstraintPass._lam_1" = crate::bv_decide::normalize::embedded_constraint::entry_embedded_constraint_run {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass___lam__1___boxed;
+    }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_embeddedConstraintPass = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_embeddedconstraintpass;
 }
 
@@ -6587,6 +6591,10 @@ lean_obj::export! {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_addIntToBitVecLemmas(x0: lean_types::lean::expr::MVarId, x1: lean_types::lean::meta::sym::simp::simp_m::Methods, x2: slot, x3: slot restored, x4: slot, x5: slot, x6: slot restored, x7: slot, x8: slot restored, x9: slot, x10: slot cell, x11: slot, x12: slot cell, x13: void) -> eio lean_types::lean::meta::sym::simp::simp_m::Methods via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_addIntToBitVecLemmas___boxed;
     }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.intToBitVecPass._lam_0" = crate::bv_decide::normalize::int_to_bit_vec::int_to_bit_vec_pass_lam_0 {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass___lam__0___boxed;
+    }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_intToBitVecPass = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_inttobitvecpass;
 }
 
@@ -6673,6 +6681,10 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_1" = crate::bv_decide::normalize::short_circuit::entry_short_circuit_run {
         fn l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1(x0: lean_obj::Obj, x1: slot, x2: slot restored, x3: slot, x4: slot, x5: slot restored, x6: slot, x7: slot restored, x8: slot, x9: slot cell, x10: slot, x11: slot cell, x12: void) -> eio lean_obj::Obj via lean_types::monad::PreProcessM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__1___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.Normalize.shortCircuitPass._lam_0" = crate::bv_decide::normalize::short_circuit::short_circuit_pass_lam_0 {
+        fn l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__0(x0: &lean_obj::Obj, x1: slot, x2: slot, x3: slot restored, x4: slot, x5: slot restored, x6: slot, x7: slot cell, x8: slot, x9: slot cell, x10: void) -> eio lean_obj::Obj via lean_types::monad::SimpM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass___lam__0___boxed;
     }
     global l_Lean_Meta_Tactic_BVDecide_Normalize_shortCircuitPass = crate::gen_constants::c_l_lean_meta_tactic_bvdecide_normalize_shortcircuitpass;
 }
