@@ -449,3 +449,107 @@ pub fn inst_value_name() -> lean_types::lean::data::kv_map::Value<Obj> {
 pub fn inst_value_string() -> lean_types::lean::data::kv_map::Value<Obj> {
     value_inst(coe_string_pap(), value_string_of_pap())
 }
+
+/// The compiled lambdas of KVMap.lean's and Format.lean's hand-written instances, and
+/// `formatKVMap`. The instance objects are FR46 generated constants (paps of these), so the
+/// all-Rust link needs them (spec 016 FR46).
+pub mod instance_lambdas {
+    use super::*;
+    use lean_types::init::data::format::basic::Format;
+
+    /// `instance : ToFormat DataValue` (Format.lean:57): a string as its `repr`, a Boolean,
+    /// a name after a backquote (`Name.toString` escaped), a number or integer as its `repr`, and
+    /// syntax through `Syntax.formatStx` (no depth limit, no source info).
+    pub fn format_data_value(v: &DataValue) -> Format {
+        match v.view() {
+            DataValueView::OfString { v } => {
+                Format::text(lean_calls::init::data::repr::string_quote(v.clone()))
+            }
+            DataValueView::OfBool { v } => {
+                Format::text(LString::new(if v { "true" } else { "false" }))
+            }
+            DataValueView::OfName { v } => Format::append(
+                Format::text(LString::new("`")),
+                Format::text(lean_calls::init::data::to_string::name::to_string(
+                    v.clone(),
+                    true,
+                )),
+            ),
+            DataValueView::OfNat { v } => Format::text(LString::new(&v.to_string())),
+            DataValueView::OfInt { v } => Format::text(LString::new(&v.to_string())),
+            DataValueView::OfSyntax { v } => lean_calls::init::data::format::syntax::format_stx(
+                v.clone(),
+                lean_types::Option::none(),
+                false,
+            ),
+        }
+    }
+
+    /// `instToFormatDataValue._lam_0 v`.
+    pub fn inst_to_format_data_value(v: Obj) -> Obj {
+        format_data_value(&DataValue::from_obj(v)).into_obj()
+    }
+
+    /// `instToFormatProdNameDataValue._lam_0 (n, v)` (Format.lean:66): `format n ++ " := " ++
+    /// format v`, the name escaped.
+    pub fn format_name_data_value(p: &Prod<Name, DataValue>) -> Format {
+        use lean_types::ProdApi as _;
+        let n = Format::text(lean_calls::init::data::to_string::name::to_string(
+            p.fst().clone(),
+            true,
+        ));
+        Format::append(
+            Format::append(n, Format::text(LString::new(" := "))),
+            format_data_value(p.snd()),
+        )
+    }
+
+    /// `instToFormatProdNameDataValue._lam_0`.
+    pub fn inst_to_format_prod_name_data_value(p: Obj) -> Obj {
+        format_name_data_value(&Prod::<Name, DataValue>::from_obj(p)).into_obj()
+    }
+
+    /// `formatKVMap m` (Format.lean:73): `sbracket (Format.joinSep m.entries ", ")`.
+    pub fn format_kv_map(m: KVMap) -> Format {
+        // `KVMap` is a one-field structure, so the map is its entry list.
+        let entries = List::<Prod<Name, DataValue>>::from_obj(m.into_obj());
+        let mut out: Option<Format> = None;
+        for e in entries.iter() {
+            let f = format_name_data_value(e);
+            out = Some(match out {
+                None => f,
+                Some(acc) => {
+                    Format::append(Format::append(acc, Format::text(LString::new(", "))), f)
+                }
+            });
+        }
+        let body = out.unwrap_or_else(Format::nil);
+        lean_calls::init::data::format::basic::sbracket(body)
+    }
+
+    /// `KVMap.instToString._lam_0 inst m` (KVMap.lean:75): `toString m.entries`, the list's
+    /// `ToString` given its element instance (Init's `List.toString`).
+    pub fn kv_map_to_string(inst: Obj, m: Obj) -> Obj {
+        list_to_string_red_arg(inst, m)
+    }
+
+    lean_obj::import! {
+        /// Init's `List.toString` without its erased type (`_redArg`): the instance and the list,
+        /// both owned.
+        fn list_to_string_red_arg(inst: Obj, l: Obj) -> Obj = "l_List_toString___redArg";
+    }
+
+    /// `KVMap.instValueSyntax._lam_1 v` (KVMap.lean:269): `ofDataValue?`, the syntax of
+    /// `.ofSyntax s`, else `none`.
+    pub fn of_data_value_syntax(v: Obj) -> Obj {
+        match DataValue::cast_ref(&v).view() {
+            DataValueView::OfSyntax { v } => lean_types::Option::some(v.clone()).into_obj(),
+            _ => lean_types::Option::<Syntax>::none().into_obj(),
+        }
+    }
+
+    /// `instCoeSyntaxDataValue._lam_0 s` (KVMap.lean:60): `.ofSyntax s`.
+    pub fn coe_syntax_data_value(s: Obj) -> Obj {
+        DataValue::of_syntax(Syntax::from_obj(s)).into_obj()
+    }
+}
