@@ -34,3 +34,13 @@ pub fn init_fn_add_omit() -> IoResult<()> {
 pub fn init_fn_add_unused_variables() -> IoResult<()> {
     add_linter(crate::constants::unused_variables())
 }
+
+/// `builtin_initialize builtinUnusedVariablesIgnoreFnsRef : IO.Ref <| Array IgnoreFunction ←
+/// IO.mkRef #[]` (Linter/UnusedVariables.lean): its `initFn`.
+pub fn init_fn_builtin_unused_variables_ignore_fns_ref() -> IoResult<lean_obj::Obj> {
+    use lean_obj::Value as _;
+    let empty = lean_obj::LArray::<lean_obj::Obj>::new().into_obj();
+    Ok(lean_obj::monad::LeanRef::<lean_obj::Obj>::alloc(empty)
+        .as_obj()
+        .clone())
+}
