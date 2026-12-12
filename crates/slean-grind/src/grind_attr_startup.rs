@@ -33,7 +33,7 @@ pub fn init_fn_extension_map_ref() -> IoResult {
 
 /// `builtin_initialize grindExt : Extension ← registerAttr `grind`: its `initFn`.
 pub fn init_fn_grind_ext() -> IoResult {
-    lean_calls::lean::meta::tactic::grind::attr::register_attr(
+    crate::attr::register_attr(
         name(&["grind"]),
         name(&["Lean", "Meta", "Grind", "grindExt"]),
     )
@@ -42,9 +42,6 @@ pub fn init_fn_grind_ext() -> IoResult {
 
 /// `builtin_initialize liaExt : Extension ← registerAttr `lia`: its `initFn`.
 pub fn init_fn_lia_ext() -> IoResult {
-    lean_calls::lean::meta::tactic::grind::attr::register_attr(
-        name(&["lia"]),
-        name(&["Lean", "Meta", "Grind", "liaExt"]),
-    )
-    .map(lean_obj::Value::into_obj)
+    crate::attr::register_attr(name(&["lia"]), name(&["Lean", "Meta", "Grind", "liaExt"]))
+        .map(lean_obj::Value::into_obj)
 }
