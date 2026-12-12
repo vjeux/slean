@@ -5175,18 +5175,22 @@ fn structure_prefinalize(
                         decl_name.clone(),
                         replace_ind_fvars.clone(),
                     );
-                    let p = term::with_exporting(m, !ctor_private, move |m| {
+                    // `withExporting (isExporting := !isPrivateName view.ctor.declName) do
+                    // mkFlatCtor …; addDefaults …` (Lean/Elab/Structure.lean:1551): the default
+                    // value functions are added in the same exporting mode as the flat
+                    // constructor, so a structure with a private constructor (a private field)
+                    // exports them as axioms, as Lean does.
+                    term::with_exporting(m, !ctor_private, move |m| {
                         let (lp, ps, dn, rif, s) =
                             (lp.clone(), ps.clone(), dn.clone(), rif.clone(), s.clone());
-                        term::without_sorry_warning(m, move |m| mk_flat_ctor(m, lp, ps, dn, rif, s))
-                    })?;
-                    add_defaults(
-                        m,
-                        level_params.clone(),
-                        params.clone(),
-                        replace_ind_fvars.clone(),
-                        p.snd().clone(),
-                    )
+                        let p = {
+                            let (lp, ps, rif) = (lp.clone(), ps.clone(), rif.clone());
+                            term::without_sorry_warning(m, move |m| {
+                                mk_flat_ctor(m, lp, ps, dn, rif, s)
+                            })?
+                        };
+                        add_defaults(m, lp, ps, rif, p.snd().clone())
+                    })
                 });
                 run_struct_elab_m(m, k.into_obj(), cx.state.clone())?;
                 Ok(())
