@@ -206,6 +206,37 @@ pub fn init_fn_symm_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_
     )
 }
 
+/// `builtin_initialize monotoneExt : SimpleScopedEnvExtension (Name × Array DiscrTree.Key)
+/// (DiscrTree Name) ← registerSimpleScopedEnvExtension { addEntry := fun dt (n, ks) =>
+/// dt.insertKeyValue ks n, initial := {} }` (Lean.Elab.Tactic.Monotonicity): its `initFn`.
+pub fn init_fn_monotone_ext() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
+    use lean_obj::Value as _;
+    use lean_types::{Prod, ProdApi as _};
+    register_simple_scoped_env_extension(
+        slean_core::rt::names::name(&["Lean", "Meta", "Monotonicity", "monotoneExt"]),
+        |dt, e| {
+            let e = Prod::<lean_obj::Obj, lean_obj::Obj>::from_obj(e);
+            let keys = lean_obj::LArray::from_obj(e.snd().clone());
+            let eq = |a: &lean_obj::Obj, b: &lean_obj::Obj| {
+                lean_calls::init::prelude::name_beq(
+                    lean_types::init::prelude::Name::cast_ref(a),
+                    lean_types::init::prelude::Name::cast_ref(b),
+                )
+            };
+            slean_meta::discr_tree::basic::insert_key_value_with(
+                &eq,
+                lean_obj::Value::from_obj(dt),
+                &keys,
+                e.fst().clone(),
+            )
+            .into_obj()
+        },
+        lean_obj::Value::into_obj(slean_meta::discr_tree::basic::empty()),
+        |s| s,
+        export_uniform,
+    )
+}
+
 // ---- Builtin attributes: `attributeExtension`'s state holds every `AttributeImpl`, so `add` and
 // `erase` are exported functions (their `initFn` lambdas' entries, the compiled closures' hoisted
 // constants among their arguments) and the registration holds paps of their symbols, never Rust
