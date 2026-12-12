@@ -50,51 +50,90 @@ fn collect_deps(fvars: &[Expr], e: &Expr) -> Vec<usize> {
 
 /// `collectDeps.visit fvars e deps`: positions appended in first-occurrence order (`f` before
 /// `a`, the binder type before the body).
+///
+/// Lean's `visit` walks `e` as a tree, which is exponential in the sharing depth of a type that
+/// is small as a DAG (chains of `letI`/`haveI`, lean4#16928). Lean master walks each subterm once
+/// (lean4#17021); so does this, with the same result: a subterm met again can add no position,
+/// since its first walk already appended every variable in it, so the order is the tree walk's.
+/// The first `TREE_STEPS` nodes are walked without the visited set, which small types never fill.
 fn collect_deps_visit(fvars: &[Expr], e: &Expr, deps: &mut Vec<usize>) {
-    fn visit(fvars: &[Expr], e: &Expr, deps: &mut Vec<usize>) {
-        match e.view() {
-            ExprView::App { r#fn, arg } => {
-                if e.has_fvar() {
-                    visit(fvars, r#fn, deps);
-                    visit(fvars, arg, deps);
-                }
+    const TREE_STEPS: usize = 256;
+    struct Walk<'a> {
+        fvars: &'a [Expr],
+        deps: &'a mut Vec<usize>,
+        steps: usize,
+        seen: FxHashSet<usize>,
+    }
+    impl Walk<'_> {
+        /// Whether to walk the children of `e`, a node with free variables: not when the walk
+        /// has met it before (counted only once the tree walk's budget is spent).
+        fn first_visit(&mut self, e: &Expr) -> bool {
+            if self.steps < TREE_STEPS {
+                self.steps += 1;
+                true
+            } else {
+                self.seen.insert(e.as_obj().addr())
             }
-            ExprView::ForallE {
-                binder_type, body, ..
-            }
-            | ExprView::Lam {
-                binder_type, body, ..
-            } => {
-                if e.has_fvar() {
-                    visit(fvars, binder_type, deps);
-                    visit(fvars, body, deps);
-                }
-            }
-            ExprView::LetE {
-                r#type,
-                value,
-                body,
-                ..
-            } => {
-                if e.has_fvar() {
-                    visit(fvars, r#type, deps);
-                    visit(fvars, value, deps);
-                    visit(fvars, body, deps);
-                }
-            }
-            ExprView::Proj { r#struct, .. } => visit(fvars, r#struct, deps),
-            ExprView::Mdata { expr, .. } => visit(fvars, expr, deps),
-            ExprView::Fvar { .. } => {
-                if let Some(i) = fvars.iter().position(|x| x == e) {
-                    if !deps.contains(&i) {
-                        deps.push(i);
+        }
+        fn visit(&mut self, e: &Expr) {
+            match e.view() {
+                ExprView::App { r#fn, arg } => {
+                    if e.has_fvar() && self.first_visit(e) {
+                        self.visit(r#fn);
+                        self.visit(arg);
                     }
                 }
+                ExprView::ForallE {
+                    binder_type, body, ..
+                }
+                | ExprView::Lam {
+                    binder_type, body, ..
+                } => {
+                    if e.has_fvar() && self.first_visit(e) {
+                        self.visit(binder_type);
+                        self.visit(body);
+                    }
+                }
+                ExprView::LetE {
+                    r#type,
+                    value,
+                    body,
+                    ..
+                } => {
+                    if e.has_fvar() && self.first_visit(e) {
+                        self.visit(r#type);
+                        self.visit(value);
+                        self.visit(body);
+                    }
+                }
+                ExprView::Proj { r#struct, .. } => {
+                    if e.has_fvar() && self.first_visit(e) {
+                        self.visit(r#struct)
+                    }
+                }
+                ExprView::Mdata { expr, .. } => {
+                    if e.has_fvar() && self.first_visit(e) {
+                        self.visit(expr)
+                    }
+                }
+                ExprView::Fvar { .. } => {
+                    if let Some(i) = self.fvars.iter().position(|x| x == e) {
+                        if !self.deps.contains(&i) {
+                            self.deps.push(i);
+                        }
+                    }
+                }
+                _ => {}
             }
-            _ => {}
         }
     }
-    visit(fvars, e, deps)
+    Walk {
+        fvars,
+        deps,
+        steps: 0,
+        seen: FxHashSet::default(),
+    }
+    .visit(e)
 }
 
 struct PInfo {

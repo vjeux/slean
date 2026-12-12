@@ -1096,6 +1096,71 @@ pub fn with_header_sec_vars(
 static ELAB_DEFINITION_VALUE: LeanLazy<Name> =
     LeanLazy::new(|| name_of(&["Elab", "definition", "value"]));
 
+/// Marks `used[i]` for each `ids[i]` that occurs in `e` (`e.containsFVar ids[i]`), walking each
+/// subterm with free variables once: `seen` holds the addresses of the nodes walked so far,
+/// shared by the calls of one check (their terms stay alive during it). Stops when every
+/// variable is marked.
+fn mark_occurring_fvars(
+    e: &Expr,
+    ids: &[lean_types::lean::expr::FVarId],
+    used: &mut [bool],
+    seen: &mut slean_leanobj::fx::FxHashSet<usize>,
+) {
+    use lean_types::lean::expr::ExprView;
+    let mut todo: Vec<Expr> = vec![e.clone()];
+    while let Some(e) = todo.pop() {
+        if !used.contains(&false) {
+            return;
+        }
+        if !e.has_fvar() {
+            continue;
+        }
+        match e.view() {
+            ExprView::Fvar { fvar_id } => {
+                for (id, u) in ids.iter().zip(used.iter_mut()) {
+                    if !*u && id == fvar_id {
+                        *u = true;
+                    }
+                }
+            }
+            view => {
+                if !seen.insert(e.as_obj().addr()) {
+                    continue;
+                }
+                match view {
+                    ExprView::App { r#fn, arg } => {
+                        todo.push(arg.clone());
+                        todo.push(r#fn.clone());
+                    }
+                    ExprView::ForallE {
+                        binder_type, body, ..
+                    }
+                    | ExprView::Lam {
+                        binder_type, body, ..
+                    } => {
+                        todo.push(body.clone());
+                        todo.push(binder_type.clone());
+                    }
+                    ExprView::LetE {
+                        r#type,
+                        value,
+                        body,
+                        ..
+                    } => {
+                        todo.push(body.clone());
+                        todo.push(value.clone());
+                        todo.push(r#type.clone());
+                    }
+                    ExprView::Mdata { expr, .. } | ExprView::Proj { r#struct: expr, .. } => {
+                        todo.push(expr.clone())
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+}
+
 /// `elabFunValues headers vars sc`: the bodies of the headers (reused from the previous version's
 /// snapshot when possible), each with its body snapshot resolved.
 pub fn elab_fun_values(
@@ -1434,37 +1499,55 @@ fn elab_fun_value_telescope(
         && !lean_calls::lean::util::sorry::expr_has_sorry(data.r#type())
         && !lean_calls::lean::util::sorry::expr_has_sorry(&val)
     {
+        // A variable is used when its name is in `includedVars`, or it occurs in the header's
+        // type, in the value or in a variable's type (Lean's `containsFVar` per variable on each).
+        // As in Lean master (lean4#17021), one walk over the header's type and the variables'
+        // types finds them all, and the value (usually much larger) is walked only for those
+        // still unused: `containsFVar` walks a term as a tree, exponential in the sharing depth
+        // of `letI`/`haveI` chains (lean4#16928). Same variables, same messages.
+        let ids: Vec<lean_types::lean::expr::FVarId> = vars
+            .iter()
+            .map(lean_calls::lean::expr::fvar_id_bang)
+            .collect();
+        let mut decls = Vec::with_capacity(ids.len());
+        for id in &ids {
+            decls.push(lean_calls::lean::meta::basic::f_var_id_get_decl(
+                m.inner_mut(),
+                id.clone(),
+            )?);
+        }
+        let mut used: Vec<bool> = decls
+            .iter()
+            .map(|d| {
+                let user_name = lean_calls::lean::local_context::user_name(d);
+                sc.included_vars().iter().any(|n| name_beq(n, &user_name))
+            })
+            .collect();
+        let types: Vec<Expr> = decls
+            .iter()
+            .map(lean_calls::lean::local_context::r_type)
+            .collect();
+        let mut seen = slean_leanobj::fx::FxHashSet::default();
+        mark_occurring_fvars(data.r#type(), &ids, &mut used, &mut seen);
+        for t in &types {
+            mark_occurring_fvars(t, &ids, &mut used, &mut seen);
+        }
+        if used.contains(&false) {
+            mark_occurring_fvars(&val, &ids, &mut used, &mut seen);
+        }
         let mut unused: Vec<MessageData> = Vec::new();
-        for var in vars.iter() {
-            let id = lean_calls::lean::expr::fvar_id_bang(var);
-            let var_decl =
-                lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), id.clone())?;
-            let user_name = lean_calls::lean::local_context::user_name(&var_decl);
-            let mut used = sc.included_vars().iter().any(|n| name_beq(n, &user_name))
-                || lean_calls::lean::expr::contains_f_var(data.r#type(), &id)
-                || lean_calls::lean::expr::contains_f_var(&val, &id);
-            if !used {
-                for v in vars.iter() {
-                    let vid = lean_calls::lean::expr::fvar_id_bang(v);
-                    let vt = lean_calls::lean::local_context::r_type(
-                        &lean_calls::lean::meta::basic::f_var_id_get_decl(m.inner_mut(), vid)?,
-                    );
-                    if lean_calls::lean::expr::contains_f_var(&vt, &id) {
-                        used = true;
-                        break;
-                    }
-                }
-            }
-            if used {
+        for ((var, var_decl), used) in vars.iter().zip(&decls).zip(&used) {
+            if *used {
                 continue;
             }
-            let bi = lean_calls::lean::local_context::binder_info(&var_decl);
+            let user_name = lean_calls::lean::local_context::user_name(var_decl);
+            let bi = lean_calls::lean::local_context::binder_info(var_decl);
             if lean_calls::init::prelude::has_macro_scopes(&user_name)
                 && bi == lean_types::lean::expr::BinderInfo::InstImplicit as u8
             {
                 unused.push(slean_core::m!(
                     "[",
-                    lean_calls::lean::local_context::r_type(&var_decl),
+                    lean_calls::lean::local_context::r_type(var_decl),
                     "]"
                 ));
             } else {
