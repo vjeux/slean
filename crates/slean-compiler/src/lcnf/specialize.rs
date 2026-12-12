@@ -887,6 +887,62 @@ pub fn specialize() -> lean_types::lean::compiler::lcnf::pass_manager::Pass {
 // kernel on Dec 10).
 
 /// Entries of `Lean.Compiler.LCNF.Specialize`'s cache.
+/// `instance : MonadScope SpecializeM` (Specialize.lean): main's generated instance constant
+/// references this `getScope` continuation (`_lam_0`, `ReaderT.bind read`'s): `pure ctx.scope`
+/// for the context `ctx` that `read` returned; the reader context and `StateRefT State
+/// CompilerM`'s arguments are unused.
+#[allow(clippy::too_many_arguments)]
+pub fn monad_scope_get_scope(
+    ctx: &lean_obj::Obj,
+    _reader_ctx: &lean_obj::Obj,
+    _st: &lean_obj::Obj,
+    _cctx: &lean_obj::Obj,
+    _cst: &lean_obj::Obj,
+    _core_ctx: &lean_obj::Obj,
+    _core_st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let scope = ctx.ctor().expect("Specialize.Context").field(0).clone();
+    lean_obj::closure::est_out(Ok(scope))
+}
+
+/// `MonadScope SpecializeM`'s `withScope f x` (`_lam_1`): `withReader (fun ctx => { ctx with
+/// scope := f ctx.scope }) x`.
+#[allow(clippy::too_many_arguments)]
+pub fn monad_scope_with_scope(
+    f: lean_obj::Obj,
+    x: lean_obj::Obj,
+    ctx: &lean_obj::Obj,
+    st: &lean_obj::Obj,
+    cctx: &lean_obj::Obj,
+    cst: &lean_obj::Obj,
+    core_ctx: &lean_obj::Obj,
+    core_st: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    use lean_obj::closure::Closure;
+    let c = ctx.ctor().expect("Specialize.Context");
+    let scope = Closure::cast_ref(&f).apply(vec![c.field(0).clone()]);
+    let ctx2 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            scope,
+            c.field(1).clone(),
+            c.field(2).clone(),
+            c.field(3).clone(),
+        ],
+        0,
+    )
+    .finish();
+    Closure::cast_ref(&x).apply(vec![
+        ctx2,
+        st.clone(),
+        cctx.clone(),
+        cst.clone(),
+        core_ctx.clone(),
+        core_st.clone(),
+        lean_obj::Obj::boxed(0),
+    ])
+}
+
 pub mod cache_entries {
     use super::*;
     use lean_types::lean::compiler::lcnf::specialize::CacheEntry;
