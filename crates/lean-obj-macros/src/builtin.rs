@@ -70,6 +70,10 @@ struct Args {
     /// (`builtin_parser`; default 1000, Lean's `eval_prio default`).
     trailing: bool,
     prio: Option<LitStr>,
+    /// The constant whose global a parser's registration passes (`builtin_parser`; default the
+    /// declaration itself): another constant when the declaration is an alias of it
+    /// (`def nestedTactic := tacticSeqBracketed`), whose `_regBuiltin` passes that global.
+    value: Option<LitStr>,
 }
 
 impl Parse for Args {
@@ -82,7 +86,7 @@ impl Parse for Args {
         let (mut decl, mut lean_src, mut range, mut selection) = (None, None, None, None);
         let (mut doc, mut pre, mut up, mut down) = (false, false, false, false);
         let mut trailing = false;
-        let (mut keys, mut sets, mut phase, mut prio) = (None, None, None, None);
+        let (mut keys, mut sets, mut phase, mut prio, mut value) = (None, None, None, None, None);
         let mut first = key.is_none();
         while !input.is_empty() {
             if !first {
@@ -116,6 +120,7 @@ impl Parse for Args {
                 "sets" => sets = Some(v),
                 "phase" => phase = Some(v),
                 "prio" => prio = Some(v),
+                "value" => value = Some(v),
                 n => {
                     return Err(syn::Error::new(
                         name.span(),
@@ -145,6 +150,7 @@ impl Parse for Args {
             down,
             trailing,
             prio,
+            value,
         })
     }
 }
@@ -591,6 +597,7 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
     )?;
     only(!args.trailing || attr == "builtin_parser", "trailing")?;
     only(args.prio.is_none() || attr == "builtin_parser", "prio")?;
+    only(args.value.is_none() || attr == "builtin_parser", "value")?;
     if attr == "builtin_parser" {
         let category = args.key.as_ref().ok_or_else(|| {
             syn::Error::new(
@@ -606,7 +613,12 @@ pub(crate) fn expand(attr: &str, args: Tokens, item: Tokens) -> syn::Result<Toke
             None => 1000,
         };
         let leading = !args.trailing;
-        let global = symbol(&decl);
+        let global = symbol(
+            &args
+                .value
+                .as_ref()
+                .map_or_else(|| decl.clone(), LitStr::value),
+        );
         out.extend(entry(
             "DECLARE",
             quote!(::lean_obj::builtin::BuiltinData::Parser {
@@ -778,6 +790,50 @@ mod tests {
             "l_Lean_Parser_Command_register__tactic__tag"
         );
         assert_eq!(symbol("Lean.Parser.Term.app"), "l_Lean_Parser_Term_app");
+    }
+
+    /// spec 002 FR19: an alias parser (`def nestedTactic := tacticSeqBracketed`) registers the global
+    /// its `_regBuiltin` passes, the aliased constant's (`value`), not its own (which its module may
+    /// initialize after the registration).
+    #[test]
+    fn alias_parsers_register_the_aliased_global() {
+        let item = quote!(
+            pub fn tactic_nested_tactic() -> Parser {
+                todo!()
+            }
+        );
+        let args = |value: bool| {
+            let mut a = quote!(
+                "tactic",
+                decl = "Lean.Parser.Tactic.nestedTactic",
+                lean_src = "Lean/Parser/Tactic.lean:35"
+            );
+            if value {
+                a.extend(quote!(, value = "Lean.Parser.Tactic.tacticSeqBracketed"));
+            }
+            a
+        };
+        let own = expand("builtin_parser", args(false), item.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            own.contains("\"l_Lean_Parser_Tactic_nestedTactic\""),
+            "{own}"
+        );
+        let aliased = expand("builtin_parser", args(true), item.clone())
+            .unwrap()
+            .to_string();
+        assert!(
+            aliased.contains("\"l_Lean_Parser_Tactic_tacticSeqBracketed\""),
+            "{aliased}"
+        );
+        let elsewhere = quote!(
+            "Lean.Parser.Tactic.nestedTactic",
+            decl = "Lean.Parser.Tactic.nestedTactic.formatter",
+            lean_src = "Lean/Parser/Tactic.lean:35",
+            value = "Lean.Parser.Tactic.tacticSeqBracketed"
+        );
+        assert!(expand("builtin_formatter", elsewhere, item).is_err());
     }
 
     /// spec 002 FR19: the boxed entry's symbol is Lean's mangling of the declaration's name.
