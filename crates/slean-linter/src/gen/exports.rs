@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 6ed3002ec85dcd14
+//! ports.txt fingerprint: 69d463e0febddae4
 
 lean_obj::export! {
     module lean_linter = "Lean.Linter";
@@ -890,8 +890,9 @@ lean_obj::export! {
     forward [
     ];
     aliases [];
-    globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_instEmptyCollectionLinterSets, l_Lean_Linter_instInhabitedLinterSets, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra, l_Lean_Linter_instEmptyCollectionLinterSets___aux__1, l_Lean_Linter_instInhabitedLinterSets___aux__1];
+    globals [l_Lean_Linter_builtinLinterSetsRef, l_Lean_Linter_envLinterOptionsRef, l_Lean_Linter_envLinterSnapshotExt, l_Lean_Linter_linterSetsExt, l_Lean_Linter_linter_all, l_Lean_Linter_linter_coreInternal, l_Lean_Linter_linter_extra];
     scalar_globals [];
+    init_steps runtime [constant l_Lean_Linter_instEmptyCollectionLinterSets___aux__1 "Lean.Linter.instEmptyCollectionLinterSets._aux_1", constant l_Lean_Linter_instEmptyCollectionLinterSets "Lean.Linter.instEmptyCollectionLinterSets", constant l_Lean_Linter_instInhabitedLinterSets___aux__1 "Lean.Linter.instInhabitedLinterSets._aux_1", constant l_Lean_Linter_instInhabitedLinterSets "Lean.Linter.instInhabitedLinterSets", init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_677559138____hygCtx___hyg_2_ -> l_Lean_Linter_builtinLinterSetsRef, init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_426764049____hygCtx___hyg_2_ -> l_Lean_Linter_linterSetsExt, init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_3413348210____hygCtx___hyg_4_ -> l_Lean_Linter_linter_all, init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_3810413623____hygCtx___hyg_4_ -> l_Lean_Linter_linter_extra, init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_1194077636____hygCtx___hyg_4_ -> l_Lean_Linter_linter_coreInternal, init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_2175836875____hygCtx___hyg_2_ -> l_Lean_Linter_envLinterOptionsRef, init l___private_Lean_Linter_Init_0__Lean_Linter_initFn_00___x40_Lean_Linter_Init_4120500210____hygCtx___hyg_2_ -> l_Lean_Linter_envLinterSnapshotExt] meta [];
     global l_Lean_Linter_instInhabitedLinterSetsState = crate::derived::lean_linter_inst_inhabited_linter_sets_state;
     global l_Lean_Linter_instInhabitedLinterSetsState_default = crate::derived::lean_linter_inst_inhabited_linter_sets_state_default;
     port "Lean.Linter.getLinterAll" = crate::entries::get_linter_all {
@@ -1002,6 +1003,10 @@ lean_obj::export! {
         fn l_Lean_Linter_logLintIf(x0: _ O, x1: lean_types::init::prelude::Monad<lean_obj::Obj>, x2: lean_types::lean::log::MonadLog<lean_obj::Obj>, x3: lean_types::lean::message::AddMessageContext<lean_obj::Obj>, x4: lean_types::lean::data::options::MonadOptions<lean_obj::Obj>, x5: lean_types::lean::environment::MonadEnv<lean_obj::Obj>, x6: lean_types::lean::data::options::Option<lean_types::Boxed<bool>>, x7: lean_types::init::prelude::Syntax, x8: lean_types::lean::message::MessageData) -> lean_obj::Obj;
         red_arg l_Lean_Linter_logLintIf___redArg(x1, x2, x3, x4, x5, x6, x7, x8);
     }
+    global l_Lean_Linter_instEmptyCollectionLinterSets = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets;
+    global l_Lean_Linter_instInhabitedLinterSets = crate::gen_constants::c_l_lean_linter_instinhabitedlintersets;
+    global l_Lean_Linter_instEmptyCollectionLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1;
+    global l_Lean_Linter_instInhabitedLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instinhabitedlintersets_aux_1;
 }
 
 lean_obj::export! {
@@ -1721,14 +1726,6 @@ lean_obj::export! {
     port "Lean.Linter.getNewDecls" = crate::util::entries::get_new_decls {
         fn l_Lean_Linter_getNewDecls(x0: lean_types::lean::elab::info_tree::types::InfoTree) -> lean_types::List<lean_types::init::prelude::Name>;
     }
-}
-
-lean_obj::export! {
-    pending lean_linter_init_pending;
-    global l_Lean_Linter_instEmptyCollectionLinterSets = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets;
-    global l_Lean_Linter_instInhabitedLinterSets = crate::gen_constants::c_l_lean_linter_instinhabitedlintersets;
-    global l_Lean_Linter_instEmptyCollectionLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instemptycollectionlintersets_aux_1;
-    global l_Lean_Linter_instInhabitedLinterSets___aux__1 = crate::gen_constants::c_l_lean_linter_instinhabitedlintersets_aux_1;
 }
 
 lean_obj::export! {

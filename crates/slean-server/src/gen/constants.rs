@@ -3,6 +3,7 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_float_ofscientific(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj) -> f64 = "l_Float_ofScientific";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr2";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
@@ -50,6 +51,42 @@ pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind() -> lean_obj::Obj {
 pub fn c_l_lean_ir_emitllvm_insttostringrefcountkind_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         lean_obj::Value::into_obj(p_l_lean_ir_emitllvm_insttostringrefcountkind_lam_0_boxed_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.LibrarySuggestions._librarySuggestions._closed_0._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2`
+pub fn c_l_lean_librarysuggestions_librarysuggestions_closed_0_00_x40_lean_librarysuggestions_default_2105568102_hygctx_hyg_2()
+-> f64 {
+    let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+    let x_2 = 1u8;
+    let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(15));
+    f_l_float_ofscientific(x_3.clone(), x_2, x_1.clone())
+}
+
+/// `Lean.LibrarySuggestions._librarySuggestions._closed_1._boxed_const_1._@.Lean.LibrarySuggestions.Default.2105568102._hygCtx._hyg.2`
+pub fn c_l_lean_librarysuggestions_librarysuggestions_closed_1_boxed_const_1_00_x40_lean_librarysuggestions_default_2105568102_hygctx_hyg_2()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_librarysuggestions_librarysuggestions_closed_0_00_x40_lean_librarysuggestions_default_2105568102_hygctx_hyg_2();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
+    V.get().clone()
+}
+
+/// `Lean.LibrarySuggestions.Selector.intersperse._closed_1`
+pub fn c_l_lean_librarysuggestions_selector_intersperse_closed_1() -> f64 {
+    let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+    let x_2 = 1u8;
+    let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+    f_l_float_ofscientific(x_3.clone(), x_2, x_1.clone())
+}
+
+/// `Lean.LibrarySuggestions.Selector.intersperse._closed_2._boxed_const_1`
+pub fn c_l_lean_librarysuggestions_selector_intersperse_closed_2_boxed_const_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_librarysuggestions_selector_intersperse_closed_1();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
     });
     V.get().clone()
 }
@@ -2260,6 +2297,25 @@ pub fn c_l_lean_widget_widgetinstancespec_closed_8() -> lean_obj::Obj {
 pub fn c_l_lean_widget_widgetinstancespec_closed_9() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("optional")));
+    V.get().clone()
+}
+
+/// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_0`
+pub fn c_l_private_lean_librarysuggestions_sinequanon_0_lean_librarysuggestions_sinequanon_sinequanontriggermap_closed_0()
+-> f64 {
+    let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+    let x_2 = 1u8;
+    let x_3 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(30));
+    f_l_float_ofscientific(x_3.clone(), x_2, x_1.clone())
+}
+
+/// `_private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.sineQuaNonTriggerMap._closed_1._boxed_const_1`
+pub fn c_l_private_lean_librarysuggestions_sinequanon_0_lean_librarysuggestions_sinequanon_sinequanontriggermap_closed_1_boxed_const_1()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_librarysuggestions_sinequanon_0_lean_librarysuggestions_sinequanon_sinequanontriggermap_closed_0();
+        lean_obj::ffi::IntoBoxed::into_boxed(x_1)
+    });
     V.get().clone()
 }
 

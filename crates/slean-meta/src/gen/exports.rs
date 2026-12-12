@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fd2b69609e028a24
+//! ports.txt fingerprint: d5a351d2f9f4a016
 
 lean_obj::export! {
     module lean_defeqattrib = "Lean.DefEqAttrib";
@@ -761,8 +761,9 @@ lean_obj::export! {
         l_Lean_Meta_whnf___boxed = lean_whnf(O, O, O, O, O, void) -> O; // Lean.Meta.whnf (boxed, over its extern symbol)
     ];
     aliases [l_Lean_Meta_instBEqSynthInstanceCacheKey, l_Lean_Meta_instHashableSynthInstanceCacheKey, l_Lean_Meta_instReprCanUnfoldPredicateConfig, l_Lean_Meta_instReprConfig__2];
-    globals [l_Lean_Meta_instInhabitedConfigWithKey, l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth, l_Lean_Meta_instInhabitedConfigWithKey___private__1];
-    scalar_globals [l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8, l_Lean_Meta_CanUnfoldPredicateConfig_default: u8];
+    globals [l_Lean_Meta_isDefEqStuckExceptionId, l_Lean_Meta_maxSynthPendingDepth];
+    scalar_globals [];
+    init_steps runtime [init l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4017134330____hygCtx___hyg_2_ -> l_Lean_Meta_isDefEqStuckExceptionId, constant l_Lean_Meta_instInhabitedProjReductionKind_default "Lean.Meta.instInhabitedProjReductionKind.default" u8, constant l_Lean_Meta_instInhabitedProjReductionKind "Lean.Meta.instInhabitedProjReductionKind" u8, constant l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig_default "Lean.Meta.instInhabitedCanUnfoldPredicateConfig.default" u8, constant l_Lean_Meta_instInhabitedCanUnfoldPredicateConfig "Lean.Meta.instInhabitedCanUnfoldPredicateConfig" u8, constant l_Lean_Meta_CanUnfoldPredicateConfig_default "Lean.Meta.CanUnfoldPredicateConfig.default" u8, constant l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher "Lean.Meta.CanUnfoldPredicateConfig.atMatcher" u8, constant l_Lean_Meta_instInhabitedConfigWithKey___private__1 "Lean.Meta.instInhabitedConfigWithKey._private_1", constant l_Lean_Meta_instInhabitedConfigWithKey "Lean.Meta.instInhabitedConfigWithKey", constant l_Lean_Meta_instInhabitedInfoCacheKey_default "Lean.Meta.instInhabitedInfoCacheKey.default", constant l_Lean_Meta_instInhabitedInfoCacheKey "Lean.Meta.instInhabitedInfoCacheKey", constant l_Lean_Meta_instInhabitedAbstractMVarsResult_default "Lean.Meta.instInhabitedAbstractMVarsResult.default", constant l_Lean_Meta_instInhabitedAbstractMVarsResult "Lean.Meta.instInhabitedAbstractMVarsResult", constant l_Lean_Meta_instInhabitedPersistentSynthInstanceCache_default "Lean.Meta.instInhabitedPersistentSynthInstanceCache.default", constant l___private_Lean_Meta_Basic_0__Lean_Meta_instInhabitedPersistentSynthInstanceCache "_private.Lean.Meta.Basic.0.Lean.Meta.instInhabitedPersistentSynthInstanceCache", constant l_Lean_Meta_instInhabitedExprConfigCacheKey_default "Lean.Meta.instInhabitedExprConfigCacheKey.default", constant l_Lean_Meta_instInhabitedExprConfigCacheKey "Lean.Meta.instInhabitedExprConfigCacheKey", constant l_Lean_Meta_instInhabitedDefEqCacheKey_default "Lean.Meta.instInhabitedDefEqCacheKey.default", constant l_Lean_Meta_instInhabitedDefEqCacheKey "Lean.Meta.instInhabitedDefEqCacheKey", constant l_Lean_Meta_instInhabitedCache_default "Lean.Meta.instInhabitedCache.default", constant l_Lean_Meta_instInhabitedCache "Lean.Meta.instInhabitedCache", constant l_Lean_Meta_instInhabitedDiagnostics_default "Lean.Meta.instInhabitedDiagnostics.default", constant l_Lean_Meta_instInhabitedDiagnostics "Lean.Meta.instInhabitedDiagnostics", constant l_Lean_Meta_instInhabitedState_default "Lean.Meta.instInhabitedState.default", constant l_Lean_Meta_instInhabitedState "Lean.Meta.instInhabitedState", init l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_1288692271____hygCtx___hyg_4_ -> l_Lean_Meta_maxSynthPendingDepth, constant l_Lean_Meta_instInhabitedContext_default "Lean.Meta.instInhabitedContext.default", constant l_Lean_Meta_instInhabitedContext "Lean.Meta.instInhabitedContext", constant l_Lean_Meta_instMonadMetaM "Lean.Meta.instMonadMetaM", constant l_Lean_Meta_instAddMessageContextMetaM "Lean.Meta.instAddMessageContextMetaM", constant l_Lean_Meta_instMonadBacktrackSavedStateMetaM "Lean.Meta.instMonadBacktrackSavedStateMetaM", init l___private_Lean_Meta_Basic_0__Lean_Meta_initFn_00___x40_Lean_Meta_Basic_4196696338____hygCtx___hyg_2_, constant l_Lean_Meta_instInhabitedExprParamInfo_default "Lean.Meta.instInhabitedExprParamInfo.default", constant l_Lean_Meta_instInhabitedExprParamInfo "Lean.Meta.instInhabitedExprParamInfo", constant l_Lean_Meta_instAlternativeMetaM "Lean.Meta.instAlternativeMetaM", init l___private_Lean_Meta_Basic_0__Lean_initFn_00___x40_Lean_Meta_Basic_2682336532____hygCtx___hyg_2_] meta [];
     port "Lean.Meta.instBEqAbstractMVarsResult.beq" = crate::derived::lean_meta_inst_beq_abstract_mvars_result_beq {
         fn l_Lean_Meta_instBEqAbstractMVarsResult_beq(x0: &lean_types::lean::meta::basic::AbstractMVarsResult, x1: &lean_types::lean::meta::basic::AbstractMVarsResult) -> bool;
         boxed l_Lean_Meta_instBEqAbstractMVarsResult_beq___boxed;
@@ -2050,6 +2051,10 @@ lean_obj::export! {
     global l_Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_383016249____hygCtx___hyg_24_ = crate::gen_constants::c_l_lean_meta_instimpl_00_x40_lean_meta_basic_383016249_hygctx_hyg_24;
     global l_Lean_Meta_instTypeNameFunInfo = crate::gen_constants::c_l_lean_meta_insttypenamefuninfo;
     global l___private_Lean_Meta_Basic_0__Lean_Meta_instImpl_00___x40_Lean_Meta_Basic_373817412____hygCtx___hyg_13_ = crate::gen_constants::c_l_private_lean_meta_basic_0_lean_meta_instimpl_00_x40_lean_meta_basic_373817412_hygctx_hyg_13;
+    global l_Lean_Meta_instInhabitedConfigWithKey = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey;
+    global l_Lean_Meta_instInhabitedConfigWithKey___private__1 = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1;
+    global l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_atmatcher;
+    global l_Lean_Meta_CanUnfoldPredicateConfig_default: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_default;
 }
 
 lean_obj::export! {
@@ -7189,14 +7194,6 @@ lean_obj::export! {
         fn l_Lean_Expr_instantiateLevelParamsCore(x0: lean_obj::Obj, x1: &lean_types::lean::expr::Expr) -> lean_types::lean::expr::Expr;
         boxed l_Lean_Expr_instantiateLevelParamsCore___boxed;
     }
-}
-
-lean_obj::export! {
-    pending lean_meta_basic_pending;
-    global l_Lean_Meta_instInhabitedConfigWithKey = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey;
-    global l_Lean_Meta_instInhabitedConfigWithKey___private__1 = crate::gen_constants::c_l_lean_meta_instinhabitedconfigwithkey_private_1;
-    global l_Lean_Meta_CanUnfoldPredicateConfig_atMatcher: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_atmatcher;
-    global l_Lean_Meta_CanUnfoldPredicateConfig_default: u8 = crate::gen_constants::c_l_lean_meta_canunfoldpredicateconfig_default;
 }
 
 lean_obj::export! {
