@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: fe7dab8277edfafa
+//! ports.txt fingerprint: 9d9897d99ab1cb53
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -8521,6 +8521,8 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_InfoTree, runtime_initialize_Init_Syntax] meta [];
     forward [
+        l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f(O) -> O; // _private.Lean.Elab.SetOption.0.Lean.Elab.ctorType? def (@& Object) : TObject
+        l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f___boxed(O) -> O; // _private.Lean.Elab.SetOption.0.Lean.Elab.ctorType? (boxed)
     ];
     aliases [];
     globals [l_Lean_Elab_linter_deprecated_options];
@@ -8529,10 +8531,6 @@ lean_obj::export! {
     port "_private.Lean.Elab.SetOption.0.Lean.Elab.initFn._@.Lean.Elab.SetOption.1989029226._hygCtx._hyg.4" = crate::set_option_startup::init_fn_linter_deprecated_options {
         fn l___private_Lean_Elab_SetOption_0__Lean_Elab_initFn_00___x40_Lean_Elab_SetOption_1989029226____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Elab_SetOption_0__Lean_Elab_initFn_00___x40_Lean_Elab_SetOption_1989029226____hygCtx___hyg_4____boxed;
-    }
-    port "_private.Lean.Elab.SetOption.0.Lean.Elab.ctorType?" = crate::set_option::entry_ctor_type_q {
-        fn l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f(x0: &lean_types::lean::data::kv_map::DataValue) -> lean_types::Option<lean_types::lean::expr::Expr>;
-        boxed l___private_Lean_Elab_SetOption_0__Lean_Elab_ctorType_x3f___boxed;
     }
 }
 
@@ -10350,6 +10348,14 @@ lean_obj::export! {
     port "_private.Lean.Elab.Term.TermElabM.0.Lean.Elab.Term.initFn._@.Lean.Elab.Term.TermElabM.4065920628._hygCtx._hyg.2" = crate::trace_startup::init_fn_term_elab_attribute {
         fn l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_4065920628____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::keyed_decls_attribute::KeyedDeclsAttribute<lean_obj::Obj>;
         boxed l___private_Lean_Elab_Term_TermElabM_0__Lean_Elab_Term_initFn_00___x40_Lean_Elab_Term_TermElabM_4065920628____hygCtx___hyg_2____boxed;
+    }
+    port "Lean.Parser.Term.elabToSyntax.formatter" = crate::term::gen_pp::term_elab_to_syntax_formatter {
+        fn l_Lean_Parser_Term_elabToSyntax_formatter(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::FormatterM<'_>;
+        boxed l_Lean_Parser_Term_elabToSyntax_formatter___boxed;
+    }
+    port "Lean.Parser.Term.elabToSyntax.parenthesizer" = crate::term::gen_pp::term_elab_to_syntax_parenthesizer {
+        fn l_Lean_Parser_Term_elabToSyntax_parenthesizer(x0: slot, x1: slot cell, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::ParenthesizerM<'_>;
+        boxed l_Lean_Parser_Term_elabToSyntax_parenthesizer___boxed;
     }
     global l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot = crate::gen_constants::c_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot;
     global l_Lean_Elab_Term_instImpl_00___x40_Lean_Elab_Term_TermElabM_2377040249____hygCtx___hyg_9_ = crate::gen_constants::c_l_lean_elab_term_instimpl_00_x40_lean_elab_term_termelabm_2377040249_hygctx_hyg_9;

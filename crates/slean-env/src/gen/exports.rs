@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: a1bf330abef79620
+//! ports.txt fingerprint: 3d62af9853460e9f
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -696,7 +696,14 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Util_RecDepth, runtime_initialize_Lean_ResolveName, runtime_initialize_Lean_Language_Basic, runtime_initialize_Init_While, runtime_initialize_Lean_Compiler_NoncomputableAttr] meta [];
     forward [
         l_Lean_Core_SavedState_restore___redArg(O, O) -> O; // Lean.Core.SavedState.restore._redArg def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeats(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore def (Object, TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore___boxed(O, O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore (boxed)
         l_Lean_Core_checkMaxHeartbeatsCore___redArg(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg def (Object, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg (boxed)
+        l_Lean_Core_checkMaxHeartbeats___boxed(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeats (boxed)
+        l_Lean_Core_checkMaxHeartbeats___redArg(O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg def (Object, @& Object, Void) : Object
+        l_Lean_Core_checkMaxHeartbeats___redArg___boxed(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg (boxed)
         l_Lean_Core_checkSystem(O, O, O) -> O; // Lean.Core.checkSystem def (Object, @& Object, @& TObject, Void) : Object
         l_Lean_Core_checkSystem___boxed(O, O, O, O) -> O; // Lean.Core.checkSystem (boxed)
         l_Lean_Core_getAndEmptyMessageLog(O, O) -> O; // Lean.Core.getAndEmptyMessageLog def (@& Object, @& TObject, Void) : Object
@@ -704,6 +711,7 @@ lean_obj::export! {
         l_Lean_Core_getAndEmptyMessageLog___redArg(O) -> O; // Lean.Core.getAndEmptyMessageLog._redArg def (@& TObject, Void) : Object
         l_Lean_Core_getAndEmptyMessageLog___redArg___boxed(O, O) -> O; // Lean.Core.getAndEmptyMessageLog._redArg (boxed)
         l_Lean_Core_getMaxHeartbeats(O) -> O; // Lean.Core.getMaxHeartbeats def (@& Object) : TObject
+        l_Lean_Core_getMaxHeartbeats___boxed(O) -> O; // Lean.Core.getMaxHeartbeats (boxed)
         l_Lean_Core_getMessageLog(O, O) -> O; // Lean.Core.getMessageLog def (@& Object, @& TObject, Void) : Object
         l_Lean_Core_getMessageLog___boxed(O, O, O) -> O; // Lean.Core.getMessageLog (boxed)
         l_Lean_Core_getMessageLog___redArg(O) -> O; // Lean.Core.getMessageLog._redArg def (@& TObject, Void) : Object
@@ -730,7 +738,11 @@ lean_obj::export! {
         l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
         l_Lean_OptionFlags_ofOptions(O) -> u16; // Lean.OptionFlags.ofOptions def (@& Object) : UInt16
+        l_Lean_OptionFlags_ofOptions___boxed(O) -> O; // Lean.OptionFlags.ofOptions (boxed)
+        l_Lean_isDiagnosticsEnabled(O, O) -> O; // Lean.isDiagnosticsEnabled def (@& Object, @& TObject, Void) : Object
+        l_Lean_isDiagnosticsEnabled___boxed(O, O, O) -> O; // Lean.isDiagnosticsEnabled (boxed)
         l_Lean_isDiagnosticsEnabled___redArg(O) -> O; // Lean.isDiagnosticsEnabled._redArg def (@& Object, Void) : Object
+        l_Lean_isDiagnosticsEnabled___redArg___boxed(O, O) -> O; // Lean.isDiagnosticsEnabled._redArg (boxed)
         l_Lean_logMessageKind___redArg(O, O) -> O; // Lean.logMessageKind._redArg def (TObject, @& TObject, Void) : Object
     ];
     aliases [];
