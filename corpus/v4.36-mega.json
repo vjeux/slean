@@ -39,9 +39,49 @@
         "Mathlib.Analysis.SpecialFunctions.Pow.Real",
         "Mathlib.MeasureTheory.Integral.Bochner.Basic"
       ],
-      "env": ["CI=1"],
+      "env": [
+        "CI=1"
+      ],
       "pinned_toolchain": "leanprover/lean4:v4.36.0",
       "notes": "tag v4.36.0; each listed module rebuilt alone over the cached build"
+    },
+    {
+      "name": "TauCetiProject/TauCeti",
+      "url": "https://github.com/TauCetiProject/TauCeti",
+      "rev": "d91980bdc255e6e50506be147ad9bcb88eb9fcc0",
+      "category": "math",
+      "targets": [
+        "+TauCeti.RepresentationTheory.Maschke",
+        "+TauCeti.NumberTheory.Padics.Distribution.Polynomial",
+        "+TauCeti.Analysis.Fourier.Torus.Decay",
+        "+TauCeti.AlgebraicGeometry.EllipticCurve.TateCurve.Coordinates",
+        "+TauCeti.CategoryTheory.Exact.HomologicalComplex.Truncation",
+        "+TauCeti.Algebra.Lie.Weights.Multiplicity",
+        "+TauCeti.Geometry.Toric.Algebraic.Fan.Point",
+        "+TauCeti.Combinatorics.Brauer.Flip"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "tag v4.36.0; eight modules from different areas, 133 TauCeti modules in their closure"
+    },
+    {
+      "name": "google-deepmind/formal-papers",
+      "url": "https://github.com/google-deepmind/formal-papers",
+      "rev": "6fbdced1be1cb1154052f19f5ca64052e32dc819",
+      "category": "math",
+      "targets": [
+        "+PaperLib.Algebra.Algebra.InflatedAlgebra.Basic",
+        "+PaperLib.Analysis.Analytic.GermRing",
+        "+PaperLib.Combinatorics.Additive.AlmostPeriodicity.BohrSubgroupLift",
+        "+PaperLib.Computability.Automata.Diagnosability.HistoryEncoding",
+        "+PaperLib.FieldTheory.Finite.NormalBasis",
+        "+PaperLib.InformationTheory.Coding.BurstDeletion",
+        "+PaperLib.KnotTheory.GaussCode.LinearOrbit",
+        "+PaperLib.Logic.AlgebraicLogic.Algebraizability"
+      ],
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "timeout_s": 7200,
+      "notes": "PaperLib modules from eight areas (their closures reach TauCeti and cslib, built from source)"
     }
   ]
 }

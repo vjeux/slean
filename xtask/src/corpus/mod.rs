@@ -12,6 +12,7 @@
 #![forbid(unsafe_code)]
 
 pub mod bisect;
+pub mod closure;
 pub mod compare;
 pub mod manifest;
 pub mod prepare;
@@ -47,7 +48,8 @@ const RESULT_VERSION: u64 = 1;
     about = "Build real-world Lake packages with the reference Lean v4.36.0 and with slean, and compare (spec 041)"
 )]
 struct CorpusArgs {
-    /// `run` (the default), `list`, `report FILE`, `bisect FILE --package NAME` or `import`.
+    /// `run` (the default), `list`, `report FILE`, `bisect FILE --package NAME`, `closure DIR...`
+    /// or `import`.
     #[arg(default_value = "run")]
     command: String,
     /// The report `report` prints, or `bisect` reads.
@@ -58,6 +60,15 @@ struct CorpusArgs {
     /// `bisect`: only these differing modules (default: every module whose outputs differ).
     #[arg(long)]
     module: Vec<String>,
+    /// `closure`: only modules whose names start with this.
+    #[arg(long)]
+    prefix: Option<String>,
+    /// `closure`: the smallest closure listed.
+    #[arg(long, default_value_t = 20)]
+    min: usize,
+    /// `closure`: the largest closure listed.
+    #[arg(long, default_value_t = 300)]
+    max: usize,
     /// `bisect`: groups each group of ports is split into.
     #[arg(long, default_value_t = 8)]
     fanout: usize,
@@ -176,6 +187,7 @@ pub fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
         }
         "run" => run_corpus(&a),
         "bisect" => run_bisect(&a),
+        "closure" => closure::run(&a.files, &a.module, a.prefix.as_deref(), a.min, a.max),
         other => Err(format!(
             "unknown corpus command `{other}` (run, list, report, import)"
         )),
