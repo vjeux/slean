@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4e8daa65ef68c8fd
+//! ports.txt fingerprint: b09ccd670ffb68c8
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -6184,10 +6184,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Lean_Elab_Tactic_Basic, runtime_initialize_Lean_Meta_Tactic_Simp, runtime_initialize_Std_Tactic_BVDecide_Syntax, runtime_initialize_Lean_Meta_Sym_Simp_Theorems, runtime_initialize_Lean_Elab_ConfigEval, runtime_initialize_Lean_Meta_Sym_Simp_Attr] meta [];
     forward [
-        l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig(O, O, u8, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.elabBVDecideConfig def (TObject, Object, UInt8, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___boxed(O, O, O, O, O, O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.elabBVDecideConfig (boxed)
-        l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg(O, O, u8, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.elabBVDecideConfig._redArg def (TObject, Object, UInt8, @& Object, @& Object, @& TObject, Void) : Object
-        l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg___boxed(O, O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.elabBVDecideConfig._redArg (boxed)
     ];
     aliases [];
     globals [l_Lean_Meta_Tactic_BVDecide_bvNormalizeExt, l_Lean_Meta_Tactic_BVDecide_metaIntToBitVecExt, l_Lean_Meta_Tactic_BVDecide_sat_solver, l_Lean_Meta_Tactic_BVDecide_symIntToBitVecExt];
@@ -6196,6 +6192,11 @@ lean_obj::export! {
     port "Lean.Meta.Tactic.BVDecide.isPotentialTypeAnalysisType" = crate::bv_decide::attr::entry_is_potential_type_analysis_type {
         fn l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType(x0: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x1: lean_types::init::prelude::Name, x2: slot, x3: slot cell, x4: void) -> eio bool via lean_types::monad::CoreM<'_>;
         boxed l_Lean_Meta_Tactic_BVDecide_isPotentialTypeAnalysisType___boxed;
+    }
+    port "Lean.Meta.Tactic.BVDecide.elabBVDecideConfig" = crate::bv_decide::attr::elab_bv_decide_config {
+        fn l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig(x0: lean_types::init::prelude::Syntax, x1: lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x2: bool, x3: slot, x4: slot cell, x5: slot, x6: slot cell, x7: slot, x8: slot cell, x9: slot, x10: slot cell, x11: void) -> eio lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig via lean_types::monad::TacticM<'_>;
+        boxed l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___boxed;
+        red_arg l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg(x0, x1, x2, x3 borrowed, x9 borrowed, x10 borrowed, void) boxed l_Lean_Meta_Tactic_BVDecide_elabBVDecideConfig___redArg___boxed;
     }
     port "Lean.Meta.Tactic.BVDecide.elabBVDecideTypes" = crate::bv_decide::attr::entry_elab_bv_decide_types {
         fn l_Lean_Meta_Tactic_BVDecide_elabBVDecideTypes(x0: lean_types::Option<lean_types::init::prelude::TSyntax>, x1: &lean_types::lean_std::tactic::bv_decide::syntax::BVDecideConfig, x2: slot, x3: slot cell, x4: void) -> eio lean_types::Option<lean_obj::LArray<lean_types::init::prelude::Name>> via lean_types::monad::CoreM<'_>;

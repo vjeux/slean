@@ -708,6 +708,18 @@ pub fn elab_config(
     super::basic::set_config_prime(c, eval, init, cfg, on_err(name), log)
 }
 
+/// [`elab_config`] with no `where` clause: the shape slean-core's hook takes
+/// (`slean_core::config_elab`, for `declare_config_elab` ports in crates below this one).
+pub fn elab_config_plain(
+    c: &mut CoreM<'_>,
+    ty: &'static ConfigTy,
+    cfg: Syntax,
+    init: Obj,
+    log: bool,
+) -> R<Obj> {
+    elab_config(c, ty, &View::default(), cfg, init, log)
+}
+
 /// `evalExprWithElab stx : TermElabM struct` through the `EvalExpr` instance `ensureEvalExpr`
 /// derives for `ty` (`ensure_eval_expr_instance struct`).
 pub fn eval_expr_with_elab_derived(

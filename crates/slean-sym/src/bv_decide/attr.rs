@@ -2,8 +2,9 @@
 //! LLC, Apache 2.0): which types the structure and enum analysis may be restricted to, and the
 //! `types [T₁, …, Tₙ]` clause of the `bv_decide` family of tactics.
 //!
-//! `elabBVDecideConfig` is `declare_config_elab`'s generated code (the configuration evaluator's
-//! engine); the trace classes, the option and the attributes are initializers.
+//! `elabBVDecideConfig` is `declare_config_elab`'s generated code, run by slean-elab's shared
+//! configuration engine through slean-core's hook (spec 002 DEC-12); the trace classes, the option
+//! and the attributes are initializers.
 
 use lean_obj::LArray;
 use lean_types::init::prelude::{Name, Syntax, TSyntax};
@@ -147,6 +148,29 @@ pub fn elab_bv_decide_types(
         }
     }
     Ok(Some(types))
+}
+
+/// `elabBVDecideConfig cfg init logExceptions` (`declare_config_elab elabBVDecideConfig
+/// BVDecideConfig`, Attr.lean:42): the configuration syntax over `init` through the shared
+/// engine, its exceptions logged when `logExceptions` and the tactic context's `recover` are set.
+pub fn elab_bv_decide_config(
+    t: &mut lean_types::monad::TacticM<'_>,
+    cfg: Syntax,
+    init: BVDecideConfig,
+    log: bool,
+) -> Res<BVDecideConfig> {
+    use lean_types::derive_config::LeanConfigTy;
+    use lean_types::lean::elab::tactic::basic::ContextApi as _;
+    let log = log && t.ctx().recover();
+    let c = t.inner_mut().inner_mut().inner_mut();
+    slean_core::config_elab::elab_config(
+        c,
+        &<BVDecideConfig as LeanConfigTy>::TY,
+        cfg,
+        lean_obj::Value::into_obj(init),
+        log,
+    )
+    .map(lean_obj::Value::from_obj)
 }
 
 /// `isPotentialTypeAnalysisType cfg declName`.
