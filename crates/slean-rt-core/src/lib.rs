@@ -47,5 +47,6 @@ pub mod string;
 #[cfg(not(feature = "lean-lib"))]
 pub mod stubs;
 pub mod task;
+pub mod task_context;
 pub mod time_task;
 pub mod uv;

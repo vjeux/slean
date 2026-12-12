@@ -313,6 +313,73 @@ pub fn current_frame() -> Option<Frame> {
     CURRENT.with(|c| c.borrow().last().cloned())
 }
 
+/// The frames carried to tasks ([`task_context_hooks`]), by token (index + 1): frames are not
+/// plain data, so the runtime holds tokens.
+static TASK_FRAMES: Mutex<Vec<Option<Frame>>> = Mutex::new(Vec::new());
+
+fn task_capture() -> usize {
+    if SUPPRESSED.with(|s| s.get() != 0) {
+        return 0;
+    }
+    let Some(frame) = current_frame() else {
+        return 0;
+    };
+    let mut slots = TASK_FRAMES.lock().unwrap_or_else(|e| e.into_inner());
+    match slots.iter().position(Option::is_none) {
+        Some(i) => {
+            slots[i] = Some(frame);
+            i + 1
+        }
+        None => {
+            slots.push(Some(frame));
+            slots.len()
+        }
+    }
+}
+
+fn task_enter(token: usize) {
+    let frame = TASK_FRAMES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(token - 1)
+        .cloned()
+        .flatten();
+    if let Some(frame) = frame {
+        RECORDING.store(true, std::sync::atomic::Ordering::Relaxed);
+        CURRENT.with(|c| c.borrow_mut().push(frame));
+    }
+}
+
+fn task_exit(token: usize) {
+    let had = TASK_FRAMES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(token - 1)
+        .is_some_and(Option::is_some);
+    if had {
+        CURRENT.with(|c| {
+            c.borrow_mut().pop();
+        });
+    }
+}
+
+fn task_release(token: usize) {
+    if let Some(slot) = TASK_FRAMES
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get_mut(token - 1)
+    {
+        *slot = None;
+    }
+}
+
+/// The hooks that make frames follow tasks (INCREMENTAL.md 11, spec 030 FR2), for the runtime's
+/// `task_context` (slean-rt): `(capture, enter, exit, release)`. A task created while a frame is
+/// current runs in that frame on whichever thread runs it.
+pub fn task_context_hooks() -> (fn() -> usize, fn(usize), fn(usize), fn(usize)) {
+    (task_capture, task_enter, task_exit, task_release)
+}
+
 /// Opens a frame on this thread without a closure, for hooks that see a query's start and end as
 /// two calls (`slean_hook_command_begin` and `_end`). Pair with [`pop_frame`].
 pub fn push_frame() {
@@ -2002,5 +2069,40 @@ mod tests {
             assert_eq!(inner.reads.len(), 1);
         });
         assert_eq!(outer.reads.len(), 1);
+    }
+
+    /// spec 030 FR2: through the runtime's task hooks, a task created in a frame records into it
+    /// on the thread that runs it, every time it runs; a task created outside frames, or while
+    /// recording is suppressed, carries nothing.
+    #[test]
+    fn task_hooks_carry_the_spawning_frame() {
+        let (capture, enter, exit, release) = task_context_hooks();
+        assert_eq!(capture(), 0);
+        let ((), rec) = recording(|| {
+            record(Read::Option { name: 1 }, 7);
+            let token = capture();
+            assert_ne!(token, 0);
+            assert_eq!(unrecorded(capture), 0);
+            std::thread::spawn(move || {
+                for (name, fp) in [(2, 8), (3, 9)] {
+                    enter(token);
+                    record(Read::Option { name }, fp);
+                    exit(token);
+                    // Outside the task's run the thread has no frame.
+                    assert!(current_frame().is_none());
+                }
+            })
+            .join()
+            .unwrap();
+            release(token);
+        });
+        assert_eq!(
+            rec.reads,
+            vec![
+                (Read::Option { name: 1 }, 7),
+                (Read::Option { name: 2 }, 8),
+                (Read::Option { name: 3 }, 9)
+            ]
+        );
     }
 }
