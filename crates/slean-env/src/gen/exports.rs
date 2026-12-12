@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 5bbe59ccb1ff1768
+//! ports.txt fingerprint: 3a875af6d190ac48
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -507,10 +507,24 @@ lean_obj::export! {
         l_Lean_Core_SavedState_restore___boxed(O, O, O, O) -> O; // Lean.Core.SavedState.restore (boxed)
         l_Lean_Core_SavedState_restore___redArg(O, O) -> O; // Lean.Core.SavedState.restore._redArg def (@& Object, @& TObject, Void) : Object
         l_Lean_Core_SavedState_restore___redArg___boxed(O, O, O) -> O; // Lean.Core.SavedState.restore._redArg (boxed)
+        l_Lean_Core_checkInterrupted(O, O) -> O; // Lean.Core.checkInterrupted def (@& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkInterrupted___boxed(O, O, O) -> O; // Lean.Core.checkInterrupted (boxed)
+        l_Lean_Core_checkMaxHeartbeats(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore def (Object, TObject, @& TObject, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore___boxed(O, O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore (boxed)
+        l_Lean_Core_checkMaxHeartbeatsCore___redArg(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg def (Object, TObject, @& TObject, @& Object, Void) : Object
+        l_Lean_Core_checkMaxHeartbeatsCore___redArg___boxed(O, O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeatsCore._redArg (boxed)
+        l_Lean_Core_checkMaxHeartbeats___boxed(O, O, O, O) -> O; // Lean.Core.checkMaxHeartbeats (boxed)
+        l_Lean_Core_checkMaxHeartbeats___redArg(O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg def (Object, @& Object, Void) : Object
+        l_Lean_Core_checkMaxHeartbeats___redArg___boxed(O, O, O) -> O; // Lean.Core.checkMaxHeartbeats._redArg (boxed)
+        l_Lean_Core_checkSystem(O, O, O) -> O; // Lean.Core.checkSystem def (Object, @& Object, @& TObject, Void) : Object
+        l_Lean_Core_checkSystem___boxed(O, O, O, O) -> O; // Lean.Core.checkSystem (boxed)
         l_Lean_Core_getAndEmptyMessageLog(O, O) -> O; // Lean.Core.getAndEmptyMessageLog def (@& Object, @& TObject, Void) : Object
         l_Lean_Core_getAndEmptyMessageLog___boxed(O, O, O) -> O; // Lean.Core.getAndEmptyMessageLog (boxed)
         l_Lean_Core_getAndEmptyMessageLog___redArg(O) -> O; // Lean.Core.getAndEmptyMessageLog._redArg def (@& TObject, Void) : Object
         l_Lean_Core_getAndEmptyMessageLog___redArg___boxed(O, O) -> O; // Lean.Core.getAndEmptyMessageLog._redArg (boxed)
+        l_Lean_Core_getMaxHeartbeats(O) -> O; // Lean.Core.getMaxHeartbeats def (@& Object) : TObject
+        l_Lean_Core_getMaxHeartbeats___boxed(O) -> O; // Lean.Core.getMaxHeartbeats (boxed)
         l_Lean_Core_getMessageLog(O, O) -> O; // Lean.Core.getMessageLog def (@& Object, @& TObject, Void) : Object
         l_Lean_Core_getMessageLog___boxed(O, O, O) -> O; // Lean.Core.getMessageLog (boxed)
         l_Lean_Core_getMessageLog___redArg(O) -> O; // Lean.Core.getMessageLog._redArg def (@& TObject, Void) : Object
@@ -543,12 +557,36 @@ lean_obj::export! {
         l_Lean_Core_withIncRecDepth___redArg(O, O, O) -> O; // Lean.Core.withIncRecDepth._redArg def (Object, Object, TObject) : TObject
         l_Lean_DeclNameGenerator_next(O) -> O; // Lean.DeclNameGenerator.next def (Object) : Object
         l_Lean_DeclNameGenerator_ofPrefix(O) -> O; // Lean.DeclNameGenerator.ofPrefix def (TObject) : Object
+        l_Lean_OptionFlags_diag(u16) -> u8; // Lean.OptionFlags.diag def (UInt16) : UInt8
+        l_Lean_OptionFlags_diag___boxed(O) -> O; // Lean.OptionFlags.diag (boxed)
+        l_Lean_OptionFlags_implicitBump(u16) -> u8; // Lean.OptionFlags.implicitBump def (UInt16) : UInt8
+        l_Lean_OptionFlags_implicitBump___boxed(O) -> O; // Lean.OptionFlags.implicitBump (boxed)
+        l_Lean_OptionFlags_lazyProjDelta(u16) -> u8; // Lean.OptionFlags.lazyProjDelta def (UInt16) : UInt8
+        l_Lean_OptionFlags_lazyProjDelta___boxed(O) -> O; // Lean.OptionFlags.lazyProjDelta (boxed)
+        l_Lean_OptionFlags_lazyWhnfCore(u16) -> u8; // Lean.OptionFlags.lazyWhnfCore def (UInt16) : UInt8
+        l_Lean_OptionFlags_lazyWhnfCore___boxed(O) -> O; // Lean.OptionFlags.lazyWhnfCore (boxed)
+        l_Lean_OptionFlags_ofOptions(O) -> u16; // Lean.OptionFlags.ofOptions def (@& Object) : UInt16
+        l_Lean_OptionFlags_ofOptions___boxed(O) -> O; // Lean.OptionFlags.ofOptions (boxed)
+        l_Lean_OptionFlags_reducibleClassField(u16) -> u8; // Lean.OptionFlags.reducibleClassField def (UInt16) : UInt8
+        l_Lean_OptionFlags_reducibleClassField___boxed(O) -> O; // Lean.OptionFlags.reducibleClassField (boxed)
+        l_Lean_OptionFlags_respectTransparency(u16) -> u8; // Lean.OptionFlags.respectTransparency def (UInt16) : UInt8
+        l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes(u16) -> u8; // Lean.OptionFlags.respectTransparencyInstanceSearchTypes def (UInt16) : UInt8
+        l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes___boxed(O) -> O; // Lean.OptionFlags.respectTransparencyInstanceSearchTypes (boxed)
+        l_Lean_OptionFlags_respectTransparencyTypes(u16) -> u8; // Lean.OptionFlags.respectTransparencyTypes def (UInt16) : UInt8
+        l_Lean_OptionFlags_respectTransparencyTypes___boxed(O) -> O; // Lean.OptionFlags.respectTransparencyTypes (boxed)
+        l_Lean_OptionFlags_respectTransparency___boxed(O) -> O; // Lean.OptionFlags.respectTransparency (boxed)
+        l_Lean_OptionFlags_smartUnfolding(u16) -> u8; // Lean.OptionFlags.smartUnfolding def (UInt16) : UInt8
+        l_Lean_OptionFlags_smartUnfolding___boxed(O) -> O; // Lean.OptionFlags.smartUnfolding (boxed)
+        l_Lean_OptionFlags_throwOnStuckAfterApp(u16) -> u8; // Lean.OptionFlags.throwOnStuckAfterApp def (UInt16) : UInt8
+        l_Lean_OptionFlags_throwOnStuckAfterApp___boxed(O) -> O; // Lean.OptionFlags.throwOnStuckAfterApp (boxed)
         l_Lean_catchInternalId(O, O, O, O, O, O, O) -> O; // Lean.catchInternalId def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalId___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalId (boxed)
         l_Lean_catchInternalId___redArg(O, O, O, O) -> O; // Lean.catchInternalId._redArg def (Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalIds(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds def (Erased, Erased, @& Object, Object, TObject, TObject, TObject) : TObject
         l_Lean_catchInternalIds___boxed(O, O, O, O, O, O, O) -> O; // Lean.catchInternalIds (boxed)
         l_Lean_catchInternalIds___redArg(O, O, O, O) -> O; // Lean.catchInternalIds._redArg def (Object, TObject, TObject, TObject) : TObject
+        l_Lean_getDiag(O) -> u8; // Lean.getDiag def (@& Object) : UInt8
+        l_Lean_getDiag___boxed(O) -> O; // Lean.getDiag (boxed)
         l_Lean_getOptionFlags(O, O, O) -> O; // Lean.getOptionFlags def (Erased, Object, TObject) : TObject
         l_Lean_getOptionFlags___redArg(O, O) -> O; // Lean.getOptionFlags._redArg def (Object, TObject) : TObject
         l_Lean_getRecordedOption(O, O, O, O, O) -> O; // Lean.getRecordedOption def (Erased, Object, Object, @& Object, @& TObject, Void) : Object
@@ -561,6 +599,10 @@ lean_obj::export! {
         l_Lean_instMonadRuntimeExceptionReaderT___redArg(O) -> O; // Lean.instMonadRuntimeExceptionReaderT._redArg def (TObject) : TObject
         l_Lean_instMonadRuntimeExceptionStateRefT_x27(O, O, O, O) -> O; // Lean.instMonadRuntimeExceptionStateRefT' def (Erased, Erased, Erased, TObject) : TObject
         l_Lean_instMonadRuntimeExceptionStateRefT_x27___redArg(O) -> O; // Lean.instMonadRuntimeExceptionStateRefT'._redArg def (TObject) : TObject
+        l_Lean_isDiagnosticsEnabled(O, O) -> O; // Lean.isDiagnosticsEnabled def (@& Object, @& TObject, Void) : Object
+        l_Lean_isDiagnosticsEnabled___boxed(O, O, O) -> O; // Lean.isDiagnosticsEnabled (boxed)
+        l_Lean_isDiagnosticsEnabled___redArg(O) -> O; // Lean.isDiagnosticsEnabled._redArg def (@& Object, Void) : Object
+        l_Lean_isDiagnosticsEnabled___redArg___boxed(O, O) -> O; // Lean.isDiagnosticsEnabled._redArg (boxed)
         l_Lean_logMessageKind(O, O, O) -> O; // Lean.logMessageKind def (TObject, @& Object, @& TObject, Void) : Object
         l_Lean_logMessageKind___boxed(O, O, O, O) -> O; // Lean.logMessageKind (boxed)
         l_Lean_logMessageKind___redArg(O, O) -> O; // Lean.logMessageKind._redArg def (TObject, @& TObject, Void) : Object
@@ -602,62 +644,6 @@ lean_obj::export! {
     port "Lean.DeclNameGenerator.mkChild" = crate::core_m::decl_name_gen_mk_child {
         fn l_Lean_DeclNameGenerator_mkChild(x0: lean_types::lean::core_m::DeclNameGenerator) -> lean_types::Prod<lean_types::lean::core_m::DeclNameGenerator, lean_types::lean::core_m::DeclNameGenerator>;
     }
-    port "Lean.Core.getMaxHeartbeats" = crate::core_m::get_max_heartbeats {
-        fn l_Lean_Core_getMaxHeartbeats(x0: &lean_types::lean::data::options::Options) -> lean_obj::Nat;
-        boxed l_Lean_Core_getMaxHeartbeats___boxed;
-    }
-    port "Lean.getDiag" = crate::core_m::get_diag {
-        fn l_Lean_getDiag(x0: &lean_types::lean::data::options::Options) -> bool;
-        boxed l_Lean_getDiag___boxed;
-    }
-    port "Lean.OptionFlags.ofOptions" = crate::core_m::option_flags_of_options {
-        fn l_Lean_OptionFlags_ofOptions(x0: &lean_types::lean::data::options::Options) -> u16;
-        boxed l_Lean_OptionFlags_ofOptions___boxed;
-    }
-    port "_private.Lean.CoreM.0.Lean.OptionFlags.flag" = crate::core_m::option_flags_flag {
-        fn l___private_Lean_CoreM_0__Lean_OptionFlags_flag(x0: bool, x1: u16) -> u16;
-        boxed l___private_Lean_CoreM_0__Lean_OptionFlags_flag___boxed;
-    }
-    port "Lean.OptionFlags.respectTransparency" = crate::core_m::option_flags_respect_transparency {
-        fn l_Lean_OptionFlags_respectTransparency(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_respectTransparency___boxed;
-    }
-    port "Lean.OptionFlags.respectTransparencyTypes" = crate::core_m::option_flags_respect_transparency_types {
-        fn l_Lean_OptionFlags_respectTransparencyTypes(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_respectTransparencyTypes___boxed;
-    }
-    port "Lean.OptionFlags.respectTransparencyInstanceSearchTypes" = crate::core_m::option_flags_respect_transparency_instance_search_types {
-        fn l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_respectTransparencyInstanceSearchTypes___boxed;
-    }
-    port "Lean.OptionFlags.implicitBump" = crate::core_m::option_flags_implicit_bump {
-        fn l_Lean_OptionFlags_implicitBump(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_implicitBump___boxed;
-    }
-    port "Lean.OptionFlags.reducibleClassField" = crate::core_m::option_flags_reducible_class_field {
-        fn l_Lean_OptionFlags_reducibleClassField(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_reducibleClassField___boxed;
-    }
-    port "Lean.OptionFlags.lazyProjDelta" = crate::core_m::option_flags_lazy_proj_delta {
-        fn l_Lean_OptionFlags_lazyProjDelta(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_lazyProjDelta___boxed;
-    }
-    port "Lean.OptionFlags.lazyWhnfCore" = crate::core_m::option_flags_lazy_whnf_core {
-        fn l_Lean_OptionFlags_lazyWhnfCore(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_lazyWhnfCore___boxed;
-    }
-    port "Lean.OptionFlags.smartUnfolding" = crate::core_m::option_flags_smart_unfolding {
-        fn l_Lean_OptionFlags_smartUnfolding(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_smartUnfolding___boxed;
-    }
-    port "Lean.OptionFlags.throwOnStuckAfterApp" = crate::core_m::option_flags_throw_on_stuck_after_app {
-        fn l_Lean_OptionFlags_throwOnStuckAfterApp(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_throwOnStuckAfterApp___boxed;
-    }
-    port "Lean.OptionFlags.diag" = crate::core_m::option_flags_diag {
-        fn l_Lean_OptionFlags_diag(x0: u16) -> bool;
-        boxed l_Lean_OptionFlags_diag___boxed;
-    }
     port "Lean.Exception.isMaxHeartbeat" = crate::core_m::is_max_heartbeat {
         fn l_Lean_Exception_isMaxHeartbeat(x0: lean_types::lean::exception::Exception) -> bool;
         boxed l_Lean_Exception_isMaxHeartbeat___boxed;
@@ -684,11 +670,6 @@ lean_obj::export! {
         fn l_Lean_mkArrowN(x0: &lean_obj::LArray<lean_types::lean::expr::Expr>, x1: lean_types::lean::expr::Expr, x2: slot, x3: slot cell, x4: void) -> eio lean_types::lean::expr::Expr via lean_types::monad::CoreM<'_>;
         boxed l_Lean_mkArrowN___boxed;
     }
-    port "Lean.Core.checkMaxHeartbeatsCore" = crate::core_m_ops::check_max_heartbeats_core {
-        fn l_Lean_Core_checkMaxHeartbeatsCore(x0: lean_obj::LString, x1: lean_types::init::prelude::Name, x2: &lean_obj::Nat, x3: slot, x4: slot cell, x5: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Core_checkMaxHeartbeatsCore___boxed;
-        red_arg l_Lean_Core_checkMaxHeartbeatsCore___redArg(x0, x1, x2 borrowed, x3 borrowed, void) boxed l_Lean_Core_checkMaxHeartbeatsCore___redArg___boxed;
-    }
     port "_private.Lean.CoreM.0.Lean.recordOptionAccess" = crate::core_m_ops::record_option_access {
         fn l___private_Lean_CoreM_0__Lean_recordOptionAccess(x0: lean_types::init::prelude::Name, x1: &lean_types::Option<lean_types::lean::data::kv_map::DataValue>, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l___private_Lean_CoreM_0__Lean_recordOptionAccess___boxed;
@@ -701,24 +682,6 @@ lean_obj::export! {
     port "Lean.compileDecl" = crate::core_m_ops::compile_decl {
         fn l_Lean_compileDecl(x0: lean_types::lean::declaration::Declaration, x1: bool, x2: slot, x3: slot cell, x4: void) -> eio () via lean_types::monad::CoreM<'_>;
         boxed l_Lean_compileDecl___boxed;
-    }
-    port "Lean.Core.checkInterrupted" = crate::core_m_ops::check_interrupted {
-        fn l_Lean_Core_checkInterrupted(x0: slot, x1: slot cell, x2: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Core_checkInterrupted___boxed;
-    }
-    port "Lean.Core.checkMaxHeartbeats" = crate::core_m_ops::check_max_heartbeats {
-        fn l_Lean_Core_checkMaxHeartbeats(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Core_checkMaxHeartbeats___boxed;
-        red_arg l_Lean_Core_checkMaxHeartbeats___redArg(x0, x1 borrowed, void) boxed l_Lean_Core_checkMaxHeartbeats___redArg___boxed;
-    }
-    port "Lean.Core.checkSystem" = crate::core_m_ops::check_system {
-        fn l_Lean_Core_checkSystem(x0: lean_obj::LString, x1: slot, x2: slot cell, x3: void) -> eio () via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_Core_checkSystem___boxed;
-    }
-    port "Lean.isDiagnosticsEnabled" = crate::core_m_ops::is_diagnostics_enabled {
-        fn l_Lean_isDiagnosticsEnabled(x0: slot, x1: slot cell, x2: void) -> eio bool via lean_types::monad::CoreM<'_>;
-        boxed l_Lean_isDiagnosticsEnabled___boxed;
-        red_arg l_Lean_isDiagnosticsEnabled___redArg(x0 borrowed, void) boxed l_Lean_isDiagnosticsEnabled___redArg___boxed;
     }
     port "Lean.Core.withFreshMacroScope" = crate::core_m_ops::with_fresh_macro_scope {
         fn l_Lean_Core_withFreshMacroScope(x0: _ O, x1: lean_obj::Obj, x2: slot, x3: slot cell, x4: void) -> eio lean_obj::Obj via lean_types::monad::CoreM<'_>;
