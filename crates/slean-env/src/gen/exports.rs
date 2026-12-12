@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 1cbb1673069f6ca2
+//! ports.txt fingerprint: b36b467f032129f9
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1903,6 +1903,10 @@ lean_obj::export! {
         boxed l_Lean_ConstantKind_ctor_elim___boxed;
         red_arg l_Lean_ConstantKind_ctor_elim___redArg(x3 borrowed) boxed l_Lean_ConstantKind_ctor_elim___redArg___boxed;
     }
+    port "Lean.Kernel.Exception.ctorElim" = crate::derived::lean_kernel_exception_ctor_elim {
+        fn l_Lean_Kernel_Exception_ctorElim(x0: _ O, x1: &lean_obj::Nat, x2: lean_types::lean::environment::Exception, x3: _ O, x4: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Lean_Kernel_Exception_ctorElim___boxed;
+    }
     port "Lean.OLeanLevel.ofNat" = crate::derived::lean_olean_level_of_nat {
         fn l_Lean_OLeanLevel_ofNat(x0: &lean_obj::Nat) -> u8 as lean_types::lean::environment::OLeanLevel;
         boxed l_Lean_OLeanLevel_ofNat___boxed;
@@ -1927,6 +1931,9 @@ lean_obj::export! {
     }
     port "Lean.instInhabitedVisibilityMap.default._redArg" = crate::derived::lean_inst_inhabited_visibility_map_default_red_arg {
         fn l_Lean_instInhabitedVisibilityMap_default___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Lean.Kernel.Exception.ctorElim._redArg" = crate::derived::lean_kernel_exception_ctor_elim_red_arg {
+        fn l_Lean_Kernel_Exception_ctorElim___redArg(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "_private.Lean.Environment.0.Lean.EnvExtension.getStateUnsafe" = crate::environment::get_state_unsafe {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_getStateUnsafe(x0: _ O, x1: &lean_types::init::prelude::Inhabited<lean_obj::Obj>, x2: &lean_types::lean::environment::EnvExtension<lean_obj::Obj>, x3: lean_types::lean::environment::LeanEnvironment, x4: &lean_types::lean::environment::AsyncMode, x5: lean_types::init::prelude::Name, x6: bool) -> lean_obj::Obj;
@@ -4556,6 +4563,61 @@ lean_obj::export! {
     }
     port "Lean.instReprPlugin.repr._redArg" = crate::derived::lean_inst_repr_plugin_repr_red_arg {
         fn l_Lean_instReprPlugin_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0" = crate::derived::array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0 {
+        fn l_Array_repr___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0" = crate::derived::array_repr_at_lean_inst_repr_module_header_repr_spec_0 {
+        fn l_Array_repr___at___00Lean_instReprModuleHeader_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.instReprModuleSetup.repr.spec_3" = crate::derived::array_repr_at_lean_inst_repr_module_setup_repr_spec_3 {
+        fn l_Array_repr___at___00Lean_instReprModuleSetup_repr_spec__3(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0.spec_0.spec_1" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_header_repr_spec_0_spec_0_spec_1 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_instReprModuleHeader_repr_spec__0_spec__0_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.repr._at_.Lean.instReprModuleSetup.repr.spec_2._redArg" = crate::derived::list_repr_at_lean_inst_repr_module_setup_repr_spec_2_red_arg {
+        fn l_List_repr___at___00Lean_instReprModuleSetup_repr_spec__2___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DTreeMap.Internal.Impl.foldrM._at_.Lean.instReprModuleSetup.repr.spec_1" = crate::derived::std_dtree_map_internal_impl_foldr_m_at_lean_inst_repr_module_setup_repr_spec_1 {
+        fn l_Std_DTreeMap_Internal_Impl_foldrM___at___00Lean_instReprModuleSetup_repr_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DTreeMap_Internal_Impl_foldrM___at___00Lean_instReprModuleSetup_repr_spec__1___boxed;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_1" = crate::derived::std_format_join_sep_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_1 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0.spec_0.spec_1.spec_2" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_header_repr_spec_0_spec_0_spec_1_spec_2 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_instReprModuleHeader_repr_spec__0_spec__0_spec__1_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_1.spec_3" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_1_spec_3 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__1_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleSetup.repr.spec_3.spec_5.spec_8" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_setup_repr_spec_3_spec_5_spec_8 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_instReprModuleSetup_repr_spec__3_spec__5_spec__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_3.spec_5" = crate::derived::list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_3_spec_5 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_instReprModuleSetup_repr_spec__2_spec__3_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Prod.repr._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_2._redArg" = crate::derived::prod_repr_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_2_red_arg {
+        fn l_Prod_repr___at___00List_repr___at___00Lean_instReprModuleSetup_repr_spec__2_spec__2___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1" = crate::derived::std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__0_spec__1(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleSetup.repr.spec_3.spec_5.spec_8.spec_11" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_setup_repr_spec_3_spec_5_spec_8_spec_11 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_instReprModuleSetup_repr_spec__3_spec__5_spec__8_spec__11(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_3.spec_5.spec_8" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_3_spec_5_spec_8 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_instReprModuleSetup_repr_spec__2_spec__3_spec__5_spec__8(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1_spec_2 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__0_spec__1_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_2.spec_3.spec_5" = crate::derived::list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_2_spec_3_spec_5 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Prod_repr___at___00List_repr___at___00Lean_instReprModuleSetup_repr_spec__2_spec__2_spec__3_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2.spec_4" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1_spec_2_spec_4 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Array_repr___at___00Lean_instReprImportArtifacts_repr_spec__0_spec__0_spec__1_spec__2_spec__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.ImportArtifacts.olean?" = crate::setup::olean_q {
         fn l_Lean_ImportArtifacts_olean_x3f(x0: &lean_types::lean::setup::ImportArtifacts) -> lean_types::Option<lean_types::init::system::file_path::FilePath>;

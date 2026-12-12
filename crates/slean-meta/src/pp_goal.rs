@@ -139,10 +139,11 @@ pub fn pp_goal(m: &mut MetaM<'_>, mvar_id: &MVarId) -> R<Format> {
     let pp_aux_decls = get_bool(&opts, O_AUX_DECLS.get(), false);
     let pp_impl_detail_hyps = get_bool(&opts, O_IMPL_DETAIL_HYPS.get(), false);
     let tactic = decl.kind() == MetavarKind::SyntheticOpaque;
+    // `{ options := opts }`: both maps start as the empty NameMap, `box(1)` (`Impl.leaf`).
     let state = NameSanitizerState::mk(
         opts.clone(),
-        lean_obj::Obj::boxed(0),
-        lean_obj::Obj::boxed(0),
+        lean_containers::tree_map::raw::empty(),
+        lean_containers::tree_map::raw::empty(),
     );
     let r = lc::local_context::sanitize_names(decl.lctx().clone(), state);
     let lctx = LocalContext::from_obj(

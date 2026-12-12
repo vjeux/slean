@@ -2746,6 +2746,7 @@ Lean.Compiler.LCNF.LitValue.uint16.elim = derived::lean_compiler_lcnf_lit_value_
 Lean.Compiler.LCNF.CodeDecl.inc.elim = derived::lean_compiler_lcnf_code_decl_inc_elim
 Lean.Compiler.LCNF.LitValue.nat.elim = derived::lean_compiler_lcnf_lit_value_nat_elim
 Lean.Compiler.LCNF.LetValue.fap.elim = derived::lean_compiler_lcnf_let_value_fap_elim
+Lean.Compiler.LCNF.Code.ctorElim = derived::lean_compiler_lcnf_code_ctor_elim
 Lean.Compiler.LCNF.Arg.ctorElim = derived::lean_compiler_lcnf_arg_ctor_elim
 Lean.Compiler.LCNF.LetValue.isShared.elim = derived::lean_compiler_lcnf_let_value_is_shared_elim
 Lean.Compiler.LCNF.DeclValue.code.elim = derived::lean_compiler_lcnf_decl_value_code_elim
@@ -2760,6 +2761,7 @@ Lean.Compiler.LCNF.DeclValue.extern.elim = derived::lean_compiler_lcnf_decl_valu
 Lean.Compiler.LCNF.LetValue.proj.elim = derived::lean_compiler_lcnf_let_value_proj_elim
 Lean.Compiler.LCNF.Code.unreach.elim = derived::lean_compiler_lcnf_code_unreach_elim
 Lean.Compiler.LCNF.LetValue.box.elim = derived::lean_compiler_lcnf_let_value_box_elim
+Lean.Compiler.LCNF.LetValue.ctorElim = derived::lean_compiler_lcnf_let_value_ctor_elim_1
 Lean.Compiler.LCNF.CodeDecl.uset.elim = derived::lean_compiler_lcnf_code_decl_uset_elim
 Lean.Compiler.LCNF.LetValue.lit.elim = derived::lean_compiler_lcnf_let_value_lit_elim
 Lean.Compiler.LCNF.CodeDecl.fun.elim = derived::lean_compiler_lcnf_code_decl_fun_elim
@@ -2900,6 +2902,19 @@ Lean.Compiler.LCNF.instHashableSignature.hash._redArg = derived::lean_compiler_l
 Lean.Compiler.LCNF.instReprTrivialStructureInfo.repr._redArg = derived::lean_compiler_lcnf_inst_repr_trivial_structure_info_repr_red_arg
 Lean.Compiler.LCNF.instBEqPostponedCompileDecls = derived::lean_compiler_lcnf_inst_beq_postponed_compile_decls
 Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq = derived::lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq
+Lean.Compiler.LCNF.Code.ctorElim._redArg = derived::lean_compiler_lcnf_code_ctor_elim_red_arg
+Lean.Compiler.LCNF.LetValue.ctorElim._redArg = derived::lean_compiler_lcnf_let_value_ctor_elim_red_arg
+Array.isEqvAux._at_.Lean.Compiler.LCNF.instBEqLetValue.beq.spec_0._redArg = derived::array_is_eqv_aux_at_lean_compiler_lcnf_inst_beq_let_value_beq_spec_0_red_arg
+Array.isEqvAux._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_0._redArg = derived::array_is_eqv_aux_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq_spec_0_red_arg
+Array.isEqvAux._at_._private.Lean.Compiler.LCNF.Basic.0.Lean.Compiler.LCNF.eqAlt.spec_4._redArg = derived::array_is_eqv_aux_at_private_lean_compiler_lcnf_basic_0_lean_compiler_lcnf_eq_alt_spec_4_red_arg
+List.beq._at_.Lean.Compiler.LCNF.instBEqLetValue.beq.spec_1 = derived::list_beq_at_lean_compiler_lcnf_inst_beq_let_value_beq_spec_1
+List.beq._at_.Lean.Compiler.LCNF.instBEqSignature.beq.spec_0 = derived::list_beq_at_lean_compiler_lcnf_inst_beq_signature_beq_spec_0
+List.foldl._at_.Lean.Compiler.LCNF.instHashableLetValue.hash.spec_0 = derived::list_foldl_at_lean_compiler_lcnf_inst_hashable_let_value_hash_spec_0
+List.foldl._at_.Lean.Compiler.LCNF.instHashableSignature.hash.spec_0 = derived::list_foldl_at_lean_compiler_lcnf_inst_hashable_signature_hash_spec_0
+Std.DTreeMap.Internal.Impl.forInStep._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_5._redArg = derived::std_dtree_map_internal_impl_for_in_step_at_std_dtree_map_internal_impl_const_beq_at_std_dtree_map_const_beq_at_std_tree_map_beq_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq_spec_1_spec_1_spec_2_spec_5_red_arg
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Compiler.LCNF.hashParams.spec_0 = derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_compiler_lcnf_hash_params_spec_0
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Compiler.LCNF.instHashableLetValue.hash.spec_1._redArg = derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_compiler_lcnf_inst_hashable_let_value_hash_spec_1_red_arg
+Std.DTreeMap.Internal.Impl.Const.get?._at_.Std.DTreeMap.Internal.Impl.Const.beq._at_.Std.DTreeMap.Const.beq._at_.Std.TreeMap.beq._at_.Lean.Compiler.LCNF.instBEqPostponedCompileDecls.beq.spec_1.spec_1.spec_2.spec_3._redArg = derived::std_dtree_map_internal_impl_const_get_at_std_dtree_map_internal_impl_const_beq_at_std_dtree_map_const_beq_at_std_tree_map_beq_at_lean_compiler_lcnf_inst_beq_postponed_compile_decls_beq_spec_1_spec_1_spec_2_spec_3_red_arg
 # ---- end of derived instances ----
 
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----

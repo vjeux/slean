@@ -3168,14 +3168,25 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     // A declaration's IR by name: its module is the nearest constant's it is named under.
     let lookup = |n: &slean_ir::name::Name| -> Option<slean_ir::types::Decl> {
         let full = n.to_string();
+        // A hygienic name (`instImpl._closed_1._@.Lean.Data.Html.Basic.2686543190._hygCtx…`)
+        // names its module after `_@`, up to the numeric hash.
+        let hygienic = full.split_once("._@.").map(|(_, rest)| {
+            rest.split('.')
+                .take_while(|c| !c.bytes().all(|b| b.is_ascii_digit()))
+                .collect::<Vec<_>>()
+                .join(".")
+        });
         // A specialization is in the module of the declaration it was made in (spec 016
         // FR38's `made_in`: `f._at_.g.spec_0` in `g`'s).
         let mut base = made_in(&full).0;
-        let module = loop {
-            if let Some(m) = tdb.module_of(base) {
-                break m;
-            }
-            base = base.rsplit_once('.')?.0;
+        let module = match hygienic.filter(|m| module_ir(m).is_some()) {
+            Some(m) => m,
+            None => loop {
+                if let Some(m) = tdb.module_of(base) {
+                    break m;
+                }
+                base = base.rsplit_once('.')?.0;
+            },
         };
         module_ir(&module)?
             .decls
@@ -3500,6 +3511,9 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             ir_decls.push((d, "a derived instance".to_string()));
         }
     }
+    // The module of each declaration a pass below finds in a module's IR (the compiler's
+    // `_redArg`, `_lam_N` and `_at_` forms have no environment record to name it).
+    let mut aux_module: std::collections::HashMap<String, String> = Default::default();
     // The compiler's eliminators (`T.ctorElim`, `T.<c>.elim`): a `case` on the tag applying `k`
     // to the matched constructor's fields, the same for every inductive type.
     for module in owners.keys() {
@@ -3516,9 +3530,13 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             let slean_ir::types::Decl::Fdecl { name: n, .. } = d else {
                 continue;
             };
-            let s = n.to_string();
+            let s = n.to_string_escaped(false);
             if s.ends_with(".ctorElim") || s.ends_with(".elim") {
                 ir_decls.push((s, "an eliminator".to_string()));
+            } else {
+                // A compiler-made function an entry below may call (written then, no
+                // environment record to name its module).
+                aux_module.insert(s.clone(), module.clone());
             }
         }
     }
@@ -3527,9 +3545,6 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     // and lambda forms, from their IR. A derived instance is the one whose method the handler
     // wrote as `<instance>.<method>` (a hand-written `instance … where` has no such
     // declaration).
-    // The module of each declaration this pass found in a module's IR (the compiler's
-    // `_redArg`, `_lam_N` and `_at_` forms have no environment record to name it).
-    let mut aux_module: std::collections::HashMap<String, String> = Default::default();
     const METHODS: &[&str] = &[
         "beq",
         "hash",
@@ -3541,6 +3556,10 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         "toExpr",
         "toTypeExpr",
         "default",
+        // `declare_config_elab`'s `EvalExpr`/`EvalTerm` instances, in a crate without the
+        // config engine (spec 002 FR17's derived `evalExpr`, `evalTerm`).
+        "evalExpr",
+        "evalTerm",
     ];
     for module in owners.keys() {
         if ["Init", "Std"]
@@ -3556,7 +3575,8 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             .decls
             .iter()
             .filter_map(|d| match d {
-                slean_ir::types::Decl::Fdecl { name, .. } => Some(name.to_string()),
+                // ports.txt's form: a private name's `0` unescaped.
+                slean_ir::types::Decl::Fdecl { name, .. } => Some(name.to_string_escaped(false)),
                 _ => None,
             })
             .collect();
@@ -3566,6 +3586,14 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 let last = root.rsplit('.').next().unwrap_or(root);
                 if METHODS.contains(&m) && last.starts_with("inst") {
                     roots.insert(root.to_string());
+                }
+            }
+            // `declare_config_elab elabXConfig X`'s elaborator beside its `def_eval_config_item`
+            // evaluator `elabXConfig.evalConfigItem`: generated code, in a crate without the
+            // config engine.
+            if let Some(elab) = s.strip_suffix(".evalConfigItem") {
+                if names.contains(elab) {
+                    roots.insert(elab.to_string());
                 }
             }
             // `T.ofNat` beside `instDecidableEqT`: an enumeration's derived `DecidableEq`.
@@ -3617,6 +3645,9 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
     // once.
     let mut seen: std::collections::HashSet<String> = Default::default();
     let mut own_red_arg: Vec<(String, String, String)> = Vec::new();
+    // Each written function's crate, Rust name and the compiler-made functions it calls.
+    let mut callees: std::collections::HashMap<String, (String, String, Vec<String>)> =
+        Default::default();
     for (decl, why) in ir_decls {
         if !seen.insert(decl.clone()) {
             continue;
@@ -3663,11 +3694,11 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
             module_ir(&module).and_then(|ir| {
                 ir.decls
                     .iter()
-                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name.to_string() == decl))
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, .. } if name.to_string_escaped(false) == decl))
                     .cloned()
             })
         };
-        let Some(d) = lookup(&slean_ir::name::Name::from_dotted(&decl)).or_else(in_module) else {
+        let Some(d) = lookup(&slean_ir::name::Name::parse_escaped(&decl)).or_else(in_module) else {
             continue;
         };
         let nullary =
@@ -3687,8 +3718,19 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant)
                     .with_ctor_sizes(&ctor_sizes)
             });
-            match l.constant_fn(&slean_ir::name::Name::from_dotted(&decl), &f) {
+            match l.constant_fn(&slean_ir::name::Name::parse_escaped(&decl), &f) {
                 Ok(src) => {
+                    callees.insert(
+                        decl.clone(),
+                        (
+                            c.to_string(),
+                            f.clone(),
+                            l.called_now
+                                .iter()
+                                .map(|n| n.to_string_escaped(false))
+                                .collect(),
+                        ),
+                    );
                     code.get_mut(c).expect("a derived crate").push_str(&src);
                     entries
                         .get_mut(c)
@@ -3740,6 +3782,17 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                 if src.contains(&format!("call_{}(", words.join("_"))) {
                     own_red_arg.push((c.to_string(), decl.clone(), f.clone()));
                 }
+                callees.insert(
+                    decl.clone(),
+                    (
+                        c.to_string(),
+                        f.clone(),
+                        l.called_now
+                            .iter()
+                            .map(|n| n.to_string_escaped(false))
+                            .collect(),
+                    ),
+                );
                 code.get_mut(c).expect("a derived crate").push_str(&src);
                 entries
                     .get_mut(c)
@@ -3755,13 +3808,193 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
         }
     }
     for (c, decl, f) in own_red_arg {
-        let es = entries.get_mut(c.as_str()).expect("a derived crate");
-        let red = format!("{decl}._redArg = ");
-        if !es.iter().any(|e| e.starts_with(&red)) {
-            es.retain(|e| *e != format!("{decl} = derived::{f}"));
-            if debug {
-                eprintln!("derive from IR left compiled: {decl}: its own _redArg stays compiled");
+        let red_decl = format!("{decl}._redArg");
+        let red = format!("{red_decl} = ");
+        if entries[c.as_str()].iter().any(|e| e.starts_with(&red)) {
+            continue;
+        }
+        // The `_redArg` written now from its IR, or else the entry stays compiled too.
+        let found = aux_module
+            .get(&red_decl)
+            .and_then(|m| module_ir(m))
+            .and_then(|ir| {
+                ir.decls
+                    .iter()
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, params, .. } if !params.is_empty() && name.to_string_escaped(false) == red_decl))
+                    .cloned()
+            });
+        let names = fn_names.entry(c.clone()).or_default();
+        let mut g = snake_of(&red_decl);
+        let base = g.clone();
+        let mut k = 1;
+        while names.contains(&g) {
+            g = format!("{base}_{k}");
+            k += 1;
+        }
+        let l = lams.entry(c.clone()).or_insert_with(|| {
+            lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant).with_ctor_sizes(&ctor_sizes)
+        });
+        match found.map(|d| l.lambda_fn(&d, &g, true)) {
+            Some(Ok(src)) => {
+                callees.insert(
+                    red_decl.clone(),
+                    (
+                        c.clone(),
+                        g.clone(),
+                        l.called_now
+                            .iter()
+                            .map(|n| n.to_string_escaped(false))
+                            .collect(),
+                    ),
+                );
+                code.get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .push_str(&src);
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .push(format!("{red_decl} = derived::{g}"));
+                names.insert(g);
             }
+            _ => {
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .retain(|e| *e != format!("{decl} = derived::{f}"));
+                if debug {
+                    eprintln!(
+                        "derive from IR left compiled: {decl}: its own _redArg stays compiled"
+                    );
+                }
+            }
+        }
+    }
+    // The compiler-made functions the written ones call (a specialization like
+    // `Array.isEqvAux._at_….spec_5._redArg`, a lambda, a `_redArg`) need a provider in the
+    // all-Rust link too: each one in an owner module is written from its IR in turn, until
+    // nothing new is called; an entry whose callee still has none stays compiled.
+    let provided = |s: &str, entries: &std::collections::BTreeMap<&str, Vec<String>>| {
+        // A boxed form is its declaration's port's glue.
+        let s = s.strip_suffix("._boxed").unwrap_or(s);
+        let key = format!("{s} = ");
+        emitted.contains(s)
+            || hand_ported.contains(s)
+            || other_gen.contains(s)
+            || entries.values().flatten().any(|e| e.starts_with(&key))
+            // A port's glue exports its `_redArg` form too.
+            || s.strip_suffix("._redArg").is_some_and(|b| {
+                let key = format!("{b} = ");
+                hand_ported.contains(b) || entries.values().flatten().any(|e| e.starts_with(&key))
+            })
+            // Init's and Std's compiled code stays.
+            || !aux_module.contains_key(s)
+    };
+    for _round in 0..8 {
+        let mut todo: std::collections::BTreeSet<String> = Default::default();
+        for (_, _, cs) in callees.values() {
+            for s in cs {
+                // A boxed form comes with its declaration's entry.
+                let s = s.strip_suffix("._boxed").unwrap_or(s).to_string();
+                if !seen.contains(&s) && !provided(&s, &entries) {
+                    todo.insert(s);
+                }
+            }
+        }
+        if todo.is_empty() {
+            break;
+        }
+        for s in todo {
+            seen.insert(s.clone());
+            let Some(module) = aux_module.get(&s).cloned() else {
+                continue;
+            };
+            let Some(c) = owners
+                .get(&module)
+                .cloned()
+                .or_else(|| in_share(&module).then(|| "slean-data".to_string()))
+            else {
+                continue;
+            };
+            let Some(c) = derived_crates.iter().find(|d| **d == c).cloned() else {
+                continue;
+            };
+            let found = module_ir(&module).and_then(|ir| {
+                ir.decls
+                    .iter()
+                    .find(|d| matches!(d, slean_ir::types::Decl::Fdecl { name, params, .. } if !params.is_empty() && name.to_string_escaped(false) == s))
+                    .cloned()
+            });
+            let Some(d) = found else {
+                continue;
+            };
+            let names = fn_names.entry(c.clone()).or_default();
+            let mut g = snake_of(&s);
+            let base = g.clone();
+            let mut k = 1;
+            while names.contains(&g) {
+                g = format!("{base}_{k}");
+                k += 1;
+            }
+            let l = lams.entry(c.clone()).or_insert_with(|| {
+                lean_abi_gen::derive_lams::Lams::new(&lookup, &is_constant)
+                    .with_ctor_sizes(&ctor_sizes)
+            });
+            match l.lambda_fn(&d, &g, true) {
+                Ok(src) => {
+                    callees.insert(
+                        s.clone(),
+                        (
+                            c.clone(),
+                            g.clone(),
+                            l.called_now
+                                .iter()
+                                .map(|n| n.to_string_escaped(false))
+                                .collect(),
+                        ),
+                    );
+                    code.get_mut(c.as_str())
+                        .expect("a derived crate")
+                        .push_str(&src);
+                    entries
+                        .get_mut(c.as_str())
+                        .expect("a derived crate")
+                        .push(format!("{s} = derived::{g}"));
+                    names.insert(g);
+                }
+                Err(why) => {
+                    if debug {
+                        eprintln!("derive from IR left compiled: a callee: {why}");
+                    }
+                }
+            }
+        }
+    }
+    // The guard: drop entries calling a function nothing provides, until none does.
+    loop {
+        let mut dropped = false;
+        let keys: Vec<String> = callees.keys().cloned().collect();
+        for decl in keys {
+            let (c, f, cs) = callees[&decl].clone();
+            let line = format!("{decl} = derived::{f}");
+            if !entries[c.as_str()].contains(&line) {
+                continue;
+            }
+            if let Some(s) = cs.iter().find(|s| !provided(s, &entries)) {
+                entries
+                    .get_mut(c.as_str())
+                    .expect("a derived crate")
+                    .retain(|e| *e != line);
+                globals.remove(&line);
+                dropped = true;
+                if debug {
+                    eprintln!(
+                        "derive from IR left compiled: {decl}: calls {s}, which nothing provides"
+                    );
+                }
+            }
+        }
+        if !dropped {
+            break;
         }
     }
     // `deriving RpcEncodable` (spec 002 FR17, lean_abi_gen::derive_rpc): the instance's `enc`

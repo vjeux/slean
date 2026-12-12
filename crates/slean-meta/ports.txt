@@ -2206,6 +2206,10 @@ Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree._redArg = derived::lean_meta_l
 Lean.Meta.LazyDiscrTree.instInhabitedPreDiscrTree.default._redArg = derived::lean_meta_lazy_discr_tree_inst_inhabited_pre_discr_tree_default_red_arg
 Lean.Meta.LazyDiscrTree.instInhabitedTrie._redArg = derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_red_arg
 Lean.Meta.LazyDiscrTree.instInhabitedTrie.default._redArg = derived::lean_meta_lazy_discr_tree_inst_inhabited_trie_default_red_arg
+Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_0._redArg = derived::array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_0_red_arg
+Array.isEqvAux._at_.Lean.Meta.instBEqSynthInstanceCacheKey.beq.spec_1._redArg = derived::array_is_eqv_aux_at_lean_meta_inst_beq_synth_instance_cache_key_beq_spec_1_red_arg
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_0 = derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_0
+_private.Init.Data.Array.Basic.0.Array.foldlMUnsafe.fold._at_.Lean.Meta.instHashableSynthInstanceCacheKey.hash.spec_1 = derived::_private_init_data_array_basic_0_array_foldl_munsafe_fold_at_lean_meta_inst_hashable_synth_instance_cache_key_hash_spec_1
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)

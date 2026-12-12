@@ -1138,6 +1138,7 @@ Lean.IR.LitVal.num.elim = derived::lean_ir_lit_val_num_elim
 Lean.IR.Expr.ctorElim = derived::lean_ir_expr_ctor_elim
 Lean.IR.FnBody.setTag.elim = derived::lean_ir_fn_body_set_tag_elim
 Lean.IR.IRType.uint32.elim = derived::lean_ir_irtype_uint32_elim
+Lean.IR.FnBody.ctorElim = derived::lean_ir_fn_body_ctor_elim
 Lean.IR.LocalContextEntry.ctorElim = derived::lean_ir_local_context_entry_ctor_elim
 Lean.IR.IRType.tobject.elim = derived::lean_ir_irtype_tobject_elim
 Lean.IR.FnBody.jmp.elim = derived::lean_ir_fn_body_jmp_elim
@@ -1260,6 +1261,7 @@ Lean.IR.instReprCtorInfo.repr._redArg = derived::lean_ir_inst_repr_ctor_info_rep
 Lean.IR.instReprJoinPointId.repr._redArg = derived::lean_ir_inst_repr_join_point_id_repr_red_arg
 Lean.IR.instReprParam.repr._redArg = derived::lean_ir_inst_repr_param_repr_red_arg
 Lean.IR.instReprVarId.repr._redArg = derived::lean_ir_inst_repr_var_id_repr_red_arg
+Lean.IR.FnBody.ctorElim._redArg = derived::lean_ir_fn_body_ctor_elim_red_arg
 # ---- end of derived instances ----
 
 # import-only modules swapped whole (spec 016 FR31): the all-Rust link's missing module initializers (tactics, for the module's owner)
