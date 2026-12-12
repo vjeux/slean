@@ -1,12 +1,13 @@
 //! Lean/Namespace.lean: the namespace queries over `namespacesExt` (`isNamespace`, and
-//! `registerNamespace`'s check, its entry added by Lean's code).
+//! `registerNamespace`).
 
 use lean_containers::SMapExt;
 use lean_obj::{LeanLazy, Obj, Value};
 use lean_types::init::prelude::{Name, NameApi};
 use lean_types::lean::data::s_map::SMap;
 use lean_types::lean::environment::{
-    EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi, Visibility,
+    EnvExtensionApi, LeanEnvironment, PersistentEnvExtension, PersistentEnvExtensionApi,
+    Visibility, WriteLogApi as _,
 };
 use lean_types::{Boxed, BoxedApi};
 
@@ -47,6 +48,18 @@ pub fn register_namespace(env: LeanEnvironment, n: Name) -> LeanEnvironment {
     if public {
         env
     } else {
-        crate::exports::lean_namespace::originals::register_namespace(env, n)
+        // `namespacesExt.addEntry env n` (unlogged: the extension does not log its writes).
+        let ext: &PersistentEnvExtension<Name, Name, State> =
+            lean_calls::lean::namespace::NAMESPACES_EXT.get();
+        let ext = PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(ext.as_obj()).clone();
+        let mode = ext.to_env_extension().async_mode().clone();
+        crate::environment::add_entry(
+            ext,
+            env,
+            n.into_obj(),
+            &mode,
+            Name::anonymous(),
+            lean_types::lean::environment::WriteLog::missing(),
+        )
     }
 }

@@ -419,6 +419,9 @@ pub struct Lams<'a> {
     /// forms) the last written function calls through their symbols or closes over: the
     /// all-Rust link needs a provider for each.
     pub called_now: BTreeSet<Name>,
+    /// The compiler-made functions each closed term's body calls (a later function reading the
+    /// built term calls them too).
+    static_callees: HashMap<String, BTreeSet<Name>>,
     /// The C symbols read through `lean_obj::global!` statics.
     pub globals: BTreeSet<String>,
     /// The closed terms built here: C symbol -> their `LeanLazy` static.
@@ -440,6 +443,7 @@ impl<'a> Lams<'a> {
             shapes: HashMap::new(),
             bool_ret: false,
             called_now: BTreeSet::new(),
+            static_callees: HashMap::new(),
             globals: BTreeSet::new(),
             statics: BTreeMap::new(),
         }
@@ -626,7 +630,11 @@ impl<'a> Lams<'a> {
     fn closed(&mut self, c: &Name) -> Result<String, String> {
         let sym = c.mangle("l_");
         let k = closed_ident(&sym);
-        if !self.statics.contains_key(&sym) {
+        if let Some(cs) = self.statics.contains_key(&sym).then(|| self.static_callees.get(&sym)) {
+            // Built for an earlier function: its callees are this one's too.
+            self.called_now.extend(cs.into_iter().flatten().cloned());
+        } else {
+            let before = std::mem::take(&mut self.called_now);
             let d = (self.lookup)(c).ok_or_else(|| format!("{c}: no IR"))?;
             let Decl::Fdecl {
                 params, ty, body, ..
@@ -658,7 +666,10 @@ impl<'a> Lams<'a> {
                 let _ = writeln!(s, "    {l}");
             }
             let _ = writeln!(s, "    {ret}\n}});");
-            self.statics.insert(sym, s);
+            self.statics.insert(sym.clone(), s);
+            let mine = std::mem::replace(&mut self.called_now, before);
+            self.called_now.extend(mine.iter().cloned());
+            self.static_callees.insert(sym, mine);
         }
         Ok(format!("{k}.get().clone()"))
     }

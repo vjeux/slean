@@ -3588,6 +3588,15 @@ fn derived_exports(tdb: &TypeDb, lib: &std::path::Path) -> Result<(), String> {
                     roots.insert(root.to_string());
                 }
             }
+            // `deriving instance Inhabited for D` over a definition (a function type such as
+            // `CodeActionProvider`): the handler's default `inst…._aux_1` beside the instance
+            // object, with no `default` method.
+            if let Some(inst) = s.strip_suffix("._aux_1") {
+                let last = inst.rsplit('.').next().unwrap_or(inst);
+                if last.starts_with("instInhabited") && names.contains(inst) {
+                    roots.insert(inst.to_string());
+                }
+            }
             // `declare_config_elab elabXConfig X`'s elaborator beside its `def_eval_config_item`
             // evaluator `elabXConfig.evalConfigItem`: generated code, in a crate without the
             // config engine.
