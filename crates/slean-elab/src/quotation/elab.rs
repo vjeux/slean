@@ -1720,3 +1720,22 @@ pub(crate) fn panic_term_syntax(m: &mut TermM<'_>, msg: LString) -> R<Syntax> {
         .map_err(Exception::from_obj)?;
     Ok(Syntax::from_obj(r))
 }
+
+/// `instance : Repr MatchResult`'s `reprPrec` (`instReprMatchResult._lam_0`): `covered _ e` shows
+/// its flag, the other two constructors their names.
+pub fn inst_repr_match_result_lam_0(r: &Obj, _prec: &Obj) -> Obj {
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    use lean_types::lean::elab::quotation::{MatchResult, MatchResultView};
+    let text = |s: &str| Format::text(lean_obj::LString::new(s));
+    match MatchResult::cast_ref(r).view() {
+        MatchResultView::Covered { exhaustive, .. } => Format::append(
+            text("covered _ "),
+            text(if exhaustive { "true" } else { "false" }),
+        ),
+        MatchResultView::Uncovered => text("uncovered"),
+        MatchResultView::Undecided => text("undecided"),
+        #[allow(unreachable_patterns)]
+        _ => unreachable!(),
+    }
+    .into_obj()
+}
