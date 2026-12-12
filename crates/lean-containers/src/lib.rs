@@ -22,6 +22,7 @@
 
 pub mod hash_map;
 pub mod hash_set;
+pub mod id_memo;
 pub mod key;
 pub mod name;
 pub mod persistent_array;
