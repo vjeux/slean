@@ -6566,3 +6566,128 @@ pub fn resolve_local_name(
         cur = pre;
     }
 }
+
+mod term_monad_paps {
+    lean_obj::import! {
+        pub pap fn pure() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadTermElabM___lam__0___boxed" / 9;
+        pub pap fn bind() -> lean_obj::closure::Closure = "l_Lean_Elab_Term_instMonadTermElabM___lam__1___boxed" / 11;
+        pub pap fn add_error_context(
+            options_meta: lean_obj::Obj,
+            monad: lean_obj::Obj,
+            options_term: lean_obj::Obj,
+        ) -> lean_obj::closure::Closure =
+            "l_Lean_Elab_Term_instAddErrorMessageContextTermElabM___lam__0___boxed" / 12;
+        pub pap fn reader_t_lift() -> lean_obj::closure::Closure =
+            "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+        pub pap fn state_ref_t_lift(w: lean_obj::Obj, s: lean_obj::Obj, m: lean_obj::Obj) -> lean_obj::closure::Closure =
+            "l_StateRefT_x27_lift___boxed" / 6;
+    }
+}
+
+/// `instance : Monad TermElabM := let i : Monad TermElabM := inferInstance; { pure := i.pure, bind
+/// := i.bind }` (Lean/Elab/Term/TermElabM.lean): the ReaderT-over-StateRefT instance over MetaM's
+/// (Init's compiled builders), its `pure` and `bind` the exported `_lam_0`/`_lam_1`.
+pub fn inst_monad_term_elab_m() -> lean_types::init::prelude::Monad<Obj> {
+    use lean_types::init::prelude::{Applicative, ApplicativeApi as _, Monad, MonadApi as _};
+    let meta = lean_calls::lean::meta::basic::INST_MONAD_META_M
+        .get()
+        .clone();
+    let inner = lean_calls::init::control::state_ref::inst_monad(meta);
+    let i = lean_calls::init::prelude::reader_t_inst_monad(inner);
+    let app: Applicative<Obj> = i.to_applicative().clone();
+    let app = app.with_to_pure(lean_types::init::prelude::Pure::from_obj(
+        term_monad_paps::pure().into_obj(),
+    ));
+    Monad::mk(
+        app,
+        lean_types::init::prelude::Bind::from_obj(term_monad_paps::bind().into_obj()),
+    )
+}
+
+/// `instance : Monad TermElabM`'s `pure` (`instMonadTermElabM._lam_0`): `EST.Out.ok a`.
+pub fn inst_monad_term_elab_m_pure(
+    a: Obj,
+    _ctx: &Obj,
+    _sref: &Obj,
+    _mctx: &Obj,
+    _msref: &Obj,
+    _cctx: &Obj,
+    _csref: &Obj,
+) -> Obj {
+    lean_obj::closure::est_out(Ok(a))
+}
+
+/// `instance : Monad TermElabM`'s `bind` (`instMonadTermElabM._lam_1`): `x` run with the six
+/// contexts, then `f a` on its value; an exception passes through.
+#[allow(clippy::too_many_arguments)]
+pub fn inst_monad_term_elab_m_bind(
+    x: Obj,
+    f: Obj,
+    ctx: &Obj,
+    sref: &Obj,
+    mctx: &Obj,
+    msref: &Obj,
+    cctx: &Obj,
+    csref: &Obj,
+) -> Obj {
+    let args = |v: Option<Obj>| {
+        let mut a: Vec<Obj> = v.into_iter().collect();
+        a.extend([
+            ctx.clone(),
+            sref.clone(),
+            mctx.clone(),
+            msref.clone(),
+            cctx.clone(),
+            csref.clone(),
+            Obj::boxed(0),
+        ]);
+        a
+    };
+    let r = lean_obj::closure::Closure::from_obj(x).apply(args(None));
+    match lean_obj::closure::decode_est_out(r) {
+        Ok(a) => lean_obj::closure::Closure::from_obj(f).apply(args(Some(a))),
+        Err(e) => lean_obj::closure::est_out(Err(e)),
+    }
+}
+
+/// TermElabM's `MonadOptions`, as `inferInstance` finds it: MetaM's lifted twice
+/// (`instMonadOptionsOfMonadLift`), through StateRefT's and ReaderT's `MonadLift`.
+fn monad_options_term_elab_m() -> lean_types::lean::data::options::MonadOptions<Obj> {
+    let erased = || Obj::boxed(0);
+    let meta = slean_meta::inst_globals::monad_options_meta_m();
+    let lift1 = lean_types::init::prelude::MonadLift::from_obj(
+        term_monad_paps::state_ref_t_lift(erased(), erased(), erased()).into_obj(),
+    );
+    let mid =
+        lean_calls::lean::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift1, meta);
+    let lift2 =
+        lean_types::init::prelude::MonadLift::from_obj(term_monad_paps::reader_t_lift().into_obj());
+    lean_calls::lean::data::options::inst_monad_options_of_monad_lift::<Obj, Obj>(lift2, mid)
+}
+
+/// `instance : AddErrorMessageContext TermElabM` (Lean/Elab/Term/TermElabM.lean): its one field,
+/// `add`, the exported `_lam_0` over the dictionaries its compiled body captures (MetaM's
+/// `MonadOptions`, TermElabM's `Monad` and `MonadOptions`).
+pub fn inst_add_error_message_context_term_elab_m() -> Obj {
+    term_monad_paps::add_error_context(
+        slean_meta::inst_globals::monad_options_meta_m().into_obj(),
+        inst_monad_term_elab_m().into_obj(),
+        monad_options_term_elab_m().into_obj(),
+    )
+    .into_obj()
+}
+
+/// `instAddErrorMessageContextTermElabM`'s `add ref msg` (`_lam_0`): [`add_error_context`]; the
+/// captured dictionaries are TermElabM's own instances, which it uses directly.
+pub fn inst_add_error_message_context_add(
+    m: &mut TermM<'_>,
+    _options_meta: Obj,
+    _monad: Obj,
+    _options_term: Obj,
+    r: &Obj,
+    msg: Obj,
+) -> TermResult<lean_types::Prod<Syntax, MessageData>> {
+    use lean_types::ProdApi as _;
+    let (r, msg) = add_error_context(m, Syntax::from_obj(r.clone()), MessageData::from_obj(msg))?;
+    Ok(lean_types::Prod::new(r, msg))
+}
