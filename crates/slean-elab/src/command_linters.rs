@@ -282,7 +282,13 @@ impl Produced {
         let cur = m.get_state();
         if let Some(original_size) = original_size {
             let info: InfoState = cur.info_state().clone();
-            if info.enabled() {
+            // No tree past `original_size`: nothing to add (skips the copy of every tree).
+            let grew = info
+                .trees()
+                .size()
+                .to_small()
+                .is_none_or(|n| n > original_size);
+            if info.enabled() && grew {
                 let trees = lean_calls::lean::data::persistent_array::to_array(info.trees());
                 let mut added = lean_calls::lean::data::persistent_array::empty();
                 for t in trees.iter().skip(original_size) {
@@ -295,15 +301,19 @@ impl Produced {
                 self.info_trees = lean_calls::lean::data::persistent_array::append(old, &added);
             }
         }
-        let new_state = code_quality_entries(cur.env());
+        // The same environment as before the linter: no new code-quality entries.
+        let new_state = (cur.env().as_obj().addr() != saved.env().as_obj().addr())
+            .then(|| code_quality_entries(cur.env()));
         let restored = saved
             .clone()
             .with_messages(cur.messages().clone())
             .with_trace_state(cur.trace_state().clone());
         m.state().set(restored);
-        let old_size = code_quality_entries(saved.env()).len();
-        self.code_quality
-            .extend(new_state.iter().skip(old_size).cloned());
+        if let Some(new_state) = new_state {
+            let old_size = code_quality_entries(saved.env()).len();
+            self.code_quality
+                .extend(new_state.iter().skip(old_size).cloned());
+        }
     }
 
     /// The promises resolved: the linters' info trees as one group node (when the info state is
