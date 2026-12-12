@@ -2033,7 +2033,16 @@ fn expand_module(m: &Module) -> syn::Result<Tokens> {
                         *n - 1
                     };
                     quote! {
-                        match ::lean_obj::builtin::find(
+                        match ::lean_obj::builtin::find_key(
+                            {
+                                const K: u64 = ::lean_obj::builtin::key(
+                                    MODULE,
+                                    #decl,
+                                    ::lean_obj::builtin::BuiltinKind::#kind,
+                                    #ord,
+                                );
+                                K
+                            },
                             MODULE,
                             #decl,
                             ::lean_obj::builtin::BuiltinKind::#kind,
