@@ -10,7 +10,7 @@
 //! replaced, and on a `stop` request.
 
 use super::args::{self, CheckArgs};
-use super::cache::Stamps;
+use super::cache::{Stamp, Stamps};
 use super::protocol::{self, Exit, Request};
 use serde_json::{Value, json};
 use std::io::{Read, Write};
@@ -184,13 +184,25 @@ pub fn serve(cfg: &ServeConfig, engine: &mut dyn Engine) -> i32 {
         let watch = watch.clone();
         let socket = cfg.socket.clone();
         let idle = cfg.idle;
+        // The binary this daemon runs: a rebuilt `slean` has a new key, so no client reaches this
+        // daemon any more.
+        let exe = std::env::current_exe().ok();
+        let exe_stamp = exe.as_deref().and_then(Stamp::of);
         std::thread::spawn(move || {
             loop {
                 std::thread::sleep(Duration::from_millis(500));
+                let busy = watch.busy.load(Ordering::SeqCst);
                 // Another daemon took the socket over, or someone removed it.
                 let ours = std::fs::metadata(&socket).is_ok_and(|m| m.ino() == ino);
-                if !ours && !watch.busy.load(Ordering::SeqCst) {
+                if !ours && !busy {
                     eprintln!("slean daemon: socket gone, exiting");
+                    std::process::exit(0);
+                }
+                if !busy && exe.as_deref().and_then(Stamp::of) != exe_stamp {
+                    if ours {
+                        let _ = std::fs::remove_file(&socket);
+                    }
+                    eprintln!("slean daemon: its binary changed, exiting");
                     std::process::exit(0);
                 }
                 let idle_ms = watch.now_ms() - watch.last.load(Ordering::SeqCst);
@@ -270,6 +282,13 @@ fn handle(stream: UnixStream, state: &mut State) -> Option<String> {
             state.served += 1;
             let stop = check(stream, state, &cwd, &args, stamp_check);
             state.engine.after_reply();
+            // spec 030 FR17: a daemon past its memory budget leaves the next check to a new one.
+            if let (Some(rss), Some(max)) = (resident_bytes(), max_resident_bytes())
+                && rss > max
+            {
+                state.unlink_socket();
+                return Some(format!("{} MB resident, over {} MB", rss >> 20, max >> 20));
+            }
             stop
         }
     }
@@ -453,4 +472,32 @@ fn check(
     }
     let _ = s.shutdown(std::net::Shutdown::Both);
     stop
+}
+
+/// The daemon's resident memory in bytes (`/proc/self/statm`), when known.
+fn resident_bytes() -> Option<u64> {
+    let statm = std::fs::read_to_string("/proc/self/statm").ok()?;
+    let pages: u64 = statm.split_whitespace().nth(1)?.parse().ok()?;
+    Some(pages * 4096)
+}
+
+/// The resident memory past which the daemon exits after a check (spec 030 FR17):
+/// `SLEAN_DAEMON_MAX_RSS` megabytes, else half the machine's memory.
+fn max_resident_bytes() -> Option<u64> {
+    if let Some(mb) = std::env::var("SLEAN_DAEMON_MAX_RSS")
+        .ok()
+        .and_then(|v| v.parse::<u64>().ok())
+    {
+        return Some(mb << 20);
+    }
+    let meminfo = std::fs::read_to_string("/proc/meminfo").ok()?;
+    let kb: u64 = meminfo
+        .lines()
+        .find_map(|l| l.strip_prefix("MemTotal:"))?
+        .trim()
+        .trim_end_matches("kB")
+        .trim()
+        .parse()
+        .ok()?;
+    Some(kb * 1024 / 2)
 }
