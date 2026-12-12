@@ -737,25 +737,22 @@ impl Synth {
                 return Ok(None);
             }
             m.forall_telescope(mvar_type.clone(), false, |m, xs, body| {
+                // lean4#15639 (the same arguments, in the same order): the free variables of
+                // `body` collected once, each shared subterm visited once, then each retained
+                // binder's type added walking the binders backwards (a binder's type mentions
+                // only earlier binders), instead of a `containsFVar` tree walk per binder and per
+                // retained type, exponential on a type that is small as a DAG.
+                let mut used = slean_leanobj::fx::FxHashSet::default();
+                crate::have_telescope::collect_fvars(&body, &mut used);
                 let mut ys: Vec<Expr> = Vec::new();
                 for x in xs.iter().rev() {
-                    let id = x.fvar_id();
-                    if lean::expr_contains_fvar(&body, id) {
-                        ys.insert(0, x.clone());
-                    } else {
-                        let mut any = false;
-                        for y in &ys {
-                            let yt = m.infer_type(y.clone())?;
-                            if lean::expr_contains_fvar(&yt, id) {
-                                any = true;
-                                break;
-                            }
-                        }
-                        if any {
-                            ys.insert(0, x.clone());
-                        }
+                    if used.contains(x.fvar_id()) {
+                        ys.push(x.clone());
+                        let xt = m.infer_type(x.clone())?;
+                        crate::have_telescope::collect_fvars(&xt, &mut used);
                     }
                 }
+                ys.reverse();
                 let ys = expr_array(&ys);
                 let mvar_type2 = mk_forall_fvars(m, &ys, body.clone())?;
                 let xs_arr = expr_array(xs);

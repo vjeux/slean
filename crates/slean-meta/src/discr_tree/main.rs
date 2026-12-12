@@ -404,15 +404,56 @@ fn get_key_args(
     is_match: bool,
     root: bool,
 ) -> MetaResult<(Key, Vec<Expr>)> {
+    let (k, e) = get_key(m, e, is_match, root)?;
+    let args = key_args(&k, &e);
+    Ok((k, args))
+}
+
+/// The arguments `getKeyArgs` returns with the key `k` of the reduced term `e`, last first: the
+/// application's arguments of a constant or free variable key, the structure then the arguments
+/// of a projection key, the domain of an arrow key.
+fn key_args(k: &Key, e: &Expr) -> Vec<Expr> {
+    let mut args = Vec::new();
+    for_each_key_arg(k, e, |a| args.push(a.clone()));
+    args
+}
+
+/// [`key_args`] without the vector: `f` on each argument, in order.
+fn for_each_key_arg<'e>(k: &Key, e: &'e Expr, mut f: impl FnMut(&'e Expr)) {
+    let rev_args = |mut e: &'e Expr, f: &mut dyn FnMut(&'e Expr)| {
+        while let ExprView::App { r#fn, arg } = e.view() {
+            f(arg);
+            e = r#fn;
+        }
+    };
+    match k.view() {
+        KeyView::Const { .. } | KeyView::Fvar { .. } => rev_args(e, &mut f),
+        KeyView::Proj { .. } => {
+            if let ExprView::Proj { r#struct, .. } = e.get_app_fn().view() {
+                f(r#struct);
+            }
+            rev_args(e, &mut f)
+        }
+        KeyView::Arrow => {
+            if let ExprView::ForallE { binder_type, .. } = e.view() {
+                f(binder_type);
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `getKeyArgs e isMatch root` without its arguments: the key, and the reduced term whose
+/// arguments [`key_args`] reads (the same reductions, checks and exceptions).
+fn get_key(m: &mut MetaM<'_>, e: Expr, is_match: bool, root: bool) -> MetaResult<(Key, Expr)> {
     let e = reduce_dt(m, e, root)?;
     if !root && let Some(v) = to_nat_lit(&e) {
-        return Ok((Key::lit(v), Vec::new()));
+        return Ok((Key::lit(v), e));
     }
-    let f = e.get_app_fn();
-    match f.view() {
-        ExprView::Lit { a0 } => Ok((Key::lit(a0.clone()), Vec::new())),
+    let k = match e.get_app_fn().view() {
+        ExprView::Lit { a0 } => Key::lit(a0.clone()),
         ExprView::Const { decl_name, .. } => {
-            if m.config().is_def_eq_stuck_ex() && e.has_expr_mvar() {
+            if m.config_ref().is_def_eq_stuck_ex() && e.has_expr_mvar() {
                 let env = m.env();
                 if lc::reducibility_attrs::get_reducibility_status_core(
                     env.clone(),
@@ -437,48 +478,31 @@ fn get_key_args(
                     lc::meta::basic::throw_is_def_eq_stuck::<Obj>(m)?;
                 }
             }
-            let nargs = e.get_app_num_args();
-            Ok((
-                Key::r#const(decl_name.clone(), Nat::small(nargs)),
-                app_rev_args(&e),
-            ))
+            Key::r#const(decl_name.clone(), Nat::small(e.get_app_num_args()))
         }
-        ExprView::Fvar { fvar_id } => {
-            let nargs = e.get_app_num_args();
-            Ok((
-                Key::fvar(fvar_id.clone(), Nat::small(nargs)),
-                app_rev_args(&e),
-            ))
-        }
+        ExprView::Fvar { fvar_id } => Key::fvar(fvar_id.clone(), Nat::small(e.get_app_num_args())),
         ExprView::Mvar { mvar_id } => {
             if is_match {
-                Ok((Key::other(), Vec::new()))
-            } else if m.config().is_def_eq_stuck_ex() {
+                Key::other()
+            } else if m.config_ref().is_def_eq_stuck_ex() {
                 // Read-only metavariables are regular ones here: `isDefEq` throws when it tries
                 // to assign them, so the caller can retry after assigning them.
-                Ok((Key::star(), Vec::new()))
+                Key::star()
             } else if lc::meta::basic::is_read_only_or_synthetic_opaque(m, mvar_id.clone())? {
-                Ok((Key::other(), Vec::new()))
+                Key::other()
             } else {
-                Ok((Key::star(), Vec::new()))
+                Key::star()
             }
         }
-        ExprView::Proj {
-            type_name,
-            idx,
-            r#struct,
-        } => {
-            let nargs = e.get_app_num_args();
-            let mut args = vec![r#struct.clone()];
-            args.extend(app_rev_args(&e));
-            Ok((
-                Key::proj(type_name.clone(), idx.clone(), Nat::small(nargs)),
-                args,
-            ))
-        }
-        ExprView::ForallE { binder_type, .. } => Ok((Key::arrow(), vec![binder_type.clone()])),
-        _ => Ok((Key::other(), Vec::new())),
-    }
+        ExprView::Proj { type_name, idx, .. } => Key::proj(
+            type_name.clone(),
+            idx.clone(),
+            Nat::small(e.get_app_num_args()),
+        ),
+        ExprView::ForallE { .. } => Key::arrow(),
+        _ => Key::other(),
+    };
+    Ok((k, e))
 }
 
 /// `ReducibilityStatus.reducible`.
@@ -540,13 +564,27 @@ impl Todo {
         self
     }
 
+    /// `todo ++ args` with the key's arguments of `e` ([`key_args`]), pushed without a vector.
+    fn with_key_args(self, k: &Key, e: &Expr) -> Todo {
+        let mut t = self;
+        for_each_key_arg(k, e, |a| {
+            let rest = std::mem::take(&mut t);
+            t = Todo(Some(std::rc::Rc::new((a.clone(), rest))));
+        });
+        t
+    }
+
     /// `(todo.back!, todo.pop)`.
     fn pop(&self) -> Option<(Expr, Todo)> {
         self.0.as_ref().map(|c| (c.0.clone(), c.1.clone()))
     }
 }
 
-/// `getMatchLoop todo c result`.
+/// `getMatchLoop todo c result`. A key's arguments go onto the work list only when a child
+/// matches the key (lean4#17032's first half: no argument vector for a branch that misses). The
+/// key of a term met by a wildcard-only edge is still computed, as in Lean: its reduction can mint
+/// fresh names (`reduceMatcher?`'s telescope), which later names and the .olean.private bytes
+/// depend on.
 fn get_match_loop<V: Value>(
     m: &mut MetaM<'_>,
     todo: Todo,
@@ -558,11 +596,11 @@ fn get_match_loop<V: Value>(
             let Some((e, todo)) = todo.pop() else {
                 return Ok(());
             };
-            let (k, args) = get_key_args(m, e, true, false)?;
+            let (k, e) = get_key(m, e, true, false)?;
             if is_star(key) {
                 get_match_loop(m, todo, child, result)
             } else if *key == k {
-                get_match_loop(m, todo.with(args), child, result)
+                get_match_loop(m, todo.with_key_args(&k, &e), child, result)
             } else {
                 Ok(())
             }
@@ -576,7 +614,7 @@ fn get_match_loop<V: Value>(
                 return Ok(());
             }
             let first = children.get(0).expect("non-empty");
-            let (k, args) = get_key_args(m, e, true, false)?;
+            let (k, e) = get_key(m, e, true, false)?;
             // `Key.star` is the least key, so a star edge comes first.
             if is_star(first.fst()) {
                 get_match_loop(m, todo.clone(), first.snd(), result)?;
@@ -585,7 +623,7 @@ fn get_match_loop<V: Value>(
                 return Ok(());
             }
             if let Some(c) = find_key(children, &k) {
-                get_match_loop(m, todo.with(args), c.snd(), result)?;
+                get_match_loop(m, todo.with_key_args(&k, &e), c.snd(), result)?;
             }
             Ok(())
         }
@@ -601,13 +639,13 @@ fn get_match_core<V: Value>(
 ) -> MetaResult<(Key, Vec<V>)> {
     m.with_reducible(|m| {
         let mut result = get_star_result(d);
-        let (k, args) = get_key_args(m, e, true, true)?;
+        let (k, e) = get_key(m, e, true, true)?;
         if is_star(&k) {
             return Ok((k, result));
         }
         // `getMatchRoot`.
         if let Some(c) = d.root().find(&k) {
-            get_match_loop(m, Todo::default().with(args), c, &mut result)?;
+            get_match_loop(m, Todo::default().with_key_args(&k, &e), c, &mut result)?;
         }
         Ok((k, result))
     })

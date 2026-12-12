@@ -121,25 +121,34 @@ fn get_dec_level(m: &mut MetaM<'_>, ty: &Expr) -> MetaResult<Level> {
     crate::dec_level::get_dec_level(m, ty)
 }
 
+/// `e.app3? fName`/`e.app4? fName` (Lean/Util/Recognizers.lean), read in place: the arguments
+/// when `e` is `fName` applied to exactly `N` arguments (`isAppOfArity`: no metadata skipped).
+fn app_n<'e, const N: usize>(e: &'e Expr, f_name: &Name) -> Option<[&'e Expr; N]> {
+    let mut args: [Option<&'e Expr>; N] = [None; N];
+    let mut cur = e;
+    for slot in args.iter_mut().rev() {
+        let ExprView::App { r#fn, arg } = cur.view() else {
+            return None;
+        };
+        *slot = Some(arg);
+        cur = r#fn;
+    }
+    match cur.view() {
+        ExprView::Const { decl_name, .. } if decl_name == f_name => {
+            Some(args.map(|a| a.expect("each argument set")))
+        }
+        _ => None,
+    }
+}
+
 fn eq_q(e: &Expr) -> Option<(Expr, Expr, Expr)> {
-    lc::util::recognizers::eq_q(e).get().map(|p| {
-        (
-            p.fst().clone(),
-            p.snd().fst().clone(),
-            p.snd().snd().clone(),
-        )
-    })
+    let [a, b, c] = app_n::<3>(e, N_EQ.get())?;
+    Some((a.clone(), b.clone(), c.clone()))
 }
 
 fn heq_q(e: &Expr) -> Option<(Expr, Expr, Expr, Expr)> {
-    lc::util::recognizers::heq_q(e).get().map(|p| {
-        (
-            p.fst().clone(),
-            p.snd().fst().clone(),
-            p.snd().snd().fst().clone(),
-            p.snd().snd().snd().clone(),
-        )
-    })
+    let [a, b, c, d] = app_n::<4>(e, N_HEQ.get())?;
+    Some((a.clone(), b.clone(), c.clone(), d.clone()))
 }
 
 fn arrow_q(e: &Expr) -> Option<(Expr, Expr)> {

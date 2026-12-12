@@ -27,6 +27,7 @@ slean_core::static_name! {
     C_UNIFY = "Meta.Tactic.simp.unify";
     C_BACKWARD_DEFEQ = "Meta.Tactic.simp.backwardDefEq";
     C_GROUND = "Meta.Tactic.simp.ground";
+    N_EQ_REWRITE = "Eq";
     N_TRUE = "True";
     N_FALSE = "False";
     N_TRUE_B = "Bool.true";
@@ -297,6 +298,72 @@ fn try_theorem_core(
     num_extra_args: usize,
 ) -> R<Option<SimpResult>> {
     st::record_tried_simp_theorem(m, thm.origin().clone())?;
+    // lean4#17034: the extra arguments are stripped in place for the match and collected only
+    // after a rewrite (`e.appFn!` past the spine keeps Lean's panic through the compiled path).
+    let mut stripped = e;
+    for _ in 0..num_extra_args {
+        match stripped.view() {
+            ExprView::App { r#fn, .. } => stripped = r#fn,
+            _ => {
+                return try_theorem_core_compiled_args(
+                    m,
+                    lhs,
+                    xs,
+                    bis,
+                    val,
+                    ty,
+                    e,
+                    thm,
+                    num_extra_args,
+                );
+            }
+        }
+    }
+    match try_theorem_core_go(m, lhs, xs, bis, val, ty, stripped, thm)? {
+        None => Ok(None),
+        Some(r) => {
+            if lc::meta::has_assignable_m_var::has_assignable_m_var(m.meta_m(), r.expr().clone())? {
+                trace(m, C_REWRITE.get(), |_| {
+                    m!(
+                        pp_simp_theorem(thm),
+                        ", resulting expression has unassigned metavariables"
+                    )
+                })?;
+                return Ok(None);
+            }
+            // `e`'s last `numExtraArgs` arguments, in order
+            let mut extra_args = Vec::with_capacity(num_extra_args);
+            let mut cur = e;
+            for _ in 0..num_extra_args {
+                if let ExprView::App { r#fn, arg } = cur.view() {
+                    extra_args.push(arg.clone());
+                    cur = r#fn;
+                }
+            }
+            extra_args.reverse();
+            Ok(Some(st::result_add_extra_args(
+                m.meta_m(),
+                &r,
+                &extra_args,
+            )?))
+        }
+    }
+}
+
+/// [`try_theorem_core`] with the extra arguments split off through the compiled `appArg!` and
+/// `appFn!` (Lean's panics) when `e`'s spine is shorter than `numExtraArgs`.
+#[allow(clippy::too_many_arguments)]
+fn try_theorem_core_compiled_args(
+    m: &mut SimpM<'_>,
+    lhs: &Expr,
+    xs: &[Expr],
+    bis: &[BinderInfo],
+    val: &Expr,
+    ty: &Expr,
+    e: &Expr,
+    thm: &SimpTheorem,
+    num_extra_args: usize,
+) -> R<Option<SimpResult>> {
     let mut extra_args = Vec::with_capacity(num_extra_args);
     let mut e = e.clone();
     for _ in 0..num_extra_args {
@@ -440,8 +507,27 @@ fn theorem_telescope(
     let ty = m.meta_m().infer_type(val.clone())?;
     let (xs, bis, ty) = crate::main::forall_meta_telescope_reducing(m.meta_m(), ty)?;
     let ty = m.meta_m().instantiate_mvars(ty);
-    let ty = m.meta_m().whnf(ty)?;
+    // lean4#17034: a conclusion `@Eq α a b` is already in weak head normal form (`Eq` is an
+    // inductive type, `whnf` returns it as is), so `whnf` runs only for other conclusions, or
+    // when tracing could show its `Meta.whnf` node.
+    let ty = if is_eq_app(&ty) && !m.meta_m().options().has_trace() {
+        ty
+    } else {
+        m.meta_m().whnf(ty)?
+    };
     Ok((val, xs, bis, ty))
+}
+
+/// `e.isAppOfArity ``Eq 3`, read in place.
+fn is_eq_app(e: &Expr) -> bool {
+    let mut f = e;
+    for _ in 0..3 {
+        let ExprView::App { r#fn, .. } = f.view() else {
+            return false;
+        };
+        f = r#fn;
+    }
+    matches!(f.view(), ExprView::Const { decl_name, .. } if decl_name == N_EQ_REWRITE.get())
 }
 
 /// `tryTheoremWithExtraArgs? e thm numExtraArgs`.
