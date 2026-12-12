@@ -224,7 +224,7 @@ impl Hashed for LevelNode {
 }
 impl Hashed for ExprNode {
     fn stored_hash(&self) -> u64 {
-        self.hash
+        self.hash()
     }
 }
 impl Hashed for StrEntry {
@@ -740,7 +740,7 @@ impl TermsMut for Builder<'_> {
             K_EXPR,
             &d.exprs,
             &mut self.blocks[K_EXPR],
-            node.hash,
+            node.hash(),
             |e| e.same(&node),
             || node,
         ))
@@ -918,7 +918,7 @@ impl Frozen {
 
     #[inline]
     pub(crate) fn find_expr(&self, node: &ExprNode) -> Option<ExprId> {
-        self.find(K_EXPR, &self.data.exprs, node.hash, |e| e.same(node))
+        self.find(K_EXPR, &self.data.exprs, node.hash(), |e| e.same(node))
             .map(ExprId)
     }
 

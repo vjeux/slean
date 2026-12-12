@@ -40,6 +40,7 @@ macro_rules! stat {
 
 mod conv;
 mod decl;
+pub(crate) use decl::decl_terms;
 mod derive;
 mod eval;
 mod infer;

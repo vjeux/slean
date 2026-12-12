@@ -101,6 +101,7 @@ const SESSION_EXPRS: usize = 1 << 22;
 /// Checks declaration `k` of an export with `tc`, whose environment holds the whole
 /// export.
 pub fn check_decl(tc: &mut Checker<'_>, decls: &[ExportDecl], k: usize) -> R<()> {
+    decline_if_too_deep(&tc.st, &decls[k])?;
     tc.limit = k as u32;
     match &decls[k] {
         ExportDecl::Constant(c) => {
@@ -331,4 +332,20 @@ pub fn find_decl(store: &Frozen, decls: &[ExportDecl], name: &str) -> Option<usi
             .chain(recs.iter().map(|r| r.cval.name))
             .any(|n| store.name_to_string(n) == name),
     })
+}
+
+/// Declines a declaration with a term nested under 65,535 binders or more: the store keeps
+/// loose bound variable ranges up to 65,534 and saturates beyond (`ExprNode`), so the
+/// closedness of such a term cannot be read off its nodes (spec 014 FR6). Lean itself keeps
+/// ranges below 2^20.
+pub(crate) fn decline_if_too_deep<T: slean_term::Terms>(st: &T, d: &ExportDecl) -> R<()> {
+    if nbe::decl_terms(d)
+        .iter()
+        .any(|&e| st.expr(e).loose_bvar_range() == u32::MAX)
+    {
+        return tc::decline(
+            "a term of the declaration is nested under 65,535 binders or more, more than the store's loose bound variable ranges keep",
+        );
+    }
+    Ok(())
 }

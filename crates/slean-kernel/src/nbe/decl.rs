@@ -264,6 +264,7 @@ impl<'a> Worker<'a> {
 
     /// Checks declaration `k` of an export whose constants are all in the environment.
     pub fn check(&mut self, decls: &[ExportDecl], k: usize) -> R<()> {
+        crate::decline_if_too_deep(&self.tc.st, &decls[k])?;
         if let ExportDecl::Inductive { types, ctors, recs } = &decls[k] {
             // The reference port checks the block; the evaluation-based checker type-checks
             // the block's own terms for it, with its session's caches.
@@ -769,7 +770,7 @@ fn names_own_ctor_or_rec(store: &Frozen, d: &ExportDecl) -> bool {
 }
 
 /// The terms of a declaration: types, values and recursor rules.
-fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
+pub(crate) fn decl_terms(d: &ExportDecl) -> smallvec::SmallVec<[ExprId; 8]> {
     let mut v = smallvec::SmallVec::new();
     match d {
         ExportDecl::Constant(c) => {

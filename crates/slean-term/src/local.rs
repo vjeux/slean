@@ -365,14 +365,14 @@ impl TermsMut for Local<'_> {
         let exprs = &self.exprs;
         if let Some(&id) = self
             .expr_idx
-            .find(node.hash, |&id| exprs[local_index(id)].same(&node))
+            .find(node.hash(), |&id| exprs[local_index(id)].same(&node))
         {
             return ExprId(id);
         }
         let id = Self::push(&mut self.exprs, node);
         let exprs = &self.exprs;
         self.expr_idx
-            .insert_unique(node.hash, id, |&id| exprs[local_index(id)].hash);
+            .insert_unique(node.hash(), id, |&id| exprs[local_index(id)].hash());
         ExprId(id)
     }
 

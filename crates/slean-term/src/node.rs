@@ -307,20 +307,54 @@ pub const HAS_LEVEL_PARAM: u8 = 8;
 const BITS_BIG_NAT: u8 = 1 << 3;
 const BITS_NONDEP: u8 = 1 << 2;
 
-/// An expression node (32 bytes).
+/// An expression node (24 bytes).
 #[derive(Clone, Copy, Debug)]
-#[repr(C, align(8))]
+#[repr(C)]
 pub struct ExprNode {
     pub(crate) kind: ExprKind,
     /// Binder info (2 low bits), `let` nondep flag, big-nat flag.
     pub(crate) bits: u8,
-    pub(crate) flags: u8,
-    pub(crate) lbr: u32,
+    /// The loose bound variable range, saturated: [`LBR_MANY`] stands for every range from
+    /// 65535 up ([`ExprNode::loose_bvar_range`] reads it as `u32::MAX`).
+    pub(crate) lbr: u16,
     pub(crate) a: u32,
     pub(crate) b: u32,
     pub(crate) c: u32,
     pub(crate) d: u32,
-    pub(crate) hash: u64,
+    /// The structural hash (the low [`HASH_BITS`] bits; [`ExprNode::hash`] spreads them to
+    /// 64) and the `HAS_*` flags (the 4 high bits).
+    pub(crate) hf: u32,
+}
+
+/// The saturated loose bound variable range of an [`ExprNode`].
+pub(crate) const LBR_MANY: u16 = u16::MAX;
+
+/// The bits of an [`ExprNode`]'s `hf` that hold its hash.
+const HASH_BITS: u32 = 28;
+
+/// The range kept for a loose bound variable range.
+#[inline(always)]
+fn lbr_of(k: u32) -> u16 {
+    k.min(u32::from(LBR_MANY)) as u16
+}
+
+/// The range of a binder's body seen from outside the binder (a saturated range stays
+/// saturated).
+#[inline(always)]
+fn lbr_under(k: u16) -> u16 {
+    if k == LBR_MANY {
+        k
+    } else {
+        k.saturating_sub(1)
+    }
+}
+
+/// The hash bits and flags of a node: [`HASH_BITS`] bits of the 64-bit structural hash
+/// `h`, then `flags`.
+#[inline(always)]
+fn pack_hf(h: u64, flags: u8) -> u32 {
+    let h32 = (h ^ (h >> 32)) as u32;
+    (h32 & ((1 << HASH_BITS) - 1)) | (u32::from(flags) << HASH_BITS)
 }
 
 impl Default for ExprNode {
@@ -328,13 +362,12 @@ impl Default for ExprNode {
         ExprNode {
             kind: ExprKind::Hole,
             bits: 0,
-            flags: 0,
             lbr: 0,
             a: 0,
             b: 0,
             c: 0,
             d: 0,
-            hash: 0,
+            hf: 0,
         }
     }
 }
@@ -428,52 +461,59 @@ impl ExprNode {
         self.kind
     }
 
-    /// The structural hash.
+    /// The structural hash: the 32 bits the node keeps, spread over 64 (hash tables take
+    /// their buckets from the low bits and their tags from the high ones).
     #[inline(always)]
     pub fn hash(&self) -> u64 {
-        self.hash
+        u64::from(self.hf & ((1 << HASH_BITS) - 1)).wrapping_mul(0x9e37_79b9_7f4a_7c15)
     }
 
-    /// One more than the largest loose bound variable index (0 if closed).
+    /// One more than the largest loose bound variable index (0 if closed); `u32::MAX` for
+    /// any range from 65535 up (an upper bound: such a term may have loose variables at
+    /// every index).
     #[inline(always)]
     pub fn loose_bvar_range(&self) -> u32 {
-        self.lbr
+        if self.lbr == LBR_MANY {
+            u32::MAX
+        } else {
+            u32::from(self.lbr)
+        }
     }
 
     /// The `HAS_*` flags.
     #[inline(always)]
     pub fn flags(&self) -> u8 {
-        self.flags
+        (self.hf >> HASH_BITS) as u8
     }
 
     /// Whether the expression has a free variable.
     #[inline(always)]
     pub fn has_fvar(&self) -> bool {
-        self.flags & HAS_FVAR != 0
+        self.flags() & HAS_FVAR != 0
     }
 
     /// Whether the expression has an expression metavariable.
     #[inline(always)]
     pub fn has_expr_mvar(&self) -> bool {
-        self.flags & HAS_EXPR_MVAR != 0
+        self.flags() & HAS_EXPR_MVAR != 0
     }
 
     /// Whether the expression has a universe metavariable.
     #[inline(always)]
     pub fn has_level_mvar(&self) -> bool {
-        self.flags & HAS_LEVEL_MVAR != 0
+        self.flags() & HAS_LEVEL_MVAR != 0
     }
 
     /// Whether the expression has any metavariable.
     #[inline(always)]
     pub fn has_mvar(&self) -> bool {
-        self.flags & (HAS_EXPR_MVAR | HAS_LEVEL_MVAR) != 0
+        self.flags() & (HAS_EXPR_MVAR | HAS_LEVEL_MVAR) != 0
     }
 
     /// Whether the expression has a universe parameter.
     #[inline(always)]
     pub fn has_level_param(&self) -> bool {
-        self.flags & HAS_LEVEL_PARAM != 0
+        self.flags() & HAS_LEVEL_PARAM != 0
     }
 
     /// The binder info of a `Lam` or `Pi` node.
@@ -630,48 +670,50 @@ impl ExprNode {
     /// Builds a node (fields and cached data) from its view.
     pub(crate) fn build(v: ExprView, env: &impl NodeEnv) -> ExprNode {
         let mut n = ExprNode::default();
+        let mut flags: u8 = 0;
+        let hh: u64;
         match v {
             ExprView::BVar(i) => {
                 n.kind = ExprKind::BVar;
                 n.a = i;
-                n.lbr = i.saturating_add(1);
-                n.hash = hash::hash1(SEED_BVAR, u64::from(i));
+                n.lbr = lbr_of(i.saturating_add(1));
+                hh = hash::hash1(SEED_BVAR, u64::from(i));
             }
             ExprView::FVar(f) => {
                 n.kind = ExprKind::FVar;
                 n.a = f.0;
-                n.flags = HAS_FVAR;
-                n.hash = hash::hash1(SEED_FVAR, u64::from(f.0));
+                flags = HAS_FVAR;
+                hh = hash::hash1(SEED_FVAR, u64::from(f.0));
             }
             ExprView::MVar(m) => {
                 n.kind = ExprKind::MVar;
                 n.a = m.0;
-                n.flags = HAS_EXPR_MVAR;
-                n.hash = hash::hash1(SEED_MVAR, env.name_hash(m));
+                flags = HAS_EXPR_MVAR;
+                hh = hash::hash1(SEED_MVAR, env.name_hash(m));
             }
             ExprView::Sort(l) => {
                 let (h, f) = env.level_info(l);
                 n.kind = ExprKind::Sort;
                 n.a = l.0;
-                n.flags = level_flags_to_expr(f);
-                n.hash = hash::hash1(SEED_SORT, h);
+                flags = level_flags_to_expr(f);
+                hh = hash::hash1(SEED_SORT, h);
             }
             ExprView::Const(c, ls) => {
                 let (h, f) = env.levels_info(ls);
                 n.kind = ExprKind::Const;
                 n.a = c.0;
                 n.b = ls.0;
-                n.flags = level_flags_to_expr(f);
-                n.hash = hash::hash2(SEED_CONST, env.name_hash(c), h);
+                flags = level_flags_to_expr(f);
+                hh = hash::hash2(SEED_CONST, env.name_hash(c), h);
             }
             ExprView::App(f, a) => {
                 let (nf, na) = (env.e(f), env.e(a));
                 n.kind = ExprKind::App;
                 n.a = f.0;
                 n.b = a.0;
-                n.flags = nf.flags | na.flags;
+                flags = nf.flags() | na.flags();
                 n.lbr = nf.lbr.max(na.lbr);
-                n.hash = hash::hash2(SEED_APP, nf.hash, na.hash);
+                hh = hash::hash2(SEED_APP, nf.hash(), na.hash());
             }
             ExprView::Lam(x, t, b, bi) | ExprView::Pi(x, t, b, bi) => {
                 let (nt, nb) = (env.e(t), env.e(b));
@@ -681,12 +723,12 @@ impl ExprNode {
                 n.a = x.0;
                 n.b = t.0;
                 n.c = b.0;
-                n.flags = nt.flags | nb.flags;
-                n.lbr = nt.lbr.max(nb.lbr.saturating_sub(1));
+                flags = nt.flags() | nb.flags();
+                n.lbr = nt.lbr.max(lbr_under(nb.lbr));
                 // Like Lean's `Expr.hash`, the hash ignores binder names and binder
                 // infos, so alpha-equivalent terms hash alike (identity still compares
                 // them).
-                n.hash = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash, nb.hash);
+                hh = hash::hash2(if lam { SEED_LAM } else { SEED_PI }, nt.hash(), nb.hash());
             }
             ExprView::Let(x, t, val, b, nondep) => {
                 let (nt, nv, nb) = (env.e(t), env.e(val), env.e(b));
@@ -696,35 +738,35 @@ impl ExprNode {
                 n.b = t.0;
                 n.c = val.0;
                 n.d = b.0;
-                n.flags = nt.flags | nv.flags | nb.flags;
-                n.lbr = nt.lbr.max(nv.lbr).max(nb.lbr.saturating_sub(1));
-                n.hash = hash::hash4(SEED_LET, nt.hash, nv.hash, nb.hash, u64::from(nondep));
+                flags = nt.flags() | nv.flags() | nb.flags();
+                n.lbr = nt.lbr.max(nv.lbr).max(lbr_under(nb.lbr));
+                hh = hash::hash4(SEED_LET, nt.hash(), nv.hash(), nb.hash(), u64::from(nondep));
             }
             ExprView::NatSmall(v) => {
                 n.kind = ExprKind::NatLit;
                 n.a = v as u32;
                 n.b = (v >> 32) as u32;
-                n.hash = hash::hash1(SEED_NAT, nat_small_hash(v));
+                hh = hash::hash1(SEED_NAT, nat_small_hash(v));
             }
             ExprView::NatBig(id) => {
                 n.kind = ExprKind::NatLit;
                 n.bits = BITS_BIG_NAT;
                 n.a = id.0;
-                n.hash = hash::hash1(SEED_NAT, env.nat_hash(id));
+                hh = hash::hash1(SEED_NAT, env.nat_hash(id));
             }
             ExprView::Str(s) => {
                 n.kind = ExprKind::StrLit;
                 n.a = s.0;
-                n.hash = hash::hash1(SEED_STR, env.str_hash(s));
+                hh = hash::hash1(SEED_STR, env.str_hash(s));
             }
             ExprView::MData(m, e) => {
                 let ne = env.e(e);
                 n.kind = ExprKind::MData;
                 n.a = m.0;
                 n.b = e.0;
-                n.flags = ne.flags;
+                flags = ne.flags();
                 n.lbr = ne.lbr;
-                n.hash = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash);
+                hh = hash::hash2(SEED_MDATA, env.mdata_hash(m), ne.hash());
             }
             ExprView::Proj(s, i, e) => {
                 let ne = env.e(e);
@@ -732,11 +774,12 @@ impl ExprNode {
                 n.a = s.0;
                 n.b = i;
                 n.c = e.0;
-                n.flags = ne.flags;
+                flags = ne.flags();
                 n.lbr = ne.lbr;
-                n.hash = hash::hash3(SEED_PROJ, env.name_hash(s), u64::from(i), ne.hash);
+                hh = hash::hash3(SEED_PROJ, env.name_hash(s), u64::from(i), ne.hash());
             }
         }
+        n.hf = pack_hf(hh, flags);
         n
     }
 }
@@ -747,7 +790,7 @@ mod tests {
 
     #[test]
     fn node_sizes() {
-        assert_eq!(std::mem::size_of::<ExprNode>(), 32);
+        assert_eq!(std::mem::size_of::<ExprNode>(), 24);
         assert_eq!(std::mem::size_of::<LevelNode>(), 24);
         assert_eq!(std::mem::size_of::<NameNode>(), 24);
     }
