@@ -1075,8 +1075,14 @@ fn rename_replaced(
         .iter()
         .map(|s| format!("{s} slean_cpp_{s}\n"))
         .collect();
-    std::fs::write(&map, lines).map_err(|e| e.to_string())?;
     let out = dir.join(&name);
+    // Renamed again only when the library or the renames changed (a fresh copy re-runs the
+    // binaries' build scripts, which watch every archive they link).
+    let same_map = std::fs::read_to_string(&map).ok().as_deref() == Some(lines.as_str());
+    if same_map && matches!((mtime(&out), mtime(lib)), (Some(o), Some(l)) if o > l) {
+        return Ok((out, renamed));
+    }
+    std::fs::write(&map, lines).map_err(|e| e.to_string())?;
     let objcopy = std::env::var("OBJCOPY").unwrap_or_else(|_| "objcopy".into());
     let status = Command::new(&objcopy)
         .arg(format!("--redefine-syms={}", map.display()))
@@ -1680,16 +1686,33 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
                 _ => renamed.push_str(&format!("{s} slean_lean_{s}\n")),
             }
         }
-        std::fs::write(&map, renamed).map_err(|e| e.to_string())?;
-        std::fs::write(&opts, args.join("\n")).map_err(|e| e.to_string())?;
-        let status = Command::new("objcopy")
-            .arg(format!("@{}", opts.display()))
-            .arg(obj)
-            .arg(&orig)
-            .status()
-            .map_err(|e| format!("objcopy: {e}"))?;
-        if !status.success() {
-            return Err(format!("objcopy failed for {}", u.o.display()));
+        // Rewritten only when they change, and the original renamed again only when its inputs
+        // did: a fresh original would rebuild the `*Originals` archives, whose new modification
+        // time re-runs the binaries' build scripts (they watch every archive they link), so every
+        // `cargo xtask slean`, a no-op included, recompiled `slean` and `leanir`.
+        let opts_text = args.join("\n");
+        let mut inputs_changed = false;
+        for (path, text) in [(&map, &renamed), (&opts, &opts_text)] {
+            if std::fs::read_to_string(path).ok().as_deref() != Some(text.as_str()) {
+                std::fs::write(path, text).map_err(|e| e.to_string())?;
+                inputs_changed = true;
+            }
+        }
+        let fresh = !inputs_changed
+            && match (mtime(&orig), mtime(obj), mtime(&map), mtime(&opts)) {
+                (Some(o), Some(i), Some(m), Some(p)) => o > i && o > m && o > p,
+                _ => false,
+            };
+        if !fresh {
+            let status = Command::new("objcopy")
+                .arg(format!("@{}", opts.display()))
+                .arg(obj)
+                .arg(&orig)
+                .status()
+                .map_err(|e| format!("objcopy: {e}"))?;
+            if !status.success() {
+                return Err(format!("objcopy failed for {}", u.o.display()));
+            }
         }
         ported.insert(&u.module);
         match u.package {
@@ -1820,17 +1843,23 @@ fn compile(args: &Args, replaced: &BTreeSet<String>) -> Result<PathBuf, String> 
         let dir = out.join("cpp");
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
         let rt = lean_lib.join("libleanrt.a");
-        let status = Command::new(&ar)
-            .current_dir(&dir)
-            .arg("x")
-            .arg(&rt)
-            .arg("cadical.cpp.o")
-            .status()
-            .map_err(|e| format!("{ar}: {e}"))?;
-        if !status.success() {
-            return Err(format!("{ar} x {} cadical.cpp.o failed", rt.display()));
+        let member = dir.join("cadical.cpp.o");
+        // Extracted again only when the runtime archive changed: a fresh member's modification
+        // time re-runs the binaries' build scripts (they watch every object they link).
+        let fresh = matches!((mtime(&member), mtime(&rt)), (Some(m), Some(r)) if m > r);
+        if !fresh {
+            let status = Command::new(&ar)
+                .current_dir(&dir)
+                .arg("x")
+                .arg(&rt)
+                .arg("cadical.cpp.o")
+                .status()
+                .map_err(|e| format!("{ar}: {e}"))?;
+            if !status.success() {
+                return Err(format!("{ar} x {} cadical.cpp.o failed", rt.display()));
+            }
         }
-        cpp_libs.push(dir.join("cadical.cpp.o").display().to_string());
+        cpp_libs.push(member.display().to_string());
         cpp_libs.push(lean_lib.join("libcadical.a").display().to_string());
     } else {
         for l in [
@@ -2125,6 +2154,33 @@ fn asan_ignorelist(globals: &[String]) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR18: a no-op `cargo xtask slean` compiles no crate: the toolchain binaries' build
+    /// scripts watch only the link arguments that are files (`-l:libuv.a` names none, and a
+    /// missing watched file re-runs the script, recompiling the binary, on every build).
+    #[test]
+    fn build_scripts_watch_only_paths() {
+        for c in [
+            "slean-cli",
+            "slean-leanir",
+            "slean-lake-bin",
+            "slean-leanexport-bin",
+            "slean-leanchecker-bin",
+        ] {
+            let path = crate::util::repo_root()
+                .join("crates")
+                .join(c)
+                .join("build.rs");
+            let text = std::fs::read_to_string(&path).unwrap();
+            for line in text.lines().filter(|l| l.contains("ends_with(\".a\")")) {
+                assert!(
+                    line.contains("!arg.starts_with('-')"),
+                    "{}: watches a link argument that may name no file: {line}",
+                    path.display()
+                );
+            }
+        }
+    }
+
     /// spec 004 FR18: the symbol scan's `--lib` build sees the link-argument variables the gate
     /// build sets, so the libraries it compiles are the ones the binaries' build reuses: both
     /// name the gate files the same way.
