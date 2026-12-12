@@ -1011,8 +1011,6 @@ lean::compiler::lcnf::phase_ext::get_local_impure_decl_q
 lean::compiler::lcnf::phase_ext::get_local_impure_decls
 lean::compiler::lcnf::phase_ext::get_mono_decl_q
 lean::compiler::lcnf::phase_ext::is_decl_transparent
-lean::compiler::lcnf::phase_ext::mk_decl_ext
-lean::compiler::lcnf::phase_ext::mk_sig_decl_ext
 lean::compiler::lcnf::phase_ext::record_final_impure_decl
 lean::compiler::lcnf::phase_ext::save
 lean::compiler::lcnf::phase_ext::save_base
@@ -1799,7 +1797,6 @@ lean::elab::command::lift_term_elab_m
 lean::elab::command::mk_info_tree
 lean::elab::command::mk_state
 lean::elab::command::of_attr_kind
-lean::elab::command::run_core
 lean::elab::command::run_linters_async
 lean::elab::command::run_module_linters_async
 lean::elab::command::run_stateful_linters_async
