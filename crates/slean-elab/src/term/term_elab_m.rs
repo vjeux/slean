@@ -5241,21 +5241,38 @@ pub fn term_elab_m_to_io(
 }
 
 /// `TacticFinishedSnapshot.transform s trans`: `s` with each further snapshot task's tree mapped
-/// through `trans` (the task maps stay compiled: their closures run on the tasks' threads).
+/// through `trans` (synchronous `Task.map`s whose Rust closures run on the tasks' threads).
 pub fn tactic_finished_snapshot_transform(
     s: lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot,
     trans: lean_types::lean::language::basic::SnapshotTreeTransform,
 ) -> lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshot {
     use lean_types::lean::elab::term::term_elab_m::TacticFinishedSnapshotApi as _;
-    let more = s.more_snaps().clone();
-    let n = more.len();
-    let more = lean_calls::lean::elab::term::term_elab_m::more_snaps_transform(
-        trans.into_obj(),
-        n,
-        0,
-        more.into_obj(),
-    );
-    s.with_more_snaps(Value::from_obj(more))
+    use lean_types::lean::language::basic::{SnapshotTask, SnapshotTaskApi as _};
+    // `s.moreSnaps.map (·.map (sync := true) (·.transform trans))`
+    let more: Vec<SnapshotTask<Obj>> = s
+        .more_snaps()
+        .iter()
+        .map(|t| {
+            let f = lean_obj::closure::Closure::from_fn_with(
+                vec![trans.clone().into_obj()],
+                1,
+                |caps, args| {
+                    let tree =
+                        lean_types::lean::language::basic::SnapshotTree::from_obj(args[0].clone());
+                    crate::language::basic::tree_transform(
+                        tree,
+                        lean_types::lean::language::basic::SnapshotTreeTransform::cast_ref(
+                            &caps[0],
+                        ),
+                    )
+                },
+            );
+            let t = SnapshotTask::<Obj>::from_obj(t.clone().into_obj());
+            let (stx, range) = (t.stx_q().clone(), t.reporting_range().clone());
+            crate::language::basic::snapshot_task_map(t, f.into_obj(), stx, range, true)
+        })
+        .collect();
+    s.with_more_snaps(Value::from_obj(lean_obj::LArray::from_vec(more).into_obj()))
 }
 
 /// `applyTransform`'s map of the finished task (its `_lam_0`).
