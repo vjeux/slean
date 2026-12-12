@@ -25,6 +25,21 @@ const MACROS: [(&str, &str, bool); 6] = [
     ("logNamedWarningAtMacro", "logNamedWarningAt", true),
 ];
 
+/// `attribute [builtin_widget_module] Lean.errorDescriptionWidget` (line 20: `Lean.Log` cannot
+/// import the attribute): the widget module, defined in `Lean.Log` and computed by slean-env's
+/// generated constant, registered here under its own name (`addBuiltinModule declName
+/// (mkConst declName)`; arity 0: its global).
+#[lean_obj::builtin_registrar(
+    "Lean.Widget.addBuiltinModule",
+    names = "Lean.errorDescriptionWidget",
+    arity = "0",
+    decl = "Lean.errorDescriptionWidget",
+    lean_src = "Lean/Elab/ErrorExplanation.lean:20"
+)]
+pub fn error_description_widget() -> lean_obj::Obj {
+    slean_env::gen_constants::c_l_lean_errordescriptionwidget()
+}
+
 /// `expandNamedErrorMacro stx`: ``(Lean.<fn> $[$ref]? $(quote id.getId) m! $msg)`` for an
 /// interpolated-string message, ``(Lean.<fn> $[$ref]? $(quote id.getId) $msg)`` otherwise.
 pub fn expand_named_error_macro(m: &mut MacroM, stx: &Syntax) -> MResult<Syntax> {
@@ -246,6 +261,41 @@ pub mod term_entries {
     use super::*;
 
     /// `elabCheckedNamedError` (a `TermElab`).
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.throwNamedErrorMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.throwNamedErrorAtMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "1"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedErrorMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "2"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedErrorAtMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "3"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedWarningMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "4"
+    )]
+    #[lean_obj::builtin_term_elab(
+        "Lean.Parser.Term.logNamedWarningAtMacro",
+        decl = "Lean.Elab.ErrorExplanation.elabCheckedNamedError",
+        lean_src = "Lean/Elab/ErrorExplanation.lean:65",
+        ordinal = "5"
+    )]
     pub fn elab_checked_named_error(
         m: &mut lean_types::monad::TermM<'_>,
         stx: Syntax,
