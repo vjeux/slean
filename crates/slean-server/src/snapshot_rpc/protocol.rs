@@ -97,6 +97,9 @@ pub struct BranchParams {
     pub kernel_check: bool,
     /// Store a child snapshot for each candidate that leaves goals (default).
     pub keep_children: bool,
+    /// Run the candidates on this goal of the snapshot alone (0-based); default: on all its
+    /// goals, as the next tactic of the block.
+    pub goal_index: Option<u64>,
 }
 
 /// Parses `snapshotBranch`'s parameters.
@@ -121,6 +124,7 @@ pub fn parse_branch(params: &Value) -> Result<BranchParams, String> {
         max_heartbeats: nat_field(params, "maxHeartbeats")?,
         kernel_check: bool_field(params, "kernelCheck", true)?,
         keep_children: bool_field(params, "keepChildren", true)?,
+        goal_index: nat_field(params, "goalIndex")?,
     })
 }
 
@@ -289,18 +293,19 @@ mod tests {
         assert_eq!(p.candidates, vec!["simp", "omega"]);
         assert!(p.parallel && p.kernel_check && p.keep_children);
         assert_eq!(
-            (p.max_parallel, p.timeout_ms, p.max_heartbeats),
-            (None, None, None)
+            (p.max_parallel, p.timeout_ms, p.max_heartbeats, p.goal_index),
+            (None, None, None, None)
         );
         let p = parse_branch(&json!({
             "snapshotId": "s1", "candidates": [], "parallel": false, "maxParallel": 3,
-            "timeoutMs": 1000, "maxHeartbeats": 50, "kernelCheck": false, "keepChildren": false
+            "timeoutMs": 1000, "maxHeartbeats": 50, "kernelCheck": false, "keepChildren": false,
+            "goalIndex": 2
         }))
         .unwrap();
         assert!(!p.parallel && !p.kernel_check && !p.keep_children);
         assert_eq!(
-            (p.max_parallel, p.timeout_ms, p.max_heartbeats),
-            (Some(3), Some(1000), Some(50))
+            (p.max_parallel, p.timeout_ms, p.max_heartbeats, p.goal_index),
+            (Some(3), Some(1000), Some(50), Some(2))
         );
         assert!(parse_branch(&json!({"candidates": ["rfl"]})).is_err());
         assert!(parse_branch(&json!({"snapshotId": "s", "candidates": [1]})).is_err());

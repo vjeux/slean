@@ -4,7 +4,7 @@
 //! slean snapshot holes FILE
 //! slean snapshot search FILE [--hole N | --line L --character C] --candidate TAC...
 //!     [--candidates-file F] [--sequential] [--max-parallel N] [--timeout-ms N]
-//!     [--max-heartbeats N] [--no-kernel-check] [--lean BIN]
+//!     [--max-heartbeats N] [--goal-index K] [--no-kernel-check] [--lean BIN]
 //! slean snapshot repl FILE [--lean BIN]
 //! ```
 //!
@@ -25,7 +25,7 @@ const USAGE: &str = "usage:
   slean snapshot holes FILE
   slean snapshot search FILE [--hole N | --line L --character C] --candidate TAC...
       [--candidates-file F] [--sequential] [--max-parallel N] [--timeout-ms N]
-      [--max-heartbeats N] [--no-kernel-check] [--lean BIN]
+      [--max-heartbeats N] [--goal-index K] [--no-kernel-check] [--lean BIN]
   slean snapshot repl FILE [--lean BIN]
 ";
 
@@ -34,7 +34,7 @@ struct Args {
     flags: Vec<(String, Option<String>)>,
 }
 
-const VALUE_FLAGS: [&str; 9] = [
+const VALUE_FLAGS: [&str; 10] = [
     "hole",
     "line",
     "character",
@@ -43,6 +43,7 @@ const VALUE_FLAGS: [&str; 9] = [
     "max-parallel",
     "timeout-ms",
     "max-heartbeats",
+    "goal-index",
     "lean",
 ];
 
@@ -175,6 +176,7 @@ fn search(a: &Args, file: PathBuf) -> Result<(), String> {
         max_heartbeats: a.num("max-heartbeats")?,
         no_kernel_check: a.has("no-kernel-check"),
         no_children: false,
+        goal_index: a.num("goal-index")?,
     };
     let mut s = SnapshotSession::open(&lean_bin(a)?, &file, &[], None)?;
     let cap = s

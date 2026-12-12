@@ -23,6 +23,8 @@ pub struct BranchArgs {
     pub max_heartbeats: Option<u64>,
     pub no_kernel_check: bool,
     pub no_children: bool,
+    /// Run the candidates on this goal alone (0-based; `goalIndex`).
+    pub goal_index: Option<u64>,
 }
 
 /// A language server with one open document.
@@ -199,6 +201,7 @@ impl SnapshotSession {
             ("maxParallel", a.max_parallel),
             ("timeoutMs", a.timeout_ms),
             ("maxHeartbeats", a.max_heartbeats),
+            ("goalIndex", a.goal_index),
         ] {
             if let Some(v) = v {
                 p[k] = json!(v);

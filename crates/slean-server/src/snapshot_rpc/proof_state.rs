@@ -496,6 +496,8 @@ pub struct BranchOptions {
     pub max_heartbeats: Option<u64>,
     pub kernel_check: bool,
     pub keep_child: bool,
+    /// Run on this goal alone (0-based), else on all the state's goals.
+    pub goal_index: Option<usize>,
 }
 
 /// A candidate's outcome, with the state it leaves when goals remain.
@@ -706,9 +708,17 @@ pub fn run_candidate(
     let run_ctx = core_ctx.with_to_cold(cold);
 
     let scratch: Arc<Mutex<BranchScratch>> = Arc::new(Mutex::new(BranchScratch::default()));
+    // The goals the candidate works on: all of the state's, or the one `goalIndex` names (the
+    // request checked the index).
+    let goals = match opts.goal_index {
+        None => parent.goals.clone(),
+        Some(k) => Shared::new(List::from_vec(
+            parent.goals.get().iter().skip(k).take(1).cloned().collect(),
+        )),
+    };
     let (sc, goals, stx, guard) = (
         scratch.clone(),
-        parent.goals.clone(),
+        goals,
         Shared::new(stx),
         parent.guard.clone(),
     );

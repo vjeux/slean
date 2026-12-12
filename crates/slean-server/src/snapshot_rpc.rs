@@ -332,6 +332,18 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             p.snapshot_id
         ))
     })?;
+    let goal_index = match p.goal_index {
+        None => None,
+        Some(k) => {
+            let n_goals = parent.goals_pp.len();
+            if k as usize >= n_goals {
+                return Err(invalid_params(format!(
+                    "goalIndex {k}: the snapshot has {n_goals} goal(s)"
+                )));
+            }
+            Some(k as usize)
+        }
+    };
     let n = p.candidates.len();
     let threads = protocol::branch_threads(p, available_threads());
     let tokens = (0..n)
@@ -344,6 +356,7 @@ fn branch(rc: &RequestContext, p: &BranchParams) -> Result<JsonValue, RequestErr
             max_heartbeats: p.max_heartbeats,
             kernel_check: p.kernel_check,
             keep_child: p.keep_children,
+            goal_index,
         },
         next: AtomicUsize::new(0),
         tokens,

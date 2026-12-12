@@ -563,6 +563,47 @@ fn run_test(
                 closed(&b3, "exact hq") && b3["depth"] == 2,
                 || b3.to_string(),
             );
+            // FR3: `goalIndex` runs the candidates on one goal of the child alone.
+            let on_q = s
+                .branch(
+                    &child,
+                    &[
+                        "exact hq".to_string(),
+                        "exact hp".to_string(),
+                        "refine ?_".to_string(),
+                    ],
+                    &BranchArgs {
+                        goal_index: Some(1),
+                        ..Default::default()
+                    },
+                )
+                .map_err(|e| format!("branch goal 1: {e}"))?;
+            let partial = result_of(&on_q, "refine ?_");
+            c.check(
+                "goalIndex: a candidate closes the second goal alone",
+                closed(&on_q, "exact hq") && result_of(&on_q, "exact hp")["ok"] == false,
+                || on_q.to_string(),
+            );
+            c.check(
+                "goalIndex: a step's child holds that goal's subgoals only",
+                partial["remainingGoals"].as_array().is_some_and(|g| {
+                    g.len() == 1 && g[0].as_str().is_some_and(|g| g.ends_with("⊢ q"))
+                }) && partial["childSnapshotId"].as_str().is_some(),
+                || on_q.to_string(),
+            );
+            let out_of_range = s.branch(
+                &child,
+                &["exact hq".to_string()],
+                &BranchArgs {
+                    goal_index: Some(2),
+                    ..Default::default()
+                },
+            );
+            c.check(
+                "goalIndex past the goals is an invalid-params error",
+                matches!(out_of_range, Err(LspError::Rpc { code: -32602, .. })),
+                || format!("{out_of_range:?}"),
+            );
             // FR4: release.
             let rel = s
                 .release(Some(&[
