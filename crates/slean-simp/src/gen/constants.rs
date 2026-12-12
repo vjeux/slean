@@ -1879,29 +1879,35 @@ pub fn d_l_array_idxofaux_at_00array_finidxof_x3f_at_00lean_persistenthashmap_al
                 return x_6;
             }
             1 => {
-                let x_7 = lean_obj::lean_h::array_fget(
+                let x_7 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_3
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_3
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 let x_8 = f_l_lean_meta_discrtree_instbeqkey_beq(&x_7, &x_2);
                 match x_8 {
                     0 => {
                         let x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
                         let x_10 =
-                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                            lean_obj::Value::into_obj(
                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                                )
+                                .add(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                    ),
                                 ),
-                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
-                                ),
-                            ));
+                            );
                         let a_0 = x_1.clone();
                         let a_1 = x_2.clone();
                         let a_2 = x_10.clone();
@@ -2748,16 +2754,20 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                 return x_8;
             }
             1 => {
-                let x_13 = lean_obj::lean_h::array_fget(
+                let x_13 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_2
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_2
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 match x_3
                     .unbox()
                     .unwrap_or_else(|| usize::from(x_3.tag().expect("an object")))
@@ -2792,19 +2802,18 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                                     0 => {
                                         let x_4 =
                                             lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-                                        let x_5 =
-                                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
-                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                                        &x_2,
-                                                    ),
-                                                ),
+                                        let x_5 = lean_obj::Value::into_obj(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                            )
+                                            .add(
                                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(
                                                         &x_4,
                                                     ),
                                                 ),
-                                            ));
+                                            ),
+                                        );
                                         let a_0 = x_1.clone();
                                         let a_1 = x_5.clone();
                                         let a_2 = x_3.clone();
@@ -2822,7 +2831,7 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                                                 let x_4 = lean_obj::Value::into_obj(
                                                     lean_obj::Nat::from_u64(1),
                                                 );
-                                                let x_5 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)), <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4))));
+                                                let x_5 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4))));
                                                 let a_0 = x_1.clone();
                                                 let a_1 = x_5.clone();
                                                 let a_2 = x_3.clone();
@@ -2842,7 +2851,7 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                                                     let x_4 = lean_obj::Value::into_obj(
                                                         lean_obj::Nat::from_u64(1),
                                                     );
-                                                    let x_5 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)), <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4))));
+                                                    let x_5 = lean_obj::Value::into_obj(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2)).add(<lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4))));
                                                     let a_0 = x_1.clone();
                                                     let a_1 = x_5.clone();
                                                     let a_2 = x_3.clone();
@@ -2868,14 +2877,16 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                             }
                             _ => {
                                 let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-                                let x_5 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                                let x_5 = lean_obj::Value::into_obj(
                                     <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                    )
+                                    .add(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                                        ),
                                     ),
-                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                                    ),
-                                ));
+                                );
                                 let a_0 = x_1.clone();
                                 let a_1 = x_5.clone();
                                 let a_2 = x_3.clone();
@@ -2893,14 +2904,16 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                         {
                             0 => {
                                 let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-                                let x_5 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                                let x_5 = lean_obj::Value::into_obj(
                                     <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                    )
+                                    .add(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                                        ),
                                     ),
-                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                                    ),
-                                ));
+                                );
                                 let a_0 = x_1.clone();
                                 let a_1 = x_5.clone();
                                 let a_2 = x_3.clone();
@@ -2930,19 +2943,18 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                                     0 => {
                                         let x_4 =
                                             lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-                                        let x_5 =
-                                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
-                                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(
-                                                        &x_2,
-                                                    ),
-                                                ),
+                                        let x_5 = lean_obj::Value::into_obj(
+                                            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                            )
+                                            .add(
                                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(
                                                         &x_4,
                                                     ),
                                                 ),
-                                            ));
+                                            ),
+                                        );
                                         let a_0 = x_1.clone();
                                         let a_1 = x_5.clone();
                                         let a_2 = x_3.clone();
@@ -3179,16 +3191,20 @@ pub fn d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenth
                 return x_13;
             }
             1 => {
-                let x_15 = lean_obj::lean_h::array_fget(
+                let x_15 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_2
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_2
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 let x_16 = f_l_lean_meta_discrtree_instbeqkey_beq(&x_3, &x_15);
                 match x_16 {
                     0 => {
@@ -3197,14 +3213,16 @@ pub fn d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenth
                         let mut x_17 = x_21.clone();
                         let x_18 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
                         let x_19 =
-                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                            lean_obj::Value::into_obj(
                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                )
+                                .add(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
+                                    ),
                                 ),
-                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
-                                ),
-                            ));
+                            );
                         let a_0 = x_17.clone();
                         let a_1 = x_19.clone();
                         let a_2 = x_3.clone();
@@ -3279,16 +3297,20 @@ pub fn d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux
                 }
                 1 => {
                     let mut _x_12 = lean_obj::Obj::boxed(0);
-                    let x_14 = lean_obj::lean_h::array_fget(
+                    let x_14 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_9
+                    ))
+                    .to_u64()
+                    .and_then(|i| {
                         <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                             std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
-                        ),
-                        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                            lean_obj::Obj,
-                        >::borrow(
-                            &x_9
-                        )),
-                    );
+                        )
+                        .get(i as usize)
+                    })
+                    .expect("an index in bounds")
+                    .clone();
                     let mut x_15 = lean_obj::Obj::boxed(0);
                     let x_16 = lean_obj::lean_h::array_fset(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
@@ -3403,7 +3425,7 @@ pub fn d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux
             let mut x_49 = x_61.clone();
             let x_50 = f_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_6_spec_12_redarg(x_49.clone(), x_4.clone(), x_5.clone());
             let x_51 = 7usize;
-            let x_52 = lean_obj::lean_h::usize_dec_le(x_51, x_3);
+            let x_52 = u8::from(x_51 <= x_3);
             match x_52 {
                 0 => {
                     let x_53 = f_l_lean_persistenthashmap_getcollisionnodesize_redarg(&x_50);
@@ -3615,32 +3637,42 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
     let mut x_2 = p_2;
     let mut x_3 = p_3;
     loop {
-        let x_4 = lean_obj::lean_h::usize_dec_lt(x_2, x_1);
+        let x_4 = u8::from(x_2 < x_1);
         match x_4 {
             0 => {
                 return x_3;
             }
             1 => {
-                let x_5 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                    ),
-                    x_2,
-                );
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
                 let x_6 = x_5.ctor().expect("a constructor object").field(1).clone();
                 let x_7 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-                let x_8 = lean_obj::lean_h::array_uset(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3).clone(),
-                    x_2,
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7).clone(),
-                );
+                let x_8 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
                 let x_9 = 1usize;
                 let x_10 = x_2.wrapping_add(x_9);
-                let x_11 = lean_obj::lean_h::array_uset(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8).clone(),
-                    x_2,
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
-                );
+                let x_11 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
                 let a_0 = x_1;
                 let a_1 = x_10;
                 let a_2 = x_11.clone();
@@ -3679,26 +3711,34 @@ pub fn d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertau
                 return x_5;
             }
             1 => {
-                let x_8 = lean_obj::lean_h::array_fget(
+                let x_8 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_4
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_4
-                    )),
-                );
-                let x_9 = lean_obj::lean_h::array_fget(
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
+                let x_9 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_4
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_4
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 let x_10 = f_l_lean_meta_discrtree_key_hash(&x_8);
                 let x_11 = lean_obj::lean_h::uint64_to_usize(x_10);
                 let x_12 = 5usize;
@@ -3707,18 +3747,16 @@ pub fn d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertau
                 let x_15 = x_1.wrapping_sub(x_14);
                 let x_16 = x_12.wrapping_mul(x_15);
                 let x_17 = lean_obj::lean_h::usize_shift_right(x_11, x_16);
-                let x_18 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                let x_18 = lean_obj::Value::into_obj(
                     <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
                         lean_obj::Obj,
                     >::borrow(
                         &x_4
+                    ))
+                    .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_13),
                     )),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_13
-                    )),
-                ));
+                );
                 let x_19 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_alteraux_at_00lean_meta_discrtree_insertkeyvalue_at_00lean_meta_simptheorems_addsimptheorem_spec_0_spec_1_spec_6_redarg(x_5.clone(), x_17, x_1, x_8.clone(), x_9.clone());
                 let a_0 = x_1;
                 let a_1 = x_2.clone();

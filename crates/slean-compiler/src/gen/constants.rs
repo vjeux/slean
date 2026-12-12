@@ -1782,12 +1782,12 @@ pub fn d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramo
             let x_14 = 1usize;
             let x_15 = x_13.wrapping_sub(x_14);
             let x_16 = lean_obj::lean_h::usize_land(x_12, x_15);
-            let x_17 = lean_obj::lean_h::array_uget(
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                ),
-                x_16,
-            );
+            let x_17 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+            )
+            .get(x_16)
+            .expect("an index in bounds")
+            .clone();
             let x_18 = f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg(&x_2, &x_17);
             return x_18;
         }
@@ -1811,12 +1811,12 @@ pub fn d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramo
             let x_14 = 1usize;
             let x_15 = x_13.wrapping_sub(x_14);
             let x_16 = lean_obj::lean_h::usize_land(x_12, x_15);
-            let x_17 = lean_obj::lean_h::array_uget(
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                ),
-                x_16,
-            );
+            let x_17 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+            )
+            .get(x_16)
+            .expect("an index in bounds")
+            .clone();
             let x_18 = f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg(&x_2, &x_17);
             return x_18;
         }

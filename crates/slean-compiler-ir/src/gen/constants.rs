@@ -1384,14 +1384,14 @@ pub fn c_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
         let x_2 = c_l_lean_compiler_lcnf_spilllinkidx();
-        lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+        lean_obj::Value::into_obj(
             <lean_obj::Nat as lean_obj::Value>::cast_ref(
                 std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-            ),
-            <lean_obj::Nat as lean_obj::Value>::cast_ref(
+            )
+            .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
                 std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-            ),
-        ))
+            )),
+        )
     });
     V.get().clone()
 }
@@ -2503,29 +2503,35 @@ pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_cont
                 return x_5;
             }
             1 => {
-                let x_6 = lean_obj::lean_h::array_fget(
+                let x_6 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_2
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_2
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 let x_7 = f_l_lean_instbeqextramoduse_beq(&x_3, &x_6);
                 match x_7 {
                     0 => {
                         let x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
                         let x_9 =
-                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                            lean_obj::Value::into_obj(
                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                )
+                                .add(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
+                                    ),
                                 ),
-                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
-                                ),
-                            ));
+                            );
                         let a_0 = x_1.clone();
                         let a_1 = x_9.clone();
                         let a_2 = x_3.clone();
@@ -2675,16 +2681,20 @@ pub fn d_l_lean_persistenthashmap_findataux_at_00lean_persistenthashmap_findaux_
                 return x_7;
             }
             1 => {
-                let x_8 = lean_obj::lean_h::array_fget(
+                let x_8 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_3
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_3
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 let x_9 = u8::from(lean_types::derive::BEq::beq(
                     <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
@@ -2697,14 +2707,16 @@ pub fn d_l_lean_persistenthashmap_findataux_at_00lean_persistenthashmap_findaux_
                     0 => {
                         let x_10 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
                         let x_11 =
-                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                            lean_obj::Value::into_obj(
                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                                )
+                                .add(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10),
+                                    ),
                                 ),
-                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10),
-                                ),
-                            ));
+                            );
                         let a_0 = x_1.clone();
                         let a_1 = x_2.clone();
                         let a_2 = x_11.clone();
@@ -2717,14 +2729,20 @@ pub fn d_l_lean_persistenthashmap_findataux_at_00lean_persistenthashmap_findaux_
                     }
                     1 => {
                         let x_13 =
-                            lean_obj::lean_h::array_fget(
+                            <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                                lean_obj::Obj,
+                            >::borrow(
+                                &x_3
+                            ))
+                            .to_u64()
+                            .and_then(|i| {
                                 <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
-                                ),
-                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                                ),
-                            );
+                                )
+                                .get(i as usize)
+                            })
+                            .expect("an index in bounds")
+                            .clone();
                         let mut x_14 = lean_obj::Obj::new_ctor(1, [x_13.clone()], 0).finish();
                         return x_14;
                     }
@@ -2872,16 +2890,20 @@ pub fn d_l_lean_recordextramodusefromdecl_at_00lean_compiler_csimp_replaceconsta
                     return x_9;
                 }
                 1 => {
-                    let x_28 = lean_obj::lean_h::array_fget(
+                    let x_28 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_23
+                    ))
+                    .to_u64()
+                    .and_then(|i| {
                         <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                             std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_25),
-                        ),
-                        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                            lean_obj::Obj,
-                        >::borrow(
-                            &x_23
-                        )),
-                    );
+                        )
+                        .get(i as usize)
+                    })
+                    .expect("an index in bounds")
+                    .clone();
                     let x_29 = f_lean_st_ref_get(&x_4);
                     match x_2 {
                         0 => {
@@ -3797,12 +3819,12 @@ pub fn d_l_private_init_data_array_basic_0_array_foldlmunsafe_fold_at_00lean_com
         let x_11 = u8::from(x_2 == x_3);
         match x_11 {
             0 => {
-                let x_12 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    x_2,
-                );
+                let x_12 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
                 let x_13 = f_lean_st_ref_get(&x_5);
                 let x_14 = x_13.ctor().expect("a constructor object").field(0).clone();
                 let x_15 = f_l_lean_environment_find_x3f(x_14.clone(), x_12.clone(), x_11);
@@ -3901,7 +3923,7 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
     let mut x_6 = p_6.clone();
     let mut x_7 = lean_obj::Obj::boxed(0);
     loop {
-        let x_8 = lean_obj::lean_h::usize_dec_lt(x_3, x_2);
+        let x_8 = u8::from(x_3 < x_2);
         match x_8 {
             0 => {
                 let mut x_9 = lean_obj::Obj::new_ctor(0, [x_4.clone()], 0).finish();
@@ -3909,12 +3931,12 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
             }
             1 => {
                 let mut x_10 = lean_obj::Obj::boxed(0);
-                let x_11 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    x_3,
-                );
+                let x_11 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_3)
+                .expect("an index in bounds")
+                .clone();
                 let x_12 =
                     f_l_lean_compiler_lcnf_sethastrivialstructure_x3f(x_11.clone(), &x_5, &x_6);
                 match x_12
@@ -3983,7 +4005,7 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
     let mut x_6 = p_6.clone();
     let mut x_7 = lean_obj::Obj::boxed(0);
     loop {
-        let x_8 = lean_obj::lean_h::usize_dec_lt(x_3, x_2);
+        let x_8 = u8::from(x_3 < x_2);
         match x_8 {
             0 => {
                 let mut x_9 = lean_obj::Obj::new_ctor(0, [x_4.clone()], 0).finish();
@@ -3991,12 +4013,12 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
             }
             1 => {
                 let mut x_10 = lean_obj::Obj::boxed(0);
-                let x_11 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    x_3,
-                );
+                let x_11 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_3)
+                .expect("an index in bounds")
+                .clone();
                 let x_12 = f_l_lean_compiler_lcnf_setotherdeclmonotype(x_11.clone(), &x_5, &x_6);
                 match x_12
                     .unbox()
@@ -4060,7 +4082,7 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
     let mut x_6 = p_6.clone();
     let mut x_7 = lean_obj::Obj::boxed(0);
     loop {
-        let x_12 = lean_obj::lean_h::usize_dec_lt(x_3, x_2);
+        let x_12 = u8::from(x_3 < x_2);
         match x_12 {
             0 => {
                 let mut x_13 = lean_obj::Obj::new_ctor(0, [x_4.clone()], 0).finish();
@@ -4070,12 +4092,12 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
                 let mut x_14 = lean_obj::Obj::boxed(1);
                 let x_15 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
                 let mut x_16 = lean_obj::Obj::boxed(0);
-                let x_17 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
-                    ),
-                    x_3,
-                );
+                let x_17 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                )
+                .get(x_3)
+                .expect("an index in bounds")
+                .clone();
                 let x_18 = f_l_lean_getconstinfo_at_00lean_compiler_lcnf_compileinductives_spec_0(
                     x_17.clone(),
                     &x_5,
@@ -4290,7 +4312,7 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
     let mut x_8 = p_8.clone();
     let mut x_9 = lean_obj::Obj::boxed(0);
     loop {
-        let x_10 = lean_obj::lean_h::usize_dec_lt(x_5, x_4);
+        let x_10 = u8::from(x_5 < x_4);
         match x_10 {
             0 => {
                 let mut x_11 = lean_obj::Obj::new_ctor(0, [x_6.clone()], 0).finish();
@@ -4300,12 +4322,12 @@ pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00lean_
                 let x_12 = f_l_lean_environment_header(&x_1);
                 let x_13 = x_12.ctor().expect("a constructor object").field(3).clone();
                 let x_14 = G_L_LEAN_INSTINHABITEDEFFECTIVEIMPORT_DEFAULT.get().clone();
-                let x_15 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                    ),
-                    x_5,
-                );
+                let x_15 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_5)
+                .expect("an index in bounds")
+                .clone();
                 let x_16 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
                     lean_obj::Obj,
                 >::borrow(
@@ -4376,25 +4398,30 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
     let mut x_4 = p_4;
     let mut x_5 = p_5;
     loop {
-        let x_6 = lean_obj::lean_h::usize_dec_lt(x_3, x_2);
+        let x_6 = u8::from(x_3 < x_2);
         match x_6 {
             0 => {
                 let mut x_7 = lean_obj::Obj::new_ctor(0, [x_4.clone(), x_5.clone()], 0).finish();
                 return x_7;
             }
             1 => {
-                let x_8 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
-                    ),
-                    x_3,
-                );
+                let x_8 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                )
+                .get(x_3)
+                .expect("an index in bounds")
+                .clone();
                 let x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-                let x_10 = lean_obj::lean_h::array_uset(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4).clone(),
-                    x_3,
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9).clone(),
-                );
+                let x_10 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4)),
+                    );
+                    arr.make_mut().set(
+                        x_3,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
                 match x_8
                     .unbox()
                     .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
@@ -4411,11 +4438,16 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                                 let mut x_12 = x_5.clone();
                                 let x_13 = 1usize;
                                 let x_14 = x_3.wrapping_add(x_13);
-                                let x_15 = lean_obj::lean_h::array_uset(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10).clone(),
-                                    x_3,
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11).clone(),
-                                );
+                                let x_15 = {
+                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10)));
+                                    arr.make_mut().set(
+                                        x_3,
+                                        lean_obj::Obj::clone(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11),
+                                        ),
+                                    );
+                                    lean_obj::Value::into_obj(arr)
+                                };
                                 let a_0 = x_1.clone();
                                 let a_1 = x_2;
                                 let a_2 = x_14;
@@ -4430,14 +4462,16 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                             }
                             1 => {
                                 let mut _x_20 = lean_obj::Obj::boxed(0);
-                                let x_22 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                                let x_22 = lean_obj::Value::into_obj(
                                     <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
+                                    )
+                                    .add(
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17),
+                                        ),
                                     ),
-                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17),
-                                    ),
-                                ));
+                                );
                                 let mut x_24 = lean_obj::Obj::new_ctor(
                                     3,
                                     [x_17.clone(), x_5.clone(), x_18.clone()],
@@ -4449,11 +4483,16 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                                 let mut x_12 = x_22.clone();
                                 let x_13 = 1usize;
                                 let x_14 = x_3.wrapping_add(x_13);
-                                let x_15 = lean_obj::lean_h::array_uset(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10).clone(),
-                                    x_3,
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11).clone(),
-                                );
+                                let x_15 = {
+                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10)));
+                                    arr.make_mut().set(
+                                        x_3,
+                                        lean_obj::Obj::clone(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11),
+                                        ),
+                                    );
+                                    lean_obj::Value::into_obj(arr)
+                                };
                                 let a_0 = x_1.clone();
                                 let a_1 = x_2;
                                 let a_2 = x_14;
@@ -4474,11 +4513,21 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                         let mut x_12 = x_5.clone();
                         let x_13 = 1usize;
                         let x_14 = x_3.wrapping_add(x_13);
-                        let x_15 = lean_obj::lean_h::array_uset(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10).clone(),
-                            x_3,
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_11).clone(),
-                        );
+                        let x_15 = {
+                            let mut arr =
+                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                                    lean_obj::Obj::clone(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10),
+                                    ),
+                                );
+                            arr.make_mut().set(
+                                x_3,
+                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                    &x_11,
+                                )),
+                            );
+                            lean_obj::Value::into_obj(arr)
+                        };
                         let a_0 = x_1.clone();
                         let a_1 = x_2;
                         let a_2 = x_14;
@@ -4511,25 +4560,30 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
     let mut x_3 = p_3;
     let mut x_4 = p_4;
     loop {
-        let x_5 = lean_obj::lean_h::usize_dec_lt(x_2, x_1);
+        let x_5 = u8::from(x_2 < x_1);
         match x_5 {
             0 => {
                 let mut x_6 = lean_obj::Obj::new_ctor(0, [x_3.clone(), x_4.clone()], 0).finish();
                 return x_6;
             }
             1 => {
-                let x_7 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                    ),
-                    x_2,
-                );
+                let x_7 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
                 let x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-                let x_9 = lean_obj::lean_h::array_uset(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3).clone(),
-                    x_2,
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8).clone(),
-                );
+                let x_9 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
                 match x_7
                     .unbox()
                     .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
@@ -4538,25 +4592,37 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                         let mut _x_16 = lean_obj::Obj::boxed(0);
                         let x_18 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
                         let x_19 =
-                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                            lean_obj::Value::into_obj(
                                 <lean_obj::Nat as lean_obj::Value>::cast_ref(
                                     std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                                )
+                                .add(
+                                    <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
+                                    ),
                                 ),
-                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
-                                ),
-                            ));
+                            );
                         let mut x_21 = lean_obj::Obj::new_ctor(2, [x_4.clone()], 0).finish();
                         let mut x_20 = x_21.clone();
                         let mut x_10 = x_20.clone();
                         let mut x_11 = x_19.clone();
                         let x_12 = 1usize;
                         let x_13 = x_2.wrapping_add(x_12);
-                        let x_14 = lean_obj::lean_h::array_uset(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9).clone(),
-                            x_2,
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10).clone(),
-                        );
+                        let x_14 = {
+                            let mut arr =
+                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                                    lean_obj::Obj::clone(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                    ),
+                                );
+                            arr.make_mut().set(
+                                x_2,
+                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                    &x_10,
+                                )),
+                            );
+                            lean_obj::Value::into_obj(arr)
+                        };
                         let a_0 = x_1;
                         let a_1 = x_13;
                         let a_2 = x_14.clone();
@@ -4572,11 +4638,21 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                         let mut x_11 = x_4.clone();
                         let x_12 = 1usize;
                         let x_13 = x_2.wrapping_add(x_12);
-                        let x_14 = lean_obj::lean_h::array_uset(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9).clone(),
-                            x_2,
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10).clone(),
-                        );
+                        let x_14 = {
+                            let mut arr =
+                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                                    lean_obj::Obj::clone(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                    ),
+                                );
+                            arr.make_mut().set(
+                                x_2,
+                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                    &x_10,
+                                )),
+                            );
+                            lean_obj::Value::into_obj(arr)
+                        };
                         let a_0 = x_1;
                         let a_1 = x_13;
                         let a_2 = x_14.clone();
@@ -4605,24 +4681,29 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
     let mut x_2 = p_2;
     let mut x_3 = p_3;
     loop {
-        let x_4 = lean_obj::lean_h::usize_dec_lt(x_2, x_1);
+        let x_4 = u8::from(x_2 < x_1);
         match x_4 {
             0 => {
                 return x_3;
             }
             1 => {
-                let x_5 = lean_obj::lean_h::array_uget(
-                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                    ),
-                    x_2,
-                );
+                let x_5 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                )
+                .get(x_2)
+                .expect("an index in bounds")
+                .clone();
                 let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-                let x_7 = lean_obj::lean_h::array_uset(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3).clone(),
-                    x_2,
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
-                );
+                let x_7 = {
+                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3)),
+                    );
+                    arr.make_mut().set(
+                        x_2,
+                        lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6)),
+                    );
+                    lean_obj::Value::into_obj(arr)
+                };
                 match x_5
                     .unbox()
                     .unwrap_or_else(|| usize::from(x_5.tag().expect("an object")))
@@ -4662,11 +4743,16 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                                 let mut x_8 = x_19.clone();
                                 let x_9 = 1usize;
                                 let x_10 = x_2.wrapping_add(x_9);
-                                let x_11 = lean_obj::lean_h::array_uset(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7).clone(),
-                                    x_2,
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8).clone(),
-                                );
+                                let x_11 = {
+                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)));
+                                    arr.make_mut().set(
+                                        x_2,
+                                        lean_obj::Obj::clone(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
+                                        ),
+                                    );
+                                    lean_obj::Value::into_obj(arr)
+                                };
                                 let a_0 = x_1;
                                 let a_1 = x_10;
                                 let a_2 = x_11.clone();
@@ -4679,11 +4765,16 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                                 let mut x_8 = x_5.clone();
                                 let x_9 = 1usize;
                                 let x_10 = x_2.wrapping_add(x_9);
-                                let x_11 = lean_obj::lean_h::array_uset(
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7).clone(),
-                                    x_2,
-                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8).clone(),
-                                );
+                                let x_11 = {
+                                    let mut arr = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7)));
+                                    arr.make_mut().set(
+                                        x_2,
+                                        lean_obj::Obj::clone(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
+                                        ),
+                                    );
+                                    lean_obj::Value::into_obj(arr)
+                                };
                                 let a_0 = x_1;
                                 let a_1 = x_10;
                                 let a_2 = x_11.clone();
@@ -4699,11 +4790,21 @@ pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_le
                         let mut x_8 = x_5.clone();
                         let x_9 = 1usize;
                         let x_10 = x_2.wrapping_add(x_9);
-                        let x_11 = lean_obj::lean_h::array_uset(
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7).clone(),
-                            x_2,
-                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8).clone(),
-                        );
+                        let x_11 = {
+                            let mut arr =
+                                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(
+                                    lean_obj::Obj::clone(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7),
+                                    ),
+                                );
+                            arr.make_mut().set(
+                                x_2,
+                                lean_obj::Obj::clone(std::borrow::Borrow::<lean_obj::Obj>::borrow(
+                                    &x_8,
+                                )),
+                            );
+                            lean_obj::Value::into_obj(arr)
+                        };
                         let a_0 = x_1;
                         let a_1 = x_10;
                         let a_2 = x_11.clone();
@@ -5152,14 +5253,14 @@ pub fn d_l_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorl
     let mut _x_13 = lean_obj::Obj::boxed(0);
     let x_21 = lean_obj::Value::into_obj(lean_obj::LArray::<lean_obj::Obj>::new());
     let x_22 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
-    let x_23 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+    let x_23 = lean_obj::Value::into_obj(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
             &x_4,
+        ))
+        .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
         )),
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_3,
-        )),
-    ));
+    );
     let x_24 = f_l_array_tosubarray_redarg(x_7.clone(), x_4.clone(), x_23.clone());
     let x_25 = lean_obj::Obj::boxed(x_5 as usize);
     let x_26 = lean_obj::Obj::boxed(x_5 as usize);
@@ -9094,12 +9195,12 @@ pub fn d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_smap_find_x3f
             let x_14 = 1usize;
             let x_15 = x_13.wrapping_sub(x_14);
             let x_16 = lean_obj::lean_h::usize_land(x_12, x_15);
-            let x_17 = lean_obj::lean_h::array_uget(
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                ),
-                x_16,
-            );
+            let x_17 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+            )
+            .get(x_16)
+            .expect("an index in bounds")
+            .clone();
             let x_18 = f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_1_spec_3_redarg(&x_2, &x_17);
             return x_18;
         }
@@ -9123,12 +9224,12 @@ pub fn d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_smap_find_x3f
             let x_14 = 1usize;
             let x_15 = x_13.wrapping_sub(x_14);
             let x_16 = lean_obj::lean_h::usize_land(x_12, x_15);
-            let x_17 = lean_obj::lean_h::array_uget(
-                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
-                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
-                ),
-                x_16,
-            );
+            let x_17 = <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+            )
+            .get(x_16)
+            .expect("an index in bounds")
+            .clone();
             let x_18 = f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_smap_find_x3f_at_00lean_compiler_csimp_replaceconstant_x3f_spec_0_spec_1_spec_3_redarg(&x_2, &x_17);
             return x_18;
         }
@@ -9177,32 +9278,34 @@ pub fn d_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpure
                 let x_24 = x_18.ctor().expect("a constructor object").field(1).clone();
                 let x_25 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
                 let x_26 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
-                let x_27 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                let x_27 = lean_obj::Value::into_obj(
                     <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
                         lean_obj::Obj,
                     >::borrow(
                         &x_9
+                    ))
+                    .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_26),
                     )),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_26
-                    )),
-                ));
+                );
                 let mut x_219 =
                     lean_obj::Obj::new_ctor(0, [x_8.clone(), x_27.clone(), x_10.clone()], 0)
                         .finish();
                 let mut x_28 = x_219.clone();
-                let x_45 = lean_obj::lean_h::array_fget(
+                let x_45 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_9
+                ))
+                .to_u64()
+                .and_then(|i| {
                     <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
                         std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
-                    ),
-                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
-                        lean_obj::Obj,
-                    >::borrow(
-                        &x_9
-                    )),
-                );
+                    )
+                    .get(i as usize)
+                })
+                .expect("an index in bounds")
+                .clone();
                 let x_46 = lean_obj::Value::into_obj(p_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpuretype_0_lean_compiler_lcnf_setctorlayout_fillcache_spec_3_redarg_lam_0_boxed_1(x_19.clone()));
                 let x_47 = f_l_lean_expr_fvarid_x21(&x_45);
                 let x_48 = f_l_lean_fvarid_gettype_redarg(x_47.clone(), &x_3, &x_5, &x_6);
@@ -10945,14 +11048,14 @@ pub fn d_l_wellfounded_opaquefix_u2083_at_00_private_lean_compiler_lcnf_toimpure
     let mut x_12 = p_12.clone();
     let mut x_13 = p_13.clone();
     let mut _x_14 = lean_obj::Obj::boxed(0);
-    let x_15 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+    let x_15 = lean_obj::Value::into_obj(
         <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
             &x_1,
+        ))
+        .add(<lean_obj::Nat as lean_obj::Value>::cast_ref(
+            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
         )),
-        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<lean_obj::Obj>::borrow(
-            &x_2,
-        )),
-    ));
+    );
     let mut x_16 = lean_obj::Obj::new_ctor(1, [x_1.clone(), x_3.clone()], 0).finish();
     let x_17 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
         x_16.clone(),
