@@ -1,0 +1,172 @@
+{
+  "description": "Smoke tier: diverse public Lean 4 packages pinned at commits that target Lean v4.36.0, from compilers and kernel checkers to tactics, SMT, crypto, math and documentation. Light packages come first.",
+  "toolchain": "leanprover/lean4:v4.36.0",
+  "packages": [
+    {
+      "name": "leanprover-community/batteries",
+      "url": "https://github.com/leanprover-community/batteries",
+      "rev": "b4b25a3886a16daacaf6615c2eea7170a6e8f458",
+      "category": "library",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0",
+      "notes": "tag v4.36.0"
+    },
+    {
+      "name": "leanprover-community/aesop",
+      "url": "https://github.com/leanprover-community/aesop",
+      "rev": "637fdbb8689a3387a82568b07355231f892144d7",
+      "category": "tactics",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "digama0/lean4lean",
+      "url": "https://github.com/digama0/lean4lean",
+      "rev": "23fd0341e823a332ce5df21a1897c8afcbf34471",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/con-leche",
+      "url": "https://github.com/leanprover/con-leche",
+      "rev": "ae06c0a01e04777423e8036366f34bc52c149b54",
+      "category": "kernel",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/REPL",
+      "url": "https://github.com/leanprover-community/repl",
+      "rev": "ca348e9dcc2eeb58e88af4b4324214e248b2d7f9",
+      "category": "tooling",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/subverso",
+      "url": "https://github.com/leanprover/subverso",
+      "rev": "c0ab2360a335e07b4946d70f641e9c23fbbf3ab0",
+      "category": "docs",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2"
+    },
+    {
+      "name": "leanprover-community/lean-auto",
+      "url": "https://github.com/leanprover-community/lean-auto",
+      "rev": "1b07c5c089785e5811165f2c67d11ec3ffb3e58c",
+      "category": "automation",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "aeyakovenko/lean-svm",
+      "url": "https://github.com/aeyakovenko/lean-svm",
+      "rev": "a560772ffbf30d2fab142d3178d51e0807cf59cf",
+      "category": "compiler",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "josevalim/lynx",
+      "url": "https://github.com/josevalim/lynx",
+      "rev": "fc77a1e01ff6b2d2d3083dc29565ba83684805c0",
+      "category": "verification",
+      "subdir": "Lean",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lean-dojo/FloatLib",
+      "url": "https://github.com/lean-dojo/FloatLib",
+      "rev": "6fe207c9044861df3647d27fcdc5c42ef455ccd4",
+      "category": "numerics",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verilean/sparkle",
+      "url": "https://github.com/Verilean/sparkle",
+      "rev": "c1b4246c85a35ed3c3f7b04ec89da00f49261873",
+      "category": "hardware",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ufmg-smite/lean-smt",
+      "url": "https://github.com/ufmg-smite/lean-smt",
+      "rev": "253c9233ae636fb2665b44f05f72909019eb8f7d",
+      "category": "smt",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lfglabs-dev/verity",
+      "url": "https://github.com/lfglabs-dev/verity",
+      "rev": "b7af4a0ae84f43f4392d9fc6e294ae64cf2c9d05",
+      "category": "smart-contracts",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ethereum/EthLib",
+      "url": "https://github.com/ethereum/EthLib",
+      "rev": "b4c391dd1ae932e3ad3aab2e3e001e0b0bd4f518",
+      "category": "crypto",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/verso",
+      "url": "https://github.com/leanprover/verso",
+      "rev": "2c662d7d508032fb9e435f28e1ee8f68bd734e05",
+      "category": "docs",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover/cslib",
+      "url": "https://github.com/leanprover/cslib",
+      "rev": "7cda76f8044bdee692ebfae1347c5e990bb854f5",
+      "category": "cs",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "koolkao/left-to-solve-palomar",
+      "url": "https://github.com/koolkao/left-to-solve-palomar",
+      "rev": "e8fd8a0999524717fdd3c7d9e06783f2b0261d6a",
+      "category": "math",
+      "subdir": "palomar/erdos-70-erdos-rado",
+      "notes": "one Lake project of a repository holding many"
+    },
+    {
+      "name": "koolkao/left-to-solve-palomar",
+      "url": "https://github.com/koolkao/left-to-solve-palomar",
+      "rev": "e8fd8a0999524717fdd3c7d9e06783f2b0261d6a",
+      "category": "math",
+      "subdir": "palomar/bondy-longest-cycles-three",
+      "notes": "one Lake project of a repository holding many"
+    },
+    {
+      "name": "leanprover-community/flt-regular",
+      "url": "https://github.com/leanprover-community/flt-regular",
+      "rev": "e66a0cf8a2a9712c414788a98d1020fd8fa52d32",
+      "category": "math",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "leanprover-community/Physlib",
+      "url": "https://github.com/leanprover-community/physlib",
+      "rev": "e29d508e15fbec3b889718b445e94dee75fcffa3",
+      "category": "physics",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "Verified-zkEVM/Arklib",
+      "url": "https://github.com/Verified-zkEVM/ArkLib",
+      "rev": "9d8fd8f4b91c2d9846a397b53af9addfb07138bd",
+      "category": "crypto",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "lean-dojo/TorchLean",
+      "url": "https://github.com/lean-dojo/TorchLean",
+      "rev": "41562cf021e8419ecc57f18065d2d4485a5444a6",
+      "category": "ml",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0"
+    },
+    {
+      "name": "ImperialCollegeLondon/FLT",
+      "url": "https://github.com/ImperialCollegeLondon/FLT",
+      "rev": "af239faa138b6486dffc930f6db42eac044fc955",
+      "category": "math",
+      "pinned_toolchain": "leanprover/lean4:v4.36.0-rc2",
+      "timeout_s": 7200
+    }
+  ]
+}

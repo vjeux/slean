@@ -12,6 +12,7 @@ mod ci_watch;
 mod closure_audit;
 mod compiler_diff;
 mod core_selftest;
+mod corpus;
 mod daemon_check;
 mod downstream;
 mod downstream_summary;
@@ -85,6 +86,7 @@ fn usage() -> String {
         stdlib::CPP_USAGE,
         EXTERNS_USAGE,
         oracle::USAGE,
+        corpus::USAGE,
         perf::USAGE,
         porting::USAGE,
         prepush::USAGE,
@@ -163,6 +165,7 @@ fn main() {
         Some("cpp-usage") => stdlib::cpp_usage(args),
         Some("externs") => externs::run(args),
         Some("oracle") => oracle::run(args),
+        Some("corpus") => corpus::run(args),
         Some("perf") => perf::run(args),
         Some("porting") => porting::run(args),
         Some("pre-push") => prepush::run(args),

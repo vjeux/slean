@@ -1,0 +1,354 @@
+//! Corpus reports (spec 041 FR6, FR7): every run's raw data in JSON and a summary table
+//! computed from it.
+
+use super::compare::Verdict;
+use super::prepare::{Prepared, SideRun};
+use serde::{Deserialize, Serialize};
+
+/// A run with more major page faults than this is not selected for timing (spec 005 DEC-2).
+pub const MAJOR_FAULTS_LIMIT: u64 = 100;
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct PackageResult {
+    pub name: String,
+    pub rev: String,
+    #[serde(default)]
+    pub category: String,
+    #[serde(default)]
+    pub targets: Vec<String>,
+    pub verdict: Verdict,
+    #[serde(default)]
+    pub problems: Vec<String>,
+    #[serde(default)]
+    pub prepared: Option<Prepared>,
+    /// The reference's builds, in order (one per round).
+    #[serde(default)]
+    pub reference: Vec<SideRun>,
+    /// Whether the reference's result came from an earlier run's cache.
+    #[serde(default)]
+    pub reference_cached: bool,
+    #[serde(default)]
+    pub slean: Vec<SideRun>,
+    /// Declaration-level explanations of differing `.olean` files.
+    #[serde(default)]
+    pub olean_diffs: Vec<String>,
+}
+
+/// The run of `runs` that counts for timing (FR6, spec 005 FR1–FR2): the fastest without
+/// major faults, else the fastest.
+pub fn best(runs: &[SideRun]) -> Option<&SideRun> {
+    let clean = runs
+        .iter()
+        .filter(|r| r.usage.major_faults <= MAJOR_FAULTS_LIMIT)
+        .min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s));
+    clean.or_else(|| {
+        runs.iter()
+            .min_by(|a, b| a.usage.wall_s.total_cmp(&b.usage.wall_s))
+    })
+}
+
+impl PackageResult {
+    /// The reference's best wall time over slean's (above 1: slean is faster), only for a
+    /// package whose builds agree (FR6).
+    pub fn speedup(&self) -> Option<f64> {
+        if !matches!(self.verdict, Verdict::Identical | Verdict::SameFailure) {
+            return None;
+        }
+        let (r, s) = (best(&self.reference)?, best(&self.slean)?);
+        (s.usage.wall_s > 0.0).then(|| r.usage.wall_s / s.usage.wall_s)
+    }
+
+    /// How slean's `lake` ran: `native`, `delegated (why)`, or mixed, from its log.
+    pub fn lake_path(&self) -> String {
+        let Some(s) = self.slean.first() else {
+            return String::new();
+        };
+        let mut kinds: Vec<String> = s
+            .lake_path
+            .iter()
+            .map(|l| match l.split_once(": ") {
+                Some((k, _)) => k.to_string(),
+                None => l.clone(),
+            })
+            .collect();
+        kinds.dedup();
+        kinds.join(", ")
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+pub struct Report {
+    pub tier: String,
+    pub manifest: String,
+    pub reference: String,
+    /// slean's toolchain: its build stamp's commit and key, and its extra environment.
+    pub slean: Option<String>,
+    pub jobs: usize,
+    pub rounds: usize,
+    pub cpus: Option<String>,
+    /// CPU model, CPU count and memory, no hostname (spec 005 FR7).
+    pub machine: String,
+    pub started_utc: String,
+    pub packages: Vec<PackageResult>,
+}
+
+/// Seconds as `12.3s` or `4m05s`.
+pub fn secs(s: f64) -> String {
+    if s < 60.0 {
+        format!("{s:.1}s")
+    } else {
+        format!("{}m{:02}s", (s / 60.0) as u64, (s % 60.0) as u64)
+    }
+}
+
+fn gb(kb: u64) -> String {
+    format!("{:.2}", kb as f64 / 1048576.0)
+}
+
+/// The geometric mean of `xs` (none when empty).
+pub fn geomean(xs: &[f64]) -> Option<f64> {
+    if xs.is_empty() {
+        return None;
+    }
+    Some((xs.iter().map(|x| x.ln()).sum::<f64>() / xs.len() as f64).exp())
+}
+
+impl Report {
+    /// The summary table and totals, computed from the packages' runs (FR7).
+    pub fn markdown(&self) -> String {
+        let mut s = format!(
+            "# Corpus run: {} ({} packages)\n\n- started {}\n- reference: {}\n- slean: {}\n- machine: {}\n- builds: LEAN_NUM_THREADS={}{}, {} round(s) per side\n\n",
+            self.tier,
+            self.packages.len(),
+            self.started_utc,
+            self.reference,
+            self.slean.as_deref().unwrap_or("(not run)"),
+            self.machine,
+            self.jobs,
+            self.cpus
+                .as_ref()
+                .map(|c| format!(", CPUs {c}"))
+                .unwrap_or_default(),
+            self.rounds
+        );
+        s.push_str("| package | category | verdict | ref exit | slean exit | jobs | outputs | ref wall | slean wall | speedup | ref RSS GB | slean RSS GB | slean lake |\n|---|---|---|---|---|---|---|---|---|---|---|---|---|\n");
+        let mut counts: std::collections::BTreeMap<&str, usize> = Default::default();
+        let mut speedups = vec![];
+        for p in &self.packages {
+            *counts.entry(p.verdict.as_str()).or_default() += 1;
+            let r = best(&p.reference);
+            let sl = best(&p.slean);
+            let exit = |x: Option<&SideRun>| {
+                x.map(|x| match x.exit.code() {
+                    Some(c) => c.to_string(),
+                    None => x.exit.to_string(),
+                })
+                .unwrap_or_else(|| "-".into())
+            };
+            let outputs = match (r, sl) {
+                (Some(r), Some(sl)) => {
+                    let same = r
+                        .outputs
+                        .iter()
+                        .filter(|(k, h)| sl.outputs.get(*k) == Some(*h))
+                        .count();
+                    let all = r
+                        .outputs
+                        .keys()
+                        .chain(sl.outputs.keys())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .len();
+                    format!("{same}/{all}")
+                }
+                (Some(r), None) => r.outputs.len().to_string(),
+                _ => "-".into(),
+            };
+            let speedup = p.speedup();
+            if let Some(x) = speedup {
+                speedups.push(x);
+            }
+            s.push_str(&format!(
+                "| {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} | {} |\n",
+                p.name,
+                p.category,
+                p.verdict.as_str(),
+                exit(r),
+                exit(sl),
+                r.and_then(|r| r.log.jobs)
+                    .map(|j| j.to_string())
+                    .unwrap_or_else(|| "-".into()),
+                outputs,
+                r.map(|r| secs(r.usage.wall_s))
+                    .unwrap_or_else(|| "-".into()),
+                sl.map(|r| secs(r.usage.wall_s))
+                    .unwrap_or_else(|| "-".into()),
+                speedup
+                    .map(|x| format!("{x:.2}x"))
+                    .unwrap_or_else(|| "-".into()),
+                r.map(|r| gb(r.usage.max_rss_kb))
+                    .unwrap_or_else(|| "-".into()),
+                sl.map(|r| gb(r.usage.max_rss_kb))
+                    .unwrap_or_else(|| "-".into()),
+                p.lake_path(),
+            ));
+        }
+        s.push_str("\nVerdicts: ");
+        s.push_str(
+            &counts
+                .iter()
+                .map(|(k, v)| format!("{v} {k}"))
+                .collect::<Vec<_>>()
+                .join(", "),
+        );
+        s.push('\n');
+        if let Some(g) = geomean(&speedups) {
+            s.push_str(&format!(
+                "\nGeometric mean speedup over the {} agreeing packages (reference wall / slean wall, best run per side): {g:.3}x\n",
+                speedups.len()
+            ));
+        }
+        if self.packages.iter().any(|p| p.reference_cached) {
+            s.push_str("\nSome reference results come from an earlier run's cache (timed then, not interleaved): run with --rounds 3 for timing claims.\n");
+        }
+        let problems: Vec<&PackageResult> = self
+            .packages
+            .iter()
+            .filter(|p| !p.problems.is_empty())
+            .collect();
+        if !problems.is_empty() {
+            s.push_str("\n## Differences and failures\n");
+            for p in problems {
+                s.push_str(&format!("\n### {} ({})\n\n", p.name, p.verdict.as_str()));
+                for l in p.problems.iter().chain(p.olean_diffs.iter()) {
+                    s.push_str(&format!("- {}\n", l.replace('\n', " ⏎ ")));
+                }
+            }
+        }
+        s
+    }
+}
+
+/// The machine's description for reports: CPU model, logical CPUs and memory.
+pub fn machine() -> String {
+    let model = std::fs::read_to_string("/proc/cpuinfo")
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("model name"))
+                .and_then(|l| l.split_once(':'))
+                .map(|(_, m)| m.trim().to_string())
+        })
+        .unwrap_or_else(|| "unknown CPU".into());
+    let mem_gb = std::fs::read_to_string("/proc/meminfo")
+        .ok()
+        .and_then(|t| {
+            t.lines()
+                .find(|l| l.starts_with("MemTotal:"))
+                .and_then(|l| l.split_whitespace().nth(1))
+                .and_then(|k| k.parse::<u64>().ok())
+        })
+        .map(|kb| kb / 1048576)
+        .unwrap_or(0);
+    format!(
+        "{model}, {} logical CPUs, {mem_gb} GB",
+        slean_oracle::machine::cpus()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::corpus::compare::NormalizedLog;
+    use slean_oracle::process::{Exit, Usage};
+
+    fn run(wall: f64, faults: u64) -> SideRun {
+        SideRun {
+            exit: Exit::Code(0),
+            usage: Usage {
+                wall_s: wall,
+                user_s: 0.0,
+                sys_s: 0.0,
+                max_rss_kb: 1048576,
+                major_faults: faults,
+                instructions: None,
+                cycles: None,
+                load1: None,
+            },
+            log: NormalizedLog::default(),
+            outputs: Default::default(),
+            lake_path: vec!["native: lake build".into()],
+            tree: None,
+            stdout: "o".into(),
+            stderr: "e".into(),
+            started_unix: 0,
+        }
+    }
+
+    /// spec 041 FR6: the fastest run without major faults counts, and a speedup is reported only
+    /// for packages whose builds agree.
+    #[test]
+    fn speedups_come_from_the_best_clean_runs_of_agreeing_packages() {
+        let mut p = PackageResult {
+            name: "a/b".into(),
+            rev: "0".repeat(40),
+            category: String::new(),
+            targets: vec![],
+            verdict: Verdict::Identical,
+            problems: vec![],
+            prepared: None,
+            reference: vec![run(10.0, 0), run(8.0, 5000), run(9.0, 3)],
+            reference_cached: false,
+            slean: vec![run(4.5, 0), run(6.0, 0)],
+            olean_diffs: vec![],
+        };
+        assert_eq!(best(&p.reference).unwrap().usage.wall_s, 9.0);
+        assert_eq!(p.speedup(), Some(2.0));
+        assert_eq!(p.lake_path(), "native");
+        p.verdict = Verdict::Differs;
+        assert_eq!(p.speedup(), None);
+        let all_faulty = [run(3.0, 500), run(2.0, 900)];
+        assert_eq!(best(&all_faulty).unwrap().usage.wall_s, 2.0);
+    }
+
+    /// spec 041 FR7: the table and totals come from the runs; no hostname reaches the report.
+    #[test]
+    fn reports_are_computed_from_the_runs() {
+        let p = |name: &str, r: f64, s: f64| PackageResult {
+            name: name.into(),
+            rev: "0".repeat(40),
+            category: "tactics".into(),
+            targets: vec![],
+            verdict: Verdict::Identical,
+            problems: vec![],
+            prepared: None,
+            reference: vec![run(r, 0)],
+            reference_cached: false,
+            slean: vec![run(s, 0)],
+            olean_diffs: vec![],
+        };
+        let rep = Report {
+            tier: "smoke".into(),
+            manifest: "corpus/v4.36-tier1.json".into(),
+            reference: "Lean (version 4.36.0)".into(),
+            slean: Some("abc".into()),
+            jobs: 12,
+            rounds: 1,
+            cpus: None,
+            machine: machine(),
+            started_utc: "2026-12-12T07:00:00Z".into(),
+            packages: vec![p("x/a", 10.0, 5.0), p("x/b", 10.0, 20.0)],
+        };
+        let md = rep.markdown();
+        assert!(md.contains("| x/a | tactics | identical | 0 | 0 |"), "{md}");
+        assert!(md.contains("2.00x") && md.contains("0.50x"), "{md}");
+        assert!(md.contains("Geometric mean speedup over the 2 agreeing packages"));
+        assert!(md.contains(": 1.000x"), "{md}");
+        assert!(md.contains("Verdicts: 2 identical"));
+        let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
+        if !host.trim().is_empty() {
+            assert!(!md.contains(host.trim()));
+        }
+        assert_eq!(geomean(&[]), None);
+        assert_eq!(secs(125.0), "2m05s");
+    }
+}
