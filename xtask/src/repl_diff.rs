@@ -26,7 +26,7 @@ pub const USAGE: &str = "\
       PATH), outputs compared byte for byte: the reference suite (DIR/test/*.in, run in DIR),
       the generated inputs (each in a fresh directory), pickles written by each side and read by
       each (FR3), slean's extensions against the requests they stand for (`--suites extensions`;
-      FR7: a tactic batch against its tactics one by one), and recorded sessions (DIR2/*.in, with
+      FR7, FR8: a batch against its items one by one), and recorded sessions (DIR2/*.in, with
       --sessions DIR2). Fails on any difference; outputs under OUT (default
       $TMPDIR/slean-repl-diff).
   repl inputs --out DIR
@@ -772,6 +772,80 @@ fn extension_suite(sides: &Sides, out: &Path, timeout_s: u64) -> Result<Vec<Row>
     }
     row(
         "after-batch".into(),
+        r.get(1 + n).is_some() && r.get(1 + n) == c.get(2),
+    );
+    rows.extend(command_batch_rows(sides, &dir, timeout_s)?);
+    Ok(rows)
+}
+
+/// The `extensions` suite's command batch (spec 034 FR8): a new environment, a command on it
+/// (made by the batch), commands on an environment from before the batch, an error, and an
+/// unknown environment.
+const COMMAND_SETUP: &str = "{\"cmd\": \"def base := 10\"}\n\n";
+const BATCH_COMMANDS: &[&str] = &[
+    "{\"cmd\": \"def a := 1\"}",
+    "{\"cmd\": \"theorem s : a = 1 := by sorry\", \"env\": 1}",
+    "{\"cmd\": \"example : 2 + 2 = 4 := by decide\", \"env\": 0}",
+    "{\"cmd\": \"theorem u (n : Nat) : n + 0 = n := by simp\", \"env\": 0, \"allTactics\": true}",
+    "{\"cmd\": \"theorem bad : False := by simp\", \"env\": 0}",
+    "{\"cmd\": \"#check base\", \"env\": 99}",
+];
+
+/// spec 034 FR8: a command batch from the candidate against the same commands sent one by one
+/// to the reference, and a request after the batch that must see the same ids.
+fn command_batch_rows(sides: &Sides, dir: &Path, timeout_s: u64) -> Result<Vec<Row>, String> {
+    let after = "{\"cmd\": \"#check s\\n#eval a + base\", \"env\": 2}\n\n";
+    let mut single = COMMAND_SETUP.to_string();
+    for c in BATCH_COMMANDS {
+        single.push_str(c);
+        single.push_str("\n\n");
+    }
+    single.push_str(after);
+    let batch = format!(
+        "{COMMAND_SETUP}{{\"slean\": {{\"commands\": [{}]}}}}\n\n{after}",
+        BATCH_COMMANDS.join(", ")
+    );
+    let (rs, rc) = &sides.reference;
+    let (cs, cc) = &sides.candidate;
+    let fi = dir.join("command-single.in");
+    let fb = dir.join("command-batch.in");
+    std::fs::write(&fi, &single).map_err(|e| e.to_string())?;
+    std::fs::write(&fb, &batch).map_err(|e| e.to_string())?;
+    let (ri, ci) = (
+        dir.join("command-reference.out"),
+        dir.join("command-candidate.out"),
+    );
+    let rexit = run_one(rs, dir, rc, &fi, &ri, timeout_s, RUN_ENV)?;
+    let cexit = run_one(cs, dir, cc, &fb, &ci, timeout_s, RUN_ENV)?;
+    let r = responses(&std::fs::read(&ri).map_err(|e| e.to_string())?);
+    let c = responses(&std::fs::read(&ci).map_err(|e| e.to_string())?);
+    let n = BATCH_COMMANDS.len();
+    let results = c
+        .get(1)
+        .and_then(|b| b.get("slean"))
+        .and_then(|s| s.get("results"))
+        .and_then(|v| v.as_array())
+        .cloned()
+        .unwrap_or_default();
+    let mut rows = vec![];
+    let mut row = |test: String, identical: bool| {
+        rows.push(Row {
+            suite: "extensions".into(),
+            test,
+            identical,
+            reference_as_expected: None,
+            exits: [rexit.clone(), cexit.clone()],
+        })
+    };
+    row("command-setup".into(), r.first() == c.first());
+    for k in 0..n {
+        row(
+            format!("command-batch-result-{k}"),
+            results.get(k).is_some() && results.get(k) == r.get(1 + k),
+        );
+    }
+    row(
+        "after-command-batch".into(),
         r.get(1 + n).is_some() && r.get(1 + n) == c.get(2),
     );
     Ok(rows)

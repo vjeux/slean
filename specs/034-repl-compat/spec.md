@@ -30,6 +30,8 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 
 *Tactic batch (FR7):* `{"proofState": n, "slean": {"tactics": ["t₁", …, "tₖ"]}}` is answered with `{"slean": {"results": [r₁, …, rₖ]}}`, each `rᵢ` the response `{"tactic": "tᵢ", "proofState": n}` would get (an error response included), the new proof states numbered as if the k requests had come one after the other in list order. An unknown `n` gets the reference's `{"message": "Unknown proof state."}`.
 
+*Command batch (FR8):* `{"slean": {"commands": [c₁, …, cₖ]}}`, each `cᵢ` a command request object (`cmd`, `env`, and the options), is answered with `{"slean": {"results": [r₁, …, rₖ]}}`, each `rᵢ` the response `cᵢ` would get as its own request, the new environments and proof states numbered as if the k requests had come one after the other in list order. The items run in parallel except one naming an environment that an earlier item of the batch makes, which runs once that item is recorded. An item that is not a command object gets the reference's decoding message as its result, and an item whose own request would end the session gets `{"message": "uncaught exception: …"}` instead.
+
 ## Verification plan
 
 | Req | Verification | Level |
@@ -41,7 +43,7 @@ Most AI provers drive Lean through the community REPL (leanprover-community/repl
 | FR5 | `repl_diff_generated_inputs_cover_the_edge_cases`, `repl_diff_reports_differing_outputs`; `xtask repl diff` | unit, integration, corpus |
 | FR6 | TODO | integration |
 | FR7 | `xtask repl diff --suites extensions` (each batch result against its tactic sent alone to the reference, and the ids after the batch) | integration |
-| FR8 | TODO | integration |
+| FR8 | `xtask repl diff --suites extensions` (each batch result against its command sent alone to the reference, an item on an environment of the batch, and the ids after the batch) | integration |
 | FR9 | TODO | integration |
 | FR10 | TODO | integration |
 | FR11 | TODO | integration |

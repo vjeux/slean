@@ -14,6 +14,7 @@ mod ext;
 mod infotree;
 mod infotree_json;
 mod pickle;
+mod share;
 mod snapshots;
 mod tactic;
 
@@ -68,6 +69,8 @@ pub enum Input {
         proof_state: Nat,
         tactics: Vec<String>,
     },
+    /// spec 034 FR8: commands checked together (`slean.commands`), each item a `REPL.Command`.
+    CommandBatch(Vec<Json>),
     /// A request whose `slean` object is not one `slean repl` understands.
     ExtError(String),
 }
@@ -166,6 +169,14 @@ pub fn parse(query: &str) -> Result<Input, Uncaught> {
     match ext::parse_ext(&j) {
         Err(e) => return Ok(Input::ExtError(e)),
         Ok(Some(e)) => {
+            if e.tactics.is_some() && e.commands.is_some() {
+                return Ok(Input::ExtError(
+                    "slean: a request is one batch, of `tactics` or of `commands`".into(),
+                ));
+            }
+            if let Some(items) = e.commands {
+                return Ok(Input::CommandBatch(items));
+            }
             if let Some(tactics) = e.tactics {
                 let s = Fields {
                     j: &j,
@@ -344,6 +355,7 @@ pub fn run_input(state: &mut State, input: Input) -> Result<Json, Uncaught> {
             Some(i) => Ok(ext::run_tactic_batch(state, i, &tactics)),
         },
         Input::ExtError(e) => Ok(error_value(&e)),
+        Input::CommandBatch(items) => Ok(ext::run_command_batch(state, &items)),
         Input::Command { opts, env, cmd } => {
             if unknown_env(state, &env) {
                 return Ok(error_value("Unknown environment."));
@@ -526,4 +538,14 @@ pub(crate) fn sysroot() -> Result<lean_types::init::system::file_path::FilePath,
         .and_then(|bin| bin.parent())
         .ok_or_else(|| format!("{}: no prefix above its directory", exe.display()))?;
     Ok(FilePath::mk(LString::new(&prefix.to_string_lossy())))
+}
+
+/// A JSON object as a `REPL.Command` (its derived `FromJson`): options, environment, command.
+pub(crate) fn decode_command(j: &Json) -> Result<(CommandOptions, Option<Nat>, String), String> {
+    let s = Fields {
+        j,
+        structure: "REPL.Command",
+    };
+    let opts = s.options()?;
+    Ok((opts, s.opt("env", Fields::nat)?, s.string("cmd")?))
 }

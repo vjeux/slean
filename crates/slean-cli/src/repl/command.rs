@@ -147,6 +147,148 @@ fn nonempty(fields: &mut Vec<(&'static str, Json)>, k: &'static str, l: Vec<Json
     }
 }
 
+/// A tactic of `allTactics` with its goals, text, range and used constants, before its proof
+/// state gets its id.
+pub struct PendingTactic {
+    pub pos: Position,
+    pub end_pos: Position,
+    pub goals: String,
+    pub tactic: String,
+    pub used: Vec<String>,
+    pub local: usize,
+}
+
+/// What `runCommand` computes once the input is processed, before ids are assigned: the
+/// messages, the `sorry`s (the root goals' after them), the tactics, the environment to record,
+/// and the info trees' JSON (or the error exporting them, which ends the session once the
+/// environment is recorded, as in the reference).
+pub struct CommandData {
+    pub messages: Vec<Json>,
+    pub sorries: Vec<PendingSorry>,
+    pub tactics: Vec<PendingTactic>,
+    pub snapshot: CommandSnapshot,
+    pub infotree: Result<Option<Vec<Json>>, Uncaught>,
+}
+
+/// A command's outcome: the answer when processing the input failed (the reference catches
+/// that), else the proof states it made in recording order and its data (or the uncaught error
+/// that stopped it).
+pub enum CommandOutcome {
+    Answer(Json),
+    Data {
+        rec: Vec<super::snapshots::ProofSnapshot>,
+        data: Result<CommandData, Uncaught>,
+    },
+}
+
+/// `runCommand` (REPL/Main.lean) up to the ids, on the given environment's snapshot (a fresh
+/// environment from the input's header when none).
+pub fn compute_command(
+    snapshot: Option<&CommandSnapshot>,
+    opts: &CommandOptions,
+    cmd: &str,
+) -> CommandOutcome {
+    let processed = match process_input(cmd, snapshot.map(|s| &s.cmd_state)) {
+        Ok(p) => p,
+        Err(e) => {
+            let msg = lean_calls::init::system::io_error::to_string(e);
+            return CommandOutcome::Answer(error_value(msg.as_str()));
+        }
+    };
+    let mut rec = vec![];
+    let data = command_data(&mut rec, snapshot, opts, processed);
+    CommandOutcome::Data { rec, data }
+}
+
+fn command_data(
+    rec: &mut Vec<super::snapshots::ProofSnapshot>,
+    snapshot: Option<&CommandSnapshot>,
+    opts: &CommandOptions,
+    processed: Processed,
+) -> Result<CommandData, Uncaught> {
+    let messages: Vec<Json> = processed.messages.iter().map(message_json).collect();
+    let env = processed.initial.env().clone();
+    let mut sorries = compute_sorries(rec, &processed.trees, Some(env.clone()), None)?;
+    if opts.root_goals == Some(true) {
+        sorries.extend(compute_root_goal_sorries(
+            rec,
+            &processed.trees,
+            Some(env.clone()),
+        )?);
+    }
+    let tactics = if opts.all_tactics == Some(true) {
+        compute_tactics(rec, &processed.trees, Some(env.clone()))?
+    } else {
+        vec![]
+    };
+    let json_trees = super::infotree_json::selected(&processed.trees, opts.infotree.as_deref());
+    let infotree = if json_trees.is_empty() {
+        Ok(None)
+    } else {
+        json_trees
+            .iter()
+            .map(|t| super::infotree_json::to_json(t, None))
+            .collect::<Result<Vec<_>, _>>()
+            .map(Some)
+    };
+    Ok(CommandData {
+        messages,
+        sorries,
+        tactics,
+        snapshot: CommandSnapshot {
+            cmd_state: processed.after,
+            cmd_context: snapshot
+                .map(|s| s.cmd_context.clone())
+                .unwrap_or_else(super::pickle::default_command_context),
+        },
+        infotree,
+    })
+}
+
+/// A computed command's proof states and environment recorded, ids from the next free ones in
+/// order, and its response (`CommandResponse`'s instance).
+pub fn emit_command(state: &mut State, outcome: CommandOutcome) -> Result<Json, Uncaught> {
+    let (rec, data) = match outcome {
+        CommandOutcome::Answer(j) => return Ok(j),
+        CommandOutcome::Data { rec, data } => (rec, data),
+    };
+    let base = state.proof_states.len();
+    state.proof_states.extend(rec);
+    let d = data?;
+    let id = state.cmd_states.len();
+    state.cmd_states.push(d.snapshot);
+    let sorries: Vec<Json> = d
+        .sorries
+        .iter()
+        .map(|s| sorry_json(&s.goal, &s.pos, &s.end_pos, Some(base + s.local)))
+        .collect();
+    let tactics: Vec<Json> = d
+        .tactics
+        .iter()
+        .map(|t| {
+            mk_obj(vec![
+                ("pos", pos_json(&t.pos)),
+                ("endPos", pos_json(&t.end_pos)),
+                ("goals", jstr(&t.goals)),
+                ("tactic", jstr(&t.tactic)),
+                ("proofState", jnat(&Nat::small(base + t.local))),
+                (
+                    "usedConstants",
+                    Json::arr(LArray::from_vec(t.used.iter().map(|u| jstr(u)).collect())),
+                ),
+            ])
+        })
+        .collect();
+    let mut fields = vec![("env", jnat(&Nat::small(id)))];
+    nonempty(&mut fields, "messages", d.messages);
+    nonempty(&mut fields, "sorries", sorries);
+    nonempty(&mut fields, "tactics", tactics);
+    if let Some(js) = d.infotree? {
+        fields.push(("infotree", Json::arr(LArray::from_vec(js))));
+    }
+    Ok(mk_obj(fields))
+}
+
 /// `runCommand` (REPL/Main.lean) once its environment is known to exist.
 pub fn run_command(
     state: &mut State,
@@ -158,49 +300,8 @@ pub fn run_command(
         .as_ref()
         .and_then(|e| super::index(e, state.cmd_states.len()))
         .map(|i| state.cmd_states[i].clone());
-    let processed = match process_input(cmd, snapshot.as_ref().map(|s| &s.cmd_state)) {
-        Ok(p) => p,
-        Err(e) => {
-            let msg = lean_calls::init::system::io_error::to_string(e);
-            return Ok(error_value(msg.as_str()));
-        }
-    };
-    let messages: Vec<Json> = processed.messages.iter().map(message_json).collect();
-    let env = processed.initial.env().clone();
-    let mut sorries = sorries_json(state, &processed.trees, Some(env.clone()), None)?;
-    if opts.root_goals == Some(true) {
-        sorries.extend(root_goals_sorries(
-            state,
-            &processed.trees,
-            Some(env.clone()),
-        )?);
-    }
-    let tactics = if opts.all_tactics == Some(true) {
-        tactics_json(state, &processed.trees, Some(env.clone()))?
-    } else {
-        vec![]
-    };
-    let id = state.cmd_states.len();
-    state.cmd_states.push(CommandSnapshot {
-        cmd_state: processed.after,
-        cmd_context: snapshot
-            .map(|s| s.cmd_context)
-            .unwrap_or_else(super::pickle::default_command_context),
-    });
-    let mut fields = vec![("env", jnat(&Nat::small(id)))];
-    nonempty(&mut fields, "messages", messages);
-    nonempty(&mut fields, "sorries", sorries);
-    nonempty(&mut fields, "tactics", tactics);
-    // After the environment is recorded, as in the reference (an export error ends the session).
-    let json_trees = super::infotree_json::selected(&processed.trees, opts.infotree.as_deref());
-    if !json_trees.is_empty() {
-        let mut js = vec![];
-        for t in &json_trees {
-            js.push(super::infotree_json::to_json(t, None)?);
-        }
-        fields.push(("infotree", Json::arr(LArray::from_vec(js))));
-    }
-    Ok(mk_obj(fields))
+    let outcome = compute_command(snapshot.as_ref(), opts, cmd);
+    emit_command(state, outcome)
 }
 
 /// `toJson (Sorry.of goal pos endPos proofState)` (REPL/JSON.lean's instance): the goal, the
@@ -312,24 +413,6 @@ pub struct PendingSorry {
     pub local: usize,
 }
 
-/// `sorries trees env? rootGoals?` (REPL/Main.lean): the `sorry`s' JSON, their proof states
-/// recorded in order (those made before an error too, as in the reference).
-pub fn sorries_json(
-    state: &mut State,
-    trees: &[InfoTree],
-    env: Option<lean_types::lean::environment::LeanEnvironment>,
-    root_goals: Option<Vec<lean_types::lean::expr::MVarId>>,
-) -> Result<Vec<Json>, Uncaught> {
-    let mut rec = vec![];
-    let r = compute_sorries(&mut rec, trees, env, root_goals);
-    let base = state.proof_states.len();
-    state.proof_states.extend(rec);
-    Ok(r?
-        .into_iter()
-        .map(|s| sorry_json(&s.goal, &s.pos, &s.end_pos, Some(base + s.local)))
-        .collect())
-}
-
 fn io_uncaught(e: IoError) -> Uncaught {
     Uncaught(
         lean_calls::init::system::io_error::to_string(e)
@@ -339,12 +422,12 @@ fn io_uncaught(e: IoError) -> Uncaught {
 }
 
 /// `collectRootGoalsAsSorries trees env?` (REPL/Main.lean): each outermost tactic's goals as a
-/// `sorry` at its start, with a proof state.
-pub fn root_goals_sorries(
-    state: &mut State,
+/// `sorry` at its start, its proof state pushed on `rec`.
+pub fn compute_root_goal_sorries(
+    rec: &mut Vec<super::snapshots::ProofSnapshot>,
     trees: &[InfoTree],
     env: Option<lean_types::lean::environment::LeanEnvironment>,
-) -> Result<Vec<Json>, Uncaught> {
+) -> Result<Vec<PendingSorry>, Uncaught> {
     let mut out = vec![];
     for t in trees {
         for (ctx, goals, pos) in super::infotree::root_goals(t) {
@@ -358,26 +441,25 @@ pub fn root_goals_sorries(
             )
             .map_err(io_uncaught)?;
             let goals = super::snapshots::context_pp_goals(&ctx, &goals).map_err(io_uncaught)?;
-            let id = state.proof_states.len();
-            state.proof_states.push(snapshot);
-            out.push(sorry_json(
-                goals.trim_matches(super::is_ascii_ws),
-                &pos,
-                &pos,
-                Some(id),
-            ));
+            rec.push(snapshot);
+            out.push(PendingSorry {
+                goal: goals.trim_matches(super::is_ascii_ws).to_string(),
+                pos: pos.clone(),
+                end_pos: pos,
+                local: rec.len() - 1,
+            });
         }
     }
     Ok(out)
 }
 
 /// `tactics trees env?` (REPL/Main.lean): each original substantive tactic with its goals, its
-/// text, its range, a proof state and the constants its proof uses (the derived `ToJson`).
-pub fn tactics_json(
-    state: &mut State,
+/// text, its range and the constants its proof uses, its proof state pushed on `rec`.
+pub fn compute_tactics(
+    rec: &mut Vec<super::snapshots::ProofSnapshot>,
     trees: &[InfoTree],
     env: Option<lean_types::lean::environment::LeanEnvironment>,
-) -> Result<Vec<Json>, Uncaught> {
+) -> Result<Vec<PendingTactic>, Uncaught> {
     let mut out = vec![];
     for t in trees {
         for ft in super::infotree::tactics(t) {
@@ -393,26 +475,23 @@ pub fn tactics_json(
             let goals =
                 super::snapshots::context_pp_goals(&ft.ctx, &ft.goals).map_err(io_uncaught)?;
             let tactic = super::snapshots::pp_tactic(&ft.ctx, &ft.stx).map_err(io_uncaught)?;
-            let id = state.proof_states.len();
-            state.proof_states.push(snapshot);
-            let used: Vec<Json> = ft
-                .used_constants
-                .iter()
-                .map(|n| {
-                    jstr(
+            rec.push(snapshot);
+            out.push(PendingTactic {
+                pos: ft.pos,
+                end_pos: ft.end_pos,
+                goals: goals.trim_matches(super::is_ascii_ws).to_string(),
+                tactic,
+                used: ft
+                    .used_constants
+                    .iter()
+                    .map(|n| {
                         lean_calls::init::data::to_string::name::to_string(n.clone(), true)
-                            .as_str(),
-                    )
-                })
-                .collect();
-            out.push(mk_obj(vec![
-                ("pos", pos_json(&ft.pos)),
-                ("endPos", pos_json(&ft.end_pos)),
-                ("goals", jstr(goals.trim_matches(super::is_ascii_ws))),
-                ("tactic", jstr(&tactic)),
-                ("proofState", jnat(&Nat::small(id))),
-                ("usedConstants", Json::arr(LArray::from_vec(used))),
-            ]));
+                            .as_str()
+                            .to_string()
+                    })
+                    .collect(),
+                local: rec.len() - 1,
+            });
         }
     }
     Ok(out)

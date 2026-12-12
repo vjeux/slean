@@ -16,14 +16,16 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// The extension fields of a request (its `slean` object).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Default)]
 pub struct Ext {
     /// FR7: the tactics of a tactic batch.
     pub tactics: Option<Vec<String>>,
+    /// FR8: the commands of a command batch (each a `REPL.Command` object).
+    pub commands: Option<Vec<Json>>,
 }
 
 /// The fields `slean` may hold.
-const KNOWN: &[&str] = &["tactics"];
+const KNOWN: &[&str] = &["tactics", "commands"];
 
 /// The request's `slean` object: `None` when it has none (or `null`); an error for anything
 /// but an object of known fields.
@@ -49,6 +51,12 @@ pub fn parse_ext(j: &Json) -> Result<Option<Ext>, String> {
                     }
                 }
                 ext.tactics = Some(ts);
+            }
+            "commands" => {
+                let JsonView::Arr { elems } = v.view() else {
+                    return Err("slean: `commands` must be an array of command objects".into());
+                };
+                ext.commands = Some(elems.iter().cloned().collect());
             }
             other => {
                 return Err(format!(
@@ -271,6 +279,128 @@ pub fn run_tactic_batch(state: &mut State, i: usize, tactics: &[String]) -> Json
         results.push(match emit_step(state, step) {
             Ok(j) => j,
             Err(Uncaught(e)) => error_value(&format!("Lean error:\n{e}")),
+        });
+    }
+    mk_obj(vec![(
+        "slean",
+        mk_obj(vec![("results", Json::arr(LArray::from_vec(results)))]),
+    )])
+}
+
+/// A command batch's shared work: each item's environment (when it exists before the batch)
+/// and decoded command, the next item to take, and each item's computed outcome.
+struct CommandWork {
+    items: Vec<
+        Option<(
+            Option<super::share::SharedCmdSnapshot>,
+            super::CommandOptions,
+            String,
+        )>,
+    >,
+    next: AtomicUsize,
+    results: Mutex<Vec<Option<super::share::SharedCommand>>>,
+}
+
+impl CommandWork {
+    fn drain(&self) {
+        loop {
+            let k = self.next.fetch_add(1, Ordering::SeqCst);
+            if k >= self.items.len() {
+                return;
+            }
+            let Some((snap, opts, cmd)) = &self.items[k] else {
+                continue;
+            };
+            let snapshot = snap.as_ref().map(|s| s.get());
+            let outcome = super::command::compute_command(snapshot.as_ref(), opts, cmd);
+            let shared = super::share::SharedCommand::new(outcome);
+            self.results.lock().unwrap_or_else(|e| e.into_inner())[k] = Some(shared);
+        }
+    }
+}
+
+/// FR8: the items that name an environment existing before the batch (or none) checked on the
+/// task pool; then the responses in list order, each as its own request would get it, the new
+/// environments and proof states numbered in list order. An item naming an environment made
+/// by an earlier item of the batch is checked once that one is recorded; one that is not a
+/// command gets the reference's decoding error; one whose own request would end the session gets
+/// that error as its response.
+pub fn run_command_batch(state: &mut State, items: &[Json]) -> Json {
+    let n = items.len();
+    let known = state.cmd_states.len();
+    let decoded: Vec<Result<(super::CommandOptions, Option<Nat>, String), String>> =
+        items.iter().map(super::decode_command).collect();
+    // The items checked in parallel: decoded, on no environment or one recorded before the batch.
+    let parallel: Vec<
+        Option<(
+            Option<super::share::SharedCmdSnapshot>,
+            super::CommandOptions,
+            String,
+        )>,
+    > = decoded
+        .iter()
+        .map(|d| match d {
+            Ok((opts, env, cmd)) => match env {
+                None => Some((None, opts.clone(), cmd.clone())),
+                Some(e) => super::index(e, known).map(|i| {
+                    (
+                        Some(super::share::SharedCmdSnapshot::new(&state.cmd_states[i])),
+                        opts.clone(),
+                        cmd.clone(),
+                    )
+                }),
+            },
+            Err(_) => None,
+        })
+        .collect();
+    let work = Arc::new(CommandWork {
+        items: parallel,
+        next: AtomicUsize::new(0),
+        results: Mutex::new((0..n).map(|_| None).collect()),
+    });
+    let workers = std::thread::available_parallelism()
+        .map(|p| p.get())
+        .unwrap_or(4)
+        .min(n.max(1));
+    let tasks: Vec<lean_types::Task<Obj>> = (0..workers)
+        .map(|_| {
+            let w = work.clone();
+            let act = lean_obj::closure::Closure::from_fn(1, move |_world| {
+                w.drain();
+                lean_obj::closure::est_out(Ok::<Obj, Obj>(Obj::boxed(0)))
+            });
+            let t = lean_calls::init::system::io::io_as_task::<Obj>(
+                act.into_obj(),
+                Nat::small(PRIO_MAX),
+            );
+            lean_types::Task::from_obj(t.into_obj())
+        })
+        .collect();
+    for t in &tasks {
+        t.get();
+    }
+    let mut computed = std::mem::take(&mut *work.results.lock().unwrap_or_else(|e| e.into_inner()));
+    let mut results = vec![];
+    for (k, d) in decoded.into_iter().enumerate() {
+        let r = match d {
+            Err(e) => Ok(error_value(&format!(
+                "Could not parse as a valid JSON command:\n{e}"
+            ))),
+            Ok((opts, env, cmd)) => match computed[k].take() {
+                Some(c) => super::command::emit_command(state, c.get()),
+                // An item on an environment of this batch: checked now, in order.
+                None => match env
+                    .as_ref()
+                    .and_then(|e| super::index(e, state.cmd_states.len()))
+                {
+                    Some(_) => super::command::run_command(state, &opts, env, &cmd),
+                    None => Ok(error_value("Unknown environment.")),
+                },
+            },
+        };
+        results.push(match r {
+            Ok(j) => j,
+            Err(Uncaught(e)) => error_value(&format!("uncaught exception: {e}")),
         });
     }
     mk_obj(vec![(
