@@ -265,8 +265,9 @@ pub trait Env: Send + Sync {
     }
 
     /// Compiles `code`, which ran often in the interpreter, and the interpreted code it calls,
-    /// to native code (setting their [`Code::jit`]), if this environment can (`SLEAN_JIT=1`).
-    /// `known`: the functions the interpreter resolved, the only ones the compiler looks up.
+    /// to native code (setting their [`Code::jit`]), if this environment can (the JIT, on unless
+    /// `SLEAN_JIT=0`). `known`: the functions the interpreter resolved, the only ones the
+    /// compiler looks up.
     fn jit_compile(&self, _code: &Code, _known: &KnownCodes) {}
 
     /// A copy of this environment holding references to the objects it reads, for an
@@ -277,28 +278,28 @@ pub trait Env: Send + Sync {
     }
 }
 
-/// Whether hot interpreted code is compiled to native code: only with `SLEAN_JIT=1` (spec 015
-/// FR3); heartbeats then differ from Lean's interpreter.
+/// Whether hot interpreted code is compiled to native code: unless `SLEAN_JIT=0` (spec 015
+/// FR3); heartbeats then differ from Lean's interpreter (fewer, FR2).
 pub fn jit_enabled() -> bool {
     static E: OnceLock<bool> = OnceLock::new();
     *E.get_or_init(|| jit_enabled_by(std::env::var_os("SLEAN_JIT").as_deref()))
 }
 
-/// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: on only when it is `1`.
+/// spec 015 FR3: the JIT switch for a value of `SLEAN_JIT`: off only when it is `0`.
 fn jit_enabled_by(v: Option<&std::ffi::OsStr>) -> bool {
-    v.is_some_and(|v| v == "1")
+    !v.is_some_and(|v| v == "0")
 }
 
 #[cfg(test)]
 mod jit_switch_tests {
-    /// spec 015 FR3: the JIT is opt-in: on only with `SLEAN_JIT=1`.
+    /// spec 015 FR3: the JIT is on by default: off only with `SLEAN_JIT=0`.
     #[test]
-    fn jit_is_off_unless_slean_jit_is_one() {
+    fn jit_is_on_unless_slean_jit_is_zero() {
         use std::ffi::OsStr;
-        assert!(!super::jit_enabled_by(None));
-        assert!(!super::jit_enabled_by(Some(OsStr::new(""))));
-        assert!(!super::jit_enabled_by(Some(OsStr::new("0"))));
+        assert!(super::jit_enabled_by(None));
+        assert!(super::jit_enabled_by(Some(OsStr::new(""))));
         assert!(super::jit_enabled_by(Some(OsStr::new("1"))));
+        assert!(!super::jit_enabled_by(Some(OsStr::new("0"))));
     }
 }
 
@@ -1252,7 +1253,7 @@ impl Interp {
     }
 
     /// Counts a run of `code`, a call or a loop iteration, and compiles it with the interpreted
-    /// code it calls once it ran [`jit_threshold`] times (`SLEAN_JIT=1`, spec 015 FR12). A
+    /// code it calls once it ran [`jit_threshold`] times (spec 015 FR12). A
     /// constant (no parameters) runs once per interpreter and is never compiled.
     fn note_run(&self, code: &Code) {
         if !code.params.is_empty()
