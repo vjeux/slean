@@ -264,11 +264,16 @@ pub fn eval_sym_d_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             })?;
         let (result, dsimp_state) = (res.fst().clone(), res.snd().clone());
         let key = cache_key.clone();
+        // In place: the cache (field 3) and its `Std.HashMap` (field 3) taken out of the state.
         crate::runtime::modify(t, move |s| {
-            let c = s.cache().clone();
             use lean_containers::HashMapExt;
-            let m = c.dsimp_state().clone().insert(key, dsimp_state);
-            s.with_cache(c.with_dsimp_state(m))
+            use slean_core::rt::fields::modify_field_as;
+            modify_field_as(
+                s,
+                3,
+                |s| s.cache(),
+                |c| modify_field_as(c, 3, |c| c.dsimp_state(), |m| m.insert(key, dsimp_state)),
+            )
         });
         match result.view() {
             ResultView::Rfl { .. } => throw_error(t, m!("`Sym.dsimp` made no progress")),

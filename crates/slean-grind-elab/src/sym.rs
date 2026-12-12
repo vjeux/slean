@@ -750,11 +750,16 @@ pub fn eval_sym_simp(t: &mut GrindTacticM<'_>, stx: Syntax) -> Res<()> {
             })?;
         let (simp_result, simp_state) = (res.fst().clone(), res.snd().clone());
         let key = cache_key.clone();
+        // In place: the cache (field 3) and its `Std.HashMap` (field 2) taken out of the state.
         modify(t, move |s| {
-            let c = s.cache().clone();
             use lean_containers::HashMapExt;
-            let m = c.simp_state().clone().insert(key, simp_state);
-            s.with_cache(c.with_simp_state(m))
+            use slean_core::rt::fields::modify_field_as;
+            modify_field_as(
+                s,
+                3,
+                |s| s.cache(),
+                |c| modify_field_as(c, 2, |c| c.simp_state(), |m| m.insert(key, simp_state)),
+            )
         });
         let mv = mvar_id.clone();
         let gr = lift_grind_m(t, move |g| {
