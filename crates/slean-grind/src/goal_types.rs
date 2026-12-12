@@ -46,6 +46,8 @@ pub(crate) mod gs_field {
     pub const EXPRS: usize = 2;
     pub const PARENTS: usize = 3;
     pub const CONGR_TABLE: usize = 4;
+    pub const APP_MAP: usize = 5;
+    pub const INDICES_FOUND: usize = 6;
     pub const TO_PROCESS: usize = 7;
     pub const FACTS: usize = 11;
     pub const EMATCH: usize = 13;

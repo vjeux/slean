@@ -68,9 +68,11 @@ pub fn goal_set_next_decl_to_end(m: &mut MetaM<'_>, g: Goal) -> Res<Goal> {
 pub fn set_next_decl_to_end(g: &mut GoalM<'_>) -> Res<()> {
     let goal = crate::handles::get_goal(g);
     let n = lctx_size(meta(g), &goal)?;
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone().with_next_decl_idx(n);
-        goal.with_to_goal_state(gs)
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let gs = gs.with_next_decl_idx(n);
+            gs
+        })
     });
     Ok(())
 }
@@ -147,12 +149,13 @@ pub fn add_new_raw_fact(
         }
     }
     let fact = NewRawFact::mk(proof, prop, generation, split_source, ematch_diag_source);
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        // `Std.Queue.enqueue v q`: `{ q with eList := v :: q.eList }`.
-        let q = gs.new_raw_facts().clone();
-        let q = q.clone().with_e_list(List::cons(fact, q.e_list().clone()));
-        goal.with_to_goal_state(gs.with_new_raw_facts(q))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            // `Std.Queue.enqueue v q`: `{ q with eList := v :: q.eList }`.
+            let q = gs.new_raw_facts().clone();
+            let q = q.clone().with_e_list(List::cons(fact, q.e_list().clone()));
+            gs.with_new_raw_facts(q)
+        })
     });
     Ok(())
 }

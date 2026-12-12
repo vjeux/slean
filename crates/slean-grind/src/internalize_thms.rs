@@ -159,19 +159,20 @@ pub fn activate_theorem(g: &mut GoalM<'_>, thm: EMatchTheorem, generation: Nat) 
             ))
         })?;
     }
-    g.state().update(|goal| {
-        let gs = goal.to_goal_state().clone();
-        let em = gs.ematch().clone();
-        let arr = em.new_thms().clone();
-        let em = em.with_new_thms(Obj::boxed(0));
-        let arr = lean_containers::PersistentArrayExt::push(
-            lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::cast_ref(
-                &arr,
-            )
-            .clone(),
-            thm,
-        );
-        goal.with_to_goal_state(gs.with_ematch(em.with_new_thms(arr.into_obj())))
+    crate::goal_types::modify_goal_state(g, |gsm| {
+        gsm.update(|gs| {
+            let em = gs.ematch().clone();
+            let arr = em.new_thms().clone();
+            let em = em.with_new_thms(Obj::boxed(0));
+            let arr = lean_containers::PersistentArrayExt::push(
+                lean_types::lean::data::persistent_array::PersistentArray::<EMatchTheorem>::cast_ref(
+                    &arr,
+                )
+                .clone(),
+                thm,
+            );
+            gs.with_ematch(em.with_new_thms(arr.into_obj()))
+        })
     });
     Ok(())
 }
@@ -186,10 +187,11 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
     let (thms, s) = (r.fst().clone(), r.snd().clone());
     {
         let s = s.clone();
-        g.state().update(|goal| {
-            let gs = goal.to_goal_state().clone();
-            let em = gs.ematch().clone().with_thm_map(s);
-            goal.with_to_goal_state(gs.with_ematch(em))
+        crate::goal_types::modify_goal_state(g, |gsm| {
+            gsm.update(|gs| {
+                let em = gs.ematch().clone().with_thm_map(s);
+                gs.with_ematch(em)
+            })
         });
     }
     for thm in thms.iter() {
@@ -223,18 +225,21 @@ fn activate_theorem_patterns(g: &mut GoalM<'_>, decl_name: &Name, generation: &N
             trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
                 Ok(m!("reinsert `", k.clone(), "`"))
             })?;
-            g.state().update(|goal| {
-                let gs = goal.to_goal_state().clone();
-                let em = gs.ematch().clone();
-                let map = em.thm_map().clone();
-                let em = em.with_thm_map(Obj::boxed(0));
-                let inst = INST_THEOREM_LIKE_E_MATCH_THEOREM.get().clone().into_obj();
-                let map = array_insert(
-                    lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(inst),
-                    map,
-                    thm.into_obj(),
-                );
-                goal.with_to_goal_state(gs.with_ematch(em.with_thm_map(map)))
+            crate::goal_types::modify_goal_state(g, |gsm| {
+                gsm.update(|gs| {
+                    let em = gs.ematch().clone();
+                    let map = em.thm_map().clone();
+                    let em = em.with_thm_map(Obj::boxed(0));
+                    let inst = INST_THEOREM_LIKE_E_MATCH_THEOREM.get().clone().into_obj();
+                    let map = array_insert(
+                        lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
+                            inst,
+                        ),
+                        map,
+                        thm.into_obj(),
+                    );
+                    gs.with_ematch(em.with_thm_map(map))
+                })
             });
         }
     }
@@ -329,10 +334,11 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
     let (thms, s) = (r.fst().clone(), r.snd().clone());
     {
         let s = s.clone();
-        g.state().update(|goal| {
-            let gs = goal.to_goal_state().clone();
-            let inj = gs.inj().clone().with_thms(s);
-            goal.with_to_goal_state(gs.with_inj(inj))
+        crate::goal_types::modify_goal_state(g, |gsm| {
+            gsm.update(|gs| {
+                let inj = gs.inj().clone().with_thms(s);
+                gs.with_inj(inj)
+            })
         });
     }
     for thm in thms.iter() {
@@ -366,18 +372,21 @@ fn activate_injective_theorems(g: &mut GoalM<'_>, decl_name: &Name, generation: 
             trace_goal(g, CLS_THEOREM_ACTIVATE.get(), |_| {
                 Ok(m!("reinsert `", k.clone(), "`"))
             })?;
-            g.state().update(|goal| {
-                let gs = goal.to_goal_state().clone();
-                let inj = gs.inj().clone();
-                let map = inj.thms().clone();
-                let inj = inj.with_thms(Obj::boxed(0));
-                let inst = INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
-                let map = array_insert(
-                    lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(inst),
-                    map,
-                    thm.into_obj(),
-                );
-                goal.with_to_goal_state(gs.with_inj(inj.with_thms(map)))
+            crate::goal_types::modify_goal_state(g, |gsm| {
+                gsm.update(|gs| {
+                    let inj = gs.inj().clone();
+                    let map = inj.thms().clone();
+                    let inj = inj.with_thms(Obj::boxed(0));
+                    let inst = INST_THEOREM_LIKE_INJECTIVE_THEOREM.get().clone().into_obj();
+                    let map = array_insert(
+                        lean_types::lean::meta::tactic::grind::theorems::TheoremLike::from_obj(
+                            inst,
+                        ),
+                        map,
+                        thm.into_obj(),
+                    );
+                    gs.with_inj(inj.with_thms(map))
+                })
             });
         }
     }
