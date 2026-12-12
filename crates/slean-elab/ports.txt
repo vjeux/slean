@@ -2109,6 +2109,10 @@ Lean.Elab.instToFormatAttribute._lam_0 = attributes::inst_to_format_attribute_fo
 _private.Lean.Elab.DeprecatedArg.0.Lean.Elab.addDeprecatedArgEntry = deprecated_arg::add_deprecated_arg_entry
 Lean.Elab.findDeprecatedArg? = deprecated_arg::find_deprecated_arg_q
 Lean.Elab.formatDeprecatedArgMsg = deprecated_arg::format_deprecated_arg_msg
+_private.Lean.Elab.InheritDoc.0.Lean.initFn._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = inherit_doc::init_fn
+_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_0._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = inherit_doc::init_fn_add (via Lean.Core.CoreM)
+_private.Lean.Elab.InheritDoc.0.Lean.initFn._lam_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = inherit_doc::init_fn_erase (via Lean.Core.CoreM)
+_private.Lean.Elab.InheritDoc.0.Lean.initFn._regBuiltin._private.Lean.Elab.InheritDoc.0.Lean.initFn.docString_1._@.Lean.Elab.InheritDoc.3339340806._hygCtx._hyg.2 = inherit_doc::init_fn_doc_string
 
 # Lean.Elab.ConfigEval.Commands (tactic-meta): its syntax declarations' parser descriptions
 Lean.Elab.ConfigEval.ensureEvalTermInstance = config_eval::commands::ensure_eval_term_instance
