@@ -1660,6 +1660,8 @@ _private.Lean.Parser.Term.Basic.0.Lean.Parser.Term.initFn._@.Lean.Parser.Term.Ba
 _private.Lean.Parser.Term.Basic.0.Lean.Parser.initFn._@.Lean.Parser.Term.Basic.1563126128._hygCtx._hyg.2 = gen_init::term_basic::init_fn_1563126128_2
 _private.Lean.Parser.Term.Basic.0.Lean.Parser.Tactic.initFn._@.Lean.Parser.Term.Basic.1911936479._hygCtx._hyg.2 = gen_init::term_basic::init_fn_1911936479_2
 
+# pending (runtime batch 32): _private.Lean.Parser.Command.0.Lean.Parser.Command.skipUntil = manual::skip_until
+
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Parser.Command.InternalSyntax.end_local_scope = gen_constants::c_l_lean_parser_command_internalsyntax_end_local_scope
 Lean.Parser.Command.declId._lam_0._closed_0._boxed_const_1 = gen_constants::c_l_lean_parser_command_declid_lam_0_closed_0_boxed_const_1

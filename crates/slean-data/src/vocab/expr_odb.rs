@@ -586,3 +586,31 @@ pub mod data_inst_entries {
         super::inst_entries::uint64_dec_eq_closure()
     }
 }
+
+/// `updateLet!Impl e newType newVal newBody newNondep` (private, src/Lean/Expr.lean:1961): `e`
+/// itself when its parts are pointer-equal to the new ones and its `nondep` flag is unchanged.
+pub fn update_let_bang_impl(e: Expr, t: Expr, v: Expr, b: Expr, nondep: bool) -> Expr {
+    use lean_types::lean::expr::{ExprApi as _, ExprView};
+    let same = |a: &Expr, b: &Expr| a.as_obj().ptr_eq(b.as_obj());
+    match e.view() {
+        ExprView::LetE {
+            decl_name,
+            r#type,
+            value,
+            body,
+            nondep: nd,
+        } => {
+            if same(r#type, &t) && same(value, &v) && same(body, &b) && nd == nondep {
+                e.clone()
+            } else {
+                Expr::let_e(decl_name.clone(), t, v, b, nondep)
+            }
+        }
+        _ => expr_panic(
+            "_private.Lean.Expr.0.Lean.Expr.updateLet!Impl",
+            1968,
+            22,
+            "let expression expected",
+        ),
+    }
+}

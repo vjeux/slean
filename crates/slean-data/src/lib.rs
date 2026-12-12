@@ -24,3 +24,4 @@ pub mod rec_depth_profile_startup;
 
 #[path = "gen/constants.rs"]
 pub mod gen_constants;
+pub mod inst_lambdas;
