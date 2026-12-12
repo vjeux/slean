@@ -24,12 +24,29 @@ pub fn mk_private_name_core(main_module: Name, n: Name) -> Name {
     )
 }
 
-/// `isPrivateName : Name → Bool`
+/// Whether `n` is a one-component name `_private`, read off the view: `privateHeader`'s only
+/// component, so `n == privateHeader` without a `Name.beq` call.
+fn is_header(pre: &Name, s: &LString) -> bool {
+    matches!(pre.view(), NameView::Anonymous) && s.as_bytes() == b"_private"
+}
+
+/// `isPrivateName : Name → Bool`: some `str` prefix of `n` is `privateHeader`, a one-component
+/// name, which holds exactly when `n`'s root component is the string `_private`. One walk to the
+/// root decides it, instead of a `Name.beq` against `privateHeader` at every component (global
+/// name resolution asks this of every name it looks up).
 pub fn is_private_name(n: &Name) -> bool {
-    match n.view() {
-        NameView::Str { pre, .. } => n == PRIVATE_HEADER.get() || is_private_name(pre),
-        NameView::Num { pre, .. } => is_private_name(pre),
-        _ => false,
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Str { pre, str } => {
+                if is_header(pre, str) {
+                    return true;
+                }
+                n = pre;
+            }
+            NameView::Num { pre, .. } => n = pre,
+            _ => return false,
+        }
     }
 }
 
@@ -41,13 +58,20 @@ pub fn is_private_prefix(n: &Name) -> bool {
     }
 }
 
-/// `isPrivatePrefix.go`
+/// `isPrivatePrefix.go`: `n` is `privateHeader` followed by `str` components only.
 pub fn is_private_prefix_go(n: &Name) -> bool {
-    n == PRIVATE_HEADER.get()
-        || match n.view() {
-            NameView::Str { pre, .. } => is_private_prefix_go(pre),
-            _ => false,
+    let mut n = n;
+    loop {
+        match n.view() {
+            NameView::Str { pre, str } => {
+                if is_header(pre, str) {
+                    return true;
+                }
+                n = pre;
+            }
+            _ => return false,
         }
+    }
 }
 
 /// `privateToUserNameAux` (private in Lean).
