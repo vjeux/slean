@@ -718,6 +718,10 @@ fn write_exports(args: &[String]) -> Result<(), String> {
         .map(|w| std::ffi::OsString::from(&w[1]))
         .collect();
     let force = args.iter().any(|a| a == "--force");
+    // `--init-gaps`: for each generated module left without `init_steps` (its compiled
+    // initializer runs: `xtask originals`' "original initializers"), print the computed constants
+    // that have no Rust behind it (spec 016 FR37's condition), the ports its init! steps wait for.
+    let init_gaps = args.iter().any(|a| a == "--init-gaps");
     // spec 016 FR46: `--constants` writes each crate's generated closed constants (src/gen/
     // constants.rs and ports.txt's generated section) instead of its exports, from every crate;
     // `--on` switches every generated entry on (the landing gate's switch).
@@ -1134,6 +1138,25 @@ fn write_exports(args: &[String]) -> Result<(), String> {
                     }
                     Step::Init(_) => true,
                 });
+                if init_gaps && !(computed || all_rust) {
+                    let gaps: Vec<String> = schedule
+                        .iter()
+                        .filter_map(|s| match s {
+                            Step::Constant { name, .. }
+                                if !ported.contains(c(name).as_str())
+                                    && by_name
+                                        .get(name)
+                                        .copied()
+                                        .and_then(boxed_literal)
+                                        .is_none() =>
+                            {
+                                Some(name.to_string())
+                            }
+                            _ => None,
+                        })
+                        .collect();
+                    eprintln!("init-gaps: {module}: {} ({})", gaps.len(), gaps.join(", "));
+                }
                 if computed || all_rust {
                     // spec 016 FR17: a closed term the port leaves to the original (only ported
                     // code reads it) gets no step either.
