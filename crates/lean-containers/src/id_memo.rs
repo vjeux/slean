@@ -12,10 +12,15 @@ use std::thread::LocalKey;
 /// only exclusive objects), so a hit returns exactly what the lookup returns. Two ways, so that
 /// two map versions can alternate (the environment's private and public `AsyncConsts`); a third
 /// map replaces the way used least recently, so a long-lived thread keeps at most two map
-/// versions alive.
+/// versions alive. A way's entries carry the generation of the map version they answer for: a
+/// new version bumps the way's generation instead of reallocating and releasing its slots (an
+/// environment-keyed memo switches versions on every update of the environment; 1500 `def`s
+/// switched tens of thousands of times), and an entry of an older generation is a miss until
+/// overwritten, which releases it.
 struct IdMemoWay<V> {
     map: Obj,
-    entries: Vec<Option<(Obj, V)>>,
+    generation: u64,
+    entries: Vec<Option<(u64, Obj, V)>>,
 }
 pub struct IdMemo<V> {
     ways: [Option<IdMemoWay<V>>; 2],
@@ -77,7 +82,7 @@ pub fn id_memoized_read<V: 'static, R>(
                     && way.map.ptr_eq(map)
                 {
                     let r = match &way.entries[slot] {
-                        Some((k, v)) if k.ptr_eq(key) => Some(read(v)),
+                        Some((g, k, v)) if *g == way.generation && k.ptr_eq(key) => Some(read(v)),
                         _ => None,
                     };
                     memo.last = w;
@@ -93,7 +98,7 @@ pub fn id_memoized_read<V: 'static, R>(
     }
     let v = lookup();
     let r = read(&v);
-    let entry = (key.clone(), v);
+    let key = key.clone();
     let _ = memo.try_with(|memo| {
         let Ok(mut memo) = memo.try_borrow_mut() else {
             return;
@@ -102,17 +107,25 @@ pub fn id_memoized_read<V: 'static, R>(
             .find(|&w| memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)))
             .unwrap_or(1 - memo.last);
         let mut released = None;
-        if !memo.ways[w].as_ref().is_some_and(|way| way.map.ptr_eq(map)) {
-            let mut entries = Vec::with_capacity(ID_MEMO_SLOTS);
-            entries.resize_with(ID_MEMO_SLOTS, || None);
-            released = memo.ways[w].replace(IdMemoWay {
-                map: map.clone(),
-                entries,
-            });
+        match &mut memo.ways[w] {
+            Some(way) if way.map.ptr_eq(map) => {}
+            Some(way) => {
+                released = Some(std::mem::replace(&mut way.map, map.clone()));
+                way.generation += 1;
+            }
+            None => {
+                let mut entries = Vec::with_capacity(ID_MEMO_SLOTS);
+                entries.resize_with(ID_MEMO_SLOTS, || None);
+                memo.ways[w] = Some(IdMemoWay {
+                    map: map.clone(),
+                    generation: 0,
+                    entries,
+                });
+            }
         }
         memo.last = w;
         let way = memo.ways[w].as_mut().expect("the way was just set");
-        let old = way.entries[slot].replace(entry);
+        let old = way.entries[slot].replace((way.generation, key, v));
         drop(memo);
         // Released outside the borrow (a release can free objects but never looks up constants).
         drop((released, old));
