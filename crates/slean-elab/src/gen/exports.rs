@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 52ec661cf26728c8
+//! ports.txt fingerprint: 539beaad9e4e8f51
 
 lean_obj::export! {
     module lean_elab = "Lean.Elab";
@@ -10681,10 +10681,6 @@ lean_obj::export! {
     forward [
         l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3(O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 def (Object, Void) : Object
         l_IO_println___at___00__private_Lean_Language_Basic_0__Lean_Language_reportMessages_spec__3___boxed(O, O) -> O; // IO.println._at_._private.Lean.Language.Basic.0.Lean.Language.reportMessages.spec_3 (boxed)
-        l_Lean_Language_instInhabitedSnapshotTask(O, O) -> O; // Lean.Language.instInhabitedSnapshotTask def (Erased, TObject) : Object
-        l_Lean_Language_instInhabitedSnapshotTask___redArg(O) -> O; // Lean.Language.instInhabitedSnapshotTask._redArg def (TObject) : Object
-        l_Lean_Language_instInhabitedSnapshotTask_default(O, O) -> O; // Lean.Language.instInhabitedSnapshotTask.default def (Erased, TObject) : Object
-        l_Lean_Language_instInhabitedSnapshotTask_default___redArg(O) -> O; // Lean.Language.instInhabitedSnapshotTask.default._redArg def (TObject) : Object
     ];
     aliases [];
     globals [l_Lean_Language_maxErrors, l_Lean_Language_printMessageEndPos];
@@ -10697,6 +10693,14 @@ lean_obj::export! {
     global l_Lean_Language_instInhabitedSnapshotTree = crate::derived::lean_language_inst_inhabited_snapshot_tree;
     global l_Lean_Language_instInhabitedSnapshotTree_default = crate::derived::lean_language_inst_inhabited_snapshot_tree_default;
     global l_Lean_Language_instImpl_00___x40_Lean_Language_Basic_3470488393____hygCtx___hyg_30_ = crate::derived::lean_language_inst_impl_lean_language_basic_3470488393_hyg_ctx_hyg_30;
+    port "Lean.Language.instInhabitedSnapshotTask" = crate::derived::lean_language_inst_inhabited_snapshot_task {
+        fn l_Lean_Language_instInhabitedSnapshotTask(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::init::prelude::Inhabited<lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>>;
+        red_arg l_Lean_Language_instInhabitedSnapshotTask___redArg(x1);
+    }
+    port "Lean.Language.instInhabitedSnapshotTask.default" = crate::derived::lean_language_inst_inhabited_snapshot_task_default {
+        fn l_Lean_Language_instInhabitedSnapshotTask_default(x0: _ O, x1: lean_types::init::prelude::Inhabited<lean_obj::Obj>) -> lean_types::lean::language::basic::SnapshotTask<lean_obj::Obj>;
+        red_arg l_Lean_Language_instInhabitedSnapshotTask_default___redArg(x1);
+    }
     port "Lean.Language.SnapshotTask.ReportingRange.some.elim" = crate::derived::lean_language_snapshot_task_reporting_range_some_elim {
         fn l_Lean_Language_SnapshotTask_ReportingRange_some_elim(x0: _ O, x1: lean_types::lean::language::basic::ReportingRange, x2: _ O, x3: lean_obj::Obj) -> lean_obj::Obj;
         red_arg l_Lean_Language_SnapshotTask_ReportingRange_some_elim___redArg(x1, x3);
