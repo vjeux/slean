@@ -2100,7 +2100,7 @@ pub fn add_decl_core(
     Except::ok(env)
 }
 
-/// `env.asyncConstsMap.map (Â·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
+/// `env.asyncConstsMap.map (·.add { constInfo := .ofConstantInfo info, exts? := none, aconstsImpl
 /// := .pure <| .mk (α := AsyncConsts) default })`: a synchronously added constant, at both
 /// visibility levels, each map updated in place (spec 016 FR49).
 fn add_sync_async_const(env: LeanEnvironment, info: ConstantInfo) -> LeanEnvironment {
@@ -2617,7 +2617,7 @@ lean_obj::import! {
     pap fn kernel_set_diagnostics_lam_0_pap(diag: Obj) -> Closure = "l_Lean_Kernel_setDiagnostics___lam__0" / 2;
 }
 
-/// `Kernel.enableDiag`'s update (`_lam_0`, given the flag): `(Â·.enableDiag flag)`.
+/// `Kernel.enableDiag`'s update (`_lam_0`, given the flag): `(·.enableDiag flag)`.
 pub fn kernel_enable_diag_lam_0(flag: u8, k: Obj) -> Obj {
     enable_diag(KernelEnvironment::from_obj(k), flag != 0).into_obj()
 }
@@ -2630,7 +2630,7 @@ pub fn kernel_enable_diag(env: LeanEnvironment, flag: bool) -> LeanEnvironment {
     )
 }
 
-/// `Kernel.setDiagnostics`'s update (`_lam_0`, given the diagnostics): `(Â·.setDiagnostics diag)`.
+/// `Kernel.setDiagnostics`'s update (`_lam_0`, given the diagnostics): `(·.setDiagnostics diag)`.
 pub fn kernel_set_diagnostics_lam_0(diag: Obj, k: Obj) -> Obj {
     set_diagnostics(KernelEnvironment::from_obj(k), Diagnostics::from_obj(diag)).into_obj()
 }
@@ -4264,7 +4264,7 @@ pub fn modify_state_impl_entry(ext: &EnvExtension<Obj>, exts: LArray<Obj>, f: Ob
 fn async_consts_of_dynamic(dynamic: &Obj) -> AsyncConsts {
     use lean_types::init::dynamic::TypeNameApi;
     use lean_types::init::prelude::InhabitedApi;
-    // a `Dynamic` is a `Name Ã NonScalar`, and a `TypeName` instance its type's name
+    // a `Dynamic` is a `Name × NonScalar`, and a `TypeName` instance its type's name
     let p = lean_types::Prod::<Name, Obj>::cast_ref(dynamic);
     let type_name = Name::cast_ref(
         lean_calls::lean::environment::INST_TYPE_NAME_ASYNC_CONSTS
@@ -4430,7 +4430,7 @@ pub fn mk_thm_or_unsafe_def(
 // ----- `withExporting`, `withoutExporting` (Lean source: src/Lean/Environment.lean), over any
 // monad -----
 
-/// `(Â·.setExporting b)` as a Lean closure.
+/// `(·.setExporting b)` as a Lean closure.
 fn set_exporting_fn(b: bool) -> Obj {
     static ON: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(true));
     static OFF: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| set_exporting_closure(false));
@@ -4442,7 +4442,7 @@ fn set_exporting_closure(b: bool) -> Obj {
     })
     .into_obj()
 }
-/// `(Â·.1)` on pairs (a closed term).
+/// `(·.1)` on pairs (a closed term).
 static PROD_FST: lean_obj::LeanLazy<Obj> = lean_obj::LeanLazy::new(|| {
     Closure::from_fn_with(vec![], 1, |_c, mut args| {
         lean_types::Prod::<Obj, Obj>::from_obj(args.remove(0))
@@ -4489,7 +4489,7 @@ pub fn with_exporting(
             |c, _| {
                 let monad = Monad::<Obj>::cast_ref(&c[0]);
                 let mfin = MonadFinally::<Obj>::cast_ref(&c[1]);
-                // `tryFinally x restore`: `(Â·.1) <$> tryFinally' x (fun _ => restore)`
+                // `tryFinally x restore`: `(·.1) <$> tryFinally' x (fun _ => restore)`
                 let finalizer = Closure::from_fn_with(vec![c[3].clone()], 1, |c, _| c[0].clone());
                 let y = Closure::cast_ref(mfin.try_finally_prime()).apply4(
                     Obj::boxed(0),
@@ -4638,7 +4638,7 @@ pub fn ensure_extensions_array_size(env: LeanEnvironment) -> Result<LeanEnvironm
     Ok(modify_checked_async(env, f.into_obj()))
 }
 
-/// `ensureExtensionsArraySize`'s `({ Â· with extensions := exts, extGens })` (`_lam_0`).
+/// `ensureExtensionsArraySize`'s `({ · with extensions := exts, extGens })` (`_lam_0`).
 pub fn ensure_extensions_array_size_lam_0(exts: Obj, ext_gens: Obj, k: Obj) -> Obj {
     use lean_types::lean::environment::KernelEnvironmentApi as _;
     KernelEnvironment::from_obj(k)

@@ -37,6 +37,7 @@ mod link_check;
 mod lint_exceptions;
 mod merge_lines;
 mod merge_queue;
+mod mojibake;
 mod nightly;
 mod oracle;
 mod originals;
@@ -111,6 +112,7 @@ fn usage() -> String {
         closure_audit::USAGE,
         push_stats::USAGE,
         merge_lines::USAGE,
+        mojibake::USAGE,
         link_check::USAGE,
         originals::USAGE,
         perf_ports::USAGE,
@@ -195,6 +197,7 @@ fn main() {
         Some("closure-audit") => closure_audit::run(args),
         Some("push-stats") => push_stats::run(args),
         Some("merge-lines") => merge_lines::run(args),
+        Some("mojibake") => mojibake::run(args),
         Some("push-reserve") => push::reserve_cmd(args),
         Some("submit") => lander::submit(args),
         Some("lander") => lander::lander(args),

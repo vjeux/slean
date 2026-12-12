@@ -41,12 +41,12 @@ lean_obj::import! {
 lean_obj::global! {
     /// `builtinFolders : SMap Name Folder`.
     pub static BUILTIN_FOLDERS: Obj = "l_Lean_Compiler_LCNF_Simp_ConstantFold_builtinFolders";
-    /// `folderExt : PersistentEnvExtension FolderOleanEntry FolderEntry (List FolderEntry Ã SMap
+    /// `folderExt : PersistentEnvExtension FolderOleanEntry FolderEntry (List FolderEntry × SMap
     /// Name Folder)` (registered at startup).
     pub static FOLDER_EXT: Obj = "l_Lean_Compiler_LCNF_Simp_ConstantFold_folderExt";
 }
 
-/// `getFolders : CoreM (SMap Name Folder)`: `return folderExt.getState (â getEnv) |>.2`, with the
+/// `getFolders : CoreM (SMap Name Folder)`: `return folderExt.getState (← getEnv) |>.2`, with the
 /// getter's source defaults (`asyncMode := ext.toEnvExtension.asyncMode`, `asyncDecl :=
 /// .anonymous`, `genRecorded := false`).
 fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
@@ -64,7 +64,7 @@ fn get_folders(m: &mut lean_types::monad::CoreM<'_>) -> Res<Obj> {
         .async_mode()
         .clone()
         .into_obj();
-    // `Inhabited (List FolderEntry Ã SMap Name Folder)`: `([], {})`, for the getter's panic path
+    // `Inhabited (List FolderEntry × SMap Name Folder)`: `([], {})`, for the getter's panic path
     let default =
         Prod::<Obj, Obj>::new(Obj::boxed(0), SMap::<Name, Obj>::empty().into_obj()).into_obj();
     let st = persistent_get_state(default, ext, m.env(), &mode, Obj::boxed(0), 0);
@@ -132,7 +132,7 @@ fn nat_log2(a: &Nat) -> Nat {
     lean_calls::init::data::nat::log2::log2(a)
 }
 
-/// `Nat.nextPowerOfTwo n`: the least power of two `â¥ n` (1 for 0).
+/// `Nat.nextPowerOfTwo n`: the least power of two `≥ n` (1 for 0).
 fn nat_next_power_of_two(n: &Nat) -> Nat {
     let mut p = Nat::small(1);
     while p < *n {
@@ -1794,7 +1794,7 @@ pub mod uint_lam_entries {
     }
 }
 
-/// `mkUIntInstance matchLit litValueCtor : Literal Î±` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean):
+/// `mkUIntInstance matchLit litValueCtor : Literal α` (src/Lean/Compiler/LCNF/Simp/ConstantFold.lean):
 /// `getLit` reads a literal let value through `matchLit`, `mkLit` builds one with
 /// `litValueCtor`; both native closures of their lambdas (Lean's), as the UInt `Literal`
 /// instances built at startup keep them.
@@ -1864,7 +1864,7 @@ pub fn mk_aux_let_decl_entry(
     Ok(f)
 }
 
-/// `mkAuxLit x prefixName` (`[Literal Î±]`): `mkLit x` through the instance, then `mkAuxLetDecl`.
+/// `mkAuxLit x prefixName` (`[Literal α]`): `mkLit x` through the instance, then `mkAuxLetDecl`.
 pub fn mk_aux_lit_entry(
     fm: &mut lean_types::monad::LcnfFolderM<'_>,
     inst: lean_types::lean::compiler::lcnf::simp::constant_fold::Literal<Obj>,
@@ -3035,19 +3035,19 @@ fn literal_instance(i: usize) -> Obj {
         .expect("eight instances")
 }
 
-/// `instLiteralNat`: `â¨getNatLit, mkNatLitâ©`.
+/// `instLiteralNat`: `⟨getNatLit, mkNatLit⟩`.
 pub fn inst_literal_nat() -> Obj {
     literal_instance(0)
 }
-/// `instLiteralString`: `â¨getStringLit, mkStringLitâ©`.
+/// `instLiteralString`: `⟨getStringLit, mkStringLit⟩`.
 pub fn inst_literal_string() -> Obj {
     literal_instance(1)
 }
-/// `instLiteralBool`: `â¨getBoolLit, mkBoolLitâ©`.
+/// `instLiteralBool`: `⟨getBoolLit, mkBoolLit⟩`.
 pub fn inst_literal_bool() -> Obj {
     literal_instance(2)
 }
-/// `instLiteralChar`: `â¨getCharLit, mkCharLitâ©`.
+/// `instLiteralChar`: `⟨getCharLit, mkCharLit⟩`.
 pub fn inst_literal_char() -> Obj {
     literal_instance(3)
 }
