@@ -329,3 +329,31 @@ pub fn symbol_frequency(c: &mut CoreM<'_>, n: &Name) -> R<Nat> {
         .cloned()
         .unwrap_or_else(|| Nat::small(0)))
 }
+
+/// Runs the `CoreM` action `x` (a closure over the handle's context and state).
+fn run_action(c: &mut CoreM<'_>, x: &Obj) -> R<Obj> {
+    lean_obj::closure::Closure::from_obj(x.clone())
+        .call(c, Vec::new())
+        .map_err(Exception::from_obj)
+}
+
+/// `withUncountedHeartbeats x` (private; compiled code calls it with its action): `x` without a
+/// heartbeat limit, the heartbeat counter restored after.
+pub fn with_uncounted_heartbeats_export(c: &mut CoreM<'_>, x: Obj) -> R<Obj> {
+    with_uncounted_heartbeats(c, |c| run_action(c, &x))
+}
+
+/// `SharedCache.getOrCompute cache x` (private, its `_redArg` form): the cached value, else `x`'s,
+/// computed once while concurrent callers wait.
+pub fn get_or_compute_export(c: &mut CoreM<'_>, cache: &Obj, x: Obj) -> R<Obj> {
+    get_or_compute(c, cache, &|c| run_action(c, &x))
+}
+
+/// `(symbolFrequencyMap).getD n 0`'s lookup, specialized in `symbolFrequency`: `m`'s value at
+/// `k` (`Name.quickCmp`), else `default`.
+pub fn frequency_get_d(m: &Obj, k: &Obj, default: &Obj) -> Obj {
+    let cmp =
+        |a: &Obj, b: &Obj| lean_containers::name::quick_cmp(Name::cast_ref(a), Name::cast_ref(b));
+    lean_containers::tree_map::raw::get_entry(&cmp, m, k)
+        .map_or_else(|| default.clone(), |(_, v)| v.clone())
+}

@@ -18,6 +18,7 @@ pub mod snapshot_rpc;
 pub mod support;
 pub mod widget;
 
+pub mod derive_rpc_generic;
 pub mod derive_rpc_rt;
 /// The ported modules' generated C entries (`cargo xtask abi-gen --exports` from `ports.txt`):
 /// `lean_obj::export!` invocations only (spec 016 FR12).
@@ -26,6 +27,7 @@ pub mod exports;
 pub mod library_suggestions_startup;
 pub mod options_startup;
 pub mod server_startup;
+pub mod watchdog_elims;
 
 /// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
 /// the interpreter finds them by name.

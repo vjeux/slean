@@ -660,3 +660,9 @@ pub fn has_any_mvar(e: Expr, p: Obj) -> bool {
 pub fn contains_mvar(e: &Expr, m: &MVarId) -> bool {
     any_mvar(e, &|n| n == m)
 }
+
+/// `hasAnyFVar.visit p e` (the `let rec` of `Expr.hasAnyFVar`, Lean/Expr.lean, which compiled
+/// code calls directly): whether `p` holds of a free variable of `e`.
+pub fn has_any_fvar_visit(p: Obj, e: Expr) -> bool {
+    has_any_fvar(e, p)
+}

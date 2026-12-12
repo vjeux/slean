@@ -925,3 +925,39 @@ pub fn get_hyps(
     use lean_types::lean::meta::tactic::bv_decide::reflect::basic::ContextApi;
     m.ctx().hypotheses().clone()
 }
+
+/// `ReifyM.simplifyBinaryProof' mkFRefl fst fproof mkSRefl snd sproof`
+/// (src/Lean/Meta/Tactic/BVDecide/Reflect/Basic.lean), its export: both proofs when either is
+/// present, the missing one `mkFRefl fst` or `mkSRefl snd`; none when both are missing. (Written
+/// by runtime in kernel-perf's crate, new functions only.)
+pub fn entry_simplify_binary_proof_prime(
+    mk_f_refl: lean_obj::Obj,
+    fst: Expr,
+    fproof: lean_types::Option<Expr>,
+    mk_s_refl: lean_obj::Obj,
+    snd: Expr,
+    sproof: lean_types::Option<Expr>,
+) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
+    use lean_types::{Option as LOption, Prod};
+    let refl = |f: lean_obj::Obj, e: Expr| {
+        Expr::from_obj(lean_obj::closure::Closure::from_obj(f).apply1(e.into_obj()))
+    };
+    match (fproof.get().cloned(), sproof.get().cloned()) {
+        (Some(f), Some(s)) => LOption::some(Prod::new(f, s)),
+        (Some(f), None) => LOption::some(Prod::new(f, refl(mk_s_refl, snd))),
+        (None, Some(s)) => LOption::some(Prod::new(refl(mk_f_refl, fst), s)),
+        (None, None) => LOption::none(),
+    }
+}
+
+/// `ReifyM.simplifyBinaryProof mkRefl fst fproof snd sproof`, its export: `simplifyBinaryProof'`
+/// with `mkRefl` for both.
+pub fn entry_simplify_binary_proof(
+    mk_refl: lean_obj::Obj,
+    fst: Expr,
+    fproof: lean_types::Option<Expr>,
+    snd: Expr,
+    sproof: lean_types::Option<Expr>,
+) -> lean_types::Option<lean_types::Prod<Expr, Expr>> {
+    entry_simplify_binary_proof_prime(mk_refl.clone(), fst, fproof, mk_refl, snd, sproof)
+}

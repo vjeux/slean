@@ -255,6 +255,15 @@ fn print(s: LString) -> Result<Obj, IoError> {
     decode_est_out(r).map_err(IoError::from_obj)
 }
 
+/// `IO.println s` specialized in `reportMessages` (`IO.println._at_…reportMessages.spec_3`, which
+/// compiled code calls): `s` and a newline through the standard output's `putStr`.
+pub fn report_messages_println(s: Obj) -> Obj {
+    let s = LString::from_obj(s).push('\n');
+    let stdout = lean_calls::init::system::io::get_stdout();
+    // The `IO` result of `putStr`, as compiled code returns it.
+    Closure::cast_ref(stdout.put_str()).apply2(s.into_obj(), Obj::boxed(0))
+}
+
 /// `reportMessages msgLog opts json severityOverrides numErrors` (private in Lean): prints the
 /// log's unreported messages (as JSON lines when `json`), with their kinds' severity overrides,
 /// and returns the new error count; at more than `maxErrors` errors, the message says so and the
