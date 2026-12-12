@@ -510,6 +510,18 @@ impl LeanEngine {
                 ));
             }
         }
+        // A later message is printed after its command, with whatever the pretty printer reads then.
+        if !report.out[report.splice_at..].is_empty()
+            && let Some(name) = changed
+                .exts
+                .keys()
+                .filter_map(|fp| changed.names.get(fp))
+                .find(|n| !daemon_fast::format_neutral(n))
+        {
+            return Err(format!(
+                "a later message may print differently ({name} changed)"
+            ));
+        }
         if effects.dedup_changed
             && spans[j..last]
                 .iter()
