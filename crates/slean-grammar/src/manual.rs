@@ -46,9 +46,17 @@ pub fn binder_default_m() -> Parser {
     crate::term_basic::term_binder_default()
 }
 
-/// `Lean.Parser.Term.namedPattern`: `trailing_parser checkStackTop isIdent "expected preceding
-/// identifier" >> checkNoWsBefore "no space before '@'" >> "@" >> optional (atomic (Term.ident >> ":"))
-/// >> termParser maxPrec`.
+/// `x@e` or `x@h:e` matches the pattern `e` and binds its value to the identifier `x`.
+/// If present, the identifier `h` is bound to a proof of `x = e`.
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.namedPattern",
+    lean_src = "Lean/Parser/Term.lean:804",
+    doc,
+    range = "804:23-807:56",
+    selection = "804:27-804:39"
+)]
 pub fn term_named_pattern() -> Parser {
     let body = pb::andthen(
         pb::check_stack_top(
@@ -77,8 +85,16 @@ pub fn term_named_pattern() -> Parser {
     )
 }
 
-/// `Lean.Parser.Term.explicitUniv`: `trailing_parser checkStackTop isIdentOrDotIdentOrProj
-/// "expected preceding identifier" >> explicitUnivSuffix`.
+/// `x.{u, ...}` explicitly specifies the universes `u, ...` of the constant `x`.
+#[lean_obj::builtin_parser(
+    "term",
+    trailing,
+    decl = "Lean.Parser.Term.explicitUniv",
+    lean_src = "Lean/Parser/Term.lean:798",
+    doc,
+    range = "798:23-801:32",
+    selection = "798:27-798:39"
+)]
 pub fn term_explicit_univ() -> Parser {
     let body = pb::andthen(
         pb::check_stack_top(

@@ -589,6 +589,20 @@ fn elab_axiom_main(
 
 /// `elabMutual`: a `mutual` block of definitions or of inductive types (in the scope's exporting
 /// context).
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.mutual",
+    decl = "Lean.Elab.Command.elabMutual",
+    lean_src = "Lean/Elab/Declaration.lean:340",
+    range = "340:0-348:154",
+    selection = "340:4-340:14"
+)]
+#[lean_obj::builtin_registrar(
+    "Lean.Elab.addBuiltinIncrementalElab",
+    names = "Lean.Elab.Command.elabMutual",
+    decl = "Lean.Elab.Command.elabMutual",
+    lean_src = "Lean/Elab/Declaration.lean:340",
+    ordinal = "1"
+)]
 pub fn elab_mutual(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,
@@ -1013,6 +1027,20 @@ pub fn expand_mutual_namespace(
 /// `elabDeclaration stx`: a definition-like declaration through `elabMutualDef` (with its
 /// incrementality); an axiom or an inductive type with its modifiers elaborated, under its hashed
 /// name as the quotation context.
+#[lean_obj::builtin_command_elab(
+    "Lean.Parser.Command.declaration",
+    decl = "Lean.Elab.Command.elabDeclaration",
+    lean_src = "Lean/Elab/Declaration.lean:206",
+    range = "206:0-226:41",
+    selection = "206:4-206:19"
+)]
+#[lean_obj::builtin_registrar(
+    "Lean.Elab.addBuiltinIncrementalElab",
+    names = "Lean.Elab.Command.elabDeclaration",
+    decl = "Lean.Elab.Command.elabDeclaration",
+    lean_src = "Lean/Elab/Declaration.lean:206",
+    ordinal = "1"
+)]
 pub fn elab_declaration(
     m: &mut lean_types::monad::CommandM<'_>,
     stx: Syntax,

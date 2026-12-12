@@ -46,8 +46,24 @@ pub fn init_fn_trace_basic_2778424898() -> Result<Obj, IoError> {
     )
 }
 
-/// `src/Lean/Elab/Do/Basic.lean`'s `builtin_initialize doElemElabAttribute : KeyedDeclsAttribute
-/// DoElab ← mkDoElemElabAttribute decl_name%`: its `initFn` (`mkDoElemElabAttributeUnsafe`).
+/// Registers a `do` element elaborator for the given syntax node kind.
+///
+/// A `do` element elaborator should have type `DoElab` (which is
+/// `Lean.Syntax → DoElemCont → DoElabM Expr`), i.e. should take syntax of the given syntax node kind
+/// and a `DoElemCont` as parameters and produce an expression.
+///
+/// When elaborating a `do` block `do e; rest`, the elaborator for `e` is invoked with the syntax of `e`
+/// and the `DoElemCont` representing `rest`.
+///
+/// The `elab_rules` and `elab` commands should usually be preferred over using this attribute
+/// directly.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Do.doElemElabAttribute",
+    lean_src = "Lean/Elab/Do/Basic.lean:975",
+    doc,
+    range = "975:0-989:102",
+    selection = "989:19-989:38"
+)]
 pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
     crate::do_::basic::mk_do_elem_elab_attribute_unsafe(
         lean_obj::Shared::new(slean_core::rt::names::name(&[
@@ -61,9 +77,17 @@ pub fn init_fn_do_elem_elab_attribute() -> Result<Obj, IoError> {
     .map(lean_obj::Value::into_obj)
 }
 
-/// `src/Lean/Elab/Do/InferControlInfo.lean`'s `builtin_initialize controlInfoElemAttribute :
-/// KeyedDeclsAttribute ControlInfoHandler ← mkControlInfoElemAttribute decl_name%`: its `initFn`
-/// (`mkControlInfoElemAttributeUnsafe`).
+/// Registers a `ControlInfo` inference handler for the given `doElem` syntax node kind.
+///
+/// A handler should have type `ControlInfoHandler` (i.e. `DoElem → TermElabM ControlInfo`).
+/// For pure handlers, use `fun stx => return ControlInfo.pure`.
+#[lean_obj::builtin_doc(
+    decl = "Lean.Elab.Do.controlInfoElemAttribute",
+    lean_src = "Lean/Elab/Do/InferControlInfo.lean:119",
+    doc,
+    range = "119:0-127:39",
+    selection = "126:19-126:43"
+)]
 pub fn init_fn_control_info_elem_attribute() -> Result<Obj, IoError> {
     crate::do_::infer_control_info::mk_control_info_elem_attribute_unsafe(
         lean_obj::Shared::new(slean_core::rt::names::name(&[

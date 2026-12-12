@@ -2524,6 +2524,11 @@ pub fn elab_let_decl_core(
 }
 
 /// `precheckArrow`: both sides of `dom → rng` prechecked.
+#[lean_obj::builtin_quot_precheck(
+    "Lean.Parser.Term.arrow",
+    decl = "Lean.Elab.Term.precheckArrow",
+    lean_src = "Lean/Elab/Binders.lean:287"
+)]
 pub fn precheck_arrow(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,
@@ -2540,6 +2545,11 @@ pub fn precheck_arrow(
 
 /// `precheckFun`: `fun binders => body` prechecked with each binder's type under the earlier
 /// binders and the body under all of them (binders normalized by `expandFunBinders`).
+#[lean_obj::builtin_quot_precheck(
+    "Lean.Parser.Term.fun",
+    decl = "Lean.Elab.Term.precheckFun",
+    lean_src = "Lean/Elab/Binders.lean:667"
+)]
 pub fn precheck_fun(
     m: &mut lean_types::monad::PrecheckM<'_>,
     stx: Syntax,

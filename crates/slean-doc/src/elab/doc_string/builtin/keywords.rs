@@ -1378,6 +1378,13 @@ pub fn kw_bang(
     kw_bang_r(m, of, scope.into_obj(), xs)
 }
 /// `suggestKw`.
+#[lean_obj::builtin_registrar(
+    "Lean.Doc.addBuiltinCodeSuggester",
+    names = "Lean.Doc.suggestKw",
+    arity = "11",
+    decl = "Lean.Doc.suggestKw",
+    lean_src = "Lean/Elab/DocString/Builtin/Keywords.lean:489"
+)]
 pub fn suggest_kw(
     m: &mut lean_types::monad::DocM<'_>,
     code: &TSyntax,
