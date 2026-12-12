@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 950d9d19d07c42a4
+//! ports.txt fingerprint: c4aaab659203b457
 
 lean_obj::export! {
     module lean_meta_tactic_grind = "Lean.Meta.Tactic.Grind";
@@ -6065,6 +6065,22 @@ lean_obj::export! {
     }
     global l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_mkGrindAttr___auto__1 = crate::init_globals::mk_grind_attr_auto_1;
     global l_Lean_Meta_Grind_registerAttr___auto__1 = crate::init_globals::register_attr_auto_1;
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Attr.2724751884._hygCtx._hyg.2" = crate::grind_attr_startup::init_fn_norm_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2724751884____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_2724751884____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Attr.420965636._hygCtx._hyg.2" = crate::grind_attr_startup::init_fn_extension_map_ref {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_420965636____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_420965636____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Attr.793357512._hygCtx._hyg.2" = crate::grind_attr_startup::init_fn_grind_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_793357512____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_793357512____hygCtx___hyg_2____boxed;
+    }
+    port "_private.Lean.Meta.Tactic.Grind.Attr.0.Lean.Meta.Grind.initFn._@.Lean.Meta.Tactic.Grind.Attr.4077740362._hygCtx._hyg.2" = crate::grind_attr_startup::init_fn_lia_ext {
+        fn l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_4077740362____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;
+        boxed l___private_Lean_Meta_Tactic_Grind_Attr_0__Lean_Meta_Grind_initFn_00___x40_Lean_Meta_Tactic_Grind_Attr_4077740362____hygCtx___hyg_2____boxed;
+    }
 }
 
 lean_obj::export! {

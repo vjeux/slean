@@ -3957,6 +3957,7 @@ lean::meta::tactic::grind::attr::get_attr_kind_core
 lean::meta::tactic::grind::attr::get_attr_kind_from_opt
 lean::meta::tactic::grind::attr::get_extension_q
 lean::meta::tactic::grind::attr::is_global_split
+lean::meta::tactic::grind::attr::register_attr
 lean::meta::tactic::grind::attr::throw_invalid_usr_modifier
 lean::meta::tactic::grind::beta::get_eqc_lambdas
 lean::meta::tactic::grind::beta::get_fn_roots
@@ -4313,6 +4314,7 @@ lean::meta::tactic::simp::simp_theorems::key
 lean::meta::tactic::simp::simp_theorems::meta_add_simp_theorem
 lean::meta::tactic::simp::simp_theorems::mk_d_simp_theorem
 lean::meta::tactic::simp::simp_theorems::mk_simp_entry_of_decl_to_unfold
+lean::meta::tactic::simp::simp_theorems::mk_simp_ext
 lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_const
 lean::meta::tactic::simp::simp_theorems::mk_simp_theorem_from_expr
 lean::meta::tactic::simp::simp_theorems::simp_theorems_add_simp_theorem
