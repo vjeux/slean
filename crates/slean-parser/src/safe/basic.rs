@@ -1897,8 +1897,9 @@ fn update_token_cache(start_pos: usize, s: ParserState) -> ParserState {
     }
     let tk = stack_back(s.stx_stack());
     let entry = TokenCacheEntry::mk(pos(start_pos), s.pos().clone(), tk);
-    let cache = s.cache().clone().with_token_cache(entry);
-    s.with_cache(cache)
+    crate::safe::types::modify_cache(s, |cm| {
+        cm.set(crate::safe::types::TOKEN_CACHE_FIELD, entry.into_obj())
+    })
 }
 
 /// `tokenFn expected c s`.
