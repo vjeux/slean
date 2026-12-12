@@ -3,8 +3,8 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
-    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
-    fn f_l_lean_instinhabitedenvextension_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
+    fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+    fn f_l_lean_instinhabitedenvextension_default_redarg() -> lean_obj::Obj = "l_Lean_instInhabitedEnvExtension_default___redArg";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
@@ -14,8 +14,8 @@ lean_obj::import! {
     fn f_l_lean_parser_termparser(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_termParser";
     fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
     fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
-    fn f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg";
-    fn f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg";
+    fn f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Formatter_visitArgs_spec__3___redArg";
+    fn f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_MonadTraverser_goLeft___at___00Lean_PrettyPrinter_Parenthesizer_visitArgs_spec__1___redArg";
     fn f_l_lean_syntax_traverser_left(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Syntax_Traverser_left";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
     fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
@@ -109,9 +109,8 @@ pub fn c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_closed_3
 /// `Lean.ParserCompiler.instInhabitedCombinatorAttribute.default._closed_4`
 pub fn c_l_lean_parsercompiler_instinhabitedcombinatorattribute_default_closed_4() -> lean_obj::Obj
 {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        f_l_lean_instinhabitedenvextension_default_redarg(lean_obj::Obj::boxed(0))
-    });
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lean_instinhabitedenvextension_default_redarg());
     V.get().clone()
 }
 
@@ -796,7 +795,7 @@ pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm() -> lean_obj::O
 /// `Lean.PrettyPrinter.Delaborator.instAlternativeDelabM._closed_0`
 pub fn c_l_lean_prettyprinter_delaborator_instalternativedelabm_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg());
     V.get().clone()
 }
 
@@ -928,12 +927,12 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_v
     p_3: &lean_obj::Obj,
     p_4: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let _x_1 = p_1.clone();
-    let x_2 = p_2.clone();
-    let _x_3 = p_3.clone();
-    let _x_4 = p_4.clone();
-    let _x_5 = lean_obj::Obj::boxed(0);
-    let x_6 = f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(&x_2, lean_obj::Obj::boxed(0));
+    let mut _x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
+    let mut _x_3 = p_3.clone();
+    let mut _x_4 = p_4.clone();
+    let mut _x_5 = lean_obj::Obj::boxed(0);
+    let x_6 = f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(&x_2);
     return x_6;
 }
 
@@ -942,8 +941,8 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_v
 pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_visitargs_spec_3_redarg(
     p_1: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1.clone();
-    let _x_2 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1.clone();
+    let mut _x_2 = lean_obj::Obj::boxed(0);
     let x_3 = f_lean_st_ref_take(&x_1);
     let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
     let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
@@ -960,7 +959,7 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_v
         c.u8(8 * (3 - c.num_objs()) + 2)
     };
     let x_9 = x_3.ctor().expect("a constructor object").field(2).clone();
-    let _x_10 = lean_obj::Obj::boxed(0);
+    let mut _x_10 = lean_obj::Obj::boxed(0);
     let mut x_12 = lean_obj::Obj::boxed(0);
     let x_13 = f_l_lean_syntax_traverser_left(x_4.clone());
     let mut x_17 = lean_obj::Obj::new_ctor(0, [x_13.clone(), x_5.clone(), x_9.clone()], 3)
@@ -968,7 +967,7 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_formatter_v
         .u8(1, x_7)
         .u8(2, x_8)
         .finish();
-    let x_14 = x_17.clone();
+    let mut x_14 = x_17.clone();
     let _x_15 = f_lean_st_ref_put(&x_1, x_14.clone());
     let mut x_16 = lean_obj::Obj::new_ctor(0, [x_12.clone()], 0).finish();
     return x_16;
@@ -982,12 +981,12 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesiz
     p_3: &lean_obj::Obj,
     p_4: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let _x_1 = p_1.clone();
-    let x_2 = p_2.clone();
-    let _x_3 = p_3.clone();
-    let _x_4 = p_4.clone();
-    let _x_5 = lean_obj::Obj::boxed(0);
-    let x_6 = f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(&x_2, lean_obj::Obj::boxed(0));
+    let mut _x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
+    let mut _x_3 = p_3.clone();
+    let mut _x_4 = p_4.clone();
+    let mut _x_5 = lean_obj::Obj::boxed(0);
+    let x_6 = f_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(&x_2);
     return x_6;
 }
 
@@ -996,8 +995,8 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesiz
 pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesizer_visitargs_spec_1_redarg(
     p_1: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1.clone();
-    let _x_2 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1.clone();
+    let mut _x_2 = lean_obj::Obj::boxed(0);
     let x_3 = f_lean_st_ref_take(&x_1);
     let x_4 = x_3.ctor().expect("a constructor object").field(0).clone();
     let x_5 = x_3.ctor().expect("a constructor object").field(1).clone();
@@ -1009,7 +1008,7 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesiz
         let c = x_3.ctor().expect("a constructor object");
         c.u8(8 * (6 - c.num_objs()) + 0)
     };
-    let _x_11 = lean_obj::Obj::boxed(0);
+    let mut _x_11 = lean_obj::Obj::boxed(0);
     let mut x_13 = lean_obj::Obj::boxed(0);
     let x_14 = f_l_lean_syntax_traverser_left(x_4.clone());
     let mut x_18 = lean_obj::Obj::new_ctor(
@@ -1026,7 +1025,7 @@ pub fn d_l_lean_syntax_monadtraverser_goleft_at_00lean_prettyprinter_parenthesiz
     )
     .u8(0, x_10)
     .finish();
-    let x_15 = x_18.clone();
+    let mut x_15 = x_18.clone();
     let _x_16 = f_lean_st_ref_put(&x_1, x_15.clone());
     let mut x_17 = lean_obj::Obj::new_ctor(0, [x_13.clone()], 0).finish();
     return x_17;

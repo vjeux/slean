@@ -3,33 +3,55 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
-    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
-    fn f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0_spec__3";
-    fn f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_0_spec_0_spec_1(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpConfigAux_evalConfigItem_spec__0_spec__0_spec__1";
+    fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
+    fn f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__0_spec__0_spec__3";
+    fn f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_0_spec_0_spec_1(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addMessageContextFull___at___00Lean_throwError___at___00Lean_throwErrorAt___at___00__private_Lean_Elab_Tactic_Simp_0__Lean_Elab_Tactic_elabSimpConfigAux_evalConfigItem_spec__0_spec__0_spec__1";
     fn f_l_lean_core_instmonadoptionscorem_checkedoptions(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Core_instMonadOptionsCoreM_checkedOptions";
-    fn f_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5___redArg";
+    fn f_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5___redArg";
     fn f_l_lean_elab_getbetterref(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_getBetterRef";
     fn f_l_lean_environment_setrecordingdeps(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setRecordingDeps";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
+    fn f_l_lean_expr_fvarid_x21(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_fvarId_x21";
+    fn f_l_lean_expr_hasmvar(a0: &lean_obj::Obj) -> u8 = "l_Lean_Expr_hasMVar";
     fn f_l_lean_indentd(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_indentD";
     fn f_l_lean_instadderrormessagecontextofaddmessagecontextofmonad_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instAddErrorMessageContextOfAddMessageContextOfMonad___redArg";
+    fn f_l_lean_instantiatemvars_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalcasescore_spec_0_redarg(a0: lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instantiateMVars___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalCasesCore_spec__0___redArg";
+    fn f_l_lean_instantiatemvarscore(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instantiateMVarsCore";
+    fn f_l_lean_instbeqmvarid_beq(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_instBEqMVarId_beq";
+    fn f_l_lean_insthashablemvarid_hash(a0: &lean_obj::Obj) -> u64 = "l_Lean_instHashableMVarId_hash";
     fn f_l_lean_instinhabitedscopedenvextension_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instInhabitedScopedEnvExtension_default___redArg";
     fn f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg";
     fn f_l_lean_messagedata_offormat(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofFormat";
     fn f_l_lean_messagedata_ofsyntax(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofSyntax";
-    fn f_l_lean_meta_simptheorems_addconst(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8, a4: lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: &lean_obj::Obj, a8: &lean_obj::Obj, a9: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_SimpTheorems_addConst";
+    fn f_l_lean_meta_simptheorems_addconst(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8, a3: u8, a4: lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: &lean_obj::Obj, a8: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Meta_SimpTheorems_addConst";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_8(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l_Lean_Option_get___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5_spec__8";
-    fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
+    fn f_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_spec_4_redarg(a0: &lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj) -> u8 = "l_Lean_PersistentHashMap_containsAtAux___at___00Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0_spec__1_spec__4___redArg";
+    fn f_l_lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_redarg(a0: &lean_obj::Obj, a1: usize, a2: &lean_obj::Obj) -> u8 = "l_Lean_PersistentHashMap_containsAux___at___00Lean_PersistentHashMap_contains___at___00Lean_MVarId_isAssigned___at___00Lean_Meta_synthAppInstances_spec__0_spec__0_spec__1___redArg";
+    fn f_l_lean_persistenthashmap_getcollisionnodesize_redarg(a0: &lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_getCollisionNodeSize___redArg";
+    fn f_l_lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2___redArg";
+    fn f_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__9___redArg";
+    fn f_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__8___redArg";
+    fn f_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_spec_10_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__9_spec__10___redArg";
+    fn f_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_spec_9_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insertAtCollisionNodeAux___at___00Lean_PersistentHashMap_insertAtCollisionNode___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__8_spec__9___redArg";
+    fn f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg(a0: lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6___redArg";
+    fn f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg(a0: lean_obj::Obj, a1: usize, a2: usize, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3___redArg";
+    fn f_l_lean_persistenthashmap_mkcollisionnode_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkCollisionNode___redArg";
+    fn f_l_lean_persistenthashmap_mkemptyentries_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntries___redArg";
+    fn f_l_lean_persistenthashmap_mkemptyentriesarray_redarg() -> lean_obj::Obj = "l_Lean_PersistentHashMap_mkEmptyEntriesArray___redArg";
     fn f_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_9(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_List_foldl___at___00Lean_Elab_addMacroStack___at___00Lean_throwError___at___00Lean_Elab_Tactic_ElimApp_mkElimApp_spec__3_spec__5_spec__9";
     fn f_l_private_lean_data_name_0_lean_name_quickcmpimpl(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> u8 = "l___private_Lean_Data_Name_0__Lean_Name_quickCmpImpl";
-    fn f_l_private_lean_meta_basic_0_lean_meta_withmvarcontextimp(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp";
+    fn f_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_10_redarg(a0: usize, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_evalAlt_spec__1_spec__2_spec__6_spec__10___redArg";
+    fn f_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_9_redarg(a0: usize, a1: &lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Data_PersistentHashMap_0__Lean_PersistentHashMap_insertAux_traverse___at___00Lean_PersistentHashMap_insertAux___at___00Lean_PersistentHashMap_insert___at___00Lean_MVarId_assign___at___00Lean_MVarId_apply_spec__1_spec__1_spec__3_spec__9___redArg";
+    fn f_l_private_lean_meta_basic_0_lean_meta_withmvarcontextimp(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: &lean_obj::Obj, a4: &lean_obj::Obj, a5: &lean_obj::Obj, a6: &lean_obj::Obj) -> lean_obj::Obj = "l___private_Lean_Meta_Basic_0__Lean_Meta_withMVarContextImp";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
     fn f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
     fn f_l_std_dtreemap_internal_impl_foldlm_at_00std_dtreemap_internal_impl_foldl_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_generalizevars_spec_2_spec_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_foldlM___at___00Std_DTreeMap_Internal_Impl_foldl___at___00__private_Lean_Elab_Tactic_Induction_0__Lean_Elab_Tactic_generalizeVars_spec__2_spec__2";
     fn f_lean_st_ref_get(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_get";
+    fn f_lean_st_ref_put(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_put";
+    fn f_lean_st_ref_take(a0: &lean_obj::Obj) -> lean_obj::Obj = "lean_st_ref_take";
     pap fn p_l_lean_core_instmonadcorem_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__0___boxed" / 5;
     pap fn p_l_lean_core_instmonadcorem_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Core_instMonadCoreM___lam__1___boxed" / 7;
     pap fn p_l_lean_elab_tactic_instalternativetacticm_lam_0_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instAlternativeTacticM___lam__0___boxed" / 12;
@@ -77,6 +99,7 @@ lean_obj::import! {
 lean_obj::global! {
     pub static G_L_LEAN_ELAB_PP_MACROSTACK: lean_obj::Obj = "l_Lean_Elab_pp_macroStack";
     pub static G_L_LEAN_ELAB_TERM_INSTMONADMACROADAPTERTERMELABM: lean_obj::Obj = "l_Lean_Elab_Term_instMonadMacroAdapterTermElabM";
+    pub static G_L_LEAN_INSTINHABITEDEXPR: lean_obj::Obj = "l_Lean_instInhabitedExpr";
     pub static G_L_LEAN_INSTMONADEXCEPTOFEXCEPTIONCOREM: lean_obj::Obj = "l_Lean_instMonadExceptOfExceptionCoreM";
     pub static G_L_LEAN_META_INSTADDMESSAGECONTEXTMETAM: lean_obj::Obj = "l_Lean_Meta_instAddMessageContextMetaM";
     pub static G_L_LEAN_META_INSTINHABITEDSIMPENTRY_DEFAULT: lean_obj::Obj = "l_Lean_Meta_instInhabitedSimpEntry_default";
@@ -717,7 +740,7 @@ pub fn c_l_lean_elab_tactic_instimpl_closed_1_00_x40_lean_elab_tactic_simp_25974
 /// `Lean.Elab.Tactic.instMonadTacticM._closed_0`
 pub fn c_l_lean_elab_tactic_instmonadtacticm_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg());
     V.get().clone()
 }
 
@@ -1161,9 +1184,8 @@ pub fn c_l_lean_meta_rewrites_droppedkeys_closed_7() -> lean_obj::Obj {
 /// `Lean.mkUnknownIdentifierMessageCore._at_.Lean.mkUnknownIdentifierMessage._at_.Lean.throwUnknownIdentifierAt._at_.Lean.throwUnknownConstantAt._at_.Lean.throwUnknownConstant._at_.Lean.getConstVal._at_._private.Lean.Elab.Tactic.Simp.0.Lean.Elab.Tactic.elabDeclToUnfoldOrTheorem.spec_1.spec_1.spec_2.spec_3.spec_4.spec_5._redArg._closed_0`
 pub fn c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabdecltounfoldortheorem_spec_1_spec_1_spec_2_spec_3_spec_4_spec_5_redarg_closed_0()
 -> lean_obj::Obj {
-    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
-        f_l_lean_persistenthashmap_mkemptyentriesarray_redarg(lean_obj::Obj::boxed(0))
-    });
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lean_persistenthashmap_mkemptyentriesarray_redarg());
     V.get().clone()
 }
 
@@ -1184,6 +1206,22 @@ pub fn c_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec
         let x_1 = c_l_lean_mkunknownidentifiermessagecore_at_00lean_mkunknownidentifiermessage_at_00lean_throwunknownidentifierat_at_00lean_throwunknownconstantat_at_00lean_throwunknownconstant_at_00lean_getconstval_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabdecltounfoldortheorem_spec_1_spec_1_spec_2_spec_3_spec_4_spec_5_redarg_closed_0();
         lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish()
     });
+    V.get().clone()
+}
+
+/// `Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6._redArg._closed_0`
+pub fn c_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lean_persistenthashmap_mkemptyentries_redarg());
+    V.get().clone()
+}
+
+/// `Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3._redArg._closed_0`
+pub fn c_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_lean_persistenthashmap_mkemptyentries_redarg());
     V.get().clone()
 }
 
@@ -1222,6 +1260,17 @@ pub fn c_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lea
     static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
         let x_1 = c_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_9_closed_2();
         f_l_lean_messagedata_offormat(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields.spec_0._redArg._closed_0`
+pub fn c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_getaltnumfields_spec_0_redarg_closed_0()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = lean_obj::Obj::boxed(0);
+        let x_2 = lean_obj::Obj::boxed(0);
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
     });
     V.get().clone()
 }
@@ -2353,12 +2402,12 @@ pub fn d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_mvarid_appl
     p_4: &lean_obj::Obj,
     p_5: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let _x_6 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
     let x_7 = f_lean_st_ref_get(&x_5);
     let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
     let x_9 = 0u8;
@@ -2388,12 +2437,12 @@ pub fn d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrora
     p_4: &lean_obj::Obj,
     p_5: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let _x_6 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
     let x_7 = f_lean_st_ref_get(&x_5);
     let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
     let x_9 = 0u8;
@@ -2423,12 +2472,12 @@ pub fn d_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrora
     p_4: &lean_obj::Obj,
     p_5: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let _x_6 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
     let x_7 = f_lean_st_ref_get(&x_5);
     let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
     let x_9 = 0u8;
@@ -2456,10 +2505,10 @@ pub fn d_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_el
     p_2: lean_obj::Obj,
     p_3: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2;
-    let x_3 = p_3.clone();
-    let _x_4 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut _x_4 = lean_obj::Obj::boxed(0);
     let x_5 = f_l_lean_core_instmonadoptionscorem_checkedoptions(&x_3);
     let x_6 = G_L_LEAN_ELAB_PP_MACROSTACK.get().clone();
     let x_7 = f_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_8(&x_5, &x_6);
@@ -2480,11 +2529,11 @@ pub fn d_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_el
                 1 => {
                     let x_10 = x_2.ctor().expect("a constructor object").field(0).clone();
                     let x_11 = x_10.ctor().expect("a constructor object").field(1).clone();
-                    let _x_12 = lean_obj::Obj::boxed(0);
+                    let mut _x_12 = lean_obj::Obj::boxed(0);
                     let x_14 = c_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_9_closed_0();
                     let mut x_23 =
                         lean_obj::Obj::new_ctor(7, [x_1.clone(), x_14.clone()], 0).finish();
-                    let x_15 = x_23.clone();
+                    let mut x_15 = x_23.clone();
                     let x_16 = c_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_redarg_closed_2();
                     let mut x_17 =
                         lean_obj::Obj::new_ctor(7, [x_15.clone(), x_16.clone()], 0).finish();
@@ -2503,6 +2552,125 @@ pub fn d_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_el
     }
 }
 
+/// `Lean.instantiateMVars._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_instantiatemvars_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalcasescore_spec_0_redarg(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut _x_3 = lean_obj::Obj::boxed(0);
+    let x_4 = f_l_lean_expr_hasmvar(&x_1);
+    match x_4 {
+        0 => {
+            let mut x_5 = lean_obj::Obj::new_ctor(0, [x_1.clone()], 0).finish();
+            return x_5;
+        }
+        1 => {
+            let x_6 = f_lean_st_ref_get(&x_2);
+            let x_7 = x_6.ctor().expect("a constructor object").field(0).clone();
+            let x_8 = f_l_lean_instantiatemvarscore(x_7.clone(), x_1.clone());
+            let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+            let x_10 = x_8.ctor().expect("a constructor object").field(1).clone();
+            let x_11 = f_lean_st_ref_take(&x_2);
+            let x_12 = x_11.ctor().expect("a constructor object").field(1).clone();
+            let x_13 = x_11.ctor().expect("a constructor object").field(2).clone();
+            let x_14 = x_11.ctor().expect("a constructor object").field(3).clone();
+            let x_15 = x_11.ctor().expect("a constructor object").field(4).clone();
+            let mut _x_16 = lean_obj::Obj::boxed(0);
+            let mut x_21 = lean_obj::Obj::new_ctor(
+                0,
+                [
+                    x_10.clone(),
+                    x_12.clone(),
+                    x_13.clone(),
+                    x_14.clone(),
+                    x_15.clone(),
+                ],
+                0,
+            )
+            .finish();
+            let mut x_18 = x_21.clone();
+            let _x_19 = f_lean_st_ref_put(&x_2, x_18.clone());
+            let mut x_20 = lean_obj::Obj::new_ctor(0, [x_9.clone()], 0).finish();
+            return x_20;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut _x_4 = lean_obj::Obj::boxed(0);
+    let x_5 = f_lean_st_ref_take(&x_3);
+    let x_6 = x_5.ctor().expect("a constructor object").field(0).clone();
+    let x_7 = x_5.ctor().expect("a constructor object").field(1).clone();
+    let x_8 = x_5.ctor().expect("a constructor object").field(2).clone();
+    let x_9 = x_5.ctor().expect("a constructor object").field(3).clone();
+    let x_10 = x_5.ctor().expect("a constructor object").field(4).clone();
+    let mut _x_11 = lean_obj::Obj::boxed(0);
+    let x_13 = x_6.ctor().expect("a constructor object").field(0).clone();
+    let x_14 = x_6.ctor().expect("a constructor object").field(1).clone();
+    let x_15 = x_6.ctor().expect("a constructor object").field(2).clone();
+    let x_16 = x_6.ctor().expect("a constructor object").field(3).clone();
+    let x_17 = x_6.ctor().expect("a constructor object").field(4).clone();
+    let x_18 = x_6.ctor().expect("a constructor object").field(5).clone();
+    let x_19 = x_6.ctor().expect("a constructor object").field(6).clone();
+    let x_20 = x_6.ctor().expect("a constructor object").field(7).clone();
+    let x_21 = x_6.ctor().expect("a constructor object").field(8).clone();
+    let x_22 = x_6.ctor().expect("a constructor object").field(9).clone();
+    let x_23 = x_6.ctor().expect("a constructor object").field(10).clone();
+    let x_24 = x_6.ctor().expect("a constructor object").field(11).clone();
+    let mut _x_25 = lean_obj::Obj::boxed(0);
+    let mut x_27 = lean_obj::Obj::boxed(0);
+    let x_28 = f_l_lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_redarg(x_21.clone(), x_1.clone(), x_2.clone());
+    let mut x_34 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_13.clone(),
+            x_14.clone(),
+            x_15.clone(),
+            x_16.clone(),
+            x_17.clone(),
+            x_18.clone(),
+            x_19.clone(),
+            x_20.clone(),
+            x_28.clone(),
+            x_22.clone(),
+            x_23.clone(),
+            x_24.clone(),
+        ],
+        0,
+    )
+    .finish();
+    let mut x_29 = x_34.clone();
+    let mut x_33 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_29.clone(),
+            x_7.clone(),
+            x_8.clone(),
+            x_9.clone(),
+            x_10.clone(),
+        ],
+        0,
+    )
+    .finish();
+    let mut x_30 = x_33.clone();
+    let _x_31 = f_lean_st_ref_put(&x_3, x_30.clone());
+    let mut x_32 = lean_obj::Obj::new_ctor(0, [x_27.clone()], 0).finish();
+    return x_32;
+}
+
 /// `Lean.MVarId.withContext._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.saveAltVarsInfo.spec_1._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_savealtvarsinfo_spec_1_redarg(
@@ -2515,15 +2683,15 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
     p_7: &lean_obj::Obj,
     p_8: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2;
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let x_6 = p_6.clone();
-    let x_7 = p_7.clone();
-    let x_8 = p_8.clone();
-    let _x_9 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut x_7 = p_7.clone();
+    let mut x_8 = p_8.clone();
+    let mut _x_9 = lean_obj::Obj::boxed(0);
     let x_10 = lean_obj::Value::into_obj(p_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_savealtvarsinfo_spec_1_redarg_lam_0_boxed_3(x_2.clone(), x_3.clone(), x_4.clone()));
     let x_11 = f_l_private_lean_meta_basic_0_lean_meta_withmvarcontextimp(
         lean_obj::Obj::boxed(0),
@@ -2533,7 +2701,6 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
         &x_6,
         &x_7,
         &x_8,
-        lean_obj::Obj::boxed(0),
     );
     match x_11
         .unbox()
@@ -2544,9 +2711,9 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
         }
         1 => {
             let x_12 = x_11.ctor().expect("a constructor object").field(0).clone();
-            let _x_13 = lean_obj::Obj::boxed(0);
+            let mut _x_13 = lean_obj::Obj::boxed(0);
             let mut x_16 = lean_obj::Obj::new_ctor(1, [x_12.clone()], 0).finish();
-            let x_15 = x_16.clone();
+            let mut x_15 = x_16.clone();
             return x_15;
         }
         _ => unreachable!("a case with no alternative for its value"),
@@ -2564,14 +2731,14 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
     p_6: lean_obj::Obj,
     p_7: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4;
-    let x_5 = p_5;
-    let x_6 = p_6;
-    let x_7 = p_7;
-    let _x_8 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut _x_8 = lean_obj::Obj::boxed(0);
     let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![
         x_2.clone(),
         x_3.clone(),
@@ -2598,17 +2765,17 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
     p_9: &lean_obj::Obj,
     p_10: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2;
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let x_6 = p_6.clone();
-    let x_7 = p_7.clone();
-    let x_8 = p_8.clone();
-    let x_9 = p_9.clone();
-    let x_10 = p_10.clone();
-    let _x_11 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut x_7 = p_7.clone();
+    let mut x_8 = p_8.clone();
+    let mut x_9 = p_9.clone();
+    let mut x_10 = p_10.clone();
+    let mut _x_11 = lean_obj::Obj::boxed(0);
     let x_12 = lean_obj::Value::into_obj(p_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_3_redarg_lam_0_boxed_5(x_2.clone(), x_3.clone(), x_4.clone(), x_5.clone(), x_6.clone()));
     let x_13 = f_l_private_lean_meta_basic_0_lean_meta_withmvarcontextimp(
         lean_obj::Obj::boxed(0),
@@ -2618,7 +2785,6 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
         &x_8,
         &x_9,
         &x_10,
-        lean_obj::Obj::boxed(0),
     );
     match x_13
         .unbox()
@@ -2629,9 +2795,9 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
         }
         1 => {
             let x_14 = x_13.ctor().expect("a constructor object").field(0).clone();
-            let _x_15 = lean_obj::Obj::boxed(0);
+            let mut _x_15 = lean_obj::Obj::boxed(0);
             let mut x_18 = lean_obj::Obj::new_ctor(1, [x_14.clone()], 0).finish();
-            let x_17 = x_18.clone();
+            let mut x_17 = x_18.clone();
             return x_17;
         }
         _ => unreachable!("a case with no alternative for its value"),
@@ -2651,16 +2817,16 @@ pub fn d_l_lean_mvarid_withcontext_at_00_private_lean_elab_tactic_induction_0_le
     p_8: lean_obj::Obj,
     p_9: lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let x_6 = p_6;
-    let x_7 = p_7;
-    let x_8 = p_8;
-    let x_9 = p_9;
-    let _x_10 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut _x_10 = lean_obj::Obj::boxed(0);
     let x_11 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![
         x_2.clone(),
         x_3.clone(),
@@ -2681,8 +2847,8 @@ pub fn d_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_
     p_1: &lean_obj::Obj,
     p_2: &lean_obj::Obj,
 ) -> u8 {
-    let x_1 = p_1.clone();
-    let x_2 = p_2.clone();
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
     let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
     let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
     let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
@@ -2720,11 +2886,162 @@ pub fn d_l_lean_option_get_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_
     }
 }
 
+/// `Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> u8 {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
+    let x_3 = f_l_lean_insthashablemvarid_hash(&x_2);
+    let x_4 = lean_obj::lean_h::uint64_to_usize(x_3);
+    let x_5 = f_l_lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_redarg(&x_1, x_4, &x_2);
+    return x_5;
+}
+
+/// `Lean.PersistentHashMap.containsAtAux._at_.Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0.spec_1.spec_4._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_spec_4_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+) -> u8 {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    loop {
+        let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_1).len() as u64,
+        ));
+        let x_5 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_4)) as u8;
+        match x_5 {
+            0 => {
+                return x_5;
+            }
+            1 => {
+                let x_6 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_2
+                    )),
+                );
+                let x_7 = f_l_lean_instbeqmvarid_beq(&x_3, &x_6);
+                match x_7 {
+                    0 => {
+                        let x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                        let x_9 =
+                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8),
+                                ),
+                            ));
+                        let a_0 = x_1.clone();
+                        let a_1 = x_9.clone();
+                        let a_2 = x_3.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        x_3 = a_2;
+                        continue;
+                    }
+                    1 => {
+                        return x_5;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `Lean.PersistentHashMap.containsAux._at_.Lean.PersistentHashMap.contains._at_.Lean.MVarId.isAssigned._at_.Lean.Meta.synthAppInstances.spec_0.spec_0.spec_1._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: usize,
+    p_3: &lean_obj::Obj,
+) -> u8 {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    loop {
+        match x_1
+            .unbox()
+            .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
+        {
+            0 => {
+                let x_4 = x_1.ctor().expect("a constructor object").field(0).clone();
+                let mut x_5 = lean_obj::Obj::boxed(2);
+                let x_6 = 31usize;
+                let x_7 = lean_obj::lean_h::usize_land(x_2, x_6);
+                let x_8 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(x_7 as u64));
+                let x_9 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_8
+                ))
+                .to_u64()
+                .and_then(|i| {
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                    )
+                    .get(i as usize)
+                })
+                .cloned()
+                .unwrap_or_else(|| std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5).clone());
+                match x_9
+                    .unbox()
+                    .unwrap_or_else(|| usize::from(x_9.tag().expect("an object")))
+                {
+                    0 => {
+                        let x_10 = x_9.ctor().expect("a constructor object").field(0).clone();
+                        let x_11 = f_l_lean_instbeqmvarid_beq(&x_3, &x_10);
+                        return x_11;
+                    }
+                    1 => {
+                        let x_12 = x_9.ctor().expect("a constructor object").field(0).clone();
+                        let x_13 = 5usize;
+                        let x_14 = lean_obj::lean_h::usize_shift_right(x_2, x_13);
+                        let a_0 = x_12.clone();
+                        let a_1 = x_14;
+                        let a_2 = x_3.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        x_3 = a_2;
+                        continue;
+                    }
+                    2 => {
+                        let x_16 = 0u8;
+                        return x_16;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            1 => {
+                let x_17 = x_1.ctor().expect("a constructor object").field(0).clone();
+                let x_18 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_19 = f_l_lean_persistenthashmap_containsataux_at_00lean_persistenthashmap_containsaux_at_00lean_persistenthashmap_contains_at_00lean_mvarid_isassigned_at_00lean_meta_synthappinstances_spec_0_spec_0_spec_1_spec_4_redarg(&x_17, x_18.clone(), &x_3);
+                return x_19;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
 /// `Lean.PersistentHashMap.empty._at_.Lean.Elab.Tactic.mkSimpContext.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec_0_redarg()
 -> lean_obj::Obj {
-    let _x_1 = lean_obj::Obj::boxed(0);
+    let mut _x_1 = lean_obj::Obj::boxed(0);
     let x_2 =
         c_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec_0_redarg_closed_0(
         );
@@ -2735,11 +3052,661 @@ pub fn d_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec
 #[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
 pub fn d_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec_1_redarg()
 -> lean_obj::Obj {
-    let _x_1 = lean_obj::Obj::boxed(0);
+    let mut _x_1 = lean_obj::Obj::boxed(0);
     let x_2 =
         c_l_lean_persistenthashmap_empty_at_00lean_elab_tactic_mksimpcontext_spec_1_redarg_closed_0(
         );
     return x_2;
+}
+
+/// `Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let x_4 = f_l_lean_insthashablemvarid_hash(&x_2);
+    let x_5 = lean_obj::lean_h::uint64_to_usize(x_4);
+    let x_6 = 1usize;
+    let x_7 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg(x_1.clone(), x_5, x_6, x_2.clone(), x_3.clone());
+    return x_7;
+}
+
+/// `Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let x_4 = f_l_lean_insthashablemvarid_hash(&x_2);
+    let x_5 = lean_obj::lean_h::uint64_to_usize(x_4);
+    let x_6 = 1usize;
+    let x_7 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg(x_1.clone(), x_5, x_6, x_2.clone(), x_3.clone());
+    return x_7;
+}
+
+/// `Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6.spec_9._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+    let x_5 = f_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_spec_10_redarg(x_1.clone(), x_4.clone(), x_2.clone(), x_3.clone());
+    return x_5;
+}
+
+/// `Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3.spec_8._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+    let x_5 = f_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_spec_9_redarg(x_1.clone(), x_4.clone(), x_2.clone(), x_3.clone());
+    return x_5;
+}
+
+/// `Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6.spec_9.spec_10._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_spec_10_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    loop {
+        let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_6 = x_1.ctor().expect("a constructor object").field(1).clone();
+        let mut _x_7 = lean_obj::Obj::boxed(0);
+        let x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_5).len() as u64,
+        ));
+        let x_10 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_9)) as u8;
+        match x_10 {
+            0 => {
+                let x_11 = lean_obj::Value::into_obj(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_5.clone())
+                        .push(x_3.clone()),
+                );
+                let x_12 = lean_obj::Value::into_obj(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_6.clone())
+                        .push(x_4.clone()),
+                );
+                let mut x_14 = lean_obj::Obj::new_ctor(1, [x_11.clone(), x_12.clone()], 0).finish();
+                let mut x_13 = x_14.clone();
+                return x_13;
+            }
+            1 => {
+                let x_15 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_2
+                    )),
+                );
+                let x_16 = f_l_lean_instbeqmvarid_beq(&x_3, &x_15);
+                match x_16 {
+                    0 => {
+                        let mut x_21 =
+                            lean_obj::Obj::new_ctor(1, [x_5.clone(), x_6.clone()], 0).finish();
+                        let mut x_17 = x_21.clone();
+                        let x_18 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                        let x_19 =
+                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
+                                ),
+                            ));
+                        let a_0 = x_17.clone();
+                        let a_1 = x_19.clone();
+                        let a_2 = x_3.clone();
+                        let a_3 = x_4.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        x_3 = a_2;
+                        x_4 = a_3;
+                        continue;
+                    }
+                    1 => {
+                        let x_22 =
+                            lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3).clone(),
+                            );
+                        let x_23 =
+                            lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4).clone(),
+                            );
+                        let mut x_25 =
+                            lean_obj::Obj::new_ctor(1, [x_22.clone(), x_23.clone()], 0).finish();
+                        let mut x_24 = x_25.clone();
+                        return x_24;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `Lean.PersistentHashMap.insertAtCollisionNodeAux._at_.Lean.PersistentHashMap.insertAtCollisionNode._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3.spec_8.spec_9._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insertatcollisionnodeaux_at_00lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_spec_9_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    loop {
+        let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
+        let x_6 = x_1.ctor().expect("a constructor object").field(1).clone();
+        let mut _x_7 = lean_obj::Obj::boxed(0);
+        let x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_5).len() as u64,
+        ));
+        let x_10 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_2)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_9)) as u8;
+        match x_10 {
+            0 => {
+                let x_11 = lean_obj::Value::into_obj(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_5.clone())
+                        .push(x_3.clone()),
+                );
+                let x_12 = lean_obj::Value::into_obj(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::from_obj(x_6.clone())
+                        .push(x_4.clone()),
+                );
+                let mut x_14 = lean_obj::Obj::new_ctor(1, [x_11.clone(), x_12.clone()], 0).finish();
+                let mut x_13 = x_14.clone();
+                return x_13;
+            }
+            1 => {
+                let x_15 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_2
+                    )),
+                );
+                let x_16 = f_l_lean_instbeqmvarid_beq(&x_3, &x_15);
+                match x_16 {
+                    0 => {
+                        let mut x_21 =
+                            lean_obj::Obj::new_ctor(1, [x_5.clone(), x_6.clone()], 0).finish();
+                        let mut x_17 = x_21.clone();
+                        let x_18 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                        let x_19 =
+                            lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18),
+                                ),
+                            ));
+                        let a_0 = x_17.clone();
+                        let a_1 = x_19.clone();
+                        let a_2 = x_3.clone();
+                        let a_3 = x_4.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        x_3 = a_2;
+                        x_4 = a_3;
+                        continue;
+                    }
+                    1 => {
+                        let x_22 =
+                            lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_5).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3).clone(),
+                            );
+                        let x_23 =
+                            lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4).clone(),
+                            );
+                        let mut x_25 =
+                            lean_obj::Obj::new_ctor(1, [x_22.clone(), x_23.clone()], 0).finish();
+                        let mut x_24 = x_25.clone();
+                        return x_24;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg(
+    p_1: lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    match x_1
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
+    {
+        0 => {
+            let x_6 = x_1.ctor().expect("a constructor object").field(0).clone();
+            let x_7 = 31usize;
+            let x_8 = lean_obj::lean_h::usize_land(x_2, x_7);
+            let x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(x_8 as u64));
+            let x_10 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_6).len() as u64,
+            ));
+            let x_11 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_9)
+                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_10)) as u8;
+            match x_11 {
+                0 => {
+                    return x_1;
+                }
+                1 => {
+                    let mut _x_12 = lean_obj::Obj::boxed(0);
+                    let x_14 = lean_obj::lean_h::array_fget(
+                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+                        ),
+                        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                            lean_obj::Obj,
+                        >::borrow(
+                            &x_9
+                        )),
+                    );
+                    let mut x_15 = lean_obj::Obj::boxed(0);
+                    let x_16 = lean_obj::lean_h::array_fset(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
+                        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                            lean_obj::Obj,
+                        >::borrow(
+                            &x_9
+                        )),
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15).clone(),
+                    );
+                    match x_14
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_21 = x_14.ctor().expect("a constructor object").field(0).clone();
+                            let x_22 = x_14.ctor().expect("a constructor object").field(1).clone();
+                            let mut _x_23 = lean_obj::Obj::boxed(0);
+                            let x_25 = f_l_lean_instbeqmvarid_beq(&x_4, &x_21);
+                            match x_25 {
+                                0 => {
+                                    let x_26 = f_l_lean_persistenthashmap_mkcollisionnode_redarg(
+                                        x_21.clone(),
+                                        x_22.clone(),
+                                        x_4.clone(),
+                                        x_5.clone(),
+                                    );
+                                    let mut x_27 =
+                                        lean_obj::Obj::new_ctor(1, [x_26.clone()], 0).finish();
+                                    let mut x_17 = x_27.clone();
+                                    let x_18 = lean_obj::lean_h::array_fset(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                        ),
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                                    );
+                                    let mut x_20 =
+                                        lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                                    let mut x_19 = x_20.clone();
+                                    return x_19;
+                                }
+                                1 => {
+                                    let mut x_29 =
+                                        lean_obj::Obj::new_ctor(0, [x_4.clone(), x_5.clone()], 0)
+                                            .finish();
+                                    let mut x_28 = x_29.clone();
+                                    let mut x_17 = x_28.clone();
+                                    let x_18 = lean_obj::lean_h::array_fset(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                        ),
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                                    );
+                                    let mut x_20 =
+                                        lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                                    let mut x_19 = x_20.clone();
+                                    return x_19;
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_31 = x_14.ctor().expect("a constructor object").field(0).clone();
+                            let mut _x_32 = lean_obj::Obj::boxed(0);
+                            let x_34 = 5usize;
+                            let x_35 = lean_obj::lean_h::usize_shift_right(x_2, x_34);
+                            let x_36 = 1usize;
+                            let x_37 = x_3.wrapping_add(x_36);
+                            let x_38 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg(x_31.clone(), x_35, x_37, x_4.clone(), x_5.clone());
+                            let mut x_40 = lean_obj::Obj::new_ctor(1, [x_38.clone()], 0).finish();
+                            let mut x_39 = x_40.clone();
+                            let mut x_17 = x_39.clone();
+                            let x_18 = lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                            );
+                            let mut x_20 = lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                            let mut x_19 = x_20.clone();
+                            return x_19;
+                        }
+                        2 => {
+                            let mut x_42 =
+                                lean_obj::Obj::new_ctor(0, [x_4.clone(), x_5.clone()], 0).finish();
+                            let mut x_17 = x_42.clone();
+                            let x_18 = lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                            );
+                            let mut x_20 = lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                            let mut x_19 = x_20.clone();
+                            return x_19;
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_45 = x_1.ctor().expect("a constructor object").field(0).clone();
+            let x_46 = x_1.ctor().expect("a constructor object").field(1).clone();
+            let mut _x_47 = lean_obj::Obj::boxed(0);
+            let mut x_61 = lean_obj::Obj::new_ctor(1, [x_45.clone(), x_46.clone()], 0).finish();
+            let mut x_49 = x_61.clone();
+            let x_50 = f_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_9_redarg(x_49.clone(), x_4.clone(), x_5.clone());
+            let x_51 = 7usize;
+            let x_52 = lean_obj::lean_h::usize_dec_le(x_51, x_3);
+            match x_52 {
+                0 => {
+                    let x_53 = f_l_lean_persistenthashmap_getcollisionnodesize_redarg(&x_50);
+                    let x_54 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
+                    let x_55 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_53)
+                        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_54))
+                        as u8;
+                    match x_55 {
+                        0 => {
+                            let x_56 = x_50.ctor().expect("a constructor object").field(0).clone();
+                            let x_57 = x_50.ctor().expect("a constructor object").field(1).clone();
+                            let x_58 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                            let x_59 = c_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg_closed_0();
+                            let x_60 = f_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_10_redarg(x_3, &x_56, &x_57, x_58.clone(), x_59.clone());
+                            return x_60;
+                        }
+                        1 => {
+                            return x_50;
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                1 => {
+                    return x_50;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg(
+    p_1: lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    match x_1
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_1.tag().expect("an object")))
+    {
+        0 => {
+            let x_6 = x_1.ctor().expect("a constructor object").field(0).clone();
+            let x_7 = 31usize;
+            let x_8 = lean_obj::lean_h::usize_land(x_2, x_7);
+            let x_9 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(x_8 as u64));
+            let x_10 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_6).len() as u64,
+            ));
+            let x_11 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_9)
+                < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_10)) as u8;
+            match x_11 {
+                0 => {
+                    return x_1;
+                }
+                1 => {
+                    let mut _x_12 = lean_obj::Obj::boxed(0);
+                    let x_14 = lean_obj::lean_h::array_fget(
+                        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6),
+                        ),
+                        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                            lean_obj::Obj,
+                        >::borrow(
+                            &x_9
+                        )),
+                    );
+                    let mut x_15 = lean_obj::Obj::boxed(0);
+                    let x_16 = lean_obj::lean_h::array_fset(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
+                        <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                            lean_obj::Obj,
+                        >::borrow(
+                            &x_9
+                        )),
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_15).clone(),
+                    );
+                    match x_14
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_14.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_21 = x_14.ctor().expect("a constructor object").field(0).clone();
+                            let x_22 = x_14.ctor().expect("a constructor object").field(1).clone();
+                            let mut _x_23 = lean_obj::Obj::boxed(0);
+                            let x_25 = f_l_lean_instbeqmvarid_beq(&x_4, &x_21);
+                            match x_25 {
+                                0 => {
+                                    let x_26 = f_l_lean_persistenthashmap_mkcollisionnode_redarg(
+                                        x_21.clone(),
+                                        x_22.clone(),
+                                        x_4.clone(),
+                                        x_5.clone(),
+                                    );
+                                    let mut x_27 =
+                                        lean_obj::Obj::new_ctor(1, [x_26.clone()], 0).finish();
+                                    let mut x_17 = x_27.clone();
+                                    let x_18 = lean_obj::lean_h::array_fset(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                        ),
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                                    );
+                                    let mut x_20 =
+                                        lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                                    let mut x_19 = x_20.clone();
+                                    return x_19;
+                                }
+                                1 => {
+                                    let mut x_29 =
+                                        lean_obj::Obj::new_ctor(0, [x_4.clone(), x_5.clone()], 0)
+                                            .finish();
+                                    let mut x_28 = x_29.clone();
+                                    let mut x_17 = x_28.clone();
+                                    let x_18 = lean_obj::lean_h::array_fset(
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                        <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                        ),
+                                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                                    );
+                                    let mut x_20 =
+                                        lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                                    let mut x_19 = x_20.clone();
+                                    return x_19;
+                                }
+                                _ => unreachable!("a case with no alternative for its value"),
+                            }
+                        }
+                        1 => {
+                            let x_31 = x_14.ctor().expect("a constructor object").field(0).clone();
+                            let mut _x_32 = lean_obj::Obj::boxed(0);
+                            let x_34 = 5usize;
+                            let x_35 = lean_obj::lean_h::usize_shift_right(x_2, x_34);
+                            let x_36 = 1usize;
+                            let x_37 = x_3.wrapping_add(x_36);
+                            let x_38 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg(x_31.clone(), x_35, x_37, x_4.clone(), x_5.clone());
+                            let mut x_40 = lean_obj::Obj::new_ctor(1, [x_38.clone()], 0).finish();
+                            let mut x_39 = x_40.clone();
+                            let mut x_17 = x_39.clone();
+                            let x_18 = lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                            );
+                            let mut x_20 = lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                            let mut x_19 = x_20.clone();
+                            return x_19;
+                        }
+                        2 => {
+                            let mut x_42 =
+                                lean_obj::Obj::new_ctor(0, [x_4.clone(), x_5.clone()], 0).finish();
+                            let mut x_17 = x_42.clone();
+                            let x_18 = lean_obj::lean_h::array_fset(
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone(),
+                                <lean_obj::Nat as lean_obj::Value>::cast_ref(
+                                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_9),
+                                ),
+                                std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_17).clone(),
+                            );
+                            let mut x_20 = lean_obj::Obj::new_ctor(0, [x_18.clone()], 0).finish();
+                            let mut x_19 = x_20.clone();
+                            return x_19;
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_45 = x_1.ctor().expect("a constructor object").field(0).clone();
+            let x_46 = x_1.ctor().expect("a constructor object").field(1).clone();
+            let mut _x_47 = lean_obj::Obj::boxed(0);
+            let mut x_61 = lean_obj::Obj::new_ctor(1, [x_45.clone(), x_46.clone()], 0).finish();
+            let mut x_49 = x_61.clone();
+            let x_50 = f_l_lean_persistenthashmap_insertatcollisionnode_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_8_redarg(x_49.clone(), x_4.clone(), x_5.clone());
+            let x_51 = 7usize;
+            let x_52 = lean_obj::lean_h::usize_dec_le(x_51, x_3);
+            match x_52 {
+                0 => {
+                    let x_53 = f_l_lean_persistenthashmap_getcollisionnodesize_redarg(&x_50);
+                    let x_54 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(4));
+                    let x_55 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_53)
+                        < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_54))
+                        as u8;
+                    match x_55 {
+                        0 => {
+                            let x_56 = x_50.ctor().expect("a constructor object").field(0).clone();
+                            let x_57 = x_50.ctor().expect("a constructor object").field(1).clone();
+                            let x_58 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                            let x_59 = c_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg_closed_0();
+                            let x_60 = f_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_9_redarg(x_3, &x_56, &x_57, x_58.clone(), x_59.clone());
+                            return x_60;
+                        }
+                        1 => {
+                            return x_50;
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                1 => {
+                    return x_50;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
 }
 
 /// `Lean.throwError._at_.Lean.Elab.Tactic.ElimApp.mkElimApp.spec_3._redArg` (spec 016 FR53: compiled code downstream calls it)
@@ -2753,25 +3720,25 @@ pub fn d_l_lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_redarg
     p_6: &lean_obj::Obj,
     p_7: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let _x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let x_6 = p_6.clone();
-    let x_7 = p_7.clone();
-    let _x_8 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut _x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut x_7 = p_7.clone();
+    let mut _x_8 = lean_obj::Obj::boxed(0);
     let x_9 = x_6.ctor().expect("a constructor object").field(2).clone();
     let x_10 = x_2.ctor().expect("a constructor object").field(1).clone();
     let x_11 = f_l_lean_elab_getbetterref(&x_9, &x_10);
-    let x_12 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3(x_1.clone(), &x_4, &x_5, &x_6, &x_7, lean_obj::Obj::boxed(0));
+    let x_12 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3(x_1.clone(), &x_4, &x_5, &x_6, &x_7);
     let x_13 = x_12.ctor().expect("a constructor object").field(0).clone();
-    let x_14 = f_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_redarg(x_13.clone(), x_10.clone(), &x_6, lean_obj::Obj::boxed(0));
+    let x_14 = f_l_lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_redarg(x_13.clone(), x_10.clone(), &x_6);
     let x_15 = x_14.ctor().expect("a constructor object").field(0).clone();
-    let _x_16 = lean_obj::Obj::boxed(0);
+    let mut _x_16 = lean_obj::Obj::boxed(0);
     let mut x_18 = lean_obj::Obj::new_ctor(0, [x_11.clone(), x_15.clone()], 0).finish();
     let mut x_20 = lean_obj::Obj::new_ctor(1, [x_18.clone()], 0).finish();
-    let x_19 = x_20.clone();
+    let mut x_19 = x_20.clone();
     return x_19;
 }
 
@@ -2784,19 +3751,19 @@ pub fn d_l_lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic
     p_4: &lean_obj::Obj,
     p_5: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let _x_6 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
     let x_7 = x_4.ctor().expect("a constructor object").field(2).clone();
-    let x_8 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3(x_1.clone(), &x_2, &x_3, &x_4, &x_5, lean_obj::Obj::boxed(0));
+    let x_8 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_0_spec_0_spec_3(x_1.clone(), &x_2, &x_3, &x_4, &x_5);
     let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
-    let _x_10 = lean_obj::Obj::boxed(0);
+    let mut _x_10 = lean_obj::Obj::boxed(0);
     let mut x_12 = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_9.clone()], 0).finish();
     let mut x_14 = lean_obj::Obj::new_ctor(1, [x_12.clone()], 0).finish();
-    let x_13 = x_14.clone();
+    let mut x_13 = x_14.clone();
     return x_13;
 }
 
@@ -2809,19 +3776,19 @@ pub fn d_l_lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic
     p_4: &lean_obj::Obj,
     p_5: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1;
-    let x_2 = p_2.clone();
-    let x_3 = p_3.clone();
-    let x_4 = p_4.clone();
-    let x_5 = p_5.clone();
-    let _x_6 = lean_obj::Obj::boxed(0);
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let mut x_5 = p_5.clone();
+    let mut _x_6 = lean_obj::Obj::boxed(0);
     let x_7 = x_4.ctor().expect("a constructor object").field(2).clone();
-    let x_8 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_0_spec_0_spec_1(x_1.clone(), &x_2, &x_3, &x_4, &x_5, lean_obj::Obj::boxed(0));
+    let x_8 = f_l_lean_addmessagecontextfull_at_00lean_throwerror_at_00lean_throwerrorat_at_00_private_lean_elab_tactic_simp_0_lean_elab_tactic_elabsimpconfigaux_evalconfigitem_spec_0_spec_0_spec_1(x_1.clone(), &x_2, &x_3, &x_4, &x_5);
     let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
-    let _x_10 = lean_obj::Obj::boxed(0);
+    let mut _x_10 = lean_obj::Obj::boxed(0);
     let mut x_12 = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_9.clone()], 0).finish();
     let mut x_14 = lean_obj::Obj::new_ctor(1, [x_12.clone()], 0).finish();
-    let x_13 = x_14.clone();
+    let mut x_13 = x_14.clone();
     return x_13;
 }
 
@@ -2844,15 +3811,15 @@ pub fn d_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lea
             1 => {
                 let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
                 let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
-                let _x_5 = lean_obj::Obj::boxed(0);
+                let mut _x_5 = lean_obj::Obj::boxed(0);
                 let x_7 = x_3.ctor().expect("a constructor object").field(0).clone();
-                let _x_8 = lean_obj::Obj::boxed(0);
+                let mut _x_8 = lean_obj::Obj::boxed(0);
                 let x_10 = c_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_9_closed_0();
                 let mut x_19 = lean_obj::Obj::new_ctor(7, [x_1.clone(), x_10.clone()], 0).finish();
-                let x_11 = x_19.clone();
+                let mut x_11 = x_19.clone();
                 let x_12 = c_l_list_foldl_at_00lean_elab_addmacrostack_at_00lean_throwerror_at_00lean_elab_tactic_elimapp_mkelimapp_spec_3_spec_5_spec_9_closed_3();
                 let mut x_18 = lean_obj::Obj::new_ctor(7, [x_11.clone(), x_12.clone()], 0).finish();
-                let x_13 = x_18.clone();
+                let mut x_13 = x_18.clone();
                 let x_14 = f_l_lean_messagedata_ofsyntax(x_7.clone());
                 let x_15 = f_l_lean_indentd(x_14.clone());
                 let mut x_16 = lean_obj::Obj::new_ctor(7, [x_13.clone(), x_15.clone()], 0).finish();
@@ -2910,7 +3877,6 @@ pub fn d_l_list_foldlm_at_00lean_elab_tactic_mksimpcontext_spec_2_redarg(
                     &x_5,
                     &x_6,
                     &x_7,
-                    lean_obj::Obj::boxed(0),
                 );
                 match x_14
                     .unbox()
@@ -2939,6 +3905,413 @@ pub fn d_l_list_foldlm_at_00lean_elab_tactic_mksimpcontext_spec_2_redarg(
                     }
                     _ => unreachable!("a case with no alternative for its value"),
                 }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.forIn'Unsafe.loop._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.ElimApp.getAltNumFields.spec_0._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_getaltnumfields_spec_0_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: usize,
+    p_4: usize,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = lean_obj::Obj::boxed(0);
+    loop {
+        let x_7 = lean_obj::lean_h::usize_dec_lt(x_4, x_3);
+        match x_7 {
+            0 => {
+                let mut x_8 = lean_obj::Obj::new_ctor(0, [x_5.clone()], 0).finish();
+                return x_8;
+            }
+            1 => {
+                let x_9 = lean_obj::lean_h::array_uget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                    ),
+                    x_4,
+                );
+                let x_10 = x_9.ctor().expect("a constructor object").field(0).clone();
+                let x_11 = x_9.ctor().expect("a constructor object").field(2).clone();
+                let mut x_12 = lean_obj::Obj::boxed(0);
+                let x_13 = u8::from(lean_types::derive::BEq::beq(
+                    <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_10),
+                    ),
+                    <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                    ),
+                ));
+                match x_13 {
+                    0 => {
+                        let x_14 = c_l_private_init_data_array_basic_0_array_forin_x27unsafe_loop_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_elimapp_getaltnumfields_spec_0_redarg_closed_0();
+                        let x_15 = 1usize;
+                        let x_16 = x_4.wrapping_add(x_15);
+                        let a_0 = x_1.clone();
+                        let a_1 = x_2.clone();
+                        let a_2 = x_3;
+                        let a_3 = x_16;
+                        let a_4 = x_14.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        x_3 = a_2;
+                        x_4 = a_3;
+                        x_5 = a_4;
+                        continue;
+                    }
+                    1 => {
+                        let mut x_18 = lean_obj::Obj::new_ctor(1, [x_11.clone()], 0).finish();
+                        let mut x_19 =
+                            lean_obj::Obj::new_ctor(0, [x_18.clone(), x_12.clone()], 0).finish();
+                        let mut x_20 = lean_obj::Obj::new_ctor(0, [x_19.clone()], 0).finish();
+                        return x_20;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalCasesCore.spec_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalcasescore_spec_1(
+    p_1: &lean_obj::Obj,
+    p_2: usize,
+    p_3: usize,
+    p_4: lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+    p_7: &lean_obj::Obj,
+    p_8: &lean_obj::Obj,
+    p_9: &lean_obj::Obj,
+    p_10: &lean_obj::Obj,
+    p_11: &lean_obj::Obj,
+    p_12: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6.clone();
+    let mut x_7 = p_7.clone();
+    let mut x_8 = p_8.clone();
+    let mut x_9 = p_9.clone();
+    let mut x_10 = p_10.clone();
+    let mut x_11 = p_11.clone();
+    let mut x_12 = p_12.clone();
+    let mut x_13 = lean_obj::Obj::boxed(0);
+    loop {
+        let x_14 = lean_obj::lean_h::usize_dec_lt(x_3, x_2);
+        match x_14 {
+            0 => {
+                let mut x_15 = lean_obj::Obj::new_ctor(0, [x_4.clone()], 0).finish();
+                return x_15;
+            }
+            1 => {
+                let x_16 = G_L_LEAN_INSTINHABITEDEXPR.get().clone();
+                let x_17 = lean_obj::lean_h::array_uget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                    ),
+                    x_3,
+                );
+                let x_18 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_19 = lean_obj::lean_h::array_uset(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4).clone(),
+                    x_3,
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_18).clone(),
+                );
+                let x_20 = <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                    lean_obj::Obj,
+                >::borrow(
+                    &x_17
+                ))
+                .to_u64()
+                .and_then(|i| {
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                    )
+                    .get(i as usize)
+                })
+                .cloned()
+                .unwrap_or_else(|| std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_16).clone());
+                let x_21 = f_l_lean_instantiatemvars_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalcasescore_spec_0_redarg(x_20.clone(), &x_10);
+                match x_21
+                    .unbox()
+                    .unwrap_or_else(|| usize::from(x_21.tag().expect("an object")))
+                {
+                    0 => {
+                        let x_22 = x_21.ctor().expect("a constructor object").field(0).clone();
+                        let x_23 = 1usize;
+                        let x_24 = x_3.wrapping_add(x_23);
+                        let x_25 = lean_obj::lean_h::array_uset(
+                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_19).clone(),
+                            x_3,
+                            std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_22).clone(),
+                        );
+                        let a_0 = x_1.clone();
+                        let a_1 = x_2;
+                        let a_2 = x_24;
+                        let a_3 = x_25.clone();
+                        let a_4 = x_5.clone();
+                        let a_5 = x_6.clone();
+                        let a_6 = x_7.clone();
+                        let a_7 = x_8.clone();
+                        let a_8 = x_9.clone();
+                        let a_9 = x_10.clone();
+                        let a_10 = x_11.clone();
+                        let a_11 = x_12.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        x_3 = a_2;
+                        x_4 = a_3;
+                        x_5 = a_4;
+                        x_6 = a_5;
+                        x_7 = a_6;
+                        x_8 = a_7;
+                        x_9 = a_8;
+                        x_10 = a_9;
+                        x_11 = a_10;
+                        x_12 = a_11;
+                        continue;
+                    }
+                    1 => {
+                        let x_27 = x_21.ctor().expect("a constructor object").field(0).clone();
+                        let mut _x_28 = lean_obj::Obj::boxed(0);
+                        let mut x_31 = lean_obj::Obj::new_ctor(1, [x_27.clone()], 0).finish();
+                        let mut x_30 = x_31.clone();
+                        return x_30;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Init.Data.Array.Basic.0.Array.mapMUnsafe.map._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalInductionCore.spec_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_init_data_array_basic_0_array_mapmunsafe_map_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalinductioncore_spec_0(
+    p_1: usize,
+    p_2: usize,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    loop {
+        let x_4 = lean_obj::lean_h::usize_dec_lt(x_2, x_1);
+        match x_4 {
+            0 => {
+                return x_3;
+            }
+            1 => {
+                let x_5 = lean_obj::lean_h::array_uget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                    ),
+                    x_2,
+                );
+                let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(0));
+                let x_7 = lean_obj::lean_h::array_uset(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3).clone(),
+                    x_2,
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_6).clone(),
+                );
+                let x_8 = f_l_lean_expr_fvarid_x21(&x_5);
+                let x_9 = 1usize;
+                let x_10 = x_2.wrapping_add(x_9);
+                let x_11 = lean_obj::lean_h::array_uset(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_7).clone(),
+                    x_2,
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_8).clone(),
+                );
+                let a_0 = x_1;
+                let a_1 = x_10;
+                let a_2 = x_11.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_._private.Lean.Elab.Tactic.Induction.0.Lean.Elab.Tactic.evalAlt.spec_1.spec_2.spec_6.spec_10._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_spec_10_redarg(
+    p_1: usize,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    loop {
+        let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
+        ));
+        let x_7 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_4)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_6)) as u8;
+        match x_7 {
+            0 => {
+                return x_5;
+            }
+            1 => {
+                let x_8 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_4
+                    )),
+                );
+                let x_9 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_4
+                    )),
+                );
+                let x_10 = f_l_lean_insthashablemvarid_hash(&x_8);
+                let x_11 = lean_obj::lean_h::uint64_to_usize(x_10);
+                let x_12 = 5usize;
+                let x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                let x_14 = 1usize;
+                let x_15 = x_1.wrapping_sub(x_14);
+                let x_16 = x_12.wrapping_mul(x_15);
+                let x_17 = lean_obj::lean_h::usize_shift_right(x_11, x_16);
+                let x_18 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_4
+                    )),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_13
+                    )),
+                ));
+                let x_19 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00_private_lean_elab_tactic_induction_0_lean_elab_tactic_evalalt_spec_1_spec_2_spec_6_redarg(x_5.clone(), x_17, x_1, x_8.clone(), x_9.clone());
+                let a_0 = x_1;
+                let a_1 = x_2.clone();
+                let a_2 = x_3.clone();
+                let a_3 = x_18.clone();
+                let a_4 = x_19.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                x_4 = a_3;
+                x_5 = a_4;
+                continue;
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `_private.Lean.Data.PersistentHashMap.0.Lean.PersistentHashMap.insertAux.traverse._at_.Lean.PersistentHashMap.insertAux._at_.Lean.PersistentHashMap.insert._at_.Lean.MVarId.assign._at_.Lean.MVarId.apply.spec_1.spec_1.spec_3.spec_9._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_private_lean_data_persistenthashmap_0_lean_persistenthashmap_insertaux_traverse_at_00lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_spec_9_redarg(
+    p_1: usize,
+    p_2: &lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    loop {
+        let x_6 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+            <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_2).len() as u64,
+        ));
+        let x_7 = (<lean_obj::Nat as lean_obj::Value>::cast_ref(&x_4)
+            < <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_6)) as u8;
+        match x_7 {
+            0 => {
+                return x_5;
+            }
+            1 => {
+                let x_8 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_2),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_4
+                    )),
+                );
+                let x_9 = lean_obj::lean_h::array_fget(
+                    <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                    ),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_4
+                    )),
+                );
+                let x_10 = f_l_lean_insthashablemvarid_hash(&x_8);
+                let x_11 = lean_obj::lean_h::uint64_to_usize(x_10);
+                let x_12 = 5usize;
+                let x_13 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(1));
+                let x_14 = 1usize;
+                let x_15 = x_1.wrapping_sub(x_14);
+                let x_16 = x_12.wrapping_mul(x_15);
+                let x_17 = lean_obj::lean_h::usize_shift_right(x_11, x_16);
+                let x_18 = lean_obj::Value::into_obj(lean_obj::lean_h::nat_add(
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_4
+                    )),
+                    <lean_obj::Nat as lean_obj::Value>::cast_ref(std::borrow::Borrow::<
+                        lean_obj::Obj,
+                    >::borrow(
+                        &x_13
+                    )),
+                ));
+                let x_19 = f_l_lean_persistenthashmap_insertaux_at_00lean_persistenthashmap_insert_at_00lean_mvarid_assign_at_00lean_mvarid_apply_spec_1_spec_1_spec_3_redarg(x_5.clone(), x_17, x_1, x_8.clone(), x_9.clone());
+                let a_0 = x_1;
+                let a_1 = x_2.clone();
+                let a_2 = x_3.clone();
+                let a_3 = x_18.clone();
+                let a_4 = x_19.clone();
+                x_1 = a_0;
+                x_2 = a_1;
+                x_3 = a_2;
+                x_4 = a_3;
+                x_5 = a_4;
+                continue;
             }
             _ => unreachable!("a case with no alternative for its value"),
         }

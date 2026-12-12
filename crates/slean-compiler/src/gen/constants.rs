@@ -3,7 +3,7 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
-    fn f_l_instmonadeio_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_instMonadEIO___redArg";
+    fn f_l_instmonadeio_redarg() -> lean_obj::Obj = "l_instMonadEIO___redArg";
     fn f_l_lean_compiler_lcnf_pass_mkperdeclaration(a0: lean_obj::Obj, a1: u8, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Compiler_LCNF_Pass_mkPerDeclaration";
     fn f_l_lean_compiler_lcnf_phase_topurity(a0: u8) -> u8 = "l_Lean_Compiler_LCNF_Phase_toPurity";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
@@ -12,6 +12,7 @@ lean_obj::import! {
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
     fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
     fn f_l_statereft_x27_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_StateRefT_x27_instMonad___redArg";
+    fn f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DHashMap_Internal_AssocList_get_x3f___at___00Std_DHashMap_Internal_Raw_u2080_Const_get_x3f___at___00Lean_recordExtraModUseFromDecl___at___00__private_Lean_Compiler_LCNF_Visibility_0__Lean_Compiler_LCNF_checkTemplateVisibility_go_spec__1_spec__4_spec__9___redArg";
     fn f_l_std_dtreemap_internal_impl_const_get_x3f_at_00lean_namemap_find_x3f_spec_0_redarg(a0: &lean_obj::Obj, a1: &lean_obj::Obj) -> lean_obj::Obj = "l_Std_DTreeMap_Internal_Impl_Const_get_x3f___at___00Lean_NameMap_find_x3f_spec__0___redArg";
     pap fn p_l_instmonadliftbaseioeio_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftBaseIOEIO___redArg___lam__0___boxed" / 3;
     pap fn p_l_instmonadliftt_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_instMonadLiftT___redArg___lam__0___boxed" / 2;
@@ -189,7 +190,7 @@ pub fn c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse() -> lean_obj::Ob
 /// `Lean.Compiler.LCNF.CSE.instMonadFVarSubstMPureFalse._closed_0`
 pub fn c_l_lean_compiler_lcnf_cse_instmonadfvarsubstmpurefalse_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg());
     V.get().clone()
 }
 
@@ -1212,7 +1213,7 @@ pub fn c_l_lean_compiler_lcnf_simp_instmonadsimpm() -> lean_obj::Obj {
 /// `Lean.Compiler.LCNF.Simp.instMonadSimpM._closed_0`
 pub fn c_l_lean_compiler_lcnf_simp_instmonadsimpm_closed_0() -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg());
     V.get().clone()
 }
 
@@ -1546,7 +1547,7 @@ pub fn c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize
 pub fn c_l_private_lean_compiler_lcnf_specialize_0_lean_compiler_lcnf_specialize_instmonadscopespecializem_closed_0()
 -> lean_obj::Obj {
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
-        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg(lean_obj::Obj::boxed(0)));
+        lean_obj::LeanLazy::new(|| f_l_instmonadeio_redarg());
     V.get().clone()
 }
 
@@ -1620,8 +1621,8 @@ pub fn d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_co
     p_1: &lean_obj::Obj,
     p_2: &lean_obj::Obj,
 ) -> u8 {
-    let x_1 = p_1.clone();
-    let x_2 = p_2.clone();
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
     let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
     let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
     let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
@@ -1665,8 +1666,8 @@ pub fn d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_co
     p_1: &lean_obj::Obj,
     p_2: &lean_obj::Obj,
 ) -> lean_obj::Obj {
-    let x_1 = p_1.clone();
-    let x_2 = p_2.clone();
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
     let x_3 = x_2.ctor().expect("a constructor object").field(0).clone();
     let x_4 = x_2.ctor().expect("a constructor object").field(1).clone();
     let x_5 = x_1.ctor().expect("a constructor object").field(0).clone();
@@ -1696,5 +1697,128 @@ pub fn d_l_lean_option_get_at_00_private_lean_compiler_lcnf_visibility_0_lean_co
             }
         }
         _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Std.DHashMap.Internal.AssocList.get?._at_.Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_1.spec_4.spec_9._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
+    loop {
+        match x_2
+            .unbox()
+            .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
+        {
+            0 => {
+                let mut x_3 = lean_obj::Obj::boxed(0);
+                return x_3;
+            }
+            1 => {
+                let x_4 = x_2.ctor().expect("a constructor object").field(0).clone();
+                let x_5 = x_2.ctor().expect("a constructor object").field(1).clone();
+                let x_6 = x_2.ctor().expect("a constructor object").field(2).clone();
+                let x_7 = u8::from(lean_types::derive::BEq::beq(
+                    <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_4),
+                    ),
+                    <lean_types::init::prelude::Name as lean_obj::Value>::cast_ref(
+                        std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_1),
+                    ),
+                ));
+                match x_7 {
+                    0 => {
+                        let a_0 = x_1.clone();
+                        let a_1 = x_6.clone();
+                        x_1 = a_0;
+                        x_2 = a_1;
+                        continue;
+                    }
+                    1 => {
+                        let mut x_9 = lean_obj::Obj::new_ctor(1, [x_5.clone()], 0).finish();
+                        return x_9;
+                    }
+                    _ => unreachable!("a case with no alternative for its value"),
+                }
+            }
+            _ => unreachable!("a case with no alternative for its value"),
+        }
+    }
+}
+
+/// `Std.DHashMap.Internal.Raw₀.Const.get?._at_.Lean.recordExtraModUseFromDecl._at_._private.Lean.Compiler.LCNF.Visibility.0.Lean.Compiler.LCNF.checkTemplateVisibility.go.spec_1.spec_4._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_redarg(
+    p_1: &lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1.clone();
+    let mut x_2 = p_2.clone();
+    let x_3 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_4 = lean_obj::Value::into_obj(lean_obj::Nat::from_u64(
+        <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(&x_3).len() as u64,
+    ));
+    match x_2
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_2.tag().expect("an object")))
+    {
+        0 => {
+            let x_19 = 1723u64;
+            let mut x_5 = x_19;
+            let x_6 = 32u64;
+            let x_7 = lean_obj::lean_h::uint64_shift_right(x_5, x_6);
+            let x_8 = lean_obj::lean_h::uint64_xor(x_5, x_7);
+            let x_9 = 16u64;
+            let x_10 = lean_obj::lean_h::uint64_shift_right(x_8, x_9);
+            let x_11 = lean_obj::lean_h::uint64_xor(x_8, x_10);
+            let x_12 = lean_obj::lean_h::uint64_to_usize(x_11);
+            let x_13 = {
+                let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_4);
+                n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
+            };
+            let x_14 = 1usize;
+            let x_15 = x_13.wrapping_sub(x_14);
+            let x_16 = lean_obj::lean_h::usize_land(x_12, x_15);
+            let x_17 = lean_obj::lean_h::array_uget(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                ),
+                x_16,
+            );
+            let x_18 = f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg(&x_2, &x_17);
+            return x_18;
+        }
+        _ => {
+            let x_20 = {
+                let c = x_2.ctor().expect("a constructor object");
+                c.u64(8 * (2 - c.num_objs()) + 0)
+            };
+            let mut x_5 = x_20;
+            let x_6 = 32u64;
+            let x_7 = lean_obj::lean_h::uint64_shift_right(x_5, x_6);
+            let x_8 = lean_obj::lean_h::uint64_xor(x_5, x_7);
+            let x_9 = 16u64;
+            let x_10 = lean_obj::lean_h::uint64_shift_right(x_8, x_9);
+            let x_11 = lean_obj::lean_h::uint64_xor(x_8, x_10);
+            let x_12 = lean_obj::lean_h::uint64_to_usize(x_11);
+            let x_13 = {
+                let n = <lean_obj::Nat as lean_obj::Value>::cast_ref(&x_4);
+                n.to_u64().unwrap_or_else(|| n.limbs().map_or(0, |l| l[0])) as usize
+            };
+            let x_14 = 1usize;
+            let x_15 = x_13.wrapping_sub(x_14);
+            let x_16 = lean_obj::lean_h::usize_land(x_12, x_15);
+            let x_17 = lean_obj::lean_h::array_uget(
+                <lean_obj::LArray<lean_obj::Obj> as lean_obj::Value>::cast_ref(
+                    std::borrow::Borrow::<lean_obj::Obj>::borrow(&x_3),
+                ),
+                x_16,
+            );
+            let x_18 = f_l_std_dhashmap_internal_assoclist_get_x3f_at_00std_dhashmap_internal_raw_u2080_const_get_x3f_at_00lean_recordextramodusefromdecl_at_00_private_lean_compiler_lcnf_visibility_0_lean_compiler_lcnf_checktemplatevisibility_go_spec_1_spec_4_spec_9_redarg(&x_2, &x_17);
+            return x_18;
+        }
     }
 }

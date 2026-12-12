@@ -3,11 +3,21 @@
 //! once and kept persistent; a constant's is ported as its `global`.
 
 lean_obj::import! {
+    fn f_l_estatem_instmonadexceptofofbacktrackable_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_EStateM_instMonadExceptOfOfBacktrackable___redArg";
+    fn f_l_estatem_nonbacktrackable_redarg() -> lean_obj::Obj = "l_EStateM_nonBacktrackable___redArg";
+    fn f_l_lean_addtrace_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_addTrace___redArg";
+    fn f_l_lean_elab_expandmacroimpl_x3f(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_expandMacroImpl_x3f";
+    fn f_l_lean_elab_throwunsupportedsyntax_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Elab_throwUnsupportedSyntax___redArg";
+    fn f_l_lean_environment_contains(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: u8) -> u8 = "l_Lean_Environment_contains";
+    fn f_l_lean_environment_setexporting(a0: lean_obj::Obj, a1: u8) -> lean_obj::Obj = "l_Lean_Environment_setExporting";
     fn f_l_lean_expr_const_override(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Expr_const___override";
     fn f_l_lean_instmonadquotationofmonadfunctorofmonadlift_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_instMonadQuotationOfMonadFunctorOfMonadLift___redArg";
     fn f_l_lean_language_instinhabitedsnapshottask_default_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Language_instInhabitedSnapshotTask_default___redArg";
     fn f_l_lean_messagedata_lazy(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_lazy";
+    fn f_l_lean_messagedata_offormat(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_MessageData_ofFormat";
     fn f_l_lean_mkatom(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkAtom";
+    fn f_l_lean_mkprivatename(a0: &lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_mkPrivateName";
+    fn f_l_lean_name_append(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_append";
     fn f_l_lean_name_mkstr1(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr1";
     fn f_l_lean_name_mkstr3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr3";
     fn f_l_lean_name_mkstr4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Name_mkStr4";
@@ -18,6 +28,17 @@ lean_obj::import! {
     fn f_l_lean_parser_symbol(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_symbol";
     fn f_l_lean_parser_withantiquot(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withAntiquot";
     fn f_l_lean_parser_withcache(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_Parser_withCache";
+    fn f_l_lean_privatetousername(a0: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_privateToUserName";
+    fn f_l_lean_recordextramodusefromdecl_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: u8) -> lean_obj::Obj = "l_Lean_recordExtraModUseFromDecl___redArg";
+    fn f_l_lean_resolvename_resolveglobalname(a0: lean_obj::Obj, a1: &lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_ResolveName_resolveGlobalName";
+    fn f_l_lean_resolvename_resolvenamespace(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_ResolveName_resolveNamespace";
+    fn f_l_lean_throwerrorat_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwErrorAt___redArg";
+    fn f_l_lean_throwmaxrecdepthat_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::Obj = "l_Lean_throwMaxRecDepthAt___redArg";
+    fn f_l_liftexcept_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_liftExcept___redArg";
+    fn f_l_list_forin_x27_loop_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: &lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::Obj = "l_List_forIn_x27_loop___redArg";
+    fn f_l_list_form_redarg(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::Obj = "l_List_forM___redArg";
+    fn f_l_list_reverse_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_List_reverse___redArg";
+    fn f_l_private_lean_util_trace_0_lean_checktraceoption_go(a0: &lean_obj::Obj, a1: &lean_obj::Obj, a2: &lean_obj::Obj) -> u8 = "l___private_Lean_Util_Trace_0__Lean_checkTraceOption_go";
     fn f_l_readert_instmonad_redarg(a0: lean_obj::Obj) -> lean_obj::Obj = "l_ReaderT_instMonad___redArg";
     pap fn p_l_estatem_bind_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_EStateM_bind" / 7;
     pap fn p_l_estatem_instmonad_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_EStateM_instMonad___redArg___lam__0" / 5;
@@ -50,6 +71,29 @@ lean_obj::import! {
     pap fn p_l_lean_elab_level_instmonadoptionslevelelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadOptionsLevelElabM___lam__0___boxed" / 3;
     pap fn p_l_lean_elab_level_instmonadreflevelelabm_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadRefLevelElabM___lam__0___boxed" / 3;
     pap fn p_l_lean_elab_level_instmonadreflevelelabm_lam_1_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Level_instMonadRefLevelElabM___lam__1___boxed" / 5;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_0_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__0___boxed" / 4;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_10_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__10" / 5;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_11_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__11" / 3;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_12_8(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__12" / 11;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_13_boxed_19(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__13___boxed" / 20;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_14_boxed_19(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__14___boxed" / 20;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_15_boxed_19(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__15___boxed" / 20;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_16_boxed_18(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__16___boxed" / 19;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_17_boxed_18(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__17___boxed" / 19;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_18_boxed_17(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__18___boxed" / 18;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_19_boxed_22(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj, a19: lean_obj::Obj, a20: lean_obj::Obj, a21: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__19___boxed" / 23;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_1_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__1" / 5;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_20_boxed_22(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj, a19: lean_obj::Obj, a20: lean_obj::Obj, a21: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__20___boxed" / 23;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_21_boxed_21(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj, a19: lean_obj::Obj, a20: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__21___boxed" / 22;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_22_boxed_20(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj, a7: lean_obj::Obj, a8: lean_obj::Obj, a9: lean_obj::Obj, a10: lean_obj::Obj, a11: lean_obj::Obj, a12: lean_obj::Obj, a13: lean_obj::Obj, a14: lean_obj::Obj, a15: lean_obj::Obj, a16: lean_obj::Obj, a17: lean_obj::Obj, a18: lean_obj::Obj, a19: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__22___boxed" / 21;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_2_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__2___boxed" / 8;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_3_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__3" / 8;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_4_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__4___boxed" / 6;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_5_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__5___boxed" / 4;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_6_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__6___boxed" / 6;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_7_boxed_4(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__7___boxed" / 7;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_8_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__8" / 3;
+    pap fn p_l_lean_elab_liftmacrom_redarg_lam_9_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_liftMacroM___redArg___lam__9" / 6;
     pap fn p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__0___boxed" / 3;
     pap fn p_l_lean_elab_tactic_insttosnapshottreetacticfinishedsnapshot_lam_1_boxed_2(a0: lean_obj::Obj, a1: lean_obj::Obj) -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticFinishedSnapshot___lam__1___boxed" / 4;
     pap fn p_l_lean_elab_tactic_insttosnapshottreetacticparsedsnapshot_go_boxed_0() -> lean_obj::closure::Closure = "l_Lean_Elab_Tactic_instToSnapshotTreeTacticParsedSnapshot_go___boxed" / 2;
@@ -65,8 +109,12 @@ lean_obj::import! {
     pap fn p_l_lean_parseimports_skip_boxed_0() -> lean_obj::closure::Closure = "l_Lean_ParseImports_skip___boxed" / 2;
     pap fn p_l_private_lean_elab_builtincommand_0_lean_elab_command_instevalexprreduceconfig_evalexpr_boxed_0() -> lean_obj::closure::Closure = "l___private_Lean_Elab_BuiltinCommand_0__Lean_Elab_Command_instEvalExprReduceConfig_evalExpr___boxed" / 6;
     pap fn p_l_readert_bind_boxed_7(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj, a5: lean_obj::Obj, a6: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_bind___boxed" / 8;
+    pap fn p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__0___boxed" / 4;
+    pap fn p_l_readert_instmonadexceptof_redarg_lam_2_1(a0: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_instMonadExceptOf___redArg___lam__2" / 5;
     pap fn p_l_readert_instmonadfunctor_redarg_lam_0_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadFunctor___redArg___lam__0" / 4;
     pap fn p_l_readert_instmonadlift_redarg_lam_0_boxed_0() -> lean_obj::closure::Closure = "l_ReaderT_instMonadLift___redArg___lam__0___boxed" / 3;
+    pap fn p_l_readert_pure_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
+    pap fn p_l_readert_pure_boxed_5(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj, a3: lean_obj::Obj, a4: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_pure___boxed" / 6;
     pap fn p_l_readert_read_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_ReaderT_read___boxed" / 4;
     pap fn p_l_statereft_x27_instmonadfunctor_aux_1_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_instMonadFunctor___aux__1___boxed" / 7;
     pap fn p_l_statereft_x27_lift_boxed_3(a0: lean_obj::Obj, a1: lean_obj::Obj, a2: lean_obj::Obj) -> lean_obj::closure::Closure = "l_StateRefT_x27_lift___boxed" / 6;
@@ -1999,6 +2047,187 @@ pub fn c_l_lean_elab_level_instmonadreflevelelabm_closed_3() -> lean_obj::Obj {
         let x_1 = c_l_lean_elab_level_instmonadreflevelelabm_closed_1();
         let x_2 = c_l_lean_elab_level_instmonadreflevelelabm_closed_2();
         lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_0`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_instmonad_redarg_lam_0_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_1`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_1() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_instmonad_redarg_lam_1_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_10`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_10() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| f_l_estatem_nonbacktrackable_redarg());
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_11`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_11() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_10();
+        f_l_estatem_instmonadexceptofofbacktrackable_redarg(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_12`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_12() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_11();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_0_boxed_1(
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_13`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_13() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_11();
+        lean_obj::Value::into_obj(p_l_readert_instmonadexceptof_redarg_lam_2_1(x_1.clone()))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_14`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_14() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_13();
+        let x_2 = c_l_lean_elab_liftmacrom_redarg_closed_12();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_15`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_15() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_9();
+        lean_obj::Value::into_obj(p_l_readert_pure_boxed_3(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+            x_1.clone(),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_2`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_2() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_instmonad_redarg_lam_2_0())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_3`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_3() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_map_2(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_4`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_4() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_0();
+        let x_2 = c_l_lean_elab_liftmacrom_redarg_closed_3();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_5`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_5() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_pure_2(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_6`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_6() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_seqright_2(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_7`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_7() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_6();
+        let x_2 = c_l_lean_elab_liftmacrom_redarg_closed_2();
+        let x_3 = c_l_lean_elab_liftmacrom_redarg_closed_1();
+        let x_4 = c_l_lean_elab_liftmacrom_redarg_closed_5();
+        let x_5 = c_l_lean_elab_liftmacrom_redarg_closed_4();
+        lean_obj::Obj::new_ctor(
+            0,
+            [
+                x_5.clone(),
+                x_4.clone(),
+                x_3.clone(),
+                x_2.clone(),
+                x_1.clone(),
+            ],
+            0,
+        )
+        .finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_8`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_8() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(p_l_estatem_bind_2(
+            lean_obj::Obj::boxed(0),
+            lean_obj::Obj::boxed(0),
+        ))
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._closed_9`
+pub fn c_l_lean_elab_liftmacrom_redarg_closed_9() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_lean_elab_liftmacrom_redarg_closed_8();
+        let x_2 = c_l_lean_elab_liftmacrom_redarg_closed_7();
+        lean_obj::Obj::new_ctor(0, [x_2.clone(), x_1.clone()], 0).finish()
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_13._closed_0`
+pub fn c_l_lean_elab_liftmacrom_redarg_lam_13_closed_0() -> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        lean_obj::Value::into_obj(lean_obj::LString::new(
+            "maximum recursion depth has been reached\nuse `set_option maxRecDepth <num>` to increase limit\nuse `set_option diagnostics true` to get diagnostic information",
+        ))
     });
     V.get().clone()
 }
@@ -4542,4 +4771,1447 @@ pub fn c_l_private_lean_elab_term_termelabm_0_lean_elab_term_fixedtermelabrefpoi
     static V: lean_obj::LeanLazy<lean_obj::Obj> =
         lean_obj::LeanLazy::new(|| lean_obj::Obj::boxed(0));
     V.get().clone()
+}
+
+/// `_private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Elab.mkElabAttribute.spec_0.spec_0._closed_10`
+pub fn c_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_elab_mkelabattribute_spec_0_spec_0_closed_10()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> =
+        lean_obj::LeanLazy::new(|| lean_obj::Value::into_obj(lean_obj::LString::new("trace")));
+    V.get().clone()
+}
+
+/// `_private.Lean.ExtraModUses.0.Lean.recordExtraModUseCore._at_.Lean.recordExtraModUseFromDecl._at_.Lean.Elab.mkElabAttribute.spec_0.spec_0._closed_11`
+pub fn c_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_elab_mkelabattribute_spec_0_spec_0_closed_11()
+-> lean_obj::Obj {
+    static V: lean_obj::LeanLazy<lean_obj::Obj> = lean_obj::LeanLazy::new(|| {
+        let x_1 = c_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_elab_mkelabattribute_spec_0_spec_0_closed_10();
+        f_l_lean_name_mkstr1(x_1.clone())
+    });
+    V.get().clone()
+}
+
+/// `Lean.Elab.liftMacroM._redArg` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let x_11 = c_l_lean_elab_liftmacrom_redarg_closed_9();
+    let x_12 = c_l_lean_elab_liftmacrom_redarg_closed_14();
+    let x_13 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_14 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_15 = x_3.ctor().expect("a constructor object").field(0).clone();
+    let x_16 = x_5.ctor().expect("a constructor object").field(0).clone();
+    let x_17 = x_5.ctor().expect("a constructor object").field(1).clone();
+    let x_18 = x_2.ctor().expect("a constructor object").field(0).clone();
+    let x_19 = x_2.ctor().expect("a constructor object").field(1).clone();
+    let x_20 = x_2.ctor().expect("a constructor object").field(2).clone();
+    let x_21 = x_13.ctor().expect("a constructor object").field(1).clone();
+    let x_22 = c_l_lean_elab_liftmacrom_redarg_closed_15();
+    let x_23 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_3_7(
+        x_7.clone(),
+        x_8.clone(),
+        x_21.clone(),
+        x_14.clone(),
+        x_1.clone(),
+        x_17.clone(),
+        x_9.clone(),
+    ));
+    let x_24 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_22_boxed_20(
+        x_8.clone(),
+        x_12.clone(),
+        x_22.clone(),
+        x_6.clone(),
+        x_17.clone(),
+        x_11.clone(),
+        x_18.clone(),
+        x_4.clone(),
+        x_10.clone(),
+        x_21.clone(),
+        x_1.clone(),
+        x_23.clone(),
+        x_14.clone(),
+        x_20.clone(),
+        x_3.clone(),
+        x_7.clone(),
+        x_9.clone(),
+        x_5.clone(),
+        x_16.clone(),
+        x_19.clone(),
+    ));
+    let x_25 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_14).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_15.clone(),
+        x_24.clone(),
+    ]);
+    return x_25;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_0` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_0(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: &lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3.clone();
+    let mut x_4 = p_4.clone();
+    let x_5 = {
+        let c = x_4.ctor().expect("a constructor object");
+        c.u8(8 * (1 - c.num_objs()) + 0)
+    };
+    match x_5 {
+        0 => {
+            let x_6 = lean_obj::Obj::boxed(x_5 as usize);
+            let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
+                .apply(vec![lean_obj::Obj::boxed(0), x_6.clone()]);
+            return x_7;
+        }
+        1 => {
+            let x_8 = c_l_private_lean_extramoduses_0_lean_recordextramodusecore_at_00lean_recordextramodusefromdecl_at_00lean_elab_mkelabattribute_spec_0_spec_0_closed_11();
+            let x_9 = f_l_lean_name_append(x_8.clone(), x_2.clone());
+            let x_10 = f_l_private_lean_util_trace_0_lean_checktraceoption_go(&x_3, &x_4, &x_9);
+            let x_11 = lean_obj::Obj::boxed(x_10 as usize);
+            let x_12 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
+                .apply(vec![lean_obj::Obj::boxed(0), x_11.clone()]);
+            return x_12;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_1` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_1(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let x_6 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_7 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_0_boxed_3(
+        x_2.clone(),
+        x_3.clone(),
+        x_5.clone(),
+    ));
+    let x_8 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_6.clone(),
+        x_7.clone(),
+    ]);
+    return x_8;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_10` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_10(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut _x_5 = p_5;
+    let x_6 =
+        <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1).apply(vec![x_2.clone()]);
+    let x_7 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_3).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_6.clone(),
+        x_4.clone(),
+    ]);
+    return x_7;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_11` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_11(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut _x_3 = p_3;
+    let mut x_4 = lean_obj::Obj::new_ctor(1, [x_1.clone()], 0).finish();
+    let x_5 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_2)
+        .apply(vec![lean_obj::Obj::boxed(0), x_4.clone()]);
+    return x_5;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_12` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_12(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut _x_10 = lean_obj::Obj::boxed(0);
+    let mut _x_11 = p_11;
+    let x_12 = 1u8;
+    let x_13 = f_l_lean_recordextramodusefromdecl_redarg(
+        x_1.clone(),
+        x_2.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_9.clone(),
+        x_12,
+    );
+    let x_14 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_13.clone(),
+        x_8.clone(),
+    ]);
+    return x_14;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_13` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_13(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let mut x_21 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_1.clone(),
+            x_2.clone(),
+            x_3.clone(),
+            x_4.clone(),
+            x_5.clone(),
+            x_6.clone(),
+        ],
+        0,
+    )
+    .finish();
+    let mut x_22 = lean_obj::Obj::boxed(0);
+    let mut x_23 =
+        lean_obj::Obj::new_ctor(0, [x_20.clone(), x_22.clone(), x_22.clone()], 0).finish();
+    let x_24 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_7)
+        .apply(vec![x_21.clone(), x_23.clone()]);
+    match x_24
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_24.tag().expect("an object")))
+    {
+        0 => {
+            let x_25 = x_24.ctor().expect("a constructor object").field(1).clone();
+            let x_26 = x_24.ctor().expect("a constructor object").field(0).clone();
+            let x_27 = x_25.ctor().expect("a constructor object").field(0).clone();
+            let x_28 = x_25.ctor().expect("a constructor object").field(1).clone();
+            let x_29 = x_25.ctor().expect("a constructor object").field(2).clone();
+            let x_30 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_8_2(
+                x_8.clone(),
+                x_26.clone(),
+            ));
+            let x_31 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_9_5(
+                x_28.clone(),
+                x_9.clone(),
+                x_10.clone(),
+                x_11.clone(),
+                x_30.clone(),
+            ));
+            let x_32 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_10_4(
+                x_12.clone(),
+                x_27.clone(),
+                x_11.clone(),
+                x_31.clone(),
+            ));
+            let mut x_33 = lean_obj::Obj::boxed(0);
+            let x_34 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_11_2(
+                x_33.clone(),
+                x_8.clone(),
+            ));
+            let x_35 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_12_8(
+                x_9.clone(),
+                x_13.clone(),
+                x_14.clone(),
+                x_15.clone(),
+                x_16.clone(),
+                x_17.clone(),
+                x_11.clone(),
+                x_34.clone(),
+            ));
+            let x_36 =
+                f_l_list_forin_x27_loop_redarg(x_9.clone(), x_35.clone(), &x_29, x_33.clone());
+            let x_37 =
+                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_11).apply(vec![
+                    lean_obj::Obj::boxed(0),
+                    lean_obj::Obj::boxed(0),
+                    x_36.clone(),
+                    x_32.clone(),
+                ]);
+            return x_37;
+        }
+        1 => {
+            let x_38 = x_24.ctor().expect("a constructor object").field(0).clone();
+            match x_38
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_38.tag().expect("an object")))
+            {
+                0 => {
+                    let x_39 = x_38.ctor().expect("a constructor object").field(0).clone();
+                    let x_40 = x_38.ctor().expect("a constructor object").field(1).clone();
+                    let x_41 = c_l_lean_elab_liftmacrom_redarg_lam_13_closed_0();
+                    let x_42 = (<lean_obj::LString as lean_obj::Value>::cast_ref(&x_40).as_str()
+                        == <lean_obj::LString as lean_obj::Value>::cast_ref(&x_41).as_str())
+                        as u8;
+                    match x_42 {
+                        0 => {
+                            let mut x_43 = lean_obj::Obj::new_ctor(3, [x_40.clone()], 0).finish();
+                            let x_44 = f_l_lean_messagedata_offormat(x_43.clone());
+                            let x_45 = f_l_lean_throwerrorat_redarg(
+                                x_9.clone(),
+                                x_18.clone(),
+                                x_39.clone(),
+                                x_44.clone(),
+                            );
+                            return x_45;
+                        }
+                        1 => {
+                            let x_46 =
+                                f_l_lean_throwmaxrecdepthat_redarg(x_18.clone(), x_39.clone());
+                            return x_46;
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                1 => {
+                    let x_47 = f_l_lean_elab_throwunsupportedsyntax_redarg(x_19.clone());
+                    return x_47;
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_14` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_14(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let x_21 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_13_boxed_19(
+        x_1.clone(),
+        x_2.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_20.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_18.clone(),
+    ));
+    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_10).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_19.clone(),
+        x_21.clone(),
+    ]);
+    return x_22;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_15` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_15(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let x_21 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_14_boxed_19(
+        x_1.clone(),
+        x_2.clone(),
+        x_3.clone(),
+        x_20.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_18.clone(),
+    ));
+    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_9).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_19.clone(),
+        x_21.clone(),
+    ]);
+    return x_22;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_16` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_16(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let x_20 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_21 = x_1.ctor().expect("a constructor object").field(2).clone();
+    let x_22 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_15_boxed_19(
+        x_2.clone(),
+        x_19.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_18.clone(),
+        x_21.clone(),
+    ));
+    let x_23 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_9).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_20.clone(),
+        x_22.clone(),
+    ]);
+    return x_23;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_17` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_17(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let x_20 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_16_boxed_18(
+        x_1.clone(),
+        x_2.clone(),
+        x_19.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+    ));
+    let x_21 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_18.clone(),
+        x_20.clone(),
+    ]);
+    return x_21;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_18` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_18(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let x_19 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_20 = x_1.ctor().expect("a constructor object").field(2).clone();
+    let x_21 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_17_boxed_18(
+        x_2.clone(),
+        x_3.clone(),
+        x_18.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_20.clone(),
+    ));
+    let x_22 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_8).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_19.clone(),
+        x_21.clone(),
+    ]);
+    return x_22;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_19` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_19(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+    p_21: lean_obj::Obj,
+    p_22: lean_obj::Obj,
+    p_23: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let mut x_21 = p_21;
+    let mut x_22 = p_22;
+    let mut x_23 = p_23;
+    let x_24 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_25 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_6_boxed_3(
+        x_2.clone(),
+        x_3.clone(),
+        x_23.clone(),
+    ));
+    let x_26 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_7_boxed_4(
+        x_2.clone(),
+        x_4.clone(),
+        x_3.clone(),
+        x_23.clone(),
+    ));
+    let x_27 = lean_obj::Value::into_obj(p_l_readert_pure_boxed_5(
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_5.clone(),
+        lean_obj::Obj::boxed(0),
+        x_3.clone(),
+    ));
+    let mut x_28 = lean_obj::Obj::new_ctor(
+        0,
+        [
+            x_6.clone(),
+            x_27.clone(),
+            x_7.clone(),
+            x_25.clone(),
+            x_26.clone(),
+        ],
+        0,
+    )
+    .finish();
+    let x_29 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_18_boxed_17(
+        x_8.clone(),
+        x_9.clone(),
+        x_28.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_18.clone(),
+        x_1.clone(),
+        x_19.clone(),
+        x_20.clone(),
+        x_21.clone(),
+        x_22.clone(),
+    ));
+    let x_30 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_14).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_24.clone(),
+        x_29.clone(),
+    ]);
+    return x_30;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_2` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_2(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: u8,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    match x_8 {
+        0 => {
+            let mut x_9 = lean_obj::Obj::boxed(0);
+            let x_10 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
+                .apply(vec![lean_obj::Obj::boxed(0), x_9.clone()]);
+            return x_10;
+        }
+        1 => {
+            let mut x_11 = lean_obj::Obj::new_ctor(3, [x_2.clone()], 0).finish();
+            let x_12 = f_l_lean_messagedata_offormat(x_11.clone());
+            let x_13 = f_l_lean_addtrace_redarg(
+                x_3.clone(),
+                x_4.clone(),
+                x_5.clone(),
+                x_6.clone(),
+                x_7.clone(),
+                x_12.clone(),
+            );
+            return x_13;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_20` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_20(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+    p_21: lean_obj::Obj,
+    p_22: lean_obj::Obj,
+    p_23: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let mut x_21 = p_21;
+    let mut x_22 = p_22;
+    let mut x_23 = p_23;
+    let x_24 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_19_boxed_22(
+        x_1.clone(),
+        x_2.clone(),
+        x_23.clone(),
+        x_3.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_18.clone(),
+        x_19.clone(),
+        x_20.clone(),
+        x_21.clone(),
+    ));
+    let x_25 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_22.clone(),
+        x_24.clone(),
+    ]);
+    return x_25;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_21` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_21(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+    p_21: lean_obj::Obj,
+    p_22: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let mut x_21 = p_21;
+    let mut x_22 = p_22;
+    let x_23 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_24 = x_1.ctor().expect("a constructor object").field(1).clone();
+    let x_25 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_20_boxed_22(
+        x_2.clone(),
+        x_3.clone(),
+        x_22.clone(),
+        x_4.clone(),
+        x_5.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_17.clone(),
+        x_18.clone(),
+        x_19.clone(),
+        x_20.clone(),
+        x_21.clone(),
+        x_24.clone(),
+    ));
+    let x_26 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_23.clone(),
+        x_25.clone(),
+    ]);
+    return x_26;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_22` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_22(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+    p_9: lean_obj::Obj,
+    p_10: lean_obj::Obj,
+    p_11: lean_obj::Obj,
+    p_12: lean_obj::Obj,
+    p_13: lean_obj::Obj,
+    p_14: lean_obj::Obj,
+    p_15: lean_obj::Obj,
+    p_16: lean_obj::Obj,
+    p_17: lean_obj::Obj,
+    p_18: lean_obj::Obj,
+    p_19: lean_obj::Obj,
+    p_20: lean_obj::Obj,
+    p_21: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let mut x_9 = p_9;
+    let mut x_10 = p_10;
+    let mut x_11 = p_11;
+    let mut x_12 = p_12;
+    let mut x_13 = p_13;
+    let mut x_14 = p_14;
+    let mut x_15 = p_15;
+    let mut x_16 = p_16;
+    let mut x_17 = p_17;
+    let mut x_18 = p_18;
+    let mut x_19 = p_19;
+    let mut x_20 = p_20;
+    let mut x_21 = p_21;
+    let x_22 = x_1.ctor().expect("a constructor object").field(0).clone();
+    let x_23 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_4_boxed_3(
+        x_21.clone(),
+        x_2.clone(),
+        x_3.clone(),
+    ));
+    let x_24 =
+        lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_5_boxed_1(x_21.clone()));
+    let x_25 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_21_boxed_21(
+        x_4.clone(),
+        x_5.clone(),
+        x_21.clone(),
+        x_6.clone(),
+        x_23.clone(),
+        x_24.clone(),
+        x_7.clone(),
+        x_8.clone(),
+        x_9.clone(),
+        x_10.clone(),
+        x_11.clone(),
+        x_12.clone(),
+        x_13.clone(),
+        x_14.clone(),
+        x_15.clone(),
+        x_16.clone(),
+        x_1.clone(),
+        x_17.clone(),
+        x_18.clone(),
+        x_19.clone(),
+        x_20.clone(),
+    ));
+    let x_26 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_13).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_22.clone(),
+        x_25.clone(),
+    ]);
+    return x_26;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_3` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_3(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+    p_7: lean_obj::Obj,
+    p_8: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut x_6 = p_6;
+    let mut x_7 = p_7;
+    let mut x_8 = p_8;
+    let x_9 = x_8.ctor().expect("a constructor object").field(0).clone();
+    let x_10 = x_8.ctor().expect("a constructor object").field(1).clone();
+    let x_11 = x_1.ctor().expect("a constructor object").field(2).clone();
+    let x_12 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_1_4(
+        x_2.clone(),
+        x_3.clone(),
+        x_9.clone(),
+        x_4.clone(),
+    ));
+    let x_13 = lean_obj::Value::into_obj(p_l_lean_elab_liftmacrom_redarg_lam_2_boxed_7(
+        x_3.clone(),
+        x_10.clone(),
+        x_5.clone(),
+        x_1.clone(),
+        x_6.clone(),
+        x_7.clone(),
+        x_9.clone(),
+    ));
+    let x_14 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_11.clone(),
+        x_12.clone(),
+    ]);
+    let x_15 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_14.clone(),
+        x_13.clone(),
+    ]);
+    return x_15;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_4` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_4(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5.clone();
+    let mut x_6 = p_6;
+    let x_7 = f_l_lean_elab_expandmacroimpl_x3f(x_1.clone(), x_4.clone(), &x_5, x_6.clone());
+    match x_7
+        .unbox()
+        .unwrap_or_else(|| usize::from(x_7.tag().expect("an object")))
+    {
+        0 => {
+            let x_8 = x_7.ctor().expect("a constructor object").field(0).clone();
+            match x_8
+                .unbox()
+                .unwrap_or_else(|| usize::from(x_8.tag().expect("an object")))
+            {
+                0 => {
+                    let x_9 = x_7.ctor().expect("a constructor object").field(1).clone();
+                    let mut _x_10 = lean_obj::Obj::boxed(0);
+                    let mut x_12 = lean_obj::Obj::boxed(0);
+                    let mut x_14 =
+                        lean_obj::Obj::new_ctor(0, [x_12.clone(), x_9.clone()], 0).finish();
+                    let mut x_13 = x_14.clone();
+                    return x_13;
+                }
+                1 => {
+                    let x_17 = x_8.ctor().expect("a constructor object").field(0).clone();
+                    let mut _x_18 = lean_obj::Obj::boxed(0);
+                    let x_20 = x_17.ctor().expect("a constructor object").field(1).clone();
+                    match x_20
+                        .unbox()
+                        .unwrap_or_else(|| usize::from(x_20.tag().expect("an object")))
+                    {
+                        0 => {
+                            let x_21 = x_7.ctor().expect("a constructor object").field(1).clone();
+                            let x_22 = x_20.ctor().expect("a constructor object").field(0).clone();
+                            let mut _x_23 = lean_obj::Obj::boxed(0);
+                            let mut x_28 = lean_obj::Obj::new_ctor(0, [x_22.clone()], 0).finish();
+                            let mut x_25 = x_28.clone();
+                            let x_26 =
+                                f_l_liftexcept_redarg(x_2.clone(), x_3.clone(), x_25.clone());
+                            let x_27 =
+                                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_26)
+                                    .apply(vec![x_5.clone(), x_21.clone()]);
+                            return x_27;
+                        }
+                        1 => {
+                            let x_30 = x_7.ctor().expect("a constructor object").field(1).clone();
+                            let x_31 = x_20.ctor().expect("a constructor object").field(0).clone();
+                            let mut _x_32 = lean_obj::Obj::boxed(0);
+                            let mut x_39 = lean_obj::Obj::new_ctor(1, [x_31.clone()], 0).finish();
+                            let mut x_34 = x_39.clone();
+                            let mut x_38 = lean_obj::Obj::new_ctor(1, [x_34.clone()], 0).finish();
+                            let mut x_35 = x_38.clone();
+                            let x_36 =
+                                f_l_liftexcept_redarg(x_2.clone(), x_3.clone(), x_35.clone());
+                            let x_37 =
+                                <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_36)
+                                    .apply(vec![x_5.clone(), x_30.clone()]);
+                            return x_37;
+                        }
+                        _ => unreachable!("a case with no alternative for its value"),
+                    }
+                }
+                _ => unreachable!("a case with no alternative for its value"),
+            }
+        }
+        1 => {
+            let x_42 = x_7.ctor().expect("a constructor object").field(0).clone();
+            let x_43 = x_7.ctor().expect("a constructor object").field(1).clone();
+            let mut _x_44 = lean_obj::Obj::boxed(0);
+            let mut x_47 = lean_obj::Obj::new_ctor(1, [x_42.clone(), x_43.clone()], 0).finish();
+            let mut x_46 = x_47.clone();
+            return x_46;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_5` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_5(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: &lean_obj::Obj,
+    p_4: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut _x_3 = p_3.clone();
+    let mut x_4 = p_4;
+    let x_5 = 0u8;
+    let x_6 = f_l_lean_environment_setexporting(x_1.clone(), x_5);
+    let x_7 = f_l_lean_mkprivatename(&x_6, x_2.clone());
+    let x_8 = 1u8;
+    let x_9 = f_l_lean_environment_contains(x_6.clone(), x_7.clone(), x_8);
+    match x_9 {
+        0 => {
+            let x_10 = f_l_lean_privatetousername(x_2.clone());
+            let x_11 = f_l_lean_environment_contains(x_6.clone(), x_10.clone(), x_8);
+            let x_12 = lean_obj::Obj::boxed(x_11 as usize);
+            let mut x_13 = lean_obj::Obj::new_ctor(0, [x_12.clone(), x_4.clone()], 0).finish();
+            return x_13;
+        }
+        1 => {
+            let x_14 = lean_obj::Obj::boxed(x_9 as usize);
+            let mut x_15 = lean_obj::Obj::new_ctor(0, [x_14.clone(), x_4.clone()], 0).finish();
+            return x_15;
+        }
+        _ => unreachable!("a case with no alternative for its value"),
+    }
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_6` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_6(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: &lean_obj::Obj,
+    p_6: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut _x_5 = p_5.clone();
+    let mut x_6 = p_6;
+    let x_7 =
+        f_l_lean_resolvename_resolvenamespace(x_1.clone(), x_2.clone(), x_3.clone(), x_4.clone());
+    let mut x_8 = lean_obj::Obj::new_ctor(0, [x_7.clone(), x_6.clone()], 0).finish();
+    return x_8;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_7` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_7(
+    p_1: lean_obj::Obj,
+    p_2: &lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: &lean_obj::Obj,
+    p_7: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2.clone();
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut _x_6 = p_6.clone();
+    let mut x_7 = p_7;
+    let x_8 = f_l_lean_resolvename_resolveglobalname(
+        x_1.clone(),
+        &x_2,
+        x_3.clone(),
+        x_4.clone(),
+        x_5.clone(),
+    );
+    let mut x_9 = lean_obj::Obj::new_ctor(0, [x_8.clone(), x_7.clone()], 0).finish();
+    return x_9;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_8` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_8(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut _x_3 = p_3;
+    let x_4 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_1)
+        .apply(vec![lean_obj::Obj::boxed(0), x_2.clone()]);
+    return x_4;
+}
+
+/// `Lean.Elab.liftMacroM._redArg._lam_9` (spec 016 FR53: compiled code downstream calls it)
+#[allow(unused_mut, unused_variables, unreachable_code, clippy::all)]
+pub fn d_l_lean_elab_liftmacrom_redarg_lam_9(
+    p_1: lean_obj::Obj,
+    p_2: lean_obj::Obj,
+    p_3: lean_obj::Obj,
+    p_4: lean_obj::Obj,
+    p_5: lean_obj::Obj,
+    p_6: lean_obj::Obj,
+) -> lean_obj::Obj {
+    let mut x_1 = p_1;
+    let mut x_2 = p_2;
+    let mut x_3 = p_3;
+    let mut x_4 = p_4;
+    let mut x_5 = p_5;
+    let mut _x_6 = p_6;
+    let x_7 = f_l_list_reverse_redarg(x_1.clone());
+    let x_8 = f_l_list_form_redarg(x_2.clone(), x_7.clone(), x_3.clone());
+    let x_9 = <lean_obj::closure::Closure as lean_obj::Value>::cast_ref(&x_4).apply(vec![
+        lean_obj::Obj::boxed(0),
+        lean_obj::Obj::boxed(0),
+        x_8.clone(),
+        x_5.clone(),
+    ]);
+    return x_9;
 }
