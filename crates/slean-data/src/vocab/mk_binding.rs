@@ -412,11 +412,18 @@ impl Mk<'_> {
             _ => e.clone(),
         })
     }
-    /// `abstractRangeAux xs i e`: `elim` then `abstractRange`.
-    fn abstract_range_aux(&mut self, xs: &[Expr], i: usize, e: &Expr) -> R<Expr> {
+    /// `abstractRangeAux xs i e`: `elim` then `abstractRange`, with `xs` already as the Lean array
+    /// `arr` (the binder loops build it once: checking it against `xs` for each binder was
+    /// quadratic).
+    fn abstract_range_aux_arr(
+        &mut self,
+        xs: &[Expr],
+        arr: &LArray<Expr>,
+        i: usize,
+        e: &Expr,
+    ) -> R<Expr> {
         let e = self.elim(xs, e)?;
-        let arr = self.xs_array(xs);
-        Ok(abstract_range(&e, &nat(i), &arr))
+        Ok(abstract_range(&e, &nat(i), arr))
     }
     fn mk_aux_mvar_type(
         &mut self,
@@ -426,7 +433,8 @@ impl Mk<'_> {
         e: &Expr,
         used_let_only: bool,
     ) -> R<Expr> {
-        let mut e = self.abstract_range_aux(xs, xs.len(), e)?;
+        let arr = self.xs_array(xs);
+        let mut e = self.abstract_range_aux_arr(xs, &arr, xs.len(), e)?;
         for i in (0..xs.len()).rev() {
             let x = &xs[i];
             if is_fvar(x).is_some() {
@@ -439,7 +447,7 @@ impl Mk<'_> {
                         ..
                     } => {
                         let ty = head_beta(r#type.clone());
-                        let ty = self.abstract_range_aux(xs, i, &ty)?;
+                        let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                         Expr::forall_e(user_name.clone(), ty, e, bi)
                     }
                     LocalDeclView::Ldecl {
@@ -449,7 +457,7 @@ impl Mk<'_> {
                         ..
                     } => {
                         let ty = head_beta(r#type.clone());
-                        let ty = self.abstract_range_aux(xs, i, &ty)?;
+                        let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                         Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
                     }
                     LocalDeclView::Ldecl {
@@ -460,8 +468,8 @@ impl Mk<'_> {
                     } => {
                         if !used_let_only || has_loose_b_var(&e, &nat(0)) {
                             let ty = head_beta(r#type.clone());
-                            let ty = self.abstract_range_aux(xs, i, &ty)?;
-                            let v = self.abstract_range_aux(xs, i, value)?;
+                            let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
+                            let v = self.abstract_range_aux_arr(xs, &arr, i, value)?;
                             let e2 = Expr::let_e(user_name.clone(), ty.clone(), v, e, false);
                             match kind {
                                 MetavarKind::SyntheticOpaque => {
@@ -474,7 +482,7 @@ impl Mk<'_> {
                             match kind {
                                 MetavarKind::SyntheticOpaque => {
                                     let ty = head_beta(r#type.clone());
-                                    let ty = self.abstract_range_aux(xs, i, &ty)?;
+                                    let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                                     Expr::forall_e(user_name.clone(), ty, e, BinderInfo::Default)
                                 }
                                 _ => lower_loose_b_vars(&e, &nat(1), &nat(1)),
@@ -487,7 +495,7 @@ impl Mk<'_> {
                 let m = mvar_id_bang(x);
                 let mdecl = get_decl(&self.st.mctx, &m);
                 let ty = head_beta(mdecl.r#type().clone());
-                let ty = self.abstract_range_aux(xs, i, &ty)?;
+                let ty = self.abstract_range_aux_arr(xs, &arr, i, &ty)?;
                 let id = if is_anonymous(mdecl.user_name()) {
                     self.mk_fresh_binder_name()
                 } else {
@@ -621,9 +629,20 @@ impl Mk<'_> {
         self.with_fresh_cache(|s| s.elim_mvar(xs, m, &[], false))
     }
     fn abstract_range(&mut self, xs: &[Expr], i: usize, e: &Expr) -> R<Expr> {
-        let e = self.elim_mvar_deps(xs, e)?;
         let arr = self.xs_array(xs);
-        Ok(abstract_range(&e, &nat(i), &arr))
+        self.abstract_range_arr(xs, &arr, i, e)
+    }
+    /// [`Self::abstract_range`] with `xs` already as the Lean array `arr` (see
+    /// [`Self::abstract_range_aux_arr`]).
+    fn abstract_range_arr(
+        &mut self,
+        xs: &[Expr],
+        arr: &LArray<Expr>,
+        i: usize,
+        e: &Expr,
+    ) -> R<Expr> {
+        let e = self.elim_mvar_deps(xs, e)?;
+        Ok(abstract_range(&e, &nat(i), arr))
     }
     #[allow(clippy::too_many_arguments)]
     fn mk_binding(
@@ -637,7 +656,8 @@ impl Mk<'_> {
         eta_reduce: bool,
         generalize_nondep_let: bool,
     ) -> R<Expr> {
-        let mut e = self.abstract_range(xs, xs.len(), e)?;
+        let arr = self.xs_array(xs);
+        let mut e = self.abstract_range_arr(xs, &arr, xs.len(), e)?;
         for i in (0..xs.len()).rev() {
             let x = &xs[i];
             if is_fvar(x).is_some() {
@@ -646,7 +666,7 @@ impl Mk<'_> {
                     |this: &mut Self, e: Expr, n: &Name, ty: &Expr, bi: BinderInfo| -> R<Expr> {
                         if !used_only || has_loose_b_var(&e, &nat(0)) {
                             let ty = head_beta(ty.clone());
-                            let ty = this.abstract_range(xs, i, &ty)?;
+                            let ty = this.abstract_range_arr(xs, &arr, i, &ty)?;
                             Ok(if is_lambda {
                                 mk_lambda_prime(n.clone(), bi, ty, e, eta_reduce)
                             } else {
@@ -673,8 +693,8 @@ impl Mk<'_> {
                         if generalize_nondep_let && nondep {
                             cdecl(self, e, user_name, r#type, BinderInfo::Default)?
                         } else if !used_let_only || has_loose_b_var(&e, &nat(0)) {
-                            let ty = self.abstract_range(xs, i, r#type)?;
-                            let v = self.abstract_range(xs, i, value)?;
+                            let ty = self.abstract_range_arr(xs, &arr, i, r#type)?;
+                            let v = self.abstract_range_arr(xs, &arr, i, value)?;
                             Expr::let_e(user_name.clone(), ty, v, e, nondep)
                         } else {
                             lower_loose_b_vars(&e, &nat(1), &nat(1))
@@ -686,7 +706,7 @@ impl Mk<'_> {
                 let m = mvar_id_bang(x);
                 let mdecl = get_decl(&self.st.mctx, &m);
                 let ty = head_beta(mdecl.r#type().clone());
-                let ty = self.abstract_range(xs, i, &ty)?;
+                let ty = self.abstract_range_arr(xs, &arr, i, &ty)?;
                 let id = if is_anonymous(mdecl.user_name()) {
                     self.mk_fresh_binder_name()
                 } else {
