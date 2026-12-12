@@ -284,15 +284,6 @@ Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlin
 # Lean.Linter.CodeQuality.Frontend's packageCheckExt (tactic-meta)
 _private.Lean.Linter.CodeQuality.Frontend.0.Lean.Linter.CodeQuality.initFn._@.Lean.Linter.CodeQuality.Frontend.282274628._hygCtx._hyg.2 = code_quality_frontend::init_fn_package_check_ext
 
-# The linters' addLinter initFns (kernel perf, the all-Rust finish line's init steps)
-_private.Lean.Linter.Builtin.0.Lean.Linter.initFn._@.Lean.Linter.Builtin.1774244096._hygCtx._hyg.2 = linter_startup::init_fn_add_suspicious_unexpander_patterns
-_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.88313950._hygCtx._hyg.2 = linter_startup::init_fn_add_index_linter
-_private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.4228040398._hygCtx._hyg.2 = linter_startup::init_fn_add_list_variables_linter
-_private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3756037646._hygCtx._hyg.2 = linter_startup::init_fn_add_omit
-_private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.initFn._@.Lean.Linter.UnusedVariables.1044370963._hygCtx._hyg.2 = linter_startup::init_fn_add_unused_variables
-_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3334728626._hygCtx._hyg.2 = linter_startup::init_fn_builtin_unused_variables_ignore_fns_ref
-_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = deprecated_startup::init_fn_deprecated_attr
-
 # UnusedVariables' builtin ignore functions (kernel perf, the all-Rust finish line's init steps): each lambda and its addBuiltinUnusedVariablesIgnoreFn initFn
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_variable
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.3567963054._hygCtx._hyg.2 = unused_variables_startup::ignore_variable
@@ -331,6 +322,7 @@ _private.Lean.Linter.List.0.Lean.Linter.List.initFn._@.Lean.Linter.List.42280403
 _private.Lean.Linter.Omit.0.Lean.Linter.initFn._@.Lean.Linter.Omit.3756037646._hygCtx._hyg.2 = linter_startup::init_fn_add_omit
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.UnusedVariables.initFn._@.Lean.Linter.UnusedVariables.1044370963._hygCtx._hyg.2 = linter_startup::init_fn_add_unused_variables
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.3334728626._hygCtx._hyg.2 = linter_startup::init_fn_builtin_unused_variables_ignore_fns_ref
+_private.Lean.Linter.Deprecated.0.Lean.Linter.initFn._@.Lean.Linter.Deprecated.182370376._hygCtx._hyg.2 = deprecated_startup::init_fn_deprecated_attr
 _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_1._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::builtin_env_linter_attr_add (via Lean.Core.CoreM)
 _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._lam_2._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::builtin_env_linter_attr_erase (via Lean.Core.CoreM)
 _private.Lean.Linter.EnvLinter.Basic.0.Lean.Linter.EnvLinter.initFn._@.Lean.Linter.EnvLinter.Basic.3183030336._hygCtx._hyg.2 = env_linter_frontend::builtin_env_linter_attr::init_fn_builtin_env_linter_attr
