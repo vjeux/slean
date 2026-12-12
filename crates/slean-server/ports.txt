@@ -1396,33 +1396,33 @@ _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon
 _private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._lam_0._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2 = library_suggestions_startup::trigger_to_array
 Lean.mkStateFromImportedEntries._at_._private.Lean.LibrarySuggestions.SineQuaNon.0.Lean.LibrarySuggestions.SineQuaNon.initFn._@.Lean.LibrarySuggestions.SineQuaNon.830398421._hygCtx._hyg.2.spec_0 = library_suggestions_startup::trigger_add_imported
 
-# pending (runtime batch 41): Lean.Server.Watchdog.LogMsg.ctorElim = watchdog_elims::log_msg_ctor_elim
-# pending (runtime batch 41): Lean.Server.Watchdog.LogMsg.ctorElim._redArg = watchdog_elims::log_msg_ctor_elim_red_arg
-# pending (runtime batch 41): Lean.Server.Watchdog.LogMsg.deserialized.elim = watchdog_elims::log_msg_deserialized_elim
-# pending (runtime batch 41): Lean.Server.Watchdog.LogMsg.deserialized.elim._redArg = watchdog_elims::log_msg_deserialized_elim_red_arg
-# pending (runtime batch 41): Lean.Server.Watchdog.LogMsg.serialized.elim = watchdog_elims::log_msg_serialized_elim
-# pending (runtime batch 41): Lean.Server.Watchdog.LogMsg.serialized.elim._redArg = watchdog_elims::log_msg_serialized_elim_red_arg
+Lean.Server.Watchdog.LogMsg.ctorElim = watchdog_elims::log_msg_ctor_elim
+Lean.Server.Watchdog.LogMsg.ctorElim._redArg = watchdog_elims::log_msg_ctor_elim_red_arg
+Lean.Server.Watchdog.LogMsg.deserialized.elim = watchdog_elims::log_msg_deserialized_elim
+Lean.Server.Watchdog.LogMsg.deserialized.elim._redArg = watchdog_elims::log_msg_deserialized_elim_red_arg
+Lean.Server.Watchdog.LogMsg.serialized.elim = watchdog_elims::log_msg_serialized_elim
+Lean.Server.Watchdog.LogMsg.serialized.elim._redArg = watchdog_elims::log_msg_serialized_elim_red_arg
 
-# pending (runtime batch 41): _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.withUncountedHeartbeats = library_suggestions::symbol_frequency::with_uncounted_heartbeats_export
-# pending (runtime batch 41): _private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg = library_suggestions::symbol_frequency::get_or_compute_export (via Lean.Core.CoreM)
-# pending (runtime batch 41): Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.symbolFrequency.spec_0._redArg = library_suggestions::symbol_frequency::frequency_get_d
+_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.withUncountedHeartbeats = library_suggestions::symbol_frequency::with_uncounted_heartbeats_export
+_private.Lean.LibrarySuggestions.SymbolFrequency.0.Lean.LibrarySuggestions.SharedCache.getOrCompute._redArg = library_suggestions::symbol_frequency::get_or_compute_export (via Lean.Core.CoreM)
+Std.DTreeMap.Internal.Impl.Const.getD._at_.Lean.LibrarySuggestions.symbolFrequency.spec_0._redArg = library_suggestions::symbol_frequency::frequency_get_d
 
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableDiagnosticWith = derive_rpc_generic::inst_diagnostic_with
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableDiagnosticWith._redArg = derive_rpc_generic::inst_diagnostic_with_red_arg
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableDiagnosticWith.enc._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_enc
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableDiagnosticWith.enc._redArg._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_enc_red_arg
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableDiagnosticWith.dec._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_dec
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableDiagnosticWith.dec._redArg._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_dec_red_arg
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableStrictOrLazy = derive_rpc_generic::inst_strict_or_lazy
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableStrictOrLazy._redArg = derive_rpc_generic::inst_strict_or_lazy_red_arg
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableStrictOrLazy.enc._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_enc
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableStrictOrLazy.enc._redArg._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_enc_red_arg
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableStrictOrLazy.dec._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_dec
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableStrictOrLazy.dec._redArg._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_dec_red_arg
-# pending (runtime batch 41): Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 = derive_rpc_generic::diagnostic_packet_to_json
-# pending (runtime batch 41): Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38 = derive_rpc_generic::strict_or_lazy_packet_to_json
-# pending (runtime batch 41): Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.17 = derive_rpc_generic::strict_or_lazy_packet_from_json
-# pending (runtime batch 41): Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1 = derive_rpc_generic::widget_instance_dec_red_arg
+Lean.Widget.instRpcEncodableDiagnosticWith = derive_rpc_generic::inst_diagnostic_with
+Lean.Widget.instRpcEncodableDiagnosticWith._redArg = derive_rpc_generic::inst_diagnostic_with_red_arg
+Lean.Widget.instRpcEncodableDiagnosticWith.enc._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_enc
+Lean.Widget.instRpcEncodableDiagnosticWith.enc._redArg._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_enc_red_arg
+Lean.Widget.instRpcEncodableDiagnosticWith.dec._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_dec
+Lean.Widget.instRpcEncodableDiagnosticWith.dec._redArg._@.Lean.Widget.InteractiveDiagnostic.2989700264._hygCtx._hyg.2 = derive_rpc_generic::diagnostic_with_dec_red_arg
+Lean.Widget.instRpcEncodableStrictOrLazy = derive_rpc_generic::inst_strict_or_lazy
+Lean.Widget.instRpcEncodableStrictOrLazy._redArg = derive_rpc_generic::inst_strict_or_lazy_red_arg
+Lean.Widget.instRpcEncodableStrictOrLazy.enc._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_enc
+Lean.Widget.instRpcEncodableStrictOrLazy.enc._redArg._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_enc_red_arg
+Lean.Widget.instRpcEncodableStrictOrLazy.dec._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_dec
+Lean.Widget.instRpcEncodableStrictOrLazy.dec._redArg._@.Lean.Widget.InteractiveDiagnostic.2157017296._hygCtx._hyg.1 = derive_rpc_generic::strict_or_lazy_dec_red_arg
+Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.3833933514._hygCtx._hyg.58 = derive_rpc_generic::diagnostic_packet_to_json
+Lean.Widget.instToJsonRpcEncodablePacket.toJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.38 = derive_rpc_generic::strict_or_lazy_packet_to_json
+Lean.Widget.instFromJsonRpcEncodablePacket.fromJson._@.Lean.Widget.InteractiveDiagnostic.29703178._hygCtx._hyg.17 = derive_rpc_generic::strict_or_lazy_packet_from_json
+Lean.Widget.instRpcEncodableWidgetInstance.dec._redArg._@.Lean.Widget.Types.2243429567._hygCtx._hyg.1 = derive_rpc_generic::widget_instance_dec_red_arg
 
 # ---- derived instances: generated by `cargo xtask abi-gen --safe` (spec 002 FR17); do not edit ----
 Lean.CodeAction.instInhabitedCommandCodeActionEntry = derived::lean_code_action_inst_inhabited_command_code_action_entry

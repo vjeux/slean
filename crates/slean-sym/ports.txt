@@ -1541,8 +1541,8 @@ Lean.Meta.Sym.Arith.instMonadCanonNormM._lam_1 = arith::norm::norm_synth_instanc
 Lean.Meta.Sym.Arith.instMonadMkVarNormM._lam_0 = arith::norm::norm_mk_var (via Lean.Meta.Sym.Arith.NormM)
 # The bv_ac_nf pass body, a lambda of the generated bvAcNormalizePass (all-Rust finish line)
 Lean.Meta.Tactic.BVDecide.Normalize.bvAcNormalizePass._lam_1 = bv_decide::normalize::ac::entry_bv_ac_normalize_run (via Lean.Meta.Tactic.BVDecide.Normalize.PreProcessM)
-# pending (runtime batch 41): Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof = bv_decide::reflect::basic::entry_simplify_binary_proof
-# pending (runtime batch 41): Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof' = bv_decide::reflect::basic::entry_simplify_binary_proof_prime
+Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof = bv_decide::reflect::basic::entry_simplify_binary_proof
+Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof' = bv_decide::reflect::basic::entry_simplify_binary_proof_prime
 
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): _private.Lean.Meta.Sym.Arith.DenoteExpr.0.Lean.Meta.Sym.Arith.denoteRingExprCore.go._redArg
 # unreferenced (oracle refscan 88e25530: no reference in slean or Mathlib's compiled code): Lean.Meta.Sym.Arith.getAddRightCancelInst?

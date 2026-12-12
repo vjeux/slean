@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 4db2e8dbaab69fed
+//! ports.txt fingerprint: 37087051e0e7b4a2
 
 lean_obj::export! {
     module lean_cadical = "Lean.Cadical";
@@ -7924,8 +7924,6 @@ lean_obj::export! {
     ];
     phases runtime [runtime_initialize_Std_Data_HashMap, runtime_initialize_Std_Tactic_BVDecide_Bitblast_BVExpr_Basic, runtime_initialize_Lean_Data_RArray, runtime_initialize_Lean_Meta_Sym_SymM, runtime_initialize_Lean_Meta_Tactic_BVDecide_Normalize_Basic] meta [];
     forward [
-        l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof(O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof def (Object, Object, TObject, Object, TObject) : TObject
-        l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof_x27(O, O, O, O, O, O) -> O; // Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof' def (Object, Object, TObject, Object, Object, TObject) : TObject
     ];
     aliases [];
     globals [];
@@ -8050,6 +8048,12 @@ lean_obj::export! {
     }
     port "Lean.Meta.Tactic.BVDecide.instToExprBoolExpr.go" = crate::bv_decide::reflect::basic::inst_to_expr_bool_expr_go {
         fn l_Lean_Meta_Tactic_BVDecide_instToExprBoolExpr_go(x0: _ O, x1: lean_types::lean::to_expr::ToExpr<lean_obj::Obj>, x2: lean_types::lean_std::tactic::bv_decide::bitblast::bool_expr::basic::BoolExpr<lean_obj::Obj>) -> lean_types::lean::expr::Expr;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof" = crate::bv_decide::reflect::basic::entry_simplify_binary_proof {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_types::lean::expr::Expr, x4: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>;
+    }
+    port "Lean.Meta.Tactic.BVDecide.ReifyM.simplifyBinaryProof'" = crate::bv_decide::reflect::basic::entry_simplify_binary_proof_prime {
+        fn l_Lean_Meta_Tactic_BVDecide_ReifyM_simplifyBinaryProof_x27(x0: lean_obj::Obj, x1: lean_types::lean::expr::Expr, x2: lean_types::Option<lean_types::lean::expr::Expr>, x3: lean_obj::Obj, x4: lean_types::lean::expr::Expr, x5: lean_types::Option<lean_types::lean::expr::Expr>) -> lean_types::Option<lean_types::Prod<lean_types::lean::expr::Expr, lean_types::lean::expr::Expr>>;
     }
 }
 
