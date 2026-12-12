@@ -267,7 +267,7 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
             .trim()
             .to_string();
         git(dir, &["branch", "-f", "lander-tmp", &b.tip]).map_err(e)?;
-        if let Err(out) = crate::push::rebase_collect(
+        match crate::push::rebase_collect(
             dir,
             // Upstream origin/main, not the merge base: rebase then skips the commits whose patch
             // is already on main (a resubmit that bundles landed commits: elab-decl, runtime).
@@ -277,8 +277,31 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
             // (elab-decl's union spent 727 s composing with a regeneration per conflict).
             false,
         ) {
-            let _ = git(dir, &["rebase", "--abort"]);
-            return Err((i, out));
+            Err(out) => {
+                let _ = git(dir, &["rebase", "--abort"]);
+                return Err((i, out));
+            }
+            Ok((pending, files)) => {
+                // Main's side of a generated conflict is only right if the union regenerates it.
+                // A toolchain-only box (no Lean build: target/slean/obj) cannot run the exports
+                // generators, so main's side would silently drop the branch's exports (Dec 11:
+                // frontend's elabAppFn entries): the branch rebases and regenerates instead.
+                let blocked: Vec<&str> = pending
+                    .iter()
+                    .filter(|g| g.args.iter().any(|a| a == "--exports"))
+                    .map(|g| g.name.as_str())
+                    .collect();
+                if !blocked.is_empty() && !dir.join("target/slean/obj").is_dir() {
+                    return Err((
+                        i,
+                        format!(
+                            "a rebase conflict in generated files ({}) needs {} to regenerate, which the lander's box cannot run (no Lean build): rebase onto main and regenerate them (spec 004 FR20)",
+                            files.join(", "),
+                            blocked.join(", ")
+                        ),
+                    ));
+                }
+            }
         }
         git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
     }
