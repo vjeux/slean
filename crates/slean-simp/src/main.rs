@@ -1659,9 +1659,7 @@ pub fn record_simp_uses(
     );
     for decl_name in decls {
         if !crate::simproc::exports::is_builtin_simproc(m.inner_mut(), &decl_name)? {
-            lc::meta::wrap_instance::record_extra_mod_use_from_decl_at_wrap_instance(
-                m, decl_name, false,
-            )?;
+            slean_env::extra_mod_uses::record_extra_mod_use_from_decl(m, &decl_name, false)?;
         }
     }
     Ok(())

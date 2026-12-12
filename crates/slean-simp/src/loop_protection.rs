@@ -89,23 +89,6 @@ pub fn should_check_loops(m: &mut CoreM<'_>, force: bool, ctxt: &Context) -> Cor
     ))
 }
 
-lean_obj::import! {
-    /// `logWarning msg` in `SimpM`, as compiled `checkLoops` specializes it.
-    fn log_warning_simp(
-        m: &mut MetaSimpM<'_>,
-        msg: MessageData,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_logWarning___at___00Lean_Meta_Simp_checkLoops_spec__1"(msg, m..7);
-    /// `Linter.logLint linterOption ref msg` in `SimpM`.
-    fn log_lint_simp(
-        m: &mut MetaSimpM<'_>,
-        linter: lean_obj::Obj,
-        r: lean_types::init::prelude::Syntax,
-        msg: MessageData,
-    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-        "l_Lean_Linter_logLint___at___00Lean_Meta_Simp_checkLoops_spec__0"(linter, r, msg, m..7);
-}
-
 slean_core::static_name! {
     C_LOOP_PROTECTION = "Meta.Tactic.simp.loopProtection";
 }
@@ -157,19 +140,15 @@ pub fn check_loops(
                     }
                     let warn = mk_loop_warning_msg(sm, &thm2);
                     if force {
-                        log_warning_simp(sm, warn)?;
+                        slean_core::rt::log::log_warning(sm, warn)?;
                     } else {
+                        // `Linter.logLint linter.loopingSimpArgs (← getRef) msg`.
+                        use lean_types::lean::data::options::OptionApi as _;
                         let r = slean_core::rt::core_m::CoreOps::ref_(sm.meta_m().inner());
-                        log_lint_simp(
-                            sm,
-                            lean_obj::Value::into_obj(
-                                lc::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS
-                                    .get()
-                                    .clone(),
-                            ),
-                            r,
-                            warn,
-                        )?;
+                        let opt = lc::meta::tactic::simp::loop_protection::LOOPING_SIMP_ARGS
+                            .get()
+                            .clone();
+                        slean_core::rt::log::log_lint(sm, opt.name(), &r, warn)?;
                     }
                     Ok(())
                 },
