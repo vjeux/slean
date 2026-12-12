@@ -169,6 +169,15 @@ fn exec_helper(args: &[OsString]) -> String {
             return format!("setrlimit: {e}");
         }
     }
+    // spec 035 FR7: the private `/etc/hosts` is Linux's (user and mount namespaces).
+    #[cfg(not(target_os = "linux"))]
+    if hosts.is_some() {
+        return format!(
+            "--hosts needs Linux user and mount namespaces (this is {})",
+            std::env::consts::OS
+        );
+    }
+    #[cfg(target_os = "linux")]
     if let Some(hosts) = hosts {
         use nix::mount::{MsFlags, mount};
         use nix::sched::{CloneFlags, unshare};
@@ -457,6 +466,8 @@ fn run_with(spec: &Spec, out: File, err: File, perf_file: &Path) -> Result<Outco
     });
     // Wait for the exit without reaping, to read the major faults the child is done with, then
     // reap it with its resource usage.
+    // (Linux: `waitid` with `WNOWAIT`; elsewhere the reap below waits, and no major faults are read.)
+    #[cfg(target_os = "linux")]
     loop {
         use nix::sys::wait::{Id, WaitPidFlag, waitid};
         match waitid(
@@ -608,6 +619,8 @@ mod tests {
     /// spec 040 FR9: a child's own resource usage is recorded: CPU time and peak memory from
     /// wait4, and major page faults read before it is reaped. A copy of this test binary dropped
     /// from the page cache must fault when it runs.
+    /// (Linux: major faults come from `/proc`, the cache drop from `posix_fadvise`.)
+    #[cfg(target_os = "linux")]
     #[test]
     fn major_faults_and_usage_are_measured_per_child() {
         let _lock = PROCESS_TESTS.lock().unwrap_or_else(|e| e.into_inner());

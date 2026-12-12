@@ -196,7 +196,9 @@ impl Digest {
 
     /// The running binary and the libraries `libs` (see [`key_libs`]), by file identity.
     pub fn binary(&mut self, libs: &[String]) {
-        let exe = std::fs::read_link("/proc/self/exe").unwrap_or_default();
+        // `current_exe` reads `/proc/self/exe` on Linux and asks dyld on Darwin (spec 035 FR7),
+        // where `/proc` does not exist and the key would otherwise not name the binary at all.
+        let exe = std::env::current_exe().unwrap_or_default();
         self.file(exe.as_os_str().as_encoded_bytes());
         self.u64(libs.len() as u64);
         for l in libs {

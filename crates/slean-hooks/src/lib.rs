@@ -1414,8 +1414,13 @@ extern "C" fn preload_init() {
     }
 }
 
+// The loader runs it at load: ELF's `.init_array`, Mach-O's `__mod_init_func` (spec 035 FR7).
 #[used]
-#[unsafe(link_section = ".init_array")]
+#[cfg_attr(not(target_vendor = "apple"), unsafe(link_section = ".init_array"))]
+#[cfg_attr(
+    target_vendor = "apple",
+    unsafe(link_section = "__DATA,__mod_init_func")
+)]
 static PRELOAD_INIT: extern "C" fn() = preload_init;
 
 #[cfg(test)]

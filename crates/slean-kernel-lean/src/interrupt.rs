@@ -114,16 +114,28 @@ fn stack_threshold() -> usize {
     STACK_THRESHOLD.with(|t| {
         if t.get() == 0 {
             // `save_stack_info`: the thread's stack bounds.
+            #[cfg_attr(target_vendor = "apple", allow(unused_assignments))]
             let mut low = 0usize;
+            // SAFETY: queries of the calling thread's own attributes, into locals.
             unsafe {
-                let mut attr: libc::pthread_attr_t = std::mem::zeroed();
-                if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
-                    let mut addr: *mut libc::c_void = std::ptr::null_mut();
-                    let mut size: libc::size_t = 0;
-                    if libc::pthread_attr_getstack(&attr, &mut addr, &mut size) == 0 {
-                        low = addr as usize + STACK_BUFFER_SPACE;
+                #[cfg(not(target_vendor = "apple"))]
+                {
+                    let mut attr: libc::pthread_attr_t = std::mem::zeroed();
+                    if libc::pthread_getattr_np(libc::pthread_self(), &mut attr) == 0 {
+                        let mut addr: *mut libc::c_void = std::ptr::null_mut();
+                        let mut size: libc::size_t = 0;
+                        if libc::pthread_attr_getstack(&attr, &mut addr, &mut size) == 0 {
+                            low = addr as usize + STACK_BUFFER_SPACE;
+                        }
+                        libc::pthread_attr_destroy(&mut attr);
                     }
-                    libc::pthread_attr_destroy(&mut attr);
+                }
+                // Darwin (spec 035 FR7), as Lean's stackinfo.cpp: the stack's top and size.
+                #[cfg(target_vendor = "apple")]
+                {
+                    let top = libc::pthread_get_stackaddr_np(libc::pthread_self()) as usize;
+                    let size = libc::pthread_get_stacksize_np(libc::pthread_self());
+                    low = top.saturating_sub(size) + STACK_BUFFER_SPACE;
                 }
             }
             t.set(low.max(1));

@@ -69,7 +69,9 @@ impl FileId {
             mtime_ns: st.st_mtime_nsec as u64,
             ctime: st.st_ctime,
             ctime_ns: st.st_ctime_nsec as u64,
-            dev: st.st_dev,
+            // `dev_t` is `i32` on Darwin (spec 035 FR7).
+            #[allow(clippy::unnecessary_cast)]
+            dev: st.st_dev as u64,
             ino: st.st_ino,
         }
     }
@@ -233,13 +235,13 @@ impl Archive {
     /// `None` when that address range is taken.
     pub fn map(&self, e: &Entry) -> Option<*mut u8> {
         // SAFETY: a fresh private mapping of our file; MAP_FIXED_NOREPLACE never replaces an
-        // existing mapping.
+        // existing mapping, and without it (not Linux) the address is a hint the kernel may move.
         unsafe {
             let p = libc::mmap(
                 e.base_addr as *mut libc::c_void,
                 e.size as usize,
                 libc::PROT_READ | libc::PROT_WRITE,
-                libc::MAP_PRIVATE | libc::MAP_FIXED_NOREPLACE,
+                libc::MAP_PRIVATE | AT_BASE,
                 self.file.as_raw_fd(),
                 e.offset as libc::off_t,
             );
@@ -254,6 +256,63 @@ impl Archive {
         }
     }
 }
+
+/// Copies up to `len` bytes of `src` at `off_in` to `out` at `off_out`, advancing both offsets:
+/// Linux's `copy_file_range`, which shares the blocks where the filesystem can, or elsewhere
+/// (Darwin, spec 035 FR7) a positioned read and write through a buffer.
+#[cfg(target_os = "linux")]
+fn copy_range(
+    src: &std::fs::File,
+    off_in: &mut i64,
+    out: &std::fs::File,
+    off_out: &mut i64,
+    len: usize,
+) -> std::io::Result<usize> {
+    // SAFETY: both descriptors are open files we own; the offsets are ours.
+    let r =
+        unsafe { libc::copy_file_range(src.as_raw_fd(), off_in, out.as_raw_fd(), off_out, len, 0) };
+    if r < 0 {
+        return Err(std::io::Error::last_os_error());
+    }
+    Ok(r as usize)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn copy_range(
+    src: &std::fs::File,
+    off_in: &mut i64,
+    out: &std::fs::File,
+    off_out: &mut i64,
+    len: usize,
+) -> std::io::Result<usize> {
+    copy_range_buffered(src, off_in, out, off_out, len)
+}
+
+/// The positioned copy through a buffer (Darwin's [`copy_range`]; compiled for tests on Linux too).
+#[cfg(any(test, not(target_os = "linux")))]
+fn copy_range_buffered(
+    src: &std::fs::File,
+    off_in: &mut i64,
+    out: &std::fs::File,
+    off_out: &mut i64,
+    len: usize,
+) -> std::io::Result<usize> {
+    use std::os::unix::fs::FileExt;
+    let mut buf = vec![0u8; len.min(1 << 20)];
+    let n = src.read_at(&mut buf, *off_in as u64)?;
+    out.write_all_at(&buf[..n], *off_out as u64)?;
+    *off_in += n as i64;
+    *off_out += n as i64;
+    Ok(n)
+}
+
+/// The `mmap` flag that maps at the requested address only if it is free: Linux's
+/// `MAP_FIXED_NOREPLACE`. Elsewhere (Darwin, spec 035 FR7) the address is only a hint, which the
+/// kernel honors when the range is free; [`Archive::map`] checks the address either way.
+#[cfg(target_os = "linux")]
+const AT_BASE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
+#[cfg(not(target_os = "linux"))]
+const AT_BASE: libc::c_int = 0;
 
 /// What [`build`] wrote.
 #[derive(Debug, Default, Clone, PartialEq, Eq)]
@@ -381,33 +440,19 @@ fn build_with(dir: &Path, base: Option<&Archive>) -> Result<BuildStats, String> 
                 continue;
             }
             // copy the region (shares blocks where the filesystem can)
-            let mut off_in: libc::loff_t = 0;
-            let mut off_out: libc::loff_t = pos as libc::loff_t;
+            let mut off_in: i64 = 0;
+            let mut off_out: i64 = pos as i64;
             // Clone the whole blocks; write the last partial block (zero-padded) ourselves. Cloning
             // a partial block made btrfs copy it, and extending the file past it made btrfs wait
             // for that write, region after region.
             let tail = (id.size % PAGE) as usize;
             let mut left = id.size as usize - tail;
             while left > 0 {
-                // SAFETY: both descriptors are ours.
-                let r = unsafe {
-                    libc::copy_file_range(
-                        src.as_raw_fd(),
-                        &mut off_in,
-                        out.as_raw_fd(),
-                        &mut off_out,
-                        left,
-                        0,
-                    )
-                };
-                if r <= 0 {
-                    return Err(format!(
-                        "{}: copy failed: {}",
-                        f.display(),
-                        std::io::Error::last_os_error()
-                    ));
+                match copy_range(&src, &mut off_in, &out, &mut off_out, left) {
+                    Ok(r) if r > 0 => left -= r,
+                    Ok(_) => return Err(format!("{}: copy failed: end of file", f.display())),
+                    Err(e) => return Err(format!("{}: copy failed: {e}", f.display())),
                 }
-                left -= r as usize;
             }
             if tail > 0 {
                 let mut block = [0u8; PAGE as usize];
@@ -643,5 +688,51 @@ mod refresh_tests {
             assert_eq!(b[len - 1], fill, "{rel}");
         }
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod copy_tests {
+    use super::*;
+
+    /// spec 035 FR7: the buffered copy Darwin uses writes what `copy_file_range` writes: a range of
+    /// several buffers' worth, at an offset into the output, both offsets advanced.
+    #[test]
+    fn buffered_copy_matches_copy_file_range() {
+        let dir = std::env::temp_dir().join(format!("slean-olean-copy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let data: Vec<u8> = (0..(3 << 20) + 123)
+            .map(|i: u32| (i * 7 % 251) as u8)
+            .collect();
+        std::fs::write(dir.join("src"), &data).unwrap();
+        let src = std::fs::File::open(dir.join("src")).unwrap();
+        let mut outputs = Vec::new();
+        type Copy =
+            fn(&std::fs::File, &mut i64, &std::fs::File, &mut i64, usize) -> std::io::Result<usize>;
+        for (name, copy) in [
+            ("native", copy_range as Copy),
+            ("buffered", copy_range_buffered as Copy),
+        ] {
+            let path = dir.join(name);
+            let out = std::fs::File::create(&path).unwrap();
+            let (mut off_in, mut off_out) = (4096i64, 8192i64);
+            let mut left = data.len() - 4096;
+            while left > 0 {
+                let n = copy(&src, &mut off_in, &out, &mut off_out, left).unwrap();
+                assert!(n > 0, "{name}");
+                left -= n;
+            }
+            assert_eq!(
+                (off_in as usize, off_out as usize),
+                (data.len(), data.len() + 4096),
+                "{name}"
+            );
+            drop(out);
+            let written = std::fs::read(&path).unwrap();
+            assert_eq!(&written[8192..], &data[4096..], "{name}");
+            outputs.push(written);
+        }
+        assert_eq!(outputs[0], outputs[1]);
+        let _ = std::fs::remove_dir_all(dir);
     }
 }
