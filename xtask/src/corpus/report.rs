@@ -250,6 +250,28 @@ impl Report {
                 noop_speedups.len()
             ));
         }
+        // How slean's `lake` ran each build: native, or delegated to Lean's Lake and why.
+        let mut paths: std::collections::BTreeMap<String, usize> = Default::default();
+        for p in &self.packages {
+            for l in p.slean.iter().take(1).flat_map(|s| s.lake_path.iter()) {
+                let kind = match l.split_once(": lake") {
+                    Some((k, _)) => k.to_string(),
+                    None => l.clone(),
+                };
+                *paths.entry(kind).or_default() += 1;
+            }
+        }
+        if !paths.is_empty() {
+            s.push_str("\nslean's lake: ");
+            s.push_str(
+                &paths
+                    .iter()
+                    .map(|(k, v)| format!("{v} {k}"))
+                    .collect::<Vec<_>>()
+                    .join(", "),
+            );
+            s.push('\n');
+        }
         if self.packages.iter().any(|p| p.reference_cached) {
             s.push_str("\nSome reference results come from an earlier run's cache (timed then, not interleaved): run with --rounds 3 for timing claims.\n");
         }
@@ -392,6 +414,7 @@ mod tests {
         assert!(md.contains("Geometric mean speedup over the 2 agreeing packages"));
         assert!(md.contains(": 1.000x"), "{md}");
         assert!(md.contains("Verdicts: 2 identical"));
+        assert!(md.contains("slean's lake: 2 native"), "{md}");
         let host = std::fs::read_to_string("/proc/sys/kernel/hostname").unwrap_or_default();
         if !host.trim().is_empty() {
             assert!(!md.contains(host.trim()));
