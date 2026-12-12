@@ -165,18 +165,82 @@ lean_obj::import! {
     fn st_ref_get_ad(r: &Obj) -> Obj = "lean_st_ref_get";
 }
 
-/// `snapshotEnvLinterOptions declName` (Lean/AddDecl.lean): with no environment linter options
-/// registered (core registers none) there is nothing to snapshot; otherwise the snapshot is
-/// recorded by the original.
+/// `snapshotEnvLinterOptions declName` (Lean/AddDecl.lean): with environment linter options
+/// registered (Mathlib's; core registers none), unless `declName` is an auxiliary or private
+/// declaration, each option's value under the current linter options recorded for it in
+/// `envLinterSnapshotExt`.
 pub fn snapshot_env_linter_options(
     m: &mut lean_types::monad::CoreM<'_>,
     decl_name: Name,
 ) -> Result<Obj, lean_types::lean::exception::Exception> {
+    use lean_containers::TreeMapExt as _;
+    use lean_types::lean::core_m::StateApi;
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::linter::init::{LinterOptions, LinterOptionsApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
     let opts = st_ref_get_ad(lean_calls::lean::linter::init::ENV_LINTER_OPTIONS_REF.get());
-    if lean_obj::LArray::<Obj>::cast_ref(&opts).is_empty() {
+    let opts = lean_obj::LArray::<Obj>::from_obj(opts);
+    if opts.is_empty() {
         return Ok(Obj::boxed(0));
     }
-    crate::exports::lean_adddecl::originals::snapshot_env_linter_options(m, decl_name)
+    // `getLinterOptions`: the options with `linterSetsExt`'s linter sets
+    let linter_options = {
+        let options = crate::core_m_ops::checked_options(m.ctx());
+        let env = m.with_state(|s| s.env().clone());
+        let ext = lean_types::lean::environment::PersistentEnvExtension::<Obj, Obj, Obj>::cast_ref(
+            lean_calls::lean::linter::init::LINTER_SETS_EXT
+                .get()
+                .as_obj(),
+        );
+        let mode = ext.to_env_extension().async_mode().clone();
+        let inst = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
+            lean_calls::lean::linter::init::INST_INHABITED_LINTER_SETS_STATE
+                .get()
+                .clone()
+                .into_obj(),
+        );
+        let state = crate::environment::persistent_get_state(
+            inst,
+            ext,
+            env,
+            &mode,
+            Name::anonymous(),
+            false,
+        );
+        let sets = state.ctor().expect("a LinterSetsState").field(0).clone();
+        LinterOptions::mk(options, sets)
+    };
+    if crate::auto_decl::is_auto_decl_or_private_internal(m, decl_name.clone())? {
+        return Ok(Obj::boxed(0));
+    }
+    let snapshot = opts.iter().fold(
+        lean_types::lean_std::data::tree_map::basic::TreeMap::<Name, Obj>::empty(),
+        |snap, opt| {
+            let opt =
+                lean_types::lean::data::options::Option::<lean_types::Boxed<bool>>::cast_ref(opt);
+            let v = lean_calls::lean::linter::init::get_linter_value(opt, &linter_options);
+            snap.insert(
+                lean_containers::name::quick_cmp,
+                opt.name().clone(),
+                Obj::boxed(v as usize),
+            )
+        },
+    );
+    m.modify_env(|env| {
+        crate::env_extension::map_insert(
+            ENV_LINTER_SNAPSHOT_EXT.get().clone(),
+            env,
+            decl_name,
+            snapshot.into_obj(),
+            false,
+        )
+    });
+    Ok(Obj::boxed(0))
+}
+
+lean_obj::global! {
+    /// `Lean.Linter.envLinterSnapshotExt`.
+    pub static ENV_LINTER_SNAPSHOT_EXT: lean_types::lean::env_extension::MapDeclarationExtension<Obj> = "l_Lean_Linter_envLinterSnapshotExt";
 }
 
 static N_WARN_SORRY: lean_obj::LeanLazy<Name> = lean_obj::LeanLazy::new(|| {
