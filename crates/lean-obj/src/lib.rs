@@ -35,10 +35,12 @@ pub use lean_obj_macros::export;
 /// Calls into compiled Lean (tier-2 glue; syntax by IR, spec 016's plan.md).
 pub use lean_obj_macros::import;
 pub use lean_obj_macros::{
-    builtin_category_parenthesizer, builtin_cbv_simproc, builtin_command_elab, builtin_doc,
-    builtin_dsimproc, builtin_formatter, builtin_grind_propagator, builtin_grind_tactic,
-    builtin_macro, builtin_parenthesizer, builtin_parser, builtin_simproc, builtin_sym_discharger,
-    builtin_sym_dsimproc, builtin_sym_simproc, builtin_tactic, builtin_term_elab,
+    builtin_category_parenthesizer, builtin_cbv_simproc, builtin_command_elab, builtin_delab,
+    builtin_do_elem_control_info, builtin_do_elem_elab, builtin_doc, builtin_dsimproc,
+    builtin_formatter, builtin_grind_propagator, builtin_grind_tactic, builtin_inductive_elab,
+    builtin_macro, builtin_parenthesizer, builtin_parser, builtin_quot_precheck, builtin_registrar,
+    builtin_simproc, builtin_sym_discharger, builtin_sym_dsimproc, builtin_sym_simproc,
+    builtin_tactic, builtin_term_elab, builtin_try_tactic,
 };
 
 pub mod builtin;
