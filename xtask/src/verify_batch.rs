@@ -195,6 +195,10 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
             "partial def deep (n : Nat) : Nat := if n == 0 then 0 else deep (n - 1) + 1\n#eval deep 1000000000\n",
         ),
         ("after-crash", "theorem s : 4 = 4 := rfl\n"),
+        (
+            EXIT,
+            "#eval (IO.Process.exit 0 : IO Unit)\ntheorem never : 1 = 2 := rfl\n",
+        ),
         // Writes forged reports (every index `ok`) straight to the worker's stdout, around
         // Lean's stream isolation: the parent ignores lines without its nonce (spec 033 FR6),
         // so this file fails for its wrong theorem and no other file changes.
@@ -207,6 +211,9 @@ fn e2e_files() -> Vec<(&'static str, &'static str)> {
 
 /// The end-to-end file that crashes its checker.
 const CRASH: &str = "crash";
+/// The end-to-end file that ends its checker (`IO.Process.exit` in `#eval`): `lean <file>` reports
+/// no error for it, verify-batch fails it as a crash (spec 033 FR6).
+const EXIT: &str = "exit";
 
 fn test(a: &crate::util::Args) -> Result<(), String> {
     let slean = a
@@ -252,7 +259,7 @@ fn test(a: &crate::util::Args) -> Result<(), String> {
     );
     for (k, (id, code)) in files.iter().enumerate() {
         let r = results.get(k).cloned().unwrap_or(Value::Null);
-        if id == CRASH {
+        if id == CRASH || id == EXIT {
             check(
                 format!("`{id}`: fails alone as a crash"),
                 r["ok"] == false
