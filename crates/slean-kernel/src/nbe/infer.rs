@@ -372,7 +372,10 @@ impl Vk<'_> {
                 i += 1;
                 if i < args.len() && bn.kind() == ExprKind::Pi {
                     t = body;
-                    d = self.eval(bn.binder_type(), tenv, s)?;
+                    // The domain is needed only to check the next argument.
+                    if !infer_only {
+                        d = self.eval(bn.binder_type(), tenv, s)?;
+                    }
                     continue;
                 }
                 ft = self.eval_node(body, bn, tenv, s)?;
