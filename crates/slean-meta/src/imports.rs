@@ -345,9 +345,9 @@ pub fn get_erased_instances(c: &mut CoreM<'_>) -> MetaResult<Obj> {
     lc::meta::instances::get_erased_instances(c)
 }
 
-/// `Lean.Environment.contains env n skipRealize`.
+/// `Lean.Environment.contains env n skipRealize`: slean-env's native lookup.
 pub fn environment_contains(env: &Environment, n: &Name, skip_realize: bool) -> bool {
-    lc::environment::contains(env.clone(), n.clone(), skip_realize)
+    slean_env::environment::contains_name(env, n, skip_realize)
 }
 
 /// `Lean.Elab.Term.saveState`.
@@ -584,9 +584,10 @@ pub fn get_const_val(
     c: Name,
 ) -> MetaResult<lean_types::lean::declaration::ConstantVal> {
     use slean_core::rt::core_m::CoreOps as _;
-    match lc::environment::find_const_val_q(m.inner().env().clone(), c.clone(), false)
-        .get()
-        .cloned()
+    // `findConstVal?` through slean-env's native lookup (borrowed, no `Option` object)
+    match m
+        .inner()
+        .with_env_ref(|env| slean_env::environment::find_const_val_info(env, &c, false))
     {
         Some(v) => Ok(v),
         None => slean_core::rt::monad_env::throw_unknown_constant(m, c),
