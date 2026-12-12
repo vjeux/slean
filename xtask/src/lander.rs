@@ -279,7 +279,7 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
         ) {
             Err(out) => {
                 let _ = git(dir, &["rebase", "--abort"]);
-                return Err((i, out));
+                return Err((i, conflict_note(&out)));
             }
             Ok((pending, files)) => {
                 // Main's side of a generated conflict is only right if the union regenerates it.
@@ -306,6 +306,36 @@ fn compose(dir: &Path, set: &[&Branch]) -> Result<(), (usize, String)> {
         git(dir, &["checkout", "-q", "--detach", "lander-tmp"]).map_err(e)?;
     }
     Ok(())
+}
+
+/// spec 004 FR20: a bounce for a rebase conflict leads with the hand-written files that
+/// conflicted (the reason it bounced), the generated ones marked as regenerated (the lander takes
+/// main's side of a generated-only conflict and regenerates), then git's output (the coordinator,
+/// Dec 12: olean/db's batch 16 read as an exports.rs bounce, where specs/002 and a ports.txt line
+/// were the hand conflicts).
+fn conflict_note(out: &str) -> String {
+    let files: Vec<&str> = out
+        .lines()
+        .filter_map(|l| l.split_once("Merge conflict in ").map(|(_, f)| f.trim()))
+        .collect();
+    let generated = |f: &str| f.contains("/src/gen/") || f.starts_with("crates/lean-calls/");
+    let hand: Vec<&str> = files.iter().copied().filter(|f| !generated(f)).collect();
+    let regen: Vec<&str> = files.iter().copied().filter(|f| generated(f)).collect();
+    if hand.is_empty() {
+        return out.to_string();
+    }
+    format!(
+        "hand-written conflict(s), the reason for the bounce: {}{}\n\n{out}",
+        hand.join(", "),
+        if regen.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\n(generated, the lander would have regenerated them: {})",
+                regen.join(", ")
+            )
+        }
+    )
 }
 
 /// Lands `set` (composed, checked and pushed by `cargo xtask push`), bisecting by halves on a
@@ -1132,6 +1162,23 @@ fn dedupe_manifests(dir: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    /// spec 004 FR20: a rebase-conflict bounce leads with the hand-written files and marks the
+    /// generated ones as regenerated (positive control: a generated-only output is kept as is).
+    #[test]
+    fn conflict_bounces_lead_with_the_hand_written_files() {
+        let out = "CONFLICT (content): Merge conflict in crates/slean-data/src/gen/exports.rs\nCONFLICT (content): Merge conflict in crates/slean-data/ports.txt\nerror: could not apply 544bd48";
+        let n = super::conflict_note(out);
+        assert!(
+            n.starts_with(
+                "hand-written conflict(s), the reason for the bounce: crates/slean-data/ports.txt\n(generated, the lander would have regenerated them: crates/slean-data/src/gen/exports.rs)"
+            ),
+            "{n}"
+        );
+        assert!(n.ends_with(out), "{n}");
+        let gen_only = "CONFLICT (content): Merge conflict in crates/x/src/gen/exports.rs\n";
+        assert_eq!(super::conflict_note(gen_only), gen_only);
+    }
+
     /// spec 004 FR20: identical lines a merge doubled within a crate's Cargo.toml section, and
     /// ports.txt entries repeated verbatim, are deduplicated in the composed union; distinct lines
     /// and comments stay (positive control: a clean tree changes nothing).
