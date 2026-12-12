@@ -305,6 +305,13 @@ _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedV
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.727354328._hygCtx._hyg.2 = unused_variables_startup::ignore_pattern_var
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.1110682914._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_foreign_def_binder
 _private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.1110682914._hygCtx._hyg.2 = unused_variables_startup::ignore_foreign_def_binder
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::init_fn_ignore_fns_ext
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_0._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_0
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_1._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_1
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_2._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_2
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_3._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_3
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_4._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_4
+_private.Lean.Linter.UnusedVariables.0.Lean.Linter.initFn._lam_5._@.Lean.Linter.UnusedVariables.217797861._hygCtx._hyg.2 = unused_variables_startup::ext_lam_5
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 Lean.Linter.EnvLinter.builtin_env_linter = gen_constants::c_l_lean_linter_envlinter_builtin_env_linter
 # ---- end of generated constants ----

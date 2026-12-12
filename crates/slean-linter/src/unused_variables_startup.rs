@@ -355,3 +355,153 @@ pub fn init_fn_ignore_pattern_var() -> IoResult<()> {
 pub fn init_fn_ignore_foreign_def_binder() -> IoResult<()> {
     add(foreign_def_pap())
 }
+
+// ----- `unusedVariablesIgnoreFnsExt` -----
+
+slean_core::static_name! {
+    IGNORE_FNS_EXT = "Lean.Linter.unusedVariablesIgnoreFnsExt";
+}
+
+lean_obj::import! {
+    /// The extension's `exportEntriesFn` (`initFn._lam_0`).
+    pap fn ext_export_entries_fn() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__0_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2_" / 1;
+    /// Its `statsFn` (`initFn._lam_1`).
+    pap fn ext_stats_fn() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__1_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2_" / 1;
+    /// Its `exportEntriesFnEx` (`initFn._lam_2`).
+    pap fn ext_export_entries_fn_ex() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__2_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2____boxed" / 2;
+    /// Its `addEntryFn` (`initFn._lam_3`).
+    pap fn ext_add_entry_fn() -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__3_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2_" / 2;
+    /// Its `mkInitial` (`initFn._lam_4`, over the builtin ref).
+    pap fn ext_mk_initial(builtin_ref: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__4_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2____boxed" / 2;
+    /// Its `addImportedFn` (`initFn._lam_5`, over the builtin ref).
+    pap fn ext_add_imported_fn(builtin_ref: Obj) -> Closure = "l___private_Lean_Linter_UnusedVariables_0__Lean_Linter_initFn___lam__5_00___x40_Lean_Linter_UnusedVariables_217797861____hygCtx___hyg_2____boxed" / 4;
+}
+
+/// `s.1.reverse.toArray`: the local entries' names in their registration order.
+fn local_names(s: &Obj) -> lean_obj::LArray<Obj> {
+    use lean_types::containers::ListApi as _;
+    let names: Vec<Obj> = List::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(s).fst())
+        .iter()
+        .cloned()
+        .collect();
+    lean_obj::LArray::from_iter(names.into_iter().rev())
+}
+
+/// The builtin ignore functions: `builtinUnusedVariablesIgnoreFnsRef.get`.
+fn builtin_ignore_fns(builtin_ref: &Obj) -> Obj {
+    lean_obj::monad::LeanRef::<Obj>::new(builtin_ref.clone())
+        .expect("builtinUnusedVariablesIgnoreFnsRef: an IO.Ref")
+        .get()
+}
+
+/// `builtin_initialize unusedVariablesIgnoreFnsExt : PersistentEnvExtension Name (Name ×
+/// IgnoreFunction) (List Name × Array IgnoreFunction) ← registerPersistentEnvExtension {…}`: its
+/// `initFn` (`name := decl_name%`, `asyncMode := .mainOnly`, no replay).
+pub fn init_fn_ignore_fns_ext() -> IoResult<Obj> {
+    use lean_types::containers::ListApi as _;
+    use lean_types::containers::OptionApi as _;
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
+        PersistentEnvExtensionDescrCoreApi as _,
+    };
+    let builtin_ref = crate::unused_variables::BUILTIN_IGNORE_FNS_REF
+        .get()
+        .clone();
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        IGNORE_FNS_EXT.get().clone(),
+        ext_mk_initial(builtin_ref.clone()).into_obj(),
+        ext_add_imported_fn(builtin_ref).into_obj(),
+        ext_add_entry_fn().into_obj(),
+        ext_export_entries_fn_ex().into_obj(),
+        ext_stats_fn().into_obj(),
+        AsyncMode::main_only(),
+        lean_types::Option::none(),
+        false,
+        false,
+    );
+    let descr =
+        PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, ext_export_entries_fn().into_obj());
+    // `Inhabited σ`, unused by the registration (the compiled `_redArg` drops it).
+    let inhabited = lean_types::init::prelude::Inhabited::<Obj>::from_obj(
+        Prod::<Obj, Obj>::new(
+            List::<Obj>::nil().into_obj(),
+            lean_obj::LArray::<Obj>::new().into_obj(),
+        )
+        .into_obj(),
+    );
+    lean_calls::lean::environment::register_persistent_env_extension_unsafe(
+        &inhabited,
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(lean_obj::Value::into_obj)
+}
+
+/// `exportEntriesFn s := s.1.reverse.toArray` (`initFn._lam_0`).
+pub fn ext_lam_0(s: Obj) -> Obj {
+    local_names(&s).into_obj()
+}
+
+/// `statsFn s := format "number of local entries: " ++ format s.1.length` (`initFn._lam_1`).
+pub fn ext_lam_1(s: Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    use lean_types::init::data::format::basic::{Format, FormatApi as _};
+    let n = List::<Obj>::cast_ref(Prod::<Obj, Obj>::cast_ref(&s).fst())
+        .iter()
+        .count();
+    Format::append(
+        Format::text(LString::new("number of local entries: ")),
+        Format::text(lean_calls::init::data::repr::repr_fast(Nat::from_u64(
+            n as u64,
+        ))),
+    )
+    .into_obj()
+}
+
+/// `exportEntriesFnEx _ s := exportEntriesFn s` at every level (`initFn._lam_2`).
+pub fn ext_lam_2(_env: &Obj, s: Obj) -> Obj {
+    use lean_types::lean::environment::{OLeanEntries, OLeanEntriesApi as _};
+    let a = local_names(&s);
+    OLeanEntries::<lean_obj::LArray<Obj>>::mk(a.clone(), a.clone(), a).into_obj()
+}
+
+/// `addEntryFn (entries, s) (n, h) := (n :: entries, s.push h)` (`initFn._lam_3`).
+pub fn ext_lam_3(s: Obj, e: Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    let s = Prod::<Obj, Obj>::from_obj(s);
+    let e = Prod::<Obj, Obj>::from_obj(e);
+    let names = List::<Obj>::cons(e.fst().clone(), List::<Obj>::from_obj(s.fst().clone()));
+    let fns = lean_obj::LArray::<Obj>::from_obj(s.snd().clone()).push(e.snd().clone());
+    Prod::<Obj, Obj>::new(names.into_obj(), fns.into_obj()).into_obj()
+}
+
+/// `mkInitial := return ([], ← builtinUnusedVariablesIgnoreFnsRef.get)` (`initFn._lam_4`, over
+/// the ref): the `EST.Out` the compiled lambda returns.
+pub fn ext_lam_4(builtin_ref: &Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    let state = Prod::<Obj, Obj>::new(
+        List::<Obj>::nil().into_obj(),
+        builtin_ignore_fns(builtin_ref),
+    );
+    lean_obj::closure::est_out(Ok(state.into_obj()))
+}
+
+/// `addImportedFn as := do ([], ·) <$> as.foldlM (init := ← builtinUnusedVariablesIgnoreFnsRef.get)
+/// fun s as => as.foldlM (init := s) fun s n => s.push <$> mkIgnoreFn n` (`initFn._lam_5`, over
+/// the ref): the `EST.Out` the compiled lambda returns.
+pub fn ext_lam_5(builtin_ref: &Obj, imported: &Obj, ctx: &Obj) -> Obj {
+    use lean_types::containers::ListApi as _;
+    use lean_types::lean::environment::Context;
+    let ctx = Context::cast_ref(ctx);
+    let mut fns = lean_obj::LArray::<Obj>::from_obj(builtin_ignore_fns(builtin_ref));
+    for names in lean_obj::LArray::<lean_obj::LArray<Name>>::cast_ref(imported).iter() {
+        for n in names.iter() {
+            match crate::unused_variables::mk_ignore_fn_impl(n.clone(), ctx) {
+                Ok(h) => fns = fns.push(h),
+                Err(e) => return lean_obj::closure::est_out(Err(e.into_obj())),
+            }
+        }
+    }
+    let state = Prod::<Obj, Obj>::new(List::<Obj>::nil().into_obj(), fns.into_obj());
+    lean_obj::closure::est_out(Ok(state.into_obj()))
+}
