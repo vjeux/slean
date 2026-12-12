@@ -266,3 +266,148 @@ pub mod generic {
 pub fn insert_array_e(s: NameSet, axs: &LArray<Name>) -> NameSet {
     insert_array(s, axs)
 }
+
+// ----- `builtin_initialize exportedAxiomsExt …` (its `initFn` and lambdas) -----
+
+lean_obj::import! {
+    pap fn eae_mk_initial_pap(default: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__6_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
+    pap fn eae_add_imported_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__3_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 3;
+    pap fn eae_add_entry_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__2_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 2;
+    pap fn eae_export_entries_ex_pap(capacity: Obj) -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__5_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2_" / 3;
+    pap fn eae_stats_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__1_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
+    pap fn eae_find_q_pap(s: Obj) -> Closure =
+        "l___private_Lean_Util_CollectAxioms_0__Lean_ExportedAxiomsState_find_x3f___boxed" / 3;
+    pap fn eae_export_entries_pap() -> Closure = "l___private_Lean_Util_CollectAxioms_0__Lean_initFn___lam__0_00___x40_Lean_Util_CollectAxioms_53144371____hygCtx___hyg_2____boxed" / 1;
+}
+
+/// `builtin_initialize exportedAxiomsExt : PersistentEnvExtension (Name × Array Name) (Name ×
+/// Array Name) ExportedAxiomsState ← registerPersistentEnvExtension { mkInitial := pure {},
+/// addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries },
+/// addEntryFn := fun s _ => s, exportEntriesFnEx := …, asyncMode := .mainOnly }`: its `initFn`,
+/// the descriptor's defaults spelled out (`name := decl_name%`, `statsFn := fun _ => .nil`, no
+/// `replay?`, `exportEntriesFn := fun _ => #[]`).
+pub fn init_fn_exported_axioms_ext() -> Result<
+    lean_types::lean::environment::PersistentEnvExtension<
+        Prod<Name, LArray<Name>>,
+        Prod<Name, LArray<Name>>,
+        ExportedAxiomsState,
+    >,
+    lean_types::init::system::io_error::Error,
+> {
+    use lean_types::lean::environment::{
+        AsyncMode, AsyncModeApi as _, PersistentEnvExtensionDescr,
+        PersistentEnvExtensionDescrApi as _, PersistentEnvExtensionDescrCore,
+        PersistentEnvExtensionDescrCoreApi as _,
+    };
+    let default = generic::INST_INHABITED_STATE.get().clone();
+    // `decl_name%`: the extension is private
+    let name = lean_obj::Shared::new(slean_core::rt::names::name(&[
+        "_private",
+        "Lean",
+        "Util",
+        "CollectAxioms",
+    ]))
+    .into_inner();
+    let name = Name::str(
+        Name::str(
+            Name::num(name, lean_obj::Nat::small(0)),
+            lean_obj::LString::new("Lean"),
+        ),
+        lean_obj::LString::new("exportedAxiomsExt"),
+    );
+    let name = lean_obj::Shared::new(name).into_inner();
+    let core = PersistentEnvExtensionDescrCore::<Obj, Obj, Obj>::mk(
+        name,
+        eae_mk_initial_pap(default.clone()).into_obj(),
+        eae_add_imported_pap().into_obj(),
+        eae_add_entry_pap().into_obj(),
+        eae_export_entries_ex_pap(Obj::boxed(0)).into_obj(),
+        eae_stats_pap().into_obj(),
+        AsyncMode::main_only(),
+        LOption::none(),
+        false,
+        false,
+    );
+    let descr =
+        PersistentEnvExtensionDescr::<Obj, Obj, Obj>::mk(core, eae_export_entries_pap().into_obj());
+    crate::environment::register_persistent_env_extension_unsafe(
+        &lean_types::init::prelude::Inhabited::from_obj(default),
+        lean_obj::Shared::new(descr).into_inner(),
+    )
+    .map(|e| lean_types::lean::environment::PersistentEnvExtension::from_obj(e.into_obj()))
+}
+
+/// `exportEntriesFn`'s default given `exportEntriesFnEx` (`_lam_0`): `fun _ => #[]`.
+pub fn eae_export_entries_l(_s: &Obj) -> Obj {
+    LArray::<Obj>::new().into_obj()
+}
+
+/// `statsFn`'s default (`_lam_1`): `fun _ => Format.nil`.
+pub fn eae_stats_l(_s: &Obj) -> Obj {
+    Obj::boxed(0)
+}
+
+/// `addEntryFn := fun s _ => s` (`_lam_2`).
+pub fn eae_add_entry_l(s: &Obj, _e: &Obj) -> Obj {
+    s.clone()
+}
+
+/// `addImportedFn := fun importedEntries => pure { importedModuleEntries := importedEntries }`
+/// (`_lam_3`; a one-field structure is its field).
+pub fn eae_add_imported_l(imported: Obj, _ctx: &Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(imported))
+}
+
+/// `mkInitial := pure {}` (`_lam_6`, given the default).
+pub fn eae_mk_initial_l(default: Obj) -> Obj {
+    lean_obj::closure::est_out(Ok(default))
+}
+
+/// `exportEntriesFnEx env s` (`_lam_5`): every current-module constant the exported view has
+/// (`env.checked.get.constants.foldStage2` filtered by `(env.setExporting true).find?`), with the
+/// axioms it depends on, computed in one shared state over the private view (`CollectAxioms.runM
+/// (env.setExporting false) (allNames.mapM fun name => return (name, ← collectAndGet s.find?
+/// name))`), sorted by `Name.quickLt` and the same at every level (`.uniform`).
+pub fn eae_export_entries_ex_l(_capacity: Obj, env: Obj, s: Obj) -> Obj {
+    use lean_containers::PersistentHashMapExt as _;
+    use lean_types::lean::data::s_map::SMapApi as _;
+    use lean_types::lean::environment::KernelEnvironmentApi as _;
+    let env = LeanEnvironment::from_obj(env);
+    let exported_env = crate::environment::set_exporting(env.clone(), true);
+    let private_env = crate::environment::set_exporting(env.clone(), false);
+    let kenv = env.checked().get().clone();
+    let map2 = lean_types::lean::data::persistent_hash_map::PersistentHashMap::<Name, ConstantInfo>::cast_ref(
+        kenv.constants().map2(),
+    );
+    let all_names: Vec<Name> = map2.foldl(Vec::new(), |mut names, name, _| {
+        if crate::environment::find_q(exported_env.clone(), name.clone(), false)
+            .get()
+            .is_some()
+        {
+            names.push(name.clone());
+        }
+        names
+    });
+    let find = eae_find_q_pap(s);
+    let init = State::mk(Seen::empty().into_obj(), NameSet::empty());
+    let (mut entries, _) = run(find.into_obj(), &private_env, init, |m| {
+        all_names
+            .iter()
+            .map(|n| {
+                m.collect(n);
+                // `collect` records `n` in `seen`, so the original's panic is unreachable
+                let axs = m.seen.get(quick_cmp, n).cloned().unwrap_or_default();
+                (n.clone(), axs)
+            })
+            .collect::<Vec<_>>()
+    });
+    // `qsort (Name.quickLt ·.1 ·.1)`: the names are distinct, so any sort gives Lean's order
+    entries.sort_by(|a, b| quick_cmp(&a.0, &b.0));
+    let entries = LArray::from_vec(
+        entries
+            .into_iter()
+            .map(|(n, axs)| Prod::<Name, LArray<Name>>::new(n, axs).into_obj())
+            .collect(),
+    );
+    crate::environment::olean_entries_uniform(entries.into_obj()).into_obj()
+}

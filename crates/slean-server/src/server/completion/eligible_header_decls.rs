@@ -285,3 +285,14 @@ pub fn for_eligible_decls_m(
         })
     })
 }
+
+/// `builtin_initialize eligibleHeaderDeclsMutex : Std.Mutex (Option EligibleHeaderDecls) ←
+/// Std.Mutex.new none`: its `initFn`.
+pub fn init_fn_eligible_header_decls_mutex() -> Result<
+    lean_types::lean_std::sync::mutex::Mutex<lean_types::Option<HashMap<Name, EligibleDecl>>>,
+    lean_types::init::system::io_error::Error,
+> {
+    Ok(lean_calls::lean_std::sync::mutex::mutex_new(
+        lean_types::Option::<HashMap<Name, EligibleDecl>>::none(),
+    ))
+}

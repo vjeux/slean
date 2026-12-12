@@ -23,8 +23,6 @@ lean_obj::global! {
 }
 // From calls-aux.txt, checked against the IR:
 lean_obj::import! {
-    /// `Lean.Elab.elabModifiers._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.expandCtor.spec_2` (calls-aux.txt)
-    pub fn elab_modifiers_at_expand_ctor(m: &mut lean_types::monad::TermM<'_>, stx: lean_types::init::prelude::TSyntax, is_example: bool) -> core::result::Result<lean_types::lean::elab::decl_modifiers::Modifiers, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabModifiers___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_expandCtor_spec__2"(stx, is_example, m..6);
     /// `Lean.addInheritedDocString._at_._private.Lean.Elab.Structure.0.Lean.Elab.Command.Structure.withStructField.spec_13` (calls-aux.txt)
     pub fn add_inherited_doc_string_at_with_struct_field(m: &mut lean_types::monad::TermM<'_>, decl_name: lean_types::init::prelude::Name, target: lean_types::init::prelude::Name, s: lean_types::lean::elab::structure::State) -> core::result::Result<lean_types::Prod<lean_obj::Obj, lean_types::lean::elab::structure::State>, lean_types::lean::exception::Exception> = "l_Lean_addInheritedDocString___at___00__private_Lean_Elab_Structure_0__Lean_Elab_Command_Structure_withStructField_spec__13"(decl_name, target, s, m..6);
 }

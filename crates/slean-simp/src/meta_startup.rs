@@ -484,3 +484,21 @@ lean_obj::import! {
     pap fn seval_proc_builtin_attr_add_pap(lean: lean_obj::Obj, meta: lean_obj::Obj, simp: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__1_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2____boxed" / 9;
     pap fn seval_proc_builtin_attr_erase_pap() -> lean_obj::closure::Closure = "l___private_Lean_Meta_Tactic_Simp_Simproc_0__Lean_Meta_Simp_initFn___lam__0_00___x40_Lean_Meta_Tactic_Simp_Simproc_1544969214____hygCtx___hyg_2____boxed" / 4;
 }
+
+/// Lean.Meta.Tactic.Simp.SimpCongrTheorems's attribute `initFn`'s doc string (`@[builtin_doc]`, the `_regBuiltin….docString_1`
+/// entry): `addBuiltinDocString` on the `initFn`'s name (spec 002 FR24).
+pub fn init_fn_congr_attr_doc() -> Result<(), lean_types::init::system::io_error::Error> {
+    let n = slean_core::rt::names::hygienic_private_name(
+        &["Lean", "Meta", "Tactic", "Simp", "SimpCongrTheorems"],
+        &["Lean", "Meta", "initFn"],
+        3428004144,
+        2,
+    );
+    lean_calls::lean::doc_string::extension::add_builtin_doc_string(
+        lean_obj::Shared::new(n).into_inner(),
+        lean_obj::Shared::new(lean_obj::LString::new(DOC_INIT_FN_CONGR_ATTR_DOC)).into_inner(),
+    )
+    .map(drop)
+}
+
+const DOC_INIT_FN_CONGR_ATTR_DOC: &str = "Registers `simp` congruence lemmas.\n\nA `simp` congruence lemma should prove the equality of two applications of the same function from\nthe equality of the individual arguments. They are used by `simp` to visit subexpressions of an\napplication where the default congruence algorithm fails. This is particularly important for\nfunctions where some parameters depend on previous parameters.\n\nCongruence lemmas should have an equality for every parameter, possibly bounded by foralls, with\nthe right hand side being an application of a parameter on the right-hand side. When applying\ncongruence theorems, `simp` will first infer parameters from the right-hand side, then try to\nsimplify each left-hand side of the parameter equalities and finally infer the right-hand side\nparameters from the result.\n\nExample:\n```\ndef Option.pbind (o : Option α) (f : (a : α) → o = some a → Option β) : Option β := ...\n\n@[congr]\ntheorem Option.pbind_congr\n    {o o' : Option α} (ho : o = o') -- equality for first parameter\n    {f : (a : α) → o = some a → Option β} {f' : (a : α) → o' = some a → Option β}\n    (hf : ∀ (a : α) (h : _), f a (ho.trans h) = f' a h) : -- equality for second parameter\n    o.pbind f = o'.pbind f' := -- conclusion: equality of the whole application\n  ...\n```";

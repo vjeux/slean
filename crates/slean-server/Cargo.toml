@@ -29,3 +29,5 @@ slean-core = { path = "../slean-core" }
 slean-compiler-ir = { path = "../slean-compiler-ir" }
 # The `Monad` dictionary of monad-generic code (`slean_data::monad::Dict`).
 slean-data = { path = "../slean-data" }
+# The attributes' helpers and `registerPersistentEnvExtension` (code action attributes' startup).
+slean-env = { path = "../slean-env" }

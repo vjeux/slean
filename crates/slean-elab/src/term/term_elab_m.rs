@@ -5807,6 +5807,48 @@ pub fn with_decl_name_for_aux_naming(m: &mut TermM<'_>, name: Name, x: &Obj) -> 
     r
 }
 
+/// `withAuxDecl shortDeclName type declName k` in `TermElabM` (`map1MetaM` over
+/// `withAuxDeclImp`, src/Lean/Meta/Basic.lean): `k` (a `TermElabM` continuation, an object)
+/// applied to the new auxiliary declaration's free variable, run with the term context and state
+/// inside the `MetaM` scope; the term state it leaves is kept, also on error.
+pub fn with_aux_decl(
+    m: &mut TermM<'_>,
+    short_decl_name: Name,
+    ty: Expr,
+    decl_name: Name,
+    k: Obj,
+) -> TermResult<Obj> {
+    use lean_obj::monad::MonadHandle as _;
+    use slean_meta::basic::MetaOps as _;
+    let tctx = m.ctx().clone();
+    let st0 = m.with_state(|s| s.clone());
+    let mut final_state = None;
+    let meta = m.inner_mut();
+    let fvar_id = meta.mk_fresh_fvar_id();
+    let lctx = lean_calls::lean::local_context::mk_aux_decl(
+        meta.lctx().clone(),
+        fvar_id.clone(),
+        short_decl_name,
+        ty.clone(),
+        decl_name,
+    );
+    let fvar = Expr::fvar(fvar_id);
+    let r = meta.with_lctx(lctx, |meta| {
+        slean_meta::scoped::with_new_fvar(meta, fvar, ty, |meta, fvar| {
+            let (r, s) = lean_obj::monad::Layer::run(&tctx, st0, meta.reborrow(), |term| {
+                let act = Closure::cast_ref(&k).apply(vec![fvar.into_obj()]);
+                run(term, &act)
+            });
+            final_state = Some(s);
+            r
+        })
+    });
+    if let Some(s) = final_state {
+        m.state().set(s);
+    }
+    r
+}
+
 /// `withLocalDecl name bi type k kind` in `TermElabM` (`map1MetaM` over `withLocalDeclImp`): `k`
 /// (a `TermElabM` continuation, an object) applied to the new free variable, run with the term
 /// context and state inside the `MetaM` scope; the term state it leaves is kept, also on error.

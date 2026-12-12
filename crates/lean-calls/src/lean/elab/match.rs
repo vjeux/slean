@@ -68,10 +68,3 @@ lean_obj::global! {
     /// `Lean.Elab.Term.instInhabitedDiscr`
     pub static INST_INHABITED_DISCR: lean_types::init::prelude::Inhabited<lean_types::lean::elab::r#match::Discr> = "l_Lean_Elab_Term_instInhabitedDiscr";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.logError._at_.Lean.Elab.Term.reportMatcherResultErrors.spec_0` (calls-aux.txt)
-    pub fn log_error_at_report_matcher_result_errors(m: &mut lean_types::monad::TermM<'_>, msg: lean_types::lean::message::MessageData) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_logError___at___00Lean_Elab_Term_reportMatcherResultErrors_spec__0"(msg, m..6);
-    /// `Lean.Elab.liftMacroM._at_._private.Lean.Elab.Match.0.Lean.Elab.Term.elabMatchAux.spec_0._redArg` (calls-aux.txt)
-    pub fn lift_macro_m_at_elab_match_aux(m: &mut lean_types::monad::TermM<'_>, x: lean_obj::Obj) -> core::result::Result<lean_obj::Obj, lean_types::lean::exception::Exception> = "l_Lean_Elab_liftMacroM___at___00__private_Lean_Elab_Match_0__Lean_Elab_Term_elabMatchAux_spec__0___redArg"(x, m..6);
-}

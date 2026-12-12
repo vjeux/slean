@@ -111,8 +111,3 @@ lean_obj::global! {
     /// `Lean.Elab.Command.bootstrap.inductiveCheckResultingUniverse`
     pub static INDUCTIVE_CHECK_RESULTING_UNIVERSE: lean_types::lean::data::options::Option<lean_types::Boxed<bool>> = "l_Lean_Elab_Command_bootstrap_inductiveCheckResultingUniverse";
 }
-// From calls-aux.txt, checked against the IR:
-lean_obj::import! {
-    /// `Lean.Elab.elabModifiers._at_.Lean.Elab.Command.elabMutualInductive.spec_0` (calls-aux.txt)
-    pub fn elab_modifiers_at_elab_mutual_inductive(m: &mut lean_types::monad::CommandM<'_>, stx: lean_types::init::prelude::TSyntax, is_example: bool) -> core::result::Result<lean_types::lean::elab::decl_modifiers::Modifiers, lean_types::lean::exception::Exception> = "l_Lean_Elab_elabModifiers___at___00Lean_Elab_Command_elabMutualInductive_spec__0"(stx, is_example, m..2);
-}

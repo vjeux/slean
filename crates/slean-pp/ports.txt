@@ -691,6 +691,19 @@ _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPri
 _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_2._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2 = pp_fns_startup::pp_fns_lam_2
 _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_3._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2 = pp_fns_startup::pp_fns_lam_3
 _private.Lean.PrettyPrinter.0.Lean.PrettyPrinter.initFn._lam_4._@.Lean.PrettyPrinter.4173001584._hygCtx._hyg.2 = pp_fns_startup::pp_fns_lam_4
+# elab-do (elaborator core's finish-line startup items, the coordinator's Dec 11 split)
+_private.Lean.Parser.0.Lean.Parser.initFn._@.Lean.Parser.1428529586._hygCtx._hyg.2 = gen_init_parser::init_fn_1428529586_2
+_private.Lean.Parser.0.Lean.Parser.initFn._lam_0._@.Lean.Parser.1428529586._hygCtx._hyg.2 = gen_init_parser::init_fn_1428529586_2_lam_0
+_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2 = pp_attr_startup::init_fn_formatter_attribute
+_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._lam_0._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2 = pp_attr_startup::formatter_on_added_l (via Lean.Core.CoreM)
+_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.Formatter.2023902769._hygCtx._hyg.2 = pp_attr_startup::formatter_eval_key_l (via Lean.Core.CoreM)
+_private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.4150507199._hygCtx._hyg.2 = pp_attr_startup::init_fn_combinator_formatter_attribute
+_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2 = pp_attr_startup::init_fn_parenthesizer_attribute
+_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._lam_0._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2 = pp_attr_startup::parenthesizer_on_added_l (via Lean.Core.CoreM)
+_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.Parenthesizer.3524817857._hygCtx._hyg.2 = pp_attr_startup::parenthesizer_eval_key_l (via Lean.Core.CoreM)
+_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.50797107._hygCtx._hyg.2 = pp_attr_startup::init_fn_category_parenthesizer_attribute
+_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._lam_1._@.Lean.PrettyPrinter.Parenthesizer.50797107._hygCtx._hyg.2 = pp_attr_startup::category_parenthesizer_eval_key_l (via Lean.Core.CoreM)
+_private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.3994661577._hygCtx._hyg.2 = pp_attr_startup::init_fn_combinator_parenthesizer_attribute
 
 Lean.ParserCompiler.registerCombinatorAttribute._lam_4 = parser_compiler::register_combinator_attribute_lam_4 (via Lean.Core.CoreM)
 

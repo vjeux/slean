@@ -362,31 +362,6 @@ fn mk_name(parts: &[&str]) -> lean_types::init::prelude::Name {
         .fold(Name::anonymous(), |n, p| Name::str(n, LString::new(p)))
 }
 
-/// `pushInfoLeaf info` in `CoreM`: the leaf added to the info trees when they are enabled.
-fn push_info_leaf_core(
-    m: &mut slean_core::rt::core_m::CoreM<'_>,
-    info: lean_types::lean::elab::info_tree::types::Info,
-) {
-    use lean_containers::persistent_array::PersistentArrayExt as _;
-    use lean_types::lean::core_m::StateApi as _;
-    use lean_types::lean::elab::info_tree::types::{
-        InfoState, InfoStateApi as _, InfoTree, InfoTreeApi as _,
-    };
-    let enabled = m.with_state(|s| s.info_state().enabled());
-    if !enabled {
-        return;
-    }
-    let leaf = InfoTree::node(
-        info,
-        lean_types::lean::data::persistent_array::PersistentArray::empty(),
-    );
-    m.state().update(|s| {
-        let is: InfoState = s.info_state().clone();
-        let trees = is.trees().clone().push(leaf);
-        s.with_info_state(is.with_trees(trees))
-    });
-}
-
 /// `MessageData.ofWidget { id, javascriptHash := w.javascriptHash, props := return json } alt`.
 fn widget_message(
     id: lean_types::init::prelude::Name,
@@ -476,7 +451,10 @@ pub fn mk_suggestions_message(
             0,
         )
         .finish();
-        push_info_leaf_core(m, Info::of_custom_info(CustomInfo::mk(info_ref, dynamic)));
+        crate::info_core::push_info_leaf_core(
+            m,
+            Info::of_custom_info(CustomInfo::mk(info_ref, dynamic)),
+        );
         let source = || {
             use lean_types::lean::core_m::{ColdApi as _, ContextApi as _};
             use lean_types::lean::data::position::FileMapApi as _;

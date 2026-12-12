@@ -33,13 +33,22 @@ fn cat(parts: Vec<MessageData>) -> MessageData {
 }
 
 pub(crate) mod imports {
-    lean_obj::import! {
-        /// `throwErrorAt ref msg` at `TermElabM`, as compiled `ConfigItem.checkNotBool` specializes it.
-        pub fn throw_error_at(m: &mut lean_types::monad::TermM<'_>, r#ref: lean_types::init::prelude::Syntax, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwErrorAt___at___00Lean_Elab_ConfigEval_ConfigItem_checkNotBool_spec__0___redArg"(r#ref, msg, m..6);
-        /// `throwError msg` at `MetaM`, as compiled `EvalExpr.withWHNF` specializes it.
-        pub fn throw_error_meta(m: &mut lean_types::monad::MetaM<'_>, msg: lean_types::lean::message::MessageData) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_throwError___at___00Lean_Elab_ConfigEval_EvalExpr_withWHNF_spec__0___redArg"(msg, m..4);
+    /// `throwErrorAt ref msg` at `TermElabM` (the compiled `ConfigItem.checkNotBool`'s
+    /// specialization): `withRef ref (throwError msg)`.
+    pub fn throw_error_at(
+        m: &mut lean_types::monad::TermM<'_>,
+        r#ref: lean_types::init::prelude::Syntax,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        slean_core::rt::monad_env::throw_error_at(m, &r#ref, msg)
+    }
+
+    /// `throwError msg` at `MetaM` (the compiled `EvalExpr.withWHNF`'s specialization).
+    pub fn throw_error_meta(
+        m: &mut lean_types::monad::MetaM<'_>,
+        msg: lean_types::lean::message::MessageData,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        slean_core::rt::monad_env::throw_error(m, msg)
     }
 }
 
@@ -435,10 +444,15 @@ pub mod entries {
 // evalTermOrExprWithElab)
 
 pub(crate) mod drive_imports {
+    /// `logException ex` at `TermElabM` (the compiled `EvalConfigItem.trySet`'s specialization).
+    pub fn log_exception(
+        m: &mut lean_types::monad::TermM<'_>,
+        ex: lean_types::lean::exception::Exception,
+    ) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> {
+        crate::term::term_elab_m::log_exception(m, ex).map(|()| lean_obj::Obj::boxed(0))
+    }
+
     lean_obj::import! {
-        /// `logException ex` at `TermElabM`, as compiled `EvalConfigItem.trySet` specializes it.
-        pub fn log_exception(m: &mut lean_types::monad::TermM<'_>, ex: lean_types::lean::exception::Exception) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
-            "l_Lean_Elab_logException___at___00Lean_Elab_ConfigEval_EvalConfigItem_trySet_spec__0"(ex, m..6);
         /// `runConfigElab mx` (CoreM).
         pub fn run_config_elab(m: &mut lean_types::monad::CoreM<'_>, mx: lean_obj::Obj) -> Result<lean_obj::Obj, lean_types::lean::exception::Exception> =
             "l_Lean_Elab_ConfigEval_runConfigElab___redArg"(mx, m..2);
@@ -1100,10 +1114,14 @@ fn unsupported_syntax_id() -> usize {
         .expect("exception id")
 }
 
-lean_obj::import! {
-    /// `withSaveInfoContext x` at `TermElabM`, as `runConfigElab` specializes it.
-    fn with_save_info_context_at(m: &mut TermM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> =
-        "l_Lean_Elab_withSaveInfoContext___at___00Lean_Elab_ConfigEval_runConfigElab_spec__0___redArg"(x, m..6);
+/// `withSaveInfoContext x` at `TermElabM` (the compiled `runConfigElab`'s specialization), `x`
+/// a `TermElabM` action.
+fn with_save_info_context_at(m: &mut TermM<'_>, x: lean_obj::Obj) -> R<lean_obj::Obj> {
+    crate::info_tree::main::with_save_info_context_term(m, |m| {
+        lean_obj::closure::Closure::cast_ref(&x)
+            .call(m, vec![])
+            .map_err(lean_types::lean::exception::Exception::from_obj)
+    })
 }
 
 /// `runConfigElab mx : CoreM α` (src/Lean/Elab/ConfigEval/Basic.lean): `MetaM.run' <|

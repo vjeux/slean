@@ -703,3 +703,43 @@ pub fn elab_wait_for_cancel_once_command(c: &mut CommandM<'_>, stx: Syntax) -> T
     });
     lean_calls::lean::elab::command::lift_core_m::<Obj>(c, body.into_obj())
 }
+
+// ----- The module's `meta initialize` references, as their `initFn`s (spec 002 FR24) -----
+
+fn ref_none() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    Ok(LeanRef::<Obj>::alloc(LOption::<Obj>::none().into_obj())
+        .as_obj()
+        .clone())
+}
+
+/// The empty map (`{}`: `emptyWithCapacity 8`), in a new reference.
+fn ref_empty_map() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    Ok(LeanRef::<Obj>::alloc(hm::empty(8)).as_obj().clone())
+}
+
+/// `meta initialize onceRef : IO.Ref (Option (Task Unit)) ← IO.mkRef none`: its `initFn`.
+pub fn init_fn_once_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    ref_none()
+}
+
+/// `meta initialize unblockedCancelTkRef : IO.Ref (Option IO.CancelToken) ← IO.mkRef none`.
+pub fn init_fn_unblocked_cancel_tk_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    ref_none()
+}
+
+/// `meta initialize cmdOnceRef : IO.Ref (Option (Task Unit)) ← IO.mkRef none`.
+pub fn init_fn_cmd_once_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    ref_none()
+}
+
+/// `meta initialize testTasksRef : IO.Ref (Std.HashMap String (Task (Option Unit))) ← IO.mkRef
+/// {}`.
+pub fn init_fn_test_tasks_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    ref_empty_map()
+}
+
+/// `meta initialize syncPromisesRef : IO.Ref (Std.HashMap String (IO.Promise Unit)) ← IO.mkRef
+/// {}`.
+pub fn init_fn_sync_promises_ref() -> Result<Obj, lean_types::init::system::io_error::Error> {
+    ref_empty_map()
+}

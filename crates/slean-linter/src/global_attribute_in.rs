@@ -18,10 +18,9 @@ fn name(parts: &[&str]) -> Name {
         .fold(Name::anonymous(), |p, s| Name::str(p, LString::new(s)))
 }
 
-lean_obj::import! {
-    /// `logErrorAt` at `CommandElabM`, as compiled `globalAttributeIn` specializes it.
-    fn log_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result<Obj, Exception> =
-        "l_Lean_logErrorAt___at___00__private_Lean_Linter_GlobalAttributeIn_0__Lean_Linter_globalAttributeIn_spec__0"(r#ref, msg, m..2);
+/// `logErrorAt ref msg` at `CommandElabM` (the compiled `globalAttributeIn`'s specialization).
+fn log_error_at(m: &mut CommandM<'_>, r#ref: Syntax, msg: MessageData) -> Result<Obj, Exception> {
+    slean_core::rt::log::log_error_at(m, &r#ref, msg).map(|()| Obj::boxed(0))
 }
 
 fn kind(stx: &Syntax) -> Name {
