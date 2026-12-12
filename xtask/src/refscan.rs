@@ -655,20 +655,27 @@ pub fn module_nodes(text: &str) -> Vec<(String, Vec<String>)> {
         if l.trim_end().ends_with('{') {
             // A function: named by its first l_ symbol (`_init_l_X` keeps its prefix); the module
             // initializer (`initialize_<Module>`) and other non-l_ functions are skipped whole.
-            let name = match l.find("_init_l_") {
-                Some(i) => {
-                    let rest = &l[i..];
-                    Some(rest[..rest.find('(').unwrap_or(rest.len())].to_string())
-                }
-                None => l_tokens(l).next().map(str::to_string),
-            };
+            // Any symbol names a function: package code is `lp_<pkg>_…` (Mathlib's own functions:
+            // their references to Lean were all dropped before, compiler-ir, Dec 12) and `@[export]`
+            // functions are `lean_…`; the module initializer stays skipped whole.
+            let name = l
+                .find('(')
+                .map(|p| &l[..p])
+                .and_then(|h| {
+                    h.rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                        .next()
+                })
+                .filter(|n| !n.is_empty() && !n.starts_with("initialize_"))
+                .map(str::to_string);
             let named = name.filter(|n| l.contains(&format!("{n}(")));
             current = Some((named.unwrap_or_default(), vec![]));
             depth = braces(l);
             continue;
         }
         if let Some((lhs, rhs)) = l.split_once(" = ")
-            && let Some(name) = l_tokens(lhs).last()
+            && let Some(name) = lhs
+                .rsplit(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                .find(|t| t.starts_with("l_") || t.starts_with("lp_") || t.starts_with("_init_"))
         {
             let entry = (
                 name.to_string(),
@@ -1067,6 +1074,27 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
             }
         }
     }
+    // Direct references to a marked aux declaration's own symbol (`X._lam_0`, `X._redArg`) or its
+    // boxed form, by code that is not On or marked: code_owner folds them into X, but a caller
+    // naming the aux symbol needs that symbol itself (compiler-ir, Dec 12: Mathlib calls
+    // instMonadCommandElabM._lam_0's ___boxed). Token -> up to two referencing files.
+    let mut direct: HashMap<&str, Vec<usize>> = HashMap::new();
+    for (j, nodes) in parsed.iter().enumerate() {
+        for (current, refs) in nodes {
+            if on.contains(current)
+                || on.contains(&code_owner(current))
+                || marked.contains(&code_owner(current))
+            {
+                continue;
+            }
+            for tok in refs {
+                let e = direct.entry(tok.as_str()).or_default();
+                if e.len() < 2 && !e.contains(&j) {
+                    e.push(j);
+                }
+            }
+        }
+    }
     let mut live_lines = vec![];
     for (&i, names) in &by_file {
         let decls: HashSet<String> = parsed[i].iter().map(|(n, _)| code_owner(n)).collect();
@@ -1111,7 +1139,28 @@ fn verify(root: &Path, lean_c: &Path, mathlib: &Path) -> Result<(), String> {
             .unwrap_or_default();
         for (krate, name) in names {
             let o = code_owner(&c_symbol(name));
-            if exported.contains(name) {
+            let sym = c_symbol(name);
+            let aux = ["._lam_", "._elam_", "._redArg", "._boxed"]
+                .iter()
+                .any(|m| name.contains(m));
+            let direct_ref = aux
+                .then(|| {
+                    [sym.clone(), format!("{sym}___boxed")]
+                        .into_iter()
+                        .find_map(|s| {
+                            direct
+                                .get(s.as_str())
+                                .and_then(|fs| fs.iter().find(|&&j| j != i))
+                                .map(|&j| (s, j))
+                        })
+                })
+                .flatten();
+            if let Some((s, j)) = direct_ref {
+                live_lines.push(format!(
+                    "{krate}: {name}: live: {s} referenced directly by {}",
+                    files[j].display()
+                ));
+            } else if exported.contains(name) {
                 live_lines.push(format!(
                     "{krate}: {name}: live: @[export] (called by its C name)"
                 ));
@@ -1797,5 +1846,31 @@ mod export_tests {
         assert!(e.iter().any(|n| n.ends_with("runInitAttrs")), "{e:?}");
         assert!(e.iter().any(|n| n.ends_with("other")), "{e:?}");
         assert!(!e.iter().any(|n| n.ends_with("plain")), "{e:?}");
+    }
+}
+
+#[cfg(test)]
+mod package_code_tests {
+    /// spec 040 FR33: package code (`lp_<pkg>_…`, Mathlib's own functions and closed data) is
+    /// parsed like Lean's, so its references to Lean's symbols count (positive control: the
+    /// module initializer stays out).
+    #[test]
+    fn package_functions_and_data_are_nodes() {
+        let c = "LEAN_EXPORT lean_object* lp_mathlib_Mathlib_f(lean_object* x_1) {\nx_2 = l_Lean_Core_g___redArg(x_1);\nreturn x_2;\n}\nstatic const lean_closure_object lp_mathlib_Mathlib_h___closed__0_value = {.m_fun = (void*)l_Lean_k, .m_arity = 1};\nLEAN_EXPORT lean_object* initialize_mathlib_Mathlib_F(uint8_t builtin) {\nx = l_Lean_init_only();\n}\n";
+        let nodes = super::module_nodes(c);
+        let refs_of = |n: &str| nodes.iter().find(|(m, _)| m == n).map(|(_, r)| r.clone());
+        assert_eq!(
+            refs_of("lp_mathlib_Mathlib_f"),
+            Some(vec!["l_Lean_Core_g___redArg".to_string()])
+        );
+        assert!(
+            refs_of("lp_mathlib_Mathlib_h___closed__0_value")
+                .is_some_and(|r| r.contains(&"l_Lean_k".to_string())),
+            "{nodes:?}"
+        );
+        assert!(
+            nodes.iter().all(|(n, _)| !n.starts_with("initialize_")),
+            "{nodes:?}"
+        );
     }
 }
