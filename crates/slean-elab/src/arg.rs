@@ -17,9 +17,7 @@ use lean_types::prelude::*;
 type MetaResult<T> = Result<T, Exception>;
 
 fn name_of(parts: &[&str]) -> Name {
-    parts
-        .iter()
-        .fold(Name::anonymous(), |n, s| Name::str(n, LString::new(s)))
+    crate::options::name_of(parts)
 }
 
 static NAMED_ARGUMENT: LeanLazy<Name> =
