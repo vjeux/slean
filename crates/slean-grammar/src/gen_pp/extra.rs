@@ -1195,6 +1195,11 @@ pub fn with_position_after_linebreak_formatter(
 }
 
 /// `Lean.Parser.antiquotNestedExpr.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.antiquotNestedExpr",
+    decl = "Lean.Parser.antiquotNestedExpr.parenthesizer",
+    lean_src = "Lean/Parser/Extra.lean:1"
+)]
 pub fn antiquot_nested_expr_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::parenthesizer::node_parenthesizer(m, name(&["antiquotNestedExpr"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::symbol_no_antiquot_parenthesizer(m, LString::new("(")).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::dec_quot_depth_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| term_parser_parenthesizer(m, Nat::small(0))))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::symbol_no_antiquot_parenthesizer(m, LString::new(")")).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
@@ -1825,6 +1830,11 @@ pub fn suppress_inside_quot_parenthesizer(
 }
 
 /// `Lean.Parser.antiquotNestedExpr.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.antiquotNestedExpr",
+    decl = "Lean.Parser.antiquotNestedExpr.formatter",
+    lean_src = "Lean/Parser/Extra.lean:1"
+)]
 pub fn antiquot_nested_expr_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::pretty_printer::formatter::node_formatter(m, name(&["antiquotNestedExpr"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::symbol_no_antiquot_formatter(m, LString::new("(")).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::dec_quot_depth_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| term_parser_formatter(m, Nat::small(0))))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::symbol_no_antiquot_formatter(m, LString::new(")")).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }

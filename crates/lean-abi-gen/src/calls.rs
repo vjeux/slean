@@ -338,6 +338,23 @@ fn command_keyword(text: &str) -> Option<&str> {
     }
 }
 
+/// The source line of each declaration of `module` with a range (`Lean.declRangeExt`), for a
+/// generator naming a declaration's source (grammar-gen's `lean_src`).
+pub fn decl_lines(
+    search_path: &[PathBuf],
+    module: &str,
+) -> Result<BTreeMap<String, usize>, String> {
+    let name = Name::from_dotted(module);
+    let olean = find_module_file(search_path, &name, "olean")
+        .ok_or_else(|| format!("module {module} not found"))?;
+    let img = Image::open_module(&olean).map_err(|e| format!("{}: {e}", olean.display()))?;
+    let md = ModuleData::read(&img, img.root()).map_err(|e| e.to_string())?;
+    Ok(decl_positions(&img, &md)?
+        .into_iter()
+        .map(|(n, (line, _))| (n.to_string(), line))
+        .collect())
+}
+
 /// The declarations `module`'s initializers run, in their order: the `[builtin_init]` entries
 /// (all exported to the `.olean`) and the `[init]` entries (in the IR). Both attributes keep
 /// their entries in the order they were applied (`preserveOrder` in `registerInitAttrUnsafe`,

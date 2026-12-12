@@ -60,11 +60,21 @@ fn prun(m: &mut ParenthesizerM<'_>, p: &Obj) -> Result<(), Exception> {
 }
 
 /// `Lean.Parser.Module.import.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.import",
+    decl = "Lean.Parser.Module.import.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:22"
+)]
 pub fn module_import_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Module", "import"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("import"), name(&["Lean", "Parser", "Module", "import"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Module", "import"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::atomic_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_public_parenthesizer(m)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_meta_parenthesizer(m)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::symbol_parenthesizer(m, LString::new("import ")).map(drop)))).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_all_parenthesizer(m)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_parenthesizer(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Module.all.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.all",
+    decl = "Lean.Parser.Module.all.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:21"
+)]
 pub fn module_all_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
@@ -105,6 +115,11 @@ pub fn module_all_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Except
 }
 
 /// `Lean.Parser.Module.moduleTk.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.moduleTk",
+    decl = "Lean.Parser.Module.moduleTk.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:17"
+)]
 pub fn module_module_tk_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
@@ -145,6 +160,11 @@ pub fn module_module_tk_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), 
 }
 
 /// `Lean.Parser.Module.public.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.public",
+    decl = "Lean.Parser.Module.public.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:19"
+)]
 pub fn module_public_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
@@ -185,6 +205,11 @@ pub fn module_public_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exc
 }
 
 /// `Lean.Parser.Module.prelude.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.prelude",
+    decl = "Lean.Parser.Module.prelude.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:18"
+)]
 pub fn module_prelude_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
@@ -225,6 +250,11 @@ pub fn module_prelude_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception>
 }
 
 /// `Lean.Parser.Module.meta.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.meta",
+    decl = "Lean.Parser.Module.meta.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:20"
+)]
 pub fn module_meta_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
@@ -265,11 +295,21 @@ pub fn module_meta_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Excep
 }
 
 /// `Lean.Parser.Module.header.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.header",
+    decl = "Lean.Parser.Module.header.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:26"
+)]
 pub fn module_header_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Module", "header"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("header"), name(&["Lean", "Parser", "Module", "header"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Module", "header"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_module_tk_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)))).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::optional_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_prelude_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::many_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_import_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)))).map(drop)))).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Module.all.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.all",
+    decl = "Lean.Parser.Module.all.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:21"
+)]
 pub fn module_all_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
@@ -310,11 +350,21 @@ pub fn module_all_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 }
 
 /// `Lean.Parser.Module.module.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.module",
+    decl = "Lean.Parser.Module.module.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:31"
+)]
 pub fn module_module_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(m, &name(&["Lean", "Parser", "Module", "module"]), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::with_antiquot_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::mk_antiquot_parenthesizer(m, LString::new("module"), name(&["Lean", "Parser", "Module", "module"]), true, false).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::leading_node_parenthesizer(m, name(&["Lean", "Parser", "Module", "module"]), Nat::small(1024), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| module_header_parenthesizer(m))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::many_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::command_parser_parenthesizer(m, Nat::small(0)).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::pretty_printer::parenthesizer::andthen_parenthesizer(m, pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop))), pclo(Box::new(move |m: &mut ParenthesizerM<'_>| lean_calls::lean::parser::extra::pp_line_parenthesizer(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Module.prelude.parenthesizer`
+#[lean_obj::builtin_parenthesizer(
+    "Lean.Parser.Module.prelude",
+    decl = "Lean.Parser.Module.prelude.parenthesizer",
+    lean_src = "Lean/Parser/Module/Syntax.lean:18"
+)]
 pub fn module_prelude_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_parenthesizer(
         m,
@@ -355,6 +405,11 @@ pub fn module_prelude_parenthesizer(m: &mut ParenthesizerM<'_>) -> Result<(), Ex
 }
 
 /// `Lean.Parser.Module.meta.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.meta",
+    decl = "Lean.Parser.Module.meta.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:20"
+)]
 pub fn module_meta_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
@@ -395,6 +450,11 @@ pub fn module_meta_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
 }
 
 /// `Lean.Parser.Module.moduleTk.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.moduleTk",
+    decl = "Lean.Parser.Module.moduleTk.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:17"
+)]
 pub fn module_module_tk_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
@@ -435,6 +495,11 @@ pub fn module_module_tk_formatter(m: &mut FormatterM<'_>) -> Result<(), Exceptio
 }
 
 /// `Lean.Parser.Module.public.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.public",
+    decl = "Lean.Parser.Module.public.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:19"
+)]
 pub fn module_public_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(
         m,
@@ -475,16 +540,31 @@ pub fn module_public_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> 
 }
 
 /// `Lean.Parser.Module.header.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.header",
+    decl = "Lean.Parser.Module.header.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:26"
+)]
 pub fn module_header_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Module", "header"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("header"), name(&["Lean", "Parser", "Module", "header"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Module", "header"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_module_tk_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)))).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_prelude_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::many_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_import_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Module.import.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.import",
+    decl = "Lean.Parser.Module.import.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:22"
+)]
 pub fn module_import_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Module", "import"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("import"), name(&["Lean", "Parser", "Module", "import"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Module", "import"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::atomic_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_public_formatter(m)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_meta_formatter(m)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::symbol_formatter(m, LString::new("import ")).map(drop)))).map(drop)))).map(drop)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::optional_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_all_formatter(m)))).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::ident_with_partial_trailing_dot_formatter(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }
 
 /// `Lean.Parser.Module.module.formatter`
+#[lean_obj::builtin_formatter(
+    "Lean.Parser.Module.module",
+    decl = "Lean.Parser.Module.module.formatter",
+    lean_src = "Lean/Parser/Module/Syntax.lean:31"
+)]
 pub fn module_module_formatter(m: &mut FormatterM<'_>) -> Result<(), Exception> {
     lean_calls::lean::parser::extra::with_cache_formatter(m, &name(&["Lean", "Parser", "Module", "module"]), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::with_antiquot_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::mk_antiquot_formatter(m, LString::new("module"), name(&["Lean", "Parser", "Module", "module"]), true, false).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::leading_node_formatter(m, name(&["Lean", "Parser", "Module", "module"]), &Nat::small(1024), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| module_header_formatter(m))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::many_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::command_parser_formatter(m, &Nat::small(0)).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::pretty_printer::formatter::andthen_formatter(m, fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop))), fclo(Box::new(move |m: &mut FormatterM<'_>| lean_calls::lean::parser::extra::pp_line_formatter(m).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)))).map(drop)
 }

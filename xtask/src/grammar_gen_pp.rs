@@ -449,6 +449,29 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
         };
     let index = Index::load(lib, module)?;
     let calls = lean_calls_paths(&crate::util::repo_root().join("crates/lean-calls/src"))?;
+    // spec 002 FR19: a formatter or parenthesizer Lean registers as builtin (its `_regBuiltin`
+    // init entry) carries its registry attribute, keyed by its parser's full name.
+    let unquote = |s: &str| s.replace(['«', '»'], "");
+    let search = [lib.to_path_buf()];
+    let registered: BTreeSet<String> = lean_abi_gen::calls::init_order(&search, module)
+        .map(|es| {
+            es.iter()
+                .filter_map(|e| {
+                    let s = unquote(&e.decl.to_string());
+                    let (_, rest) = s.split_once("._regBuiltin.")?;
+                    let (base, n) = rest.rsplit_once('_')?;
+                    n.parse::<u32>().ok()?;
+                    (base.ends_with(".formatter") || base.ends_with(".parenthesizer"))
+                        .then(|| base.to_string())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let lines: BTreeMap<String, usize> = lean_abi_gen::calls::decl_lines(&search, module)
+        .unwrap_or_default()
+        .into_iter()
+        .map(|(n, l)| (unquote(&n), l))
+        .collect();
     struct Def<'a> {
         g: &'a crate::grammar_gen::Grammar,
         params: Vec<String>,
@@ -582,8 +605,35 @@ pub fn emit_pp_module(lib: &Path, module: &str) -> Result<crate::grammar_gen::Em
             .collect();
         let mut sig = vec![format!("m: &mut {m}<'_>")];
         sig.extend(ps);
+        let attr = match (
+            d.g.name.strip_suffix(".formatter"),
+            d.g.name.strip_suffix(".parenthesizer"),
+        ) {
+            _ if !registered.contains(&unquote(&d.g.name)) => String::new(),
+            // A hand-written formatter (its own declaration range) may be registered under another
+            // key (`@[builtin_formatter ident] def ident.formatter`): its registration stays the
+            // original's; a generated one is keyed by its parser's name.
+            _ if lines.contains_key(&unquote(&d.g.name)) => String::new(),
+            (Some(parser), _) | (_, Some(parser)) => {
+                let kind = if d.g.name.ends_with(".formatter") {
+                    "builtin_formatter"
+                } else {
+                    "builtin_parenthesizer"
+                };
+                let line = lines
+                    .get(&unquote(parser))
+                    .or_else(|| lines.get(&unquote(&d.g.name)))
+                    .copied()
+                    .unwrap_or(1);
+                format!(
+                    "#[lean_obj::{kind}({parser:?}, decl = {:?}, lean_src = \"{file}.lean:{line}\")]\n",
+                    d.g.name
+                )
+            }
+            _ => String::new(),
+        };
         out.push_str(&format!(
-            "\n/// `{}`\npub fn {}({}) -> Result<(), Exception> {{\n    {body}\n}}\n",
+            "\n/// `{}`\n{attr}pub fn {}({}) -> Result<(), Exception> {{\n    {body}\n}}\n",
             d.g.name,
             l.rust,
             sig.join(", ")
