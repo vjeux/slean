@@ -30,6 +30,10 @@ pub struct Port {
     pub unchecked: bool,
     pub value_only: bool,
     pub via: Option<String>,
+    /// `(ir)`: the port is written from the declaration's IR (spec 002 FR17's derived pass), so
+    /// its glue takes the IR signature, as a compiler-made declaration's does, even where the
+    /// declaration has a type (a monadic one's typed glue would want a monad handle).
+    pub ir: bool,
     /// A `# pending (reason): entry` line: its glue is generated and type-checked, but it is
     /// neither exported nor swapped in (spec 016 FR27).
     pub pending: bool,
@@ -85,6 +89,10 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
                 Some(r) => (r.trim(), true),
                 None => (rust, false),
             };
+            let (rust, ir) = match rust.strip_suffix("(ir)") {
+                Some(r) => (r.trim(), true),
+                None => (rust, false),
+            };
             let (rust, via) = match rust.strip_suffix(')').and_then(|r| r.rsplit_once("(via ")) {
                 Some((r, m)) => (r.trim(), Some(m.trim().to_string())),
                 None => (rust, None),
@@ -95,6 +103,7 @@ pub fn read_ports(text: &str) -> Result<Vec<Port>, String> {
                 unchecked,
                 value_only,
                 via,
+                ir,
                 pending,
             })
         })
@@ -111,6 +120,7 @@ fn one_per_declaration(ports: Vec<Port>) -> Result<Vec<Port>, String> {
             && a.unchecked == b.unchecked
             && a.value_only == b.value_only
             && a.via == b.via
+            && a.ir == b.ir
     };
     let mut first: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
     let mut out: Vec<Port> = Vec::with_capacity(ports.len());
@@ -238,7 +248,7 @@ pub fn port_items(
         // spec 016 FR53: a function translated from its IR (`gen_constants::d_…`) takes its IR
         // signature, as a compiler-made declaration does.
         let fr53 = rust_path(&p.rust).contains("gen_constants::d_");
-        let Some(rec) = tdb.record(&p.lean).filter(|_| !fr53) else {
+        let Some(rec) = tdb.record(&p.lean).filter(|_| !fr53 && !p.ir) else {
             // A compiler-made declaration (`_lam_N`, ...): typed from its IR signature alone.
             if native {
                 return Err(format!(
@@ -577,6 +587,23 @@ mod tests {
         assert!(ps[1].unchecked);
         assert_eq!(ps[1].via.as_deref(), Some("Lean.Core.CoreM"));
         assert_eq!(ps[2].via, None);
+    }
+
+    /// spec 002 FR17: an `(ir)` suffix (a port the derived pass wrote from the IR) parses beside
+    /// the others and sets `ir`; its glue takes the IR signature.
+    #[test]
+    fn ports_ir_suffix() {
+        let ps = read_ports(
+            "A.b = derived::b (ir)\n# pending (derived): A.c = derived::c (ir)\nA.d = m::d\n",
+        )
+        .unwrap();
+        assert_eq!(ps[0].rust, "derived::b");
+        assert!(ps[0].ir && !ps[0].pending);
+        assert_eq!(ps[1].rust, "derived::c");
+        assert!(ps[1].ir && ps[1].pending);
+        assert!(!ps[2].ir);
+        let differing = "A.b = derived::b (ir)\nA.b = derived::b\n";
+        assert!(read_ports(differing).is_err());
     }
 
     /// spec 016 FR1: a lambda's entry is typed from its IR signature: captured and explicit

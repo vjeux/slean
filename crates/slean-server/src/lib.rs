@@ -27,7 +27,6 @@ pub mod exports;
 pub mod library_suggestions_startup;
 pub mod options_startup;
 pub mod server_startup;
-pub mod watchdog_elims;
 
 /// Every entry point of the ported modules, referenced from the binary so the linker keeps them:
 /// the interpreter finds them by name.

@@ -580,3 +580,32 @@ fn list_push_diffs_reference_the_old_list() {
     assert_eq!(d(&push("new")), d(&push("new")));
     assert_ne!(d(&push("new")), d(&push("other")));
 }
+
+/// spec 002 FR21: the empty `Std.TreeMap` is `box(1)` (`Impl.leaf`, constructor 1), the value
+/// Lean's `mkNameMap`/`{}` returns; a map built by hand as `box(0)` (which compiled code reads as
+/// an `inner` node, a segfault once the module is switched back to compiled) is refused, not
+/// read as empty.
+#[test]
+fn the_empty_tree_map_is_box_1() {
+    use lean_containers::TreeMapExt;
+    use lean_types::lean_std::data::tree_map::basic::TreeMap;
+    let m = TreeMap::<K, LString>::empty();
+    assert_eq!(m.obj().unbox(), Some(1));
+    assert_eq!(m.size(), 0);
+    let bad = std::panic::catch_unwind(|| TreeMap::<K, LString>::from_obj(Obj::boxed(0)).size());
+    assert!(bad.is_err(), "box(0) read as a tree");
+}
+
+/// spec 002 FR21: `Lean.RBMap`'s empty tree is `box(0)` (`RBNode.leaf`, constructor 0); another
+/// scalar is refused.
+#[test]
+fn the_empty_rb_map_is_box_0() {
+    use lean_containers::RBMapExt;
+    use lean_types::lean::data::rb_map::RBNode;
+    let m = RBNode::<K, LString>::empty();
+    assert_eq!(m.obj().unbox(), Some(0));
+    let bad = std::panic::catch_unwind(|| {
+        RBNode::<K, LString>::from_obj(Obj::boxed(1)).contains(by_value, &key(3))
+    });
+    assert!(bad.is_err(), "box(1) read as an RB tree");
+}

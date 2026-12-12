@@ -35,11 +35,13 @@ pub fn get_sanitize_names(o: &Options) -> bool {
 fn sup(n: &Nat) -> String {
     to_superscript_string(n.clone()).as_str().to_string()
 }
-/// `Name.appendAfter n suffix` on a name without macro scopes (`None` with them: the callers fall
-/// back to the original, which goes through `modifyBase`).
+/// `Name.appendAfter n suffix`; a name with macro scopes goes through Init's `modifyBase`.
 fn append_after(n: &Name, suffix: &str) -> Option<Name> {
     if has_macro_scopes(n) {
-        return None;
+        return Some(lean_calls::init::meta::defs::append_after(
+            n.clone(),
+            LString::new(suffix),
+        ));
     }
     Some(match n.view() {
         NameView::Str { pre, str } => Name::str(

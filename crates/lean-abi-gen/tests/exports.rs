@@ -28,6 +28,7 @@ fn extern_declarations_become_native_entries() {
         unchecked: false,
         value_only: false,
         via: None,
+        ir: false,
         pending: false,
     };
     let only_externs = port_items(
@@ -195,6 +196,7 @@ fn scalar_constants_are_global_ports_of_their_c_type() {
             unchecked: false,
             value_only: false,
             via: None,
+            ir: false,
             pending: false,
         }],
     )
@@ -237,6 +239,7 @@ fn export_names_box_under_the_mangled_name() {
             unchecked: false,
             value_only: false,
             via: None,
+            ir: false,
             pending: false,
         }],
     )

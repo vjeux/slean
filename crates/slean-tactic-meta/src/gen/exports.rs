@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: 350dc8ee1c86be43
+//! ports.txt fingerprint: d1834ccd8fd0a505
 
 lean_obj::export! {
     module lean_elab_deriving_typename = "Lean.Elab.Deriving.TypeName";
@@ -1874,6 +1874,18 @@ lean_obj::export! {
     global l_Lean_Meta_Ext_instInhabitedExtTheorems_default = crate::derived::lean_meta_ext_inst_inhabited_ext_theorems_default;
     port "Lean.Meta.Ext.instReprExtTheorem.repr._redArg" = crate::derived::lean_meta_ext_inst_repr_ext_theorem_repr_red_arg {
         fn l_Lean_Meta_Ext_instReprExtTheorem_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0" = crate::derived::array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0 {
+        fn l_Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0.spec_0" = crate::derived::std_format_join_sep_at_array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0_spec_0 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0.spec_0.spec_2" = crate::derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0_spec_0_spec_2 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0_spec__2(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Ext.instReprExtTheorem.repr.spec_0.spec_0.spec_2.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_ext_inst_repr_ext_theorem_repr_spec_0_spec_0_spec_2_spec_3 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Ext_instReprExtTheorem_repr_spec__0_spec__0_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Meta.Ext.getExtTheorems" = crate::meta::tactic::ext::exports::get_ext_theorems {
         fn l_Lean_Meta_Ext_getExtTheorems(x0: lean_types::lean::expr::Expr, x1: slot, x2: slot cell, x3: slot, x4: slot cell, x5: void) -> eio lean_obj::LArray<lean_types::lean::meta::tactic::ext::ExtTheorem> via lean_types::monad::MetaM<'_>;

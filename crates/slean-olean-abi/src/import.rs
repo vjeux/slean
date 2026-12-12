@@ -597,6 +597,37 @@ pub unsafe extern "C" fn slean_import_const_maps(
         if !port_enabled("Lean.Environment") {
             return lean_box(0);
         }
+        // `Except.ok maps` is `Option.some maps` (constructor 1, one field); an error is `none`.
+        let r =
+            slean_import_const_maps_checked(module_data, extra_const_names, public_data, leak_env);
+        if lean_ptr_tag(r) == 1 {
+            r
+        } else {
+            lean_dec(r);
+            lean_box(0)
+        }
+    }
+}
+
+/// `slean_import_const_maps_checked (moduleData extraConstNames publicData : @& Array …)
+/// (leakEnv : UInt8) : Except (Nat × Name) (Std.HashMap Name ModuleIdx × Std.HashMap Name
+/// ConstantInfo × Std.HashMap Name ConstantInfo)`: `slean_import_const_maps` for Rust callers
+/// (slean-env's `finalizeImport`), whatever `SLEAN_RUST` says: the maps, or the constant two
+/// modules define differently with the index of the module that imports it second, the
+/// arguments of Lean's `throwAlreadyImported`.
+///
+/// # Safety
+/// Called with arguments of those types (borrowed).
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn slean_import_const_maps_checked(
+    module_data: Obj,
+    extra_const_names: Obj,
+    public_data: Obj,
+    leak_env: u8,
+) -> Obj {
+    // SAFETY: the arguments are the borrowed arrays the signature says; the maps are new objects
+    // and the duplicate's name a shared reference taken (`lean_inc`) for the result.
+    unsafe {
         let items = |a: Obj| -> Vec<Obj> {
             (0..lean_array_size(a))
                 .map(|i| lean_array_get_core(a, i))
@@ -607,7 +638,15 @@ pub unsafe extern "C" fn slean_import_const_maps(
         let public = items(public_data);
         let public = (!public.is_empty()).then_some(public.as_slice());
         match build_maps(&data, &extra, public) {
-            Err(_) => lean_box(0),
+            Err(e) => {
+                lean_inc(e.constant);
+                let pair = lean_alloc_ctor(0, 2, 0);
+                lean_ctor_set(pair, 0, lean_usize_to_nat(e.module_index));
+                lean_ctor_set(pair, 1, e.constant);
+                let error = lean_alloc_ctor(0, 1, 0);
+                lean_ctor_set(error, 0, pair);
+                error
+            }
             Ok(maps) => {
                 let m = maps.to_lean(leak_env != 0);
                 let inner = lean_alloc_ctor(0, 2, 0);
@@ -616,9 +655,9 @@ pub unsafe extern "C" fn slean_import_const_maps(
                 let outer = lean_alloc_ctor(0, 2, 0);
                 lean_ctor_set(outer, 0, m.const2mod);
                 lean_ctor_set(outer, 1, inner);
-                let some = lean_alloc_ctor(1, 1, 0);
-                lean_ctor_set(some, 0, outer);
-                some
+                let ok = lean_alloc_ctor(1, 1, 0);
+                lean_ctor_set(ok, 0, outer);
+                ok
             }
         }
     }

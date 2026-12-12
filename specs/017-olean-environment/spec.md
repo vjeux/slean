@@ -48,7 +48,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | Req | Verification | Level |
 |---|---|---|
 | FR1 | `recompact_is_byte_identical`; `typed_round_trip_is_byte_identical`; `read_and_save_back_byte_for_byte`; `relocated_chain_saves_back_byte_for_byte`; `oracle lean-tests` | unit, integration |
-| FR2 | `headers_are_lean_4_36_0`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `public_map_of_an_importing_module` | unit, integration |
+| FR2 | `headers_are_lean_4_36_0`; `rejects_garbage`; `whole_environment_is_leanexports`; `named_constants_are_leanexports`; `archived_regions_read_like_files`; `constant_maps_have_leans_layout`; `a_constant_defined_twice_names_the_module_importing_it_second`; `public_map_of_an_importing_module` | unit, integration |
 | FR3 | `xtask core-selftest` | integration |
 | FR4 | `oracle slean-tests` | integration |
 | FR5 | `oracle slean-tests` | integration |
@@ -67,7 +67,7 @@ Heartbeat parity for these ports follows spec 001 FR5 (deferred until after the 
 | FR18 | `review: import_modules wraps import_modules_body in profileit_io_unsafe("import") under the profiler and loads the plugins inside withImporting` | review |
 | FR19 | `review: each panic path's message, position and default read from the compiled IR (abi-gen --ir); panics are not output-compared because the runtime prints a binary-specific backtrace` | review |
 
-`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean and postprocess_traces_builtins.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
+`oracle slean-tests` runs tests/lean/env: async_branches.lean, extension_modes.lean, realizations.lean, scoped_local_entries.lean, unhygienic_run.lean, extra_mod_uses_generic.lean, postprocess_traces_builtins.lean and postprocess_traces_command.lean (FR4), import_phases.lean (FR5), extension_autoparams.lean (FR7: every extension registration written without `name`).
 
 ## Decision log
 

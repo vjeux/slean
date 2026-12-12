@@ -17,8 +17,15 @@ fn leaf() -> Obj {
     Obj::boxed(1)
 }
 
+/// `leaf`, the scalar 1. Any other scalar is not a tree: compiled code reads its tag as an
+/// `inner` node's, so a map built by hand as `box(0)` must fail here too, not pass as empty
+/// (spec 002 FR21).
 fn is_leaf(t: &Obj) -> bool {
-    t.unbox().is_some()
+    match t.unbox() {
+        Some(1) => true,
+        Some(n) => panic!("Std.TreeMap: box({n}) is not a tree (the empty tree is box(1))"),
+        None => false,
+    }
 }
 
 /// An inner node's fields, borrowed.

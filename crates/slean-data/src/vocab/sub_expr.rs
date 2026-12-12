@@ -7,10 +7,19 @@ use lean_obj::{LArray, LString, Nat};
 use lean_types::lean::expr::{Expr, ExprView};
 use lean_types::lean::sub_expr::{SubExpr, SubExprApi};
 
-macro_rules! orig {
-    ($f:ident($($a:expr),*)) => {
-        crate::exports::lean_subexpr::originals::$f($($a),*)
-    };
+/// `panic! msg` in `decl` at `line:col` of Lean/SubExpr.lean (`panicWithPosWithDecl`): the message
+/// reported, `default` returned.
+fn panic_at<T: lean_obj::Value>(default: T, decl: &str, line: usize, col: usize, msg: &str) -> T {
+    let msg = lean_calls::init::util::mk_panic_message_with_decl(
+        &LString::new("Lean.SubExpr"),
+        &LString::new(decl),
+        Nat::small(line),
+        Nat::small(col),
+        &LString::new(msg),
+    );
+    let inst: lean_types::init::prelude::Inhabited<T> =
+        lean_obj::Value::from_obj(default.into_obj());
+    lean_calls::init::prelude::panic_core(&inst, msg)
 }
 
 const MAX_CHILDREN: usize = 4;
@@ -58,7 +67,13 @@ pub fn is_root(p: &Nat) -> bool {
 /// `SubExpr.Pos.head p`; the root panics as the original does.
 pub fn head(p: &Nat) -> Nat {
     if is_root_u(p) {
-        orig!(head(p))
+        panic_at(
+            Nat::small(0),
+            "Lean.SubExpr.Pos.head",
+            46,
+            19,
+            "already at top",
+        )
     } else {
         head_u(p)
     }
@@ -66,7 +81,13 @@ pub fn head(p: &Nat) -> Nat {
 /// `SubExpr.Pos.tail p`; the root panics as the original does.
 pub fn tail(p: &Nat) -> Nat {
     if is_root_u(p) {
-        orig!(tail(p))
+        panic_at(
+            Nat::small(0),
+            "Lean.SubExpr.Pos.tail",
+            50,
+            19,
+            "already at top",
+        )
     } else {
         tail_u(p)
     }
@@ -75,7 +96,13 @@ pub fn tail(p: &Nat) -> Nat {
 pub fn push(p: &Nat, c: Nat) -> Nat {
     match c.to_u64() {
         Some(c) if (c as usize) < MAX_CHILDREN => push_u(p, c as usize),
-        _ => orig!(push(p, c)),
+        _ => panic_at(
+            Nat::small(0),
+            "Lean.SubExpr.Pos.push",
+            54,
+            27,
+            &format!("invalid coordinate {c}"),
+        ),
     }
 }
 /// `SubExpr.Pos.depth p`.
@@ -188,7 +215,13 @@ pub fn binding_body_bang(s: SubExpr) -> SubExpr {
         ExprView::ForallE { body, .. } | ExprView::Lam { body, .. } => {
             SubExpr::mk(body.clone(), push_u(s.pos(), 1))
         }
-        _ => orig!(binding_body_bang(s)),
+        _ => panic_at(
+            crate::derived::lean_inst_inhabited_sub_expr_default(),
+            "Lean.SubExpr.bindingBody!",
+            179,
+            9,
+            "subexpr is not a binder",
+        ),
     }
 }
 /// `SubExpr.bindingDomain! s`; a non-binder panics as the original does.
@@ -197,7 +230,13 @@ pub fn binding_domain_bang(s: SubExpr) -> SubExpr {
         ExprView::ForallE { binder_type, .. } | ExprView::Lam { binder_type, .. } => {
             SubExpr::mk(binder_type.clone(), push_u(s.pos(), 0))
         }
-        _ => orig!(binding_domain_bang(s)),
+        _ => panic_at(
+            crate::derived::lean_inst_inhabited_sub_expr_default(),
+            "Lean.SubExpr.bindingDomain!",
+            184,
+            9,
+            "subexpr is not a binder",
+        ),
     }
 }
 

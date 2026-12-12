@@ -367,6 +367,7 @@ _private.Lean.ExtraModUses.0.Lean.initFn._@.Lean.ExtraModUses.4259277863._hygCtx
 Lean.addClass = class::add_class
 Lean.getErrorExplanationRaw? = error_explanation::get_error_explanation_raw_q
 Lean.getErrorExplanationsRaw = error_explanation::get_error_explanations_raw
+Lean.ErrorExplanation.summaryWithSeverity = error_explanation::summary_with_severity
 _private.Lean.ErrorExplanation.0.Lean.initFn._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::init_fn_error_explanation_ext
 _private.Lean.ErrorExplanation.0.Lean.initFn._lam_0._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_entry
 _private.Lean.ErrorExplanation.0.Lean.initFn._lam_1._@.Lean.ErrorExplanation.3643637962._hygCtx._hyg.2 = olean_db_startup::error_explanation_ext_add_imported
@@ -1431,7 +1432,6 @@ Lean.Environment.getNamespaces = namespace::get_namespaces
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.registerNamespace
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Environment.isNamespace
 
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.elabPostprocessTraces
 # Lean.CompactedRegion (olean/db; the all-Rust link's finish line): its opaque `CompactorSpec` and the boxed forms of its externs.
 _private.Lean.CompactedRegion.0.Lean.CompactorSpec = compacted_region::compactor_spec
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Postprocessors.0.Lean.PostprocessTraces.containsSubstr
@@ -1770,6 +1770,7 @@ Lean.Kernel.Exception.declHasFVars.elim = derived::lean_kernel_exception_decl_ha
 Lean.ConstantKind.defn.elim = derived::lean_constant_kind_defn_elim
 Lean.EnvExtension.AsyncMode.mainOnly.elim = derived::lean_env_extension_async_mode_main_only_elim
 Lean.ConstantKind.ctor.elim = derived::lean_constant_kind_ctor_elim_1
+Lean.Kernel.Exception.ctorElim = derived::lean_kernel_exception_ctor_elim
 Lean.Exception.internal.elim = derived::lean_exception_internal_elim
 Lean.Exception.error.elim = derived::lean_exception_error_elim
 Lean.Exception.ctorElim = derived::lean_exception_ctor_elim
@@ -1790,6 +1791,7 @@ Lean.instInhabitedEnumAttributes._redArg = derived::lean_inst_inhabited_enum_att
 Lean.instInhabitedEnumAttributes.default._redArg = derived::lean_inst_inhabited_enum_attributes_default_red_arg
 Lean.instInhabitedParametricAttribute._redArg = derived::lean_inst_inhabited_parametric_attribute_red_arg
 Lean.instInhabitedParametricAttribute.default._redArg = derived::lean_inst_inhabited_parametric_attribute_default_red_arg
+Lean.SimplePersistentEnvExtension.instInhabited = derived::lean_simple_persistent_env_extension_inst_inhabited
 Lean.instInhabitedMapDeclarationExtension._redArg = derived::lean_inst_inhabited_map_declaration_extension_red_arg
 Lean.instInhabitedMapDeclarationExtension.default._redArg = derived::lean_inst_inhabited_map_declaration_extension_default_red_arg
 Lean.instInhabitedMapDeclarationExtension.default._redArg._lam_0 = derived::lean_inst_inhabited_map_declaration_extension_default_red_arg_lam_0
@@ -1804,8 +1806,6 @@ Lean.instInhabitedOLeanEntries._redArg = derived::lean_inst_inhabited_olean_entr
 Lean.instInhabitedOLeanEntries.default._redArg = derived::lean_inst_inhabited_olean_entries_default_red_arg
 Lean.instInhabitedVisibilityMap.default._redArg = derived::lean_inst_inhabited_visibility_map_default_red_arg
 Lean.instReprExtraModUse.repr._redArg = derived::lean_inst_repr_extra_mod_use_repr_red_arg
-Lean.KeyedDeclsAttribute.instInhabitedDef._redArg = derived::lean_keyed_decls_attribute_inst_inhabited_def_red_arg
-Lean.KeyedDeclsAttribute.instInhabitedDef.default._redArg = derived::lean_keyed_decls_attribute_inst_inhabited_def_default_red_arg
 Lean.KeyedDeclsAttribute.instInhabitedExtensionState._redArg = derived::lean_keyed_decls_attribute_inst_inhabited_extension_state_red_arg
 Lean.KeyedDeclsAttribute.instInhabitedExtensionState.default._redArg = derived::lean_keyed_decls_attribute_inst_inhabited_extension_state_default_red_arg
 Lean.ScopedEnvExtension.instInhabitedScopedEntries._redArg = derived::lean_scoped_env_extension_inst_inhabited_scoped_entries_red_arg
@@ -1821,13 +1821,33 @@ Lean.instReprModuleHeader.repr._redArg = derived::lean_inst_repr_module_header_r
 Lean.instReprModuleSetup.repr._redArg = derived::lean_inst_repr_module_setup_repr_red_arg
 Lean.instReprPlugin.repr._redArg = derived::lean_inst_repr_plugin_repr_red_arg
 Lean.instReprStructureFieldInfo.repr._redArg = derived::lean_inst_repr_structure_field_info_repr_red_arg
+Lean.Kernel.Exception.ctorElim._redArg = derived::lean_kernel_exception_ctor_elim_red_arg
+Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0 = derived::array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0
+Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0 = derived::array_repr_at_lean_inst_repr_module_header_repr_spec_0
+Array.repr._at_.Lean.instReprModuleSetup.repr.spec_3 = derived::array_repr_at_lean_inst_repr_module_setup_repr_spec_3
+Lean.SimplePersistentEnvExtension.instInhabited._aux_1._redArg._lam_0 = derived::lean_simple_persistent_env_extension_inst_inhabited_aux_1_red_arg_lam_0
+Lean.SimplePersistentEnvExtension.instInhabited._aux_1._redArg._lam_1 = derived::lean_simple_persistent_env_extension_inst_inhabited_aux_1_red_arg_lam_1
+Lean.SimplePersistentEnvExtension.instInhabited._aux_1._redArg._lam_2 = derived::lean_simple_persistent_env_extension_inst_inhabited_aux_1_red_arg_lam_2
+Lean.SimplePersistentEnvExtension.instInhabited._aux_1._redArg._lam_3 = derived::lean_simple_persistent_env_extension_inst_inhabited_aux_1_red_arg_lam_3
+List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0.spec_0.spec_1 = derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_header_repr_spec_0_spec_0_spec_1
+List.repr._at_.Lean.instReprModuleSetup.repr.spec_2._redArg = derived::list_repr_at_lean_inst_repr_module_setup_repr_spec_2_red_arg
+Std.DTreeMap.Internal.Impl.foldrM._at_.Lean.instReprModuleSetup.repr.spec_1 = derived::std_dtree_map_internal_impl_foldr_m_at_lean_inst_repr_module_setup_repr_spec_1
+Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_1 = derived::std_format_join_sep_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_1
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleHeader.repr.spec_0.spec_0.spec_1.spec_2 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_header_repr_spec_0_spec_0_spec_1_spec_2
+List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_1.spec_3 = derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_1_spec_3
+List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleSetup.repr.spec_3.spec_5.spec_8 = derived::list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_setup_repr_spec_3_spec_5_spec_8
+List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_3.spec_5 = derived::list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_3_spec_5
+Prod.repr._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_2._redArg = derived::prod_repr_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_2_red_arg
+Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1 = derived::std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.instReprModuleSetup.repr.spec_3.spec_5.spec_8.spec_11 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_inst_repr_module_setup_repr_spec_3_spec_5_spec_8_spec_11
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_3.spec_5.spec_8 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_3_spec_5_spec_8
+List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2 = derived::list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1_spec_2
+List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.instReprModuleSetup.repr.spec_2.spec_2.spec_3.spec_5 = derived::list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_inst_repr_module_setup_repr_spec_2_spec_2_spec_3_spec_5
+List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Array.repr._at_.Lean.instReprImportArtifacts.repr.spec_0.spec_0.spec_1.spec_2.spec_4 = derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_array_repr_at_lean_inst_repr_import_artifacts_repr_spec_0_spec_0_spec_1_spec_2_spec_4
 # ---- end of derived instances ----
 
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.evalPostprocessorTopLevel
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.Elab.PostprocessTraces.runAndCollectMessages
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.instInhabitedTracePostprocessor
 # unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): Lean.PostprocessTraces.instInhabitedTraceTree
-# unreferenced (oracle refscan 0c4e7f08: no reference in slean or Mathlib's compiled code): _private.Lean.PostprocessTraces.Basic.0.Lean.Elab.PostprocessTraces.evalPostprocessor
 # ---- generated constants: `cargo xtask abi-gen --constants` (spec 016 FR46); do not edit ----
 # pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl = gen_constants::c_l_lean_instinhabitedattributeimpl
 # pending (generated constants, off until their landing gate): Lean.instInhabitedAttributeImpl.default = gen_constants::c_l_lean_instinhabitedattributeimpl_default

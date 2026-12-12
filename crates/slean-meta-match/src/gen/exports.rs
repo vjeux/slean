@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: ca86f4bc238fbc10
+//! ports.txt fingerprint: 0f46b1674e54c236
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -1542,6 +1542,12 @@ lean_obj::export! {
     port "Lean.Meta.Match.instReprMatchEqns.repr._redArg" = crate::derived::lean_meta_match_inst_repr_match_eqns_repr_red_arg {
         fn l_Lean_Meta_Match_instReprMatchEqns_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
     }
+    port "Array.repr._at_.Lean.Meta.Match.instReprMatchEqns.repr.spec_0" = crate::derived::array_repr_at_lean_meta_match_inst_repr_match_eqns_repr_spec_0 {
+        fn l_Array_repr___at___00Lean_Meta_Match_instReprMatchEqns_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatchEqns.repr.spec_0.spec_0.spec_2.spec_3" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_match_eqns_repr_spec_0_spec_0_spec_2_spec_3 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Match_instReprMatchEqns_repr_spec__0_spec__0_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
     port "Lean.Meta.Match.MatchEqns.size" = crate::match_::match_eqs_ext::exports::size {
         fn l_Lean_Meta_Match_MatchEqns_size(x0: &lean_types::lean::meta::r#match::match_eqs_ext::MatchEqns) -> lean_obj::Nat;
         boxed l_Lean_Meta_Match_MatchEqns_size___boxed;
@@ -1758,6 +1764,57 @@ lean_obj::export! {
     }
     port "Lean.Meta.Match.instReprOverlaps.repr._redArg" = crate::derived::lean_meta_match_inst_repr_overlaps_repr_red_arg {
         fn l_Lean_Meta_Match_instReprOverlaps_repr___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_0" = crate::derived::array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_0 {
+        fn l_Array_repr___at___00Lean_Meta_Match_instReprMatcherInfo_repr_spec__0(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0._redArg" = crate::derived::list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_red_arg {
+        fn l_List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_2.spec_3" = crate::derived::std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_2_spec_3 {
+        fn l_Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Match_instReprMatcherInfo_repr_spec__2_spec__3(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "_private.Init.Data.Array.Basic.0.Array.foldrMUnsafe.fold._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_2" = crate::derived::_private_init_data_array_basic_0_array_foldr_munsafe_fold_at_lean_meta_match_inst_repr_overlaps_repr_spec_2 {
+        fn l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__2(x0: &lean_obj::Obj, x1: usize, x2: usize, x3: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Init_Data_Array_Basic_0__Array_foldrMUnsafe_fold___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__2___boxed;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_0.spec_0.spec_2.spec_4" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_0_spec_0_spec_2_spec_4 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Match_instReprMatcherInfo_repr_spec__0_spec__0_spec__2_spec__4(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.Array.repr._at_.Lean.Meta.Match.instReprMatcherInfo.repr.spec_2.spec_3.spec_5.spec_7" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_array_repr_at_lean_meta_match_inst_repr_matcher_info_repr_spec_2_spec_3_spec_5_spec_7 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00Array_repr___at___00Lean_Meta_Match_instReprMatcherInfo_repr_spec__2_spec__3_spec__5_spec__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_1.spec_5" = crate::derived::list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_1_spec_5 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__1_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0._redArg" = crate::derived::prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_red_arg {
+        fn l_Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DHashMap.Internal.AssocList.foldrM._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_1" = crate::derived::std_dhash_map_internal_assoc_list_foldr_m_at_lean_meta_match_inst_repr_overlaps_repr_spec_1 {
+        fn l_Std_DHashMap_Internal_AssocList_foldrM___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__1(x0: &lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DHashMap_Internal_AssocList_foldrM___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__1___boxed;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_1.spec_5.spec_10" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_1_spec_5_spec_10 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__1_spec__5_spec__10(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_3.spec_7" = crate::derived::list_foldl_at_std_format_join_sep_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_3_spec_7 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__3_spec__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2._redArg" = crate::derived::list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_red_arg {
+        fn l_List_repr___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__2___redArg(x0: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "Std.DTreeMap.Internal.Impl.foldrM._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_1" = crate::derived::std_dtree_map_internal_impl_foldr_m_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_1 {
+        fn l_Std_DTreeMap_Internal_Impl_foldrM___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__1(x0: lean_obj::Obj, x1: &lean_obj::Obj) -> lean_obj::Obj;
+        boxed l_Std_DTreeMap_Internal_Impl_foldrM___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__1___boxed;
+    }
+    port "Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5" = crate::derived::std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5 {
+        fn l_Std_Format_joinSep___at___00List_repr___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__2_spec__5(x0: lean_obj::Obj, x1: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7" = crate::derived::list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5_spec_7 {
+        fn l_List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__2_spec__5_spec__7(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
+    }
+    port "List.foldl._at_.List.foldl._at_.Std.Format.joinSep._at_.List.repr._at_.Prod.repr._at_.List.repr._at_.Lean.Meta.Match.instReprOverlaps.repr.spec_0.spec_0.spec_2.spec_5.spec_7.spec_10" = crate::derived::list_foldl_at_list_foldl_at_std_format_join_sep_at_list_repr_at_prod_repr_at_list_repr_at_lean_meta_match_inst_repr_overlaps_repr_spec_0_spec_0_spec_2_spec_5_spec_7_spec_10 {
+        fn l_List_foldl___at___00List_foldl___at___00Std_Format_joinSep___at___00List_repr___at___00Prod_repr___at___00List_repr___at___00Lean_Meta_Match_instReprOverlaps_repr_spec__0_spec__0_spec__2_spec__5_spec__7_spec__10(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::Obj;
     }
     port "Lean.Meta.Match.Overlaps.isEmpty" = crate::match_::matcher_info::exports::overlaps_is_empty {
         fn l_Lean_Meta_Match_Overlaps_isEmpty(x0: &lean_types::lean::meta::r#match::matcher_info::Overlaps) -> bool;
