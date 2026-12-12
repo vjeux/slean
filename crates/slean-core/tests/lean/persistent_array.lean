@@ -1,6 +1,6 @@
 import Lean
 /-!
-Differential test of slean-core's `Lean.PersistentArray` twin against Lean's compiled code:
+Differential test of lean-containers' `Lean.PersistentArray` twin against Lean's compiled code:
 pushes past several trie levels, `set` in the trie and in the tail, `pop` down through leaf and
 level boundaries, and `get` through `PersistentArray` and through the Rust twin must leave the same
 structure (root trie, tail, size, shift, tailOff).

@@ -274,8 +274,6 @@ pub(crate) const PENDING_BUDGETS: &[(&str, usize)] = &[
     ("slean-export", 3),
     ("slean-build", 1),
     ("lean-abi-gen", 26),
-    // Porting crates (SAFETY.md day 2-3: each migrates until forbid(unsafe_code) compiles).
-    ("slean-core", 107),
 ];
 
 /// Tier-3 crates: their lib.rs (a bin-only crate's main.rs) MUST say `#![forbid(unsafe_code)]`
@@ -310,6 +308,7 @@ pub(crate) const FORBID: &[&str] = &[
     "slean-lake-bin",
     "slean-leanexport-bin",
     // spec 003 DEC-4: no hand-written unsafe, forbid(unsafe_code) already in their lib.rs
+    "slean-core",
     "slean-elab-do",
     "slean-grind",
     "slean-lake",

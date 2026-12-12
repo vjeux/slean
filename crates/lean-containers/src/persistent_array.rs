@@ -136,6 +136,120 @@ fn get_aux(mut n: &Obj, mut i: usize, mut shift: usize) -> Option<&Obj> {
     }
 }
 
+/// `setAux n i shift a`: the leaf's slot replaced (`cs.set! i a`), each node on the path updated
+/// through `Array.modify` (an index past a node's children leaves it as it is).
+fn set_aux(mut n: Obj, i: usize, shift: usize, a: Obj) -> Obj {
+    let is_leaf = node_ref(&n).0;
+    {
+        let mut c = n.make_mut().expect("a node");
+        let mut cs = LArray::<Obj>::from_obj(c.take(0));
+        if is_leaf {
+            cs = cs.set(i, a);
+        } else {
+            let j = i >> shift;
+            if j < cs.len() {
+                let mut m = cs.make_mut();
+                let child = m.take(j);
+                m.set(
+                    j,
+                    set_aux(
+                        child,
+                        i & ((1 << shift) - 1),
+                        shift.wrapping_sub(INIT_SHIFT),
+                        a,
+                    ),
+                );
+            }
+        }
+        c.set(0, cs.into_obj());
+    }
+    n
+}
+
+/// `t.set i a`: in the tail from `tailOff` on, else in the trie.
+fn set_obj(t: Obj, i: usize, a: Obj) -> Obj {
+    let (_, _, size, tail_off, shift) = fields(&t);
+    let (root, tail) = {
+        let mut t = t;
+        let mut c = t.make_mut().expect("a persistent array");
+        (c.take(0), LArray::<Obj>::from_obj(c.take(1)))
+    };
+    if i >= tail_off {
+        mk(root, tail.set(i - tail_off, a), size, tail_off, shift)
+    } else {
+        mk(set_aux(root, i, shift, a), tail, size, tail_off, shift)
+    }
+}
+
+/// `popLeaf n`: the last leaf's values, and the node's children left once it is gone (`#[]` when
+/// none is).
+fn pop_leaf(n: Obj) -> (Option<LArray<Obj>>, LArray<Obj>) {
+    let (is_leaf, cs) = node_ref(&n);
+    let cs = cs.clone();
+    drop(n);
+    if is_leaf {
+        return (Some(cs), LArray::new());
+    }
+    let Some(idx) = cs.len().checked_sub(1) else {
+        return (None, LArray::new());
+    };
+    let last = cs.get(idx).expect("in bounds").clone();
+    // `cs.set idx default`: `node #[]`, so that `last` is not shared with `cs`
+    let cs = cs.set(idx, node(LArray::new()));
+    match pop_leaf(last) {
+        (None, _) => (None, LArray::new()),
+        (Some(l), new_last) if new_last.is_empty() => {
+            let mut cs = cs;
+            cs.make_mut().pop();
+            if cs.is_empty() {
+                (Some(l), LArray::new())
+            } else {
+                (Some(l), cs)
+            }
+        }
+        (Some(l), new_last) => (Some(l), cs.set(idx, node(new_last))),
+    }
+}
+
+/// `t.pop`: the tail's last value, else the trie's last leaf becomes the tail (minus its last
+/// value), the root collapsing a level when one node is left.
+fn pop_obj(t: Obj) -> Obj {
+    let (root, tail, size, tail_off, shift) = fields(&t);
+    let (tail_empty, root) = (tail.is_empty(), root.clone());
+    if !tail_empty {
+        drop(root);
+        let (root, mut tail) = {
+            let mut t = t;
+            let mut c = t.make_mut().expect("a persistent array");
+            (c.take(0), LArray::<Obj>::from_obj(c.take(1)))
+        };
+        tail.make_mut().pop();
+        return mk(root, tail, size - 1, tail_off, shift);
+    }
+    match pop_leaf(root) {
+        (None, _) => t,
+        (Some(mut last), new_roots) => {
+            drop(t);
+            last.make_mut().pop();
+            let new_size = size - 1;
+            let new_tail_off = new_size - last.len();
+            match new_roots.get(0) {
+                Some(r) if new_roots.len() == 1 && !node_ref(r).0 => {
+                    let r = r.clone();
+                    mk(
+                        r,
+                        last,
+                        new_size,
+                        new_tail_off,
+                        shift.wrapping_sub(INIT_SHIFT),
+                    )
+                }
+                _ => mk(node(new_roots), last, new_size, new_tail_off, shift),
+            }
+        }
+    }
+}
+
 fn foldl_node<V: Value, A>(n: &Obj, mut acc: A, f: &mut impl FnMut(A, &V) -> A) -> A {
     let (is_leaf, a) = node_ref(n);
     for x in a.iter() {
@@ -158,6 +272,10 @@ pub trait PersistentArrayExt<V: Value>: Sized {
     fn push(self, a: V) -> Self;
     /// `t.get! i` (`None` out of bounds, where Lean panics).
     fn get(&self, i: usize) -> Option<&V>;
+    /// `t.set i a`.
+    fn set(self, i: usize, a: V) -> Self;
+    /// `t.pop`.
+    fn pop(self) -> Self;
     /// `t.foldl f init`: the trie's leaves in order, then the tail.
     fn foldl<A>(&self, init: A, f: impl FnMut(A, &V) -> A) -> A;
 }
@@ -180,6 +298,12 @@ impl<V: Value> PersistentArrayExt<V> for PersistentArray<V> {
             get_aux(root, i, shift)
         };
         v.map(V::cast_ref)
+    }
+    fn set(self, i: usize, a: V) -> Self {
+        Self::from_obj(set_obj(self.into_obj(), i, a.into_obj()))
+    }
+    fn pop(self) -> Self {
+        Self::from_obj(pop_obj(self.into_obj()))
     }
     fn foldl<A>(&self, init: A, mut f: impl FnMut(A, &V) -> A) -> A {
         let (root, tail, ..) = fields(self.obj());
