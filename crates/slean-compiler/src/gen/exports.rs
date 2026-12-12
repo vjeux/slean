@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: aa2a86455cc1fa7f
+//! ports.txt fingerprint: 3d7f5eb647405d3d
 
 lean_obj::export! {
     module lean_compiler_lcnf = "Lean.Compiler.LCNF";
@@ -4312,10 +4312,6 @@ lean_obj::export! {
     phases runtime [runtime_initialize_Lean_Compiler_LCNF_PassManager, runtime_initialize_Lean_Compiler_LCNF_PublicDeclsExt] meta [];
     forward [
         l_Lean_Compiler_LCNF_getImpureDeclIndices(O, O) -> O; // Lean.Compiler.LCNF.getImpureDeclIndices def (Object, @& Object) : Object
-        l_Lean_Compiler_LCNF_mkDeclExt(u8, O) -> O; // Lean.Compiler.LCNF.mkDeclExt def (UInt8, TObject, Void) : Object
-        l_Lean_Compiler_LCNF_mkDeclExt___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.mkDeclExt (boxed)
-        l_Lean_Compiler_LCNF_mkSigDeclExt(u8, O) -> O; // Lean.Compiler.LCNF.mkSigDeclExt def (UInt8, TObject, Void) : Object
-        l_Lean_Compiler_LCNF_mkSigDeclExt___boxed(O, O, O) -> O; // Lean.Compiler.LCNF.mkSigDeclExt (boxed)
     ];
     aliases [];
     globals [l_Lean_Compiler_LCNF_baseExt, l_Lean_Compiler_LCNF_declOrderExt, l_Lean_Compiler_LCNF_impureExt, l_Lean_Compiler_LCNF_impureSigExt, l_Lean_Compiler_LCNF_monoExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_baseTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_impureTransparentDeclsExt, l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_monoTransparentDeclsExt];
@@ -4437,6 +4433,29 @@ lean_obj::export! {
     port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.findSigAtSorted?" = crate::lcnf::phase_ext::find_sig_at_sorted_q {
         fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_findSigAtSorted_x3f(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: &lean_obj::LArray<lean_types::lean::compiler::lcnf::basic::Signature>, x2: lean_types::init::prelude::Name) -> lean_types::Option<lean_types::lean::compiler::lcnf::basic::Signature>;
         boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_findSigAtSorted_x3f___boxed;
+    }
+    port "Lean.Compiler.LCNF.mkDeclExt" = crate::phase_ext_startup::mk_decl_ext {
+        fn l_Lean_Compiler_LCNF_mkDeclExt(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: lean_types::init::prelude::Name, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_mkDeclExt___boxed;
+    }
+    port "Lean.Compiler.LCNF.mkSigDeclExt" = crate::phase_ext_startup::mk_sig_decl_ext {
+        fn l_Lean_Compiler_LCNF_mkSigDeclExt(x0: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x1: lean_types::init::prelude::Name, x2: void) -> eio lean_obj::Obj;
+        boxed l_Lean_Compiler_LCNF_mkSigDeclExt___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.sortedEntries" = crate::phase_ext_startup::sorted_entries {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_sortedEntries(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: &lean_obj::Obj, x3: lean_obj::Obj) -> lean_obj::LArray<lean_obj::Obj>;
+        boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_sortedEntries___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_sortedEntries___redArg(x2 borrowed, x3) boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_sortedEntries___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.statsFn" = crate::phase_ext_startup::stats_fn {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_statsFn(x0: u8 as lean_types::lean::compiler::lcnf::basic::Purity, x1: _ O, x2: &lean_obj::Obj) -> lean_types::init::data::format::basic::Format;
+        boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_statsFn___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_statsFn___redArg(x2 borrowed) boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_statsFn___redArg___boxed;
+    }
+    port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.replayFn" = crate::phase_ext_startup::replay_fn {
+        fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn(x0: _ O, x1: u8 as lean_types::lean::compiler::lcnf::compiler_m::Phase, x2: &lean_obj::Obj, x3: &lean_obj::Obj, x4: &lean_types::List<lean_types::init::prelude::Name>, x5: lean_obj::Obj) -> lean_obj::Obj;
+        boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___boxed;
+        red_arg l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___redArg(x2 borrowed, x3 borrowed, x5) boxed l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_replayFn___redArg___boxed;
     }
     port "_private.Lean.Compiler.LCNF.PhaseExt.0.Lean.Compiler.LCNF.initFn._@.Lean.Compiler.LCNF.PhaseExt.3496178540._hygCtx._hyg.2" = crate::phase_ext_startup::init_fn_base_transparent_decls_ext {
         fn l___private_Lean_Compiler_LCNF_PhaseExt_0__Lean_Compiler_LCNF_initFn_00___x40_Lean_Compiler_LCNF_PhaseExt_3496178540____hygCtx___hyg_2_(x0: void) -> eio lean_types::lean::environment::EnvExtension<lean_types::Prod<lean_types::List<lean_types::init::prelude::Name>, lean_types::lean_std::data::tree_set::basic::TreeSet<lean_types::init::prelude::Name>>>;
