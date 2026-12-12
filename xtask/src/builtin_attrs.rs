@@ -994,6 +994,105 @@ fn fn_line(lines: &[String], f: &str, path: &str) -> Result<usize, usize> {
     }
 }
 
+/// What each declaration of `module` registers (spec 002 FR19's keyed attributes, parsers, doc
+/// strings and declaration ranges), from all its `_regBuiltin` entries' IR, keyed by the
+/// declaration each entry names (printed with Lean's escaping), and the module's source path
+/// relative to Lean's `src` (`lake/…` for Lake's).
+pub(crate) fn fr19_module(
+    search: &[PathBuf],
+    module: &str,
+) -> Result<(BTreeMap<String, Fr19>, String), String> {
+    let ir = lean_abi_gen::calls::module_ir(search, module)?;
+    let decls: HashMap<Name, &Decl> = ir.decls.iter().map(|d| (d.name().clone(), d)).collect();
+    let mut ev = Eval {
+        decls: &decls,
+        memo: HashMap::new(),
+    };
+    let mut out: BTreeMap<String, Fr19> = BTreeMap::new();
+    for d in &ir.decls {
+        let Decl::Fdecl { name, body, .. } = d else {
+            continue;
+        };
+        if !name.to_string().contains("._regBuiltin.") {
+            continue;
+        }
+        let Some((callee, args)) = fr19_call(&mut ev, body) else {
+            continue;
+        };
+        let val = |i: usize| -> Result<V, String> {
+            match args.get(i) {
+                Some((_, v)) => v.clone(),
+                None => Err(format!("no argument {i}")),
+            }
+        };
+        let decl_of = |i: usize| match val(i) {
+            Ok(V::Name(c)) => Some(Name::from_comps(c)),
+            _ => None,
+        };
+        let (decl_arg, kind) = match callee.as_str() {
+            "Lean.addBuiltinDocString" => (decl_of(0), 1),
+            "Lean.addBuiltinDeclarationRanges" => (decl_of(0), 2),
+            "Lean.Parser.addBuiltinLeadingParser" | "Lean.Parser.addBuiltinTrailingParser" => {
+                (decl_of(1), 3)
+            }
+            "Lean.KeyedDeclsAttribute.addBuiltin"
+            | "Lean.KeyedDeclsAttribute.addBuiltin._redArg" => {
+                let i = args.iter().position(|(g, _)| {
+                    g.as_deref()
+                        .is_some_and(|g| KEYED.iter().any(|(t, _)| *t == g))
+                });
+                (i.and_then(|i| decl_of(i + 2)), 4)
+            }
+            _ => continue,
+        };
+        let Some(decl) = decl_arg else { continue };
+        let decl = decl.to_string();
+        let r = out.entry(decl.clone()).or_insert_with(|| Fr19 {
+            decl,
+            ..Fr19::default()
+        });
+        match kind {
+            1 => {
+                r.doc = Some(match val(1) {
+                    Ok(V::Str(s)) => Ok(s),
+                    Ok(o) => Err(format!("{o:?}")),
+                    Err(e) => Err(e),
+                })
+            }
+            2 => r.range = Some(val(1).and_then(|v| fr19_ranges(&v))),
+            3 => {
+                let leading = callee.ends_with("LeadingParser");
+                r.parser = Some(match (val(0), val(3)) {
+                    (Ok(V::Name(c)), Ok(V::Nat(p))) => dotted(&c).map(|cat| (cat, leading, p)),
+                    other => Err(format!("{other:?}")),
+                });
+            }
+            _ => {
+                let i = args
+                    .iter()
+                    .position(|(g, _)| {
+                        g.as_deref()
+                            .is_some_and(|g| KEYED.iter().any(|(t, _)| *t == g))
+                    })
+                    .unwrap_or(0);
+                let table = args[i].0.as_deref().unwrap_or("");
+                let attr = KEYED.iter().find(|(t, _)| *t == table).map(|(_, a)| *a);
+                r.keyed = Some(match (attr, val(i + 1)) {
+                    (Some(a), Ok(V::Name(c))) => dotted(&c).map(|k| (a, k)),
+                    (_, Ok(o)) => Err(format!("a key {o:?}")),
+                    (_, Err(e)) => Err(e),
+                });
+            }
+        }
+    }
+    let src_rel = if module.starts_with("Lake.") || module == "Lake" {
+        format!("lake/{}.lean", module.replace('.', "/"))
+    } else {
+        format!("{}.lean", module.replace('.', "/"))
+    };
+    Ok((out, src_rel))
+}
+
 /// `--fr19`: the keyed attributes, doc strings and declaration ranges (spec 002 FR19) of the
 /// crate's unregistered `builtin <fn> "<decl>" <Kind>` init steps, the ones link-check's
 /// `--startup-gap` lists (no registry entry for (module, decl, kind), no port defining `<fn>`).
