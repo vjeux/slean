@@ -460,6 +460,7 @@ _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPrefix
 _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLeLtPreorderPrefix = order::proof::mk_le_lt_preorder_prefix
 _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkLePartialPrefix = order::proof::mk_le_partial_prefix
 _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore = order::proof::mk_propagate_eq_false_proof_core
+panic._at_._private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofCore.spec_0 = order::proof::mk_propagate_eq_false_proof_core_panic
 _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqFalseProofOffset = order::proof::mk_propagate_eq_false_proof_offset
 _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqTrueProofCore = order::proof::mk_propagate_eq_true_proof_core
 _private.Lean.Meta.Tactic.Grind.Order.Proof.0.Lean.Meta.Grind.Order.mkPropagateEqTrueProofOffset = order::proof::mk_propagate_eq_true_proof_offset
@@ -791,6 +792,8 @@ Lean.Meta.Grind.Arith.CommRing.getTermNonCommSemiringId? = arith::comm_ring::non
 Lean.Meta.Grind.Arith.CommRing.setTermNonCommSemiringId = arith::comm_ring::non_comm::set_term_non_comm_semiring_id
 Lean.Meta.Grind.Arith.CommRing.propagatePower = arith::comm_ring::power::propagate_power
 _private.Lean.Meta.Tactic.Grind.Arith.CommRing.RingM.0.Lean.Meta.Grind.Arith.CommRing.mkOne = arith::comm_ring::ring_m::mk_one
+Lean.Meta.Grind.Arith.CommRing.nonzeroChar? = arith::comm_ring::ring_m::nonzero_char_q
+Lean.Meta.Grind.Arith.CommRing.nonzeroChar?._redArg = arith::comm_ring::ring_m::nonzero_char_q_red_arg
 Lean.Meta.Grind.Arith.CommRing.EqCnstr.compare = arith::comm_ring::types::entry_eq_cnstr_compare
 Lean.Meta.Grind.Arith.CommRing.PolyDerivation.p = arith::comm_ring::types::poly_derivation_p
 Lean.Meta.Grind.Arith.CommRing.get' = arith::comm_ring::ring_m::get_prime

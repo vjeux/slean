@@ -370,6 +370,17 @@ pub fn mk_propagate_self_eq_true_proof(m: &mut OrderM<'_>, u: Expr, k: &Weight) 
     mk_propagate_self_eq_true_proof_core(m, u)
 }
 
+/// `panic._at_.mkPropagateEqFalseProofCore.spec_0 msg`: the compiled specialization of `panic` at
+/// `Name` (`unreachable!` in a `let` of the proof's constant name), `panicCore msg` with
+/// `Name.anonymous` as the default, which the caller goes on with.
+pub fn mk_propagate_eq_false_proof_core_panic(msg: lean_obj::Obj) -> lean_obj::Obj {
+    propagate_eq_false_unreachable(<lean_obj::LString as lean_obj::Value>::from_obj(msg)).into_obj()
+}
+fn propagate_eq_false_unreachable(msg: lean_obj::LString) -> Name {
+    let inst = lean_types::init::prelude::Inhabited::mk(Name::anonymous());
+    lean_calls::init::prelude::panic_core::<Name>(&inst, msg)
+}
+
 /// `mkPropagateEqFalseProofCore u v k huv k'`.
 pub fn mk_propagate_eq_false_proof_core(
     m: &mut OrderM<'_>,
@@ -380,16 +391,14 @@ pub fn mk_propagate_eq_false_proof_core(
     k2: &Weight,
 ) -> Res<Expr> {
     let decl = match (k2.strict(), k.strict()) {
-        (false, false) => {
-            return panic_m(&format!(
-                "PANIC at {PRIV}mkPropagateEqFalseProofCore {MOD}:183:22: unreachable code has been reached"
-            ));
-        }
-        (false, true) => LE_EQ_FALSE_OF_LT.get(),
-        (true, false) => LT_EQ_FALSE_OF_LE.get(),
-        (true, true) => LT_EQ_FALSE_OF_LT.get(),
+        (false, false) => propagate_eq_false_unreachable(lean_obj::LString::new(&format!(
+            "PANIC at {PRIV}mkPropagateEqFalseProofCore {MOD}:183:22: unreachable code has been reached"
+        ))),
+        (false, true) => LE_EQ_FALSE_OF_LT.get().clone(),
+        (true, false) => LT_EQ_FALSE_OF_LE.get().clone(),
+        (true, true) => LT_EQ_FALSE_OF_LT.get().clone(),
     };
-    let h = mk_le_lt_preorder_prefix(m, decl.clone())?;
+    let h = mk_le_lt_preorder_prefix(m, decl)?;
     Ok(app_n(h, [u, v, huv]))
 }
 
