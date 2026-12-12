@@ -432,6 +432,18 @@ fn version_script(hidden: &BTreeSet<String>) -> String {
     s
 }
 
+/// What the all-Rust relink adds to slean's link (spec 040 FR43): the stub object, and the version
+/// script keeping the hidden symbols out of the dynamic symbol table. The script lists the
+/// forwards of every crate's glue, also those `lean` does not link (slean-lake's are `lake`'s), so
+/// a listed symbol the link lacks is no error.
+fn relink_args(stubs: &Path, script: &Path) -> Vec<String> {
+    vec![
+        stubs.to_string_lossy().to_string(),
+        format!("-Wl,--version-script={}", script.display()),
+        "-Wl,--undefined-version".to_string(),
+    ]
+}
+
 /// The stubs' staticlib for `syms` (log mode: a stub records its symbol once per process in the
 /// file `SLEAN_STUB_LOG` names, or on stderr, and returns), linked in their place into a copy of
 /// the toolchain: the all-Rust binary.
@@ -461,13 +473,7 @@ fn build_stubbed(
     let script = tmp.join(format!("all-rust-{tag}.ver"));
     std::fs::write(&script, version_script(&all_rust_hidden(root, syms)))
         .map_err(|e| format!("{}: {e}", script.display()))?;
-    let (ok, err) = link.link(
-        &bin,
-        &[
-            stubs.to_string_lossy().to_string(),
-            format!("-Wl,--version-script={}", script.display()),
-        ],
-    )?;
+    let (ok, err) = link.link(&bin, &relink_args(&stubs, &script))?;
     if !ok {
         return Err(format!(
             "link-check: the all-Rust link with stubs failed:\n{}",
@@ -2123,20 +2129,22 @@ mod stub_visibility_tests {
         let main = tmp.join("main.rs");
         std::fs::write(&main, "fn main() {}\n").unwrap();
         let script = tmp.join("all-rust.ver");
-        std::fs::write(&script, version_script(&all_rust_hidden(&tmp, &syms))).unwrap();
+        // Also a name the link lacks (another binary's forward): no error.
+        let mut hidden = all_rust_hidden(&tmp, &syms);
+        hidden.insert("l_Lake_not_in_this_binary".to_string());
+        std::fs::write(&script, version_script(&hidden)).unwrap();
         for log in [false, true] {
             let stubs = stub_object(&tmp, &syms, log).expect("the stub object");
             let link = |out: &str, with_script: bool| {
                 let out = tmp.join(out);
                 let mut c = Command::new("rustc");
-                c.args(["--edition", "2024", "-C", "link-arg=-rdynamic"])
-                    .arg("-C")
-                    .arg(format!("link-arg={}", stubs.display()));
+                c.args(["--edition", "2024", "-C", "link-arg=-rdynamic"]);
                 if with_script {
-                    c.arg("-C").arg(format!(
-                        "link-arg=-Wl,--version-script={}",
-                        script.display()
-                    ));
+                    for a in relink_args(&stubs, &script) {
+                        c.arg("-C").arg(format!("link-arg={a}"));
+                    }
+                } else {
+                    c.arg("-C").arg(format!("link-arg={}", stubs.display()));
                 }
                 let st = c.arg(&main).arg("-o").arg(&out).status().expect("rustc");
                 assert!(st.success(), "linking {} (log={log})", out.display());
