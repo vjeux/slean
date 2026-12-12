@@ -37,8 +37,8 @@ pub fn enabled() -> bool {
 pub unsafe fn original<F: Copy>(symbol: &str) -> Option<F> {
     assert_eq!(size_of::<F>(), size_of::<*mut c_void>());
     let name = CString::new(format!("slean_cpp_{symbol}")).unwrap();
-    // SAFETY: RTLD_DEFAULT (null) searches the executable, which is linked with -rdynamic.
-    let p = unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) };
+    // SAFETY: RTLD_DEFAULT searches the executable, which is linked with -rdynamic.
+    let p = unsafe { dlsym(lean_obj::dynsym::RTLD_DEFAULT, name.as_ptr()) };
     if p.is_null() {
         eprintln!(
             "slean: SLEAN_CROSSCHECK: this binary has no C++ original of {symbol} (slean_cpp_{symbol})"

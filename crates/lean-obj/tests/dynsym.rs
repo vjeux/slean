@@ -1,7 +1,8 @@
 //! spec 002 FR22: `lean_obj::dynsym::lookup`, the executable's GNU hash table, finds what
 //! `dlsym(RTLD_DEFAULT, …)` finds for symbols the executable defines, and nothing for a name it
 //! lacks. The test binary exports `main` and the probes below dynamically (build.rs), as the slean
-//! binaries (`-rdynamic`) export their symbols.
+//! binaries (`-rdynamic`) export their symbols. ELF only: on macOS every lookup is `dlsym`'s.
+#![cfg(not(target_os = "macos"))]
 
 #[unsafe(no_mangle)]
 #[used]

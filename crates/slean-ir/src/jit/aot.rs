@@ -1434,8 +1434,44 @@ pub unsafe extern "C-unwind" fn slean_aot_resolve(name: *const std::ffi::c_char)
 /// The slean-ir version that produced an object (a hash of its sources, build.rs), for traces.
 pub const VERSION: &str = env!("SLEAN_IR_COMMIT");
 
+/// The running executable's Mach-O `LC_UUID` (macOS's build-id: the same for copies of one
+/// build), as hex: dyld's image 0 is the main executable.
+#[cfg(target_os = "macos")]
+fn exe_build_id() -> Option<String> {
+    unsafe extern "C" {
+        fn _dyld_get_image_header(image_index: u32) -> *const u8;
+    }
+    const MH_MAGIC_64: u32 = 0xfeed_facf;
+    const LC_UUID: u32 = 0x1b;
+    // SAFETY: image 0's header is the main executable's, mapped for the whole process with its
+    // load commands right after it (`mach_header_64`: 32 bytes, `ncmds` at 16); each command
+    // starts with its type and size (`load_command`), `uuid_command`'s 16 bytes follow at 8.
+    unsafe {
+        let h = _dyld_get_image_header(0);
+        if h.is_null() || (h as *const u32).read_unaligned() != MH_MAGIC_64 {
+            return None;
+        }
+        let ncmds = (h.add(16) as *const u32).read_unaligned();
+        let mut lc = h.add(32);
+        for _ in 0..ncmds {
+            let cmd = (lc as *const u32).read_unaligned();
+            let size = (lc.add(4) as *const u32).read_unaligned() as usize;
+            if cmd == LC_UUID {
+                let uuid = std::slice::from_raw_parts(lc.add(8), 16);
+                return Some(uuid.iter().map(|b| format!("{b:02x}")).collect());
+            }
+            if size == 0 {
+                return None;
+            }
+            lc = lc.add(size);
+        }
+        None
+    }
+}
+
 /// The GNU build-id of the running executable (`NT_GNU_BUILD_ID`), as hex: the same for copies
 /// of one build (`target/slean-toolchain/bin/lean` is a copy of slean).
+#[cfg(not(target_os = "macos"))]
 fn exe_build_id() -> Option<String> {
     #[repr(C)]
     struct PhdrInfo {

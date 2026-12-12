@@ -27,10 +27,22 @@ pub struct Loaded {
     pub is_mmap: bool,
 }
 
+/// `MAP_FIXED_NOREPLACE` where the kernel has it (Linux); elsewhere (macOS) none: the base address
+/// is a hint, and the caller unmaps a mapping the kernel placed elsewhere.
+#[cfg(target_os = "linux")]
+const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
+#[cfg(not(target_os = "linux"))]
+const MAP_NOREPLACE: libc::c_int = 0;
+
+/// The calling thread's `errno` (portable: glibc's `__errno_location`, macOS's `__error`).
+fn errno() -> libc::c_int {
+    std::io::Error::last_os_error().raw_os_error().unwrap_or(0)
+}
+
 fn strerror() -> String {
     // SAFETY: `strerror` returns a valid C string.
     unsafe {
-        CStr::from_ptr(libc::strerror(*libc::__errno_location()))
+        CStr::from_ptr(libc::strerror(errno()))
             .to_string_lossy()
             .into_owned()
     }
@@ -49,8 +61,7 @@ fn readn(fd: libc::c_int, buf: &mut [u8]) -> isize {
             )
         };
         if r < 0 {
-            // SAFETY: errno is thread-local.
-            if unsafe { *libc::__errno_location() } == libc::EINTR {
+            if errno() == libc::EINTR {
                 continue;
             }
             return -1;
@@ -145,13 +156,13 @@ pub unsafe fn read_file(path: &str, deps: Vec<RegionView>) -> Result<Loaded, Str
     let mut buffer: *mut u8 = std::ptr::null_mut();
     let mut is_mmap = false;
     // SAFETY: a fresh private mapping of our file; MAP_FIXED_NOREPLACE never replaces an
-    // existing mapping.
+    // existing mapping (without it, the address is a hint: a mapping placed elsewhere is unmapped).
     unsafe {
         let p = libc::mmap(
             base_addr as *mut libc::c_void,
             size,
             libc::PROT_READ | libc::PROT_WRITE,
-            libc::MAP_PRIVATE | libc::MAP_FIXED_NOREPLACE,
+            libc::MAP_PRIVATE | MAP_NOREPLACE,
             fd.0,
             0,
         );

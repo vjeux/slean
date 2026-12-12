@@ -12,6 +12,13 @@ use std::ffi::{CStr, c_void};
 use std::path::{Path, PathBuf};
 use std::sync::Once;
 
+/// `MAP_FIXED_NOREPLACE` where the kernel has it (Linux); elsewhere (macOS) none: the address is
+/// a hint, which the kernel honors when the range is free (the test asserts it got it).
+#[cfg(target_os = "linux")]
+const MAP_NOREPLACE: libc::c_int = libc::MAP_FIXED_NOREPLACE;
+#[cfg(not(target_os = "linux"))]
+const MAP_NOREPLACE: libc::c_int = 0;
+
 // Lean's `Init` exports that slean-rt's runtime refers to (the tests link no compiled Lean code).
 
 /// `IO.userError` (`IO.Error.userError` is the 19th constructor of `IO.Error`).
@@ -245,7 +252,7 @@ fn relocated_chain_saves_back_byte_for_byte() {
             addr as *mut c_void,
             4096,
             libc::PROT_NONE,
-            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | libc::MAP_FIXED_NOREPLACE,
+            libc::MAP_PRIVATE | libc::MAP_ANONYMOUS | MAP_NOREPLACE,
             -1,
             0,
         );

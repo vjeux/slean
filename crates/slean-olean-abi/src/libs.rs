@@ -10,6 +10,43 @@ pub struct LibInfo {
 
 /// Every loaded library, sorted by load address.
 pub fn loaded_libs() -> Vec<LibInfo> {
+    let mut libs = loaded_libs_unsorted();
+    libs.sort_by_key(|l| l.base_addr);
+    libs
+}
+
+/// macOS: dyld's images, each at its Mach-O header's address (compact.cpp's `__APPLE__` branch).
+#[cfg(target_os = "macos")]
+fn loaded_libs_unsorted() -> Vec<LibInfo> {
+    unsafe extern "C" {
+        fn _dyld_image_count() -> u32;
+        fn _dyld_get_image_header(image_index: u32) -> *const libc::c_void;
+        fn _dyld_get_image_name(image_index: u32) -> *const libc::c_char;
+    }
+    // SAFETY: dyld's image list; an index below `_dyld_image_count` names a loaded image, whose
+    // header and NUL-terminated name dyld keeps while it is loaded (the name may be null).
+    unsafe {
+        (0.._dyld_image_count())
+            .map(|i| {
+                let name = _dyld_get_image_name(i);
+                let id = if name.is_null() {
+                    String::new()
+                } else {
+                    std::ffi::CStr::from_ptr(name)
+                        .to_string_lossy()
+                        .into_owned()
+                };
+                LibInfo {
+                    base_addr: _dyld_get_image_header(i) as usize,
+                    id,
+                }
+            })
+            .collect()
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+fn loaded_libs_unsorted() -> Vec<LibInfo> {
     unsafe extern "C" fn cb(
         info: *mut libc::dl_phdr_info,
         _: libc::size_t,
@@ -41,7 +78,6 @@ pub fn loaded_libs() -> Vec<LibInfo> {
             &mut libs as *mut Vec<LibInfo> as *mut libc::c_void,
         )
     };
-    libs.sort_by_key(|l| l.base_addr);
     libs
 }
 

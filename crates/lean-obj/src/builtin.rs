@@ -202,12 +202,13 @@ impl BuiltinEntry {
 }
 
 /// `builtin_entry!(NAME = BuiltinEntry { .. })`: adds the entry to the registry (a static in the
-/// `slean_builtins` link section, kept by the linker).
+/// `slean_builtins` link section, kept by the linker; Mach-O names it `__DATA,slean_builtins`).
 #[macro_export]
 macro_rules! builtin_entry {
     ($name:ident = $entry:expr) => {
         #[used]
-        #[unsafe(link_section = "slean_builtins")]
+        #[cfg_attr(not(target_os = "macos"), unsafe(link_section = "slean_builtins"))]
+        #[cfg_attr(target_os = "macos", unsafe(link_section = "__DATA,slean_builtins"))]
         static $name: $crate::builtin::BuiltinEntry = $entry;
     };
 }
@@ -224,8 +225,18 @@ builtin_entry!(
 );
 
 unsafe extern "C" {
-    // The bounds of the section the linker defines (markers, not values).
+    // The bounds of the section the linker defines (markers, not values): ELF linkers'
+    // `__start_`/`__stop_<section>`, ld64's `section$start$<segment>$<section>` (a name LLVM
+    // must not mangle: the `\u{1}` prefix).
+    #[cfg_attr(
+        target_os = "macos",
+        link_name = "\u{1}section$start$__DATA$slean_builtins"
+    )]
     static __start_slean_builtins: u8;
+    #[cfg_attr(
+        target_os = "macos",
+        link_name = "\u{1}section$end$__DATA$slean_builtins"
+    )]
     static __stop_slean_builtins: u8;
 }
 
@@ -364,12 +375,12 @@ pub fn decl_pap(boxed: &str, arity: u32, fixed: Vec<Obj>) -> crate::closure::Clo
         fn dlsym(handle: *mut c_void, symbol: *const c_char) -> *mut c_void;
     }
     let name = CString::new(boxed).expect("a C symbol");
-    // SAFETY: dlsym with RTLD_DEFAULT (null) searches the executable, linked with -rdynamic, and
+    // SAFETY: dlsym with RTLD_DEFAULT searches the executable, linked with -rdynamic, and
     // only reads the NUL-terminated name; a found boxed entry takes `arity` boxed arguments, of
     // which `fixed` (owned objects, fewer than `arity`, checked by `Closure::pap`) are the first:
     // what `Closure::pap` requires of its function.
     unsafe {
-        let f = dlsym(std::ptr::null_mut(), name.as_ptr());
+        let f = dlsym(crate::dynsym::RTLD_DEFAULT, name.as_ptr());
         if f.is_null() {
             eprintln!("slean: {boxed} is not linked");
             std::process::abort();

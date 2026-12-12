@@ -1424,7 +1424,7 @@ fn exe_symbols() -> &'static ExeSymbols {
         // The bias: where a known global function is now, minus where the symbol table puts it.
         let probe = CString::new("lean_initialize_runtime_module").unwrap();
         // SAFETY: RTLD_DEFAULT lookup.
-        let now = unsafe { dlsym(std::ptr::null_mut(), probe.as_ptr()) } as usize;
+        let now = unsafe { dlsym(lean_obj::dynsym::RTLD_DEFAULT, probe.as_ptr()) } as usize;
         let mut bias = None;
         for e in symtab.chunks_exact(24) {
             let name = &strtab[u32_at(e, 0) as usize..];

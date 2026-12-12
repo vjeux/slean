@@ -215,9 +215,18 @@ pub fn without_heartbeats<R>(f: impl FnOnce() -> R) -> R {
 }
 
 const RTLD_NOW: c_int = 2;
+/// `RTLD_GLOBAL`: glibc's 0x100, macOS's 0x8.
+#[cfg(not(target_os = "macos"))]
 const RTLD_GLOBAL: c_int = 0x100;
-/// `RTLD_DEFAULT` on glibc.
+/// `RTLD_GLOBAL`: glibc's 0x100, macOS's 0x8.
+#[cfg(target_os = "macos")]
+const RTLD_GLOBAL: c_int = 0x8;
+/// `RTLD_DEFAULT`: null with glibc, `(void *)-2` on macOS.
+#[cfg(not(target_os = "macos"))]
 const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
+/// `RTLD_DEFAULT`: null with glibc, `(void *)-2` on macOS.
+#[cfg(target_os = "macos")]
+const RTLD_DEFAULT: *mut c_void = std::ptr::without_provenance_mut(usize::MAX - 1);
 
 /// Symbols defined at run time (code compiled by `slean-ir`), consulted before the process's own.
 fn registered_symbols() -> &'static std::sync::RwLock<std::collections::HashMap<String, usize>> {
@@ -313,7 +322,11 @@ pub fn load_toolchain(dir: &Path) -> Result<(), String> {
     if FNS.get().is_some() {
         return Ok(());
     }
-    let lib = dir.join("lib").join("lean").join("libleanshared.so");
+    // `libleanshared.so`, `.dylib` on macOS.
+    let lib = dir
+        .join("lib")
+        .join("lean")
+        .join(format!("libleanshared{}", std::env::consts::DLL_SUFFIX));
     open_global(&lib)?;
     load_process()
 }

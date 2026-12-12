@@ -9,18 +9,38 @@
 //! The table is found once, from the executable's `PT_DYNAMIC` segment (`dl_iterate_phdr`
 //! reports the executable first), and used only where it finds what `dlsym` finds for a symbol
 //! every slean binary exports. A name the table lacks, or an executable without a GNU hash table,
-//! is the caller's to look up with `dlsym` ([`dlsym_addr`]).
+//! is the caller's to look up with `dlsym` ([`dlsym_addr`]). On macOS (Mach-O: no GNU hash table,
+//! no `dl_iterate_phdr`) [`lookup`] finds nothing and every lookup is `dlsym`'s.
 
-use std::ffi::{CStr, c_char, c_int, c_void};
+#[cfg(not(target_os = "macos"))]
+use std::ffi::c_int;
+use std::ffi::{CStr, c_char, c_void};
+#[cfg(not(target_os = "macos"))]
 use std::sync::OnceLock;
 
+/// `RTLD_DEFAULT`, the handle `dlsym` searches the process's global symbols with: null with
+/// glibc, `(void *)-2` on macOS.
+#[cfg(not(target_os = "macos"))]
+pub const RTLD_DEFAULT: *mut c_void = std::ptr::null_mut();
+/// `RTLD_DEFAULT`, the handle `dlsym` searches the process's global symbols with: null with
+/// glibc, `(void *)-2` on macOS.
+#[cfg(target_os = "macos")]
+pub const RTLD_DEFAULT: *mut c_void = std::ptr::without_provenance_mut(usize::MAX - 1);
+
+#[cfg(not(target_os = "macos"))]
 const PT_DYNAMIC: u32 = 2;
+#[cfg(not(target_os = "macos"))]
 const DT_NULL: i64 = 0;
+#[cfg(not(target_os = "macos"))]
 const DT_STRTAB: i64 = 5;
+#[cfg(not(target_os = "macos"))]
 const DT_SYMTAB: i64 = 6;
+#[cfg(not(target_os = "macos"))]
 const DT_GNU_HASH: i64 = 0x6fff_fef5;
+#[cfg(not(target_os = "macos"))]
 const SHN_UNDEF: u16 = 0;
 
+#[cfg(not(target_os = "macos"))]
 #[repr(C)]
 struct DlPhdrInfo {
     dlpi_addr: usize,
@@ -29,6 +49,7 @@ struct DlPhdrInfo {
     dlpi_phnum: u16,
 }
 
+#[cfg(not(target_os = "macos"))]
 #[repr(C)]
 struct Elf64Phdr {
     p_type: u32,
@@ -41,12 +62,14 @@ struct Elf64Phdr {
     p_align: u64,
 }
 
+#[cfg(not(target_os = "macos"))]
 #[repr(C)]
 struct Elf64Dyn {
     d_tag: i64,
     d_val: u64,
 }
 
+#[cfg(not(target_os = "macos"))]
 #[repr(C)]
 struct Elf64Sym {
     st_name: u32,
@@ -58,6 +81,7 @@ struct Elf64Sym {
 }
 
 unsafe extern "C" {
+    #[cfg(not(target_os = "macos"))]
     fn dl_iterate_phdr(
         callback: unsafe extern "C" fn(*mut DlPhdrInfo, usize, *mut c_void) -> c_int,
         data: *mut c_void,
@@ -66,6 +90,7 @@ unsafe extern "C" {
 }
 
 /// The executable's GNU hash table, symbol table and string table (addresses in the process).
+#[cfg(not(target_os = "macos"))]
 struct Table {
     bias: usize,
     symtab: *const Elf64Sym,
@@ -80,12 +105,15 @@ struct Table {
 }
 
 // SAFETY: the tables are the executable's read-only mapped data, valid for the whole process.
+#[cfg(not(target_os = "macos"))]
 unsafe impl Send for Table {}
 // SAFETY: as above; they are only read.
+#[cfg(not(target_os = "macos"))]
 unsafe impl Sync for Table {}
 
 /// `dl_iterate_phdr`'s callback: the first object it reports is the executable, whose tables it
 /// writes to `data` (an `Option<Table>`), from its dynamic section; it stops the iteration.
+#[cfg(not(target_os = "macos"))]
 unsafe extern "C" fn executable(info: *mut DlPhdrInfo, _size: usize, data: *mut c_void) -> c_int {
     // SAFETY: `data` is the `Option<Table>` `table` passes and `info` the reported object, which
     // is loaded: its program headers, dynamic section (ending with `DT_NULL`) and hash table are
@@ -143,12 +171,20 @@ unsafe extern "C" fn executable(info: *mut DlPhdrInfo, _size: usize, data: *mut 
     1
 }
 
-/// `dlsym(RTLD_DEFAULT, name)`'s address (0 when the process has no such symbol).
+/// `dlsym(RTLD_DEFAULT, name)`'s address (0 when the process has no such symbol). `name` is the
+/// C name (Mach-O's symbol tables prefix it with `_`; `dlsym` takes it without).
 pub fn dlsym_addr(name: &CStr) -> usize {
     // SAFETY: an RTLD_DEFAULT lookup of a NUL-terminated name; resolving only.
-    unsafe { dlsym(std::ptr::null_mut(), name.as_ptr()) as usize }
+    unsafe { dlsym(RTLD_DEFAULT, name.as_ptr()) as usize }
 }
 
+/// macOS has no GNU hash table: every lookup is the caller's `dlsym` ([`dlsym_addr`]).
+#[cfg(target_os = "macos")]
+pub fn lookup(_name: &[u8]) -> Option<usize> {
+    None
+}
+
+#[cfg(not(target_os = "macos"))]
 fn table() -> Option<&'static Table> {
     static T: OnceLock<Option<Table>> = OnceLock::new();
     T.get_or_init(|| {
@@ -169,6 +205,7 @@ fn table() -> Option<&'static Table> {
 }
 
 /// The GNU hash of a symbol name (`dl_new_hash`).
+#[cfg(not(target_os = "macos"))]
 fn gnu_hash(name: &[u8]) -> u32 {
     name.iter()
         .fold(5381u32, |h, &c| h.wrapping_mul(33).wrapping_add(c as u32))
@@ -176,11 +213,13 @@ fn gnu_hash(name: &[u8]) -> u32 {
 
 /// The address of the symbol `name` the executable defines, through its GNU hash table: `None`
 /// when the table says it has none (or there is no table).
+#[cfg(not(target_os = "macos"))]
 pub fn lookup(name: &[u8]) -> Option<usize> {
     find(table()?, name)
 }
 
 /// `name`'s address in table `t`.
+#[cfg(not(target_os = "macos"))]
 fn find(t: &Table, name: &[u8]) -> Option<usize> {
     let h = gnu_hash(name);
     // SAFETY: indices stay within the hash table's bloom words, buckets and chain (sized by its
@@ -219,9 +258,10 @@ fn find(t: &Table, name: &[u8]) -> Option<usize> {
 }
 
 /// The longest hash chain a well-formed table has (its symbols spread over its buckets).
+#[cfg(not(target_os = "macos"))]
 const MAX_CHAIN: usize = 1 << 16;
 
-#[cfg(test)]
+#[cfg(all(test, not(target_os = "macos")))]
 mod tests {
     use super::*;
 
