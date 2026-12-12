@@ -188,7 +188,7 @@ pub fn try_unification_hints(m: &mut MetaM<'_>, t: &Expr, s: &Expr) -> MetaResul
     if t.is_mvar() {
         return Ok(false);
     }
-    let hints = lc::meta::unification_hint::get_recorded_hints(m.inner_mut())?;
+    let hints = get_recorded_hints(m.inner_mut())?;
     use lean_types::lean::meta::unification_hint::UnificationHintsApi as _;
     let tree = hints.discr_tree().clone();
     let cfg = lc::meta::unification_hint::CONFIG.get().clone();
@@ -245,16 +245,9 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
             );
         };
         let (_, _, body) = crate::meta_telescope::lambda_meta_telescope(m, &val, None)?;
-        let decoded: lean_types::init::prelude::Except<
-            slean_core::rt::message::MessageData,
-            lean_types::lean::meta::unification_hint::UnificationHint,
-        > = lean_obj::Value::from_obj(lc::meta::unification_hint::decode_unification_hint(body));
-        let hint = match decoded.view() {
-            lean_types::init::prelude::ExceptView::Error { a0 } => {
-                return crate::imports::throw_error_meta(m, a0.clone());
-            }
-            lean_types::init::prelude::ExceptView::Ok { a0 } => a0.clone(),
-            _ => unreachable!("Except: not an Except"),
+        let hint = match decode_unification_hint_msg(&body) {
+            Err(msg) => return crate::imports::throw_error_meta(m, msg),
+            Ok(h) => h,
         };
         use lean_types::lean::meta::unification_hint::UnificationConstraintApi as _;
         use lean_types::lean::meta::unification_hint::{
@@ -264,7 +257,7 @@ pub fn add_unification_hint(m: &mut MetaM<'_>, decl_name: &Name, kind: u8) -> Me
         let ctx = slean_core::rt::core_m::copy_of(m.context())
             .with_keyed_config(lc::meta::unification_hint::CONFIG.get().clone());
         let keys = m.with_meta_ctx(&ctx, |m| crate::discr_tree::main::mk_path(m, lhs, false))?;
-        lc::meta::unification_hint::validate_hint(m, hint)?;
+        validate_hint(m, &hint)?;
         let entry = lean_types::lean::meta::unification_hint::UnificationHintEntry::mk(
             keys,
             decl_name.clone(),
@@ -322,4 +315,120 @@ pub mod exports {
     pub fn try_unification_hints(m: &mut MetaM<'_>, t: Expr, s: Expr) -> MetaResult<bool> {
         super::try_unification_hints(m, &t, &s)
     }
+}
+
+/// `getRecordedHints` (private, UnificationHint.lean:104): the extension's generation recorded
+/// (`recordExtGenAccess`, inside a recording computation), then its state read with
+/// `genRecorded := true`.
+fn get_recorded_hints(
+    m: &mut slean_core::rt::core_m::CoreM<'_>,
+) -> MetaResult<lean_types::lean::meta::unification_hint::UnificationHints> {
+    use lean_types::lean::environment::{EnvExtensionApi as _, PersistentEnvExtensionApi as _};
+    use lean_types::lean::scoped_env_extension::{ScopedEnvExtension, ScopedEnvExtensionApi as _};
+    use slean_core::rt::core_m::CoreOps as _;
+    let ext: ScopedEnvExtension<
+        lean_obj::Obj,
+        lean_types::lean::meta::unification_hint::UnificationHintEntry,
+        lean_types::lean::meta::unification_hint::UnificationHints,
+    > = lean_obj::Value::from_obj(
+        lc::meta::unification_hint::UNIFICATION_HINT_EXTENSION
+            .get()
+            .clone(),
+    );
+    let env_ext = ext.ext().to_env_extension().clone();
+    lc::core_m::record_ext_gen_access(m, env_ext.clone())?;
+    let env = m.env().clone();
+    Ok(lc::scoped_env_extension::get_state(
+        &crate::derived::lean_meta_inst_inhabited_unification_hints(),
+        &ext,
+        env,
+        env_ext.async_mode(),
+        true,
+    ))
+}
+
+/// `decodeUnificationHint e` (private, UnificationHint.lean:52) with Lean's error messages:
+/// constraints are `Eq` premises (`e.eq?`) that the rest of the statement does not depend on, and
+/// the conclusion is the pattern.
+fn decode_unification_hint_msg(
+    e: &Expr,
+) -> Result<
+    lean_types::lean::meta::unification_hint::UnificationHint,
+    slean_core::rt::message::MessageData,
+> {
+    use lean_types::expr_data::ExprDataApi as _;
+    use lean_types::lean::meta::unification_hint::{
+        UnificationConstraint, UnificationConstraintApi as _, UnificationHint,
+        UnificationHintApi as _,
+    };
+    use slean_core::rt::message::indent_expr;
+    let decode_constraint = |e: &Expr| match decode_constraint(e) {
+        Some(c) => Ok(UnificationConstraint::mk(c.lhs, c.rhs)),
+        None => Err(m!(
+            "invalid unification hint constraint, unexpected term",
+            indent_expr(e)
+        )),
+    };
+    let mut cs = Vec::new();
+    let mut e = e.clone();
+    loop {
+        let next = match e.view() {
+            ExprView::ForallE {
+                binder_type, body, ..
+            } => {
+                let c = decode_constraint(binder_type)?;
+                if body.loose_bvar_range() > 0 {
+                    return Err(m!(
+                        "invalid unification hint constraint, unexpected dependency",
+                        indent_expr(&e)
+                    ));
+                }
+                cs.push(c);
+                body.clone()
+            }
+            _ => {
+                let p = decode_constraint(&e)?;
+                return Ok(UnificationHint::mk(p, lean_types::List::from_vec(cs)));
+            }
+        };
+        e = next;
+    }
+}
+
+/// `validateHint hint` (private, UnificationHint.lean:70): every constraint's sides, then the
+/// pattern's, must unify, else Lean's error.
+fn validate_hint(
+    m: &mut MetaM<'_>,
+    hint: &lean_types::lean::meta::unification_hint::UnificationHint,
+) -> MetaResult<()> {
+    use lean_types::lean::meta::unification_hint::{
+        UnificationConstraintApi as _, UnificationHintApi as _,
+    };
+    use slean_core::rt::message::indent_expr;
+    for c in hint.constraints().iter() {
+        if !m.is_def_eq(c.lhs().clone(), c.rhs().clone())? {
+            return crate::imports::throw_error_meta(
+                m,
+                m!(
+                    "invalid unification hint, failed to unify constraint left-hand-side",
+                    indent_expr(c.lhs()),
+                    "\nwith right-hand-side",
+                    indent_expr(c.rhs())
+                ),
+            );
+        }
+    }
+    let p = hint.pattern();
+    if !m.is_def_eq(p.lhs().clone(), p.rhs().clone())? {
+        return crate::imports::throw_error_meta(
+            m,
+            m!(
+                "invalid unification hint, failed to unify pattern left-hand-side",
+                indent_expr(p.lhs()),
+                "\nwith right-hand-side",
+                indent_expr(p.rhs())
+            ),
+        );
+    }
+    Ok(())
 }

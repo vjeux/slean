@@ -5782,9 +5782,6 @@ lean::meta::try_this::get_input_width
 lean::meta::try_this::process_edit
 lean::meta::unification_hint::CONFIG
 lean::meta::unification_hint::UNIFICATION_HINT_EXTENSION
-lean::meta::unification_hint::decode_unification_hint
-lean::meta::unification_hint::get_recorded_hints
-lean::meta::unification_hint::validate_hint
 lean::meta::whnf::REDUCIBLE_CLASS_FIELD
 lean::meta::whnf::SMART_UNFOLDING
 lean::meta::whnf::cleanup_nat_offset_major
