@@ -144,7 +144,9 @@ impl Internalize<'_, '_> {
             ExprView::App { r#fn, arg } => {
                 let f = self.go_app(r#fn);
                 let a = self.go(arg);
-                lean_calls::lean::expr::head_beta(e.update_app(f, a))
+                // `Expr.headBeta`, slean-data's port called in place (most applications are no
+                // beta redex, and this was a Lean ABI call per application).
+                slean_data::vocab::expr2::head_beta(e.update_app(f, a))
             }
             ExprView::Mdata { expr, .. } => {
                 let b = self.go(expr);
