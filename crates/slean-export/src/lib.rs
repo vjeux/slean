@@ -567,8 +567,10 @@ fn read_fast_with(src: &dyn Source, size: u64, threads: usize, help_lag: usize) 
     }
     load.dense_exprs = Some(n as u32);
     let t3 = std::time::Instant::now();
+    // The index takes as many threads as the pipeline before it ran (the parsers, the
+    // records thread, the fixers and the builder).
     if store
-        .bulk_index_exprs_and_publish(n as u32, threads)
+        .bulk_index_exprs_and_publish(n as u32, 2 * threads)
         .is_err()
     {
         return None;
