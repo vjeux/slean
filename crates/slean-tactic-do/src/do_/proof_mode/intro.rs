@@ -214,6 +214,11 @@ pub fn target_core(goal: &MGoal) -> Expr {
 pub mod exports {
     use super::*;
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mintro",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMIntro",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Intro.lean:73"
+    )]
     pub fn elab_m_intro(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         crate::util::init();
         super::elab_m_intro(t, &stx)

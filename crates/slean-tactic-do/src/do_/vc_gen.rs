@@ -1244,6 +1244,11 @@ pub mod exports {
         super::gen_v_cs(m, &goal, &ctx, &fuel)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mvcgen",
+        decl = "Lean.Elab.Tactic.Do.elabMVCGen",
+        lean_src = "Lean/Elab/Tactic/Do/VCGen.lean:456"
+    )]
     pub fn elab_mvcgen(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1252,6 +1257,11 @@ pub mod exports {
         super::elab_mvcgen(t, &stx)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mvcgenHint",
+        decl = "Lean.Elab.Tactic.Do.elabMVCGenHint",
+        lean_src = "Lean/Elab/Tactic/Do/VCGen.lean:491"
+    )]
     pub fn elab_mvcgen_hint(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,

@@ -1675,6 +1675,17 @@ pub fn elab_vcgen(
 pub mod exports {
     use super::*;
 
+    /// Tactic-level `vcgen`. Reuses the grind-mode implementation by re-quoting the
+    /// input as `Grind.vcgen …` and running it inside a `GrindTacticM` context built
+    /// without `withProtectedMCtx`, so leftover `Grind.Goal`s flow back as the new tactic
+    /// goals. The optional `with $g:grind` clause runs as `<;> $g` and lets the user-supplied
+    /// grind step share an internalised E-graph with `vcgen`.
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.vcgen",
+        decl = "Lean.Elab.Tactic.VCGen.elabVCGen",
+        lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:465",
+        doc
+    )]
     pub fn elab_vcgen(
         t: &mut lean_types::monad::TacticM<'_>,
         stx: lean_types::init::prelude::Syntax,
@@ -1723,6 +1734,13 @@ pub mod exports {
         super::elab_frame_db(m, &prog_ty, &alts)
     }
 
+    /// `vcgen` step inside `sym => …` blocks.
+    #[lean_obj::builtin_grind_tactic(
+        "Lean.Parser.Tactic.Grind.vcgen",
+        decl = "_private.Lean.Elab.Tactic.VCGen.Frontend.0.Lean.Elab.Tactic.VCGen.evalSymVCGen",
+        lean_src = "Lean/Elab/Tactic/VCGen/Frontend.lean:427",
+        doc
+    )]
     pub fn eval_sym_vcgen(
         t: &mut lean_types::monad::GrindTacticM<'_>,
         stx: lean_types::init::prelude::Syntax,

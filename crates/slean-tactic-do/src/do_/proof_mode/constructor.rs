@@ -106,6 +106,11 @@ pub mod exports {
         Ok(lean_types::Prod::new(a, b))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mconstructor",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMConstructor",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Constructor.lean:30"
+    )]
     pub fn elab_m_constructor(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_constructor(t, stx)
     }

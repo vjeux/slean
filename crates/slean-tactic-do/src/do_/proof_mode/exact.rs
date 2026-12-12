@@ -136,6 +136,11 @@ pub mod exports {
         super::mgoal_exact_pure(t, &goal, &hyp)
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.mexact",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMExact",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Exact.lean:37"
+    )]
     pub fn elab_m_exact(t: &mut TacticM<'_>, stx: Syntax) -> TacticResult<()> {
         super::elab_m_exact(t, &stx)
     }

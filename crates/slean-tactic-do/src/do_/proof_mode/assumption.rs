@@ -154,6 +154,11 @@ pub mod exports {
         )?))
     }
 
+    #[lean_obj::builtin_tactic(
+        "Lean.Parser.Tactic.massumption",
+        decl = "Lean.Elab.Tactic.Do.ProofMode.elabMAssumption",
+        lean_src = "Lean/Elab/Tactic/Do/ProofMode/Assumption.lean:39"
+    )]
     pub fn elab_m_assumption(t: &mut TacticM<'_>, stx: &Syntax) -> TacticResult<()> {
         super::elab_m_assumption(t, stx)
     }
