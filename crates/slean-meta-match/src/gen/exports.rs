@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: cec1e6b080e05005
+//! ports.txt fingerprint: f1c60555af3e5303
 
 lean_obj::export! {
     module lean_compiler_lcnf_withptreq = "Lean.Compiler.LCNF.WithPtrEq";
@@ -2169,6 +2169,14 @@ lean_obj::export! {
     port "_private.Lean.Meta.Constructions.NoConfusion.0.Lean.initFn._@.Lean.Meta.Constructions.NoConfusion.2636467839._hygCtx._hyg.4" = crate::options_startup::init_fn_backward_linear_no_confusion_type {
         fn l___private_Lean_Meta_Constructions_NoConfusion_0__Lean_initFn_00___x40_Lean_Meta_Constructions_NoConfusion_2636467839____hygCtx___hyg_4_(x0: void) -> eio lean_types::lean::data::options::Option<lean_types::Boxed<bool>>;
         boxed l___private_Lean_Meta_Constructions_NoConfusion_0__Lean_initFn_00___x40_Lean_Meta_Constructions_NoConfusion_2636467839____hygCtx___hyg_4____boxed;
+    }
+}
+
+lean_obj::export! {
+    pending lean_meta_match_pending;
+    port "_private.Lean.Meta.Match.0.Lean.initFn._@.Lean.Meta.Match.3442551600._hygCtx._hyg.2" = crate::meta_startup::init_fn_meta_match {
+        fn l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2_(x0: void) -> eio ();
+        boxed l___private_Lean_Meta_Match_0__Lean_initFn_00___x40_Lean_Meta_Match_3442551600____hygCtx___hyg_2____boxed;
     }
 }
 

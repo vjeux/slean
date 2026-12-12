@@ -3,8 +3,8 @@
 //! `IO.mkRef none` and registerSimpAttr `initFn`s, ported from source for the all-Rust link
 //! (tactics, compiler-ir's Meta startup slice, each module's owner agreed). Modules:
 //! Lean.Meta.Constructions.BRecOn Lean.Meta.Constructions.CasesOn
-//! Lean.Meta.Constructions.NoConfusion Lean.Meta.IndPredBelow Lean.Meta.Match.MatchEqs
-//! Lean.Meta.SizeOf
+//! Lean.Meta.Constructions.NoConfusion Lean.Meta.IndPredBelow Lean.Meta.Match
+//! Lean.Meta.Match.MatchEqs Lean.Meta.SizeOf
 
 #[allow(unused_imports)]
 use slean_meta::startup::*;
@@ -543,4 +543,10 @@ pub fn init_fn_gen_constructor_elims_attr()
 lean_obj::import! {
     pap fn gen_constructor_elims_attr_add_pap(x0: lean_obj::Obj, x1: lean_obj::Obj, x2: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__1_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 9;
     pap fn gen_constructor_elims_attr_erase_pap(attr: lean_obj::Obj) -> lean_obj::closure::Closure = "l___private_Lean_Meta_Constructions_CtorElim_0__Lean_initFn___lam__2_00___x40_Lean_Meta_Constructions_CtorElim_299025572____hygCtx___hyg_2____boxed" / 5;
+}
+
+slean_data::builtin_trace_classes! {
+    module ["Lean", "Meta", "Match"];
+    namespace ["Lean"];
+    init_fn_meta_match = 3442551600: "Meta.Match", false;
 }

@@ -198,6 +198,10 @@ Lean.PrettyPrinter.Delaborator.isShallowExpression = delab_basic::entries::is_sh
 Lean.PrettyPrinter.Delaborator.shouldOmitExpr = delab_basic::entries::should_omit_expr
 Lean.PrettyPrinter.Delaborator.SubExpr.HoleIterator.next = delab_basic::entries::hole_iterator_next
 # Delaborator.Options' startup code (compiler-ir, for runtime): its 49 option initFns
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Formatter.1511140997._hygCtx._hyg.2 = pp_startup::init_fn_trace_formatter_1511140997
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.initFn._@.Lean.PrettyPrinter.Parenthesizer.2865724961._hygCtx._hyg.2 = pp_startup::init_fn_trace_parenthesizer_2865724961
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Formatter.0.Lean.PrettyPrinter.Formatter.initFn._@.Lean.PrettyPrinter.Formatter.4236035296._hygCtx._hyg.2 = pp_startup::init_fn_formatter_aliases_ref
+# pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Parenthesizer.0.Lean.PrettyPrinter.Parenthesizer.initFn._@.Lean.PrettyPrinter.Parenthesizer.2754683709._hygCtx._hyg.2 = pp_startup::init_fn_parenthesizer_aliases_ref
 # pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.4080382135._hygCtx._hyg.4 = delab_options_startup::init_fn_pp_max_steps
 # pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.2147881510._hygCtx._hyg.4 = delab_options_startup::init_fn_pp_all
 # pending (startup, off until its landing gate): _private.Lean.PrettyPrinter.Delaborator.Options.0.Lean.initFn._@.Lean.PrettyPrinter.Delaborator.Options.3540906103._hygCtx._hyg.4 = delab_options_startup::init_fn_pp_notation
