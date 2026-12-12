@@ -124,7 +124,7 @@ fn checked_options_meta(
     lean_calls::lean::core_m::checked_options(m.inner().ctx())
 }
 
-/// `(â getLCtx).sanitizeNames.run' { options := (â getOptions) }`.
+/// `(← getLCtx).sanitizeNames.run' { options := (← getOptions) }`.
 fn sanitized_lctx(
     m: &lean_types::monad::MetaM<'_>,
 ) -> lean_types::lean::local_context::LocalContext {
@@ -274,7 +274,7 @@ pub mod entries3 {
     use super::*;
     use lean_obj::Value;
 
-    /// `ppUsing` (`delab` a compiled `Expr â MetaM Term` closure).
+    /// `ppUsing` (`delab` a compiled `Expr → MetaM Term` closure).
     pub fn pp_using(
         m: &mut lean_types::monad::MetaM<'_>,
         e: Expr,
