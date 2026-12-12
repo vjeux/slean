@@ -3,7 +3,7 @@
 //! ported functions, and forwarders to the original for its other required symbols, its globals
 //! and its initializers, so the module swaps whole (spec 016). Pending ports get their glue
 //! type-checked only (spec 016 FR27).
-//! ports.txt fingerprint: eb580597ab4c846a
+//! ports.txt fingerprint: f5dc71d7df2db97e
 
 lean_obj::export! {
     module lean_adddecl = "Lean.AddDecl";
@@ -1520,7 +1520,6 @@ lean_obj::export! {
         l_Lean_Environment_contains(O, O, u8) -> u8; // Lean.Environment.contains def (Object, TObject, UInt8) : UInt8
         l_Lean_Environment_contains___boxed(O, O, O) -> O; // Lean.Environment.contains (boxed)
         l_Lean_Environment_dbgFormatAsyncState(O) -> O; // Lean.Environment.dbgFormatAsyncState def (Object, Void) : Object
-        l_Lean_Environment_displayStats(O) -> O; // Lean.Environment.displayStats def (Object, Void) : Object
         l_Lean_Environment_findAsync_x3f(O, O, u8) -> O; // Lean.Environment.findAsync? def (Object, TObject, UInt8) : TObject
         l_Lean_Environment_findAsync_x3f___boxed(O, O, O) -> O; // Lean.Environment.findAsync? (boxed)
         l_Lean_Environment_findConstVal_x3f(O, O, u8) -> O; // Lean.Environment.findConstVal? def (Object, TObject, UInt8) : TObject
@@ -2550,6 +2549,10 @@ lean_obj::export! {
     port "Lean.Environment.freeRegions" = crate::free_regions::free_regions {
         fn lean_environment_free_regions(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio ();
         boxed l_Lean_Environment_freeRegions___boxed;
+    }
+    port "Lean.Environment.displayStats" = crate::environment::display_stats {
+        fn l_Lean_Environment_displayStats(x0: lean_types::lean::environment::LeanEnvironment, x1: void) -> eio ();
+        boxed l_Lean_Environment_displayStats___boxed;
     }
     port "_private.Lean.Environment.0.Lean.EnvExtension.initFn._@.Lean.Environment.2748517946._hygCtx._hyg.2" = crate::environment_startup::init_fn_env_extensions_ref {
         fn l___private_Lean_Environment_0__Lean_EnvExtension_initFn_00___x40_Lean_Environment_2748517946____hygCtx___hyg_2_(x0: void) -> eio lean_obj::Obj;

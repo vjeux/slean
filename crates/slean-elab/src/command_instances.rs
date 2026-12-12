@@ -229,3 +229,25 @@ pub fn inst_to_snapshot_tree_macro_expanded_snapshot() -> Obj {
     })
     .into_obj()
 }
+
+/// `instMonadCommandElabM`'s `pure a` (its `_lam_0`, `ReaderT`'s over `EIO`): `a`.
+pub fn inst_monad_command_elab_m_lam_0(
+    _m: &mut lean_types::monad::CommandM<'_>,
+    a: Obj,
+) -> Result<Obj, Exception> {
+    Ok(a)
+}
+
+/// `instMonadCommandElabM`'s `x >>= f` (its `_lam_1`): `x`, then `f` on its value.
+pub fn inst_monad_command_elab_m_lam_1(
+    m: &mut lean_types::monad::CommandM<'_>,
+    x: Obj,
+    f: Obj,
+) -> Result<Obj, Exception> {
+    let a = Closure::cast_ref(&x)
+        .call(m, Vec::new())
+        .map_err(Exception::from_obj)?;
+    Closure::cast_ref(&f)
+        .call(m, vec![a])
+        .map_err(Exception::from_obj)
+}

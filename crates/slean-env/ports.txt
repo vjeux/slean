@@ -1060,7 +1060,7 @@ _private.Lean.BuiltinDocAttr.0.Lean.initFn._regBuiltin._private.Lean.BuiltinDocA
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.constAddedGen
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatAsyncState
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.dbgFormatCheckedSyncState
-# unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.displayStats
+Lean.Environment.displayStats = environment::display_stats
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.findTask
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.importEnv?
 # unreferenced (oracle refscan e0fff10f: no reference in slean or Mathlib's compiled code): Lean.Environment.isRealizing
