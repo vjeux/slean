@@ -3,13 +3,13 @@
 //! objects). The builder's substitution and join point masks are Rust data (spec 019 FR3); the
 //! attribute and the pass structure stay Lean's.
 
+use crate::compiler::lcnf::to_impure_type::has_trivial_impure_structure_q;
 use crate::compiler::lcnf::to_impure_type::{
     ctor_field_info_spill_depth, get_ctor_layout, name_to_impure_type, num_spill_objs,
     spill_ctor_info, spill_link_idx, to_impure_type,
 };
 use crate::lcnf_m::{expr_is_erased, expr_is_scalar, expr_is_void};
 use lean_calls::lean::compiler::lcnf::to_impure::TAGGED_RETURN_ATTR;
-use lean_calls::lean::compiler::lcnf::to_impure_type::has_trivial_impure_structure_q;
 use lean_calls::lean::compiler::lcnf::{basic as lb, compiler_m as lc, l_ctx, phase_ext};
 use lean_obj::{LArray, Nat, Obj};
 use lean_types::init::prelude::{Name, NameApi};
@@ -937,12 +937,14 @@ pub fn lower_result_type_entry(
 
 /// `builtin_initialize registerTraceClass `Compiler.toImpure (inherited := true)`: its `initFn`.
 pub fn init_fn_trace() -> Result<lean_obj::Obj, lean_types::init::system::io_error::Error> {
-    crate::register_trace_class_init(
-        &["Lean", "Compiler", "LCNF", "ToImpure"],
-        &["Lean", "Compiler", "LCNF"],
-        6355896,
-        &["Compiler", "toImpure"],
-        true,
+    slean_core::rt::trace::register_trace_classes(
+        &[("Compiler.toImpure", true)],
+        crate::hygienic_private_name(
+            &["Lean", "Compiler", "LCNF", "ToImpure"],
+            &["Lean", "Compiler", "LCNF", "initFn"],
+            6355896,
+            2,
+        ),
     )
 }
 
