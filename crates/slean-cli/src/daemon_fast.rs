@@ -324,6 +324,29 @@ pub struct Effects {
     pub dedup_changed: bool,
 }
 
+/// Whether a change to the extension `name` cannot change how a message prints: messages are
+/// formatted when they are printed, after their command's recording, so a change to an extension
+/// the pretty printer reads (an unexpander, a delaborator, `@[coe]`, `@[pp_nodot]`) would print a
+/// later command's reused messages differently. Simp sets, instances and docstrings, which the
+/// pretty printer does not read, and the bookkeeping of declaration ranges and private constants
+/// are such extensions.
+pub fn format_neutral(name: &str) -> bool {
+    matches!(
+        name,
+        "Lean.declRangeExt" | "_private.Lean.OriginalConstKind.0.Lean.privateConstKindsExt"
+    ) || [
+        "simp",
+        "Simp",
+        "instance",
+        "Instance",
+        "docString",
+        "DocString",
+        "moduleDoc",
+    ]
+    .iter()
+    .any(|p| name.contains(p))
+}
+
 /// Extensions the parser reads (tokens, syntax kinds, categories, parsers): a command's parse is
 /// not in its recording, so a change to them (new notation, a `syntax` command) reaches every later
 /// command.
