@@ -283,21 +283,6 @@ lean_obj::import! {
     /// `mkSinceHint._lam_0 since _`: the code action's title, `"Try this: " ++ since`.
     pap fn try_this_title_pap(since: LString) -> lean_obj::closure::Closure =
         "l_Lean_Linter_mkSinceHint___lam__0___boxed" / 2;
-    /// `resolveGlobalName id enableLog` at `MetaM`, as this module's compiled code specializes it.
-    fn resolve_global_name_m(
-        m: &mut MetaM<'_>,
-        id: Name,
-        enable_log: bool,
-    ) -> Result<lean_types::List<lean_types::Prod<Name, lean_types::List<LString>>>, Exception> =
-        "l_Lean_resolveGlobalName___at___00__private_Lean_ResolveName_0__Lean_resolveLocalName_loop___at___00Lean_resolveLocalName___at___00Lean_unresolveNameGlobalAvoidingLocals_x3f___at___00__private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2__spec__5_spec__11_spec__20_spec__26"(id, enable_log, m..4);
-    /// `unresolveNameGlobalAvoidingLocals? n fullNames` at `MetaM`, as this module's compiled code
-    /// specializes it.
-    fn unresolve_name_global_avoiding_locals_q(
-        m: &mut MetaM<'_>,
-        n: Name,
-        full_names: bool,
-    ) -> Result<lean_types::Option<Name>, Exception> =
-        "l_Lean_unresolveNameGlobalAvoidingLocals_x3f___at___00__private_Lean_Linter_Deprecated_0__Lean_Linter_initFn_00___x40_Lean_Linter_Deprecated_182370376____hygCtx___hyg_2__spec__5"(n, full_names, m..4);
 }
 
 lean_obj::global! {
@@ -331,7 +316,7 @@ fn lift_io<T>(c: &mut slean_core::rt::core_m::CoreM<'_>, r: Result<T, IoError>) 
 }
 
 /// A `MessageData.hint` suggestion: the text, its message, the code action's title, at `span`.
-fn hint_suggestion(
+pub(crate) fn hint_suggestion(
     text: LString,
     message: Option<MessageData>,
     title: Option<Obj>,
@@ -453,7 +438,7 @@ pub fn mk_deprecation_hint_q(
     {
         return Ok(None);
     }
-    let res = resolve_global_name_m(m, written, true)?;
+    let res = slean_meta::dicts::resolve_global_name_meta(m, written, true)?;
     let only = res.iter().count() == 1
         && res
             .iter()
@@ -462,10 +447,13 @@ pub fn mk_deprecation_hint_q(
     if !only {
         return Ok(None);
     }
-    let Some(replacement) = unresolve_name_global_avoiding_locals_q(m, new_name.clone(), false)?
-        .get()
-        .cloned()
-    else {
+    let Some(replacement) = slean_meta::dicts::unresolve_name_global_avoiding_locals_q_meta(
+        m,
+        new_name.clone(),
+        false,
+    )?
+    .get()
+    .cloned() else {
         return Ok(None);
     };
     let text = lean_calls::init::data::to_string::name::to_string(replacement, true);

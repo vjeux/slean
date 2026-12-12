@@ -55,6 +55,7 @@ pub mod compiler {
         pub mod to_impure;
         pub mod to_impure_type;
     }
+    pub mod attrs_startup;
     pub mod meta_attr;
     pub mod mod_pkg_ext;
     pub mod name_demangling;

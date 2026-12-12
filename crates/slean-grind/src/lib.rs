@@ -78,6 +78,7 @@ pub mod internalize_thms;
 pub mod intro;
 pub mod inv;
 
+pub mod init_gap_insts;
 pub mod main_driver;
 pub mod main_hyps;
 pub mod main_result;
@@ -120,6 +121,7 @@ pub mod types_solvers;
 pub mod types_startup;
 pub mod util;
 pub mod var_rename;
+pub mod var_rename_insts;
 
 #[path = "gen/exports.rs"]
 pub mod exports;
