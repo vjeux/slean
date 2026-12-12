@@ -209,6 +209,7 @@ pub(crate) fn get_state_port(
         return None;
     }
     let idx = usize::try_from(ext.idx().to_u64()?).ok()?;
+    crate::ext_profile::note_read(idx);
     let at = |exts: &LArray<Obj>| exts.get(idx).cloned();
     let local = env.base().private().extensions();
     let branch = match async_mode.view() {

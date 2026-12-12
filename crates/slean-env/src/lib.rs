@@ -25,6 +25,7 @@ pub mod environment;
 pub mod environment_startup;
 pub mod error_explanation;
 pub mod exception;
+pub mod ext_profile;
 pub mod extra_mod_uses;
 pub mod free_regions;
 pub mod globals;

@@ -56,6 +56,7 @@ fn entries_at(oe: &OLeanEntries<Obj>, level: OLeanLevel) -> &Obj {
 /// non-empty entry arrays per level.
 pub fn compute_ext_entries(env: LeanEnvironment) -> Result<OLeanEntries<Entries>, IoError> {
     let p_exts = persistent_env_extensions();
+    let _exporting = crate::ext_profile::Exporting::start();
     let mut all: Vec<(Name, OLeanEntries<Obj>)> = Vec::with_capacity(p_exts.len());
     for p_ext in p_exts.iter() {
         let e = p_ext.to_env_extension();
@@ -1322,6 +1323,7 @@ pub fn finalize_persistent_extensions_loop(
     loop {
         let descrs = persistent_env_extensions();
         if i >= descrs.len() {
+            crate::ext_profile::import_finished();
             return Ok(env);
         }
         let descr = descrs.get(i).expect("checked in range").clone();
@@ -1339,6 +1341,7 @@ pub fn finalize_persistent_extensions_loop(
                 Obj::boxed(0),
             ))
         };
+        let began = crate::ext_profile::enabled().then(std::time::Instant::now);
         let r = match prefetch.as_mut() {
             Some(p) => match p.take(i, &name_string(descr.name()), sequential) {
                 Some(r) => r,
@@ -1346,6 +1349,17 @@ pub fn finalize_persistent_extensions_loop(
             },
             None => sequential(),
         };
+        if let Some(t) = began
+            && let Some(idx) = e.idx().to_u64()
+        {
+            let idx = idx as usize;
+            crate::ext_profile::note_built(
+                idx,
+                name_string(descr.name()),
+                t.elapsed().as_micros() as u64,
+                crate::parallel_import::is_pure(idx),
+            );
+        }
         let new_state = r.map_err(IoError::from_obj)?;
         // unlogged: nothing has been recorded against this environment yet
         env = crate::environment::env_ext_set_state(

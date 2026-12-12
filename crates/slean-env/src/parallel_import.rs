@@ -72,6 +72,11 @@ fn pure_exts() -> &'static Mutex<FxHashSet<usize>> {
 
 /// Records that the environment extension with index `idx` was made by one of the pure
 /// constructors (called by their registration ports).
+/// Whether the extension with index `idx` was made by one of the pure constructors.
+pub fn is_pure(idx: usize) -> bool {
+    pure_exts().lock().unwrap().contains(&idx)
+}
+
 pub fn note_pure(idx: Option<u64>) {
     if let Some(i) = idx {
         pure_exts().lock().unwrap().insert(i as usize);
