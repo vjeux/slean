@@ -11,3 +11,6 @@ Lean.Compiler.LCNF.ToImpureType	l___private_Lean_Compiler_LCNF_ToImpureType_0__L
 Lean.Compiler.LCNF.ToImpureType	l___private_Lean_Compiler_LCNF_ToImpureType_0__Lean_Compiler_LCNF_impureIrrelevantType
 # compiler-ir, Dec 12: CSimpAttr's lookup, called through lean_calls (FL18).
 Lean.Compiler.CSimpAttr	l_Lean_Compiler_CSimp_replaceConstant_x3f
+# runtime (by compiler-ir, Dec 12): LibrarySuggestions.SymbolFrequency's getConstInfo specialization chain, which the all-Rust
+# run FL21 reaches with no provider (26 tests); its addMessageContextFull specialization is a closure member.
+Lean.LibrarySuggestions.SymbolFrequency	l_Lean_getConstInfo___at___00__private_Lean_LibrarySuggestions_SymbolFrequency_0__Lean_LibrarySuggestions_importedRelevantConstants_spec__0
